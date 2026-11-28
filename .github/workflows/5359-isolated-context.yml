@@ -17,7 +17,7 @@ jobs:
       KOMERCE_DISABLE_CRONS: 'true'
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
-      EXPECTED_SHA: 41cbf83e587e339bcd75f15760a29f1950bdae37
+      EXPECTED_SHA: 4d6a064da24f0731d6f6e859012c5851509b9c95
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 41cbf83e587e339bcd75f15760a29f1950bdae37
+          ref: 4d6a064da24f0731d6f6e859012c5851509b9c95
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -204,11 +204,12 @@ jobs:
            await clickMutation(agent.page,md.getByRole('button',{name:'Révoquer le partage Hub'}),marketPath+'/hub-share','DELETE');
            await oracle('in_progress',false);await api(hub,hubPath,404);check((await hub.ctx.request.get(base+hubPath+'/attachments/'+internalPhoto)).status()===404,'REVOKED_PHOTO_EXPOSED');
            record('HUB_REVOKED');
-           async function close(){await md.getByLabel('Motif de clôture').fill(tag+' clôture');await clickMutation(agent.page,md.getByRole('button',{name:'Clôturer',exact:true}),marketPath+'/close','POST');await oracle('closed',false);const ret=await db.query("SELECT a.purge_after=r.closed_at+interval '180 days' AS ok FROM conversation_attachments a JOIN conversation_messages m ON m.id=a.message_id JOIN client_requests r ON r.id=m.subject_id WHERE r.id=$1",[id]);check(ret.rowCount===2&&ret.rows.every(x=>x.ok),'RETENTION_NOT_EXACT')}
-           await close();
+           async function reopenDetail(){await agent.page.goto(base+'/admin/clients?market=KM&client_request_ref='+encodeURIComponent(ref),{waitUntil:'domcontentloaded'});await md.getByRole('button',{name:'Clôturer',exact:true}).or(md.getByRole('button',{name:'Rouvrir',exact:true})).waitFor({timeout:30000});}
+           async function close(){await reopenDetail();await md.getByLabel('Motif de clôture').fill(tag+' clôture');await clickMutation(agent.page,md.getByRole('button',{name:'Clôturer',exact:true}),marketPath+'/close','POST');await oracle('closed',false);const ret=await db.query("SELECT a.purge_after=r.closed_at+interval '180 days' AS ok FROM conversation_attachments a JOIN conversation_messages m ON m.id=a.message_id JOIN client_requests r ON r.id=m.subject_id WHERE r.id=$1",[id]);check(ret.rowCount===2&&ret.rows.every(x=>x.ok),'RETENTION_NOT_EXACT')}
+           await close();record('FIRST_CLOSE_RETENTION_PROVEN');
            const denied=await owner.page.evaluate(async ({ref,tag})=>{const body=new FormData();body.append('body','REFUS '+tag);const r=await fetch('/api/client-requests/'+ref+'/messages',{method:'POST',body,credentials:'same-origin'});const d=await r.json();return {status:r.status,code:d.code||d.error};},{ref,tag});check(denied.status===409,'CLOSED_MESSAGE_NOT_REFUSED');
-           await clickMutation(agent.page,md.getByRole('button',{name:'Rouvrir',exact:true}),marketPath+'/reopen','POST');
-           await oracle('in_progress',false);
+           record('CLOSED_MESSAGE_REFUSED');await reopenDetail();await clickMutation(agent.page,md.getByRole('button',{name:'Rouvrir',exact:true}),marketPath+'/reopen','POST');
+           await oracle('in_progress',false);record('REOPEN_PROVEN');
            const reopened=await db.query('SELECT a.purge_after FROM conversation_attachments a JOIN conversation_messages m ON m.id=a.message_id WHERE m.subject_id=$1',[id]);check(reopened.rowCount===2&&reopened.rows.every(x=>x.purge_after===null),'REOPEN_RETENTION_NOT_CLEARED');
            await close();check((await db.query('SELECT 1 FROM orders WHERE user_id=ANY($1::uuid[])',[report.fixtureIds])).rowCount===0,'UNEXPECTED_ORDERS');
            await owner.page.locator('dialog.k-on-demand[open]').getByRole('button',{name:'Fermer',exact:true}).click();
