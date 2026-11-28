@@ -1,0 +1,37 @@
+name: 5315 convergence context (research only)
+on:
+  push:
+    branches:
+      - research/5315-convergence-context-20261129
+permissions:
+  contents: read
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Feature First and impact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/convergence-context
+          npm run agent:context -- --pack ui --feature dashboard | tee /tmp/convergence-context/dashboard-ui.txt
+          npm run agent:context -- --pack ui --feature market-operator-dashboard | tee /tmp/convergence-context/market-ui.txt
+          npm run agent:context -- --pack ui --feature economic-engine | tee /tmp/convergence-context/eco-ui.txt
+          npm run agent:context -- --pack service --feature economic-engine | tee /tmp/convergence-context/eco-service.txt
+          npm run arch:impact -- dashboard | tee /tmp/convergence-context/dashboard-impact.txt
+          npm run arch:impact -- market-operator-dashboard | tee /tmp/convergence-context/market-impact.txt
+          npm run arch:impact -- economic-engine | tee /tmp/convergence-context/eco-impact.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: convergence-context-5315
+          path: /tmp/convergence-context/
