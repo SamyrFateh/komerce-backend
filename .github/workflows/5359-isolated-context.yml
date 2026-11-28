@@ -77,7 +77,45 @@ jobs:
               await change();const res=await pending;assert.equal(res.status(),200);const model=await res.json();
               assert.equal(model.marketCode,scope==='GROUP'?null:scope);
               const tabs=page.locator('.kmc-v7v6-tabs');await tabs.waitFor({state:'visible',timeout:30000});
-              const subtitle=page.locator('.kmc-cockpit-page-subtitle');assert.match(await subtitle.innerText(),scope==='GROUP'?/Périmètre groupe/:new RegExp('Marché '+scope));
+              const titlePattern=scope==='GROUP'?/Périmètre groupe/:new RegExp('Marché '+scope+'
+              const card=page.locator('.kmc-v7-center-card');await card.first().waitFor({state:'visible',timeout:20000});assert.equal(await card.count(),expected[scope]);
+              const pg=report.pg.find(x=>x.code===scope);assert.equal(pg.centers,expected[scope]);assert.equal(model.centers.length,pg.centers);assert.equal(model.families.length,pg.families);
+              assert.equal(model.posts.length,pg.posts);
+              const tabsSeen=[];
+              for(const [label,selector] of [['Activité','.kmc-v6-activity'],['Rentabilité','.kmc-v6-profitability'],['Centres de coûts','[data-v7-centers]']]){
+                const button=tabs.getByRole('button',{name:label,exact:true});await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');await tabs.locator(selector).waitFor({state:'visible'});tabsSeen.push(label);
+              }
+              const widths=[];
+              for(const width of [1280,1440,1920]){await page.setViewportSize({width,height:900});assert.equal(await card.count(),expected[scope]);const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);assert.equal(overflow,false,'PAGE_OVERFLOW_'+scope+'_'+width);widths.push(width);await page.screenshot({path:'test-results/eco-reference/'+role+'-'+scope+'-'+width+'.png'});}
+              await page.setViewportSize({width:1440,height:900});
+              report.rows.push({role,scope,pg:{centers:pg.centers,families:pg.families,posts:pg.posts},tabs:tabsSeen,widths,activityAvailable:!!model.activity,profitabilityAvailable:!!model.profitability,groupResultAvailable:!!model.profitability?.groupPeriodResult});
+              console.log(JSON.stringify(report.rows.at(-1)));
+            }
+            const page=admin.page;
+            await observe(page,'GROUP',()=>page.goto(base+'/admin/workspaces/pricing',{waitUntil:'domcontentloaded'}),'admin');
+            const select=page.locator('.kmc-admin-market-select');
+            for(const scope of ['KM','CM','CG','GROUP'])await observe(page,scope,()=>select.selectOption(scope==='GROUP'?'':scope),'admin');
+            await page.goto(base+'/admin/workspaces/pricing?market=XX',{waitUntil:'domcontentloaded'});await page.locator('[data-market-prompt="unauthorized"]').waitFor({state:'visible'});
+            const op=operator.page;
+            await observe(op,'CM',()=>op.goto(base+'/admin/workspaces/pricing',{waitUntil:'domcontentloaded'}),'market_operator');
+            assert.equal(await op.locator('.kmc-admin-market-select').count(),0);
+            const month=new Date().toISOString().slice(0,7)+'-01';
+            for(const scope of ['GROUP','KM','CG']){const res=await op.request.get(base+endpoint(scope)+'?periodStart='+month);assert.equal(res.status(),403,'UNAUTHORIZED_SCOPE_'+scope);}
+            await op.goto(base+'/admin/workspaces/pricing?market=CG',{waitUntil:'domcontentloaded'});await op.locator('[data-market-prompt="unauthorized"]').waitFor({state:'visible'});
+            assert.deepEqual(writes,[]);report.writes=writes;
+            const end=await(await fetch(base+'/health/version')).json();assert.equal(end.commit,version.commit);
+            report.verdict='GROUP_MARKET_RENDERED_SCOPE_PROOF_NOT_FULL_ECO_CERTIFICATION';
+          })().catch(e=>{report.failure=String(e.message||e.name).slice(0,500);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();await db.pool.end();fs.writeFileSync('test-results/eco-reference/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report))});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eco-reference-census
+          path: test-results/eco-reference/
+);
+              // Atomic swap retains the previous scope while the new model mounts. Wait for the new DOM, not just the HTTP response.
+              const subtitle=page.locator('.kmc-cockpit-page-subtitle').filter({hasText:titlePattern});await subtitle.waitFor({state:'visible',timeout:30000});assert.match(await subtitle.innerText(),titlePattern);
+              assert.equal(await page.locator('.kmc-cockpit-page-subtitle').count(),1);
               const card=page.locator('.kmc-v7-center-card');await card.first().waitFor({state:'visible',timeout:20000});assert.equal(await card.count(),expected[scope]);
               const pg=report.pg.find(x=>x.code===scope);assert.equal(pg.centers,expected[scope]);assert.equal(model.centers.length,pg.centers);assert.equal(model.families.length,pg.families);
               assert.equal(model.posts.length,pg.posts);
