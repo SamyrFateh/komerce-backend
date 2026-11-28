@@ -1,4 +1,4 @@
-name: ECO canonical group scope technical preflight
+name: ECO canonical group cache and Chromium contract preflight
 on:
   push:
     branches: [test/eco-group-canonical-preflight]
@@ -11,13 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 18d3da9580aef5e711e340e9c3205bcb837e1941
+          ref: 75dd6282ca5bc863c94b091ce65c6af48592a67c
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --check public/dashboards/canonical/js/app.js
-      - run: node --check public/dashboards/canonical/js/navigation-policy-v4.js
-      - run: npx jest --config jest.unit.config.js --runInBand tests/unit/canonical-admin-app.test.js tests/unit/canonical-navigation.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-client-router-v4.test.js tests/unit/admin-pricing-workspace-capability-mapping.test.js
+      - run: npx jest --config jest.unit.config.js --runInBand tests/unit/canonical-admin-app.test.js tests/unit/canonical-navigation.test.js tests/unit/canonical-navigation-policy-v4-capability-gate.test.js tests/unit/market-autonomy.test.js tests/unit/unsold-workspace.test.js
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/market-context-explicit.spec.js --workers=2
