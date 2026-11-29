@@ -740,7 +740,7 @@
     // Poste PO opérationnel par défaut ; ancienne lecture accessible en secours.
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
-    let visualHost, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null;
+    let visualHost, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null;
     // Ne jamais exposer la table historique pendant la première lecture PO.
     // Exécuté synchroniquement avant toute attente réseau ou paint.
     const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
@@ -905,11 +905,14 @@
         search.remove();search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);toolbar.append(visualMarketSelect,search);
         search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const code=safe(search.value).trim().toUpperCase();if(!code)return;const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));if(matches.length===1)visualSelect(createVisualEntry(matches[0]));});
         visualChrome.append(top,toolbar,headerCount);
-        visualHost.append(visualTabs,visualChrome,visualBoard,visualPanels);
+        visualConnectionNotice=make(doc,'p','kmc-hub-connection-notice','Connexion interrompue · données potentiellement périmées. Reconnexion automatique.');visualConnectionNotice.setAttribute('role','status');visualConnectionNotice.hidden=true;
+        visualHost.append(visualConnectionNotice,visualTabs,visualChrome,visualBoard,visualPanels);
         root.insertBefore(visualHost,scroll);
       }
       scroll.hidden=true;visualHost.hidden=false;
       visualLoading?.remove();search.hidden=false;header.hidden=true;
+      if(headerCount.parentNode!==visualChrome)visualChrome.appendChild(headerCount);
+      visualConnectionNotice.hidden=true;
       const all=(poRows||[]).filter(p=>!p.cancelled);
       if(!initialSelectionHandled){
         initialSelectionHandled=true;
@@ -936,8 +939,6 @@
         const button=make(doc,'button','kmc-hub-app-branch',label);button.type='button';button.setAttribute('data-hub-v8-view',view);button.setAttribute('aria-pressed',String(visualView===view));
         button.addEventListener('click',()=>{visualView=view;renderVisualPO();});visualControls.appendChild(button);
       }
-      const reloadButton=make(doc,'button','kmc-hub-app-branch','Actualiser');
-      reloadButton.type='button';reloadButton.addEventListener('click',async()=>{reloadButton.disabled=true;try{await visualRefresh();}catch(error){headerCount.textContent=error.message;}finally{reloadButton.disabled=false;}});visualControls.appendChild(reloadButton);
       visualTabs.replaceChildren();
       visualTabs.hidden=visualOpen.size===0;
       const back=make(doc,'button','kmc-hub-app-branch','Accueil');
@@ -956,13 +957,7 @@
         if(visualOpen.get(visualActive)?.decision){
           const backDirection=make(doc,'a','kmc-hub-app-branch','Retour Direction Hub');backDirection.setAttribute('href',HUB_PATH+'?branch=direction');visualTabs.appendChild(backDirection);
         }
-        const refreshTab=make(doc,'button','kmc-hub-app-branch kmc-hub-po-refresh','Actualiser le dossier');
-        refreshTab.type='button';refreshTab.addEventListener('click',async()=>{
-          const entry=visualOpen.get(visualActive);
-          if(entry?.loading||entry?.handle?.busy?.())return;
-          // Relecture du statut sans détruire le formulaire en cours.
-          refreshTab.disabled=true;try{await visualRefresh();if(entry?.handle&&!entry.loading&&!entry.handle.busy?.())await entry.handle.reload?.();}catch(error){if(entry?.summary)entry.summary.appendChild(make(doc,'p','','Actualisation indisponible : '+error.message));}finally{refreshTab.disabled=false;}
-        });visualTabs.appendChild(refreshTab);
+
       }
       visualBoard.hidden=Boolean(visualActive);
       visualBoard.className='kmc-hub-po-v8-board'+(visualView==='board'?'':' is-list');
@@ -1283,7 +1278,7 @@
       });
     }
     if(visualPO){
-      const refresh=make(doc,'button','kmc-hub-app-branch','Actualiser les PO');
+      const refresh=make(doc,'button','kmc-hub-app-branch','Réessayer');
       refresh.type='button';
       refresh.setAttribute('data-hub-v8-retry','');
       refresh.addEventListener('click',async()=>{
@@ -1308,14 +1303,15 @@
         refresh:async()=>{
           try{
             const data=await visualRefresh({background:true});
-            if(data){poMode=true;search.hidden=false;headerCount.removeAttribute('data-hub-v8-stale');root.removeAttribute('data-hub-v8-access-denied');}
+            if(data){poMode=true;search.hidden=false;if(visualConnectionNotice)visualConnectionNotice.hidden=true;headerCount.removeAttribute('data-hub-v8-stale');root.removeAttribute('data-hub-v8-access-denied');}
             return data;
           }catch(error){
             headerCount.setAttribute('data-hub-v8-stale','true');
-            headerCount.textContent='Actualisation indisponible — données potentiellement périmées.';
+            if(visualConnectionNotice)visualConnectionNotice.hidden=false;
+            else headerCount.textContent='Chargement indisponible — reconnexion automatique.';
             if(error.status===401||error.status===403){
               if(visualHost)visualHost.hidden=true;
-              header.hidden=false;root.setAttribute('data-hub-v8-access-denied','true');
+              header.hidden=false;headerTitle.textContent='Accès au Hub indisponible';header.appendChild(headerCount);headerCount.textContent='Session ou autorisation à vérifier.';root.setAttribute('data-hub-v8-access-denied','true');
             }
             return null;
           }

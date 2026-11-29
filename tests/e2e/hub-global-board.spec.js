@@ -510,6 +510,9 @@ for(const role of ['admin','agent_hub']) {
     const calls=await mount(page,role,'?market=KM',board,true);
     await expect(page).toHaveURL(ORIGIN+'/admin/hub');
     await expect(page.locator('[data-hub-po-v8-card="po-default"]')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Actualiser',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Actualiser le dossier'})).toHaveCount(0);
+    await expect(page.locator('.kmc-hub-connection-notice')).toBeHidden();
     await expect(page.locator('[data-hub-global-order]')).toHaveCount(0);
     expect(calls).toEqual(['GET /api/hub/board?view=po','GET /api/hub/board']);
     await expect(page.locator('.kmc-market-context-select')).toHaveCount(0);

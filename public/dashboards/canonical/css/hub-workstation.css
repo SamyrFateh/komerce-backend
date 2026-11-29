@@ -1163,7 +1163,6 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-tabs{align-items:end;gap:6px;margin-bottom:8px}
 .kmc-hub-po-visual .kmc-hub-po-v8-tabs .kmc-hub-app-branch{min-height:42px;padding:10px 16px;background:#e8eaec;border:1px solid #d5d8db;border-radius:8px 8px 0 0;color:#454c53}
 .kmc-hub-po-visual .kmc-hub-po-v8-tabs button[aria-pressed=true]{background:#fff;border-bottom-color:#fff;box-shadow:0 -2px 0 #50565d;color:#20262b}
-.kmc-hub-po-visual .kmc-hub-po-v8-tabs .kmc-hub-po-refresh{margin-left:auto;background:#fff;border:1px solid #c8cdd1;border-radius:7px;cursor:pointer;position:relative;z-index:1}
 .kmc-hub-po-visual .kmc-hub-po-v8-tab{gap:0;border-radius:8px 8px 0 0;background:#e8eaec}
 .kmc-hub-po-visual .kmc-hub-po-v8-content:not(:has(.is-direction-decision)){grid-template-columns:minmax(0,1fr)}
 .kmc-hub-po-visual .is-direction-decision .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
@@ -1182,3 +1181,27 @@
 .kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-global-toolbar[hidden],
 .kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-board-scroll[hidden]{display:none!important}
 .kmc-hub-po-loading{min-height:calc(100dvh - 220px);display:grid;place-items:center;color:#647588;font-size:14px}
+
+/* #5239 — relief tactile des commandes Hub, sans couleur de statut décorative. */
+.kmc-hub-app .kmc-hub-app-branches .kmc-hub-app-branch,
+.kmc-hub-app .kmc-hub-focus-toggle,
+.kmc-hub-po-visual .kmc-hub-po-v8-board-controls .kmc-hub-app-branch,
+.kmc-hub-po-visual .kmc-hub-v8-retry,
+.kmc-hub-app [data-hub-v8-retry],
+.kmc-hub-po-visual .hlc-btn:not(.is-link),
+.kmc-hub-po-visual .kmc-workspace-action {
+  background:linear-gradient(180deg,#fff 0%,#f0f2f4 100%);
+  border:1px solid #b8c1c9;border-bottom:3px solid #929da7;
+  border-radius:7px;box-shadow:0 2px 3px #172b3a18,inset 0 1px 0 #fff;
+  color:#253746;font-weight:700;min-height:36px;cursor:pointer;
+}
+.kmc-hub-po-visual .hlc-btn.is-primary {background:linear-gradient(180deg,#385c75,#274960);border-color:#28465a;border-bottom-color:#173649;color:white;box-shadow:0 2px 3px #172b3a26,inset 0 1px 0 #ffffff25}
+.kmc-hub-po-visual .kmc-hub-po-v8-board-controls button[aria-pressed=true],
+.kmc-hub-app .kmc-hub-focus-toggle[aria-pressed=true]{background:#e1e6ea;border-bottom-width:1px;box-shadow:inset 0 1px 3px #172b3a22}
+.kmc-hub-app .kmc-hub-app-branch:not(:disabled):hover,.kmc-hub-app .kmc-hub-focus-toggle:not(:disabled):hover,.kmc-hub-po-visual .hlc-btn:not(:disabled):not(.is-link):hover{filter:brightness(.97)}
+.kmc-hub-app .kmc-hub-app-branch:not(:disabled):active,.kmc-hub-app .kmc-hub-focus-toggle:not(:disabled):active,.kmc-hub-po-visual .hlc-btn:not(:disabled):not(.is-link):active{transform:translateY(1px);box-shadow:inset 0 1px 3px #172b3a22}
+.kmc-hub-app button:focus-visible,.kmc-hub-app a.kmc-hub-app-branch:focus-visible{outline:2px solid #31536c;outline-offset:2px}
+.kmc-hub-po-visual .kmc-hub-po-v8-card{border-color:#cbd2d8;border-bottom:2px solid #b8c1c8;box-shadow:0 2px 3px #172b3a12}
+.kmc-hub-po-visual .kmc-hub-po-v8-card:hover{background:#f9fafb;border-color:#8999a7}
+.kmc-hub-po-visual .kmc-hub-po-v8-card:active{transform:translateY(1px);box-shadow:none}
+.kmc-hub-connection-notice{margin:0 0 8px;padding:8px 12px;border:1px solid #cdd2d7;border-radius:6px;background:#f5f6f7;color:#45515d;font-size:12px}
