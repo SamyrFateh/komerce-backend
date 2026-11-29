@@ -30,3 +30,8 @@ test('shared text and choice controls use base tokens, without styling native se
   expect(rule).toContain('border-radius: var(--kmc-radius-sm);');
   expect(rule).toContain('border-color: var(--kmc-line-strong);');
 });
+
+test('hero visual delegates minimum height to layout and keeps compact padding', () => {
+  expect(css).toContain('min-height: var(--kmc-layout-hero-h, 112px);');
+  expect(css).toContain('padding: 12px 34% 12px 18px;');
+});
