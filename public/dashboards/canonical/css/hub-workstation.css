@@ -1160,10 +1160,16 @@
 .kmc-hub-po-health{width:9px;height:9px;border-radius:50%;background:#8d959b;flex:none}
 .kmc-hub-po-health.is-issue{background:#c83d36}
 .kmc-hub-po-dossier-health[data-hub-health="issue"]{color:#c83d36}
-.kmc-hub-po-visual .kmc-hub-po-v8-tabs{align-items:end;gap:6px;margin-bottom:8px}
-.kmc-hub-po-visual .kmc-hub-po-v8-tabs .kmc-hub-app-branch{min-height:42px;padding:10px 16px;background:#e8eaec;border:1px solid #d5d8db;border-radius:8px 8px 0 0;color:#454c53}
-.kmc-hub-po-visual .kmc-hub-po-v8-tabs button[aria-pressed=true]{background:#fff;border-bottom-color:#fff;box-shadow:0 -2px 0 #50565d;color:#20262b}
-.kmc-hub-po-visual .kmc-hub-po-v8-tab{gap:0;border-radius:8px 8px 0 0;background:#e8eaec}
+.kmc-hub-po-visual .kmc-hub-po-v8-tabs{align-items:end;gap:8px;margin-bottom:8px;padding:4px 2px 0;border-bottom:2px solid #aeb8c1}
+.kmc-hub-po-visual .kmc-hub-po-v8-tabs .kmc-hub-app-branch{min-height:42px;padding:10px 16px;background:linear-gradient(180deg,#fafbfc,#e2e6e9);border:1px solid #b8c1c9;border-bottom:3px solid #929da7;border-radius:8px 8px 0 0;box-shadow:0 -1px 2px #172b3a12,inset 0 1px 0 #fff;color:#454c53}
+.kmc-hub-po-visual .kmc-hub-po-v8-tabs button[aria-pressed=true]{min-height:46px;background:#fff;border:1px solid #aeb8c1;border-top:3px solid #50565d;border-bottom:1px solid #fff;box-shadow:0 -2px 5px #172b3a18;color:#20262b;font-weight:750}
+.kmc-hub-po-visual .kmc-hub-po-v8-tab{gap:0;border-radius:8px 8px 0 0;border:1px solid #b8c1c9;border-bottom:3px solid #929da7;background:linear-gradient(180deg,#fafbfc,#e2e6e9);box-shadow:0 -1px 2px #172b3a12,inset 0 1px 0 #fff;align-items:stretch}
+.kmc-hub-po-visual .kmc-hub-po-v8-tab:has(button[aria-pressed=true]){border-top:3px solid #50565d;border-bottom:1px solid #fff;background:#fff;box-shadow:0 -2px 5px #172b3a18}
+.kmc-hub-po-visual .kmc-hub-po-v8-tab .kmc-hub-app-branch,.kmc-hub-po-visual .kmc-hub-po-v8-tab .kmc-hub-app-branch[aria-pressed=true]{border:0;background:transparent;box-shadow:none;min-height:39px}
+.kmc-hub-po-visual .kmc-hub-po-v8-tab:has(button[aria-pressed=true]) .kmc-hub-app-branch{min-height:43px}
+.kmc-hub-po-visual .kmc-hub-po-v8-close{align-self:center;min-width:30px;min-height:30px;margin-right:5px;border-radius:5px;color:#45515d}
+.kmc-hub-po-visual .kmc-hub-po-v8-close:not(:disabled):hover{background:#dce1e5;color:#20262b}
+.kmc-hub-po-visual .kmc-hub-po-v8-close:disabled{opacity:.45;cursor:not-allowed}
 .kmc-hub-po-visual .kmc-hub-po-v8-content:not(:has(.is-direction-decision)){grid-template-columns:minmax(0,1fr)}
 .kmc-hub-po-visual .is-direction-decision .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
 .kmc-hub-po-visual .kmc-hub-po-v8-summary{padding:12px 16px;margin-bottom:8px}
