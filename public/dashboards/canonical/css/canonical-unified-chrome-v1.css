@@ -246,7 +246,7 @@ body.kmc-shell-v4.kmc-hero-first[data-kmc-surface="market-access"] #canonical-ad
 body.kmc-shell-v4.kmc-hero-first[data-kmc-surface="market-autonomy"] #market-autonomy-root,
 body.kmc-shell-v4.kmc-hero-first[data-kmc-surface="market-catalog"] #market-catalog-root {
   box-sizing: border-box;
-  width: min(100%, var(--kmc-layout-max, 1680px));
+  width: min(100%, var(--kmc-layout-max, 100%));
   max-width: none;
   margin: 0 auto;
   padding: var(--kmc-layout-page-pad-top, 18px) var(--kmc-layout-page-pad-x, 24px)
@@ -264,11 +264,11 @@ body.kmc-shell-v4[data-kmc-surface="market-autonomy"] #markets-decision-country-
 body.kmc-shell-v4 .kmc-markets-decision-overview > .kmc-dashboard-header[data-dashboard-role="hero"] {
   box-sizing: border-box;
   width: 100%;
-  height: var(--kmc-layout-hero-h, 150px);
-  min-height: var(--kmc-layout-hero-h, 150px);
-  max-height: var(--kmc-layout-hero-h, 150px);
+  height: auto;
+  min-height: var(--kmc-layout-hero-h, 112px);
+  max-height: none;
   margin: 0;
-  padding: 24px 34% 22px 24px;
+  padding: 12px 34% 12px 18px;
   padding-right: var(--kmc-hero-lane, 34%);
   border: 1px solid #C8DCF8;
   border-radius: 16px;
