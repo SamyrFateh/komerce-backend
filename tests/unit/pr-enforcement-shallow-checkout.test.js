@@ -55,3 +55,11 @@ describe('PR enforcement — shallow checkout ratchet', () => {
     expect(workflow).toContain('run: node scripts/arch-doctrine-sanitize-check.js --diff="$BASE_SHA"');
   });
 });
+
+test('one canonical full preflight, G6 executes only its own proofs',()=>{
+ const g6=fs.readFileSync(path.join(__dirname,'..','..','.github','workflows','g6-cleanup-po-offline.yml'),'utf8');
+ expect(g6).not.toMatch(/npm run pr:preflight/);
+ expect(g6).toContain('G6-C');
+ expect(workflow).toContain('--runs-json /tmp/gate-reuse-runs.json');
+ expect(workflow).toContain('npm run pr:preflight -- --base "$PREFLIGHT_BASE"');
+});

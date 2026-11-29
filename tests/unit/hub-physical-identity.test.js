@@ -34,3 +34,10 @@ describe('hub-physical-identity — réception regroupée', () => {
     expect(src).toMatch(/fail\('HUB_ALLOCATION_OVERRECEIVED', 'Réception simultanée/);
   });
 });
+
+test('Le contrat SQL déclare les lectures et écritures des preuves QR existantes',()=>{
+  const header=src.split('*/')[0];
+  expect(header.match(/@db-read[^\n]*/)[0]).toContain('hub_scan_labels');
+  expect(header.match(/@db-read[^\n]*/)[0]).toContain('hub_scan_label_box_scans');
+  expect(header.match(/@db-write[^\n]*/)[0]).toContain('hub_scan_label_box_scans');
+});

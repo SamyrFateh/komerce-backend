@@ -80,6 +80,13 @@ jobs:
       reuse_provider_contracts: ${{ steps.gate_reuse.outputs.reuse_provider_contracts }}
       reuse_coverage: ${{ steps.gate_reuse.outputs.reuse_coverage }}
       reuse_previous_head: ${{ steps.gate_reuse.outputs.reuse_previous_head }}
+      reuse_backend_head: ${{ steps.gate_reuse.outputs.reuse_backend_head }}
+      reuse_migrations_head: ${{ steps.gate_reuse.outputs.reuse_migrations_head }}
+      reuse_from_scratch_head: ${{ steps.gate_reuse.outputs.reuse_from_scratch_head }}
+      reuse_dashboard_head: ${{ steps.gate_reuse.outputs.reuse_dashboard_head }}
+      reuse_boutique_head: ${{ steps.gate_reuse.outputs.reuse_boutique_head }}
+      reuse_governance_head: ${{ steps.gate_reuse.outputs.reuse_governance_head }}
+      reuse_provider_contracts_head: ${{ steps.gate_reuse.outputs.reuse_provider_contracts_head }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -134,39 +141,15 @@ jobs:
             exit 0
           fi
 
-          PREVIOUS_META="$(node -e '
-            const fs=require("fs");
-            const data=JSON.parse(fs.readFileSync("/tmp/gate-reuse-runs.json","utf8"));
-            const head=String(process.env.HEAD_SHA||"");
-            const run=(data.workflow_runs||[]).find(r => r.head_sha && r.head_sha !== head);
-            process.stdout.write(run ? String(run.id)+" "+String(run.head_sha) : "");
-          ')"
-          PREVIOUS_RUN_ID="${PREVIOUS_META%% *}"
-          PREVIOUS_HEAD="${PREVIOUS_META#* }"
-          if [ -z "$PREVIOUS_RUN_ID" ] || [ -z "$PREVIOUS_HEAD" ] || [ "$PREVIOUS_HEAD" = "$PREVIOUS_META" ]; then
-            echo "No prior completed PR-enforcement run found; no proof reused."
-            exit 0
-          fi
-
-          if ! git fetch --no-tags --depth=128 origin "$PREVIOUS_HEAD" "$BASE_SHA" "$HEAD_SHA"; then
-            echo "Previous/current ancestry unavailable; no proof reused."
-            exit 0
-          fi
-
-          if ! curl -fsSL \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$REPOSITORY/actions/runs/$PREVIOUS_RUN_ID/jobs?per_page=100" \
-            > /tmp/gate-reuse-jobs.json; then
-            echo "Previous job metadata unavailable; no proof reused."
+          if ! git fetch --no-tags --depth=128 origin "$BASE_SHA" "$HEAD_SHA"; then
+            echo "History unavailable; no proof reused."
             exit 0
           fi
 
           node scripts/ci-gate-reuse.js \
-            --previous-head "$PREVIOUS_HEAD" \
+            --runs-json /tmp/gate-reuse-runs.json \
             --current-head "$HEAD_SHA" \
             --current-base "$BASE_SHA" \
-            --jobs-json /tmp/gate-reuse-jobs.json \
             --github-output "$GITHUB_OUTPUT"
 
       - id: rebase_proof
@@ -891,7 +874,10 @@ jobs:
           DASHBOARD_SCOPED: ${{ needs.changes.outputs.dashboard }}
           DASHBOARD_RESULT: ${{ needs.dashboard.result }}
           DASHBOARD_REUSED: ${{ needs.changes.outputs.reuse_dashboard }}
-          DASHBOARD_PREVIOUS_HEAD: ${{ needs.changes.outputs.reuse_previous_head }}
+          DASHBOARD_PREVIOUS_HEAD: ${{ needs.changes.outputs.reuse_dashboard_head }}
+          DB_PREVIOUS_HEAD: ${{ needs.changes.outputs.reuse_from_scratch_head }}
+          MIGRATIONS_PREVIOUS_HEAD: ${{ needs.changes.outputs.reuse_migrations_head }}
+          BACKEND_PREVIOUS_HEAD: ${{ needs.changes.outputs.reuse_backend_head }}
           REBASE_NO_IMPACT: ${{ needs.changes.outputs.rebase_no_impact }}
           UNIT_REPAIR_ONLY: ${{ needs.changes.outputs.unit_repair_only }}
         shell: bash
@@ -902,6 +888,9 @@ jobs:
             echo "- Job result: $DASHBOARD_RESULT"
             echo "- Previous proof reused: $DASHBOARD_REUSED"
             echo "- Previous HEAD: ${DASHBOARD_PREVIOUS_HEAD:-none}"
+            echo "- DB proof HEAD: ${DB_PREVIOUS_HEAD:-none}"
+            echo "- Migration proof HEAD: ${MIGRATIONS_PREVIOUS_HEAD:-none}"
+            echo "- Backend proof HEAD: ${BACKEND_PREVIOUS_HEAD:-none}"
             echo "- Rebase no-impact: $REBASE_NO_IMPACT"
             echo "- Unit-only repair: $UNIT_REPAIR_ONLY"
           } | tee -a "$GITHUB_STEP_SUMMARY"
