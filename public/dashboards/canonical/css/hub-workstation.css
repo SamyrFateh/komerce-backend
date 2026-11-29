@@ -1235,7 +1235,7 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-workspace-receive-footer{gap:8px;align-items:center}
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-workspace-receive-footer input:not([type=checkbox]):not([type=radio]){width:clamp(150px,24vw,340px);flex:0 1 auto}
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-quality-v3-qty input{width:64px;max-width:100%}
-.kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-hub-workshop-table-viewport{max-height:none;overflow-x:auto}
+.kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-hub-workshop-table-viewport{max-height:min(32vh,300px);overflow:auto}
 .kmc-hub-po-visual [data-hub-po-notes]{padding:10px 14px;margin:8px 0}
 .kmc-hub-po-visual [data-hub-po-notes]>summary{cursor:pointer;font-size:13px;font-weight:650}
 .kmc-hub-po-visual [data-hub-po-notes] .kmc-hub-journal-form{max-width:560px}

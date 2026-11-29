@@ -35,3 +35,9 @@ test('Hub H1 : relief, onglet actif et récapitulatif non intrusif',()=>{
   expect(css).toContain('.kmc-hub-po-context[hidden]{display:none}');
   expect(css).toContain('.kmc-hub-po-context-toggle[aria-expanded=true]::after');
 });
+
+test('Hub focus: la largeur de la navigation est libérée et le tableau reste borné',()=>{
+  expect(focusCss).toContain('--kmc-shell-sidebar-width:0px');
+  expect(focusCss).toContain('#canonical-admin-root.kmc-hub-app{box-sizing:border-box;width:100%;max-width:none;margin:0;}');
+  expect(css).toContain('max-height:min(32vh,300px);overflow:auto');
+});

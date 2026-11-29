@@ -412,9 +412,9 @@
                 ? 'order:'+String(subject.order_id) : '';
             const link=make(doc,'a','hlc-director-open',
               id.startsWith('po:')?(task.kind==='AUTHORIZE_COMMITMENT'?'Examiner l’engagement':task.kind==='AUTHORIZE_PAYMENT'?'Examiner le paiement':'Examiner la PO'):id.startsWith('order:')?'Examiner la commande':'Ouvrir le marché');
-            const isDecision=['AUTHORIZE_COMMITMENT','AUTHORIZE_PAYMENT'].includes(task.kind)&&id.startsWith('po:');
+            const isDecision=['AUTHORIZE_COMMITMENT','AUTHORIZE_PAYMENT','SUBMIT_PO','RECORD_SENT','CONFIRM_PO'].includes(task.kind)&&id.startsWith('po:');
             link.setAttribute('href',isDecision
-              ? HUB_PATH+'?branch=operations&sel='+encodeURIComponent(id)+'&decision='+(task.kind==='AUTHORIZE_COMMITMENT'?'commitment':'payment')
+              ? HUB_PATH+'?branch=operations&sel='+encodeURIComponent(id)+'&decision='+(task.kind==='AUTHORIZE_COMMITMENT'?'commitment':task.kind==='AUTHORIZE_PAYMENT'?'payment':'buy')
               : '/admin/hub-live?view=execute&market='+encodeURIComponent(market)+(id?'&sel='+encodeURIComponent(id):''));
             row.appendChild(link);
           }
@@ -754,7 +754,7 @@
     const visualOpen=new Map();
     const initialParams=new URLSearchParams(safe(location?.search));
     const initialPO=/^po:[A-Za-z0-9-]{1,128}$/.test(initialParams.get('sel')||'')?initialParams.get('sel').slice(3):null;
-    const initialDecision=canOperate && ['commitment','payment','review','variance'].includes(initialParams.get('decision'))?initialParams.get('decision'):null;
+    const initialDecision=canOperate && ['commitment','payment','review','variance','buy'].includes(initialParams.get('decision'))?initialParams.get('decision'):null;
     const initialMarket=initialParams.get('market');
     const marketQuery=marketReadOnly && initialMarket ? '&market='+encodeURIComponent(initialMarket) : '';
     const visualBoardEndpoint='/api/hub/board?view=po'+marketQuery;
@@ -1174,7 +1174,7 @@
         // Quantités reçues complètes ne prouvent pas le contrôle qualité ni l'étiquetage.
         const mode=entry.decision==='variance'?'variance':entry.decision?'purchase':stage===4?'reception':stage>=0&&stage<4?'purchase':null;
         entry.panel.classList.toggle('is-direction-decision',Boolean(entry.decision));
-        const actionLabel=entry.decision==='commitment'?'Validation de l’engagement':entry.decision==='payment'?'Autorisation de paiement':entry.decision==='review'?'Décisions PO':entry.decision==='variance'?'Arbitrage d’écart fournisseur':visualLanes[stage]||'À vérifier';
+        const actionLabel=entry.decision==='commitment'?'Validation de l’engagement':entry.decision==='payment'?'Autorisation de paiement':entry.decision==='review'?'Décisions PO':entry.decision==='buy'?'Achats fournisseur':entry.decision==='variance'?'Arbitrage d’écart fournisseur':visualLanes[stage]||'À vérifier';
         if(entry.loading||entry.handle?.busy?.())continue;
         if(entry.mode===mode && entry.handle){
           if(entry.actionTitle)entry.actionTitle.textContent=actionLabel;

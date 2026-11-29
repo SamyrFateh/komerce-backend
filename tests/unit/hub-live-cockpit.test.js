@@ -238,11 +238,11 @@ describe('Mode Achat compact du Kanban', () => {
   function nodes(node,predicate){return [node,...node.children.flatMap(n=>nodes(n,predicate))].filter(predicate);}
   const po={id:'p1',ref:'PO-1',status:'draft',step:{key:'draft'},lines:[],order_ids:[],
     totals:{effective:2,missing:2},amount:{derived:true,amount:20,currency:'EUR'},authorizations:{}};
-  function mount(viewer, isReadOnly=false, compactPO=false){
+  function mount(viewer, isReadOnly=false, compactPO=false, fixture=po, decisionOnly=null){
     const host=element('div'),act=jest.fn();
     const state={sel:{type:'po',id:'p1'},selectionInitialized:true};
-    cockpit.render(host,{document:{createElement:element},dossier:{purchase_orders:[po],cockpit:{viewer}},
-      state,isReadOnly,purchaseOnly:true,compactPO,act});
+    cockpit.render(host,{document:{createElement:element},dossier:{purchase_orders:[fixture],cockpit:{viewer}},
+      state,isReadOnly,purchaseOnly:true,compactPO,decisionOnly,act});
     return {host,act,state};
   }
   test('ouvre uniquement le formulaire canonique engagement et ne poste rien à l’ouverture',()=>{
@@ -261,6 +261,20 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
     expect(nodes(host,n=>n.attrs['data-hlc-form'])).toHaveLength(0);
     expect(act).not.toHaveBeenCalled();
+  });
+  test.each([['validation','draft'],['engaged','notified'],['sent','notified']])('agent compact sans grant : %s reste informatif',(key,status)=>{
+    const fixture={...po,status,step:{key},sent_at:key==='sent'?'2026-11-29T10:00:00Z':null,authorizations:{commitment:{}}};
+    const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture);
+    expect(nodes(host,n=>Object.hasOwn(n.attrs,'data-hub-purchase-waiting'))).toHaveLength(1);
+    expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+    expect(act).not.toHaveBeenCalled();
+  });
+  test('Direction achats : seule la soumission active avec grant',()=>{
+    const fixture={...po,step:{key:'validation'},authorizations:{commitment:{}}};
+    const allowed=mount({role:'agent_hub',can_authorize_commitment:true},false,true,fixture,'buy');
+    expect(nodes(allowed.host,n=>n.attrs['data-hlc-action']).map(n=>n.attrs['data-hlc-action'])).toEqual(['submit-po']);
+    const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture,'buy');
+    expect(nodes(denied.host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
   });
   test('ancien atelier hors poste compact : sans délégation, engagement désactivé et pas de formulaire',()=>{
     const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false});
