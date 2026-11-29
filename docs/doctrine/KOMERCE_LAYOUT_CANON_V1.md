@@ -11,7 +11,7 @@ Ce contrat complète `KOMERCE_VISUAL_CANON_V1.md` :
 
 ## Référence
 
-La composition cible est celle des **derniers mocks Komerce validés dans la revue du 9 octobre 2026** :
+La composition de base issue de la revue du 9 octobre 2026 est actualisée par le mock directeur V5.4 gelé (#5315, SHA-256 `c18493c4055827fe0355a4697d6bc142fba3ddffa415722f63649d2625701a2c`) et l'exigence propriétaire du 29 novembre : exploitation de la surface utile. Les valeurs ci-dessous sont des cibles d'implémentation à qualifier, pas une certification de parité :
 
 - sidebar sombre ;
 - Hero en haut de la surface ;
@@ -27,7 +27,7 @@ Les mocks servent de référence de composition. Le CSS `komerce-layout-canon-v1
 Pour un viewport de référence proche de **1672×941** :
 
 1. le contenu commence au même niveau sur toutes les rubriques ;
-2. le Hero a une hauteur canonique de **150 px** ;
+2. le Hero a une hauteur naturelle, minimum desktop **112 px**, sans plafond qui tronque le contenu ;
 3. le Hero occupe toute la largeur utile ;
 4. le marché, la période ou les contrôles essentiels appartiennent visuellement au Hero ;
 5. la bande Attention/KPI suit immédiatement, en quatre colonnes lorsque quatre indicateurs sont présents ;
@@ -43,9 +43,9 @@ Variables canoniques desktop :
 - padding haut : **18 px** ;
 - gap vertical principal : **12 px** ;
 - gap compact : **10 px** ;
-- Hero : **150 px** ;
-- carte Attention/KPI : **104 px** ;
-- largeur utile maximale : **1680 px**.
+- Hero : **112 px minimum**, hauteur naturelle ;
+- carte Attention/KPI : **96 px minimum**, hauteur naturelle ;
+- largeur utile : **100 %** du canvas après navigation et marges communes.
 
 ## Hiérarchie
 
@@ -73,7 +73,7 @@ Ils conservent la même structure de page.
 
 Sous 1180 px :
 
-- Hero réduit à 142 px ;
+- Hero minimum réduit à 104 px ;
 - Attention/KPI passe à 2 colonnes ;
 - densité légèrement réduite.
 
@@ -93,3 +93,7 @@ Sous 760 px :
 - padding local concurrent du canon ;
 - domaine qui définit sa propre hauteur de Hero ;
 - couleur ou décoration utilisée pour compenser une mauvaise hiérarchie.
+
+## Qualification occupation utile — #5315
+
+Contrôler à 1280×800, 1440×900 et 1920×1080 : cadre commun, gouttières raisonnables, largeur utile, titre non tronqué, ordre des zones, premier objet métier visible, absence de débordement horizontal et de hauteur de page forcée en plus de la topbar. Les écrans denses peuvent défiler naturellement ; aucune information ou action ne doit être cachée pour atteindre un seuil. Les contrôles de composant ne remplacent pas la recette Chromium staging avec données réelles, sur toutes les destinations et les rôles autorisés.
