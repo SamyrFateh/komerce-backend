@@ -2900,6 +2900,7 @@ if (inventory.length < 150) {
 }
 
 const SUCCESS_STATUS_OVERRIDES = Object.freeze({
+  'POST /api/purchasing/po/{po_id}/stage-notes/{stage}': '201',
   'POST /api/client-requests': '201',
   'POST /api/client-requests/{ref}/messages': '201',
   'POST /api/markets/{code}/client-requests/{ref}/messages': '201',

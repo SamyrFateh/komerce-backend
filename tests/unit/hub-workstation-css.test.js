@@ -41,3 +41,8 @@ test('Hub focus: la largeur de la navigation est libérée et le tableau reste b
   expect(focusCss).toContain('#canonical-admin-root.kmc-hub-app{box-sizing:border-box;width:100%;max-width:none;margin:0;}');
   expect(css).toContain('max-height:min(32vh,300px);overflow:auto');
 });
+
+test('le Kanban historique reste masqué sans dérogation CSS',()=>{
+  expect(css).toContain('.kmc-hub-board-scroll[hidden][hidden]{display:none}');
+  expect(css).not.toContain('display:none!important');
+});

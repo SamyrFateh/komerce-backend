@@ -1190,7 +1190,7 @@
 /* #5239: état de chargement neutre, jamais de flash de la vue historique. */
 .kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-app-search[hidden],
 .kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-global-toolbar[hidden],
-.kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-board-scroll[hidden]{display:none!important}
+.kmc-hub-app .kmc-hub-app-workspace > .kmc-hub-board-scroll[hidden][hidden]{display:none}
 .kmc-hub-po-loading{min-height:calc(100dvh - 220px);display:grid;place-items:center;color:#647588;font-size:14px}
 
 /* #5239 — relief tactile des commandes Hub, sans couleur de statut décorative. */
