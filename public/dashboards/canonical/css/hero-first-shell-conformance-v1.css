@@ -3,7 +3,7 @@
  * Makes the real canonical shell match the approved mocks on overview dashboards.
  * Presentation only.
  *
- * Composition: Sidebar → Hero (first visible block, 150px) → Attention/KPI → Primary → Secondary.
+ * Composition: Sidebar → Hero (compact, content-sized) → Attention/KPI → Primary → Secondary.
  * Universal search and market context occupy their own in-flow row above the Hero,
  * so they never cover a page title or illustration. Domain tabs remain hidden.
  *
@@ -16,7 +16,7 @@ body.kmc-shell-v4.kmc-hero-first {
   --kmc-hero-controls-right: calc(var(--kmc-layout-page-pad-x, 24px) + var(--kmc-hero-inset));
   --kmc-hero-search-w: 280px;
   --kmc-hero-market-w: 240px;
-  --kmc-hero-lane: 560px;
+  --kmc-hero-lane: clamp(280px, 34%, 560px);
   --kmc-hero-sidebar-w: var(--kmc-shell-sidebar-width, 260px);
 }
 
@@ -34,7 +34,7 @@ body.kmc-shell-v4.kmc-hero-first #canonical-admin-root {
  * and wrappers inside them must not add their own width cap or margin. */
 body.kmc-shell-v4.kmc-hero-first:is([data-kmc-surface$="-workspace"], [data-kmc-surface="client-index"], [data-kmc-surface="users-admin"], [data-kmc-surface="providers-admin"]) #canonical-admin-root {
   box-sizing: border-box;
-  width: min(100%, var(--kmc-layout-max, 1680px));
+  width: min(100%, var(--kmc-layout-max, 100%));
   margin: 0 auto;
   padding: var(--kmc-layout-page-pad-top, 18px) var(--kmc-layout-page-pad-x, 24px) var(--kmc-layout-page-pad-bottom, 24px);
 }
@@ -81,7 +81,7 @@ body.kmc-shell-v4.kmc-hero-first[data-kmc-surface="catalog-workspace"] .kmc-cata
 /* Action Center is its own root: it carries the page padding itself. */
 body.kmc-shell-v4[data-kmc-surface="action-center"] #canonical-admin-root {
   box-sizing: border-box;
-  width: min(100%, var(--kmc-layout-max, 1680px));
+  width: min(100%, var(--kmc-layout-max, 100%));
   margin: 0 auto;
   padding: var(--kmc-layout-page-pad-top, 18px) var(--kmc-layout-page-pad-x, 24px) var(--kmc-layout-page-pad-bottom, 24px);
 }
@@ -92,7 +92,7 @@ body.kmc-shell-v4[data-kmc-surface="action-center"] #canonical-admin-root {
 body.kmc-shell-v4.kmc-hero-first > .kmc-admin-topbar {
   position: relative;
   z-index: 22;
-  width: min(100%, var(--kmc-layout-max, 1680px));
+  width: min(100%, var(--kmc-layout-max, 100%));
   height: 46px;
   min-height: 46px;
   box-sizing: border-box;
@@ -232,7 +232,7 @@ body.kmc-shell-v4.kmc-hero-first #canonical-admin-root.canonical-boot {
 
 /* Orders renders a decision dashboard without the cockpit class: same page frame as the others. */
 body.kmc-shell-v4[data-kmc-surface="orders"] .kmc-dashboard.kmc-decision-dashboard {
-  width: min(100%, var(--kmc-layout-max, 1680px));
+  width: min(100%, var(--kmc-layout-max, 100%));
   max-width: none;
   margin: 0 auto;
   box-sizing: border-box;
@@ -253,7 +253,7 @@ body.kmc-shell-v4.kmc-hero-first .kmc-admin-reference-results {
   body.kmc-shell-v4.kmc-hero-first {
     --kmc-hero-search-w: 200px;
     --kmc-hero-market-w: 168px;
-    --kmc-hero-lane: 400px;
+    --kmc-hero-lane: clamp(180px, 32%, 400px);
   }
 }
 
