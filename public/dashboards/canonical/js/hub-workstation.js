@@ -753,7 +753,7 @@
     const boardHref=HUB_PATH+'?branch=operations'+(marketReadOnly&&initialMarket?'&market='+encodeURIComponent(initialMarket):'');
     let initialSelectionHandled=false;
     const visualLanes=['Engagement','Soumission','Envoi fournisseur','Confirmation & suivi','Réception & QR','Bilan PO'];
-    const workLanes=[{label:'Validation',stages:[0]},{label:'Achats',stages:[1,2,3]},{label:'Réception',stages:[4]},{label:'Emballage',kind:'boxes'},{label:'Expédition',kind:'departure'}];
+    const workLanes=[{label:'Engagement',stages:[0]},{label:'Achats',stages:[1,2,3]},{label:'Réception',stages:[4]},{label:'Emballage',kind:'boxes'},{label:'Expédition',kind:'departure'}];
     const visualStage=p=>{
       if(p.physical_settled===true)return 5;
       if(p.reception_complete)return 4;
@@ -764,6 +764,11 @@
       // affichées sont les faits de la portion locale, sans faux engagement validé.
       return marketReadOnly ? ({draft:0,issued_not_sent:2,sent:3})[p.purchase_stage]??-1 : -1;
     };
+    // Le scan d'entrée identifie uniquement le dossier, sans mutation métier.
+    const displayPORef=p=>safe(p.reference).startsWith(p.market+'-')?safe(p.reference):p.market+'-'+safe(p.reference);
+    const poHealth=p=>p.anomalies>0||visualStage(p)<0?'issue':'unknown';
+    const healthLabel=p=>poHealth(p)==='issue'?'Souci à traiter':'Délai non qualifié';
+    const receiptDate=p=>{const dates=(p.receipt_evidence||[]).map(r=>r.received_at).filter(d=>d&&Number.isFinite(Date.parse(d))).sort((a,b)=>Date.parse(b)-Date.parse(a));return dates[0]?new Date(dates[0]).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):null;};
     // Le focus d'un bouton ou d'un filtre ne doit jamais immobiliser le Kanban.
     const editingPO=()=>{
       const element=doc.activeElement;
@@ -864,8 +869,8 @@
             const actions=make(doc,'div','kmc-hub-po-v8-actions');
             const content=make(doc,'div','kmc-hub-po-v8-content');
             const orders=make(doc,'div','kmc-hub-po-v8-order-card');
-            const proofs=make(doc,'aside','kmc-hub-po-v8-proofs');
-            const main=make(doc,'div','kmc-hub-po-v8-main');if(decision)main.append(orders,actions);else main.append(actions,orders);content.append(main,proofs);
+            const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
+            const main=make(doc,'div','kmc-hub-po-v8-main');if(decision){main.append(orders,actions);content.append(main,proofs);}else{const disclosure=make(doc,'details','kmc-hub-po-context');disclosure.append(make(doc,'summary','','Consulter le dossier complet'),orders,proofs);main.append(actions,disclosure);content.append(main);}
             panel.append(summary,content);visualPanels.appendChild(panel);
             visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,handle:null,mode:null,loading:false});
           }
@@ -882,13 +887,14 @@
         visualChrome=make(doc,'section','kmc-hub-po-v8-chrome');
         const top=make(doc,'div','kmc-hub-po-v8-topline');
         const heading=make(doc,'div','kmc-hub-po-v8-heading');
-        heading.append(make(doc,'small','kmc-hub-po-v8-eyebrow','Hub / poste de travail'),make(doc,'h2','','Kanban opérationnel'),make(doc,'p','kmc-hub-po-v8-muted',marketReadOnly?'Cinq postes de travail · Suivi des marchés autorisés, sans geste physique.':'Cinq postes de travail · Chaque dossier avance indépendamment.'));
+        heading.append(make(doc,'h2','','Hub'));
         top.appendChild(heading);
         visualControls=make(doc,'div','kmc-hub-po-v8-board-controls');top.appendChild(visualControls);
         const toolbar=make(doc,'div','kmc-hub-po-v8-toolbar');
         visualMarketSelect=make(doc,'select','');visualMarketSelect.setAttribute('aria-label','Filtrer les PO par marché');visualMarketSelect.setAttribute('data-hub-v8-market','');
         visualMarketSelect.addEventListener('change',()=>{visualMarket=visualMarketSelect.value;renderVisualPO();});
-        search.remove();toolbar.append(visualMarketSelect,search);
+        search.remove();search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);toolbar.append(visualMarketSelect,search);
+        search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const code=safe(search.value).trim().toUpperCase();if(!code)return;const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));if(matches.length===1)visualSelect(createVisualEntry(matches[0]));});
         visualChrome.append(top,toolbar,headerCount);
         visualHost.append(visualTabs,visualChrome,visualBoard,visualPanels);
         root.insertBefore(visualHost,scroll);
@@ -905,7 +911,7 @@
         }
       }
       const term=safe(search.value).trim().toLocaleLowerCase('fr');
-      const filtered=all.filter(p=>(visualMarket==='ALL'||p.market===visualMarket)&&[p.reference,p.market,p.supplier,...(p.order_references||[])].some(v=>safe(v).toLocaleLowerCase('fr').includes(term)));
+      const filtered=all.filter(p=>(visualMarket==='ALL'||p.market===visualMarket)&&[displayPORef(p),p.reference,p.market,p.supplier,...(p.order_references||[])].some(v=>safe(v).toLocaleLowerCase('fr').includes(term)));
       const markets=[...new Set([...visualMarkets,...all.map(p=>p.market),...rows.map(o=>o.market)].filter(m=>/^[A-Z]{2}$/.test(String(m||''))))].sort();
       if(visualMarket!=='ALL'&&!markets.includes(visualMarket))visualMarket='ALL';
       visualMarketSelect.replaceChildren();
@@ -921,12 +927,11 @@
         const button=make(doc,'button','kmc-hub-app-branch',label);button.type='button';button.setAttribute('data-hub-v8-view',view);button.setAttribute('aria-pressed',String(visualView===view));
         button.addEventListener('click',()=>{visualView=view;renderVisualPO();});visualControls.appendChild(button);
       }
-      const ordersLink=make(doc,'a','kmc-hub-app-branch','Vue commandes');
-      ordersLink.setAttribute('href',boardHref+'&ux=legacy');visualControls.appendChild(ordersLink);
       const reloadButton=make(doc,'button','kmc-hub-app-branch','Actualiser');
       reloadButton.type='button';reloadButton.addEventListener('click',async()=>{reloadButton.disabled=true;try{await visualRefresh();}catch(error){headerCount.textContent=error.message;}finally{reloadButton.disabled=false;}});visualControls.appendChild(reloadButton);
       visualTabs.replaceChildren();
-      const back=make(doc,'button','kmc-hub-app-branch','Kanban');
+      visualTabs.hidden=visualOpen.size===0;
+      const back=make(doc,'button','kmc-hub-app-branch','Accueil');
       back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));visualTabs.appendChild(back);
       for(const [id,entry] of visualOpen){
         const tab=make(doc,'button','kmc-hub-app-branch',entry.po.reference);
@@ -942,12 +947,12 @@
         if(visualOpen.get(visualActive)?.decision){
           const backDirection=make(doc,'a','kmc-hub-app-branch','Retour Direction Hub');backDirection.setAttribute('href',HUB_PATH+'?branch=direction');visualTabs.appendChild(backDirection);
         }
-        const refreshTab=make(doc,'button','kmc-hub-app-branch','Actualiser le dossier');
+        const refreshTab=make(doc,'button','kmc-hub-app-branch kmc-hub-po-refresh','Actualiser le dossier');
         refreshTab.type='button';refreshTab.addEventListener('click',async()=>{
           const entry=visualOpen.get(visualActive);
           if(entry?.loading||entry?.handle?.busy?.())return;
           // Relecture du statut sans détruire le formulaire en cours.
-          refreshTab.disabled=true;try{await visualRefresh();}catch(error){if(entry?.summary)entry.summary.appendChild(make(doc,'p','','Actualisation indisponible : '+error.message));}finally{refreshTab.disabled=false;}
+          refreshTab.disabled=true;try{await visualRefresh();if(entry?.handle&&!entry.loading&&!entry.handle.busy?.())await entry.handle.reload?.();}catch(error){if(entry?.summary)entry.summary.appendChild(make(doc,'p','','Actualisation indisponible : '+error.message));}finally{refreshTab.disabled=false;}
         });visualTabs.appendChild(refreshTab);
       }
       visualBoard.hidden=Boolean(visualActive);
@@ -957,8 +962,9 @@
         const card=make(doc,'button','kmc-hub-po-v8-card');
         card.type='button';card.setAttribute('data-hub-po-v8-card',p.id);
         const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception / contrôle / QR':'Étape à vérifier';
-        card.append(make(doc,'strong','',p.reference),make(doc,'small','kmc-hub-po-v8-muted',marketReadOnly?'Suivi de la PO':p.supplier||'Fournisseur non renseigné'),make(doc,'small','kmc-hub-po-v8-muted',p.market+' · '+p.ordered+' articles'),make(doc,'span','kmc-hub-po-v8-tag',status));
-        if(stage===4)card.appendChild(make(doc,'small','',p.received+' / '+p.expected+' reçus'));
+        const identity=make(doc,'div','kmc-hub-po-card-identity');identity.append(make(doc,'strong','',displayPORef(p)));
+        const health=make(doc,'span','kmc-hub-po-health is-'+poHealth(p));health.setAttribute('aria-label',healthLabel(p));health.title=healthLabel(p);identity.appendChild(health);card.appendChild(identity);
+        card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
         if(visualView==='exceptions')for(const e of p.exceptions||[])card.appendChild(make(doc,'small','',e.reason||e.kind));
         card.addEventListener('click',()=>{
           visualSelect(createVisualEntry(p));
@@ -970,11 +976,12 @@
           lane.setAttribute('data-hub-v8-lane',String(i));
           const title=make(doc,'h3','kmc-hub-po-v8-lanehead');
           title.appendChild(make(doc,'span','',work.label));
+          if(user?.role==='agent_hub'&&i<2)title.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Pour information'));
           lane.appendChild(title);
           if(work.kind){
             // Accès direct aux ateliers : aucune quantité inventée sur le Kanban.
             const available=markets.filter(m=>visualMarket==='ALL'||m===visualMarket);
-            const rails=work.kind==='departure'?[['SEA_STANDARD','Maritime'],['AIR_EXPRESS','Aérien'],[null,'À affecter']]:[[undefined,'Préparation COMBOX']];
+            const rails=[['SEA_STANDARD','Maritime'],['AIR_EXPRESS','Aérien'],[null,'À affecter']];
             for(const [rail,label] of rails){
               const group=make(doc,'div','kmc-hub-po-v8-log-group');
               group.appendChild(make(doc,'strong','',label));
@@ -986,13 +993,7 @@
                   const card=make(doc,'button','kmc-hub-po-v8-card');
                   card.type='button';card.setAttribute('data-hub-workshop',work.kind);
                   card.append(make(doc,'strong','',task.market+' · '+task.relay_code));
-                  if(work.kind==='boxes'){
-                    card.appendChild(make(doc,'small','',task.to_pack+' article(s) à emballer · '+task.boxes_in_progress+' COMBOX en cours'));
-                    card.appendChild(make(doc,'small','',task.rail==='SEA_STANDARD'?'Maritime':task.rail==='AIR_EXPRESS'?'Aérien':'À affecter'));
-                  }else{
-                    card.appendChild(make(doc,'small','',(task.boxes_to_dispatch+task.boxes_to_attach+task.boxes_to_handover)+' COMBOX à traiter'));
-                    card.appendChild(make(doc,'small','',task.boxes_to_dispatch+' sortie · '+task.boxes_to_attach+' à rattacher · '+task.boxes_to_handover+' à remettre'));
-                  }
+                  card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',work.kind==='boxes'?'À préparer':'À expédier'));
                   card.addEventListener('click',()=>openLogistics(task.market,work.kind,rail,task));
                   group.appendChild(card);
                 }
@@ -1032,9 +1033,9 @@
         entry.po=p;entry.actions.hidden=false;
         const stage=visualStage(p);
         const dossierHead=make(doc,'div','kmc-hub-po-v8-dossier-head');
-        const identity=make(doc,'div','');identity.append(make(doc,'small','kmc-hub-po-v8-eyebrow',(marketReadOnly?'Dossier PO · ':'Dossier fournisseur · ')+p.market),make(doc,'h2','',p.reference),make(doc,'strong','',marketReadOnly?'Périmètre du marché':p.supplier||'Fournisseur non renseigné'));
-        dossierHead.append(identity,make(doc,'span','kmc-hub-po-v8-tag'+(stage===0?' is-neutral':stage===5?' is-green':''),visualLanes[stage]||'À vérifier'));entry.summary.appendChild(dossierHead);
-        const metrics=make(doc,'div','kmc-hub-po-v8-metrics');
+        const identity=make(doc,'div','');identity.append(make(doc,'h2','',displayPORef(p)));if(entry.decision)identity.append(make(doc,'strong','',p.supplier||'Fournisseur non renseigné'));
+        const health=make(doc,'span','kmc-hub-po-dossier-health',healthLabel(p));health.setAttribute('data-hub-health',poHealth(p));dossierHead.append(identity,health);entry.summary.appendChild(dossierHead);
+        const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.hidden=!entry.decision;
         for(const [label,value] of (stage<4?[['Attendus',p.ordered]]:[['Reçus',p.received],...(p.missing>0?[['Reliquat',p.missing]]:[])])){
           const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',String(value)));metrics.appendChild(metric);
         }entry.summary.appendChild(metrics);
@@ -1088,7 +1089,7 @@
           continue;
         }
         entry.mode=mode;entry.handle=null;
-        entry.actionEyebrow=make(doc,'small','kmc-hub-po-v8-eyebrow','Action en cours');
+        entry.actionEyebrow=make(doc,'small','kmc-hub-po-v8-eyebrow','');entry.actionEyebrow.hidden=true;
         entry.actionTitle=make(doc,'h3','',actionLabel);
         entry.actions.replaceChildren(entry.actionEyebrow,entry.actionTitle);
         const actionHost=make(doc,'div','kmc-hub-po-v8-action-host');entry.actions.appendChild(actionHost);
