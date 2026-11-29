@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f19f607a39a166100c5d5924389d7f6b075c75c2
+          ref: dc5d6776d23b1eb84072ae66a63515f4abe0a9c0
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -22,7 +22,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and focused unit regression
         run: |
-          test "$(git rev-parse HEAD)" = "f19f607a39a166100c5d5924389d7f6b075c75c2"
+          test "$(git rev-parse HEAD)" = "dc5d6776d23b1eb84072ae66a63515f4abe0a9c0"
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
           node --check tests/e2e/pricing-atelier-mock.spec.js
           npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js
