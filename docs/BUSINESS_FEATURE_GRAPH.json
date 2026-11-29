@@ -8897,7 +8897,7 @@
         "category": "services",
         "declared": "services/cost-allocation/local-stock-economic-lots.js",
         "resolvedPath": "services/cost-allocation/local-stock-economic-lots.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "economic-engine",
@@ -16261,7 +16261,7 @@
         "category": "services",
         "declared": "services/market-delegation-client-request-service.js",
         "resolvedPath": "services/market-delegation-client-request-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
@@ -16366,7 +16366,7 @@
         "category": "routes",
         "declared": "routes/client-requests.js",
         "resolvedPath": "routes/client-requests.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
@@ -17157,14 +17157,14 @@
         "category": "services",
         "declared": "services/conversation-service.js",
         "resolvedPath": "services/conversation-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "notifications",
         "category": "services",
         "declared": "services/conversation-photo-sanitizer.js",
         "resolvedPath": "services/conversation-photo-sanitizer.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "notifications",
@@ -55237,6 +55237,45 @@
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
+    "hub_scan_labels": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_scan_label_box_scans": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "hub_box_custody_scans": {
+      "writers": [
+        {
+          "feature": "logistics",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
     "international_shipment_charges": {
       "writers": [
         {
@@ -56618,8 +56657,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 736,
-        "technicalNodesOwned": 736,
+        "technicalNodesTotal": 741,
+        "technicalNodesOwned": 741,
         "technicalOrphans": 0
       },
       "dash": {
@@ -56633,8 +56672,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 106,
-        "technicalNodesOwned": 106,
+        "technicalNodesTotal": 107,
+        "technicalNodesOwned": 107,
         "technicalOrphans": 0
       }
     },
