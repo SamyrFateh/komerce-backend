@@ -288,3 +288,33 @@ test('preparation exposes budgets only by explicit server capability, not by cen
     expect(find(view,'Enregistrer la charge')).toBeUndefined();
   }
 });
+
+test('reference configuration is secondary to the grid and uses shared canonical inputs',()=>{
+  const model={scope:'GROUP',central:true,centers:[{id:'a',label:'Hub'},{id:'b',label:'Services'}],families:[],posts:[],resources:[]};
+  const actions={initializeReferences:jest.fn(),configureReference:jest.fn()};
+  const view=createV7CostCenters(doc,model,actions);
+  const grid=view.children.find(n=>n.className==='kmc-v7-center-grid');
+  const config=view.children.find(n=>n.tag==='details');
+  expect(grid.children).toHaveLength(2);
+  expect(view.children.indexOf(grid)).toBeLessThan(view.children.indexOf(config));
+  expect(config.children[0].textContent).toBe('Configurer les centres');
+  expect(config.open).toBeFalsy();
+  expect(find(config,'Initialiser les centres et familles')).toBeTruthy();
+  const fields=all(config).filter(n=>n.tag==='input');
+  expect(fields.map(n=>n.name)).toEqual(['code','label','reason']);
+  expect(fields.every(n=>n.className==='kmc-filter-control')).toBe(true);
+  expect(all(config).filter(n=>n.tag==='label').every(n=>n.className==='kmc-filter-field')).toBe(true);
+  const readOnly=createV7CostCenters(doc,{...model,central:false},actions);
+  expect(find(readOnly,'Initialiser les centres et familles')).toBeUndefined();
+  find(view,'Consulter').click();
+  const detailConfig=view.children.find(n=>n.tag==='details');
+  expect(detailConfig.children[0].textContent).toBe('Configurer ce centre');
+  expect(detailConfig.open).toBeFalsy();
+});
+test('economic input layout is bounded and reuses canonical tokens without KPI styling',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/css/pricing-economic-cockpit.css'),'utf8');
+  expect(css).toMatch(/\.kmc-v7-budget-form\s*\{[^}]*grid-template-columns:repeat\(auto-fit/);
+  expect(css).toMatch(/\.kmc-v7-budget-form\s*\{[^}]*max-width:760px/);
+  expect(css).toMatch(/\.kmc-v7-budget-form\s*\{[^}]*var\(--kmc-line\)/);
+  expect(css).toMatch(/\.kmc-v7-budget-form \.kmc-filter-field\s*\{[^}]*min-width:0/);
+});
