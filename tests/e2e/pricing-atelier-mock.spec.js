@@ -45,7 +45,7 @@ async function mount(page,{autoMarket=false,populated=false,posts=[],reads=[],co
   await expect(page.locator('.kmc-v7v6-session')).toBeVisible();
   if(costStatus===200&&!wrongScope)await expect(nav(page)).toBeVisible();
 }
-for(const viewport of [{width:1536,height:1024},{width:1280,height:800}]){
+for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:1920,height:1080}]){
   test.describe(`Atelier économique V7/V6 — desktop ${viewport.width}`,()=>{
     test.use({viewport});
     test('titre, quatre KPI honnêtes, aucun texte parasite',async({page})=>{
