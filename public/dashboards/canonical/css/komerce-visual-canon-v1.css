@@ -307,9 +307,9 @@ body.kmc-shell-v4 .kmc-admin-shell > [data-canonical-surface] {
 /* One Hero geometry for overview/workspace surfaces. */
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-dashboard-header,
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-workspace-header {
-  min-height: 150px;
+  min-height: var(--kmc-layout-hero-h, 112px);
   box-sizing: border-box;
-  padding: 24px 34% 22px 24px;
+  padding: 12px 34% 12px 18px;
   border: 1px solid color-mix(in srgb, var(--kmc-brand-gold) 40%, var(--kmc-brand-line));
   border-radius: var(--kmc-canon-radius-lg);
   background:
