@@ -763,6 +763,57 @@
     const boardHref=HUB_PATH+'?branch=operations'+(marketReadOnly&&initialMarket?'&market='+encodeURIComponent(initialMarket):'');
     let initialSelectionHandled=false;
     const visualLanes=['Engagement','Soumission','Envoi fournisseur','Confirmation & suivi','Réception & QR','Bilan PO'];
+    const poNoteStages=['commitment','submission','send','confirmation','reception','summary'];
+    function createPONotes(p){
+      const panel=make(doc,'details','kmc-hub-po-v8-proofs');
+      panel.setAttribute('data-hub-po-notes','');
+      panel.appendChild(make(doc,'summary','','Notes'));
+      const body=make(doc,'div','kmc-hub-journal-content');
+      const select=make(doc,'select','');select.setAttribute('aria-label','Étape de la note');
+      const list=make(doc,'div','kmc-hub-journal-list');
+      const form=make(doc,'form','kmc-hub-journal-form');
+      const input=make(doc,'textarea','kmc-hub-journal-textarea');input.rows=2;input.required=true;input.minLength=3;input.maxLength=1500;input.placeholder='Ajouter une note';input.setAttribute('aria-label','Note interne');
+      const submit=make(doc,'button','kmc-hub-journal-publish','Publier');submit.type='submit';
+      const status=make(doc,'span','kmc-hub-journal-feedback');status.setAttribute('role','status');
+      form.append(input,submit,status);body.append(select,list,form);panel.appendChild(body);
+      let active=-1,request=0;
+      const url=key=>'/api/purchasing/po/'+encodeURIComponent(p.id)+'/stage-notes/'+key;
+      const load=async()=>{
+        const key=select.value;if(!key)return;
+        const ticket=++request;
+        try{
+          const data=await requestJSON(fetchFn,url(key));if(ticket!==request)return;
+          list.replaceChildren();
+          for(const note of data.notes||[]){
+            const row=make(doc,'div','kmc-hub-journal-item');
+            row.append(make(doc,'small','kmc-hub-journal-meta',note.author_name+' · '+new Date(note.created_at).toLocaleString('fr-FR')),make(doc,'p','kmc-hub-journal-note',note.body));
+            list.appendChild(row);
+          }
+          status.textContent='';
+        }catch(err){if(ticket===request){list.replaceChildren();status.textContent=err.message||'Notes indisponibles';}}
+      };
+      panel.addEventListener('toggle',()=>{if(panel.open)void load();});
+      select.addEventListener('change',()=>{input.value='';void load();});
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();const key=select.value,content=input.value.trim();
+        if(!key||content.length<3||content.length>1500||submit.disabled)return;
+        submit.disabled=true;select.disabled=true;
+        try{
+          const response=await fetchFn(url(key),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content})});
+          const data=await response.json();if(!response.ok)throw Error(data.error||'Publication refusée');
+          input.value='';await load();
+        }catch(err){status.textContent=err.message||'Publication impossible';}
+        finally{submit.disabled=false;select.disabled=false;}
+      });
+      return {panel,sync(stage){
+        if(stage===active||submit.disabled)return;
+        const old=select.value;active=stage;select.replaceChildren();
+        poNoteStages.forEach((key,i)=>{if(i<=stage){const option=make(doc,'option','',visualLanes[i]);option.value=key;select.appendChild(option);}});
+        select.value=poNoteStages.indexOf(old)>=0&&poNoteStages.indexOf(old)<=stage?old:poNoteStages[stage]||'';
+        panel.hidden=stage<0;
+        if(panel.open)void load();
+      }};
+    }
     const workLanes=[{label:'Engagement',stages:[0]},{label:'Achats',stages:[1,2,3]},{label:'Réception',stages:[4]},{label:'Emballage',kind:'boxes'},{label:'Expédition',kind:'departure'}];
     const visualStage=p=>{
       if(p.physical_settled===true)return 5;
@@ -888,8 +939,10 @@
             const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
             const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=decision?null:make(doc,'div','kmc-hub-po-context');
             if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.hidden=true;contextPanel.append(orders,proofs);main.append(actions,contextPanel);content.append(main);}
+            const notes=canOperate?createPONotes(p):null;
+            if(notes)main.appendChild(notes.panel);
             panel.append(summary,content);visualPanels.appendChild(panel);
-            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,contextOpen:false,handle:null,mode:null,loading:false});
+            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:false,handle:null,mode:null,loading:false});
           }
           return key;
     }
@@ -1053,6 +1106,7 @@
         if(!p){entry.summary.appendChild(make(doc,'p','','PO indisponible ou annulée.'));entry.actions.hidden=true;continue;}
         entry.po=p;entry.actions.hidden=false;
         const stage=visualStage(p);
+        entry.notes?.sync(stage);
         const dossierHead=make(doc,'div','kmc-hub-po-v8-dossier-head');
         const identity=make(doc,'div','');identity.append(make(doc,'h2','',displayPORef(p)));if(entry.decision)identity.append(make(doc,'strong','',p.supplier||'Fournisseur non renseigné'));
         dossierHead.appendChild(identity);
