@@ -659,11 +659,10 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   const table=page.locator('[data-hlc-compact-purchase-lines]');
   await expect(table.locator('tbody tr')).toHaveCount(30);
   const purchase=page.locator('[data-hlc-purchase-only]');
-  await expect(purchase.locator('[data-hlc-action="record-sent"]')).toBeVisible();
-  await expect(purchase.locator('[data-hlc-compact-direction-actions] [data-hlc-action="authorize-payment"]')).toBeDisabled();
-  await purchase.locator('[data-hlc-action="record-sent"]').click();
-  await expect(purchase.locator('[data-hlc-form="sent"]')).toBeVisible();
-  await expect(purchase.locator('[data-hlc-form]')).toHaveCount(1);
+  await expect(purchase.locator('[data-hub-purchase-waiting]')).toBeVisible();
+  await expect(purchase.locator('[data-hlc-action="record-sent"]')).toHaveCount(0);
+  await expect(purchase.locator('[data-hlc-action="authorize-payment"]')).toHaveCount(0);
+  await expect(purchase.locator('[data-hlc-form]')).toHaveCount(0);
   const geometry=await table.evaluate(el=>({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,height:el.parentElement.getBoundingClientRect().height}));
   expect(geometry.overflow).toBeLessThanOrEqual(1);expect(geometry.tableOverflow).toBeLessThanOrEqual(1);expect(geometry.height).toBeLessThanOrEqual(302);
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);

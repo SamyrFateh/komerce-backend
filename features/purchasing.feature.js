@@ -176,6 +176,7 @@ module.exports = {
     ],
     tests: [
       'tests/unit/purchasing-order-detail.test.js',
+      'tests/unit/purchasing-stage-notes.test.js',
       'tests/unit/hub-administration-board.test.js',
       'tests/integration/purchasing-order-detail-postgres.test.js',
       'tests/unit/purchase-line-snapshot.test.js',
