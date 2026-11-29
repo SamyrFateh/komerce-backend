@@ -56,7 +56,7 @@
     "healthy": 34,
     "attention": 6,
     "blocked": 0,
-    "businessDependencies": 344,
+    "businessDependencies": 347,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -1665,6 +1665,7 @@
           "consumer": "notifications",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -6937,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 197,
+            "count": 199,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7325,6 +7326,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/canonical/css/client-requests.css",
+                "resolvedPath": "public/dashboards/canonical/css/client-requests.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/canonical/css/cockpit-legacy-v1.css",
                 "resolvedPath": "public/dashboards/canonical/css/cockpit-legacy-v1.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7557,6 +7563,11 @@
               {
                 "declared": "dashboards/canonical/js/client-index.js",
                 "resolvedPath": "public/dashboards/canonical/js/client-index.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/js/client-requests.js",
+                "resolvedPath": "public/dashboards/canonical/js/client-requests.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9432,7 +9443,7 @@
             ]
           }
         },
-        "totalFiles": 493,
+        "totalFiles": 495,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -10638,6 +10649,13 @@
         },
         {
           "consumer": "market-control-plane",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -23568,7 +23586,7 @@
             ]
           },
           "migrations": {
-            "count": 23,
+            "count": 24,
             "files": [
               {
                 "declared": "migrations/193_market_delegation_capability_registry.sql",
@@ -23684,12 +23702,22 @@
                 "declared": "migrations/390_retire_mark_ordered_capability.sql",
                 "resolvedPath": "migrations/390_retire_mark_ordered_capability.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/457_on_demand_conversations.sql",
+                "resolvedPath": "migrations/457_on_demand_conversations.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
           "routes": {
-            "count": 15,
+            "count": 16,
             "files": [
+              {
+                "declared": "routes/client-requests.js",
+                "resolvedPath": "routes/client-requests.js",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "routes/market-delegation-cash-control.js",
                 "resolvedPath": "routes/market-delegation-cash-control.js",
@@ -23768,7 +23796,7 @@
             ]
           },
           "services": {
-            "count": 19,
+            "count": 20,
             "files": [
               {
                 "declared": "services/capability-registry.js",
@@ -23789,6 +23817,11 @@
                 "declared": "services/market-delegation-client-case-service.js",
                 "resolvedPath": "services/market-delegation-client-case-service.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/market-delegation-client-request-service.js",
+                "resolvedPath": "services/market-delegation-client-request-service.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "services/market-delegation-cost-statement-service.js",
@@ -23868,7 +23901,7 @@
             ]
           },
           "tests": {
-            "count": 52,
+            "count": 54,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -23913,6 +23946,11 @@
               {
                 "declared": "tests/e2e-api/market-delegation.structure.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/market-delegation.structure.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/on-demand-conversations.test.js",
+                "resolvedPath": "tests/integration/on-demand-conversations.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -23963,6 +24001,11 @@
               {
                 "declared": "tests/unit/market-delegation-client-case-service.test.js",
                 "resolvedPath": "tests/unit/market-delegation-client-case-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/market-delegation-client-request-service.test.js",
+                "resolvedPath": "tests/unit/market-delegation-client-request-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -24133,7 +24176,7 @@
             ]
           }
         },
-        "totalFiles": 114,
+        "totalFiles": 119,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -24160,6 +24203,10 @@
           },
           {
             "table": "ceiling_templates",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "client_requests",
             "resolution": "declared-table-owner"
           },
           {
@@ -24210,6 +24257,12 @@
           },
           {
             "table": "ceiling_templates",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -24277,6 +24330,10 @@
           {
             "table": "product_market_price_drafts",
             "lifecycleOwner": "market-autonomy"
+          },
+          {
+            "table": "product_skus",
+            "lifecycleOwner": "catalog"
           },
           {
             "table": "products",
@@ -24323,6 +24380,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "client_requests",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "market_cash_control_policies",
             "resolution": "declared-table-owner"
           },
@@ -24370,6 +24431,12 @@
           },
           {
             "table": "ceiling_templates",
+            "mode": "RW",
+            "lifecycleOwner": "market-delegation",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "client_requests",
             "mode": "RW",
             "lifecycleOwner": "market-delegation",
             "ownershipStatus": "owner"
@@ -24437,6 +24504,10 @@
           {
             "table": "product_market_price_drafts",
             "lifecycleOwner": "market-autonomy"
+          },
+          {
+            "table": "product_skus",
+            "lifecycleOwner": "catalog"
           },
           {
             "table": "products",
@@ -24639,7 +24710,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 33
+          "count": 50
         }
       },
       "businessDependencies": [
@@ -24668,6 +24739,13 @@
         },
         {
           "provider": "dashboard",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "decision-signals",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -24717,6 +24795,13 @@
           "channels": [
             "static-code",
             "data-read"
+          ]
+        },
+        {
+          "provider": "notifications",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
           ]
         },
         {
@@ -24800,6 +24885,13 @@
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
+          ]
+        },
+        {
+          "consumer": "notifications",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "data-read"
           ]
         },
         {
@@ -25204,7 +25296,7 @@
             ]
           },
           "services": {
-            "count": 14,
+            "count": 16,
             "files": [
               {
                 "declared": "services/alert-engine.js",
@@ -25220,6 +25312,16 @@
                 "declared": "services/client-notification-service.js",
                 "resolvedPath": "services/client-notification-service.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/conversation-photo-sanitizer.js",
+                "resolvedPath": "services/conversation-photo-sanitizer.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "services/conversation-service.js",
+                "resolvedPath": "services/conversation-service.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "services/notification-service.js",
@@ -25279,7 +25381,7 @@
             ]
           },
           "tests": {
-            "count": 23,
+            "count": 25,
             "files": [
               {
                 "declared": "core/test-whatsapp-notifications.js",
@@ -25334,6 +25436,16 @@
               {
                 "declared": "tests/unit/client-notifications-route.test.js",
                 "resolvedPath": "tests/unit/client-notifications-route.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/conversation-photo-sanitizer.test.js",
+                "resolvedPath": "tests/unit/conversation-photo-sanitizer.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/conversation-service.test.js",
+                "resolvedPath": "tests/unit/conversation-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -25414,14 +25526,21 @@
             ]
           }
         },
-        "totalFiles": 49,
+        "totalFiles": 53,
         "boutiqueManifest": "notifications-client",
         "boutiqueFiles": {
-          "count": 3,
+          "count": 6,
           "files": [
             {
               "declared": "../css/notifications.css",
               "resolvedPath": "public/boutique/css/notifications.css",
+              "category": "css",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../css/on-demand.css",
+              "resolvedPath": "public/boutique/css/on-demand.css",
               "category": "css",
               "exists": true,
               "status": "resolved-on-disk"
@@ -25434,8 +25553,22 @@
               "status": "resolved-on-disk"
             },
             {
+              "declared": "../js/b-on-demand.js",
+              "resolvedPath": "public/boutique/js/b-on-demand.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
               "declared": "../tests/unit/b-notifications.test.js",
               "resolvedPath": "public/boutique/tests/unit/b-notifications.test.js",
+              "category": "tests",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../tests/unit/b-on-demand.test.js",
+              "resolvedPath": "public/boutique/tests/unit/b-on-demand.test.js",
               "category": "tests",
               "exists": true,
               "status": "resolved-on-disk"
@@ -25452,6 +25585,14 @@
           {
             "table": "client_notifications",
             "resolution": "single-writer"
+          },
+          {
+            "table": "conversation_attachments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "conversation_messages",
+            "resolution": "declared-table-owner"
           },
           {
             "table": "notification_log",
@@ -25472,6 +25613,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "conversation_attachments",
+            "mode": "RW",
+            "lifecycleOwner": "notifications",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "conversation_messages",
+            "mode": "RW",
+            "lifecycleOwner": "notifications",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "notification_log",
             "mode": "RW",
             "lifecycleOwner": "notifications",
@@ -25479,6 +25632,10 @@
           }
         ],
         "readsTables": [
+          {
+            "table": "client_requests",
+            "lifecycleOwner": "market-delegation"
+          },
           {
             "table": "incidents",
             "lifecycleOwner": "incident-management"
@@ -25520,6 +25677,14 @@
             "resolution": "single-writer"
           },
           {
+            "table": "conversation_attachments",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "conversation_messages",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "notification_log",
             "resolution": "declared-table-owner"
           }
@@ -25538,6 +25703,18 @@
             "ownershipStatus": "owner"
           },
           {
+            "table": "conversation_attachments",
+            "mode": "RW",
+            "lifecycleOwner": "notifications",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "conversation_messages",
+            "mode": "RW",
+            "lifecycleOwner": "notifications",
+            "ownershipStatus": "owner"
+          },
+          {
             "table": "notification_log",
             "mode": "RW",
             "lifecycleOwner": "notifications",
@@ -25545,6 +25722,10 @@
           }
         ],
         "readsTables": [
+          {
+            "table": "client_requests",
+            "lifecycleOwner": "market-delegation"
+          },
           {
             "table": "incidents",
             "lifecycleOwner": "incident-management"
@@ -25578,6 +25759,11 @@
       "interfaces": {
         "internalApis": [
           {
+            "fn": "append / list / attachment / setRetention / purgeExpired",
+            "file": "services/conversation-service.js",
+            "status": "resolved"
+          },
+          {
             "fn": "buildRelayMapUrl / formatRelayPoint / appendRelayLocation",
             "file": "services/notifications/relay-location.js",
             "status": "resolved"
@@ -25588,7 +25774,7 @@
             "status": "resolved"
           },
           {
-            "fn": "emitOrderMilestone / emitExceptional / resolveOrderMilestones",
+            "fn": "emitOrderMilestone / emitExceptional / resolveOrderMilestones / emitClientRequestReply",
             "file": "services/client-notification-service.js",
             "status": "resolved"
           },
@@ -25639,6 +25825,7 @@
           "provider": "auth-identity",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
+            "static-code",
             "data-read"
           ]
         },
@@ -25659,6 +25846,13 @@
         },
         {
           "provider": "logistics",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "data-read"
+          ]
+        },
+        {
+          "provider": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "data-read"
@@ -25732,6 +25926,13 @@
         },
         {
           "consumer": "market",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "market-delegation",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
