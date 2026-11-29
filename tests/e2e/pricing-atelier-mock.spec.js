@@ -94,6 +94,33 @@ for(const viewport of [{width:1536,height:1024},{width:1280,height:800}]){
       expect(posts[0]).toMatchObject({path:'/api/admin/workspaces/pricing/market/KM/cost-centers/posts/p1/budget-revisions',body:{amountNative:'1300',currency:'EUR',expectedRevision:2,reason:'Recette budget'}});
       expect(posts[0].body.requestKey).toBeTruthy();
     });
+    test('configuration secondaire, saisie compacte et cartes prioritaires',async({page})=>{
+      await mount(page,{populated:true});
+      const host=page.locator('[data-v7-centers]');
+      const grid=host.locator('.kmc-v7-center-grid');
+      const config=host.locator('details').filter({has:page.locator('summary',{hasText:'Configurer les centres'})}).first();
+      await expect(grid).toBeVisible();
+      await expect(config.locator('summary').first()).toBeVisible();
+      await expect(config.getByRole('button',{name:'Initialiser les centres et familles'})).toBeHidden();
+      await expect(config.locator('input[name=code]')).toBeHidden();
+      expect(await grid.evaluate(n=>n.nextElementSibling?.tagName)).toBe('DETAILS');
+      await config.locator('summary').first().click();
+      await config.locator('summary',{hasText:'Ajouter un centre'}).click();
+      const form=config.locator('.kmc-v7-budget-form');
+      await expect(form.locator('input[name=code]')).toBeVisible();
+      await expect(form.locator('input.kmc-filter-control')).toHaveCount(3);
+      await expect(form.locator('.kmc-v7-metric')).toHaveCount(0);
+      const size=await form.boundingBox();expect(size.width).toBeLessThanOrEqual(760);
+      const code=await form.locator('input[name=code]').boundingBox();
+      const label=await form.locator('input[name=label]').boundingBox();
+      expect(Math.abs(code.y-label.y)).toBeLessThan(2);
+      await config.locator('summary').first().click();
+      await expect(config.locator('input[name=code]')).toBeHidden();
+      await grid.getByRole('button',{name:'Consulter',exact:true}).click();
+      await expect(host.getByText('Configurer ce centre',{exact:true})).toBeVisible();
+      await expect(host.locator('input[name=code]')).toHaveCount(3);
+      await expect(host.locator('input[name=code]:visible')).toHaveCount(0);
+    });
     test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
       await mount(page,{populated:true});
       await expect(nav(page).getByRole('button')).toHaveText(['Centres de coûts','Activité','Rentabilité']);
