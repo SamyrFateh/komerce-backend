@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dc5d6776d23b1eb84072ae66a63515f4abe0a9c0
+          ref: a79fdad56a8bc8219fb113f985a46aff7d7f71b2
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -22,13 +22,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and focused unit regression
         run: |
-          test "$(git rev-parse HEAD)" = "dc5d6776d23b1eb84072ae66a63515f4abe0a9c0"
+          test "$(git rev-parse HEAD)" = "a79fdad56a8bc8219fb113f985a46aff7d7f71b2"
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
           node --check tests/e2e/pricing-atelier-mock.spec.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js tests/unit/base-css.test.js tests/unit/komerce-visual-canon-v1.test.js tests/unit/canonical-unified-chrome-v1.test.js tests/unit/komerce-layout-canon-v1.test.js
       - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick --base 94ffae1cbca9619f4d9e6cf0d24c8ad9d7db0914
+        run: npm run pr:preflight -- --quick --base 87cc953be5b31ff3c19408f642fbecc3c28c9147
       - name: Chromium component regression (not staging certification)
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test tests/e2e/pricing-atelier-mock.spec.js --grep "configuration secondaire"
+          npx playwright test tests/e2e/pricing-atelier-mock.spec.js tests/e2e/market-context-explicit.spec.js --workers=2
