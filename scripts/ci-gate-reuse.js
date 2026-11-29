@@ -132,6 +132,79 @@ function computeReuse({
   };
 }
 
+// A skipped job is not a proof, but does not erase the last executed proof.
+// Scan newest to oldest; never cross a newer actual failure to reuse older green.
+function computeHistoryReuse({ currentHead, currentBase, candidates }) {
+  const keys=Object.keys(JOBS);
+  const reuse=Object.fromEntries(keys.map(k=>[k,false]));
+  const reasons=Object.fromEntries(keys.map(k=>[k,'no-executed-proof']));
+  const proofHeads={}, proofRuns={}, resolved=new Set();
+  let reuseCoverage=false, coverageReason='no-executed-proof';
+  for(const candidate of candidates){
+    if(!candidate.ancestor||!candidate.baseContained)continue;
+    const result=computeReuse({...candidate,currentHead,currentBase});
+    const files=candidate.scope.changedFiles||[];
+    // Changes to the proof engine, execution environment or CI gate itself
+    // must not inherit results produced by a different contract.
+    const proofContractChanged=files.some(f=>[
+      '.github/workflows/pr-enforcement.yml',
+      '.github/workflows/pr-enforcement-dispatch.yml',
+      'scripts/ci-gate-reuse.js','scripts/pr-enforcement-scope.js',
+      'package.json','package-lock.json',
+    ].includes(f));
+    for(const key of keys){
+      if(resolved.has(key))continue;
+      const job=candidate.jobs.find(j=>j.name===JOBS[key]);
+      if(!job||job.conclusion==='skipped')continue;
+      resolved.add(key);
+      reuse[key]=!proofContractChanged&&result.reuse[key];
+      reasons[key]=proofContractChanged?'proof-contract-changed':result.reasons[key];
+      if(reuse[key]){
+        proofHeads[key]=candidate.previousHead;
+        proofRuns[key]=candidate.runId;
+      }
+      if(key==='backend'){
+        reuseCoverage=!proofContractChanged&&result.reuseCoverage;
+        coverageReason=proofContractChanged?'proof-contract-changed':result.coverageReason;
+        if(reuseCoverage){proofHeads.coverage=candidate.previousHead;proofRuns.coverage=candidate.runId;}
+      }
+    }
+    if(resolved.size===keys.length)break;
+  }
+  return {reuse,reasons,reuseCoverage,coverageReason,proofHeads,proofRuns,
+    reason:'per-gate-history-proof-evaluated'};
+}
+
+function collectHistory(runsPath,currentHead,currentBase){
+  const payload=JSON.parse(fs.readFileSync(runsPath,'utf8'));
+  const candidates=[];
+  const repo=process.env.REPOSITORY, token=process.env.GH_TOKEN;
+  if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo||'')||!token)throw Error('missing-history-api-context');
+  const runs=(payload.workflow_runs||[]).filter(r=>r.status==='completed'&&
+    r.event==='workflow_dispatch'&&r.head_branch===process.env.HEAD_REF&&
+    /^[0-9a-f]{40}$/.test(r.head_sha||'')&&r.head_sha!==currentHead&&Number.isSafeInteger(r.id))
+    .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id-a.id).slice(0,20);
+  for(const run of runs){
+    const previousHead=run.head_sha;
+    if(!isAncestor(previousHead,currentHead)||!isAncestor(currentBase,previousHead))continue;
+    // Stop on an unreadable run: never leap over a potentially failed proof.
+    const response=cp.spawnSync('curl',['-fsSL','--max-time','10',
+      '-H','Authorization: Bearer '+token,'-H','Accept: application/vnd.github+json',
+      'https://api.github.com/repos/'+repo+'/actions/runs/'+run.id+'/jobs?per_page=100'],
+      {encoding:'utf8',maxBuffer:4*1024*1024});
+    if(response.status!==0)break;
+    let data;try{data=JSON.parse(response.stdout);}catch{break;}
+    if(!Array.isArray(data.jobs)||data.total_count!==data.jobs.length)break;
+    candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
+      scope:classifyDiff(previousHead,currentHead),ancestor:true,baseContained:true});
+    const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
+    // The optional Boutique/provider gates are frequently out of scope;
+    // still cap the lookback, preserving fail-closed behavior when exhausted.
+    if(Object.values(JOBS).every(name=>seen.has(name)))break;
+  }
+  return candidates;
+}
+
 function argValue(args, flag) {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : null;
@@ -143,10 +216,12 @@ function appendOutput(path, result) {
   for (const key of Object.keys(JOBS)) {
     lines.push(`reuse_${key}=${result.reuse[key] ? 'true' : 'false'}`);
     lines.push(`reuse_${key}_reason=${result.reasons[key]}`);
+    lines.push(`reuse_${key}_head=${result.proofHeads?.[key] || ''}`);
+    lines.push(`reuse_${key}_run=${result.proofRuns?.[key] || ''}`);
   }
   lines.push(`reuse_coverage=${result.reuseCoverage ? 'true' : 'false'}`);
   lines.push(`reuse_coverage_reason=${result.coverageReason || 'not-proven'}`);
-  lines.push(`reuse_previous_head=${result.previous_head || ''}`);
+  lines.push(`reuse_previous_head=${result.proofHeads?.dashboard || result.previous_head || ''}`);
   fs.appendFileSync(path, lines.join('\n') + '\n', 'utf8');
 }
 
@@ -155,11 +230,20 @@ function main(argv = process.argv.slice(2)) {
   const currentHead = argValue(argv, '--current-head');
   const currentBase = argValue(argv, '--current-base');
   const jobsPath = argValue(argv, '--jobs-json');
+  const runsPath = argValue(argv, '--runs-json');
   const output = argValue(argv, '--github-output');
 
   let result;
   try {
-    if (!previousHead || !currentHead || !currentBase) throw new Error('missing-sha');
+    if (!currentHead || !currentBase) throw new Error('missing-sha');
+    if (runsPath) {
+      const candidates=collectHistory(runsPath,currentHead,currentBase);
+      result={...computeHistoryReuse({currentHead,currentBase,candidates}),current_head:currentHead,current_base:currentBase,candidates:candidates.map(c=>({head:c.previousHead,run:c.runId}))};
+      appendOutput(output,result);
+      process.stdout.write(JSON.stringify(result,null,2)+'\n');
+      return;
+    }
+    if (!previousHead) throw new Error('missing-sha');
     const jobs = jobsPath && fs.existsSync(jobsPath)
       ? normalizeJobs(JSON.parse(fs.readFileSync(jobsPath, 'utf8')))
       : [];
@@ -204,4 +288,5 @@ module.exports = {
   previousJobGreen,
   gateImpact,
   computeReuse,
+  computeHistoryReuse,
 };

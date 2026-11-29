@@ -6,6 +6,7 @@ const {
   normalizeJobs,
   gateImpact,
   computeReuse,
+  computeHistoryReuse,
 } = require('../../scripts/ci-gate-reuse');
 
 const greenJobs = normalizeJobs({ jobs: [
@@ -175,5 +176,38 @@ describe('CI coverage proof reuse', () => {
     });
     expect(result.reuseCoverage).toBe(false);
     expect(result.coverageReason).toBe('previous-backend-not-green');
+  });
+});
+
+
+describe('CI durable per-gate proof across skipped runs',()=>{
+  const candidate=(head,jobs,scope={},extra={})=>({previousHead:head,runId:1,jobs:normalizeJobs({jobs}),scope,ancestor:true,baseContained:true,...extra});
+  const db='From-scratch DB + integration + E2E API';
+  const migrations='Migration and schema gates';
+  const dashboard='Dashboard canonical gates';
+  const check=candidates=>computeHistoryReuse({currentHead:'C',currentBase:'base',candidates});
+  test('A green → B reused → C documentation: DB proof remains A, dashboard B',()=>{
+    const r=check([
+      candidate('B',[{name:db,conclusion:'skipped'},{name:migrations,conclusion:'skipped'},{name:dashboard,conclusion:'success'}],{changedFiles:['docs/contract/DEBT.md']}),
+      candidate('A',[{name:db,conclusion:'success'},{name:migrations,conclusion:'success'},{name:dashboard,conclusion:'success'}],{changedFiles:['docs/contract/DEBT.md','tests/unit/one.test.js'],backend:true}),
+    ]);
+    expect(r.reuse.from_scratch).toBe(true);
+    expect(r.reuse.migrations).toBe(true);
+    expect(r.proofHeads).toMatchObject({from_scratch:'A',migrations:'A',dashboard:'B'});
+  });
+  test('does not cross a newer failed DB job',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'failure'}]),candidate('A',[{name:db,conclusion:'success'}])]);
+    expect(r.reuse.from_scratch).toBe(false);expect(r.reasons.from_scratch).toBe('previous-job-not-green');
+  });
+  test('invalidates old DB proof on a migration since A, even if B skipped',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'skipped'}]),candidate('A',[{name:db,conclusion:'success'}],{dbRebuildRequired:true})]);
+    expect(r.reuse.from_scratch).toBe(false);
+  });
+  test('no proof from divergent history or changed proof engine',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'success'}],{}, {ancestor:false}),candidate('A',[{name:db,conclusion:'success'}],{changedFiles:['.github/workflows/pr-enforcement.yml']})]);
+    expect(r.reuse.from_scratch).toBe(false);
+  });
+  test('skipped-only history never qualifies',()=>{
+    expect(check([candidate('B',[{name:db,conclusion:'skipped'}])]).reuse.from_scratch).toBe(false);
   });
 });
