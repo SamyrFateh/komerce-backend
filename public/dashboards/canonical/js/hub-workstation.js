@@ -1067,14 +1067,17 @@
           const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',String(value)));metrics.appendChild(metric);
         }entry.summary.appendChild(metrics);
         const progress=make(doc,'div','kmc-hub-po-v8-progress');
-        progress.setAttribute('aria-label','Progression de la PO');
+        progress.setAttribute('role','group');progress.setAttribute('aria-label','Progression de la PO');
         if(stage<0)entry.summary.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Étape non déterminée'));
         visualLanes.forEach((label,i)=>{
           const state=stage<0?'unknown':stage===5||i<stage?'done':i===stage?'current':'future';
           const item=make(doc,'div','kmc-hub-po-step is-'+state);
           item.setAttribute('data-hub-po-progress-step',String(i));
           if(state==='current')item.setAttribute('aria-current','step');
-          item.append(make(doc,'b','kmc-hub-po-step-number',state==='done'?'✓':String(i+1)),make(doc,'strong','',label),make(doc,'small','',state==='done'?'Terminé':state==='current'?'En cours':state==='future'?'À venir':'Non déterminé'));
+          const marker=make(doc,'b','kmc-hub-po-step-number',state==='done'?'✓':String(i+1));marker.setAttribute('aria-hidden','true');
+          item.setAttribute('aria-label',label+' · '+(state==='done'?'Terminée':state==='current'?'En cours':state==='future'?'À venir':'Non déterminée'));
+          item.append(marker,make(doc,'strong','',label));
+          if(state==='current')item.appendChild(make(doc,'small','','En cours'));
           progress.appendChild(item);
         });
         entry.summary.appendChild(progress);

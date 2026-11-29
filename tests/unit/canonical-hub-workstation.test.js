@@ -623,7 +623,12 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
  expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(6);
- expect(root.querySelector('[data-hub-po-progress-step="3"]').getAttribute('aria-current')).toBe('step');
+ const steps=Array.from(root.querySelectorAll('[data-hub-po-progress-step]'));
+ expect(steps.filter(s=>s.getAttribute('aria-current')==='step')).toHaveLength(1);
+ expect(steps[3].getAttribute('aria-current')).toBe('step');
+ expect(steps[0].children[0].textContent).toBe('✓');
+ expect(steps[3].children[2].textContent).toBe('En cours');
+ expect(steps[4].children).toHaveLength(2);
  root.querySelector('[data-hub-v8-return]').click();
  expect(root.querySelector('[data-hub-v8-view="exceptions"]').getAttribute('aria-pressed')).toBe('true');
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
