@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a79fdad56a8bc8219fb113f985a46aff7d7f71b2
+          ref: 7f8ba0ed8e1af5627f1eb69882835f530d843d85
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -22,13 +22,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and focused unit regression
         run: |
-          test "$(git rev-parse HEAD)" = "a79fdad56a8bc8219fb113f985a46aff7d7f71b2"
+          test "$(git rev-parse HEAD)" = "7f8ba0ed8e1af5627f1eb69882835f530d843d85"
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
           node --check tests/e2e/pricing-atelier-mock.spec.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js tests/unit/base-css.test.js tests/unit/komerce-visual-canon-v1.test.js tests/unit/canonical-unified-chrome-v1.test.js tests/unit/komerce-layout-canon-v1.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js tests/unit/base-css.test.js tests/unit/komerce-visual-canon-v1.test.js tests/unit/canonical-unified-chrome-v1.test.js tests/unit/komerce-layout-canon-v1.test.js tests/unit/hero-first-shell-conformance-v1.test.js
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base 87cc953be5b31ff3c19408f642fbecc3c28c9147
       - name: Chromium component regression (not staging certification)
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test tests/e2e/pricing-atelier-mock.spec.js tests/e2e/market-context-explicit.spec.js --workers=2
+          npx playwright test tests/e2e/pricing-atelier-mock.spec.js tests/e2e/market-context-explicit.spec.js tests/e2e/layout-canon-conformance.spec.js --workers=2
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: convergence-layout-chromium
+          path: .playwright-output/
+          retention-days: 21
