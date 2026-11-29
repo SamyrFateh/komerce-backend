@@ -164,8 +164,8 @@ body.kmc-shell-v4 .kmc-workspace-note {
 /* Controls: common field material, not native checkbox/radio/range/file
  * affordances. Reuse the base control radius rather than card radius. */
 body.kmc-shell-v4 select,
-body.kmc-shell-v4 input:not([type]):not([hidden]),
-body.kmc-shell-v4 input:is([type=text],[type=search],[type=number],[type=email],[type=tel],[type=url],[type=password],[type=date],[type=datetime-local],[type=time],[type=month],[type=week]),
+body.kmc-shell-v4 input:where(:not([type]):not([hidden])),
+body.kmc-shell-v4 input:where([type=text],[type=search],[type=number],[type=email],[type=tel],[type=url],[type=password],[type=date],[type=datetime-local],[type=time],[type=month],[type=week]),
 body.kmc-shell-v4 textarea,
 body.kmc-shell-v4 .kmc-period-control,
 body.kmc-shell-v4 .kmc-market-context-select,
