@@ -81,9 +81,9 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 736 | 736 | 0 |
+| backend | 36 | 36 | 741 | 741 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
-| boutique | 16 | 16 | 106 | 106 | 0 |
+| boutique | 16 | 16 | 107 | 107 | 0 |
 
 _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipeline — non scanné par arch:gen backend, couverture non mesurable ici (SCOPE, pas un gap)
 
@@ -390,8 +390,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - boutique: 1
 - dash: 2
 - tests: 102
-- tables owned (lifecycle): 29 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
-- tables written: 31
+- tables owned (lifecycle): 32 — `parcels`, `relais`, `parcel_items`, `hub_physical_unit_placements`, `hub_physical_units`, `hub_purchase_allocations`, `scan_events`, `scans`, `pickup_print_tokens`, `pickup_reveal_codes`, `relay_product_return_receipts`, `carriers`, `hub_custody_events`, `hub_box_bags`, `hub_supplier_receipt_checks`, `hub_supplier_receipt_check_lines`, `hub_supplier_return_attestations`, `hub_scan_labels`, `hub_scan_label_box_scans`, `hub_box_custody_scans`, `international_shipment_charges`, `international_shipment_events`, `international_shipment_hub_units`, `international_shipment_relay_receipts`, `international_shipments`, `market_transport_sale_rates`, `parcel_events`, `pickup_collect_failures`, `pickup_code_generations`, `pickup_verify_attempts`, `product_sku_physical_codes`, `shipments`
+- tables written: 34
 - interfaces exposed: 78
 - internal APIs: 32
 - dependencies (consumes): 18 — supplier-connectivity, customs, documents, incident-management, infrastructure, business-rules, orders, local-stock, auth, auth-identity, catalog, notifications, payments, refunds, purchasing, loyalty, market, market-delegation
@@ -819,11 +819,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `garment_models` | `platform-ops` | single-writer | platform-ops | economic-engine |
 | `hub_authorization_grants` | `purchasing` | declared-table-owner | purchasing | logistics |
 | `hub_box_bags` | `logistics` | declared-table-owner | logistics | — |
+| `hub_box_custody_scans` | `logistics` | declared-table-owner | logistics | — |
 | `hub_custody_events` | `logistics` | declared-table-owner | logistics | — |
 | `hub_internal_invoices` | `settlement` | declared-table-owner | settlement | — |
 | `hub_physical_unit_placements` | `logistics` | declared-table-owner | logistics | dashboard |
 | `hub_physical_units` | `logistics` | declared-table-owner | logistics | dashboard |
 | `hub_purchase_allocations` | `logistics` | declared-table-owner | logistics | dashboard |
+| `hub_scan_label_box_scans` | `logistics` | declared-table-owner | logistics | — |
+| `hub_scan_labels` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_check_lines` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_receipt_checks` | `logistics` | declared-table-owner | logistics | — |
 | `hub_supplier_return_attestations` | `logistics` | declared-table-owner | logistics | — |

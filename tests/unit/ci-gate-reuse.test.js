@@ -6,6 +6,10 @@ const {
   normalizeJobs,
   gateImpact,
   computeReuse,
+  computeHistoryReuse,
+  parseProofCoordinates,
+  crossBaseCompatibility,
+  proofSelectionCovers,
 } = require('../../scripts/ci-gate-reuse');
 
 const greenJobs = normalizeJobs({ jobs: [
@@ -175,5 +179,97 @@ describe('CI coverage proof reuse', () => {
     });
     expect(result.reuseCoverage).toBe(false);
     expect(result.coverageReason).toBe('previous-backend-not-green');
+  });
+});
+
+
+describe('CI durable per-gate proof across skipped runs',()=>{
+  const candidate=(head,jobs,scope={},extra={})=>({previousHead:head,runId:1,jobs:normalizeJobs({jobs}),scope,ancestor:true,baseContained:true,...extra});
+  const db='From-scratch DB + integration + E2E API';
+  const migrations='Migration and schema gates';
+  const dashboard='Dashboard canonical gates';
+  const check=candidates=>computeHistoryReuse({currentHead:'C',currentBase:'base',candidates});
+  test('A green → B reused → C documentation: DB proof remains A, dashboard B',()=>{
+    const r=check([
+      candidate('B',[{name:db,conclusion:'skipped'},{name:migrations,conclusion:'skipped'},{name:dashboard,conclusion:'success'}],{changedFiles:['docs/contract/DEBT.md']}),
+      candidate('A',[{name:db,conclusion:'success'},{name:migrations,conclusion:'success'},{name:dashboard,conclusion:'success'}],{changedFiles:['docs/contract/DEBT.md','tests/unit/one.test.js'],backend:true}),
+    ]);
+    expect(r.reuse.from_scratch).toBe(true);
+    expect(r.reuse.migrations).toBe(true);
+    expect(r.proofHeads).toMatchObject({from_scratch:'A',migrations:'A',dashboard:'B'});
+  });
+  test('does not cross a newer failed DB job',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'failure'}]),candidate('A',[{name:db,conclusion:'success'}])]);
+    expect(r.reuse.from_scratch).toBe(false);expect(r.reasons.from_scratch).toBe('previous-job-not-green');
+  });
+  test('invalidates old DB proof on a migration since A, even if B skipped',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'skipped'}]),candidate('A',[{name:db,conclusion:'success'}],{dbRebuildRequired:true})]);
+    expect(r.reuse.from_scratch).toBe(false);
+  });
+  test('no proof from divergent history or changed proof engine',()=>{
+    const r=check([candidate('B',[{name:db,conclusion:'success'}],{}, {ancestor:false}),candidate('A',[{name:db,conclusion:'success'}],{changedFiles:['.github/workflows/pr-enforcement.yml']})]);
+    expect(r.reuse.from_scratch).toBe(false);
+  });
+  test('skipped-only history never qualifies',()=>{
+    expect(check([candidate('B',[{name:db,conclusion:'skipped'}])]).reuse.from_scratch).toBe(false);
+  });
+});
+
+test('un changement du runner de preuve DB invalide la preuve historique',()=>{
+ const r=computeHistoryReuse({currentHead:'C',currentBase:'base',candidates:[{previousHead:'A',runId:1,ancestor:true,baseContained:true,scope:{changedFiles:['scripts/integration-impact-scope.js']},jobs:normalizeJobs({jobs:[{name:'From-scratch DB + integration + E2E API',conclusion:'success'}]})}]});
+ expect(r.reuse.from_scratch).toBe(false);
+ expect(r.reasons.from_scratch).toBe('proof-contract-changed');
+});
+
+
+describe('CI — proven forward main sync',()=>{
+  const db='From-scratch DB + integration + E2E API';
+  const migrations='Migration and schema gates';
+  const h='a'.repeat(40), b='b'.repeat(40);
+  const scope={changedFiles:['migrations/458.sql','services/hub.js'],migrationFiles:['migrations/458.sql'],
+    migrations:true,dbRebuildRequired:true,integrationRequired:true,e2eApiRequired:true};
+  const full=()=>({mode:'full'});
+  const compatible=(deltaScope={},baseDeltaScope={},currentScope=scope,previousScope=scope)=>
+    crossBaseCompatibility({previousScope,currentScope,deltaScope,baseDeltaScope,integrationImpact:full,e2eImpact:full});
+  const candidate=(compat,extra={})=>({previousHead:'old',runId:10,ancestor:true,baseContained:false,
+    baseSync:{verified:true,previousBase:b,compatible:compat},scope:{},jobs:normalizeJobs({jobs:[
+      {name:db,conclusion:'success'},{name:migrations,conclusion:'success'},
+    ]}),...extra});
+  const check=c=>computeHistoryReuse({currentHead:'new',currentBase:'main',candidates:[c]});
+  test('base coords exact, repeated env lines allowed; ambiguous/missing values rejected',()=>{
+    const log='2026-11-29T15:48:00.000Z   HEAD_SHA: '+h+'\n2026-11-29T15:48:00.000Z   BASE_SHA: '+b+'\n  BASE_SHA: '+b+'\n';
+    expect(parseProofCoordinates(log,h)).toEqual({head:h,base:b});
+    expect(parseProofCoordinates(log+'  BASE_SHA: '+'c'.repeat(40),h)).toBeNull();
+    expect(parseProofCoordinates(log,'d'.repeat(40))).toBeNull();
+    expect(parseProofCoordinates('HEAD_SHA: '+h,h)).toBeNull();
+  });
+  test('main advances only generated projections: DB/migration proof survives',()=>{
+    const delta={changedFiles:['docs/FEATURE_360.json','docs/BUSINESS_FEATURE_GRAPH.md'],governance:true};
+    const result=check(candidate(compatible(delta,delta),{scope:delta}));
+    expect(result.reuse.from_scratch).toBe(true);
+    expect(result.reuse.migrations).toBe(true);
+    expect(result.proofHeads.from_scratch).toBe('old');
+  });
+  test('base sync cannot skip proof without verified provenance',()=>{
+    expect(check(candidate(compatible(),{baseSync:null})).reuse.from_scratch).toBe(false);
+    expect(check(candidate(compatible(),{ancestor:false})).reuse.from_scratch).toBe(false);
+  });
+  test('migration in main or changed schema invalidates DB and migration proofs',()=>{
+    const delta={changedFiles:['migrations/459.sql'],migrations:true,dbRebuildRequired:true};
+    const result=check(candidate(compatible(delta,delta),{scope:delta}));
+    expect(result.reuse.from_scratch).toBe(false);
+    expect(result.reuse.migrations).toBe(false);
+  });
+  test('runtime dependency change cannot inherit DB evidence across main',()=>{
+    const delta={changedFiles:['services/shared-read.js']};
+    expect(check(candidate(compatible(delta,delta),{scope:delta})).reuse.from_scratch).toBe(false);
+  });
+  test('new required E2E proof cannot inherit a prior integration-only job',()=>{
+    expect(compatible({}, {},scope,{...scope,e2eApiRequired:false}).from_scratch).toBe(false);
+  });
+  test('absorbed PR file: earlier full proof covers new targeted proof; missing suite never does',()=>{
+    expect(proofSelectionCovers({mode:'full'},{mode:'targeted',suites:['a']},'suites')).toBe(true);
+    expect(proofSelectionCovers({mode:'targeted',suites:['a']},{mode:'targeted',suites:['a','b']},'suites')).toBe(false);
+    expect(proofSelectionCovers({mode:'skip'},{mode:'full'},'suites')).toBe(false);
   });
 });

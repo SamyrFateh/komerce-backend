@@ -8,8 +8,8 @@
  * @outputs       immutable_purchase_allocation, physical_unit, custody_events, governed_incident, transactional_outbox_event
  * @depends       services/outbox-producer.js, services/incident-write-service.js
  * @used-by       HUB-001 internal logistics boundary
- * @db-read       purchase_orders, orders, order_items, incidents, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, purchase_lines, suppliers, manual_purchase_executions
- * @db-write      hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events
+ * @db-read       purchase_orders, orders, order_items, incidents, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, purchase_lines, suppliers, manual_purchase_executions, hub_scan_labels, hub_scan_label_box_scans
+ * @db-write      hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_scan_label_box_scans
  * @db-write-via:incident-write-service incidents
  * @db-write-via:outbox-producer outbox_events
  * @db-txn        caller_owned_transaction_required

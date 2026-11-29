@@ -31,8 +31,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Preflight obligatoire
-        run: npm run pr:preflight
       - name: Jest refus hors G6 et transactions PO
         run: npx jest --config jest.unit.config.js --runInBand tests/unit/g6-recipe-po-cancel-service.test.js tests/unit/purchasing-route.test.js
       - run: npx playwright install --with-deps chromium

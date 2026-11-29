@@ -7,7 +7,8 @@
  *
  * Fail-closed rules:
  * - previous head must be an ancestor of current head;
- * - current base must already be contained in previous head;
+ * - current base must be contained in previous head, or an independently
+ *   verified forward base sync must preserve the particular proof surface;
  * - only a previous job with conclusion=success is reusable;
  * - any ambiguous/missing evidence yields reuse=false;
  * - gate impact is computed from the latest delta with the canonical
@@ -73,6 +74,7 @@ function computeReuse({
   scope,
   ancestor = true,
   baseContained = true,
+  baseSync = null,
 }) {
   const reuse = {};
   const reasons = {};
@@ -90,7 +92,7 @@ function computeReuse({
   if (!ancestor) {
     return { reuse, reasons, reuseCoverage, coverageReason, reason: 'previous-head-not-ancestor' };
   }
-  if (!baseContained) {
+  if (!baseContained && baseSync?.verified !== true) {
     return { reuse, reasons, reuseCoverage, coverageReason, reason: 'current-base-not-contained-in-previous-head' };
   }
 
@@ -102,6 +104,8 @@ function computeReuse({
   // instrumented backend source changed.
   if (!previousJobGreen(jobs, 'backend')) {
     coverageReason = 'previous-backend-not-green';
+  } else if (!baseContained && baseSync.compatible?.backend !== true) {
+    coverageReason = 'base-sync-proof-scope-changed';
   } else if (scope.backendSource) {
     coverageReason = 'latest-delta-touches-instrumented-source';
   } else {
@@ -112,6 +116,10 @@ function computeReuse({
   for (const key of Object.keys(JOBS)) {
     if (!previousJobGreen(jobs, key)) {
       reasons[key] = 'previous-job-not-green';
+      continue;
+    }
+    if (!baseContained && baseSync.compatible?.[key] !== true) {
+      reasons[key] = 'base-sync-proof-scope-changed';
       continue;
     }
     if (impact[key]) {
@@ -132,6 +140,166 @@ function computeReuse({
   };
 }
 
+// A skipped job is not a proof, but does not erase the last executed proof.
+// Scan newest to oldest; never cross a newer actual failure to reuse older green.
+function computeHistoryReuse({ currentHead, currentBase, candidates }) {
+  const keys=Object.keys(JOBS);
+  const reuse=Object.fromEntries(keys.map(k=>[k,false]));
+  const reasons=Object.fromEntries(keys.map(k=>[k,'no-executed-proof']));
+  const proofHeads={}, proofRuns={}, resolved=new Set();
+  let reuseCoverage=false, coverageReason='no-executed-proof';
+  for(const candidate of candidates){
+    if(!candidate.ancestor||(!candidate.baseContained&&candidate.baseSync?.verified!==true))continue;
+    const result=computeReuse({...candidate,currentHead,currentBase});
+    const files=candidate.scope.changedFiles||[];
+    // Changes to the proof engine, execution environment or CI gate itself
+    // must not inherit results produced by a different contract.
+    const proofContractChanged=files.some(f=>[
+      '.github/workflows/pr-enforcement.yml',
+      '.github/workflows/pr-enforcement-dispatch.yml',
+      'scripts/ci-gate-reuse.js','scripts/pr-enforcement-scope.js',
+      'package.json','package-lock.json',
+    ].includes(f));
+    for(const key of keys){
+      if(resolved.has(key))continue;
+      const job=candidate.jobs.find(j=>j.name===JOBS[key]);
+      if(!job||job.conclusion==='skipped')continue;
+      resolved.add(key);
+      const dbToolChanged=key==='from_scratch'&&files.some(f=>[
+        'scripts/integration-impact-scope.js','scripts/run-integration-tests.js',
+        'scripts/e2e-impact-scope.js','scripts/run-e2e-feature-tests.js',
+        'scripts/ci-migrate.js','scripts/recette/staging-reset-classification.js',
+        'jest.config.js',
+      ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
+      const invalidated=proofContractChanged||dbToolChanged;
+      reuse[key]=!invalidated&&result.reuse[key];
+      reasons[key]=invalidated?'proof-contract-changed':result.reasons[key];
+      if(reuse[key]){
+        proofHeads[key]=candidate.previousHead;
+        proofRuns[key]=candidate.runId;
+      }
+      if(key==='backend'){
+        reuseCoverage=!proofContractChanged&&result.reuseCoverage;
+        coverageReason=proofContractChanged?'proof-contract-changed':result.coverageReason;
+        if(reuseCoverage){proofHeads.coverage=candidate.previousHead;proofRuns.coverage=candidate.runId;}
+      }
+    }
+    if(resolved.size===keys.length)break;
+  }
+  return {reuse,reasons,reuseCoverage,coverageReason,proofHeads,proofRuns,
+    reason:'per-gate-history-proof-evaluated'};
+}
+
+// Exact coordinates from the completed scope job, never a guessed merge-base.
+function parseProofCoordinates(log, expectedHead) {
+  const plain=String(log||'').replace(/\x1b\[[0-9;]*m/g,'');
+  const values=key=>[...new Set([...plain.matchAll(new RegExp('^(?:\\d{4}-\\d{2}-\\d{2}T\\S+\\s+)?\\s*'+key+':\\s*([0-9a-f]{40})\\s*$', 'gm'))].map(m=>m[1]))];
+  const heads=values('HEAD_SHA'), bases=values('BASE_SHA');
+  return heads.length===1&&heads[0]===expectedHead&&bases.length===1
+    ? {head:heads[0],base:bases[0]} : null;
+}
+function derivedProjection(file) {
+  return /^docs\/(?:FEATURE_360|BUSINESS_FEATURE_GRAPH)\.(?:json|md)$/.test(file);
+}
+function sameFiles(a,b) {
+  return JSON.stringify([...new Set(a||[])].sort())===JSON.stringify([...new Set(b||[])].sort());
+}
+function proofSelectionCovers(previous,current,key) {
+  if(!previous||!current)return false;
+  if(current.mode==='skip')return true;
+  if(previous.mode==='full')return ['full','targeted'].includes(current.mode);
+  if(previous.mode!=='targeted'||current.mode!=='targeted')return false;
+  return Array.isArray(previous[key])&&Array.isArray(current[key])&&
+    current[key].every(value=>previous[key].includes(value));
+}
+function crossBaseCompatibility({previousScope,currentScope,deltaScope,baseDeltaScope,
+  integrationImpact,e2eImpact}) {
+  const oldFiles=previousScope.changedFiles||[], newFiles=currentScope.changedFiles||[];
+  const sameSurface=sameFiles(oldFiles.filter(f=>!derivedProjection(f)),newFiles.filter(f=>!derivedProjection(f)));
+  const oldImpact=gateImpact(previousScope);
+  const files=deltaScope.changedFiles||[];
+  const baseFiles=baseDeltaScope.changedFiles||[];
+  // Migration checks are base-sensitive, even if the tested head already
+  // contained an incoming schema change.
+  const schemaRisk=[...files,...baseFiles].some(f=>/^migrations\/|^docs\/db\/|^docs\/SCHEMA\.md$|^bootstrap\/startup-migrations\.js$|^scripts\/(?:ci-db-bootstrap|ci-migrate|check-schema[^/]*|check-migration[^/]*)\.js$/.test(f));
+  // A cross-base DB proof is conservative about indirect runtime dependencies.
+  const dbRuntimeRisk=files.some(f=>/^(?:routes|services|middleware|utils|validators|core|bootstrap|db|config|features|scripts|governance|capabilities)\/|^(?:server\.js|db\.js|package(?:-lock)?\.json|jest[^/]*\.js)$|^tests\/(?!unit\/)/.test(f));
+  const stableMigrationScope=sameFiles(previousScope.migrationFiles,currentScope.migrationFiles)&&
+    Boolean(previousScope.schemaDump)===Boolean(currentScope.schemaDump);
+  let dbScopeCovered=Boolean(oldImpact.from_scratch)&&
+    (!currentScope.integrationRequired||previousScope.integrationRequired===true)&&
+    (!currentScope.e2eApiRequired||previousScope.e2eApiRequired===true)&&
+    (!currentScope.dbRebuildRequired||previousScope.dbRebuildRequired===true);
+  if(dbScopeCovered&&!sameSurface) {
+    if(currentScope.integrationRequired)
+      dbScopeCovered=proofSelectionCovers(integrationImpact(oldFiles),integrationImpact(newFiles),'suites');
+    if(dbScopeCovered&&currentScope.e2eApiRequired)
+      dbScopeCovered=proofSelectionCovers(e2eImpact(oldFiles),e2eImpact(newFiles),'features');
+  }
+  return {
+    backend:oldImpact.backend&&sameSurface,
+    migrations:oldImpact.migrations&&stableMigrationScope&&!schemaRisk,
+    from_scratch:dbScopeCovered&&!schemaRisk&&!dbRuntimeRisk,
+    dashboard:oldImpact.dashboard&&sameFiles(previousScope.dashboardFiles,currentScope.dashboardFiles)&&!deltaScope.backendSource,
+    boutique:oldImpact.boutique&&sameSurface&&!deltaScope.backendSource,
+    governance:oldImpact.governance&&sameSurface,
+    provider_contracts:oldImpact.provider_contracts&&sameSurface,
+  };
+}
+function fetchActionsJsonOrLog(url,token) {
+  const response=cp.spawnSync('curl',['-fsSL','--max-time','10',
+    '-H','Authorization: Bearer '+token,'-H','Accept: application/vnd.github+json',url],
+    {encoding:'utf8',maxBuffer:8*1024*1024});
+  return response.status===0?response.stdout:null;
+}
+function collectHistory(runsPath,currentHead,currentBase){
+  const payload=JSON.parse(fs.readFileSync(runsPath,'utf8'));
+  const candidates=[];
+  const currentScope=classifyDiff(currentBase,currentHead);
+  const currentImpact=gateImpact(currentScope);
+  const required=Object.keys(JOBS).filter(k=>currentImpact[k]);
+  if(!required.length)return candidates;
+  const repo=process.env.REPOSITORY, token=process.env.GH_TOKEN;
+  if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo||'')||!token)throw Error('missing-history-api-context');
+  const runs=(payload.workflow_runs||[]).filter(r=>r.status==='completed'&&
+    r.event==='workflow_dispatch'&&r.head_branch===process.env.HEAD_REF&&
+    /^[0-9a-f]{40}$/.test(r.head_sha||'')&&r.head_sha!==currentHead&&Number.isSafeInteger(r.id))
+    .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id-a.id).slice(0,20);
+  for(const run of runs){
+    const previousHead=run.head_sha;
+    if(!isAncestor(previousHead,currentHead))continue;
+    const baseContained=isAncestor(currentBase,previousHead);
+    // Never leap over unreadable evidence that might contain a failure.
+    const api='https://api.github.com/repos/'+repo+'/actions';
+    const response=fetchActionsJsonOrLog(api+'/runs/'+run.id+'/jobs?per_page=100',token);
+    if(response===null)break;
+    let data;try{data=JSON.parse(response);}catch{break;}
+    if(!Array.isArray(data.jobs)||data.total_count!==data.jobs.length)break;
+    const scope=classifyDiff(previousHead,currentHead);
+    let baseSync=null;
+    if(!baseContained) {
+      if(!isAncestor(currentBase,currentHead))break;
+      const scopeJob=data.jobs.find(j=>j.name==='Detect PR scope'&&j.conclusion==='success');
+      if(!Number.isSafeInteger(scopeJob?.id))break;
+      const log=fetchActionsJsonOrLog(api+'/jobs/'+scopeJob.id+'/logs',token);
+      const coordinates=parseProofCoordinates(log,previousHead);
+      if(!coordinates||!isAncestor(coordinates.base,previousHead)||!isAncestor(coordinates.base,currentBase))break;
+      const previousScope=classifyDiff(coordinates.base,previousHead);
+      const baseDeltaScope=classifyDiff(coordinates.base,currentBase);
+      baseSync={verified:true,previousBase:coordinates.base,compatible:crossBaseCompatibility({
+        previousScope,currentScope,deltaScope:scope,baseDeltaScope,
+        integrationImpact:require('./integration-impact-scope').computeImpact,
+        e2eImpact:require('./e2e-impact-scope').computeImpact,
+      })};
+    }
+    candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
+      scope,ancestor:true,baseContained,baseSync});
+    const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
+    if(required.every(key=>seen.has(JOBS[key])))break;
+  }
+  return candidates;
+}
+
 function argValue(args, flag) {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : null;
@@ -143,10 +311,12 @@ function appendOutput(path, result) {
   for (const key of Object.keys(JOBS)) {
     lines.push(`reuse_${key}=${result.reuse[key] ? 'true' : 'false'}`);
     lines.push(`reuse_${key}_reason=${result.reasons[key]}`);
+    lines.push(`reuse_${key}_head=${result.proofHeads?.[key] || ''}`);
+    lines.push(`reuse_${key}_run=${result.proofRuns?.[key] || ''}`);
   }
   lines.push(`reuse_coverage=${result.reuseCoverage ? 'true' : 'false'}`);
   lines.push(`reuse_coverage_reason=${result.coverageReason || 'not-proven'}`);
-  lines.push(`reuse_previous_head=${result.previous_head || ''}`);
+  lines.push(`reuse_previous_head=${result.proofHeads?.dashboard || result.previous_head || ''}`);
   fs.appendFileSync(path, lines.join('\n') + '\n', 'utf8');
 }
 
@@ -155,11 +325,20 @@ function main(argv = process.argv.slice(2)) {
   const currentHead = argValue(argv, '--current-head');
   const currentBase = argValue(argv, '--current-base');
   const jobsPath = argValue(argv, '--jobs-json');
+  const runsPath = argValue(argv, '--runs-json');
   const output = argValue(argv, '--github-output');
 
   let result;
   try {
-    if (!previousHead || !currentHead || !currentBase) throw new Error('missing-sha');
+    if (!currentHead || !currentBase) throw new Error('missing-sha');
+    if (runsPath) {
+      const candidates=collectHistory(runsPath,currentHead,currentBase);
+      result={...computeHistoryReuse({currentHead,currentBase,candidates}),current_head:currentHead,current_base:currentBase,candidates:candidates.map(c=>({head:c.previousHead,run:c.runId,base_sync:c.baseSync}))};
+      appendOutput(output,result);
+      process.stdout.write(JSON.stringify(result,null,2)+'\n');
+      return;
+    }
+    if (!previousHead) throw new Error('missing-sha');
     const jobs = jobsPath && fs.existsSync(jobsPath)
       ? normalizeJobs(JSON.parse(fs.readFileSync(jobsPath, 'utf8')))
       : [];
@@ -204,4 +383,8 @@ module.exports = {
   previousJobGreen,
   gateImpact,
   computeReuse,
+  computeHistoryReuse,
+  parseProofCoordinates,
+  crossBaseCompatibility,
+  proofSelectionCovers,
 };
