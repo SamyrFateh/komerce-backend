@@ -776,7 +776,7 @@
       const submit=make(doc,'button','kmc-hub-journal-publish','Publier');submit.type='submit';
       const status=make(doc,'span','kmc-hub-journal-feedback');status.setAttribute('role','status');
       form.append(input,submit,status);body.append(select,list,form);panel.appendChild(body);
-      let active=-1,request=0;
+      let active=-1,request=0,selectedStage='';const drafts=new Map();
       const url=key=>'/api/purchasing/po/'+encodeURIComponent(p.id)+'/stage-notes/'+key;
       const load=async()=>{
         const key=select.value;if(!key)return;
@@ -793,7 +793,7 @@
         }catch(err){if(ticket===request){list.replaceChildren();status.textContent=err.message||'Notes indisponibles';}}
       };
       panel.addEventListener('toggle',()=>{if(panel.open)void load();});
-      select.addEventListener('change',()=>{input.value='';void load();});
+      select.addEventListener('change',()=>{if(selectedStage)drafts.set(selectedStage,input.value);selectedStage=select.value;input.value=drafts.get(selectedStage)||'';void load();});
       form.addEventListener('submit',async event=>{
         event.preventDefault();const key=select.value,content=input.value.trim();
         if(!key||content.length<3||content.length>1500||submit.disabled)return;
@@ -801,15 +801,16 @@
         try{
           const response=await fetchFn(url(key),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({content})});
           const data=await response.json();if(!response.ok)throw Error(data.error||'Publication refusée');
-          input.value='';await load();
+          drafts.delete(key);input.value='';await load();
         }catch(err){status.textContent=err.message||'Publication impossible';}
         finally{submit.disabled=false;select.disabled=false;}
       });
       return {panel,sync(stage){
         if(stage===active||submit.disabled)return;
-        const old=select.value;active=stage;select.replaceChildren();
+        const old=select.value;if(old)drafts.set(old,input.value);active=stage;select.replaceChildren();
         poNoteStages.forEach((key,i)=>{if(i<=stage){const option=make(doc,'option','',visualLanes[i]);option.value=key;select.appendChild(option);}});
         select.value=poNoteStages.indexOf(old)>=0&&poNoteStages.indexOf(old)<=stage?old:poNoteStages[stage]||'';
+        selectedStage=select.value;input.value=drafts.get(selectedStage)||'';
         panel.hidden=stage<0;
         if(panel.open)void load();
       }};

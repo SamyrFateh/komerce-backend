@@ -1015,8 +1015,8 @@
       const labelSection=doc.createElement('section');
       labelSection.setAttribute('data-hub-label-printing','');
       labelSection.appendChild(text(doc,'h3','', 'Étiquettes articles'));
-      labelSection.appendChild(text(doc,'p','kmc-workspace-note','Après réception physique, préparez les QR puis téléchargez le PDF A4 ou 80 mm. Une étiquette par article reçu.'));
-      if(!labelRows.size) labelSection.appendChild(text(doc,'p','kmc-workspace-note','Aucun article reçu disponible à préparer dans cet atelier. Consultez les réceptions fournisseurs.'));
+      labelSection.appendChild(text(doc,'p','kmc-workspace-note','Un QR par article reçu.'));
+      if(!labelRows.size) labelSection.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à étiqueter.'));
       for(const line of labelRows.values()){
         const row=doc.createElement('div');
         row.className='kmc-workspace-receive-footer';
@@ -1102,7 +1102,7 @@
     const card=doc.createElement('article');card.className='kmc-workspace-receive-card';
     card.setAttribute('data-hub-quality-v3','');card.setAttribute('data-receive-po',receipt.purchase_order_id);
     card.appendChild(text(doc,'h3','','Réception et contrôle qualité'));
-    card.appendChild(text(doc,'p','kmc-workspace-note','Contrôlez les articles réellement arrivés. Les conformes seront disponibles pour étiquetage ; les autres seront à retourner.'));
+    card.appendChild(text(doc,'p','kmc-workspace-note','Contrôler les articles reçus.'));
     const rows=qualityReceiptRows(receipt.lines);
     if(!rows.length){card.appendChild(text(doc,'p','','Aucune quantité attendue.'));return card;}
     const fields=[];
@@ -1241,7 +1241,7 @@
           if(error.code!=='HUB_QUALITY_V3_DISABLED')throw error;
         }
         if(receipt)slot.appendChild(quality?.eligible?renderQualityReceiptV3(doc,context,receipt):createReceptionCard(doc,context,receipt));
-        else slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune quantité en attente dans cette PO. Consultez les quantités et écarts du Kanban.'));
+        else slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune quantité à recevoir.'));
         if(quality?.eligible)slot.appendChild(renderSupplierReturnsV3(doc,context,quality.checks,po));
         slot.appendChild(renderReceiptQuality(doc,context,dossier,poId));
         slot.appendChild(renderArticleLabelActions(doc,context,receptionLabelRows(dossier,poId).filter(sourceQualityChecked)));
@@ -1940,7 +1940,7 @@
         const destination=text(doc,'p','kmc-workshop-destination',workshopDestinationLabel(group));
         destination.setAttribute('data-hub-workshop-destination','');slot.appendChild(destination);
       }else slot.appendChild(selection);
-      slot.appendChild(text(doc,'p','kmc-workspace-note','Préparation commune au relais et au rail demandé : plusieurs PO compatibles peuvent alimenter la même COMBOX. Rail demandé ≠ rail exécuté.'));
+      slot.appendChild(text(doc,'p','kmc-workspace-note','COMBOX commune aux PO compatibles · rail demandé.'));
       const {createBar,composeCell,fillable,BOX_STATE_LABELS}=buildBoxPreparation(doc,context,dossier,{compact:true,selectedGroup:group});
       slot.appendChild(createBar);
       const list=doc.createElement('div');list.setAttribute('data-hub-inline-box-list','');
@@ -1986,8 +1986,8 @@
         details.appendChild(composeCell(box));list.appendChild(details);
       }
       slot.appendChild(list);
-      if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX compatible ouverte ou fermée à étiqueter.'));
-      if(!fillable.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucun article disponible pour ce groupe.'));
+      if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
+      if(!fillable.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
     }
     context.reload=async()=>{
       pending=true;
@@ -2053,7 +2053,7 @@
       const ids=new Set(eligible.map(b=>String(b.unit_id)));
       for(const id of picked)if(!ids.has(id))picked.delete(id);
       const {composeCell}=buildBoxPreparation(doc,context,dossier,{compact:true,selectedGroup:group,departureOnly:true});
-      slot.appendChild(text(doc,'p','kmc-workspace-note','Scannez le QR définitif et confirmez la pose de l’étiquette de chaque COMBOX fermée. La sortie Hub n’est pas une remise au transitaire.'));
+      slot.appendChild(text(doc,'p','kmc-workspace-note','Scanner les COMBOX fermées · sortie Hub distincte de la remise au transitaire.'));
       let syncAttach=()=>{};
       const departureRows=boxes.filter(b=>(!b.shipment_ref||b.shipment_stage==='hub_ready')&&['PACKED','DISPATCHED'].includes(b.state));
       if(marketWide&&departureRows.length){
