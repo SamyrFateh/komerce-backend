@@ -1211,3 +1211,16 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-card:hover{background:#f9fafb;border-color:#8999a7}
 .kmc-hub-po-visual .kmc-hub-po-v8-card:active{transform:translateY(1px);box-shadow:none}
 .kmc-hub-connection-notice{margin:0 0 8px;padding:8px 12px;border:1px solid #cdd2d7;border-radius:6px;background:#f5f6f7;color:#45515d;font-size:12px}
+
+/* #5239 — récapitulatif à la demande, placé après le travail actif. */
+.kmc-hub-po-dossier-tools{display:flex;align-items:center;gap:10px}
+.kmc-hub-po-context-toggle{display:inline-flex;align-items:center;gap:10px;min-height:34px;padding:5px 10px;border:1px solid #bec6ce;border-bottom:2px solid #a2adb8;border-radius:6px;background:linear-gradient(#fff,#f0f2f4);color:#374957;cursor:pointer;font-size:12px;font-weight:650;box-shadow:0 1px 2px #172b3a12}
+.kmc-hub-po-context-toggle::after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 2px 3px}
+.kmc-hub-po-context-toggle[aria-expanded=true]::after{transform:rotate(225deg);margin:3px 2px 0}
+.kmc-hub-po-context-toggle:active{transform:translateY(1px)}
+.kmc-hub-po-context{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:8px}
+.kmc-hub-po-context[hidden]{display:none}
+.kmc-hub-po-visual .kmc-hub-po-waiting{padding:12px 14px;background:#f5f6f7;border:1px solid #dce0e4;border-radius:7px;color:#344653}
+.kmc-hub-po-waiting h4,.kmc-hub-po-waiting p{margin:0 0 5px}
+.kmc-hub-po-waiting p:last-child{margin-bottom:0}
+@media(max-width:900px){.kmc-hub-po-context{grid-template-columns:1fr}}

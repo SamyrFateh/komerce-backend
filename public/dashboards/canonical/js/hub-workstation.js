@@ -26,6 +26,7 @@
     operations: { label: 'Kanban', hint: 'Suivre les commandes et leurs prochaines actions' },
     // Vue de supervision, pas une troisième branche métier ni un nouveau writer.
     direction: { label: 'Direction Hub', hint: 'Décisions, paiements et arbitrages' },
+    requests: { label: 'Demandes partagées', hint: 'Conversations partagées avec le Hub' },
   });
   const PO_STAGE = Object.freeze({
     draft: 'À préparer', notified: 'En cours', confirmed: 'En cours',
@@ -43,7 +44,7 @@
     params.set('branch', branch);
     if (branch !== 'administrative') params.delete('po');
     // Changer de poste ferme le deep link ; le Kanban reste global.
-    for(const key of ['market','sel','decision','atelier'])params.delete(key);
+    for(const key of ['market','sel','decision','atelier','client_request_ref'])params.delete(key);
     return HUB_PATH + '?' + params.toString();
   };
   const make = (doc, tag, css, textContent) => {
@@ -879,9 +880,10 @@
             const content=make(doc,'div','kmc-hub-po-v8-content');
             const orders=make(doc,'div','kmc-hub-po-v8-order-card');
             const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
-            const main=make(doc,'div','kmc-hub-po-v8-main');if(decision){main.append(orders,actions);content.append(main,proofs);}else{const disclosure=make(doc,'details','kmc-hub-po-context');disclosure.append(make(doc,'summary','','Consulter le dossier complet'),orders,proofs);main.append(actions,disclosure);content.append(main);}
+            const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=decision?null:make(doc,'div','kmc-hub-po-context');
+            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.hidden=true;contextPanel.append(orders,proofs);main.append(actions,contextPanel);content.append(main);}
             panel.append(summary,content);visualPanels.appendChild(panel);
-            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,handle:null,mode:null,loading:false});
+            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,contextOpen:false,handle:null,mode:null,loading:false});
           }
           return key;
     }
@@ -944,11 +946,12 @@
       const back=make(doc,'button','kmc-hub-app-branch','Accueil');
       back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));visualTabs.appendChild(back);
       for(const [id,entry] of visualOpen){
-        const tab=make(doc,'button','kmc-hub-app-branch',entry.po.reference);
+        const tabReference=entry.kind?entry.po.reference:displayPORef(entry.po);
+        const tab=make(doc,'button','kmc-hub-app-branch',tabReference);
         tab.type='button';tab.setAttribute('aria-pressed',String(id===visualActive));tab.addEventListener('click',()=>visualSelect(id));
         const tabGroup=make(doc,'div','kmc-hub-po-v8-tab');tabGroup.appendChild(tab);
         const close=make(doc,'button','kmc-hub-po-v8-close','×');
-        close.type='button';close.setAttribute('aria-label','Fermer '+entry.po.reference);
+        close.type='button';close.setAttribute('aria-label','Fermer '+tabReference);
         close.disabled=Boolean(entry.loading||entry.handle?.busy?.());
         close.addEventListener('click',()=>{if(entry.loading||entry.handle?.busy?.())return;entry.panel.remove();visualOpen.delete(id);if(visualActive===id)visualActive=null;renderVisualPO();});
         tabGroup.appendChild(close);visualTabs.appendChild(tabGroup);
@@ -1038,7 +1041,13 @@
         const stage=visualStage(p);
         const dossierHead=make(doc,'div','kmc-hub-po-v8-dossier-head');
         const identity=make(doc,'div','');identity.append(make(doc,'h2','',displayPORef(p)));if(entry.decision)identity.append(make(doc,'strong','',p.supplier||'Fournisseur non renseigné'));
-        const health=make(doc,'span','kmc-hub-po-dossier-health',healthLabel(p));health.setAttribute('data-hub-health',poHealth(p));dossierHead.append(identity,health);entry.summary.appendChild(dossierHead);
+        dossierHead.appendChild(identity);
+        const dossierTools=make(doc,'div','kmc-hub-po-dossier-tools');
+        if(poHealth(p)==='issue'){const health=make(doc,'span','kmc-hub-po-dossier-health',healthLabel(p));health.setAttribute('data-hub-health',poHealth(p));dossierTools.appendChild(health);}
+        if(entry.contextPanel){const disclosure=make(doc,'button','kmc-hub-po-context-toggle','Récapitulatif');disclosure.type='button';
+          const syncContext=()=>{entry.contextPanel.hidden=!entry.contextOpen;disclosure.setAttribute('aria-expanded',String(entry.contextOpen));disclosure.setAttribute('aria-label',entry.contextOpen?'Masquer le récapitulatif de la PO':'Afficher le récapitulatif de la PO');disclosure.title=disclosure.getAttribute('aria-label');};
+          disclosure.addEventListener('click',()=>{entry.contextOpen=!entry.contextOpen;syncContext();});syncContext();dossierTools.appendChild(disclosure);}
+        dossierHead.appendChild(dossierTools);entry.summary.appendChild(dossierHead);
         const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.hidden=!entry.decision;
         for(const [label,value] of (stage<4?[['Attendus',p.ordered]]:[['Reçus',p.received],...(p.missing>0?[['Reliquat',p.missing]]:[])])){
           const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',String(value)));metrics.appendChild(metric);
@@ -1580,7 +1589,7 @@
 
   function mount(options = {}) {
     const {root, user, document:doc, location, history, fetch:fetchFn,
-      renderAdministrative, renderOperations} = options;
+      renderAdministrative, renderOperations, renderRequests} = options;
     if (!root || !doc || !user) throw new Error('hub_workstation_context_missing');
     if (typeof renderAdministrative !== 'function' || typeof renderOperations !== 'function')
       throw new Error('hub_workstation_renderers_missing');
@@ -1596,7 +1605,8 @@
       history.replaceState(null,'',HUB_PATH + (params.toString() ? '?' + params.toString() : ''));
     }
     const requested=parseBranch(safe(location?.search));
-    const branch=(requested === 'administrative' || requested === 'direction') ? (administrativeAllowed ? 'direction' : 'operations') : requested;
+    const requestsAllowed=administrativeAllowed&&typeof renderRequests==='function';
+    const branch=requestsAllowed&&params.has('client_request_ref')?'requests':requested==='requests'?(requestsAllowed?'requests':'operations'):(requested==='administrative'||requested==='direction')?(administrativeAllowed?'direction':'operations'):requested;
     root.replaceChildren();
     root.className='kmc-hub-app';
     const header=make(doc,'header','kmc-hub-app-header');
@@ -1629,7 +1639,7 @@
     root.appendChild(header);
     const nav=make(doc,'nav','kmc-hub-app-branches');
     nav.setAttribute('aria-label','Postes de travail Hub');
-    for(const id of ['operations','direction']){
+    for(const id of ['operations','direction',...(requestsAllowed?['requests']:[])]){
       if(id !== 'operations' && !administrativeAllowed)continue;
       const spec=BRANCHES[id];
       const link=make(doc,'a','kmc-hub-app-branch');
@@ -1670,7 +1680,7 @@
     const reloadCases=()=>Promise.resolve(
       branch === 'direction'
         ? (legacyAdministration?renderAdministrative(adminHost):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
-        :renderOperations(host)
+        :branch==='requests'?renderRequests(host):renderOperations(host)
     );
     const selected=reloadCases();
     const directorLoad=branch==='direction' ? selected : Promise.resolve(null);

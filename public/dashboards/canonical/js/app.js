@@ -730,11 +730,8 @@
       renderOperations: host => moduleApi.renderGlobalBoard(host, {
         document: global.document, fetch: global.fetch.bind(global), user,
       }),
+      renderRequests: global.KomerceClientRequests ? host=>global.KomerceClientRequests.mount({root:host,hub:true}) : undefined,
     });
-    if (root.isConnected && ['admin','agent_hub'].includes(user?.role) && global.KomerceClientRequests) {
-      const host=global.document.createElement('div'); host.className='kmc-workspace';
-      root.append(host); await global.KomerceClientRequests.mount({root:host,hub:true});
-    }
     return result;
   }
 

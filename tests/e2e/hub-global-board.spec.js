@@ -670,3 +670,24 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await page.screenshot({path:'test-results/hub-c3-purchases-'+width+'x'+height+'.png',fullPage:false});
  });
 }
+
+
+test('Engagement agent : attente seule et commandes à la demande',async({page})=>{
+ const poId='10000000-0000-4000-8000-000000000001';
+ const board={...BOARD,purchase_orders:[{id:poId,reference:'PO-RECAP',market:'KM',order_count:1,order_references:['KM-100'],ordered:2,expected:2,received:0,missing:2,purchase_step:'draft',order_lines:[{order_ref:'KM-100',product:'Article test',ordered:2,expected:2,received:0,missing:2}]}]};
+ const calls=await mount(page,'agent_hub','',board,true);
+ await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{market:{code:'KM'},orders:[],purchase_orders:[{id:poId,ref:'PO-RECAP',status:'draft',step:{key:'draft'},lines:[],totals:{effective:2,missing:2,received:0},authorizations:{}}],cockpit:{viewer:{role:'agent_hub',can_authorize_commitment:false,can_authorize_payment:false}}}}));
+ await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+ await expect(page.locator('[data-hub-engagement-waiting]')).toBeVisible();
+ await expect(page.locator('[data-hlc-action="authorize-commitment"]')).toHaveCount(0);
+ await expect(page.locator('[data-hlc-compact-purchase-lines]')).toHaveCount(0);
+ await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Afficher le récapitulatif de la PO'}).click();
+ await expect(page.locator('.kmc-hub-po-context')).toBeVisible();
+ await expect(page.locator('.kmc-hub-po-context').getByText('KM-100 · 2 attendus')).toBeVisible();
+ await page.getByRole('button',{name:'Masquer le récapitulatif de la PO'}).click();
+ await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
+ expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});

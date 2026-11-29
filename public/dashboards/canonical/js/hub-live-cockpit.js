@@ -274,6 +274,12 @@
         rootEl.appendChild(el(doc, 'p', 'hlc-empty', 'PO indisponible ou annulée. Actualisez le Kanban.'));
         return rootEl;
       }
+      // Attente normale : seuls les droits serveur autorisent la décision.
+      if(ctx.compactPO===true && !ctx.decisionOnly && po.step?.key==='draft' && (readOnly||!viewer?.can_authorize_commitment)){
+        const waiting=el(doc,'div','kmc-hub-po-waiting');waiting.setAttribute('data-hub-engagement-waiting','');
+        waiting.append(el(doc,'h4','','En attente d’engagement'),el(doc,'p','','Décision du responsable Hub attendue.'),el(doc,'p','hlc-meta','Aucune action requise de votre part.'));
+        rootEl.appendChild(waiting);return rootEl;
+      }
       const lines = el(doc, 'details', 'hlc-purchase-lines');
       lines.appendChild(el(doc, 'summary', '', po.lines.length + ' ligne(s) d’achat'));
       for (const l of po.lines) lines.appendChild(el(doc, 'p', 'hlc-meta',
