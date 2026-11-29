@@ -157,8 +157,15 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
       const job=candidate.jobs.find(j=>j.name===JOBS[key]);
       if(!job||job.conclusion==='skipped')continue;
       resolved.add(key);
-      reuse[key]=!proofContractChanged&&result.reuse[key];
-      reasons[key]=proofContractChanged?'proof-contract-changed':result.reasons[key];
+      const dbToolChanged=key==='from_scratch'&&files.some(f=>[
+        'scripts/integration-impact-scope.js','scripts/run-integration-tests.js',
+        'scripts/e2e-impact-scope.js','scripts/run-e2e-feature-tests.js',
+        'scripts/ci-migrate.js','scripts/recette/staging-reset-classification.js',
+        'jest.config.js',
+      ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
+      const invalidated=proofContractChanged||dbToolChanged;
+      reuse[key]=!invalidated&&result.reuse[key];
+      reasons[key]=invalidated?'proof-contract-changed':result.reasons[key];
       if(reuse[key]){
         proofHeads[key]=candidate.previousHead;
         proofRuns[key]=candidate.runId;
@@ -178,6 +185,9 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
 function collectHistory(runsPath,currentHead,currentBase){
   const payload=JSON.parse(fs.readFileSync(runsPath,'utf8'));
   const candidates=[];
+  const currentImpact=gateImpact(classifyDiff(currentBase,currentHead));
+  const required=Object.keys(JOBS).filter(k=>currentImpact[k]);
+  if(!required.length)return candidates;
   const repo=process.env.REPOSITORY, token=process.env.GH_TOKEN;
   if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo||'')||!token)throw Error('missing-history-api-context');
   const runs=(payload.workflow_runs||[]).filter(r=>r.status==='completed'&&
@@ -198,9 +208,7 @@ function collectHistory(runsPath,currentHead,currentBase){
     candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
       scope:classifyDiff(previousHead,currentHead),ancestor:true,baseContained:true});
     const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
-    // The optional Boutique/provider gates are frequently out of scope;
-    // still cap the lookback, preserving fail-closed behavior when exhausted.
-    if(Object.values(JOBS).every(name=>seen.has(name)))break;
+    if(required.every(key=>seen.has(JOBS[key])))break;
   }
   return candidates;
 }

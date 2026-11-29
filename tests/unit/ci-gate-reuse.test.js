@@ -211,3 +211,9 @@ describe('CI durable per-gate proof across skipped runs',()=>{
     expect(check([candidate('B',[{name:db,conclusion:'skipped'}])]).reuse.from_scratch).toBe(false);
   });
 });
+
+test('un changement du runner de preuve DB invalide la preuve historique',()=>{
+ const r=computeHistoryReuse({currentHead:'C',currentBase:'base',candidates:[{previousHead:'A',runId:1,ancestor:true,baseContained:true,scope:{changedFiles:['scripts/integration-impact-scope.js']},jobs:normalizeJobs({jobs:[{name:'From-scratch DB + integration + E2E API',conclusion:'success'}]})}]});
+ expect(r.reuse.from_scratch).toBe(false);
+ expect(r.reasons.from_scratch).toBe('proof-contract-changed');
+});
