@@ -118,7 +118,8 @@ for(const viewport of [{width:1536,height:1024},{width:1280,height:800}]){
       await expect(config.locator('input[name=code]')).toBeHidden();
       await grid.getByRole('button',{name:'Consulter',exact:true}).click();
       await expect(host.getByText('Configurer ce centre',{exact:true})).toBeVisible();
-      await expect(host.locator('input[name=code]')).toBeHidden();
+      await expect(host.locator('input[name=code]')).toHaveCount(3);
+      await expect(host.locator('input[name=code]:visible')).toHaveCount(0);
     });
     test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
       await mount(page,{populated:true});
