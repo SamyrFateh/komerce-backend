@@ -24,7 +24,7 @@ test('komerce-visual-canon-v1.css : plancher typographique (aucun texte sous 10 
 test('shared text and choice controls use base tokens, without styling native selection or file controls', () => {
   const rule=css.match(/\/\* Controls: common field material[\s\S]*?\n\}/)[0];
   expect(rule).toContain('body.kmc-shell-v4 textarea');
-  expect(rule).toContain('input:is([type=text]');
+  expect(rule).toContain('input:where([type=text]');
   expect(rule).not.toMatch(/body\.kmc-shell-v4 input,/);
   expect(rule).not.toMatch(/\[type=(checkbox|radio|file|range)\]/);
   expect(rule).toContain('border-radius: var(--kmc-radius-sm);');
