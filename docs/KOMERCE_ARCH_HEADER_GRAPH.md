@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 842
-- Files with full headers: 779
-- Files with lite headers: 63
-- Files with any headers: 842
+- Scanned code files: 848
+- Files with full headers: 784
+- Files with lite headers: 64
+- Files with any headers: 848
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2177
-- Edges: 10875
-- DB tables: 260
-- Doctrines: 862
+- Graph nodes: 2194
+- Edges: 10991
+- DB tables: 265
+- Doctrines: 868
 - Impact areas: 213
-- Unresolved code edges: 1016
+- Unresolved code edges: 1020
 - Tables multi-écrivains directs (>=2): 100
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -30,7 +30,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - auth-identity: 12
 - auth-passkey: 7
 - bootstrap: 2
-- boutique: 24
+- boutique: 25
 - business-rules: 1
 - catalog: 140
 - checkout: 4
@@ -38,7 +38,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - dashboard: 34
 - decision-signals: 14
 - documents: 16
-- economic-engine: 76
+- economic-engine: 77
 - external-provider-contracts: 1
 - finance: 3
 - incident-management: 5
@@ -51,9 +51,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - market: 10
 - market-autonomy: 4
 - market-control-plane: 5
-- market-delegation: 39
+- market-delegation: 41
 - markets: 1
 - notification: 22
+- notifications: 2
 - operations: 11
 - orders: 43
 - payment: 30
@@ -91,10 +92,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 27
 - presenter: 1
-- route: 139
+- route: 140
 - route-manifest: 1
 - schema: 1
-- service: 519
+- service: 523
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -102,7 +103,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-behavior: 1
 - ui-bootstrap: 4
 - ui-boundary: 2
-- ui-component: 41
+- ui-component: 42
 - ui-controller: 3
 - ui-enhancer: 3
 - ui-helper: 1
@@ -356,6 +357,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/catalog-product-detail.js — catalog-product-detail-http (catalog, high, full)
 - routes/client-auth.js — auth-client-auth (auth-identity, high, full)
 - routes/client-notifications.js — authenticated-client-notifications (notification, high, full)
+- routes/client-requests.js — client-requests-api (market-delegation, high, full)
 - routes/client-tracking.js — logistics-client-tracking (logistics, high, full)
 - routes/dashboard-clients.js — dashboard-dashboard-clients (dashboard, high, full)
 - routes/dashboard-finance.js — economic-engine-dashboard-finance (economic-engine, high, full)
@@ -440,11 +442,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/client-360.js — canonical-client-360-service (admin-dashboard, high, full)
 - services/client-index.js — canonical-client-index-service (admin-dashboard, high, full)
 - services/client-notification-service.js — client-notification-service (notification, high, full)
+- services/conversation-photo-sanitizer.js — private-conversation-photo-sanitizer (notifications, high, full)
+- services/conversation-service.js — conversation-service (notifications, high, full)
 - services/cost-allocation/allocate.js — economic-engine-cost-allocation-allocate (economic-engine, high, full)
 - services/cost-allocation/canonical-margin-writer.js — economic-engine-canonical-margin-writer (economic-engine, high, full)
 - services/cost-allocation/cost-expectation.js — economic-engine-cost-expectation (economic-engine, high, full)
 - services/cost-allocation/cost-types.js — economic-engine-cost-type-classification (economic-engine, high, full)
 - services/cost-allocation/index.js — economic-engine-cost-allocation (economic-engine, high, full)
+- services/cost-allocation/local-stock-economic-lots.js — economic-engine-local-stock-receipt-lots (economic-engine, high, full)
 - services/cost-allocation/manual-cost-entry-service.js — manual-cost-entry (economic-engine, high, full)
 - services/cost-component-admin-service.js — economic-engine-cost-component-admin-service (economic-engine, high, full)
 - services/cost-component-market-service.js — economic-engine-market-cost-component-service (economic-engine, high, full)
@@ -522,6 +527,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-cost-attribution-service.js — economic-engine-market-cost-attribution (economic-engine, high, full)
 - services/market-delegation-catalog-service.js — market-delegation-catalog-service (market-delegation, high, full)
 - services/market-delegation-client-case-service.js — market-delegation-client-case-service (market-delegation, high, full)
+- services/market-delegation-client-request-service.js — market-delegation-client-request-service (market-delegation, high, full)
 - services/market-delegation-cost-statement-service.js — market-delegation-cost-statement-service (market-delegation, high, full)
 - services/market-delegation-customs-service.js — market-delegation-customs-service (market-delegation, high, full)
 - services/market-delegation-local-offer-service.js — market-delegation-local-offer-service (market-delegation, high, full)
@@ -751,6 +757,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-modal-nav.js -> owner public/boutique/js/b-modal-core.js (boutique-b-modal-nav)
 - public/boutique/js/b-modal-social-proof.js -> owner public/boutique/js/b-modal-core.js (boutique-b-modal-social-proof)
 - public/boutique/js/b-modal.js -> owner public/boutique/js/b-modal-core.js (boutique-b-modal)
+- public/boutique/js/b-on-demand.js -> owner public/boutique/js/b-on-demand.js (boutique-on-demand)
 - public/boutique/js/b-paypal.js -> owner public/boutique/js/b-checkout.js (payment-b-paypal)
 - public/boutique/js/b-pdp-curation-suggestions.js -> owner public/boutique/js/b-modal-suggestions.js (recommendations-b-pdp-curation-suggestions)
 - public/boutique/js/b-product-open-contract.js -> owner public/boutique/js/b-modal-core.js (catalog-b-product-open-contract)
@@ -879,7 +886,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/market-structure-charge-reference.js -> charges
 - WRITE routes/client-notifications.js -> client_notifications
 - WRITE services/client-notification-service.js -> client_notifications
+- WRITE services/market-delegation-client-request-service.js -> client_requests
 - WRITE services/pricing-strategy-service.js -> competitor_prices
+- WRITE services/conversation-service.js -> conversation_attachments
+- WRITE services/conversation-service.js -> conversation_messages
 - WRITE routes/pricing.js -> cost_benchmarks
 - WRITE services/cost-component-admin-service.js -> cost_component_events
 - WRITE services/cost-component-market-service.js -> cost_component_market_override_events
@@ -920,9 +930,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-engine-queries.js -> finance_config
 - WRITE bootstrap/crons.js -> financial_movement_documents
 - WRITE services/financial-journal-projectors.js -> financial_movement_documents
-- WRITE services/financial-journal.js -> financial_movement_documents
-- WRITE bootstrap/crons.js -> financial_movements
-- WRITE services/financial-journal-projectors.js -> financial_movements
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -946,6 +953,12 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/sourcing-workspace.js -> catalog_media (via sourcing-candidate-actions)
 - WRITE services/catalog-approval.js -> catalog_publication_decision_audit (via catalog-publication-decision-audit)
 - WRITE services/economic-cost-reference-service.js -> charges (via market-structure-charge-reference)
+- WRITE routes/client-requests.js -> client_notifications (via client-notification-service)
+- WRITE routes/client-requests.js -> client_requests (via market-delegation-client-request-service)
+- WRITE routes/client-requests.js -> conversation_attachments (via conversation-service)
+- WRITE services/market-delegation-client-request-service.js -> conversation_attachments (via conversation-service)
+- WRITE routes/client-requests.js -> conversation_messages (via conversation-service)
+- WRITE services/market-delegation-client-request-service.js -> conversation_messages (via conversation-service)
 - WRITE routes/admin-customs-shipments.js -> customs_shipment_fees (via customs-shipment-fee-service)
 - WRITE services/shipping-customs-workspace.js -> customs_shipment_parcels (via customs-shipment-service)
 - WRITE services/international-shipment-journey.js -> customs_shipments (via customs-shipment-service)
@@ -993,6 +1006,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-cash-control.js -> market_cash_control_policies (via market-cash-control-policy-service)
 - WRITE services/market-provisioning-service.js -> market_cash_control_policies (via market-cash-control-policy-service)
 - WRITE routes/market-delegation-cash-control.js -> market_cash_destinations (via cash-custody-service)
+- WRITE services/market-provisioning-service.js -> market_central_collection_modes (via market-payment-provider-config-service)
 - WRITE routes/admin-action-center.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-delivery-proof-service)
 - WRITE routes/admin-market-control-plane.js -> market_delegation_audit (via market-transport-sale-rate-command)
@@ -1039,13 +1053,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-settlement.js -> market_settlement_events (via market-settlement-service)
 - WRITE services/market-delegation-settlement-service.js -> market_settlement_events (via market-settlement-service)
 - WRITE routes/admin-market-settlement.js -> market_settlements (via market-settlement-service)
-- WRITE routes/market-delegation-settlement.js -> market_settlements (via market-settlement-service)
-- WRITE services/market-delegation-settlement-service.js -> market_settlements (via market-settlement-service)
-- WRITE routes/market-delegation-team.js -> market_team_invitations (via market-delegation-team-service)
-- WRITE services/market-provisioning-service.js -> market_team_invitations (via market-delegation-team-service)
-- WRITE routes/admin-market-control-plane.js -> market_transport_sale_rates (via market-transport-sale-rate-command)
-- WRITE routes/admin-market-control-plane.js -> markets (via market-provisioning-service)
-- WRITE routes/admin-market-control-plane.js -> markets (via market-lifecycle-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 
