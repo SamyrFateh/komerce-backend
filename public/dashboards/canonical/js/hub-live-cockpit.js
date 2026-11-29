@@ -274,6 +274,12 @@
         rootEl.appendChild(el(doc, 'p', 'hlc-empty', 'PO indisponible ou annulée. Actualisez le Kanban.'));
         return rootEl;
       }
+      // Attente normale : seuls les droits serveur autorisent la décision.
+      if(ctx.compactPO===true && !ctx.decisionOnly && po.step?.key==='draft' && (readOnly||!viewer?.can_authorize_commitment)){
+        const waiting=el(doc,'div','kmc-hub-po-waiting');waiting.setAttribute('data-hub-engagement-waiting','');
+        for(const child of [el(doc,'h4','','En attente d’engagement'),el(doc,'p','','Décision du responsable Hub attendue.')])waiting.appendChild(child);
+        rootEl.appendChild(waiting);return rootEl;
+      }
       const lines = el(doc, 'details', 'hlc-purchase-lines');
       lines.appendChild(el(doc, 'summary', '', po.lines.length + ' ligne(s) d’achat'));
       for (const l of po.lines) lines.appendChild(el(doc, 'p', 'hlc-meta',
@@ -291,12 +297,19 @@
           table.appendChild(body);viewport.appendChild(table);rootEl.appendChild(viewport);
         }else rootEl.appendChild(lines);
       }
+      if(ctx.compactPO===true && !ctx.decisionOnly && (readOnly||!viewer?.can_authorize_commitment)){
+        const waiting=el(doc,'div','kmc-hub-po-waiting');
+        const label=({validation:'Soumission attendue',engaged:'Envoi fournisseur attendu',sent:po.status==='confirmed'?'Arrivage attendu':'Confirmation fournisseur attendue'})[po.step?.key]||'Suivi fournisseur';
+        waiting.setAttribute('data-hub-purchase-waiting','');
+        waiting.appendChild(el(doc,'strong','',label));rootEl.appendChild(waiting);state.form=null;return rootEl;
+      }
       const list = el(doc, 'div', 'hlc-actions');
-      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','authorize-payment','download-commitment-pdf']);
+      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:ctx.decisionOnly==='buy'?['submit-po','record-sent','confirm-po','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','authorize-payment','download-commitment-pdf']);
       // Le paiement est une décision distincte, jamais proposée sur un brouillon
       // (même si l'engagement vient d'être approuvé). Les droits et les autres
       // prérequis restent ceux du moteur canonique.
       const actions = actionsFor().filter(a => allowed.has(a.key) &&
+        (ctx.decisionOnly!=='buy'||viewer?.can_authorize_commitment===true) &&
         (a.key !== 'authorize-payment' || po.status !== 'draft'));
       if(ctx.compactPO===true&&!ctx.decisionOnly){
         const decisionKeys=new Set(['authorize-commitment','authorize-payment','download-commitment-pdf']);

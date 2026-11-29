@@ -33,6 +33,11 @@ test.use({ viewport:{width:1440,height:900} });
 
 async function mount(page,role='agent_relais',search='',board=BOARD,visual=false) {
   const calls=[];
+  if(visual) await page.addInitScript(()=>{
+    window.__hubLegacyPaint=false;
+    const check=()=>{const el=document.querySelector('.kmc-hub-board-scroll');if(el&&el.getClientRects().length)window.__hubLegacyPaint=true;};
+    new MutationObserver(check).observe(document,{subtree:true,childList:true,attributes:true});
+  });
   await page.route(ORIGIN+'/**', async route=>{
     const req=route.request(),url=new URL(req.url());
     if(req.method()!=='GET') { calls.push(req.method()+' '+url.pathname); return route.fulfill({status:405,body:'readonly'}); }
@@ -56,7 +61,7 @@ async function mount(page,role='agent_relais',search='',board=BOARD,visual=false
   const params=new URLSearchParams(search);
   if(!visual && ['admin','agent_hub','market_operator'].includes(role)) params.set('ux','legacy');
   await page.goto(ORIGIN+'/admin/hub'+(params.size?'?'+params.toString():''));
-  if(visual) await expect(page.locator('[data-hub-po-v8]')).toBeVisible();
+  if(visual){await expect(page.locator('[data-hub-po-v8]')).toBeVisible();expect(await page.evaluate(()=>window.__hubLegacyPaint)).toBe(false);}
   else await expect(page.locator('[data-hub-global-order]')).toHaveCount(board.orders.length);
   return calls;
 }
@@ -505,6 +510,9 @@ for(const role of ['admin','agent_hub']) {
     const calls=await mount(page,role,'?market=KM',board,true);
     await expect(page).toHaveURL(ORIGIN+'/admin/hub');
     await expect(page.locator('[data-hub-po-v8-card="po-default"]')).toBeVisible();
+    await expect(page.getByRole('button',{name:'Actualiser',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Actualiser le dossier'})).toHaveCount(0);
+    await expect(page.locator('.kmc-hub-connection-notice')).toBeHidden();
     await expect(page.locator('[data-hub-global-order]')).toHaveCount(0);
     expect(calls).toEqual(['GET /api/hub/board?view=po','GET /api/hub/board']);
     await expect(page.locator('.kmc-market-context-select')).toHaveCount(0);
@@ -651,14 +659,34 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   const table=page.locator('[data-hlc-compact-purchase-lines]');
   await expect(table.locator('tbody tr')).toHaveCount(30);
   const purchase=page.locator('[data-hlc-purchase-only]');
-  await expect(purchase.locator('[data-hlc-action="record-sent"]')).toBeVisible();
-  await expect(purchase.locator('[data-hlc-compact-direction-actions] [data-hlc-action="authorize-payment"]')).toBeDisabled();
-  await purchase.locator('[data-hlc-action="record-sent"]').click();
-  await expect(purchase.locator('[data-hlc-form="sent"]')).toBeVisible();
-  await expect(purchase.locator('[data-hlc-form]')).toHaveCount(1);
+  await expect(purchase.locator('[data-hub-purchase-waiting]')).toBeVisible();
+  await expect(purchase.locator('[data-hlc-action="record-sent"]')).toHaveCount(0);
+  await expect(purchase.locator('[data-hlc-action="authorize-payment"]')).toHaveCount(0);
+  await expect(purchase.locator('[data-hlc-form]')).toHaveCount(0);
   const geometry=await table.evaluate(el=>({overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,height:el.parentElement.getBoundingClientRect().height}));
   expect(geometry.overflow).toBeLessThanOrEqual(1);expect(geometry.tableOverflow).toBeLessThanOrEqual(1);expect(geometry.height).toBeLessThanOrEqual(302);
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-c3-purchases-'+width+'x'+height+'.png',fullPage:false});
  });
 }
+
+
+test('Engagement agent : attente seule et commandes à la demande',async({page})=>{
+ const poId='10000000-0000-4000-8000-000000000001';
+ const board={...BOARD,purchase_orders:[{id:poId,reference:'PO-RECAP',market:'KM',order_count:1,order_references:['KM-100'],ordered:2,expected:2,received:0,missing:2,purchase_step:'draft',order_lines:[{order_ref:'KM-100',product:'Article test',ordered:2,expected:2,received:0,missing:2}]}]};
+ const calls=await mount(page,'agent_hub','',board,true);
+ await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{market:{code:'KM'},orders:[],purchase_orders:[{id:poId,ref:'PO-RECAP',status:'draft',step:{key:'draft'},lines:[],totals:{effective:2,missing:2,received:0},authorizations:{}}],cockpit:{viewer:{role:'agent_hub',can_authorize_commitment:false,can_authorize_payment:false}}}}));
+ await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+ await expect(page.locator('[data-hub-engagement-waiting]')).toBeVisible();
+ await expect(page.locator('[data-hlc-action="authorize-commitment"]')).toHaveCount(0);
+ await expect(page.locator('[data-hlc-compact-purchase-lines]')).toHaveCount(0);
+ await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Afficher le récapitulatif de la PO'}).click();
+ await expect(page.locator('.kmc-hub-po-context')).toBeVisible();
+ await expect(page.locator('.kmc-hub-po-context').getByText('KM-100 · 2 attendus')).toBeVisible();
+ await page.getByRole('button',{name:'Masquer le récapitulatif de la PO'}).click();
+ await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
+ expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});

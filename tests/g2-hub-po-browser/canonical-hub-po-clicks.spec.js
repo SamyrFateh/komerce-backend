@@ -312,7 +312,7 @@ test('01e - deux devises incompatibles ne déclenchent aucune préparation group
 
 for(const missing of [0,1]){
   test('PO compacte : confirmation '+(missing?'avec écart':'intégrale sans ressaisie'),async({page})=>{
-    const attempted=await cockpit(page,{compactPO:true,step:'sent',status:'notified',commitment:true,sentAt:'2026-11-10T00:00:00Z'});
+    const attempted=await cockpit(page,{compactPO:true,director:true,step:'sent',status:'notified',commitment:true,sentAt:'2026-11-10T00:00:00Z'});
     await page.locator('[data-hlc-action="confirm-po"]').click();
     const form=page.locator('form[data-hlc-form="confirm"]');
     const gap=form.locator('[data-hlc-confirm-missing]');

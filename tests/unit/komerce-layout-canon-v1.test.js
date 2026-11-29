@@ -12,8 +12,8 @@ describe('Komerce layout canon v1', () => {
     expect(css).toContain('--kmc-layout-page-pad-x: 24px');
     expect(css).toContain('--kmc-layout-page-pad-top: 18px');
     expect(css).toContain('--kmc-layout-gap: 12px');
-    expect(css).toContain('--kmc-layout-hero-h: 150px');
-    expect(css).toContain('--kmc-layout-attention-h: 104px');
+    expect(css).toContain('--kmc-layout-hero-h: 112px');
+    expect(css).toContain('--kmc-layout-attention-h: 96px');
   });
 
   test('impose Hero puis Attention puis Primary puis Secondary', () => {
@@ -52,6 +52,13 @@ describe('komerce-layout-canon-v1 — canon visuel validé (parité mocks)', () 
   test('contrat de la feuille', () => {
     const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'public/dashboards/canonical/css/komerce-layout-canon-v1.css'), 'utf8');
     expect(css).toContain('grid-auto-flow: column');
-    expect(css).toContain('--kmc-layout-hero-h: 150px');
+    expect(css).toContain('--kmc-layout-hero-h: 112px');
   });
+});
+
+test('V5.4 occupation : largeur utile complète, aucune hauteur artificielle, contenu non tronqué', () => {
+  expect(css).toContain('--kmc-layout-max: 100%');
+  expect(css).not.toContain('min-height: calc(100vh - 1px)');
+  expect(css).not.toContain('max-height: var(--kmc-layout-hero-h)');
+  expect(css).not.toMatch(/\n  height: var\(--kmc-layout-(hero|attention)-h\);/);
 });

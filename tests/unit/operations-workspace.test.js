@@ -196,7 +196,7 @@ test('Hub : retour au Kanban et station étiquettes même lorsque la file est vi
   expect(src).toContain("execution ? '/admin/hub?branch=operations'");
   expect(src).toContain("labels: '[data-hub-label-printing]'");
   expect(src).toContain("if(!labelRows.size)");
-  expect(src).toContain('Aucun article reçu disponible');
+  expect(src).toContain('Aucun article à étiqueter.');
   expect(src).toContain("pdfLink('articles',line.allocation_id,'a4')");
   expect(src).toContain("pdfLink('articles',line.allocation_id,'thermal')");
 });
@@ -257,13 +257,13 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261126-hub-workshops-c1');
+    expect(html).toContain('operations-workspace.js?v=261129-hub-h5-workshops');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
-    expect(html).toContain('hub-live-cockpit.js?v=261126-hub-workshops-c');
+    expect(html).toContain('hub-live-cockpit.js?v=261129-hub-h6-states');
     expect(html).toContain('operations-workspace.css?v=261126-hub-workshops-c1');
     expect(html).not.toContain('operations-workspace.js?v=261113-director-h4');
     const hubVersion=html.match(/hub-workstation\.js\?v=([^"]+)"/)?.[1];
-    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4']).toContain(hubVersion);
+    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout']).toContain(hubVersion);
     expect(html).toContain('hub-workstation.css?v='+hubVersion+'"');
     expect(html).not.toContain('hub-workstation.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-context-actions.js?v=261125-v8-retire-1');

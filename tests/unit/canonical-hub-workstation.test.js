@@ -467,7 +467,7 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     expect(walk(root,n=>n.textContent==='Suivi opérationnel · Lecture seule')).toHaveLength(1);
     expect(walk(root,n=>n.textContent==='Article CM · 1 / 2 reçus · 1 attendus')).toHaveLength(1);
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Kanban')[0].click();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
     root.querySelector('[data-hub-workshop="boxes"]').click();
     expect(walk(root,n=>n.textContent==='Suivi logistique · Lecture seule')).toHaveLength(1);
     for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
@@ -575,7 +575,7 @@ test('aperçu PO V8 : deux dossiers distincts, retour Kanban et chargement par P
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',compactPO:true}));
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Kanban')[0].click();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
     root.querySelector('[data-hub-po-v8-card="p2"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p2'}));
@@ -604,12 +604,12 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  const app=load(),root=el('main');
  const base={market:'KM',supplier:'Fournisseur',order_count:1,order_references:[],ordered:2,expected:2,received:0,missing:2,purchase_step:'sent'};
  const pos=[{...base,id:'active',reference:'PO-A'},{...base,id:'received',reference:'PO-R',reception_complete:true,received:2,missing:0},
-  {...base,id:'other',reference:'PO-CG',market:'CG',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
+  {...base,id:'other',reference:'PO-CG',market:'CG',confirmed_at:'2026-11-25T12:00:00Z',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CG','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
  expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
  expect(root.querySelector('[data-hub-v8-lane="2"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
- expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(2);
+ expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(6);
  expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(6);
  const filter=root.querySelector('[data-hub-v8-market]');filter.value='KM';filter.change(filter);
  expect(root.querySelector('[data-hub-po-v8-card="other"]')).toBeNull();
@@ -617,7 +617,21 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  filter.value='ALL';filter.change(filter);
  root.querySelector('[data-hub-v8-view="exceptions"]').click();
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
- expect(root.querySelector('[data-hub-po-v8-card="other"]')).not.toBeNull();
+ const exception=root.querySelector('[data-hub-po-v8-card="other"]');
+ expect(exception).not.toBeNull();
+ expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('À traiter');
+ expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
+ exception.click();
+ expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(6);
+ const steps=Array.from(root.querySelectorAll('[data-hub-po-progress-step]'));
+ expect(steps.filter(s=>s.getAttribute('aria-current')==='step')).toHaveLength(1);
+ expect(steps[3].getAttribute('aria-current')).toBe('step');
+ expect(steps[0].children[0].textContent).toBe('✓');
+ expect(steps[3].children[2].textContent).toBe('En cours');
+ expect(steps[4].children).toHaveLength(2);
+ root.querySelector('[data-hub-v8-return]').click();
+ expect(root.querySelector('[data-hub-v8-view="exceptions"]').getAttribute('aria-pressed')).toBe('true');
+ expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
  root.querySelector('[data-hub-v8-view="archive"]').click();
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(0);
 });
@@ -741,4 +755,14 @@ test('Direction V3 : filtre et dossier ouvert conservés au refresh, marchés is
 test('la fraîcheur du Kanban marché reste sur le polling de ses lectures autorisées', () => {
   const source=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/js/hub-workstation.js'),'utf8');
   expect(source).toContain('streamEnabled: !marketReadOnly');
+});
+
+test('demandes partagées : branche distincte et accès limité au Hub',()=>{
+  const app=load(),root=el('main'),ops=jest.fn(),requests=jest.fn();
+  const mounted=app.mount({root,user:{role:'agent_hub'},document:doc,location:{search:'?branch=requests'},fetch:mockFetch({}),renderAdministrative:jest.fn(),renderOperations:ops,renderRequests:requests});
+  expect(mounted.branch).toBe('requests');expect(requests).toHaveBeenCalledTimes(1);expect(ops).not.toHaveBeenCalled();
+  expect(root.querySelector('[data-hub-branch="requests"]')).not.toBeNull();
+  const other=el('main');requests.mockClear();
+  expect(app.mount({root:other,user:{role:'agent_relais'},document:doc,location:{search:'?branch=requests'},fetch:mockFetch({}),renderAdministrative:jest.fn(),renderOperations:ops,renderRequests:requests}).branch).toBe('operations');
+  expect(requests).not.toHaveBeenCalled();expect(other.querySelector('[data-hub-branch="requests"]')).toBeNull();
 });

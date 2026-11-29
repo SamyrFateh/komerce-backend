@@ -1094,3 +1094,9 @@ La migration 456 étend `supplier_payment_settlements` sans réécriture des fai
 ### On Demand V1 — migration 457 (intended_migration_schema)
 
 Ces objets sont prévus, non confirmés live sur Railway. Les dossiers sont bornés au client et au marché ; les messages distinguent canal client et interne. Les photos privées sont limitées en taille, contrôlées par dossier et purgées après clôture. Les contraintes de `client_notifications` permettent les réponses On Demand sans modifier le circuit commande. Aucun paiement, commande ou rail express activé.
+
+<!-- schema-pending: purchase_order_stage_notes (migration 458, intended_migration_schema; non live avant déploiement) -->
+### Notes internes par étape de PO (migration 458)
+
+Notes facultatives horodatées, auteur authentifié, rattachées à la PO regroupée et à une étape métier. Insertion seule, aucune transition ni preuve physique ou financière. FK PO avec suppression en cascade lors de la purge autorisée du parent, FK auteur restrictive, corps de 3 à 1 500 caractères. Lecture et publication réservées aux rôles centraux Hub autorisés ; schéma non confirmé live.
+<!-- /schema-pending -->

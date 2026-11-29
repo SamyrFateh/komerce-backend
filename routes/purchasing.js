@@ -74,6 +74,7 @@ const engagement = require('../services/purchasing-engagement-service');
 const g6RecipePo = require('../services/g6-recipe-po-cancel-service');
 const settlements = require('../services/supplier-payment-settlement-service');
 const hubAuth = require('../services/hub-authorization-service');
+const poNotes = require('../services/purchasing-stage-notes');
 const {hasDashboardGlobalAuthority}=require('../middleware/require-dashboard-global-authority');
 
 const guard = [authenticate, requireRole(['admin'])];
@@ -132,6 +133,19 @@ router.get('/open-lines', ...groupedGuard, async (req, res, next) => {
 
 router.get('/po/:po_id', ...groupedGuard, async (req, res, next) => {
   try { res.json(await getPurchaseOrderDetail(req.params.po_id)); } catch (err) { groupedError(err, res, next); }
+});
+
+router.get('/po/:po_id/stage-notes/:stage', ...groupedGuard, async (req,res,next)=>{
+  try {
+    const notes=await poNotes.list(req.params.po_id,req.params.stage,req.user);
+    res.set('Cache-Control','private, no-store').json({notes});
+  } catch(err){groupedError(err,res,next);}
+});
+router.post('/po/:po_id/stage-notes/:stage', ...groupedGuard, async (req,res,next)=>{
+  try {
+    const note=await poNotes.add(req.params.po_id,req.params.stage,req.user,req.body?.content);
+    res.set('Cache-Control','private, no-store').status(201).json({note});
+  } catch(err){groupedError(err,res,next);}
 });
 
 router.get('/po/:po_id/commitment-pdf', ...groupedGuard, async (req, res, next) => {
