@@ -42,6 +42,7 @@ const STANDALONE_SURFACES = [
 
 async function mount(page, ctx) {
   const marketCalls = [];
+  Object.defineProperties(marketCalls,{economicReads:{value:[]},writes:{value:[]}});
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -57,6 +58,16 @@ async function mount(page, ctx) {
     if (url.pathname === '/api/hub/board') return json({
       scope: 'HUB_GLOBAL', markets: ['KM', 'CM', 'CG'], orders: [],
     });
+    if (!['GET','HEAD','OPTIONS'].includes(route.request().method())) {
+      marketCalls.writes.push(url.pathname);
+      return json({error:'unexpected write'},403);
+    }
+    const eco = url.pathname.match(/^\/api\/admin\/workspaces\/pricing(?:\/market\/([A-Z]{2}))?\/cost-centers$/);
+    if (eco) {
+      marketCalls.economicReads.push(eco[1] || 'GROUP');
+      if (eco[1]) marketCalls.push(url.pathname);
+      return json({marketCode:eco[1]||null,periodStart:url.searchParams.get('periodStart'),centers:[],families:[],posts:[],costCapabilities:{reference:false}});
+    }
     if (MARKET_API.test(url.pathname)) {
       marketCalls.push(url.pathname);
       if (/\/api\/admin\/workspaces\/operations\/market\/[A-Z]{2}$/.test(url.pathname)) return json(OPS_WORKSPACE);
@@ -78,7 +89,13 @@ test.describe('L1 — surfaces à shell marché (5)', () => {
       const calls = await mount(page, GLOBAL_CTX);
       await go(page, target);
       await expect(page.locator('.kmc-admin-market-select')).toHaveValue('');
-      if (GLOBAL_OVERVIEWS.has(label)) {
+      if (label === 'Prix & économie') {
+        await expect(page.locator('[data-v7-centers]')).toBeVisible();
+        await expect(page.locator('[data-market-prompt]')).toHaveCount(0);
+        await expect(page.locator('.kmc-admin-market-select option').first()).toContainText('EUR');
+        expect(calls.economicReads).toContain('GROUP');
+        expect(calls.writes).toEqual([]);
+      } else if (GLOBAL_OVERVIEWS.has(label)) {
         await expect(page.locator('[data-market-global-overview]')).toBeVisible();
         await expect(page.locator('[data-market-prompt]')).toHaveCount(0);
         await expect(page.locator('.kmc-admin-market-select option').first())
@@ -89,7 +106,7 @@ test.describe('L1 — surfaces à shell marché (5)', () => {
           .toHaveText('Choisir un marché…');
       }
       await page.waitForTimeout(400);
-      expect(calls).toEqual([]);
+      expect([...calls]).toEqual([]);
     });
 
     test(`${label} : ?market=XX -> « non autorisé », aucun appel marché`, async ({ page }) => {
@@ -143,6 +160,28 @@ test.describe('L1 — surfaces à shell marché (5)', () => {
       expect(calls.every((c) => /\/CM(\/|$)/.test(c))).toBe(true);
     });
   }
+});
+
+test('Pricing : groupe → KM → groupe utilise le même V7/V6, sans écriture ni repli implicite', async ({page}) => {
+  const calls=await mount(page,GLOBAL_CTX);
+  await go(page,'/admin/workspaces/pricing');
+  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await expect.poll(()=>calls.economicReads.at(-1)).toBe('GROUP');
+  const select=page.locator('.kmc-admin-market-select');
+  await select.selectOption('KM');
+  await expect.poll(()=>calls.economicReads.at(-1)).toBe('KM');
+  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await select.selectOption('');
+  await expect.poll(()=>calls.economicReads.at(-1)).toBe('GROUP');
+  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  expect(calls.writes).toEqual([]);
+});
+test('Pricing : opérateur mono-marché ne charge jamais le groupe',async ({page})=>{
+  const calls=await mount(page,MONO_CTX);
+  await go(page,'/admin/workspaces/pricing');
+  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  expect(calls.economicReads).toEqual(['CM']);
+  expect(calls.writes).toEqual([]);
 });
 
 test('Autonomie marché : seul le sélecteur avec drapeau de la topbar reste visible après chargement', async ({ page }) => {

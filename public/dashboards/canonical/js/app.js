@@ -718,10 +718,10 @@
   }
 
   // Mini-app intégrée : deux branches, writers existants, même coque Canonical.
-  function renderHubWorkstation(root, user, adminContext) {
+  async function renderHubWorkstation(root, user, adminContext) {
     const moduleApi = global.KomerceCanonicalHubWorkstation;
     if (!moduleApi) throw new Error('canonical_hub_workstation_module_missing');
-    return moduleApi.mount({
+    const result = await moduleApi.mount({
       root, user, document: global.document, location: global.location,
       history: global.history, fetch: global.fetch.bind(global), adminContext,
       renderAdministrative: host => moduleApi.renderAdministrationBoard(host, {
@@ -731,6 +731,11 @@
         document: global.document, fetch: global.fetch.bind(global), user,
       }),
     });
+    if (root.isConnected && ['admin','agent_hub'].includes(user?.role) && global.KomerceClientRequests) {
+      const host=global.document.createElement('div'); host.className='kmc-workspace';
+      root.append(host); await global.KomerceClientRequests.mount({root:host,hub:true});
+    }
+    return result;
   }
 
   function renderHubLive(root, user, adminContext) {
@@ -853,7 +858,7 @@
         document: global.document, fetch: global.fetch.bind(global),
         ui: global.KomerceCanonicalUI,
       }),
-      [{ key: 'client-cases', api: global.KomerceMarketClientCase }]);
+      [{ key: 'client-cases', api: global.KomerceMarketClientCase }, { key: 'client-requests', api: global.KomerceClientRequests }]);
   }
 
   function renderClient360(root, user, adminContext) {
@@ -910,12 +915,13 @@
     surface.setAttribute('data-canonical-surface', options.surface);
 
     const accessMode = adminContext?.access?.mode;
-    const allowGlobalOverview = typeof options.renderGlobalOverview === 'function' &&
-      (accessMode === 'global' || (accessMode === 'hub' && options.allowHubOverview === true));
+    const allowGlobalOverview = (typeof options.renderGlobalOverview === 'function' &&
+      (accessMode === 'global' || (accessMode === 'hub' && options.allowHubOverview === true))) ||
+      (options.allowGlobalScope === true && accessMode === 'global');
     let promptShown = false;
     let overviewShown = false;
     const renderCurrent = requestedMarket => {
-      if (requestedMarket === null && allowGlobalOverview) {
+      if (requestedMarket === null && allowGlobalOverview && typeof options.renderGlobalOverview === 'function') {
         // Jamais de writer actionnel avec marketCode=null. La projection
         // consolidée appelle une route GET déjà autorisée côté serveur.
         surface.replaceChildren();
@@ -1091,8 +1097,11 @@
   function renderPricingWorkspaceShell(root, user, adminContext) {
     return renderMarketSurfaceShell(root, user, adminContext, {
       surface: 'pricing-workspace',
-      title: 'Workspace Pricing / Atelier des coûts',
+      title: 'Atelier économique',
       requireMarket: true,
+      // The group is a real economic scope, not an implicit market or a second cockpit.
+      // All group reads/writes keep the existing server-side pricing authority.
+      allowGlobalScope: true,
       atomicSwap: true,
       render: renderPricingWorkspace,
     });
