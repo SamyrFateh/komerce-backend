@@ -33,6 +33,11 @@ test.use({ viewport:{width:1440,height:900} });
 
 async function mount(page,role='agent_relais',search='',board=BOARD,visual=false) {
   const calls=[];
+  if(visual) await page.addInitScript(()=>{
+    window.__hubLegacyPaint=false;
+    const check=()=>{const el=document.querySelector('.kmc-hub-board-scroll');if(el&&el.getClientRects().length)window.__hubLegacyPaint=true;};
+    new MutationObserver(check).observe(document,{subtree:true,childList:true,attributes:true});
+  });
   await page.route(ORIGIN+'/**', async route=>{
     const req=route.request(),url=new URL(req.url());
     if(req.method()!=='GET') { calls.push(req.method()+' '+url.pathname); return route.fulfill({status:405,body:'readonly'}); }
@@ -56,7 +61,7 @@ async function mount(page,role='agent_relais',search='',board=BOARD,visual=false
   const params=new URLSearchParams(search);
   if(!visual && ['admin','agent_hub','market_operator'].includes(role)) params.set('ux','legacy');
   await page.goto(ORIGIN+'/admin/hub'+(params.size?'?'+params.toString():''));
-  if(visual) await expect(page.locator('[data-hub-po-v8]')).toBeVisible();
+  if(visual){await expect(page.locator('[data-hub-po-v8]')).toBeVisible();expect(await page.evaluate(()=>window.__hubLegacyPaint)).toBe(false);}
   else await expect(page.locator('[data-hub-global-order]')).toHaveCount(board.orders.length);
   return calls;
 }

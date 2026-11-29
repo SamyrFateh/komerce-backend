@@ -741,6 +741,15 @@
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
     let visualHost, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null;
+    // Ne jamais exposer la table historique pendant la première lecture PO.
+    // Exécuté synchroniquement avant toute attente réseau ou paint.
+    const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
+    if(visualLoading){
+      header.hidden=true;search.hidden=true;scroll.hidden=true;
+      visualLoading.setAttribute('role','status');visualLoading.setAttribute('aria-live','polite');
+      visualLoading.appendChild(make(doc,'p','','Chargement du Hub…'));
+      root.appendChild(visualLoading);
+    }
     const visualOpen=new Map();
     const initialParams=new URLSearchParams(safe(location?.search));
     const initialPO=/^po:[A-Za-z0-9-]{1,128}$/.test(initialParams.get('sel')||'')?initialParams.get('sel').slice(3):null;
@@ -900,7 +909,7 @@
         root.insertBefore(visualHost,scroll);
       }
       scroll.hidden=true;visualHost.hidden=false;
-      header.hidden=true;
+      visualLoading?.remove();search.hidden=false;header.hidden=true;
       const all=(poRows||[]).filter(p=>!p.cancelled);
       if(!initialSelectionHandled){
         initialSelectionHandled=true;
@@ -1281,7 +1290,7 @@
         refresh.disabled=true;
         try{
           await visualRefresh();
-          poMode=true;search.hidden=false;search.placeholder='Rechercher une PO ou un fournisseur';search.setAttribute('aria-label',search.placeholder);headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';
+          poMode=true;search.hidden=false;search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';
           const entry=visualOpen.get(visualActive);
           if(entry?.handle && !entry.loading && !entry.handle.busy?.())await entry.handle.reload?.();
         }catch(error){headerCount.textContent=error.message;}
@@ -1289,8 +1298,8 @@
       });
       header.appendChild(refresh);
       // Ouverture directe sur le Kanban PO depuis le menu normal.
-      try{await visualRefresh();poMode=true;headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';search.placeholder='Rechercher une PO ou un fournisseur';search.setAttribute('aria-label',search.placeholder);renderVisualPO();
-      }catch(error){if(visualHost)visualHost.hidden=true;scroll.hidden=true;header.hidden=false;search.hidden=true;headerTitle.textContent='Kanban opérationnel';headerCount.textContent='Vue PO indisponible : '+error.message;}
+      try{await visualRefresh();poMode=true;headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);renderVisualPO();
+      }catch(error){visualLoading?.remove();if(visualHost)visualHost.hidden=true;scroll.hidden=true;header.hidden=false;search.hidden=true;headerTitle.textContent='Hub indisponible';header.appendChild(headerCount);headerCount.textContent='Vue PO indisponible : '+error.message;}
       // Même signal inter-instances que la Direction, mais relecture ciblée
       // du Kanban : aucun remontage du poste ni perte des onglets ouverts.
       global.KomerceDashboardFreshness?.watch?.({
