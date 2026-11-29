@@ -238,11 +238,11 @@ describe('Mode Achat compact du Kanban', () => {
   function nodes(node,predicate){return [node,...node.children.flatMap(n=>nodes(n,predicate))].filter(predicate);}
   const po={id:'p1',ref:'PO-1',status:'draft',step:{key:'draft'},lines:[],order_ids:[],
     totals:{effective:2,missing:2},amount:{derived:true,amount:20,currency:'EUR'},authorizations:{}};
-  function mount(viewer, isReadOnly=false){
+  function mount(viewer, isReadOnly=false, compactPO=false){
     const host=element('div'),act=jest.fn();
     const state={sel:{type:'po',id:'p1'},selectionInitialized:true};
     cockpit.render(host,{document:{createElement:element},dossier:{purchase_orders:[po],cockpit:{viewer}},
-      state,isReadOnly,purchaseOnly:true,act});
+      state,isReadOnly,purchaseOnly:true,compactPO,act});
     return {host,act,state};
   }
   test('ouvre uniquement le formulaire canonique engagement et ne poste rien à l’ouverture',()=>{
@@ -255,7 +255,14 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(host,n=>n.attrs['data-hlc-form']==='commitment')).toHaveLength(1);
     expect(act).not.toHaveBeenCalled();
   });
-  test('sans délégation, engagement désactivé et pas de formulaire',()=>{
+  test('poste compact : attente seule sans délégation, aucun bouton de décision',()=>{
+    const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false},false,true);
+    expect(nodes(host,n=>Object.hasOwn(n.attrs,'data-hub-engagement-waiting'))).toHaveLength(1);
+    expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+    expect(nodes(host,n=>n.attrs['data-hlc-form'])).toHaveLength(0);
+    expect(act).not.toHaveBeenCalled();
+  });
+  test('ancien atelier hors poste compact : sans délégation, engagement désactivé et pas de formulaire',()=>{
     const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false});
     const [button]=nodes(host,n=>n.attrs['data-hlc-action']==='authorize-commitment');
     expect(button.disabled).toBe(true);

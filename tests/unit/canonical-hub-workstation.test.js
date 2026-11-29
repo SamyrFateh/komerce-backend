@@ -467,7 +467,7 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     expect(walk(root,n=>n.textContent==='Suivi opérationnel · Lecture seule')).toHaveLength(1);
     expect(walk(root,n=>n.textContent==='Article CM · 1 / 2 reçus · 1 attendus')).toHaveLength(1);
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Kanban')[0].click();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
     root.querySelector('[data-hub-workshop="boxes"]').click();
     expect(walk(root,n=>n.textContent==='Suivi logistique · Lecture seule')).toHaveLength(1);
     for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
@@ -575,7 +575,7 @@ test('aperçu PO V8 : deux dossiers distincts, retour Kanban et chargement par P
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',compactPO:true}));
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Kanban')[0].click();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
     root.querySelector('[data-hub-po-v8-card="p2"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p2'}));
@@ -609,7 +609,7 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
  expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
  expect(root.querySelector('[data-hub-v8-lane="2"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
- expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(2);
+ expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(6);
  expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(6);
  const filter=root.querySelector('[data-hub-v8-market]');filter.value='KM';filter.change(filter);
  expect(root.querySelector('[data-hub-po-v8-card="other"]')).toBeNull();
@@ -741,4 +741,14 @@ test('Direction V3 : filtre et dossier ouvert conservés au refresh, marchés is
 test('la fraîcheur du Kanban marché reste sur le polling de ses lectures autorisées', () => {
   const source=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/js/hub-workstation.js'),'utf8');
   expect(source).toContain('streamEnabled: !marketReadOnly');
+});
+
+test('demandes partagées : branche distincte et accès limité au Hub',()=>{
+  const app=load(),root=el('main'),ops=jest.fn(),requests=jest.fn();
+  const mounted=app.mount({root,user:{role:'agent_hub'},document:doc,location:{search:'?branch=requests'},fetch:mockFetch({}),renderAdministrative:jest.fn(),renderOperations:ops,renderRequests:requests});
+  expect(mounted.branch).toBe('requests');expect(requests).toHaveBeenCalledTimes(1);expect(ops).not.toHaveBeenCalled();
+  expect(root.querySelector('[data-hub-branch="requests"]')).not.toBeNull();
+  const other=el('main');requests.mockClear();
+  expect(app.mount({root:other,user:{role:'agent_relais'},document:doc,location:{search:'?branch=requests'},fetch:mockFetch({}),renderAdministrative:jest.fn(),renderOperations:ops,renderRequests:requests}).branch).toBe('operations');
+  expect(requests).not.toHaveBeenCalled();expect(other.querySelector('[data-hub-branch="requests"]')).toBeNull();
 });

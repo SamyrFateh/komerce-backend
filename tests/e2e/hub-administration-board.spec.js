@@ -71,7 +71,9 @@ test('Admin — PO en deux marchés, tableau compact, paiement non autorisé fic
   await expect(page.getByText('Sourcing live',{exact:true})).toHaveCount(0);
   // Le menu global peut contenir Relais live ; le poste Hub ne doit pas le dupliquer.
   await expect(page.locator('[data-hub-active-branch="direction"]').getByText('Relais live',{exact:true})).toHaveCount(0);
-  await expect(page.locator('[data-hub-branch]')).toHaveCount(2);
+  await expect(page.locator('[data-hub-branch]')).toHaveCount(3);
+  await expect(page.locator('[data-hub-branch="requests"]')).toBeVisible();
+  await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
   await expect(page.locator('[data-hub-branch="administrative"]')).toHaveCount(0);
   await expect(page.locator('.kmc-hub-direction-administration')).toBeVisible();
   await expect(page.locator('.kmc-hub-direction-decisions')).toBeHidden();
