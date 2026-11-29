@@ -776,9 +776,15 @@
     };
     // Le scan d'entrée identifie uniquement le dossier, sans mutation métier.
     const displayPORef=p=>safe(p.reference).startsWith(p.market+'-')?safe(p.reference):p.market+'-'+safe(p.reference);
-    const poHealth=p=>p.anomalies>0||visualStage(p)<0?'issue':'unknown';
+    const poHealth=p=>p.anomalies>0||(p.exceptions||[]).length>0||visualStage(p)<0?'issue':'unknown';
     const healthLabel=p=>poHealth(p)==='issue'?'Souci à traiter':'Délai non qualifié';
     const receiptDate=p=>{const dates=(p.receipt_evidence||[]).map(r=>r.received_at).filter(d=>d&&Number.isFinite(Date.parse(d))).sort((a,b)=>Date.parse(b)-Date.parse(a));return dates[0]?new Date(dates[0]).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):null;};
+    // Date d'un fait de la PO, et non date de naissance de l'exception.
+    const lastPOFact=p=>{
+      const facts=[['Envoi fournisseur',p.sent_at],['Confirmation fournisseur',p.confirmed_at],...(p.receipt_evidence||[]).map(r=>['Réception',r.received_at])];
+      const latest=facts.filter(([,date])=>date&&Number.isFinite(Date.parse(date))).sort((a,b)=>Date.parse(b[1])-Date.parse(a[1]))[0];
+      return latest?latest[0]+' · '+new Date(latest[1]).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):null;
+    };
     // Le focus d'un bouton ou d'un filtre ne doit jamais immobiliser le Kanban.
     const editingPO=()=>{
       const element=doc.activeElement;
@@ -826,7 +832,7 @@
       }finally{visualRead=null;}
     };
     const visualSelect=id=>{
-      visualActive=id;visualView='board';
+      visualActive=id;
       renderVisualPO();
     };
     // Un dossier logistique porte sur un marché, et non sur une PO.
@@ -943,7 +949,8 @@
       }
       visualTabs.replaceChildren();
       visualTabs.hidden=visualOpen.size===0;
-      const back=make(doc,'button','kmc-hub-app-branch','Accueil');
+      const back=make(doc,'button','kmc-hub-app-branch',visualView==='exceptions'?'Retour Exceptions':visualView==='archive'?'Retour Historique':'Accueil');
+      back.setAttribute('data-hub-v8-return','');
       back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));visualTabs.appendChild(back);
       for(const [id,entry] of visualOpen){
         const tabReference=entry.kind?entry.po.reference:displayPORef(entry.po);
@@ -972,7 +979,14 @@
         const identity=make(doc,'div','kmc-hub-po-card-identity');identity.append(make(doc,'strong','',displayPORef(p)));
         const health=make(doc,'span','kmc-hub-po-health is-'+poHealth(p));health.setAttribute('aria-label',healthLabel(p));health.title=healthLabel(p);identity.appendChild(health);card.appendChild(identity);
         card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
-        if(visualView==='exceptions')for(const e of p.exceptions||[])card.appendChild(make(doc,'small','',e.reason||e.kind));
+        if(visualView==='exceptions'){
+          const state=make(doc,'strong','kmc-hub-po-exception-status',stage<0?'Étape à vérifier':'À traiter');
+          state.setAttribute('data-hub-po-exception-status','');card.appendChild(state);
+          for(const e of p.exceptions||[])card.appendChild(make(doc,'small','',e.reason||e.kind));
+          const fact=lastPOFact(p);
+          const marker=make(doc,'small','kmc-hub-po-v8-muted',fact?'Dernier fait attesté : '+fact:'Date du dernier fait non disponible');
+          marker.setAttribute('data-hub-po-exception-date','');card.appendChild(marker);
+        }
         card.addEventListener('click',()=>{
           visualSelect(createVisualEntry(p));
         });return card;
@@ -1053,8 +1067,16 @@
           const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',String(value)));metrics.appendChild(metric);
         }entry.summary.appendChild(metrics);
         const progress=make(doc,'div','kmc-hub-po-v8-progress');
-        const workStage=stage===0?0:stage>=1&&stage<=3?1:stage===4?2:stage===5?3:-1;
-        workLanes.slice(0,3).forEach(({label},i)=>{const item=make(doc,'span',i===workStage?'is-current':i<workStage?'is-done':'',(i<workStage?'✓ ':'')+(i+1)+'. '+label);if(i===workStage)item.setAttribute('aria-current','step');progress.appendChild(item);});
+        progress.setAttribute('aria-label','Progression de la PO');
+        if(stage<0)entry.summary.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Étape non déterminée'));
+        visualLanes.forEach((label,i)=>{
+          const state=stage<0?'unknown':stage===5||i<stage?'done':i===stage?'current':'future';
+          const item=make(doc,'div','kmc-hub-po-step is-'+state);
+          item.setAttribute('data-hub-po-progress-step',String(i));
+          if(state==='current')item.setAttribute('aria-current','step');
+          item.append(make(doc,'b','kmc-hub-po-step-number',state==='done'?'✓':String(i+1)),make(doc,'strong','',label),make(doc,'small','',state==='done'?'Terminé':state==='current'?'En cours':state==='future'?'À venir':'Non déterminé'));
+          progress.appendChild(item);
+        });
         entry.summary.appendChild(progress);
         if(p.reception_complete&&stage!==5)entry.summary.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Réception complète · contrôle qualité, QR et bilan à vérifier.'));
         const previousOpen=new Set(entry.openOrders||[]);

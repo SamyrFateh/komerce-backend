@@ -298,3 +298,9 @@ test('C3 : commandes en tableau, décisions distinctes et écarts compacts sans 
  expect(js).toContain("confirmed_quantity: ctx.compactPO===true?Number(l.ordered)-Number(q.value):Number(q.value)");
  expect(css).toContain('.hlc-form.hlc-form-compact-purchase {grid-template-columns:repeat(2,minmax(0,1fr))');
 });
+
+test('Hub compact : une attente normale ne répète pas l’absence d’action',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/hub-live-cockpit.js'),'utf8');
+  expect(source).toContain('Décision du responsable Hub attendue.');
+  expect(source).not.toContain('Aucune action requise de votre part.');
+});

@@ -277,7 +277,7 @@
       // Attente normale : seuls les droits serveur autorisent la décision.
       if(ctx.compactPO===true && !ctx.decisionOnly && po.step?.key==='draft' && (readOnly||!viewer?.can_authorize_commitment)){
         const waiting=el(doc,'div','kmc-hub-po-waiting');waiting.setAttribute('data-hub-engagement-waiting','');
-        for(const child of [el(doc,'h4','','En attente d’engagement'),el(doc,'p','','Décision du responsable Hub attendue.'),el(doc,'p','hlc-meta','Aucune action requise de votre part.')])waiting.appendChild(child);
+        for(const child of [el(doc,'h4','','En attente d’engagement'),el(doc,'p','','Décision du responsable Hub attendue.')])waiting.appendChild(child);
         rootEl.appendChild(waiting);return rootEl;
       }
       const lines = el(doc, 'details', 'hlc-purchase-lines');

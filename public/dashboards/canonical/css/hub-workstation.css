@@ -1,5 +1,5 @@
 /* Komerce Hub : vraie mini-app intégrée, deux branches, dossier gauche / actions droite. */
-.kmc-hub-app { width: 100%; min-width: 0; display: grid; gap: 12px; }
+.kmc-hub-app { box-sizing: border-box; width: 100%; min-width: 0; display: grid; gap: 12px; }
 .kmc-hub-app-header { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0; }
 .kmc-hub-app-title { display: grid; gap: 2px; }
 .kmc-hub-app-eyebrow, .kmc-hub-app-pane-label {
@@ -1047,10 +1047,16 @@
 .kmc-hub-po-v8-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:18px 0}
 .kmc-hub-po-v8-metric{padding:12px;background:#f4f7f9;border:1px solid #e9eef1;border-radius:7px}
 .kmc-hub-po-v8-metric strong{display:block;font-size:23px}
-.kmc-hub-po-v8-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
-.kmc-hub-po-v8-progress span{border-top:4px solid #dce4e9;border-radius:3px;padding:7px 0;font-size:11px;overflow-wrap:anywhere;color:#647588}
-.kmc-hub-po-v8-progress .is-current{border-color:#1765ad;color:#1765ad;font-weight:750}
-.kmc-hub-po-v8-progress .is-done{border-color:#36856a;color:#247c5c}
+.kmc-hub-po-v8-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+.kmc-hub-po-step{display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 7px;align-items:center;min-width:0;padding:8px;border:1px solid #dce4e9;border-radius:7px;color:#647588;background:#f5f6f7;font-size:11px}
+.kmc-hub-po-step-number{grid-row:span 2;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#e1e5e9;color:#465562}
+.kmc-hub-po-step strong{font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+.kmc-hub-po-step small{font-size:10px}
+.kmc-hub-po-v8-progress .is-current{border-color:#1765ad;color:#1765ad;background:#eaf3fc;font-weight:750}
+.kmc-hub-po-step.is-current .kmc-hub-po-step-number{background:#1765ad;color:white}
+.kmc-hub-po-v8-progress .is-done{border-color:#c3dacc;color:#247c5c;background:#f1f7f3}
+.kmc-hub-po-step.is-done .kmc-hub-po-step-number{background:#d6e9de;color:#247c5c}
+.kmc-hub-po-v8-card .kmc-hub-po-exception-status{font-size:11px;color:#9d332d}
 .kmc-hub-po-v8-actions{max-width:100%}
 .kmc-hub-po-v8-order{border:1px solid #dce4e9;border-radius:7px;padding:12px;margin:8px 0}
 .kmc-hub-po-v8-order summary,.kmc-hub-po-v8-proofs summary{cursor:pointer;font-weight:650}
@@ -1097,7 +1103,6 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-summary h2{font-size:29px;letter-spacing:-.8px;margin:3px 0}
 .kmc-hub-po-visual .kmc-hub-po-v8-tag.is-neutral{background:#e8eef3;color:#546779}
 .kmc-hub-po-visual .kmc-hub-po-v8-tag.is-green{background:#e5f3ec;color:var(--green)}
-.kmc-hub-po-visual .kmc-hub-po-v8-progress span{border-radius:10px}
 .kmc-hub-po-visual .kmc-hub-po-v8-summary,
 .kmc-hub-po-visual .kmc-hub-po-v8-actions,
 .kmc-hub-po-visual .kmc-hub-po-v8-order-card,
@@ -1174,8 +1179,6 @@
 .kmc-hub-po-visual .is-direction-decision .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
 .kmc-hub-po-visual .kmc-hub-po-v8-summary{padding:12px 16px;margin-bottom:8px}
 .kmc-hub-po-visual .kmc-hub-po-v8-progress{margin-top:8px}
-.kmc-hub-po-visual .kmc-hub-po-v8-progress .is-current{border-color:#50565d;color:#20262b}
-.kmc-hub-po-visual .kmc-hub-po-v8-progress .is-done{border-color:#a2a8ad;color:#606a71}
 .kmc-hub-po-context>summary,.kmc-hub-po-v8-proofs details>summary,.kmc-hub-po-v8-order>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
 .kmc-hub-po-context>summary::-webkit-details-marker,.kmc-hub-po-v8-proofs details>summary::-webkit-details-marker,.kmc-hub-po-v8-order>summary::-webkit-details-marker{display:none}
 .kmc-hub-po-context>summary{padding:12px 16px;background:white;border:1px solid #dce4e9;border-radius:8px;margin-bottom:8px}
