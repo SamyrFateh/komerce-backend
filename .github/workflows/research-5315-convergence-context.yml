@@ -1,4 +1,4 @@
-name: 5315 convergence context (research only)
+name: 5315 convergence candidate quick preflight (research only)
 on:
   push:
     branches:
@@ -6,32 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
-  context:
+  preflight:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 6b50b5df50b2f0b552f025a17e75fe2c023773be
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Feature First and impact
-        shell: bash
+      - name: Exact candidate and focused unit regression
         run: |
-          set -euo pipefail
-          mkdir -p /tmp/convergence-context
-          npm run agent:context -- --pack ui --feature dashboard | tee /tmp/convergence-context/dashboard-ui.txt
-          npm run agent:context -- --pack ui --feature market-operator-dashboard | tee /tmp/convergence-context/market-ui.txt
-          npm run agent:context -- --pack ui --feature economic-engine | tee /tmp/convergence-context/eco-ui.txt
-          npm run agent:context -- --pack service --feature economic-engine | tee /tmp/convergence-context/eco-service.txt
-          npm run arch:impact -- dashboard | tee /tmp/convergence-context/dashboard-impact.txt
-          npm run arch:impact -- market-operator-dashboard | tee /tmp/convergence-context/market-impact.txt
-          npm run arch:impact -- economic-engine | tee /tmp/convergence-context/eco-impact.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: convergence-context-5315
-          path: /tmp/convergence-context/
+          test "$(git rev-parse HEAD)" = "6b50b5df50b2f0b552f025a17e75fe2c023773be"
+          node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
+          node --check tests/e2e/pricing-atelier-mock.spec.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/pricing-workspace-economic-v3-css.test.js
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick --base 94ffae1cbca9619f4d9e6cf0d24c8ad9d7db0914
+      - name: Chromium component regression (not staging certification)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test tests/e2e/pricing-atelier-mock.spec.js --grep "configuration secondaire"
