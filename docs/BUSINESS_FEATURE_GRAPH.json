@@ -31090,6 +31090,12 @@
       },
       {
         "from": "logistics",
+        "to": "economic-engine",
+        "raw": "economic-engine (V42 C8 — résolution du rail effectif d’une ligne de commande via resolveOrderItemTransportRail de services/transport-pricing.js, lecture seule ; aucune réimplémentation)",
+        "resolved": true
+      },
+      {
+        "from": "logistics",
         "to": "orders",
         "raw": "orders (commande rattachée au colis ; HUB-001 ne lit que order_id/order_item_id/market_id/relais_id autoritatifs et ne les réassigne jamais)",
         "resolved": true
@@ -42710,13 +42716,17 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/hub-combox-destination-guard.js",
+                "targetFile": "services/transport-pricing.js"
+              },
+              {
                 "sourceFileId": "tests/unit/market-transport-tariff-gate.test.js",
                 "targetFile": "services/transport-pricing.js"
               }
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "logistics",
@@ -52544,7 +52554,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 18,
-      "NON_RUNTIME_TEST": 18,
+      "NON_RUNTIME_TEST": 17,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -52800,21 +52810,6 @@
         "evidenceRole": "TEST_ONLY",
         "consumerKind": "business-feature",
         "providerKind": "business-transversal",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "non-runtime-evidence",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
-        "from": "logistics",
-        "to": "economic-engine",
-        "family": "NON_RUNTIME_TEST",
-        "evidenceRole": "TEST_ONLY",
-        "consumerKind": "business-feature",
-        "providerKind": "business-feature",
         "channels": [
           "static-code"
         ],
@@ -53104,7 +53099,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|MIXED|technical-foundation|business-feature|business-file-import": 1,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 7,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 6,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 3,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|unclassified|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
@@ -57137,11 +57132,6 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "logistics -> economic-engine",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"logistics\" vers \"economic-engine\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "loyalty -> logistics",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"loyalty\" vers \"logistics\""
       },
@@ -57361,9 +57351,9 @@
     "summary": {
       "signals": 6,
       "debt": 6,
-      "expectedTopology": 47,
+      "expectedTopology": 46,
       "generatorLimitations": 16,
-      "classifiedCandidates": 69
+      "classifiedCandidates": 68
     }
   }
 }

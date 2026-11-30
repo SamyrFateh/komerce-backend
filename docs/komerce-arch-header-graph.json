@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2204,
-    "edges": 11028,
+    "edges": 11030,
     "dbTables": 270,
     "doctrines": 870,
     "impactAreas": 213,
@@ -21392,13 +21392,16 @@
       "outputs": [
         "destination_mismatch_or_null"
       ],
-      "depends": [],
+      "depends": [
+        "services/transport-pricing.js"
+      ],
       "usedBy": [
         "services/hub-physical-identity.js"
       ],
       "dbRead": [
         "hub_physical_unit_placements",
-        "hub_purchase_allocations"
+        "hub_purchase_allocations",
+        "order_items"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -82403,6 +82406,12 @@
       "label": "logistics"
     },
     {
+      "from": "services/hub-combox-destination-guard.js",
+      "to": "services/transport-pricing.js",
+      "type": "depends",
+      "label": "services/transport-pricing.js"
+    },
+    {
       "from": "services/hub-physical-identity.js",
       "to": "services/hub-combox-destination-guard.js",
       "type": "uses",
@@ -82419,6 +82428,12 @@
       "to": "db:hub_purchase_allocations",
       "type": "db-read",
       "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-combox-destination-guard.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
     },
     {
       "from": "services/hub-combox-destination-guard.js",
@@ -136822,14 +136837,17 @@
       "headerType": "full",
       "owner": null,
       "purpose": null,
-      "directDependsOn": [],
+      "directDependsOn": [
+        "services/transport-pricing.js"
+      ],
       "directUsedBy": [
         "services/hub-physical-identity.js"
       ],
       "ownedFiles": [],
       "dbRead": [
         "hub_physical_unit_placements",
-        "hub_purchase_allocations"
+        "hub_purchase_allocations",
+        "order_items"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -136844,11 +136862,13 @@
       "mustCheck": [
         "db:hub_physical_unit_placements",
         "db:hub_purchase_allocations",
+        "db:order_items",
         "doctrine:HUB-001 mono-relais COMBOX",
         "doctrine:same-market destination isolation",
         "impact:logistics",
         "impact:market",
-        "services/hub-physical-identity.js"
+        "services/hub-physical-identity.js",
+        "services/transport-pricing.js"
       ]
     },
     "services/hub-dashboard-queries.js": {
@@ -155334,6 +155354,7 @@
         "impact:orders",
         "routes/orders/create.js",
         "services/catalog-product-detail.js",
+        "services/hub-combox-destination-guard.js",
         "services/transport-rails.js"
       ]
     },

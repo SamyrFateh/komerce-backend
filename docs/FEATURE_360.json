@@ -56,7 +56,7 @@
     "healthy": 34,
     "attention": 6,
     "blocked": 0,
-    "businessDependencies": 347,
+    "businessDependencies": 348,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -13885,6 +13885,13 @@
           ]
         },
         {
+          "consumer": "logistics",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "loyalty",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -20890,6 +20897,13 @@
           ]
         },
         {
+          "provider": "economic-engine",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "incident-management",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -21149,15 +21163,11 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 2,
+        "testOnlyRelations": 1,
         "compositionRootRelations": 0,
         "details": [
           {
             "to": "dashboard",
-            "family": "NON_RUNTIME_TEST"
-          },
-          {
-            "to": "economic-engine",
             "family": "NON_RUNTIME_TEST"
           }
         ]
