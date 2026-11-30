@@ -16,6 +16,7 @@ if (!process.env.DATABASE_URL) {
   const crypto = require('crypto');
   const db = require('../../db');
   const relay = require('../../services/relay-shipment-receipt');
+  const { collectPickupUnits } = require('../../services/scan-engine');
 
   describe('réception relais : même ligne sur 2 KOMBOX (K5A8D24 : 2 puis 3)', () => {
     const id = () => crypto.randomUUID();
@@ -95,8 +96,12 @@ if (!process.env.DATABASE_URL) {
       const historyBefore = (await q('SELECT id, box_unit_id, expected_qty, received_qty, proof_ref FROM international_shipment_relay_receipts WHERE shipment_id=$1', [shipmentId])).rows;
       expect(historyBefore).toHaveLength(1);
 
-      // Remise de 2 unités (fixture SQL : le writer de remise n'est pas l'objet de ce test) puis arrivée de la KOMBOX 2.
-      await q('UPDATE parcel_items SET qty_collected = 2 WHERE order_item_id=$1', [itemId]);
+      // Remise des 2 unités disponibles par le moteur canonique (seul propriétaire de qty_collected), puis arrivée de la KOMBOX 2.
+      const handed = await db.withTransaction((c) => collectPickupUnits(c, [{ order_item_id: itemId, quantity: 2 }]));
+      expect(handed.touchedParcelIds).toEqual([parcelId]);
+      expect(handed.completedParcelIds).toEqual([]);
+      await expect(db.withTransaction((c) => collectPickupUnits(c, [{ order_item_id: itemId, quantity: 1 }])))
+        .rejects.toMatchObject({ code: 'PICKUP_UNITS_NOT_AVAILABLE' });
       const second = await relay.receiveShipment({ market, actor: agent, reference: ref, body: { proof_ref: 'BORD-BOX2', scanned_labels: labels[2] } });
       expect(second.complete).toBe(true);
       expect(second.stage).toBe('relay_received');
@@ -104,6 +109,11 @@ if (!process.env.DATABASE_URL) {
       expect(await received()).toBe(5);
       const row = (await q('SELECT qty_received, qty_collected FROM parcel_items WHERE order_item_id=$1', [itemId])).rows[0];
       expect(Number(row.qty_collected)).toBe(2);
+      expect(Number(row.qty_received)).toBe(5);
+      // 3 unités de plus disponibles à la remise après la KOMBOX 2, et pas une de plus.
+      const more = await db.withTransaction((c) => collectPickupUnits(c, [{ order_item_id: itemId, quantity: 3 }]));
+      expect(more.completedParcelIds).toEqual([parcelId]);
+      expect(Number((await q('SELECT qty_collected FROM order_items WHERE id=$1', [itemId])).rows[0].qty_collected)).toBe(5);
 
       const historyAfter = (await q('SELECT id, box_unit_id, expected_qty, received_qty, proof_ref FROM international_shipment_relay_receipts WHERE shipment_id=$1 ORDER BY received_at', [shipmentId])).rows;
       expect(historyAfter).toHaveLength(2);
