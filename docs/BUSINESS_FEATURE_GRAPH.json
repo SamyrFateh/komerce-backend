@@ -14047,6 +14047,20 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-phase-header.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-phase-header.test.js",
+        "resolvedPath": "tests/unit/hub-phase-header.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "public/dashboards/canonical/js/relay-spaces.js",
         "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
         "status": "resolved-on-disk-no-header"
@@ -14406,6 +14420,13 @@
         "category": "tests",
         "declared": "tests/integration/hub-box-article-removal-postgres.test.js",
         "resolvedPath": "tests/integration/hub-box-article-removal-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+        "resolvedPath": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -43193,6 +43214,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -52570,7 +52595,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2458
+        "filesObserved": 2461
       },
       "boutique": {
         "filesObserved": 221,
