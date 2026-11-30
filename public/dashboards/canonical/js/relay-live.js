@@ -478,7 +478,7 @@
       'Articles à contrôler':allBoxes.reduce((n,{box})=>n+itemsOf(box).filter(i=>i.received==null||Number(i.received_gap)>0).reduce((m,i)=>m+num(i.expected),0),0),
       'Commandes alimentées':new Set(receivedBoxes.flatMap(({box})=>(box.orders||[]).map(o=>o.reference))).size,
     }:null;
-    const phase=global.KomerceHubPhaseHeader?global.KomerceHubPhaseHeader.markup({active:'relay_receipt'}):'';
+    const phase=global.KomerceHubPhaseHeader?global.KomerceHubPhaseHeader.markup({active:'relay_receipt',compact:true}):'';
     const scanner=market&&global.KomerceHubPhoneScanner?global.KomerceHubPhoneScanner.html({enabled:relayScannerOn,caption:'Scanner une KOMBOX arrivée, puis ses articles pour le tri.',
       last:scan?(boxes.length?{ok:true,message:'KOMBOX '+scan+' ouverte'}:{ok:false,message:'KOMBOX '+scan+' introuvable dans les manifestes chargés.'}):null,accepted:scan&&boxes.length?1:0}):'';
     const tabs=`<nav class="kmc-relay-v42-tabs" aria-label="Postes du relais"><a class="${tab==='receive'?'is-active':''}" href="${esc(v4Url(market,{tab:'receive'}))}" data-cockpit-nav data-relay-v42-tab="receive">Réception &amp; tri</a>`
@@ -492,7 +492,7 @@
     const handoverBody=`<header class="kmc-relay-v42-head"><div><h2>Remise client</h2><p class="kmc-relay-v4-muted">POSTE RELAIS · ${esc(market)}</p></div></header>
         <div class="kmc-relay-v4-board is-two">${lane('ready','À remettre',ready.map(o=>orderCard(o)),'Aucune commande prête')}${lane('done','Remises',done.map(o=>orderCard(o,true)),'Aucune remise')}</div>`;
     return {hero:'',
-      body:`<section class="kmc-relay-v4 kmc-relay-v42" data-relay-v4>${scanner}
+      body:`<section class="kmc-relay-v4 kmc-relay-v42" data-relay-v4>${global.KomerceHubFocusToggle&&global.document?global.KomerceHubFocusToggle.html(global.document):''}${scanner}
         ${market?tabs:''}
         <div class="kmc-relay-v4-toolbar">
         <form method="get" action="${BASE}" role="search" class="kmc-relay-v4-search">
@@ -622,6 +622,7 @@
       relayContext=options?.adminContext||null;
       setViewer(relayViewer);
       attachIncidentReporting(options);
+      if(options?.root&&global.KomerceHubFocusToggle&&options.root.ownerDocument)global.KomerceHubFocusToggle.attach(options.root,options.root.ownerDocument);
       // Scanner téléphone partagé : un scan ouvre le manifeste de la KOMBOX par la navigation du cockpit (aucune mutation).
       if(options?.root&&global.KomerceHubPhoneScanner&&!options.root.__kmcRelayScanner){
         options.root.__kmcRelayScanner=true;

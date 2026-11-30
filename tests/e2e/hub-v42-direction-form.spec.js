@@ -162,9 +162,7 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant
   expect(writes).toEqual([]);
 });
 
-test('Transitaire V42 : vue partenaire, scanner, en-tête 6 étapes, expéditions confiées uniquement, lecture seule', async ({ page }) => {
-  const writes = [];
-  const shipments = [];
+async function mountTransit(page, shipments, writes) {
   await page.route(ORIGIN + '/**', async route => {
     const req = route.request(), url = new URL(req.url());
     if (req.method() !== 'GET') { writes.push(req.method() + ' ' + url.pathname); return route.fulfill({ status: 405, body: 'readonly' }); }
@@ -181,13 +179,34 @@ test('Transitaire V42 : vue partenaire, scanner, en-tête 6 étapes, expédition
   });
   await page.goto(ORIGIN + '/admin/workspaces/shipping-customs?market=KM');
   await expect(page.locator('[data-transit-v42]')).toBeVisible();
+}
+
+const SHIPMENT = { reference: 'EXP-KM-12', stage: 'hub_ready', forwarder_name: 'Atlas Transit', hub_unit_count: 2 };
+
+test('Transitaire V42 : vue partenaire, plein poste, en-tête compact, une seule liste des expéditions confiées, lecture seule', async ({ page }) => {
+  const writes = [];
+  await mountTransit(page, [SHIPMENT], writes);
   await expect(page.locator('[data-transit-v42] h1')).toHaveText('Atlas Transit');
   await expect(page.locator('[data-transit-v42]')).toContainText('Partenaire externe');
   await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner téléphone');
   await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
-  await expect(page.locator('[data-hub-phase]')).toHaveCount(6);
+  await expect(page.locator('[data-hub-focus-toggle]')).toContainText('Réafficher la navigation');
+  await expect(page.locator('body')).toHaveClass(/kmc-hub-agent-focus/);
+  await expect(page.locator('.kmc-hub-phase-header.is-compact [data-hub-phase]')).toHaveCount(6);
   await expect(page.locator('[data-transit-v42-card]')).toContainText('Uniquement les expéditions confiées à ce partenaire.');
-  await expect(page.locator('[data-transit-v42-card]')).toContainText('Aucune expédition confiée.');
+  await expect(page.locator('[data-transit-shipment="EXP-KM-12"]')).toContainText('2 KOM-BOX');
+  await expect(page.locator('[data-transit-v42-card]')).not.toContainText('Aucune expédition confiée.');
+  // Une seule liste : la chaîne réelle ne répète pas le tableau des mêmes expéditions.
+  await expect(page.locator('.kmc-journey-table-wrap')).toHaveCount(0);
+  await expect(page.locator('[data-international-journey]')).toBeVisible();
   if (process.env.HUB_V42_SHOTS) await page.screenshot({ path: path.join(SHOTS, 'transitaire-app.png') });
+  await page.locator('[data-hub-focus-toggle]').click();
+  await expect(page.locator('body')).not.toHaveClass(/kmc-hub-agent-focus/);
   expect(writes).toEqual([]);
+});
+
+test('Transitaire V42 : aucune expédition confiée', async ({ page }) => {
+  await mountTransit(page, [], []);
+  await expect(page.locator('[data-transit-v42-card]')).toContainText('Aucune expédition confiée.');
+  await expect(page.locator('[data-transit-shipment]')).toHaveCount(0);
 });

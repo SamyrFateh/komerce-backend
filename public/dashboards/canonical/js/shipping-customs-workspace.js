@@ -676,6 +676,12 @@
     const wrap = doc.createElement('div');
     wrap.className = 'kmc-transit-v42';
     wrap.setAttribute('data-transit-v42', '');
+    if (globalThis.KomerceHubFocusToggle) {
+      globalThis.KomerceHubFocusToggle.attach(rootNode, doc);
+      const bar = doc.createElement('div');
+      bar.innerHTML = globalThis.KomerceHubFocusToggle.html(doc);
+      wrap.appendChild(bar.firstChild);
+    }
     const scanner = globalThis.KomerceHubPhoneScanner;
     if (scanner) {
       const host = doc.createElement('div');
@@ -718,12 +724,28 @@
     rootNode.replaceChildren();
     const transit = Boolean(context.user && context.user.role === 'agent_transitaire');
     rootNode.appendChild(transit ? createTransitHeader(rootNode, doc, payload, context) : createHeader(doc, payload, context));
-    if (globalThis.KomerceHubPhaseHeader) rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc, { active: 'shipping' }));
+    if (globalThis.KomerceHubPhaseHeader) rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc, { active: 'shipping', compact: transit }));
+    context.hideShipmentList = transit;
     if (transit) {
       const note = text(doc, 'section', 'kmc-transit-v42-card', '');
       note.setAttribute('data-transit-v42-card', '');
       note.appendChild(text(doc, 'p', 'kmc-workspace-note', 'Uniquement les expéditions confiées à ce partenaire.'));
-      if (!(payload.international || []).length) note.appendChild(text(doc, 'p', '', 'Aucune expédition confiée.'));
+      const confided = payload.international || [];
+      if (payload.internationalError) note.appendChild(text(doc, 'p', '', 'Expéditions indisponibles : aucune expédition déduite.'));
+      else if (!confided.length) note.appendChild(text(doc, 'p', '', 'Aucune expédition confiée.'));
+      const labels = (panel && panel.STAGE_LABEL) || {};
+      for (const sh of confided) {
+        // Même lecture et même ouverture de dossier que la chaîne réelle ci-dessous : une seule liste.
+        const row = text(doc, 'div', 'kmc-transit-v42-shipment', '');
+        row.setAttribute('data-transit-shipment', sh.reference);
+        row.appendChild(text(doc, 'strong', '', sh.reference));
+        row.appendChild(text(doc, 'span', 'kmc-workspace-note', [labels[sh.stage] || sh.stage, sh.forwarder_name || 'À désigner', (sh.hub_unit_count ?? 0) + ' KOM-BOX'].join(' · ')));
+        const open = text(doc, 'button', 'kmc-entity-360-action', context.journeyRef === sh.reference ? 'Ouvert' : 'Consulter');
+        open.type = 'button';
+        open.addEventListener('click', () => { context.journeyRef = sh.reference; context.reload(); });
+        row.appendChild(open);
+        note.appendChild(row);
+      }
       rootNode.appendChild(note);
     }
     // The three real-world stages share this ONE workspace and retain the

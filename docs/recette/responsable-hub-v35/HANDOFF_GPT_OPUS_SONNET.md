@@ -60,3 +60,8 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - Relais (relay-live.js) : onglets Réception & tri / Remise client (n), indicateurs (KOMBOX à réceptionner, reçues, articles à contrôler, commandes alimentées) calculés sur les manifestes d'arrivage existants, en-tête 6 étapes, « KOMBOX confiées au relais ». Un scan ouvre le manifeste, aucune mutation. Non projeté : indicateurs si les arrivages sont indisponibles ; code relais du poste (absent des lectures actuelles).
 - Transitaire (shipping-customs-workspace.js) : vue partenaire (nom, « Partenaire externe »), scanner, en-tête 6 étapes, « Uniquement les expéditions confiées à ce partenaire », « Aucune expédition confiée » ; nom du partenaire = company_name ou full_name de la session, sinon « Transitaire ».
 - Captures : fidelite-v42/relais-*.png et transitaire-*.png. Pas de QR de test (accepté).
+
+### Phase D — finitions (revue Opus de dc9e58031)
+- En-tête 6 étapes : variante compacte du composant canonique hub-phase-header.js (pastille + libellé, étape courante en accent léger), utilisée par Relais et Transitaire.
+- Relais et Transitaire : plein poste par défaut avec « Réafficher la navigation » (composant hub-focus-toggle.js, même classe de corps que le poste Hub) ; plus de marge blanche à gauche.
+- Transitaire : la carte « Uniquement les expéditions confiées à ce partenaire » liste les expéditions de la lecture existante (international) ; la chaîne réelle n'affiche plus son tableau pour ce rôle, ses gestes (Confirmer le transit, etc.) restent. Captures relais-app.png et transitaire-app.png régénérées.

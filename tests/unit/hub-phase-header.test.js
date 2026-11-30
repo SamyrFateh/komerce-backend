@@ -43,3 +43,13 @@ test('markup() : même en-tête en balisage pour les postes en HTML (Relais), é
   expect(html).toContain('data-hub-phase="shipping" data-state="done"');
   expect(header.markup({})).not.toContain('aria-current');
 });
+
+test('variante compacte : même composant, pastille par étape, aucun bloc plein', () => {
+  const html = header.markup({ active: 'shipping', compact: true });
+  expect(html).toContain('kmc-hub-phase-header is-compact');
+  expect((html.match(/kmc-hub-journey-dot/g) || [])).toHaveLength(6);
+  expect(header.markup({ active: 'shipping' })).not.toContain('is-compact');
+  const nav = header.render(fakeDoc(), { active: 'shipping', compact: true });
+  expect(nav.className).toContain('is-compact');
+  expect(nav.children[0].children[0].children[0].className).toBe('kmc-hub-journey-dot');
+});
