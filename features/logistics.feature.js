@@ -188,6 +188,7 @@ module.exports = {
     ],
     boutique: [
       'js/b-tracking.js',
+      'js/b-withdrawals.js',
     ],
     dash: [
       'dashboards/admin/js/views/HubRelaisView.js',

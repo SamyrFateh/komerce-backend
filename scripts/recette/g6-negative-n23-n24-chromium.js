@@ -120,7 +120,7 @@ async function runN23(browser,c,relaisId){
  try{
   await V35.allowSessionWrites(actor.page);
   // 1. Justificatif valide : session ouverte ; un article inconnu est refusé EN ROUGE sans annuler la session ; puis annulation explicite.
-  const token1=await V35.credentialFor(c.page,relaisId,report);
+  const token1=await V35.credentialFor(c.page,relaisId,report,MK.code);
   const open1=await V35.openSessionScreen(actor.page,token1,MK.code);
   check(open1.opened,'G6_N23_SCREEN_MISSING_SESSION_OPEN_'+open1.text);reach('SESSION_OPEN');
   const wrongArticle=await V35.scanScreen(actor.page,wrongCode(token1));
@@ -134,7 +134,7 @@ async function runN23(browser,c,relaisId){
   report.attempts.push({kind:'OLD_CREDENTIAL',tone:old.tone,message:old.text});
   check(refusedOpen(old),'G6_N23_PRODUCT_GAP_OLD_CREDENTIAL_REUSED');reach('OLD_CREDENTIAL_REFUSED');
   // 3. Nouveau justificatif conservé pour la tentative sous verrou ; format refusé (aucun code, 4 derniers caractères).
-  const token2=await V35.credentialFor(c.page,relaisId,report);
+  const token2=await V35.credentialFor(c.page,relaisId,report,MK.code);
   const none=await V35.openOnCurrentScreen(actor.page,'');
   report.attempts.push({kind:'NO_CREDENTIAL',tone:none.tone,message:none.text});check(refusedOpen(none),'G6_N23_PRODUCT_GAP_EMPTY_CREDENTIAL_OPENED');
   const last4=await V35.openOnCurrentScreen(actor.page,token2.slice(-4));
@@ -167,7 +167,7 @@ async function runN24(browser,c,relaisId){
   const second=await actor.ctx.newPage();pageEvents(second,'tab2');
   second.on('dialog',d=>d.accept());
   await V35.allowSessionWrites(actor.page);await V35.allowSessionWrites(second);
-  const token=await V35.credentialFor(c.page,relaisId,report);
+  const token=await V35.credentialFor(c.page,relaisId,report,MK.code);
   for(const page of [actor.page,second]){
    await humanGoto(page,'/admin/relais-live?view=execute&market='+MK.code,{waitUntil:'domcontentloaded'});
    await page.locator('[data-relay-execution-jump="collect"]').waitFor({state:'visible',timeout:25000});

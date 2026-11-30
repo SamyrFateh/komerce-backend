@@ -90,6 +90,8 @@ async function customer(browser,owner,opts={}){
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),m=req.method();
   if(['GET','HEAD','OPTIONS'].includes(m))return route.continue();
+  // V35 « Mes retraits » : l'émission du justificatif par le bouton de l'écran client est la seule écriture client autorisée en plus de l'OTP.
+  if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/pickup/client-session/credential')return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/auth/otp/request'&&requestCount++===0)return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/auth/otp/verify'&&verifyCount++===0)return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname===revealPath&&rotateCount++===0){
@@ -285,7 +287,7 @@ async function main(){
   check(await verifyMarkedG6Buyer(db,buyer,env),'G6_PICKUP_EXISTING_MARKED_BUYER_REQUIRED');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
-  const token=await V35.credentialFor(c.page,owner.relais_id,report);save();
+  const token=await V35.credentialFor(c.page,owner.relais_id,report,MK.code);save();
   const agent=await relaySession(browser,token,owner.relais_id,{orderId:ID});
   const after=await state();
   report.after={base:after.base,orders:after.orders.map(o=>({id:o.id,status:o.status,payment_status:o.payment_status,secret_exists:!!o.pickup_secret_hash})),

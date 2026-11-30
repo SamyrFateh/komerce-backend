@@ -6,7 +6,7 @@
  * @criticality   medium
  * @inputs        token, orderId, user (agent_relais/admin)
  * @outputs       collected status, scan row, pickup_proof document
- * @depends       db.js, services/order-status-machine.js, services/notification-service.js, utils/parcelSync.js, services/documents/pickup-proof.js
+ * @depends       db.js, qrcode, services/order-status-machine.js, services/notification-service.js, utils/parcelSync.js, services/documents/pickup-proof.js
  * @used-by       routes/orders/qr.js
  * @db-read       orders, recipients, relais, users
  * @db-write      orders, scans
@@ -100,6 +100,7 @@ async function verifyQrCollection({ token, orderId, user }) {
  * Aucune donnée de montant ou de paiement dans les réponses. */
 const core = require('./qr-collection-core');
 const { checkAgentLockout, recordAgentFailure } = require('./pickup-agent-lockout');
+const QRCode = require('qrcode');
 
 async function inSessionTx(work) {
   const client = await db.getClient();
@@ -123,7 +124,15 @@ async function issueClientSessionCredential({ user, relaisId }) {
     client, userId: user.id, relaisId }));
   if (r.failure) return { status: r.status, body: r.body };
   const { token, code, expiresAt } = r.body; // shown to the client only, never stored in clear
-  return { status: 201, body: { token, code, expires_at: expiresAt } };
+  // Le QR encode le justificatif (jamais une donnée client) ; rendu côté serveur, aucune bibliothèque dans la boutique.
+  const qrDataUrl = await QRCode.toDataURL(token, { errorCorrectionLevel: 'M', margin: 2, width: 240 });
+  return { status: 201, body: { token, code, expires_at: expiresAt, qr_data_url: qrDataUrl } };
+}
+
+// Client side « Mes retraits » : relais où des unités attestées attendent, sans montant ni identité.
+async function listClientWithdrawalRelays({ user }) {
+  const r = await inSessionTx(client => core.listClientPickupRelays({ client, userId: user.id }));
+  return r.failure ? { status: r.status, body: r.body } : { status: 200, body: { relays: r.body } };
 }
 
 async function openClientSession({ credential, agent }) {
@@ -162,6 +171,6 @@ async function cancelClientSession({ sessionId, agent }) {
 
 module.exports = {
   verifyQrCollection,
-  issueClientSessionCredential, openClientSession, scanClientSessionItem,
+  issueClientSessionCredential, listClientWithdrawalRelays, openClientSession, scanClientSessionItem,
   confirmClientSession, cancelClientSession,
 };

@@ -54,7 +54,7 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   // V35 : même session de retrait que l'import (stock local = unités scannées par code physique du SKU).
   const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
-  const token=await V35.credentialFor(c.page,o.relais_id,report);save();
+  const token=await V35.credentialFor(c.page,o.relais_id,report,MK.code);save();
   const agent=await relaySession(browser,token,o.relais_id,{orderId:ID});
   report.after=await oracle(db,ID,'collected');
   const {rows:[scan]}=await db.query("SELECT scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[ID]);

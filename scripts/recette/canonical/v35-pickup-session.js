@@ -44,13 +44,27 @@ async function scanCodesForOrder(db,orderId){
  }
  return codes;
 }
-/** Justificatif client. Aucun écran client « Mes retraits » dans ce lot : appel API signalé, jamais déguisé en geste d'écran. */
-async function credentialFor(clientPage,relaisId,report){
- const res=await clientPage.request.post(BASE+'/api/pickup/client-session/credential',{headers:{origin:BASE},data:{relais_id:relaisId}});
- const body=await res.json().catch(()=>({}));
- if(report){(report.probes=report.probes||[]).push({kind:'client_credential',via:'API_PROBE_NO_SCREEN_GESTURE',http:res.status(),code:body.code||null});}
- if(!(res.status()===200&&/^KPS1_[A-F0-9]{32}$/.test(body.token||'')))throw Error('G6_PICKUP_SCREEN_MISSING_CLIENT_CREDENTIAL_'+res.status());
- return body.token;
+/** Justificatif client lu sur l'écran « Mes retraits » de la boutique (geste Chromium : onglet Suivi, carte du relais, bouton).
+ *  Carte absente = aucun article éligible : refus visible, remonté en `G6_PICKUP_SCREEN_WITHDRAWAL_CARD_ABSENT`. Un 2e appel sur la même page clique « Renouveler ». */
+async function credentialFor(clientPage,relaisId,report,market){
+ const card=clientPage.locator('[data-withdrawal-relay="'+relaisId+'"]');
+ if(!(await card.isVisible().catch(()=>false))){
+  await humanGoto(clientPage,'/boutique/?market='+market+'&tab=track',{waitUntil:'domcontentloaded'});
+  await card.waitFor({state:'visible',timeout:20000}).catch(()=>{});
+ }
+ if(!(await card.isVisible().catch(()=>false))){
+  if(report)(report.probes=report.probes||[]).push({kind:'client_credential',via:'SCREEN',card:false});
+  throw Error('G6_PICKUP_SCREEN_WITHDRAWAL_CARD_ABSENT');
+ }
+ const previous=await card.locator('[data-withdrawal-code]').getAttribute('data-withdrawal-code').catch(()=>null);
+ await humanClick(null,card.locator('button.k-withdrawal-action'));
+ const codeEl=card.locator('[data-withdrawal-code]');
+ await clientPage.waitForFunction(([sel,prev])=>{const e=document.querySelector(sel);return !!e&&e.getAttribute('data-withdrawal-code')!==prev},['[data-withdrawal-relay="'+relaisId+'"] [data-withdrawal-code]',previous],{timeout:20000}).catch(()=>{});
+ const code=await codeEl.getAttribute('data-withdrawal-code').catch(()=>null);
+ const qrVisible=await card.locator('img.k-withdrawal-qr').isVisible().catch(()=>false);
+ if(report)(report.probes=report.probes||[]).push({kind:'client_credential',via:'SCREEN',card:true,qr_visible:qrVisible,code_shown:!!code});
+ if(!(code&&/^[A-Z0-9]{8}$/.test(code)&&qrVisible&&code!==previous))throw Error('G6_PICKUP_SCREEN_MISSING_CLIENT_CREDENTIAL');
+ return code;
 }
 async function openSessionScreen(page,token,market){
  await humanGoto(page,'/admin/relais-live?view=execute&market='+market,{waitUntil:'domcontentloaded'});

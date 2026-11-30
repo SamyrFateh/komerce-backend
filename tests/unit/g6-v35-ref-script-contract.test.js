@@ -18,7 +18,9 @@ describe('V35-REF : script de référence séparé des 46 scénarios', () => {
   test('gestes par l’écran, prérequis explicites, aucune écriture SQL, aucune capture', () => {
     expect(src).toMatch(/PREREQ_MISSING_ORDER_/);
     expect(src).toMatch(/PREREQ_MISSING_PARTIAL_RECEIPTS/);
-    expect(src).toMatch(/API_PROBE_NO_SCREEN_GESTURE/);
+    expect(src).toContain('data-withdrawal-relay');
+    expect(src).toMatch(/Renouveler|k-withdrawal-action/);
+    expect(src).not.toMatch(/client-session\/credential/);
     expect(src).toContain("getByLabel('QR ou code de retrait du client')");
     expect(src).toContain("name:'Confirmer la remise'");
     expect(src).not.toMatch(/\b(INSERT|UPDATE|DELETE)\s/i);

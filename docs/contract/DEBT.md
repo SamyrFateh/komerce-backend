@@ -3,8 +3,8 @@
 > Fichier généré depuis `docs/contract/openapi.json` par `scripts/contract-debt-sync.js`.
 > Ne pas maintenir cette liste à la main.
 
-- Routes dans le contrat : **853**
-- Réponses 200 `UNKNOWN` : **123**
+- Routes dans le contrat : **854**
+- Réponses 200 `UNKNOWN` : **122**
 
 | # | Opération | Source route |
 |---:|---|---|
@@ -114,23 +114,22 @@
 | 104 | `PUT /api/markets/{marketCode}/local-stock/{productId}/exposure` | `routes/market-local-stock.js` |
 | 105 | `POST /api/markets/{marketCode}/local-stock/receipts` | `routes/market-local-stock.js` |
 | 106 | `POST /api/orders/{id}/close-g6-hub-recipe` | `routes/orders/cancel.js` |
-| 107 | `POST /api/pickup/client-session/credential` | `routes/pickup-secret.js` |
-| 108 | `GET /api/public/markets` | `server.js` |
-| 109 | `GET /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
-| 110 | `POST /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
-| 111 | `POST /api/purchasing/authorizations/grants/{grant_id}/revoke` | `routes/purchasing.js` |
-| 112 | `POST /api/purchasing/lines/{id}/change-supplier` | `routes/purchasing.js` |
-| 113 | `POST /api/purchasing/po/{po_id}/authorize-commitment` | `routes/purchasing.js` |
-| 114 | `POST /api/purchasing/po/{po_id}/authorize-payment` | `routes/purchasing.js` |
-| 115 | `POST /api/purchasing/po/{po_id}/cancel-g6-recipe` | `routes/purchasing.js` |
-| 116 | `GET /api/purchasing/po/{po_id}/reconciliation` | `routes/purchasing.js` |
-| 117 | `POST /api/purchasing/po/{po_id}/variance-decision` | `routes/purchasing.js` |
-| 118 | `GET /api/relay/local-cash-refunds` | `routes/relay-dashboard.js` |
-| 119 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm` | `routes/relay-dashboard.js` |
-| 120 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start` | `routes/relay-dashboard.js` |
-| 121 | `POST /api/relay/returns/{id}/compensation` | `routes/relay-dashboard.js` |
-| 122 | `GET /api/relay/returns/{id}/compensation-proposal` | `routes/relay-dashboard.js` |
-| 123 | `GET /api/scans/hub/receivable` | `routes/scans.js` |
+| 107 | `GET /api/public/markets` | `server.js` |
+| 108 | `GET /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
+| 109 | `POST /api/purchasing/authorizations/grants` | `routes/purchasing.js` |
+| 110 | `POST /api/purchasing/authorizations/grants/{grant_id}/revoke` | `routes/purchasing.js` |
+| 111 | `POST /api/purchasing/lines/{id}/change-supplier` | `routes/purchasing.js` |
+| 112 | `POST /api/purchasing/po/{po_id}/authorize-commitment` | `routes/purchasing.js` |
+| 113 | `POST /api/purchasing/po/{po_id}/authorize-payment` | `routes/purchasing.js` |
+| 114 | `POST /api/purchasing/po/{po_id}/cancel-g6-recipe` | `routes/purchasing.js` |
+| 115 | `GET /api/purchasing/po/{po_id}/reconciliation` | `routes/purchasing.js` |
+| 116 | `POST /api/purchasing/po/{po_id}/variance-decision` | `routes/purchasing.js` |
+| 117 | `GET /api/relay/local-cash-refunds` | `routes/relay-dashboard.js` |
+| 118 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/confirm` | `routes/relay-dashboard.js` |
+| 119 | `POST /api/relay/orders/{id}/items/{itemId}/local-cash-handoffs/{authorizationId}/start` | `routes/relay-dashboard.js` |
+| 120 | `POST /api/relay/returns/{id}/compensation` | `routes/relay-dashboard.js` |
+| 121 | `GET /api/relay/returns/{id}/compensation-proposal` | `routes/relay-dashboard.js` |
+| 122 | `GET /api/scans/hub/receivable` | `routes/scans.js` |
 
 Chaque ligne doit être fermée par une preuve de forme de réponse (test, lecture de route/service fiable ou contrat explicite), jamais par une forme inventée.
 

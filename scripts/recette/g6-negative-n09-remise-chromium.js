@@ -53,7 +53,7 @@ async function main(){
   // V35 : commande impayée = aucune unité éligible. Côté client, aucun justificatif de retrait n'est émis ; côté relais, aucune session ne s'ouvre.
   const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
   let credential=null;
-  try{credential=await V35.credentialFor(c.page,o.relais_id,report)}
+  try{credential=await V35.credentialFor(c.page,o.relais_id,report,MK.code)}
   catch(e){report.refusal_point='CLIENT_CREDENTIAL_REFUSED_'+String(e.message).split('_').pop();report.refusal_visible=true}
   save();
   report.client_credential_offered=!!credential;

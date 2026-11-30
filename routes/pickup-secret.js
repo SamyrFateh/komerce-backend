@@ -549,6 +549,9 @@ const pickupSession = require('../services/verify-qr-collection');
 const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const sessionReply = (res, r) => { res.set('Cache-Control', 'private, no-store'); return res.status(r.status).json(r.body); };
 
+router.get('/client-session/relays', authenticate, async (req, res, next) => {
+  try { sessionReply(res, await pickupSession.listClientWithdrawalRelays({ user: req.user })); } catch (err) { next(err); }
+});
 router.post('/client-session/credential', authenticate, async (req, res, next) => {
   try {
     const relaisId = String(req.body?.relais_id || '');

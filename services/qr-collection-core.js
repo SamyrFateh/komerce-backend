@@ -313,6 +313,24 @@ async function availableUnits(client, session) {
     remaining: Number(r.available) - (usedBy.get(r.order_item_id) || 0) }));
 }
 
+// V35 « Mes retraits » : relais où le client a des unités attestées non remises (références et compteurs, aucun montant).
+async function listClientPickupRelays({ client, userId }) {
+  const { rows } = await client.query(
+    `SELECT o.relais_id, r.name AS relais_name, SUM(pi.qty_received - pi.qty_collected)::int AS available,
+            COUNT(DISTINCT o.id)::int AS orders
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       JOIN parcel_items pi ON pi.order_item_id = oi.id
+       JOIN parcels p ON p.id = pi.parcel_id AND p.cancelled_at IS NULL AND p.status = 'available'
+       LEFT JOIN relais r ON r.id = o.relais_id
+      WHERE o.user_id = $1 AND o.relais_id IS NOT NULL AND o.payment_status::text = 'paid'
+        AND o.status NOT IN ('cancelled', 'refunded')
+      GROUP BY o.relais_id, r.name
+     HAVING SUM(pi.qty_received - pi.qty_collected) > 0
+      ORDER BY r.name`, [userId]);
+  return rows.map((r) => ({ relais_id: r.relais_id, relais_name: r.relais_name, available: Number(r.available), orders: Number(r.orders) }));
+}
+
 async function issueClientPickupCredential({ client, userId, relaisId, ttlMinutes = SESSION_TTL_MINUTES }) {
   const units = await availableUnits(client, { id: null, user_id: userId, relais_id: relaisId });
   if (!units.length) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
@@ -471,6 +489,6 @@ async function cancelClientPickupSession({ client, sessionId, agent }) {
 module.exports = {
   resolveQrCollection, issueOrRotateQrToken,
   SessionError,
-  issueClientPickupCredential, openClientPickupSession, recordClientSessionScan,
+  issueClientPickupCredential, listClientPickupRelays, openClientPickupSession, recordClientSessionScan,
   confirmClientPickupSession, cancelClientPickupSession,
 };

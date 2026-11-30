@@ -183,6 +183,7 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/pickup/verify',       method: 'post',   schema: null },
   { prefix: '/api/pickup/collect',      method: 'post',   schema: null },
   { prefix: '/api/pickup/client-session', method: 'post',  schema: null },
+  { prefix: '/api/pickup/client-session', method: 'get',   schema: null },
   // ADMIN — surfaces dashboards
   // LOT 2C — Canonical AdminContext + Pilotage market-scoped
   // LOT 2D — Canonical Commerce global + market-scoped
@@ -1466,6 +1467,12 @@ const KNOWN_RESPONSES = {
 
   // pickup-secret.js — réponses lues dans les handlers
   // V35 R3 : session de retrait (un QR/code client, scan article par article, confirmation globale). Aucun montant.
+  '/api/pickup/client-session/relays': {
+    get: { fields: ['relays'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/credential': {
+    post: { fields: ['token','code','expires_at','qr_data_url'], source: 'route-read' }
+  },
   '/api/pickup/client-session/open': {
     post: { fields: ['sessionId','expiresAt','orders','code','retry_after_min'], source: 'route-read' }
   },

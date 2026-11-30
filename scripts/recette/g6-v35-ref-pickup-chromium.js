@@ -42,7 +42,7 @@ async function qrs(orderId,limit){
   ORDER BY l.allocation_id,l.unit_number LIMIT $2`,[orderId,limit])).rows.map(r=>r.qr_value);
 }
 const S=require('./canonical/v35-pickup-session');
-const credentialFor=(clientPage,relaisId)=>S.credentialFor(clientPage,relaisId,report).finally(save);
+const credentialFor=(clientPage,relaisId)=>S.credentialFor(clientPage,relaisId,report,MARKET).finally(save);
 const openSessionScreen=(page,token)=>S.openSessionScreen(page,token,MARKET);
 const scanScreen=S.scanScreen;
 async function main(){
