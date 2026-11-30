@@ -149,6 +149,7 @@ module.exports = {
       'public/dashboards/canonical/js/relay-pickup-session.js',
       'public/dashboards/canonical/js/hub-phase-header.js',
       'public/dashboards/canonical/js/hub-phone-scanner.js',
+      'tests/unit/hub-phone-scanner.test.js',
       'tests/unit/hub-phase-header.test.js',
       'public/dashboards/canonical/js/relay-spaces.js',
       'services/hub-combox-destination-guard.js',
