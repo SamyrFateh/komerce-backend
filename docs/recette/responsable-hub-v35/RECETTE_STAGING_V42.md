@@ -27,3 +27,41 @@ Aucune capture : 0 sur 15 autorisées (voir blocage).
 
 ## Pour débloquer
 Fournir à l'agent les variables d'identité staging (acteurs Hub, Direction, Achats, Transitaire, Relais) et la lecture DB habituelle des scripts g6, ou lancer les scripts g6 depuis le poste du propriétaire. Aucune PO n'a été inspectée : l'existence de 2 PO réceptionnées compatibles reste à vérifier avec ces accès.
+
+
+## Reprise GPT — mandat 7292838166 (30/11/2026)
+
+Source : [mandat Opus du 30/11 à 22h45](https://github.com/SamyrFateh/komerce-backend/pull/5371#issuecomment-7292838166).
+GitHub confirme indépendamment la tête `12681973736478d92a3c2917fd2790c7f1a8ae7b`, PR ouverte, draft, non fusionnée. L'identité du staging reste celle attestée par Opus, non revérifiée par GPT. Aucun redéploiement, aucune fusion, aucun workflow staging-op, aucune écriture SQL, aucune sonde API métier.
+
+Tentative réelle de navigation Chromium desktop (1440 × 900) sur https://komerce.co/ : `net::ERR_BLOCKED_BY_ADMINISTRATOR` avant tout chargement de l'application. Aucun accès à une session authentifiée ; aucun geste métier exécuté. Ce blocage est distinct d'un défaut applicatif. La recette manuelle ne nécessite pas de lecture DB : uniquement une session navigateur autorisée, des identités de simulation et des données créées/consultées par écran. Ne pas fournir de secrets dans ce rapport ou dans les captures.
+
+### Matrice exhaustive du mandat (verdicts de reprise)
+
+| Point | Attendu à vérifier par écran | Verdict | Capture |
+|---|---|---|---|
+| 1a | Scanner KOMBOX ouverte puis articles de deux PO KM compatibles (même relais/rail) | NOT_PROVEN | Absente |
+| 1b | Lecture PO A → KOMBOX et KOMBOX → PO A + B | NOT_PROVEN | Absente |
+| 2 | Autre article de PO A dans KOMBOX 2 ; dossier PO A affiche les deux | NOT_PROVEN | Absente |
+| 3a (C9) | Retirer article de KOMBOX ouverte et le replacer dans l'autre | NOT_PROVEN | Absente |
+| 3b (C9) | Refus de retrait d'une KOMBOX fermée | NOT_PROVEN | Absente |
+| 3c (C9) | Refus de retrait d'une KOMBOX expédiée | NOT_PROVEN | Absente |
+| 4 (C8) | Article aérien dans KOMBOX maritime : refus et message lisible | NOT_PROVEN | Absente |
+| 5a (C3) | Anomalie crée un incident sans diminution/annulation des quantités | NOT_PROVEN | Absente |
+| 5b (C3) | Case notification visible sur PO G6 et absente sur PO non G6 | NOT_PROVEN | Absente |
+| 6a (C7) | Arrivage groupé : PO suivante | NOT_PROVEN | Absente |
+| 6b (C7) | Échec partiel visible | NOT_PROVEN | Absente |
+| 7a | En-tête six étapes : Hub | NOT_PROVEN | Absente |
+| 7b | En-tête six étapes : Direction Hub | NOT_PROVEN | Absente |
+| 7c | En-tête six étapes : Achats | NOT_PROVEN | Absente |
+| 7d | En-tête six étapes : Transitaire | NOT_PROVEN | Absente |
+| 7e | En-tête six étapes : Relais | NOT_PROVEN | Absente |
+| 7f | Dossier PO deux volets, ergonomie vs V42 | NOT_PROVEN | Absente |
+| 7g | Colonnes Achats / Réception Hub / COMBOX / Expédition / Réception Relais | NOT_PROVEN | Absente |
+| 8a (V35) | Fermeture KOMBOX refusée à poids nul | NOT_PROVEN | Absente |
+| 8b (V35) | Fermeture KOMBOX acceptée à poids positif | NOT_PROVEN | Absente |
+| 8c (V35) | Réception relais par scan KOMBOX | NOT_PROVEN | Absente |
+| 8d (V35) | Session retrait client par scan article | NOT_PROVEN | Absente |
+| F1 | Cartes saines sans pastille, couleur seule si attention, motif concret dans dossier | FAIL (écart statique déjà établi par Opus ; non observé à l'écran par GPT) | Absente |
+
+Bilan : 0 PASS écran, 22 NOT_PROVEN, 1 FAIL de forme statique préexistant, 0 capture de preuve. **NO GO recette / certification non acquise** ; aucun nouveau défaut applicatif déduit du blocage navigateur. Reprise requise depuis un Chromium autorisé et authentifié sur le staging, sans utiliser les workflows interdits. Ne pas assimiler CI verte à preuve de geste. Aucun changement de données staging.
