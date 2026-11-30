@@ -206,15 +206,20 @@ for (const [name, viewport] of [['desktop', { width: 1536, height: 1024 }], ['mo
   test.describe(`Relais live · Exécution — ${name}`, () => {
     test.use({ viewport });
 
-    test('atelier : accès directs vers les 4 files physiques, sans compteurs Hub ni action fictive', async ({page})=>{
+    test('atelier : accès directs vers les espaces du relais (Réception & tri, À remettre, En attente, Historique + files historiques), sans compteurs Hub ni action fictive', async ({page})=>{
       await mount(page);
       const dock=page.locator('.kmc-relay-execution-jumpbar');
-      await expect(dock.locator('[data-relay-execution-jump]')).toHaveCount(4);
-      for(const key of ['shipments','cash','receive','collect']){
+      await expect(dock.locator('[data-relay-execution-jump]')).toHaveCount(6);
+      for(const key of ['shipments','cash','receive','collect','pending','history']){
         const jump=dock.locator('[data-relay-execution-jump="'+key+'"]');
         await expect(jump).toHaveAttribute('href','#relay-execution-'+key);
         await expect(page.locator('#relay-execution-'+key)).toHaveCount(1);
       }
+      await expect(dock.locator('[data-relay-execution-jump="shipments"]')).toContainText('Réception & tri');
+      await expect(dock.locator('[data-relay-execution-jump="pending"]')).toContainText('En attente');
+      await expect(dock.locator('[data-relay-execution-jump="history"]')).toContainText('Historique');
+      await expect(page.locator('#relay-execution-pending [data-relay-pending]')).toHaveCount(1);
+      await expect(page.locator('[data-relay-search]')).toHaveCount(1);
       await expect(dock.locator('[data-relay-execution-jump="shipments"]')).toContainText('1');
       await expect(dock.locator('[data-relay-execution-jump="receive"]')).toContainText('2');
       await expect(page.locator('[data-workspace-mode="relay-execution"] .kmc-workspace-metrics')).toHaveCount(0);
@@ -399,10 +404,10 @@ test('Relais guidé : la seule file active explique le prochain geste sans POST 
   const posts=[];
   await mount(page,posts);
   const guide=page.locator('[data-relay-next]');
-  await expect(guide).toContainText('À faire maintenant · Arrivages');
+  await expect(guide).toContainText('À faire maintenant · Réception & tri');
   await expect(guide).toContainText('1 dossier(s)');
   for(const [key,title,count] of [
-    ['cash','Encaisser','1'],['receive','Réception locale','2'],['collect','Remise client','1']
+    ['cash','Encaisser','1'],['receive','Réception locale','2'],['collect','À remettre','1']
   ]){
     await page.locator('[data-relay-execution-jump="'+key+'"]').click();
     await expect(page.locator('[data-relay-active-operation="'+key+'"]')).toHaveCount(1);

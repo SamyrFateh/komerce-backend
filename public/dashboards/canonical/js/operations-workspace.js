@@ -2488,7 +2488,7 @@
   // Côté Relais, une opération à la fois : les autres files restent dans le DOM,
   // mais sont masquées (et inaccessibles au clavier) jusqu'à sélection explicite.
   // Aucune requête ou mutation métier n'est déclenchée par cet aiguillage.
-  const RELAY_OPERATION_KEYS=Object.freeze(['shipments','cash','receive','collect']);
+  const RELAY_OPERATION_KEYS=Object.freeze(['shipments','cash','receive','collect','pending','history']);
   const isShipmentReceivable=shipment=>Boolean(shipment?.receivable && (shipment.boxes||[]).some(
     box=>(box.orders||[]).some(order=>(order.items||[]).some(item=>item.received===null))
   ));
@@ -3048,10 +3048,12 @@
       const allShipments=context.relayShipments?.shipments;
       const pending=Array.isArray(allShipments)?allShipments.filter(isShipmentReceivable).length:null;
       const choices=[
-        {key:'shipments',label:'Arrivages',count:pending},
-        {key:'cash',label:'Encaisser',count:(relay.cash_pending||[]).length},
+        {key:'shipments',label:'Réception & tri',count:pending},
         {key:'receive',label:'Réception locale',count:(relay.local_receipt_pending||[]).length+(relay.to_receive||[]).filter(x=>x.local_receivable===true).length},
-        {key:'collect',label:'Remise client',count:(relay.to_collect||[]).length},
+        {key:'cash',label:'Encaisser',count:(relay.cash_pending||[]).length},
+        {key:'collect',label:'À remettre',count:(relay.to_collect||[]).length},
+        {key:'pending',label:'En attente',count:globalThis.KomerceRelaySpaces?globalThis.KomerceRelaySpaces.pendingRows(context.relayShipments).length:null},
+        {key:'history',label:'Historique',count:null},
       ];
       if(!RELAY_OPERATION_KEYS.includes(context.activeRelayQueue)) {
         context.activeRelayQueue=RELAY_OPERATION_KEYS.includes(context.initialFocus)?context.initialFocus:
@@ -3088,6 +3090,17 @@
         dock.appendChild(link);
       }
       rootNode.appendChild(dock);
+      // Recherche limitée au relais : filtre seulement les lignes déjà chargées (projection serveur limitée au relais de l'agent).
+      const spaces=globalThis.KomerceRelaySpaces;
+      if(spaces) {
+        const search=doc.createElement('input');
+        search.type='search';search.maxLength=80;search.placeholder='Rechercher dans ce relais';
+        search.className='kmc-relay-space-search';
+        search.setAttribute('aria-label','Rechercher dans ce relais');
+        search.setAttribute('data-relay-search','');
+        rootNode.appendChild(search);
+        spaces.bindSearch(rootNode,search);
+      }
     }
 
     if ((view === 'hub' || view === 'inventory') && isHubReadOnly(context)) renderExecuteLink(rootNode, doc, context);
@@ -3217,6 +3230,15 @@
       jumpId:'relay-execution-collect',
       empty: 'Aucun colis à remettre.',
     });
+    if(!context.focusOnly&&context.mode==='relay-execution'&&globalThis.KomerceRelaySpaces) {
+      const spaces=globalThis.KomerceRelaySpaces;
+      const pendingSlot=createSection(rootNode,ui,'En attente · reliquat','Articles encore attendus au relais, en lecture seule.');
+      if(pendingSlot.parentElement)pendingSlot.parentElement.id='relay-execution-pending';
+      spaces.renderPending(pendingSlot,doc,context.relayShipments,context.relayShipmentsError);
+      const historySlot=createSection(rootNode,ui,'Historique','Réceptions et remises passées de ce relais, en lecture seule.');
+      if(historySlot.parentElement)historySlot.parentElement.id='relay-execution-history';
+      spaces.renderHistory(historySlot,doc,context.relayShipments,context.marketCode);
+    }
       if(context.mode==='relay-execution' && !context.focusOnly) {
         showRelayOperation(rootNode,context.activeRelayQueue);
       }
@@ -3453,6 +3475,10 @@
       'Choisissez une expédition à réceptionner. Les expéditions sans intervention sont dans les archives ci-dessous.');
     if(slot.parentElement)slot.parentElement.id='relay-execution-shipments';
     slot.setAttribute('data-relay-shipments', '');
+    if(globalThis.KomerceRelaySpaces&&context.user?.role==='agent_relais') {
+      globalThis.KomerceRelaySpaces.mountBoxReader(slot,{document:doc,fetch:context.fetch,jsonRequest,
+        endpoint:suffix=>endpointFor(context.marketCode,suffix)});
+    }
     const data = context.relayShipments;
     if (!data) {
       slot.appendChild(text(doc, 'div', 'kmc-workspace-empty', context.relayShipmentsError || 'Expéditions indisponibles.'));

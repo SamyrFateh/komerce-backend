@@ -2205,3 +2205,15 @@ body.kmc-shell-v4 .kmc-operations-workspace[data-workspace-mode="execution"] > .
 .kmc-relay-pickup-feedback.is-success{color:#14633a;background:#e6f5ec;border-radius:6px;padding:6px 9px}
 .kmc-relay-pickup-feedback.is-critical{color:#8f1d1d;background:#fdeaea;border-radius:6px;padding:6px 9px}
 .kmc-relay-pickup-refocus,.kmc-relay-pickup-cancel{border:1px solid #cbd8e0;border-radius:7px;background:#fff;color:#31536c;font:inherit;font-size:13px;padding:8px 12px;cursor:pointer}
+
+/* V35 R2 : espaces relais (Réception & tri, À remettre, En attente, Historique), repère et statut sans chevauchement. */
+.kmc-relay-space-search{display:block;width:100%;max-width:420px;margin:0 0 10px;padding:9px 10px;border:1px solid #cbd8e0;border-radius:7px;font:inherit;font-size:14px}
+.kmc-relay-box-reader{display:grid;gap:6px;margin:0 0 12px;padding:10px;border:1px solid #dce4e9;border-radius:8px;background:#fff}
+.kmc-relay-box-reader-title{margin:0;font-size:14px}
+.kmc-relay-box-reader input{padding:9px 10px;border:1px solid #cbd8e0;border-radius:7px;font:inherit;font-size:14px;min-width:0}
+.kmc-relay-box-items{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.kmc-relay-box-item,.kmc-relay-history-row,.kmc-relay-shipment-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.kmc-relay-repere{flex:0 0 auto;min-width:2.2em;padding:2px 8px;border-radius:6px;background:#e8f0f6;color:#18435f;font-weight:700;text-align:center;white-space:nowrap}
+.kmc-relay-box-product{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.kmc-relay-box-state,.kmc-relay-history-status,.kmc-relay-shipment-status{flex:0 0 auto;white-space:nowrap;margin-left:auto}
+.kmc-relay-box-error{color:#8f1d1d;font-weight:650;margin:0}
