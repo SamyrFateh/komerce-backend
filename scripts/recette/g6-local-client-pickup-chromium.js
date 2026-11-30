@@ -5,7 +5,7 @@
  * @domain logistics
  * @layer test
  * @owner backend-core
- * @purpose M02 (LOCAL_STOCK) : code canonique du client, saisi au clavier au comptoir Remises du relais, puis remise.
+ * @purpose M02/M03 (LOCAL_STOCK) : session de retrait V35 (QR/code client x relais), scan de chaque article local, confirmation globale.
  * @impact-areas staging-only, pickup, logistics
  */
 'use strict';
@@ -16,7 +16,8 @@ const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const {verifyMarkedG6Buyer}=require('../../services/g6-staging-buyer-identity-guard');
 const {runtime}=require('./g6-hub-shipment-chromium');
-const {customer,relay}=require('./g6-canonical-client-pickup-chromium');
+const {customer,relaySession}=require('./g6-canonical-client-pickup-chromium');
+const V35=require('./canonical/v35-pickup-session');
 const {assertNoHubOrTransport}=require('./canonical/local-stock-oracles');
 const {assertMixedPhase}=require('./canonical/m03-oracles');
 const {observe,fullError}=require('./canonical/observability');
@@ -47,15 +48,14 @@ async function main(){
   const {rows:[o]}=await db.query(`SELECT o.reference,o.status::text AS status,o.relais_id,o.user_id,o.pickup_secret_hash IS NOT NULL AS has_secret,
     u.phone,u.email,u.role::text AS role FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=$1`,[ID]);
   check(o&&o.reference===REF&&(SCEN==='M03'?o.status!=='collected':o.status==='available'),'G6_LOCAL_PICKUP_PRECONDITION_INVALID');
-  // Le code canonique doit exister : jamais fabriqué ni lu en base, uniquement régénéré par l'écran client.
-  check(o.has_secret,'G6_LOCAL_PICKUP_CANONICAL_SECRET_MISSING');
   report.before=await oracle(db,ID,'available');save();
   const buyer={id:o.user_id,email:o.email,phone:o.phone,role:o.role};
   check(await verifyMarkedG6Buyer(db,buyer,env),'G6_LOCAL_PICKUP_EXISTING_MARKED_BUYER_REQUIRED');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const c=await customer(browser,buyer);clientContext=c.ctx;
-  const agent=await relay(browser,c.code,o.relais_id);
-  c.code=null;
+  // V35 : même session de retrait que l'import (stock local = unités scannées par code physique du SKU).
+  const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
+  const token=await V35.credentialFor(c.page,o.relais_id,report);save();
+  const agent=await relaySession(browser,token,o.relais_id,{orderId:ID});
   report.after=await oracle(db,ID,'collected');
   const {rows:[scan]}=await db.query("SELECT scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[ID]);
   check(scan&&scan.scanned_by===agent&&scan.pickup_method==='PICKUP_CODE'&&scan.pickup_relais_id===o.relais_id,'G6_LOCAL_PICKUP_FINAL_PG_INVALID');

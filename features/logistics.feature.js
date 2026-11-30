@@ -225,6 +225,8 @@ module.exports = {
       'tests/unit/g6-v35-ref-script-contract.test.js',
       'scripts/recette/g6-v35-ref-pickup-chromium.js',
       'scripts/recette/canonical/relay-receipt-scan.js',
+      'scripts/recette/canonical/v35-pickup-session.js',
+      'tests/unit/g6-v35-pickup-session-gestures.test.js',
       'tests/unit/g6-relay-receipt-scan-plan.test.js',
       'tests/unit/relay-shipment-receipt-scan.test.js',
       'tests/e2e/relay-pickup-session.spec.js',

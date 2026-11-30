@@ -67,10 +67,10 @@ describe('G6-G4A scénarios négatifs N07, N09, N04, N33',()=>{
   await expect(N.oracleN09(row({consumed_allocations:1}),{orderId:'o'})).rejects.toThrow('G6_N09_PRODUCT_GAP_STOCK_CONSUMED');
   await expect(N.oracleN09(row({cash_count:1}),{orderId:'o'})).rejects.toThrow('G6_N09_PRODUCT_GAP_CASH_EFFECT');
  });
- it('N04 : clics répétés sur Ajouter (fiche sans champ quantité, stepper recouvert) ; N09 : saisie de la référence à Remises',()=>{
+ it('N04 : clics répétés sur Ajouter (fiche sans champ quantité, stepper recouvert) ; N09 : session de retrait V35 refusée pour la commande impayée',()=>{
   const b=read('scripts/recette/g6-p2-buyer-order-real-chromium.js'),n=read('scripts/recette/g6-negative-n09-remise-chromium.js');
   expect(b).toMatch(/PDP_ADD_CAPPED/);expect(b).toMatch(/CHECKOUT_PREVIEW_REFUSED/);expect(b).toMatch(/G6_N04_SCREEN_MISSING_CHECKOUT_/);expect(b).not.toMatch(/humanClick\(null,page\.locator\('#k-qty-plus'\)\)/);
-  expect(n).toMatch(/ORDER_REFERENCE/);expect(n).toMatch(/RELAY_REMISES_COUNTER_ABSENT/);expect(n).toMatch(/RELAY_NO_REQUEST_SENT/);
+  expect(n).toMatch(/ORDER_REFERENCE/);expect(n).toMatch(/CLIENT_CREDENTIAL_REFUSED_/);expect(n).toMatch(/RELAY_SESSION_REFUSED_/);expect(n).toMatch(/G6_N09_PRODUCT_GAP_SESSION_OPENED_FOR_UNPAID_ORDER/);expect(n).not.toMatch(/api\/scans\/collect/);
  });
  it('workflow : titres N07/N09/N04/N33 pour KM, CM et CG',()=>{
   const wf=read('.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml');
@@ -109,10 +109,12 @@ describe('G6-G4B N23 (tentatives de retrait) et N24 (deux remises simultanées)'
  });
  it('script : garde de corps normalisé, 4 chiffres, force brute au-delà du seuil, deux onglets, verdict par statuts HTTP',()=>{
   const s=read('scripts/recette/g6-negative-n23-n24-chromium.js');
-  expect(s).toMatch(/norm\(body\.pickup_code\)===wait\.expect/);
-  expect(s).toMatch(/LAST4_ONLY/);expect(s).toMatch(/BRUTE_FORCE_/);expect(s).toMatch(/RIGHT_CODE_WHILE_LOCKED/);
+  // V35 : N23/N24 jouent la session de retrait (QR/code client x relais) ; plus de comptoir /api/scans/collect dans ces scénarios.
+  expect(s).toMatch(/WRONG_ARTICLE_SCAN/);expect(s).toMatch(/G6_N23_PRODUCT_GAP_WRONG_ARTICLE_CANCELLED_SESSION/);
+  expect(s).toMatch(/OLD_CREDENTIAL/);expect(s).toMatch(/LAST4_ONLY/);expect(s).toMatch(/BRUTE_FORCE_/);expect(s).toMatch(/RIGHT_CREDENTIAL_WHILE_LOCKED/);
   expect(s).toMatch(/ctx\.newPage\(\)/);expect(s).not.toMatch(/screenshot/);
   expect(s).toMatch(/G6_N24_PRODUCT_GAP_HTTP_/);expect(s).toMatch(/silent_refusals/);expect(s).toMatch(/steps_reached/);
+  expect(s).toMatch(/SINGLE_CONFIRMED/);expect(s).toMatch(/client-session\\\/open/);
  });
  it('workflow : titres N23/N24 pour KM, CM et CG',()=>{
   const wf=read('.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml');

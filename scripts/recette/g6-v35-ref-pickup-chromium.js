@@ -14,7 +14,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const {login}=require('./g6-canonical-forwarder-chromium');
-const {humanGoto,humanClick,humanFill,humanPress}=require('./canonical/actors/human-gestures');
+const {humanClick}=require('./canonical/actors/human-gestures');
 const {observe,fullError}=require('./canonical/observability');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const REFS={A:env.G6_V35REF_ORDER_A,B:env.G6_V35REF_ORDER_B,UNPAID:env.G6_V35REF_ORDER_UNPAID};
@@ -41,30 +41,10 @@ async function qrs(orderId,limit){
   AND NOT EXISTS (SELECT 1 FROM pickup_client_session_items i WHERE i.label_id=l.id)
   ORDER BY l.allocation_id,l.unit_number LIMIT $2`,[orderId,limit])).rows.map(r=>r.qr_value);
 }
-async function credentialFor(clientPage,relaisId){
- // Pas d'écran client pour le justificatif dans ce lot : appel API signalé, jamais déguisé en geste d'écran.
- const res=await clientPage.request.post(BASE+'/api/pickup/client-session/credential',{headers:{origin:BASE},data:{relais_id:relaisId}});
- const body=await res.json().catch(()=>({}));
- report.probes.push({kind:'client_credential',via:'API_PROBE_NO_SCREEN_GESTURE',http:res.status(),code:body.code||null});save();
- check(res.status()===200&&/^KPS1_[A-F0-9]{32}$/.test(body.token||''),'G6_V35REF_SCREEN_MISSING_CLIENT_CREDENTIAL_'+res.status());
- return body.token;
-}
-async function openSessionScreen(page,token){
- await humanGoto(page,'/admin/relais-live?view=execute&market='+MARKET,{waitUntil:'domcontentloaded'});
- await page.locator('[data-relay-execution-jump="collect"]').waitFor({state:'visible',timeout:25000});
- await humanClick(null,page.locator('[data-relay-execution-jump="collect"]'));
- await humanFill(null,page.getByLabel('QR ou code de retrait du client'),token);
- await humanClick(null,page.getByRole('button',{name:'Ouvrir la session'}));
- const tone=await page.locator('[data-pickup-feedback]').getAttribute('data-tone',{timeout:15000}).catch(()=>null);
- return {opened:await page.locator('[data-pickup-active-zone]').isVisible(),tone,text:((await page.locator('[data-pickup-feedback]').textContent())||'').trim().slice(0,120)};
-}
-async function scanScreen(page,code){
- const input=page.getByLabel('Scanner un article du client');
- await humanFill(null,input,code);await humanPress(null,input,'Enter');
- await page.waitForFunction(()=>document.querySelector('[data-pickup-feedback]')?.textContent,null,{timeout:15000});
- return {tone:await page.locator('[data-pickup-feedback]').getAttribute('data-tone'),text:((await page.locator('[data-pickup-feedback]').textContent())||'').trim().slice(0,120),
-  counter:((await page.locator('[data-pickup-counter]').textContent())||'').trim()};
-}
+const S=require('./canonical/v35-pickup-session');
+const credentialFor=(clientPage,relaisId)=>S.credentialFor(clientPage,relaisId,report).finally(save);
+const openSessionScreen=(page,token)=>S.openSessionScreen(page,token,MARKET);
+const scanScreen=S.scanScreen;
 async function main(){
  let browser;
  try{
@@ -86,7 +66,7 @@ async function main(){
   const agent=await login(browser,'E2E_AGENT_RELAIS_','agent_relais');
   agent.page.on('dialog',d=>d.accept());
   // Seules les 4 routes de session de retrait sont autorisées en écriture pour l'agent (le garde de connexion bloque le reste).
-  await agent.page.route(x=>/^\/api\/pickup\/client-session\/(open|[0-9a-f-]{36}\/(scan|confirm|cancel))$/.test(new URL(x).pathname),route=>route.continue());
+  await S.allowSessionWrites(agent.page);
   try{
    // 1. Session 1 : tous les articles reçus des deux commandes, plus un article de la commande impayée (refus rouge).
    const token1=await credentialFor(client.page,A.relais_id);

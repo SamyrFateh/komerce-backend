@@ -6,7 +6,8 @@ const { NEGATIVE } = require('../../scripts/recette/canonical/negative-scenarios
 const { STAGE_IDS } = require('../../scripts/recette/canonical/stage-registry');
 
 const SCRIPT = 'scripts/recette/g6-v35-ref-pickup-chromium.js';
-const src = fs.readFileSync(path.join(__dirname, '../..', SCRIPT), 'utf8');
+const SHARED = 'scripts/recette/canonical/v35-pickup-session.js';
+const src = fs.readFileSync(path.join(__dirname, '../..', SCRIPT), 'utf8') + fs.readFileSync(path.join(__dirname, '../..', SHARED), 'utf8');
 
 describe('V35-REF : script de référence séparé des 46 scénarios', () => {
   test('hors registre : ni scénario négatif ni étape canonique', () => {

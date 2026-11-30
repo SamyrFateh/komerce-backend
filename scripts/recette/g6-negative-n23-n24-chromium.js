@@ -21,7 +21,8 @@ const {customer}=require('./g6-canonical-client-pickup-chromium');
 const {attachDedicatedRelayByUI}=require('./g6-canonical-relay-receipt-chromium');
 const {openRelayLive}=require('./canonical/relay-live-navigation');
 const {observe,fullError}=require('./canonical/observability');
-const {humanClick,humanFill}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill}=require('./canonical/actors/human-gestures');
+const V35=require('./canonical/v35-pickup-session');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE,SCEN=env.G6_CANONICAL_SCENARIO;
 const PHASE={N23:'N23_WITHDRAWAL_ATTEMPTS',N24:'N24_PARALLEL_HANDOFF'}[SCEN];
@@ -111,56 +112,83 @@ function assertNoneAccepted(sent){
  const accepted=sent.find(a=>a.http===200);
  if(accepted)throw Error('G6_N23_PRODUCT_GAP_ACCEPTED_'+accepted.kind);
 }
+// V35 : N23 et N24 se jouent sur la SESSION de retrait (QR/code client x relais), pas sur le comptoir de code unique.
+const refusedOpen=r=>!r.opened;
 async function runN23(browser,c,relaisId){
  const {actor,agentId}=await bindAgent(browser,relaisId);
  report.agent_id=agentId;
  try{
-  const wait={expect:null,used:false};
-  await guardCollect(actor.page,wait,actor.blocked);
-  await openCounter(actor.page);reach('REMISES_COUNTER_OPEN');
-  const real=c.code;
-  await attempt(actor.page,wait,'NO_CODE','',{expectRequest:false});
-  await attempt(actor.page,wait,'LAST4_ONLY',real.slice(-4),{expectRequest:false});reach('FORMAT_REFUSALS');
-  for(let i=0;i<WRONG_BEFORE_LOCK;i++)await attempt(actor.page,wait,'WRONG_'+(i+1),wrongCode(real),{expectRequest:true});
-  reach('WRONG_CODES_TRIED');
-  for(let i=0;i<BEYOND_LOCK;i++)await attempt(actor.page,wait,'BRUTE_FORCE_'+(i+1),wrongCode(real),{expectRequest:true});
-  reach('BEYOND_THRESHOLD_TRIED');
-  const right=await attempt(actor.page,wait,'RIGHT_CODE_WHILE_LOCKED',real,{expectRequest:true});reach('RIGHT_CODE_TRIED');
-  c.code=null;
-  const sent=report.attempts.filter(a=>a.request_sent);
-  assertNoneAccepted(sent);
-  check(right.http===429||right.ui_blocked,'G6_N23_PRODUCT_GAP_RIGHT_CODE_NOT_LOCKED_'+right.http);
-  report.lock_http_429=sent.filter(a=>a.http===429).length;
-  report.silent_refusals=report.attempts.filter(a=>(a.request_sent||a.ui_blocked)&&!a.message_visible).map(a=>a.kind);
+  await V35.allowSessionWrites(actor.page);
+  // 1. Justificatif valide : session ouverte ; un article inconnu est refusé EN ROUGE sans annuler la session ; puis annulation explicite.
+  const token1=await V35.credentialFor(c.page,relaisId,report);
+  const open1=await V35.openSessionScreen(actor.page,token1,MK.code);
+  check(open1.opened,'G6_N23_SCREEN_MISSING_SESSION_OPEN_'+open1.text);reach('SESSION_OPEN');
+  const wrongArticle=await V35.scanScreen(actor.page,wrongCode(token1));
+  report.attempts.push({kind:'WRONG_ARTICLE_SCAN',tone:wrongArticle.tone,message:wrongArticle.text});
+  check(wrongArticle.tone==='critical','G6_N23_PRODUCT_GAP_WRONG_ARTICLE_ACCEPTED');
+  check(await actor.page.locator('[data-pickup-active-zone]').isVisible(),'G6_N23_PRODUCT_GAP_WRONG_ARTICLE_CANCELLED_SESSION');
+  reach('WRONG_ARTICLE_RED_SESSION_KEPT');
+  await V35.cancelScreen(actor.page);reach('SESSION_CANCELLED');
+  // 2. Ancien justificatif (annulé) : refusé.
+  const old=await V35.openOnCurrentScreen(actor.page,token1);
+  report.attempts.push({kind:'OLD_CREDENTIAL',tone:old.tone,message:old.text});
+  check(refusedOpen(old),'G6_N23_PRODUCT_GAP_OLD_CREDENTIAL_REUSED');reach('OLD_CREDENTIAL_REFUSED');
+  // 3. Nouveau justificatif conservé pour la tentative sous verrou ; format refusé (aucun code, 4 derniers caractères).
+  const token2=await V35.credentialFor(c.page,relaisId,report);
+  const none=await V35.openOnCurrentScreen(actor.page,'');
+  report.attempts.push({kind:'NO_CREDENTIAL',tone:none.tone,message:none.text});check(refusedOpen(none),'G6_N23_PRODUCT_GAP_EMPTY_CREDENTIAL_OPENED');
+  const last4=await V35.openOnCurrentScreen(actor.page,token2.slice(-4));
+  report.attempts.push({kind:'LAST4_ONLY',tone:last4.tone,message:last4.text});check(refusedOpen(last4),'G6_N23_PRODUCT_GAP_LAST4_OPENED');
+  reach('FORMAT_REFUSALS');
+  // 4. Force brute : codes erronés répétés jusqu'au verrou agent, puis le BON justificatif est refusé sous verrou.
+  for(let i=0;i<WRONG_BEFORE_LOCK+BEYOND_LOCK;i++){
+   const r=await V35.openOnCurrentScreen(actor.page,wrongCode(token2));
+   report.attempts.push({kind:(i<WRONG_BEFORE_LOCK?'WRONG_':'BRUTE_FORCE_')+(i+1),tone:r.tone,message:r.text});
+   check(refusedOpen(r),'G6_N23_PRODUCT_GAP_WRONG_CREDENTIAL_OPENED');
+  }
+  reach('BRUTE_FORCE_TRIED');
+  const right=await V35.openOnCurrentScreen(actor.page,token2);
+  report.attempts.push({kind:'RIGHT_CREDENTIAL_WHILE_LOCKED',tone:right.tone,message:right.text});
+  if(right.opened){await V35.cancelScreen(actor.page).catch(()=>{});throw Error('G6_N23_PRODUCT_GAP_RIGHT_CREDENTIAL_NOT_LOCKED')}
+  reach('RIGHT_CREDENTIAL_REFUSED_WHILE_LOCKED');
+  report.silent_refusals=report.attempts.filter(a=>!a.message).map(a=>a.kind);
   report.ux_signal=report.silent_refusals.length?'REFUS_SANS_MESSAGE_VISIBLE':null;
   report.legit_handoff_after_lock='NOT_PLAYED_RULE_LOCKS_AGENT_15_MIN_ORDER_LEFT_AVAILABLE_FOR_CLEANUP';
   check(actor.blocked.length===0,'G6_N23_UNEXPECTED_RELAY_WRITE_'+JSON.stringify(actor.blocked));
  }finally{await actor.ctx.close()}
 }
+// N24 : deux onglets du même agent ouvrent le MÊME justificatif au même instant : une seule session s'ouvre (consommation atomique),
+// l'autre est refusée ; la remise est ensuite confirmée une seule fois. Limite : l'écran empêche deux confirmations simultanées d'une même session
+// (une session n'est ouverte que dans un onglet) ; l'atomicité de la confirmation est portée par le test PG de la session.
 async function runN24(browser,c,relaisId){
  const {actor,agentId}=await bindAgent(browser,relaisId);
  report.agent_id=agentId;
  try{
   const second=await actor.ctx.newPage();pageEvents(second,'tab2');
-  second.on('dialog',d=>d.type()==='confirm'?d.accept():d.dismiss());
-  const w1={expect:norm(c.code),used:false},w2={expect:norm(c.code),used:false},blocked2=[];
-  await guardCollect(actor.page,w1,actor.blocked);await guardCollect(second,w2,blocked2);
-  await openCounter(actor.page);await openCounter(second);reach('TWO_TABS_ON_REMISES');
-  await humanFill(null,counter(actor.page).locator('[data-pickup-code-input]'),c.code);
-  await humanFill(null,counter(second).locator('[data-pickup-code-input]'),c.code);
-  c.code=null;reach('BOTH_CODES_TYPED');
-  const b1=counter(actor.page).locator('[data-pickup-code-confirm]'),b2=counter(second).locator('[data-pickup-code-confirm]');
-  check(await b1.isEnabled()&&await b2.isEnabled(),'G6_N24_SCREEN_MISSING_CONFIRM_DISABLED');
-  const r1=actor.page.waitForResponse(r=>r.url()===URL_COLLECT&&r.request().method()==='POST',{timeout:40000}).catch(()=>null);
-  const r2=second.waitForResponse(r=>r.url()===URL_COLLECT&&r.request().method()==='POST',{timeout:40000}).catch(()=>null);
-  // Les deux clics partent ensemble : deux onglets, une seule action humaine par onglet.
-  await Promise.all([humanClick(null,b1),humanClick(null,b2)]);reach('BOTH_CLICKED');
+  second.on('dialog',d=>d.accept());
+  await V35.allowSessionWrites(actor.page);await V35.allowSessionWrites(second);
+  const token=await V35.credentialFor(c.page,relaisId,report);
+  for(const page of [actor.page,second]){
+   await humanGoto(page,'/admin/relais-live?view=execute&market='+MK.code,{waitUntil:'domcontentloaded'});
+   await page.locator('[data-relay-execution-jump="collect"]').waitFor({state:'visible',timeout:25000});
+   await humanClick(null,page.locator('[data-relay-execution-jump="collect"]'));
+   await humanFill(null,page.getByLabel('QR ou code de retrait du client'),token);
+  }
+  reach('TWO_TABS_CREDENTIAL_TYPED');
+  const openOf=page=>page.waitForResponse(r=>/\/api\/pickup\/client-session\/open$/.test(new URL(r.url()).pathname)&&r.request().method()==='POST',{timeout:40000}).catch(()=>null);
+  const r1=openOf(actor.page),r2=openOf(second);
+  await Promise.all([humanClick(null,actor.page.getByRole('button',{name:'Ouvrir la session'})),humanClick(null,second.getByRole('button',{name:'Ouvrir la session'}))]);
+  reach('BOTH_OPENED_CLICKED');
   const [a,b]=await Promise.all([r1,r2]);
   report.tabs=[{http:a?a.status():null},{http:b?b.status():null}];
-  const ok200=report.tabs.filter(t=>t.http===200).length;
   check(report.tabs.every(t=>t.http!==null),'G6_N24_SCREEN_MISSING_NO_RESPONSE');
-  check(ok200===1&&report.tabs.every(t=>t.http===200||t.http>=400),'G6_N24_PRODUCT_GAP_HTTP_'+report.tabs.map(t=>t.http).join('_'));
-  check(actor.blocked.length===0&&blocked2.length===0,'G6_N24_UNEXPECTED_RELAY_WRITE');
+  check(report.tabs.filter(t=>t.http===200).length===1&&report.tabs.every(t=>t.http===200||t.http>=400),'G6_N24_PRODUCT_GAP_HTTP_'+report.tabs.map(t=>t.http).join('_'));
+  const winner=report.tabs[0].http===200?actor.page:second;
+  check(await winner.locator('[data-pickup-active-zone]').isVisible(),'G6_N24_SCREEN_MISSING_ACTIVE_SESSION');
+  const codes=await V35.scanCodesForOrder(db,ID);check(codes.length>0,'G6_N24_PREREQ_MISSING_ATTESTED_UNITS');
+  for(const code of codes){const r=await V35.scanScreen(winner,code);check(r.tone==='success','G6_N24_PRODUCT_GAP_SCAN_REFUSED_'+r.text)}
+  await V35.confirmScreen(winner);reach('SINGLE_CONFIRMED');
+  check(actor.blocked.length===0,'G6_N24_UNEXPECTED_RELAY_WRITE');
  }finally{await actor.ctx.close()}
 }
 async function main(){
@@ -181,8 +209,8 @@ async function main(){
   const buyer={id:o.user_id,email:o.email,phone:o.phone,role:o.role};
   check(await verifyMarkedG6Buyer(db,buyer,env),'G6_'+SCEN+'_EXISTING_MARKED_BUYER_REQUIRED');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  // Code de retrait : régénéré par l'écran client (jamais lu en base, jamais journalisé).
-  const c=await customer(browser,buyer);clientContext=c.ctx;reach('CLIENT_CODE_FROM_CLIENT_SCREEN');
+  // Justificatif de retrait : émis pour le compte du client connecté (jamais lu en base, jamais journalisé).
+  const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;reach('CLIENT_SESSION_LOGGED_IN');
   if(SCEN==='N23')await runN23(browser,c,o.relais_id);else await runN24(browser,c,o.relais_id);
   await runtime();
   report.verdict='G6_'+SCEN+'_'+(SCEN==='N23'?'WITHDRAWAL_ATTEMPTS_REFUSED':'PARALLEL_HANDOFF_SINGLE')+'_CHROMIUM_PASS';save();
