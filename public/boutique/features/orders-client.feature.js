@@ -51,6 +51,7 @@ module.exports = {
       '../js/cart-public-api.js',
       '../js/b-mini-cart.js',
       '../js/b-tracking.js',
+      '../js/b-withdrawals.js',
     ],
     css: [
       '../css/cart.css',
