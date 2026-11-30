@@ -43406,6 +43406,10 @@
                 "targetFile": "services/order-status-machine.js"
               },
               {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "services/verify-qr-collection.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "services/relay-return-compensation-service.js"
               },
@@ -46409,12 +46413,24 @@
                 "targetFile": "services/relais-mutation-service.js"
               },
               {
+                "sourceFileId": "services/verify-qr-collection.js",
+                "targetFile": "services/pickup-agent-lockout.js"
+              },
+              {
                 "sourceFileId": "services/qr-collection-core.js",
                 "targetFile": "services/scan-write-service.js"
               },
               {
                 "sourceFileId": "services/qr-collection-core.js",
                 "targetFile": "utils/parcelSync.js"
+              },
+              {
+                "sourceFileId": "services/qr-collection-core.js",
+                "targetFile": "services/parcel-order-membership.js"
+              },
+              {
+                "sourceFileId": "services/qr-collection-core.js",
+                "targetFile": "services/pickup-collection-recorder.js"
               },
               {
                 "sourceFileId": "services/order-status-machine.js",

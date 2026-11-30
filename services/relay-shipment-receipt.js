@@ -8,7 +8,7 @@
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
  * @depends       db, services/incident-write-service.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels
+ * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
  * @db-txn        withTransaction
  * @doctrine      relay_reception_attested_by_relay, no_status_deduced_from_hub_or_admin, market_scope_server_owned

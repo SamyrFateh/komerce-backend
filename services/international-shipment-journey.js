@@ -6,7 +6,7 @@
  * @criticality high
  * @inputs authenticated_actor, server_resolved_market, physical_evidence, real_invoices
  * @outputs immutable_shipment_facts, read_only_cost_reconciliation
- * @db-read international_shipments, international_shipment_hub_units, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_purchase_allocations, international_shipment_charges, international_shipment_events, orders, customs_shipments, customs_shipment_holds, customs_shipment_parcels, customs_shipment_fees, international_n1_reconciliations
+ * @db-read international_shipments, international_shipment_hub_units, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_purchase_allocations, international_shipment_charges, international_shipment_events, orders, customs_shipments, customs_shipment_holds, customs_shipment_parcels, customs_shipment_fees, international_n1_reconciliations, hub_box_custody_scans, international_shipment_relay_receipts
  * @db-write international_shipments, international_shipment_hub_units, international_shipment_events, international_shipment_charges
  * @db-write-via:parcel-shipment-handover parcel_events, parcels
  * @db-write-via:customs-shipment-service customs_shipments

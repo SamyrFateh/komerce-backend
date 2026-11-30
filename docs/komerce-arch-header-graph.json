@@ -20,9 +20,9 @@
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2194,
-    "edges": 10991,
-    "dbTables": 265,
+    "graphNodes": 2197,
+    "edges": 11005,
+    "dbTables": 268,
     "doctrines": 868,
     "impactAreas": 213,
     "unresolvedCodeEdges": 1020,
@@ -6913,7 +6913,8 @@
         "hub_purchase_allocations",
         "hub_box_bags",
         "orders",
-        "purchase_orders"
+        "purchase_orders",
+        "hub_scan_labels"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -21721,7 +21722,7 @@
         "scanning",
         "G6"
       ],
-      "version": "2026-11"
+      "version": "2026-11-v35-qr-at-creation"
     },
     {
       "id": "services/hub-operations.js",
@@ -21877,13 +21878,16 @@
         "hub_custody_events",
         "purchase_lines",
         "suppliers",
-        "manual_purchase_executions"
+        "manual_purchase_executions",
+        "hub_scan_labels",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "hub_purchase_allocations",
         "hub_physical_units",
         "hub_physical_unit_placements",
-        "hub_custody_events"
+        "hub_custody_events",
+        "hub_scan_label_box_scans"
       ],
       "dbWriteVia": [
         {
@@ -22737,7 +22741,9 @@
         "customs_shipment_holds",
         "customs_shipment_parcels",
         "customs_shipment_fees",
-        "international_n1_reconciliations"
+        "international_n1_reconciliations",
+        "hub_box_custody_scans",
+        "international_shipment_relay_receipts"
       ],
       "dbWrite": [
         "international_shipments",
@@ -32362,10 +32368,18 @@
         "orders",
         "recipients",
         "relais",
-        "users"
+        "users",
+        "hub_purchase_allocations",
+        "hub_scan_labels",
+        "parcel_items",
+        "parcels",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
       ],
       "dbWrite": [
-        "orders"
+        "orders",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
       ],
       "dbWriteVia": [
         {
@@ -33420,7 +33434,6 @@
         "international_shipment_relay_receipts",
         "hub_physical_units",
         "hub_physical_unit_placements",
-        "hub_box_bags",
         "hub_box_effective_placements",
         "hub_purchase_allocations",
         "order_items",
@@ -33428,7 +33441,8 @@
         "products",
         "relais",
         "parcel_items",
-        "parcels"
+        "parcels",
+        "order_delivery_waves"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -41804,6 +41818,11 @@
       "table": "purchase_orders"
     },
     {
+      "id": "db:hub_scan_labels",
+      "type": "db-table",
+      "table": "hub_scan_labels"
+    },
+    {
       "id": "db:pricing_components",
       "type": "db-table",
       "table": "pricing_components"
@@ -42604,11 +42623,6 @@
       "table": "manual_purchase_executions"
     },
     {
-      "id": "db:hub_scan_labels",
-      "type": "db-table",
-      "table": "hub_scan_labels"
-    },
-    {
       "id": "db:hub_box_custody_scans",
       "type": "db-table",
       "table": "hub_box_custody_scans"
@@ -42627,6 +42641,11 @@
       "id": "db:v_purchase_line_market",
       "type": "db-table",
       "table": "v_purchase_line_market"
+    },
+    {
+      "id": "db:hub_scan_label_box_scans",
+      "type": "db-table",
+      "table": "hub_scan_label_box_scans"
     },
     {
       "id": "db:order_delivery_waves",
@@ -42777,6 +42796,16 @@
       "id": "db:supplier_execution_events",
       "type": "db-table",
       "table": "supplier_execution_events"
+    },
+    {
+      "id": "db:pickup_client_sessions",
+      "type": "db-table",
+      "table": "pickup_client_sessions"
+    },
+    {
+      "id": "db:pickup_client_session_items",
+      "type": "db-table",
+      "table": "pickup_client_session_items"
     },
     {
       "id": "db:shared_cart_saved_access",
@@ -58263,6 +58292,12 @@
       "to": "db:purchase_orders",
       "type": "db-read",
       "label": "purchase_orders"
+    },
+    {
+      "from": "routes/admin-operations-workspace.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
     },
     {
       "from": "routes/admin-operations-workspace.js",
@@ -83169,6 +83204,18 @@
     },
     {
       "from": "services/hub-physical-identity.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/hub-physical-identity.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/hub-physical-identity.js",
       "to": "db:hub_purchase_allocations",
       "type": "db-write",
       "label": "hub_purchase_allocations"
@@ -83190,6 +83237,12 @@
       "to": "db:hub_custody_events",
       "type": "db-write",
       "label": "hub_custody_events"
+    },
+    {
+      "from": "services/hub-physical-identity.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-write",
+      "label": "hub_scan_label_box_scans"
     },
     {
       "from": "services/hub-physical-identity.js",
@@ -84693,6 +84746,18 @@
       "to": "db:international_n1_reconciliations",
       "type": "db-read",
       "label": "international_n1_reconciliations"
+    },
+    {
+      "from": "services/international-shipment-journey.js",
+      "to": "db:hub_box_custody_scans",
+      "type": "db-read",
+      "label": "hub_box_custody_scans"
+    },
+    {
+      "from": "services/international-shipment-journey.js",
+      "to": "db:international_shipment_relay_receipts",
+      "type": "db-read",
+      "label": "international_shipment_relay_receipts"
     },
     {
       "from": "services/international-shipment-journey.js",
@@ -100700,9 +100765,57 @@
     },
     {
       "from": "services/qr-collection-core.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:parcel_items",
+      "type": "db-read",
+      "label": "parcel_items"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:parcels",
+      "type": "db-read",
+      "label": "parcels"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-read",
+      "label": "pickup_client_sessions"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-read",
+      "label": "pickup_client_session_items"
+    },
+    {
+      "from": "services/qr-collection-core.js",
       "to": "db:orders",
       "type": "db-write",
       "label": "orders"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-write",
+      "label": "pickup_client_sessions"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:pickup_client_session_items",
+      "type": "db-write",
+      "label": "pickup_client_session_items"
     },
     {
       "from": "services/qr-collection-core.js",
@@ -102284,12 +102397,6 @@
     },
     {
       "from": "services/relay-shipment-receipt.js",
-      "to": "db:hub_box_bags",
-      "type": "db-read",
-      "label": "hub_box_bags"
-    },
-    {
-      "from": "services/relay-shipment-receipt.js",
       "to": "db:hub_box_effective_placements",
       "type": "db-read",
       "label": "hub_box_effective_placements"
@@ -102335,6 +102442,12 @@
       "to": "db:parcels",
       "type": "db-read",
       "label": "parcels"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "db:order_delivery_waves",
+      "type": "db-read",
+      "label": "order_delivery_waves"
     },
     {
       "from": "services/relay-shipment-receipt.js",
@@ -121687,7 +121800,8 @@
         "hub_purchase_allocations",
         "hub_box_bags",
         "orders",
-        "purchase_orders"
+        "purchase_orders",
+        "hub_scan_labels"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -121715,6 +121829,7 @@
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
         "db:hub_purchase_allocations",
+        "db:hub_scan_labels",
         "db:market_operating_assignments",
         "db:markets",
         "db:membership_capabilities",
@@ -136919,13 +137034,16 @@
         "hub_custody_events",
         "purchase_lines",
         "suppliers",
-        "manual_purchase_executions"
+        "manual_purchase_executions",
+        "hub_scan_labels",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "hub_purchase_allocations",
         "hub_physical_units",
         "hub_physical_unit_placements",
-        "hub_custody_events"
+        "hub_custody_events",
+        "hub_scan_label_box_scans"
       ],
       "dbWriteVia": [
         {
@@ -136956,6 +137074,8 @@
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
         "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
+        "db:hub_scan_labels",
         "db:incidents",
         "db:manual_purchase_executions",
         "db:order_items",
@@ -137810,7 +137930,9 @@
         "customs_shipment_holds",
         "customs_shipment_parcels",
         "customs_shipment_fees",
-        "international_n1_reconciliations"
+        "international_n1_reconciliations",
+        "hub_box_custody_scans",
+        "international_shipment_relay_receipts"
       ],
       "dbWrite": [
         "international_shipments",
@@ -137845,6 +137967,7 @@
         "db:customs_shipment_parcels",
         "db:customs_shipments",
         "db:hub_box_bags",
+        "db:hub_box_custody_scans",
         "db:hub_box_effective_placements",
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
@@ -137853,6 +137976,7 @@
         "db:international_shipment_charges",
         "db:international_shipment_events",
         "db:international_shipment_hub_units",
+        "db:international_shipment_relay_receipts",
         "db:international_shipments",
         "db:orders",
         "db:parcel_events",
@@ -147602,10 +147726,18 @@
         "orders",
         "recipients",
         "relais",
-        "users"
+        "users",
+        "hub_purchase_allocations",
+        "hub_scan_labels",
+        "parcel_items",
+        "parcels",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
       ],
       "dbWrite": [
-        "orders"
+        "orders",
+        "pickup_client_sessions",
+        "pickup_client_session_items"
       ],
       "dbWriteVia": [
         {
@@ -147622,7 +147754,13 @@
         "orders"
       ],
       "mustCheck": [
+        "db:hub_purchase_allocations",
+        "db:hub_scan_labels",
         "db:orders",
+        "db:parcel_items",
+        "db:parcels",
+        "db:pickup_client_session_items",
+        "db:pickup_client_sessions",
         "db:recipients",
         "db:relais",
         "db:scans",
@@ -148631,7 +148769,6 @@
         "international_shipment_relay_receipts",
         "hub_physical_units",
         "hub_physical_unit_placements",
-        "hub_box_bags",
         "hub_box_effective_placements",
         "hub_purchase_allocations",
         "order_items",
@@ -148639,7 +148776,8 @@
         "products",
         "relais",
         "parcel_items",
-        "parcels"
+        "parcels",
+        "order_delivery_waves"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -148658,7 +148796,6 @@
         "relay"
       ],
       "mustCheck": [
-        "db:hub_box_bags",
         "db:hub_box_effective_placements",
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
@@ -148668,6 +148805,7 @@
         "db:international_shipment_hub_units",
         "db:international_shipment_relay_receipts",
         "db:international_shipments",
+        "db:order_delivery_waves",
         "db:order_items",
         "db:orders",
         "db:parcel_items",
