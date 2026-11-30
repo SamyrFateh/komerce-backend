@@ -45,7 +45,7 @@ async function mount(page,{autoMarket=false,populated=false,posts=[],reads=[],co
   await expect(page.locator('.kmc-v7v6-session')).toBeVisible();
   if(costStatus===200&&!wrongScope)await expect(nav(page)).toBeVisible();
 }
-for(const viewport of [{width:1536,height:1024},{width:1280,height:800}]){
+for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:1920,height:1080}]){
   test.describe(`Atelier économique V7/V6 — desktop ${viewport.width}`,()=>{
     test.use({viewport});
     test('titre, quatre KPI honnêtes, aucun texte parasite',async({page})=>{
@@ -93,6 +93,33 @@ for(const viewport of [{width:1536,height:1024},{width:1280,height:800}]){
       await expect.poll(()=>posts.length).toBe(1);
       expect(posts[0]).toMatchObject({path:'/api/admin/workspaces/pricing/market/KM/cost-centers/posts/p1/budget-revisions',body:{amountNative:'1300',currency:'EUR',expectedRevision:2,reason:'Recette budget'}});
       expect(posts[0].body.requestKey).toBeTruthy();
+    });
+    test('configuration secondaire, saisie compacte et cartes prioritaires',async({page})=>{
+      await mount(page,{populated:true});
+      const host=page.locator('[data-v7-centers]');
+      const grid=host.locator('.kmc-v7-center-grid');
+      const config=host.locator('details').filter({has:page.locator('summary',{hasText:'Configurer les centres'})}).first();
+      await expect(grid).toBeVisible();
+      await expect(config.locator('summary').first()).toBeVisible();
+      await expect(config.getByRole('button',{name:'Initialiser les centres et familles'})).toBeHidden();
+      await expect(config.locator('input[name=code]')).toBeHidden();
+      expect(await grid.evaluate(n=>n.nextElementSibling?.tagName)).toBe('DETAILS');
+      await config.locator('summary').first().click();
+      await config.locator('summary',{hasText:'Ajouter un centre'}).click();
+      const form=config.locator('.kmc-v7-budget-form');
+      await expect(form.locator('input[name=code]')).toBeVisible();
+      await expect(form.locator('input.kmc-filter-control')).toHaveCount(3);
+      await expect(form.locator('.kmc-v7-metric')).toHaveCount(0);
+      const size=await form.boundingBox();expect(size.width).toBeLessThanOrEqual(760);
+      const code=await form.locator('input[name=code]').boundingBox();
+      const label=await form.locator('input[name=label]').boundingBox();
+      expect(Math.abs(code.y-label.y)).toBeLessThan(2);
+      await config.locator('summary').first().click();
+      await expect(config.locator('input[name=code]')).toBeHidden();
+      await grid.getByRole('button',{name:'Consulter',exact:true}).click();
+      await expect(host.getByText('Configurer ce centre',{exact:true})).toBeVisible();
+      await expect(host.locator('input[name=code]')).toHaveCount(3);
+      await expect(host.locator('input[name=code]:visible')).toHaveCount(0);
     });
     test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
       await mount(page,{populated:true});

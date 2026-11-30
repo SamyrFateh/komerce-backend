@@ -880,3 +880,10 @@ test('Finance centrale : le poste fournisseurs reste distinct du journal marché
  expect(src).toContain('KomerceCanonicalFinanceJournalWorkspace.mountSupplierPayments({root:queue');
  expect(src).toContain('return renderFinance(overview,actor,ctx,null)');
 });
+
+test('le poste Hub délègue les demandes partagées à sa branche, sans montage global parasite',()=>{
+ const src=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/js/app.js'),'utf8');
+ const hub=src.slice(src.indexOf('async function renderHubWorkstation'),src.indexOf('function renderHubLive'));
+ expect(hub).toContain('renderRequests: global.KomerceClientRequests ? host=>global.KomerceClientRequests.mount({root:host,hub:true})');
+ expect(hub).not.toContain('root.append(host)');
+});

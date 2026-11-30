@@ -362,6 +362,7 @@ const KNOWN_RESPONSES = {
   '/api/hub/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   // Binary response specified in RESPONSE_OVERRIDES.
   '/api/purchasing/po/{po_id}/commitment-pdf': { get: { fields: [], source: 'route-read' } },
+  '/api/purchasing/po/{po_id}/stage-notes/{stage}': { get: { fields: ['notes'], source: 'route-read' }, post: { fields: ['note'], source: 'route-read' } },
   '/api/admin/dashboard/reference/resolve': {
     get: { fields: ['query','found','ambiguous','matches'], source: 'test' }
   },
@@ -2899,6 +2900,7 @@ if (inventory.length < 150) {
 }
 
 const SUCCESS_STATUS_OVERRIDES = Object.freeze({
+  'POST /api/purchasing/po/{po_id}/stage-notes/{stage}': '201',
   'POST /api/client-requests': '201',
   'POST /api/client-requests/{ref}/messages': '201',
   'POST /api/markets/{code}/client-requests/{ref}/messages': '201',

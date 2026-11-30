@@ -161,16 +161,19 @@ body.kmc-shell-v4 .kmc-workspace-note {
   color: var(--kmc-brand-muted);
 }
 
-/* Controls: same material everywhere. */
+/* Controls: common field material, not native checkbox/radio/range/file
+ * affordances. Reuse the base control radius rather than card radius. */
 body.kmc-shell-v4 select,
-body.kmc-shell-v4 input,
+body.kmc-shell-v4 input:where(:not([type]):not([hidden])),
+body.kmc-shell-v4 input:where([type=text],[type=search],[type=number],[type=email],[type=tel],[type=url],[type=password],[type=date],[type=datetime-local],[type=time],[type=month],[type=week]),
+body.kmc-shell-v4 textarea,
 body.kmc-shell-v4 .kmc-period-control,
 body.kmc-shell-v4 .kmc-market-context-select,
 body.kmc-shell-v4 .kmc-workspace-input {
   color: var(--kmc-brand-navy);
-  background: rgba(255,255,255,.94);
-  border-color: color-mix(in srgb, var(--kmc-brand-navy) 14%, var(--kmc-brand-line));
-  border-radius: var(--kmc-canon-radius-sm);
+  background: var(--kmc-card);
+  border-color: var(--kmc-line-strong);
+  border-radius: var(--kmc-radius-sm);
 }
 
 body.kmc-shell-v4 button.kmc-workspace-action,
@@ -304,9 +307,9 @@ body.kmc-shell-v4 .kmc-admin-shell > [data-canonical-surface] {
 /* One Hero geometry for overview/workspace surfaces. */
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-dashboard-header,
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-workspace-header {
-  min-height: 150px;
+  min-height: var(--kmc-layout-hero-h, 112px);
   box-sizing: border-box;
-  padding: 24px 34% 22px 24px;
+  padding: 12px 34% 12px 18px;
   border: 1px solid color-mix(in srgb, var(--kmc-brand-gold) 40%, var(--kmc-brand-line));
   border-radius: var(--kmc-canon-radius-lg);
   background:

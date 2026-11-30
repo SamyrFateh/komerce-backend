@@ -110,15 +110,6 @@
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
       host.append(heading,metrics(center?center.budgetSummary:model?.budgetSummary,center?center.commitmentSummary:model?.commitmentSummary,center?center.structureEvidence:model?.structureEvidence,center?center.recordedBalance:model?.recordedBalance));
       if(!center){
-        if(canCost(model,'reference')&&typeof actions.initializeReferences==='function'){
-          const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
-          const initialize=button('Initialiser les centres et familles',async()=>{
-            initialize.disabled=true;
-            try{await actions.initializeReferences();}catch(e){feedback.textContent=e.message||'Initialisation refusée.';}finally{initialize.disabled=false;}
-          });
-          host.append(initialize,feedback);
-          if(typeof actions.configureReference==='function')host.append(createV7ReferenceForm(doc,model,null,'CENTER',actions));
-        }
         const overBudget=centers.filter(c=>c.recordedBalance?.status==='RECORDED_OVER_BUDGET');
         if(!overBudget.length)state.onlyOverBudget=false;
         if(overBudget.length){
@@ -137,10 +128,26 @@
           grid.append(card);
         }
         if(!centers.length)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
-        host.append(grid);return;
+        host.append(grid);
+        if(canCost(model,'reference')&&(typeof actions.initializeReferences==='function'||typeof actions.configureReference==='function')){
+          const config=el(doc,'details','kmc-v7-commitment');
+          config.append(el(doc,'summary','','Configurer les centres'));
+          // Keep recovery available for incomplete references without promoting it above the cockpit.
+          if(typeof actions.initializeReferences==='function'){
+            const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
+            const initialize=button('Initialiser les centres et familles',async()=>{
+              initialize.disabled=true;
+              try{await actions.initializeReferences();}catch(e){feedback.textContent=e.message||'Initialisation refusée.';}finally{initialize.disabled=false;}
+            });
+            config.append(initialize,feedback);
+          }
+          if(typeof actions.configureReference==='function')config.append(createV7ReferenceForm(doc,model,null,'CENTER',actions));
+          host.append(config);
+        }
+        return;
       }
       host.append(metric('Responsable',center.responsible_label||'Non renseigné'));
-      if(canCost(model,'reference')&&typeof actions.configureReference==='function')for(const kind of ['FAMILY','RESOURCE','RESPONSIBLE'])host.append(createV7ReferenceForm(doc,model,center,kind,actions));
+
       const fs=families.filter(f=>f.center_id===center.id);
       const family=fs.find(f=>f.id===state.familyId)||fs[0];
       state.familyId=family?.id||null;
@@ -150,6 +157,12 @@
         btn.setAttribute('aria-pressed',String(f.id===state.familyId));selectors.append(btn);
       }
       host.append(selectors);
+      if(canCost(model,'reference')&&typeof actions.configureReference==='function'){
+        const config=el(doc,'details','kmc-v7-commitment');
+        config.append(el(doc,'summary','','Configurer ce centre'));
+        for(const kind of ['FAMILY','RESOURCE','RESPONSIBLE'])config.append(createV7ReferenceForm(doc,model,center,kind,actions));
+        host.append(config);
+      }
       if(!family){host.append(el(doc,'p','kmc-v7-empty','Aucune famille enregistrée.'));return;}
       const ps=posts.filter(p=>p.center_id===center.id&&p.family_id===family.id);
       const table=el(doc,'table','kmc-v7-posts');
@@ -193,7 +206,7 @@
     const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
     details.append(el(doc,'summary','',labels[kind]),form);
     function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-v7-metric',label),input=el(doc,choices?'select':'input','');
+      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
       input.name=name;input.required=true;
       if(choices){for(const [v,t] of choices){const option=el(doc,'option','',t);option.value=v;input.append(option);}input.value=choices[0][0];}
       wrap.append(input);form.append(wrap);return input;
@@ -231,7 +244,7 @@
     const details=el(doc,'details','kmc-v7-commitment'),form=el(doc,'form','kmc-v7-budget-form');
     details.append(el(doc,'summary','','Ajouter un poste'),form);
     function field(label,name,choices){
-      const wrap=el(doc,'label','kmc-v7-metric',label),input=el(doc,choices?'select':'input','');
+      const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,choices?'select':'input','kmc-filter-control');
       input.name=name;input.required=true;
       if(choices)for(const [value,title] of choices){const option=el(doc,'option','',title);option.value=value;input.append(option);}
       if(choices)input.value=choices[0][0];
@@ -260,8 +273,8 @@
     const form=el(doc,'form','kmc-v7-budget-form');
     const heading=el(doc,'h4','','Réviser le budget du poste');
     const field=(label,name,value,placeholder)=>{
-      const wrap=el(doc,'label','kmc-v7-metric',label);
-      const input=el(doc,'input','');input.name=name;input.value=value;input.placeholder=placeholder;input.required=true;
+      const wrap=el(doc,'label','kmc-filter-field',label);
+      const input=el(doc,'input','kmc-filter-control');input.name=name;input.value=value;input.placeholder=placeholder;input.required=true;
       wrap.append(input);form.append(wrap);return input;
     };
     form.append(heading);
@@ -295,7 +308,7 @@
       const form=el(doc,'form','kmc-v7-budget-form');
       form.append(el(doc,'h4','',label));
       function field(label,name,value,readOnly=false){
-        const wrap=el(doc,'label','kmc-v7-metric',label),input=el(doc,'input','');
+        const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,'input','kmc-filter-control');
         input.name=name;input.value=value;input.required=true;input.readOnly=readOnly;wrap.append(input);form.append(wrap);return input;
       }
       const amount=field('Montant natif','amountNative',''),currency=field('Devise ISO','currency',defaults.currency||'EUR',Boolean(defaults.fixedCurrency));
@@ -303,8 +316,8 @@
       const evidence=field('Référence du justificatif','evidenceRef','');
       let fact=null;
       if(choices){
-        const wrap=el(doc,'label','kmc-v7-metric','Charge constatée à rapprocher');
-        fact=el(doc,'select','');fact.required=true;fact.name='structureEventId';
+        const wrap=el(doc,'label','kmc-filter-field','Charge constatée à rapprocher');
+        fact=el(doc,'select','kmc-filter-control');fact.required=true;fact.name='structureEventId';
         const empty=el(doc,'option','','Choisir une charge');empty.value='';fact.append(empty);
         for(const row of choices){const option=el(doc,'option','',(row.evidenceRef||'Fait canonique')+' · '+v7Money(row.remainingNative,row.currency));option.value=row.id;fact.append(option);}
         fact.value='';wrap.append(fact);form.append(wrap);

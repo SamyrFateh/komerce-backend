@@ -238,11 +238,11 @@ describe('Mode Achat compact du Kanban', () => {
   function nodes(node,predicate){return [node,...node.children.flatMap(n=>nodes(n,predicate))].filter(predicate);}
   const po={id:'p1',ref:'PO-1',status:'draft',step:{key:'draft'},lines:[],order_ids:[],
     totals:{effective:2,missing:2},amount:{derived:true,amount:20,currency:'EUR'},authorizations:{}};
-  function mount(viewer, isReadOnly=false){
+  function mount(viewer, isReadOnly=false, compactPO=false, fixture=po, decisionOnly=null){
     const host=element('div'),act=jest.fn();
     const state={sel:{type:'po',id:'p1'},selectionInitialized:true};
-    cockpit.render(host,{document:{createElement:element},dossier:{purchase_orders:[po],cockpit:{viewer}},
-      state,isReadOnly,purchaseOnly:true,act});
+    cockpit.render(host,{document:{createElement:element},dossier:{purchase_orders:[fixture],cockpit:{viewer}},
+      state,isReadOnly,purchaseOnly:true,compactPO,decisionOnly,act});
     return {host,act,state};
   }
   test('ouvre uniquement le formulaire canonique engagement et ne poste rien à l’ouverture',()=>{
@@ -255,7 +255,28 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(host,n=>n.attrs['data-hlc-form']==='commitment')).toHaveLength(1);
     expect(act).not.toHaveBeenCalled();
   });
-  test('sans délégation, engagement désactivé et pas de formulaire',()=>{
+  test('poste compact : attente seule sans délégation, aucun bouton de décision',()=>{
+    const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false},false,true);
+    expect(nodes(host,n=>Object.hasOwn(n.attrs,'data-hub-engagement-waiting'))).toHaveLength(1);
+    expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+    expect(nodes(host,n=>n.attrs['data-hlc-form'])).toHaveLength(0);
+    expect(act).not.toHaveBeenCalled();
+  });
+  test.each([['validation','draft'],['engaged','notified'],['sent','notified']])('agent compact sans grant : %s reste informatif',(key,status)=>{
+    const fixture={...po,status,step:{key},sent_at:key==='sent'?'2026-11-29T10:00:00Z':null,authorizations:{commitment:{}}};
+    const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture);
+    expect(nodes(host,n=>Object.hasOwn(n.attrs,'data-hub-purchase-waiting'))).toHaveLength(1);
+    expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+    expect(act).not.toHaveBeenCalled();
+  });
+  test('Direction achats : seule la soumission active avec grant',()=>{
+    const fixture={...po,step:{key:'validation'},authorizations:{commitment:{}}};
+    const allowed=mount({role:'agent_hub',can_authorize_commitment:true},false,true,fixture,'buy');
+    expect(nodes(allowed.host,n=>n.attrs['data-hlc-action']).map(n=>n.attrs['data-hlc-action'])).toEqual(['submit-po']);
+    const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture,'buy');
+    expect(nodes(denied.host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+  });
+  test('ancien atelier hors poste compact : sans délégation, engagement désactivé et pas de formulaire',()=>{
     const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false});
     const [button]=nodes(host,n=>n.attrs['data-hlc-action']==='authorize-commitment');
     expect(button.disabled).toBe(true);
@@ -290,4 +311,10 @@ test('C3 : commandes en tableau, décisions distinctes et écarts compacts sans 
  expect(js).toContain("compact?'details':'section', 'hlc-manual-purchase-allocations'");
  expect(js).toContain("confirmed_quantity: ctx.compactPO===true?Number(l.ordered)-Number(q.value):Number(q.value)");
  expect(css).toContain('.hlc-form.hlc-form-compact-purchase {grid-template-columns:repeat(2,minmax(0,1fr))');
+});
+
+test('Hub compact : une attente normale ne répète pas l’absence d’action',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/hub-live-cockpit.js'),'utf8');
+  expect(source).toContain('Décision du responsable Hub attendue.');
+  expect(source).not.toContain('Aucune action requise de votre part.');
 });
