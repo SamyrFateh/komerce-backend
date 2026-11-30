@@ -14040,6 +14040,13 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
+        "resolvedPath": "public/dashboards/canonical/js/relay-pickup-session.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/hub-combox-destination-guard.js",
         "resolvedPath": "services/hub-combox-destination-guard.js",
         "status": "resolved-in-technical-graph"
@@ -14490,6 +14497,13 @@
         "category": "tests",
         "declared": "tests/unit/hub-physical-proof.test.js",
         "resolvedPath": "tests/unit/hub-physical-proof.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/e2e/relay-pickup-session.spec.js",
+        "resolvedPath": "tests/e2e/relay-pickup-session.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52352,7 +52366,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2440
+        "filesObserved": 2442
       },
       "boutique": {
         "filesObserved": 220,

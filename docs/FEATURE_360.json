@@ -18971,8 +18971,13 @@
             ]
           },
           "services": {
-            "count": 56,
+            "count": 57,
             "files": [
+              {
+                "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
+                "resolvedPath": "public/dashboards/canonical/js/relay-pickup-session.js",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "services/auto-parcel.js",
                 "resolvedPath": "services/auto-parcel.js",
@@ -19256,7 +19261,7 @@
             ]
           },
           "tests": {
-            "count": 104,
+            "count": 105,
             "files": [
               {
                 "declared": "tests/e2e-api/hub-membership-readers.e2e.test.js",
@@ -19286,6 +19291,11 @@
               {
                 "declared": "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/relay-pickup-session.spec.js",
+                "resolvedPath": "tests/e2e/relay-pickup-session.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19801,7 +19811,7 @@
             ]
           }
         },
-        "totalFiles": 209,
+        "totalFiles": 211,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
