@@ -13,19 +13,19 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 849,
+    "scannedCodeFiles": 850,
     "filesWithFullHeaders": 785,
-    "filesWithLiteHeaders": 64,
-    "filesWithAnyHeaders": 849,
+    "filesWithLiteHeaders": 65,
+    "filesWithAnyHeaders": 850,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2200,
-    "edges": 11015,
+    "graphNodes": 2201,
+    "edges": 11020,
     "dbTables": 269,
     "doctrines": 869,
     "impactAreas": 213,
-    "unresolvedCodeEdges": 1020,
+    "unresolvedCodeEdges": 1022,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 100
   },
@@ -53,6 +53,7 @@
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
+    "orders": 44,
     "providers-services": 7,
     "customs": 8,
     "dashboard": 34,
@@ -60,7 +61,6 @@
     "market-control-plane": 5,
     "settlement": 3,
     "business-rules": 1,
-    "orders": 43,
     "documents": 16,
     "auth-identity": 12,
     "operations": 11,
@@ -102,6 +102,7 @@
     "ui-infrastructure": 1,
     "state": 1,
     "util": 32,
+    "frontend": 1,
     "domain-helper": 1,
     "adapter": 6,
     "ui-runtime": 2,
@@ -128,7 +129,7 @@
     "critical": 133,
     "medium": 155,
     "high": 487,
-    "low": 73,
+    "low": 74,
     "unknown": 1
   },
   "nodes": [
@@ -4320,6 +4321,39 @@
         "boutique-navigation"
       ],
       "version": "2026-07"
+    },
+    {
+      "id": "public/boutique/js/b-withdrawals.js",
+      "file": "public/boutique/js/b-withdrawals.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "boutique-withdrawals",
+      "domain": "orders",
+      "layer": "frontend",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "V35 « Mes retraits » : par relais où des articles attestés attendent, le client affiche son QR et son code de retrait (un justificatif par relais) et peut le renouveler. Aucun montant, aucune identité d'autrui.",
+      "inputs": [
+        "client_session",
+        "GET /api/pickup/client-session/relays",
+        "POST /api/pickup/client-session/credential"
+      ],
+      "outputs": [
+        "withdrawal_credential_display"
+      ],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "boutique",
+        "pickup",
+        "relais"
+      ],
+      "version": null
     },
     {
       "id": "public/boutique/js/boutique.js",
@@ -39922,6 +39956,7 @@
       ],
       "depends": [
         "db.js",
+        "qrcode",
         "services/order-status-machine.js",
         "services/notification-service.js",
         "utils/parcelSync.js",
@@ -47791,6 +47826,11 @@
       "area": "mon-komerce"
     },
     {
+      "id": "impact:pickup",
+      "type": "impact-area",
+      "area": "pickup"
+    },
+    {
       "id": "impact:boutique-home",
       "type": "impact-area",
       "area": "boutique-home"
@@ -48239,11 +48279,6 @@
       "id": "impact:privacy",
       "type": "impact-area",
       "area": "privacy"
-    },
-    {
-      "id": "impact:pickup",
-      "type": "impact-area",
-      "area": "pickup"
     },
     {
       "id": "impact:market-control-plane",
@@ -54656,6 +54691,30 @@
       "to": "impact:boutique-navigation",
       "type": "impact",
       "label": "boutique-navigation"
+    },
+    {
+      "from": "public/boutique/js/b-withdrawals.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "public/boutique/js/b-withdrawals.js",
+      "to": "impact:boutique",
+      "type": "impact",
+      "label": "boutique"
+    },
+    {
+      "from": "public/boutique/js/b-withdrawals.js",
+      "to": "impact:pickup",
+      "type": "impact",
+      "label": "pickup"
+    },
+    {
+      "from": "public/boutique/js/b-withdrawals.js",
+      "to": "impact:relais",
+      "type": "impact",
+      "label": "relais"
     },
     {
       "from": "public/boutique/js/boutique.js",
@@ -111980,6 +112039,12 @@
     },
     {
       "from": "services/verify-qr-collection.js",
+      "to": "qrcode",
+      "type": "depends",
+      "label": "qrcode"
+    },
+    {
+      "from": "services/verify-qr-collection.js",
       "to": "services/order-status-machine.js",
       "type": "depends",
       "label": "services/order-status-machine.js"
@@ -119307,6 +119372,32 @@
         "public/boutique/js/b-nav.js",
         "public/boutique/js/b-utils.js",
         "public/boutique/js/boutique.js"
+      ]
+    },
+    "public/boutique/js/b-withdrawals.js": {
+      "role": "boutique-withdrawals",
+      "domain": "orders",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "V35 « Mes retraits » : par relais où des articles attestés attendent, le client affiche son QR et son code de retrait (un justificatif par relais) et peut le renouveler. Aucun montant, aucune identité d'autrui.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "boutique",
+        "pickup",
+        "relais"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "impact:boutique",
+        "impact:pickup",
+        "impact:relais"
       ]
     },
     "public/boutique/js/boutique.js": {
@@ -155203,6 +155294,7 @@
       "purpose": null,
       "directDependsOn": [
         "db.js",
+        "qrcode",
         "services/order-status-machine.js",
         "services/notification-service.js",
         "utils/parcelSync.js",
@@ -158374,6 +158466,12 @@
       "to": "public/boutique/js/b-utils.js",
       "type": "uses",
       "label": "all-boutique-js-modules"
+    },
+    {
+      "from": "public/boutique/js/b-withdrawals.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
     },
     {
       "from": "public/boutique/index.html",
@@ -163870,6 +163968,12 @@
       "to": "db.js",
       "type": "depends",
       "label": "db.js"
+    },
+    {
+      "from": "services/verify-qr-collection.js",
+      "to": "qrcode",
+      "type": "depends",
+      "label": "qrcode"
     },
     {
       "from": "services/wallet-service.js",

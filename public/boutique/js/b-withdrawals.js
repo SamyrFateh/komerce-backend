@@ -9,6 +9,8 @@
  * @outputs withdrawal_credential_display
  * @impact-areas boutique, pickup, relais
  */
+'use strict';
+
 import { apiGet, apiPost } from './b-utils.js';
 
 const formatCode = (code) => String(code || '').replace(/(.{4})(?=.)/g, '$1 ');

@@ -9,7 +9,7 @@
   },
   "backend": {
     "measuredRows": 8,
-    "openDebtCount": 123,
+    "openDebtCount": 122,
     "reviewedExceptionCount": 11,
     "healthyMeasurementCount": 2,
     "measured": [
@@ -229,7 +229,7 @@
       {
         "rule": "CONTRACT",
         "label": "Réponses API 200 sans forme prouvée",
-        "count": 123,
+        "count": 122,
         "entries": [
           "UNKNOWN response #1",
           "UNKNOWN response #2",
@@ -352,8 +352,7 @@
           "UNKNOWN response #119",
           "UNKNOWN response #120",
           "UNKNOWN response #121",
-          "UNKNOWN response #122",
-          "UNKNOWN response #123"
+          "UNKNOWN response #122"
         ],
         "lot": "Fermer chaque UNKNOWN par test, lecture de route/service fiable ou contrat explicite",
         "note": "Source : docs/contract/openapi.json → x-contract-debt.unknown_responses",
@@ -493,8 +492,7 @@
               "UNKNOWN response #119",
               "UNKNOWN response #120",
               "UNKNOWN response #121",
-              "UNKNOWN response #122",
-              "UNKNOWN response #123"
+              "UNKNOWN response #122"
             ]
           }
         }

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-30T00:36:01.711Z",
+  "generatedAt": "2026-11-30T08:09:57.438Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 929,
+  "count": 930,
   "routes": [
     {
       "method": "GET",
@@ -7443,6 +7443,16 @@
       "fullPath": "/api/pickup/client-session/open",
       "mountPrefix": "/api/pickup",
       "localPath": "/client-session/open",
+      "routeFile": "routes/pickup-secret.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/pickup/client-session/relays",
+      "mountPrefix": "/api/pickup",
+      "localPath": "/client-session/relays",
       "routeFile": "routes/pickup-secret.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

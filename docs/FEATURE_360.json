@@ -18711,11 +18711,16 @@
       "implementation": {
         "byCategory": {
           "boutique": {
-            "count": 1,
+            "count": 2,
             "files": [
               {
                 "declared": "js/b-tracking.js",
                 "resolvedPath": "public/boutique/js/b-tracking.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "js/b-withdrawals.js",
+                "resolvedPath": "public/boutique/js/b-withdrawals.js",
                 "status": "resolved-in-technical-graph"
               }
             ]
@@ -19266,11 +19271,16 @@
             ]
           },
           "tests": {
-            "count": 112,
+            "count": 114,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
                 "resolvedPath": "scripts/recette/canonical/relay-receipt-scan.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/recette/canonical/v35-pickup-session.js",
+                "resolvedPath": "scripts/recette/canonical/v35-pickup-session.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19436,6 +19446,11 @@
               {
                 "declared": "tests/unit/g6-relay-receipt-scan-plan.test.js",
                 "resolvedPath": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/g6-v35-pickup-session-gestures.test.js",
+                "resolvedPath": "tests/unit/g6-v35-pickup-session-gestures.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19851,7 +19866,7 @@
             ]
           }
         },
-        "totalFiles": 219,
+        "totalFiles": 222,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

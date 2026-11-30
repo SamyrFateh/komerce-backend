@@ -14305,6 +14305,13 @@
       },
       {
         "feature": "logistics",
+        "category": "boutique",
+        "declared": "js/b-withdrawals.js",
+        "resolvedPath": "public/boutique/js/b-withdrawals.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
         "category": "dash",
         "declared": "dashboards/admin/js/views/HubRelaisView.js",
         "resolvedPath": "public/dashboards/admin/js/views/HubRelaisView.js",
@@ -14532,6 +14539,20 @@
         "category": "tests",
         "declared": "scripts/recette/canonical/relay-receipt-scan.js",
         "resolvedPath": "scripts/recette/canonical/relay-receipt-scan.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/canonical/v35-pickup-session.js",
+        "resolvedPath": "scripts/recette/canonical/v35-pickup-session.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/g6-v35-pickup-session-gestures.test.js",
+        "resolvedPath": "tests/unit/g6-v35-pickup-session-gestures.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52430,10 +52451,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2450
+        "filesObserved": 2452
       },
       "boutique": {
-        "filesObserved": 220,
+        "filesObserved": 221,
         "nonCanonicalManifestFiles": 15
       },
       "dash": {
@@ -56799,8 +56820,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 107,
-        "technicalNodesOwned": 107,
+        "technicalNodesTotal": 108,
+        "technicalNodesOwned": 108,
         "technicalOrphans": 0
       }
     },
