@@ -385,7 +385,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 17
 - docs: 7
 - utils: 3
-- services: 63
+- services: 65
 - routes: 18
 - boutique: 2
 - dash: 2
@@ -2420,7 +2420,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2463 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2465 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_

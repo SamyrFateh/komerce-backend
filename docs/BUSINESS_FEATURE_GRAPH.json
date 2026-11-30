@@ -14068,6 +14068,20 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-focus-toggle.test.js",
+        "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "tests/unit/hub-phase-header.test.js",
         "resolvedPath": "tests/unit/hub-phase-header.test.js",
         "status": "resolved-on-disk-no-header"
@@ -52609,7 +52623,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2463
+        "filesObserved": 2465
       },
       "boutique": {
         "filesObserved": 221,

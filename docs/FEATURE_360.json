@@ -18983,8 +18983,13 @@
             ]
           },
           "services": {
-            "count": 63,
+            "count": 65,
             "files": [
+              {
+                "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
+                "resolvedPath": "public/dashboards/canonical/js/hub-focus-toggle.js",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "public/dashboards/canonical/js/hub-phase-header.js",
                 "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
@@ -19289,6 +19294,11 @@
                 "declared": "services/transport-rails.js",
                 "resolvedPath": "services/transport-rails.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "tests/unit/hub-focus-toggle.test.js",
+                "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "tests/unit/hub-phase-header.test.js",
@@ -19908,7 +19918,7 @@
             ]
           }
         },
-        "totalFiles": 229,
+        "totalFiles": 231,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
