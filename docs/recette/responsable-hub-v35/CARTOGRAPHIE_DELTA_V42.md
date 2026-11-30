@@ -57,3 +57,28 @@ Aucun nouveau writer, aucune migration, aucune capability n'est introduit par la
 ## 4. Suite
 
 Arrêt demandé après publication. Revue Opus et arbitrage du propriétaire sur C1 à C9 avant la phase C. Aucun déploiement, aucun run staging, aucune fusion.
+
+## 5. Arbitrage du propriétaire (commentaire #5371 7286034473) et note de conception C3 / C9
+
+C1, C2, C4, C5, C6, C7, C8 : implémentation directe en phase C. **C3 et C9 : conception ci-dessous, revue Opus avant tout code.**
+
+### C3. Anomalie fournisseur = incident canonique, jamais une note
+
+- **Writer.** Réutiliser `incident-write-service` par une extension minimale, `createSupplierLineAnomalyIncident`, calquée sur `createSupplierShortageIncident` : ciblage par ligne d'achat (`purchase_lines.id`) et article client (`order_item_id`), insertion dans `incidents`, `incident_type = 'reconciliation_error'`, sous-type JSON `supplier_line_anomaly`, idempotence par ligne tant que l'incident est ouvert. Aucune écriture dans `purchase_lines` ni `purchase_orders`.
+- **Gouvernance.** Une entrée `supplier_line_anomaly` dans `RECONCILIATION_SUBTYPE_MAPPING` (`incident-governance.js`) avec origine et résolveur `PURCHASING`, classe `UPSTREAM_TRUTH` (mêmes valeurs que `supplier_shortage`, donc déjà admises par les contraintes). Cycle : ouvert, puis traité/résolu par `resolveOpsIncident` / `resolveUpstreamTruthIncident` avec preuve, propriétaire et échéance (`computeDueAt`).
+- **Séparation de la rupture.** `supplier_shortage` est lu par les services de remboursement (`item-refund-reservation-service`, `local-item-refund-reservation`, `order-physical-coverage-service`) comme source de remboursement. Le nouveau sous-type est distinct et n'y figure pas : aucune réduction de quantité, annulation ni remboursement automatiques. Les suites passent par les processus existants : reliquat à la réception, `openSupplierShortage` à la clôture de ligne, remboursement manuel E7.
+- **Route.** `POST /api/purchasing/po/:po_id/lines/:line_id/anomaly` sous `groupedGuard` actuel (le serveur reste l'autorité, C5), corps : article(s) client ciblé(s), motif. Lecture : incidents rattachés au dossier PO via `details.purchase_line_id`.
+- **Notification (C6).** Après création, option `notify_clients` : appel de `client-notification-service.emitExceptional` (`order.exception.supplier_line_anomaly`) **uniquement** lorsque le runtime est en recette (`KOMERCE_ENV` staging, mode simulation explicite) ; en production aucune notification n'est émise tant qu'elle n'est pas arbitrée, et jamais de notification fictive.
+- **Migration : aucune attendue** (type et sous-type en JSON, valeurs d'enum déjà utilisées). À confirmer par un test PG ; si une contrainte l'exige, lot distinct revu avant écriture.
+- **Tests prévus.** Unitaire : mapping de gouvernance, idempotence, refus sans ligne ou article incohérent, non-lecture par les services de remboursement. Route : garde de rôle, motif requis. PG : création, résolution, `purchase_lines.quantity/confirmed_quantity` inchangés, PO non annulée, aucune réservation de remboursement.
+
+### C9. Retrait d'un article d'une KOMBOX ouverte
+
+- **Moteur.** `moveAllocationQuantity` (REPACK) en sens inverse, de la KOMBOX vers l'unité de réception d'origine (`from_unit_id` du scan de placement), via une route miroir `POST /market/:marketCode/boxes/:unitId/unfill` sous `execution.parcel.ship`, qui appelle `moveAllocationCommand`. Scan de la KOMBOX obligatoire, puis scan de l'article, ou MANUAL avec preuve (>= 6 caractères) comme le placement.
+- **Refus.** `CONTENT_MUTABLE_STATES` refuse déjà une KOMBOX fermée (PACKED) ou expédiée ; test négatif explicite sur les deux, plus article hors de cette KOMBOX et preuve manquante.
+- **Écart de schéma constaté.** `hub_scan_label_box_scans` a pour clé primaire `label_id` : une étiquette placée une fois ne peut jamais être replacée (`HUB_BOX_ITEM_LABEL_ALREADY_USED`) et aucune trace de retrait n'existe. Deux options :
+  - **A (sans migration)** : supprimer la ligne de scan dans la transaction du retrait et tracer un événement de garde (`hub_custody_events`). Perd la ligne d'historique du placement.
+  - **B (recommandée, migration 463 distincte, revue avant écriture)** : colonnes `removed_at` / `removed_by`, clé unique partielle `WHERE removed_at IS NULL` à la place de la clé primaire ; l'historique des deux sens est conservé.
+- **Traçabilité.** Les placements restent append-only (`removed_at`) ; la lecture PO ↔ articles ↔ KOMBOX ignore les lignes retirées.
+- **Tests prévus.** Positif : placer, retirer, replacer. Négatifs : KOMBOX fermée, KOMBOX expédiée, mauvais scan, MANUAL sans preuve, article d'une autre KOMBOX. PG pour les deux sens de traçabilité.
+- **Aucun code C3 / C9 avant revue.**
