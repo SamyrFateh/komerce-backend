@@ -329,7 +329,7 @@
       }else for (const a of actions) appendAction(list,a);
       if (!actions.length) list.appendChild(el(doc,'p','hlc-empty',ctx.decisionOnly?'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.':'Aucune action d’achat disponible.'));
       rootEl.appendChild(list);
-      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment'};
+      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment','report-anomaly':'anomaly'};
       const canOpen = actions.some(a => !a.disabled && kinds[a.key] === state.form?.kind);
       if (state.form?.po === po.id && !readOnly && canOpen) rootEl.appendChild(poForm(po,state.form.kind));
       else state.form = null;
@@ -665,6 +665,37 @@
       form.addEventListener('click', (event) => event.stopPropagation());
       const close = button(doc, 'Fermer', 'close-form', 'is-link');
       close.addEventListener('click', () => { state.form = null; paint(); });
+      if (kind === 'anomaly') {
+        // V42 (C3/C5/C6) : incident canonique par ligne ; le serveur reste l'autorité, aucune quantité ni annulation ni remboursement.
+        form.appendChild(el(doc, 'p', 'hlc-zone-hint', 'Anomalie constatée chez le fournisseur : ouvre un incident suivi (ouvert, traité, résolu). Aucune quantité n’est réduite, aucune commande annulée ni remboursée.'));
+        const lineSelect = doc.createElement('select');
+        lineSelect.setAttribute('aria-label', 'Ligne concernée par l’anomalie');
+        po.lines.forEach((l) => lineSelect.appendChild(Object.assign(doc.createElement('option'), { value: l.line_id, textContent: `${l.order_ref || poRef(po)} · ${l.product || 'Article'}` })));
+        field(form, 'Ligne d’achat', lineSelect);
+        const reason = field(form, 'Motif (obligatoire)', textInput('Ce qui est anormal', 'anomaly_reason'));
+        let notifyBox = null;
+        if (simulated) {
+          notifyBox = Object.assign(doc.createElement('input'), { type: 'checkbox', name: 'notify_clients' });
+          field(form, 'Notification client SIMULÉE (recette uniquement)', notifyBox);
+        }
+        const send = button(doc, 'Signaler l’anomalie', 'submit-anomaly', 'is-primary');
+        send.type = 'submit';
+        const result = el(doc, 'small', 'hlc-reason', '');
+        form.appendChild(send); form.appendChild(close); form.appendChild(result);
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const text = reason.value.trim();
+          if (text.length < 4) { result.textContent = 'Motif obligatoire (4 caractères minimum).'; return; }
+          execute(send, {
+            url: purchasing(`po/${encodeURIComponent(po.id)}/lines/${encodeURIComponent(lineSelect.value)}/anomaly`),
+            body: { reason: text, ...(notifyBox && notifyBox.checked ? { notify_clients: true } : {}) },
+            confirmMessage: 'Ouvrir un incident d’anomalie fournisseur sur cette ligne ?',
+            runningMessage: 'Création de l’incident…', successMessage: 'Incident d’anomalie ouvert sur la ligne.',
+            onSuccess: () => { state.form = null; },
+          });
+        });
+        return form;
+      }
       const proof = (kind === 'commitment' || kind === 'payment')
         ? field(form, kind === 'commitment' ? 'Pièce justificative de l’engagement' : 'Justificatif du paiement', textInput('Référence de la pièce (obligatoire)', 'proof_ref'))
         : null;
@@ -1037,6 +1068,7 @@
           if (po.step.key === 'validation') A('submit-po', 'Soumettre la PO', { primary: true, why: 'rien n’est encore envoyé', disabled: lock, run: (b) => submitPo(b, po.id) });
           if (po.step.key === 'engaged') A('record-sent', 'Enregistrer l’envoi fournisseur', { primary: true, why: 'canal réel, auteur, heure', disabled: lock, run: () => openForm('sent', po.id) });
           if (po.status === 'notified' && po.sent_at) A('confirm-po', 'Confirmation fournisseur', { why: 'quantités confirmées (déclaratif)', disabled: lock, run: () => openForm('confirm', po.id) });
+          if (!draft && ['notified', 'confirmed'].includes(po.status)) A('report-anomaly', 'Signaler une anomalie fournisseur', { why: 'incident par ligne, sans effet sur les quantités', disabled: lock, run: () => openForm('anomaly', po.id) });
           if (!draft) A('receive', 'Réceptionner une livraison', { primary: po.totals.missing > 0, why: 'scan et quantité reçue', disabled: lock || (po.totals.missing > 0 ? null : 'PO soldée'), run: () => ctx.openReception(po.id) });
           else A('receive', 'Réceptionner une livraison', { disabled: 'PO encore en brouillon' });
           if (!draft && !po.authorizations.payment) A('authorize-payment', 'Autoriser le paiement fournisseur', { why: 'décision distincte de l’engagement', disabled: lock || (!po.authorizations.commitment ? 'après engagement et envoi' : grant(viewer && viewer.can_authorize_payment, 'réservé à la responsable Hub')), run: () => decide('payment', po.id) });

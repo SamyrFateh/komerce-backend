@@ -209,6 +209,7 @@ module.exports = {
       'tests/integration/relay-shipment-receipt-postgres.test.js',
       'tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js',
       'tests/integration/hub-box-article-removal-postgres.test.js',
+      'tests/integration/hub-v42-multi-po-kombox-postgres.test.js',
       'tests/integration/pickup-client-session-v35-ref-postgres.test.js',
       'tests/unit/relay-product-return-intake.test.js',
       'tests/integration/relay-return-intake-postgres.test.js',

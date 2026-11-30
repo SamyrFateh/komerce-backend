@@ -318,3 +318,12 @@ test('Hub compact : une attente normale ne répète pas l’absence d’action',
   expect(source).toContain('Décision du responsable Hub attendue.');
   expect(source).not.toContain('Aucune action requise de votre part.');
 });
+
+test('V42 C3/C5/C6 : le cockpit expose le signalement d\'anomalie par ligne, notification simulée réservée à la recette, serveur autoritaire', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/hub-live-cockpit.js'), 'utf8');
+  expect(src).toContain("'report-anomaly'");
+  expect(src).toContain('/anomaly`');
+  // la case de notification n'existe que pour une PO de simulation G6 ; le serveur refuse de toute façon hors recette
+  expect(src).toMatch(/if \(simulated\) \{\s*notifyBox = /);
+  expect(src).toContain('Aucune quantité n’est réduite, aucune commande annulée ni remboursée');
+});

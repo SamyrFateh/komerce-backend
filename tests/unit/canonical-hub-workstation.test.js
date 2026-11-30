@@ -608,9 +608,9 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CG','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
  expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
- expect(root.querySelector('[data-hub-v8-lane="2"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
- expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(6);
- expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(6);
+ expect(root.querySelector('[data-hub-v8-lane="1"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
+ expect(root.querySelector('[data-hub-v8-lane="2"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(6);
+ expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(6);
  const filter=root.querySelector('[data-hub-v8-market]');filter.value='KM';filter.change(filter);
  expect(root.querySelector('[data-hub-po-v8-card="other"]')).toBeNull();
  expect(root.querySelector('[data-hub-po-v8-card="active"]')).not.toBeNull();
@@ -777,4 +777,20 @@ test('V42 C4 : le mode d\'achat du dossier PO est dérivé de trigger_mode et se
 test('V42 : la direction Hub monte le même en-tête de parcours à six étapes', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
   expect(src).toContain("KomerceHubPhaseHeader.render(doc,{active:'purchasing'})");
+});
+
+test('V42 : colonnes Achats, Réception Hub, COMBOX, Expédition, Réception Relais', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
+  const lanes = src.match(/const workLanes=\[(.*)\];/)[1];
+  expect([...lanes.matchAll(/label:'([^']+)'/g)].map((m) => m[1])).toEqual(['Achats', 'Réception Hub', 'COMBOX', 'Expédition', 'Réception Relais']);
+  expect(src).toContain("link.href='/admin/relais-live'");
+  expect(src).not.toMatch(/relais-live\?[^']*market/);
+});
+
+test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
+  expect(src).toContain('content.append(main,contextPanel)');
+  expect(src).not.toContain("'kmc-hub-po-context-toggle'");
+  expect(fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/css/hub-workstation.css'), 'utf8'))
+    .toContain('.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}');
 });

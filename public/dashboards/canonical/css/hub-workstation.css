@@ -1177,7 +1177,8 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-close{align-self:center;min-width:30px;min-height:30px;margin-right:5px;border-radius:5px;color:#45515d}
 .kmc-hub-po-visual .kmc-hub-po-v8-close:not(:disabled):hover{background:#dce1e5;color:#20262b}
 .kmc-hub-po-visual .kmc-hub-po-v8-close:disabled{opacity:.45;cursor:not-allowed}
-.kmc-hub-po-visual .kmc-hub-po-v8-panel:not(.is-direction-decision) .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr)}
+.kmc-hub-po-visual .kmc-hub-po-v8-panel:not(.is-direction-decision) .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr)}
+.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}
 .kmc-hub-po-visual .is-direction-decision .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr) minmax(250px,330px)}
 .kmc-hub-po-visual .kmc-hub-po-v8-summary{padding:12px 16px;margin-bottom:8px}
 .kmc-hub-po-visual .kmc-hub-po-v8-progress{margin-top:8px}

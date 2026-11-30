@@ -694,13 +694,11 @@ test('Engagement agent : attente seule et commandes à la demande',async({page})
  await expect(page.locator('[data-hub-engagement-waiting]')).toBeVisible();
  await expect(page.locator('[data-hlc-action="authorize-commitment"]')).toHaveCount(0);
  await expect(page.locator('[data-hlc-compact-purchase-lines]')).toHaveCount(0);
- await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
- await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Afficher le récapitulatif de la PO'}).click();
+ // V42 : dossier PO à deux volets visibles en permanence (actions | commandes et preuves), sans bouton de repli.
  await expect(page.locator('.kmc-hub-po-context')).toBeVisible();
+ await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
  await expect(page.locator('.kmc-hub-po-context').getByText('KM-100 · 2 attendus')).toBeVisible();
- await page.getByRole('button',{name:'Masquer le récapitulatif de la PO'}).click();
- await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await expect(page.locator('.kmc-hub-po-context-toggle')).toHaveCount(0);
  await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
 });

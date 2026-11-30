@@ -817,7 +817,8 @@
         if(panel.open)void load();
       }};
     }
-    const workLanes=[{label:'Engagement',stages:[0]},{label:'Achats',stages:[1,2,3]},{label:'Réception',stages:[4]},{label:'Emballage',kind:'boxes'},{label:'Expédition',kind:'departure'}];
+    // V42 : colonnes Achats, Réception Hub, COMBOX, Expédition, Réception Relais (l'engagement fait partie des Achats).
+    const workLanes=[{label:'Achats',stages:[0,1,2,3]},{label:'Réception Hub',stages:[4]},{label:'COMBOX',kind:'boxes'},{label:'Expédition',kind:'departure'},{label:'Réception Relais',kind:'relay'}];
     const visualStage=p=>{
       if(p.physical_settled===true)return 5;
       if(p.reception_complete)return 4;
@@ -941,11 +942,11 @@
             const orders=make(doc,'div','kmc-hub-po-v8-order-card');
             const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
             const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=decision?null:make(doc,'div','kmc-hub-po-context');
-            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.hidden=true;contextPanel.append(orders,proofs);main.append(actions,contextPanel);content.append(main);}
+            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(main,contextPanel);} // V42 : dossier PO à deux volets visibles (actions | commandes et preuves)
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
             panel.append(summary,content);visualPanels.appendChild(panel);
-            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:false,handle:null,mode:null,loading:false});
+            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:true,handle:null,mode:null,loading:false});
           }
           return key;
     }
@@ -1053,9 +1054,14 @@
           lane.setAttribute('data-hub-v8-lane',String(i));
           const title=make(doc,'h3','kmc-hub-po-v8-lanehead');
           title.appendChild(make(doc,'span','',work.label));
-          if(user?.role==='agent_hub'&&i<2)title.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Pour information'));
+          if(user?.role==='agent_hub'&&i<1)title.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Pour information'));
           lane.appendChild(title);
-          if(work.kind){
+          if(work.kind==='relay'){
+            // La réception relais appartient au poste Relais : accès direct, aucune quantité reconstituée ici.
+            const link=make(doc,'a','kmc-hub-po-v8-card','Ouvrir Relais live');
+            link.href='/admin/relais-live';link.setAttribute('data-hub-relay-reception','');
+            lane.append(link,make(doc,'p','kmc-hub-po-v8-muted','Attestation par article et par COMBOX, faite par le relais'));
+          }else if(work.kind){
             // Accès direct aux ateliers : aucune quantité inventée sur le Kanban.
             const available=markets.filter(m=>visualMarket==='ALL'||m===visualMarket);
             const rails=[['SEA_STANDARD','Maritime'],['AIR_EXPRESS','Aérien'],[null,'À affecter']];
@@ -1115,9 +1121,7 @@
         dossierHead.appendChild(identity);
         const dossierTools=make(doc,'div','kmc-hub-po-dossier-tools');
         if(poHealth(p)==='issue'){const health=make(doc,'span','kmc-hub-po-dossier-health',healthLabel(p));health.setAttribute('data-hub-health',poHealth(p));dossierTools.appendChild(health);}
-        if(entry.contextPanel){const disclosure=make(doc,'button','kmc-hub-po-context-toggle','Récapitulatif');disclosure.type='button';
-          const syncContext=()=>{entry.contextPanel.hidden=!entry.contextOpen;disclosure.setAttribute('aria-expanded',String(entry.contextOpen));disclosure.setAttribute('aria-label',entry.contextOpen?'Masquer le récapitulatif de la PO':'Afficher le récapitulatif de la PO');disclosure.title=disclosure.getAttribute('aria-label');};
-          disclosure.addEventListener('click',()=>{entry.contextOpen=!entry.contextOpen;syncContext();});syncContext();dossierTools.appendChild(disclosure);}
+        if(entry.contextPanel)entry.contextPanel.hidden=false;
         dossierHead.appendChild(dossierTools);entry.summary.appendChild(dossierHead);
         const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.hidden=!entry.decision;
         for(const [label,value] of (stage<4?[['Attendus',p.ordered]]:[['Reçus',p.received],...(p.missing>0?[['Reliquat',p.missing]]:[])])){

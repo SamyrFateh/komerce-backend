@@ -1688,6 +1688,22 @@
     const createBar = doc.createElement('div');
     createBar.className = 'kmc-workspace-receive-footer';
     createBar.setAttribute('data-supply-box-create', '');
+    // V42 : plus de plafond silencieux, la suite des quantités à placer se charge explicitement.
+    const fillPage=d.pagination&&d.pagination.fillable;
+    if(fillPage&&fillPage.has_more){
+      const more=makeActionButton(doc,'Charger la suite des articles à placer ('+(fillPage.total-(fillPage.offset+(d.fillable||[]).length))+' restants)','fillable-more');
+      more.setAttribute('data-supply-fillable-more','');
+      more.addEventListener('click',async()=>{
+        more.disabled=true;
+        try{
+          const next=await jsonRequest(context.fetch,endpointFor(context.marketCode,'supply')+'?'+new URLSearchParams({fillable_offset:String(fillPage.offset+(d.fillable||[]).length),fillable_limit:String(fillPage.limit)}));
+          d.fillable=(d.fillable||[]).concat(next.fillable||[]);
+          d.pagination=Object.assign({},d.pagination,{fillable:Object.assign({},next.pagination.fillable,{offset:fillPage.offset})});
+          context.renderCurrent();
+        }catch(error){more.disabled=false;setFeedback(context.root,'Chargement impossible : '+error.message,'critical');}
+      });
+      createBar.appendChild(more);
+    }
     const newRef = field('Référence COMBOX (facultative)', 'Référence de la nouvelle COMBOX');
     const newBox = makeActionButton(doc, 'Initialiser une COMBOX', 'create-box');
     // A2 : la clé d'opération survit à un échec (coupure réseau) pour qu'un nouvel essai du même geste
@@ -1891,6 +1907,35 @@
         code.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();fill();}});
         proof.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();fill();}});
         add.addEventListener('click',fill);
+        // V42 (C9) : retrait d'un article d'une COMBOX ouverte (REPACK inverse, même moteur côté serveur), scan COMBOX puis article ou preuve manuelle.
+        if((box.contents||[]).length){
+          const removable=(box.contents||[]).filter(c=>c.allocation_id&&Number(c.qty)>0);
+          const removeSel=doc.createElement('select');
+          removeSel.setAttribute('aria-label','Article à retirer de '+box.reference);
+          removable.forEach((c,i)=>removeSel.appendChild(Object.assign(doc.createElement('option'),{value:String(i),
+            textContent:(c.order_ref||'Commande')+' · '+c.qty+' dans la COMBOX'})));
+          const removeCode=field('Scanner l’article à retirer','Code de l’article à retirer de '+box.reference);
+          const removeProof=field('Preuve manuelle si le scan est impossible (6 caractères minimum)','Preuve du retrait manuel de '+box.reference);
+          const removeBtn=makeActionButton(doc,'Retirer l’article de la COMBOX','unfill-box');
+          removeBtn.setAttribute('data-hub-box-unfill','');
+          removeBtn.disabled=!removable.length;
+          removeBtn.addEventListener('click',()=>{
+            if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant de retirer un article.','critical');return;}
+            const target=removable[Number(removeSel.value)]; if(!target)return;
+            const manualProof=String(removeProof.value||'').trim();
+            if(!removeCode.value.trim()){setFeedback(context.root,'Code article obligatoire pour le retrait.','critical');return;}
+            if(manualProof&&manualProof.length<6){setFeedback(context.root,'Preuve manuelle : 6 caractères minimum.','critical');return;}
+            runAction(context,removeBtn,{
+              url:endpointFor(context.marketCode,'boxes/'+encodeURIComponent(box.unit_id)+'/unfill'),
+              body:{allocation_id:target.allocation_id,quantity:1,box_reference_scan:boxScan.value.trim(),
+                ...(manualProof?{evidence_method:'MANUAL',evidence_code:removeCode.value.trim(),evidence_ref:manualProof}
+                  :{evidence_method:'SCAN',evidence_code:removeCode.value.trim()})},
+              confirmMessage:'Retirer cet article de '+box.reference+' ? Il reviendra dans les quantités à placer.',
+              runningMessage:'Retrait de l’article…',successMessage:'Article retiré de '+box.reference+' et remis à placer.',
+            }).catch(()=>{});
+          });
+          [removeSel,removeCode,removeProof,removeBtn].forEach(node=>cell.appendChild(node));
+        }
         if((box.contents||[]).length){
           const close=makeActionButton(doc,'Fermer la COMBOX','close-box');
           const weight=field('Poids de la COMBOX (kg)','Poids positif de la COMBOX '+box.reference+' en kilogrammes');
