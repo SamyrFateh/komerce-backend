@@ -378,3 +378,16 @@ describe('verifyQrCollection — robustesse transactionnelle', () => {
     expect(client.release).toHaveBeenCalled();
   });
 });
+
+describe('V35 façade session de retrait', () => {
+  test('émission refusée sans commande éligible : SessionError mappée, rollback, client libéré', async () => {
+    const client = { query: jest.fn(async (sql) => (String(sql).includes('COUNT(*)::int AS n FROM orders') ? { rows: [{ n: 0 }] } : { rows: [] })),
+      release: jest.fn() };
+    mockGetClient.mockResolvedValue(client);
+    const { issueClientSessionCredential } = require('../../services/verify-qr-collection');
+    const out = await issueClientSessionCredential({ user: { id: 'u1' }, relaisId: 'r1' });
+    expect(out).toEqual({ status: 409, body: { code: 'PICKUP_SESSION_NO_ELIGIBLE_ORDER' } });
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.release).toHaveBeenCalled();
+  });
+});
