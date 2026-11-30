@@ -33,10 +33,13 @@ describe('V42 (C8) : compatibilité de rail de transport', () => {
     expect(await rail('SEA_STANDARD',[])).toBeNull();
     expect(await rail('SEA_STANDARD',['SEA_STANDARD'])).toBeNull();
     expect(await rail(null,[null])).toBeNull();
+    // NULL = rail par défaut du registre (SEA_STANDARD) : compatible avec un article explicitement SEA, refusé face à AIR
+    expect(await rail(null,['SEA_STANDARD'])).toBeNull();
+    expect(await rail('SEA_STANDARD',[null])).toBeNull();
   });
   test('négatif : rail différent, ou rail explicite face à une absence de choix',async()=>{
     expect(await rail('AIR_EXPRESS',['SEA_STANDARD'])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
-    expect(await rail('SEA_STANDARD',[null])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
+    expect(await rail('AIR_EXPRESS',[null])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
     expect(await rail(null,['AIR_EXPRESS'])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
   });
   test('checkBoxDestination applique le rail après marché et relais',async()=>{

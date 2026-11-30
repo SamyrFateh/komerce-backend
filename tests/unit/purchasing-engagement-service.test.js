@@ -303,6 +303,21 @@ describe('confirmGroupedPurchaseOrder — garde-fous', () => {
       .rejects.toMatchObject({ status: 400, code: 'MANUAL_PURCHASE_PROOF_REQUIRED' });
   });
 
+  it('V42 (C2) : sans `lines` et prix fournisseur inconnu, CONFIRMED_PRICE_REQUIRED refuse (le prix n\'est pas écrasé par null)', async () => {
+    const x = scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified', trigger_mode: 'manual' })] }],
+      [/FROM purchase_lines WHERE purchase_order_id = \$1 AND cancelled_at IS NULL ORDER BY id/, { rows: [{ id: L1, quantity: 1 }] }],
+      [/FROM purchase_lines\s+WHERE purchase_order_id/, { rows: [{
+        id: L1, quantity: 1, supplier_unit_price: null, supplier_currency: null,
+        supplier_order_identity: null, supplier_unit_ref: 'MANUAL-CENTRAL', supplier_id: uuid(3),
+      }] }],
+      [/purchase_line_received_quantity/, { rows: [{ received: 0 }] }],
+    ]);
+    await expect(engagement.confirmGroupedPurchaseOrder(PO, { purchase_proof_ref: 'SIM-STAGING-PROOF', seller_label: 'SIM-STAGING-VENDOR' }))
+      .rejects.toMatchObject({ status: 400, code: 'CONFIRMED_PRICE_REQUIRED' });
+    expect(x.calls.some(c => /UPDATE purchase_lines/.test(c.sql))).toBe(false);
+  });
+
   it('V42 (C2) : sans `lines` et sans ligne active, refus explicite', async () => {
     scripted([
       [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified' })] }],

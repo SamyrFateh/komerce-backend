@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        caller_locked_transaction_executor, target_unit_id, immutable_allocation
  * @outputs       destination_mismatch_or_null
- * @depends       none
+ * @depends       services/transport-pricing.js
  * @used-by       services/hub-physical-identity.js
  * @db-read       hub_physical_unit_placements, hub_purchase_allocations, order_items
  * @db-write      none
@@ -16,6 +16,7 @@
  * @version       2026-11
  */
 'use strict';
+const { resolveOrderItemTransportRail } = require('./transport-pricing');
 
 // Caller holds the target unit lock: two concurrent moves cannot establish
 // different destinations in an empty box. Read immutable allocation snapshots.
@@ -35,19 +36,25 @@ async function checkBoxDestination(db, toUnitId, allocation) {
   return checkBoxRail(db, toUnitId, allocation);
 }
 
+// Rail effectif : résolu par la fonction canonique (NULL = rail par défaut du registre logistics).
+// Si le défaut est ambigu (plusieurs rails exposés), NULL reste une classe à part.
+function effectiveRail(raw) {
+  try { return resolveOrderItemTransportRail(raw || null); } catch (_) { return raw || null; }
+}
+
 // V42 (C8) : une KOMBOX ouverte reçoit des articles de plusieurs PO, mais d'un seul rail de transport
-// (requested_transport_rail de la ligne client ; NULL = pas de choix explicite, classe distincte).
+// (rail effectif de la ligne client).
 async function checkBoxRail(db, toUnitId, allocation) {
   if (!allocation || !allocation.order_item_id) return null;
   const { rows: [incoming] } = await db.query(
     'SELECT requested_transport_rail AS rail FROM order_items WHERE id=$1', [allocation.order_item_id]);
-  const rail = incoming ? incoming.rail || null : null;
+  const rail = effectiveRail(incoming ? incoming.rail : null);
   const { rows: present } = await db.query(
     `SELECT DISTINCT oi.requested_transport_rail AS rail FROM hub_physical_unit_placements p
        JOIN hub_purchase_allocations a ON a.id=p.allocation_id
        JOIN order_items oi ON oi.id=a.order_item_id
       WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL`, [toUnitId]);
-  if (present.some(row => (row.rail || null) !== rail)) {
+  if (present.some(row => effectiveRail(row.rail) !== rail)) {
     return {code:'HUB_BOX_RAIL_MISMATCH', message:'Article d’un autre rail de transport : choisissez une COMBOX du même rail'};
   }
   return null;
