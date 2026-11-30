@@ -3,7 +3,7 @@
  * @domain logistics
  * @layer script
  * @owner backend-core
- * @purpose N15 (sac ou KOM-BOX incomplet) et N16 (remise d'un carton non DISPATCHED, composition figée après remise), staging only : gestes Hub par l'écran, sondes API signalées, aucune écriture SQL.
+ * @purpose N15 (sac ou KOM-BOX incomplet, V35 : KOMBOX incomplète) et N16 (remise d'un carton non DISPATCHED, composition figée après remise), staging only : gestes Hub par l'écran, sondes API signalées, aucune écriture SQL.
  * @db-read orders, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_custody_events, international_shipments, international_shipment_hub_units, international_shipment_events, markets, parcels, parcel_items
  * @db-write none
  * @impact-areas staging-only, hub, logistics
@@ -24,7 +24,7 @@ const SCEN=env.G6_CANONICAL_SCENARIO,ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CAN
 const PHASES={N15:'N15_BAG_BOX_INCOMPLETE',N16:'N16_BOX_NOT_DISPATCHED_FROZEN'};
 const API='/api/admin/workspaces/operations/market/'+MK.code;
 const BOX15='KOM-BOX-SIM-STAGING-N15-'+REF,SHIP15='SIM-STAGING-EXP-N15-'+REF;
-const BOX16='KOM-BOX-SIM-STAGING-'+REF,SHIP16='SIM-STAGING-EXP-'+REF;
+const BOX16='G6-KOMBOX-'+REF,SHIP16='SIM-STAGING-EXP-'+REF;
 const FORWARDER='SIMULATED-STAGING-TRANSITAIRE-'+REF,HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-N16-REMISE-TRANSITAIRE-'+REF;
 const OUT=path.resolve('test-results/g6-negative-n15-n16');
 let OBS=null;
@@ -216,8 +216,10 @@ async function runN16(browser){
  report.box_ref=BOX16;report.shipment_ref=SHIP16;save();
  const box=(await unitByRef(BOX16))[0];
  check(box&&box.state==='PACKED','G6_N16_PRECONDITION_BOX_NOT_PACKED');
- const {rows:[l]}=await db.query(`SELECT l.bag_unit_id,l.parcel_id,u.reference AS bag_ref FROM hub_box_bags l JOIN hub_physical_units u ON u.id=l.bag_unit_id WHERE l.box_unit_id=$1`,[box.id]);
- check(!!l,'G6_N16_PRECONDITION_BOX_WITHOUT_BAG');
+ const {rows:[l]}=await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1',[box.id]);
+ check(l.n>=1,'G6_N16_PRECONDITION_BOX_WITHOUT_SCANNED_UNITS');
+ const {rows:[fillable]}=await db.query('SELECT allocation_id,physical_unit_id AS box_id FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL ORDER BY id LIMIT 1',[box.id]);
+ check(!!fillable,'G6_N16_PRECONDITION_BOX_WITHOUT_PLACEMENT');
  const {rows:[pre]}=await db.query('SELECT count(*)::int AS n FROM international_shipments WHERE reference=$1',[SHIP16]);
  check(pre.n===0,'G6_N16_PRECONDITION_SHIPMENT_EXISTS');
  const S={orderId:ID,boxRef:BOX16,shipmentRef:SHIP16};
@@ -249,21 +251,23 @@ async function runN16(browser){
   check(done.enabled&&is2xx(done.http),'G6_N16_SCREEN_MISSING_LEGIT_HANDOVER_'+done.http);
   reach('HANDED_OVER');
   const baseline=await snapN16(db,S);
-  check(baseline.box_state==='DISPATCHED'&&baseline.shipment_stage==='handed_over'&&baseline.links===1&&baseline.effective>=1&&baseline.shipment_links===1,'G6_N16_PRODUCT_GAP_LEGIT_HANDOVER_STATE');
+  check(baseline.box_state==='DISPATCHED'&&baseline.shipment_stage==='handed_over'&&baseline.unit_scans>=1&&baseline.effective>=1&&baseline.shipment_links===1,'G6_N16_PRODUCT_GAP_LEGIT_HANDOVER_STATE');
   report.baseline=baseline;save();
   // 4. Modifications après remise : l'écran n'offre plus le retrait ni le rattachement ; sondes serveur ensuite.
   section=await openDetails(actor.page,'[data-supply-boxes]');
   row=boxRow(section,actor.page,BOX16);
   await row.waitFor({state:'visible',timeout:25000});
   const surveyed={detach_present:await row.locator('[data-workspace-action="detach-box-shipment"]').count()>0,
-   put_bag_present:await row.locator('[data-workspace-action="put-bag-in-box"]').count()>0,
+   fill_present:await row.locator('[data-workspace-action="fill-box"]').count()>0,
+   close_present:await row.locator('[data-workspace-action="close-box"]').count()>0,
    advance_present:await row.locator('[data-workspace-action="advance-box"]').count()>0};
   report.screen.push({kind:'BOX_AFTER_HANDOVER',...surveyed});
   if(surveyed.detach_present)report.gaps.push('DETACH_OFFERED_AFTER_HANDOVER');
   if(!Object.values(surveyed).some(Boolean))report.ux_signal='CARTON_REMIS_SANS_MOTIF_DE_VERROUILLAGE_AFFICHE';
   await probe(actor.page,'detach_after_handover',API+'/boxes/'+box.id+'/detach',{});
-  await probe(actor.page,'bag_into_box_after_handover',API+'/boxes/'+box.id+'/bags',{bag_unit_id:l.bag_unit_id,parcel_id:l.parcel_id,bag_reference_scan:l.bag_ref,
-   box_reference_scan:BOX16,evidence_method:'MANUAL',evidence_ref:'[SIMULATED / STAGING ONLY] G6-N16-MODIF-'+REF});
+  await probe(actor.page,'fill_after_handover',API+'/boxes/'+box.id+'/fill',{allocation_id:fillable.allocation_id,quantity:1,box_reference_scan:BOX16,evidence_method:'MANUAL',
+   evidence_ref:'[SIMULATED / STAGING ONLY] G6-N16-MODIF-'+REF});
+  await probe(actor.page,'close_after_handover',API+'/boxes/'+box.id+'/close',{box_reference_scan:BOX16,weight_kg:2});
   await probe(actor.page,'box_state_back',API+'/boxes/'+box.id+'/advance',{to_state:'PACKED'});
   reach('MODIFICATIONS_TRIED');
   check(actor.blocked.length===0,'G6_N16_UNEXPECTED_BROWSER_WRITE');

@@ -246,7 +246,7 @@ describe('G6-G4B-FIX runner N23, N29, N20',()=>{
   const {shipmentForOrder}=require('../../scripts/recette/g6-negative-n20-relay-discrepancy-chromium');
   const seen=[];const db={query:async q=>{seen.push(q);return {rows:[{id:'s',reference:'SIM-STAGING-EXP-X',stage:'local_delivery'}]}}};
   await expect(shipmentForOrder(db,'o')).resolves.toMatchObject({reference:'SIM-STAGING-EXP-X'});
-  expect(seen[0]).toMatch(/international_shipment_hub_units/);expect(seen[0]).toMatch(/hub_box_bags/);
+  expect(seen[0]).toMatch(/international_shipment_hub_units/);expect(seen[0]).toMatch(/hub_box_effective_placements/);expect(seen[0]).not.toMatch(/hub_box_bags/);
   await expect(shipmentForOrder({query:async()=>({rows:[]})},'o')).resolves.toBeNull();
  });
 });
@@ -344,8 +344,8 @@ describe('G6-G4C N15 (sac ou KOM-BOX incomplet) et N16 (carton non DISPATCHED, c
  const mk=rows=>{let i=0;return {query:async()=>({rows:rows[i++]})}};
  it('séquences : chaîne M01 coupée au bon point, M01 inchangé',()=>{
   expect(graphFor('N15').order).toEqual([...up('HUB_RECEIVING_READBACK'),'N15_BAG_BOX_INCOMPLETE','N15_NO_CLOSURE_ORACLE']);
-  expect(graphFor('N16').order).toEqual([...up('HUB_KOM_BOX'),'N16_BOX_NOT_DISPATCHED_FROZEN','N16_BOX_FROZEN_ORACLE']);
-  expect(graphFor('N15').order).not.toContain('HUB_CUSTOMER_BAG');
+  expect(graphFor('N16').order).toEqual([...up('HUB_KOMBOX_DIRECT'),'N16_BOX_NOT_DISPATCHED_FROZEN','N16_BOX_FROZEN_ORACLE']);
+  expect(graphFor('N15').order).not.toContain('HUB_KOMBOX_DIRECT');
   expect(graphFor('N16').order).not.toContain('HUB_SHIPMENT');
   expect(graphFor('M01').order).toEqual(STAGE_IDS);
   expect(validateStageModuleSources()).toBeGreaterThan(0);
@@ -380,12 +380,12 @@ describe('G6-G4C N15 (sac ou KOM-BOX incomplet) et N16 (carton non DISPATCHED, c
     {orderId:'o',boxRef:'B',shipmentRef:'S'}))
     .rejects.toThrow('G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
  });
- const snap=(o={})=>[[{id:'x',state:'DISPATCHED'}],[{links:1,effective:1,qty:1,placements:2,removed:1,box_custody_events:7,shipment_links:1}],
+ const snap=(o={})=>[[{id:'x',state:'DISPATCHED'}],[{unit_scans:1,effective:1,qty:1,placements:2,removed:1,box_custody_events:7,shipment_links:1}],
   [{stage:'handed_over',forwarder_name:'F',transport_mode:'sea',...o}],[{statuses:'shipped',shipped:1}]];
  it('oracle N16 : carton remis, composition identique au point de référence',async()=>{
   const base=await N.snapN16(mk(snap()),{orderId:'o',boxRef:'B',shipmentRef:'S'});
   await expect(N.oracleN16(mk(snap()),{orderId:'o',boxRef:'B',shipmentRef:'S',baseline:base})).resolves.toMatchObject({box_state:'DISPATCHED',shipment_stage:'handed_over'});
-  await expect(N.oracleN16(mk(snap()),{orderId:'o',boxRef:'B',shipmentRef:'S',baseline:{...base,links:0}})).rejects.toThrow('G6_N16_PRODUCT_GAP_COMPOSITION_CHANGED_AFTER_HANDOVER');
+  await expect(N.oracleN16(mk(snap()),{orderId:'o',boxRef:'B',shipmentRef:'S',baseline:{...base,unit_scans:0}})).rejects.toThrow('G6_N16_PRODUCT_GAP_COMPOSITION_CHANGED_AFTER_HANDOVER');
   await expect(N.oracleN16(mk(snap({stage:'hub_ready',forwarder_name:null})),{orderId:'o',boxRef:'B',shipmentRef:'S',baseline:base})).rejects.toThrow('G6_N16_PRODUCT_GAP_HANDOVER_STATE_DISPATCHED_hub_ready');
  });
  it('script : écran puis sondes signalées, refus de remise avant DISPATCHED, aucune capture',()=>{
@@ -550,11 +550,13 @@ describe('G6-G5C N35 à N38 : modalités de M01 et oracles O-ECO, O-DOC, O-NOTIF
   await expect(N.oracleN35(mk([[ord()],[{...al[0],causal:false}]]),{orderId:'o'})).rejects.toThrow('G6_N35_PRODUCT_GAP_ALLOCATION_NOT_CAUSAL');
   await expect(N.oracleN35(mk([[ord()],al,[{cost_type:'freight',n:2}]]),{orderId:'o'})).rejects.toThrow('G6_N35_PRODUCT_GAP_COST_COMPONENT_DOUBLED_freight');
  });
- it('oracle N36 : toute preuve physique en MANUAL avec référence',async()=>{
-  const good=[[{evidence_method:'MANUAL',ref_ok:true}],[{evidence_method:'MANUAL',ref_ok:true}],[{n:3}],[{n:1}]];
-  await expect(N.oracleN36(mk(good),{orderId:'o'})).resolves.toMatchObject({placements_manual:1,bag_links_manual:1,collected_scans:1});
-  await expect(N.oracleN36(mk([[{evidence_method:'SCAN',ref_ok:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_SCAN');
-  await expect(N.oracleN36(mk([good[0],[{evidence_method:null,ref_ok:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_BAG_LINK_NOT_MANUAL_NULL');
+ it('oracle N36 (V35) : réception Hub MANUAL avec référence, remplissage KOMBOX par SCAN d\u2019étiquette',async()=>{
+  const rec={operation_type:'RECEIVE',evidence_method:'MANUAL',ref_ok:true};
+  const good=[[rec],[{evidence_method:'SCAN',scanned:true}],[{n:3}],[{n:1}]];
+  await expect(N.oracleN36(mk(good),{orderId:'o'})).resolves.toMatchObject({receipts_manual:1,kombox_fills_scanned:1,collected_scans:1});
+  await expect(N.oracleN36(mk([[{...rec,evidence_method:'SCAN',ref_ok:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_RECEIPT_NOT_MANUAL_SCAN');
+  await expect(N.oracleN36(mk([good[0],[{evidence_method:'MANUAL',scanned:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_KOMBOX_FILL_NOT_SCAN_MANUAL');
+  await expect(N.oracleN36(mk([good[0],[{evidence_method:'SCAN',scanned:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
  });
  const docs=(o={})=>[[{n:1,pdf:1}],[{id:'s1'}],[{subject_id:'s1',n:1}],[],...[]];
  it('oracle N37 : un document par événement, aucun envoi réel',async()=>{

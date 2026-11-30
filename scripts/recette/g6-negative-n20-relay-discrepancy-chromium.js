@@ -33,7 +33,7 @@ const reach=k=>{report.steps_reached.push(k);save()};
 async function shipmentForOrder(db,orderId){
  const {rows}=await db.query(`SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN parcels p ON p.shipment_id=s.id WHERE p.order_id=$1
   UNION SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id
-  JOIN hub_box_bags l ON l.box_unit_id=h.physical_unit_id JOIN hub_physical_units u ON u.id=l.bag_unit_id WHERE u.order_id=$1`,[orderId]);
+  JOIN hub_box_effective_placements e ON e.box_unit_id=h.physical_unit_id JOIN hub_purchase_allocations a ON a.id=e.allocation_id WHERE a.order_id=$1`,[orderId]);
  return rows.length===1?rows[0]:null;
 }
 async function main(){

@@ -31,8 +31,7 @@ const REPORT_PATH=Object.freeze({
  HUB_VENDOR_SIMULATION:'test-results/g6-hub-vendor-simulation/report.json',
  HUB_RECEIVING:'test-results/g6-hub-receiving/report.json',
  HUB_RECEIVING_READBACK:'test-results/g6-hub-receiving-readback/report.json',
- HUB_CUSTOMER_BAG:'test-results/g6-hub-customer-bag/report.json',
- HUB_KOM_BOX:'test-results/g6-hub-kom-box/report.json',
+ HUB_KOMBOX_DIRECT:'test-results/g6-hub-kombox-direct/report.json',
  HUB_SHIPMENT:'test-results/g6-hub-shipment/report.json',
  FORWARDER:'test-results/g6-canonical-forwarder/report.json',
  CUSTOMS:'test-results/g6-canonical-customs/report.json',
@@ -63,8 +62,7 @@ const SCRIPTS=Object.freeze({
  HUB_VENDOR_SIMULATION:'scripts/recette/g6-hub-vendor-simulation-chromium.js',
  HUB_RECEIVING:'scripts/recette/g6-hub-receiving-chromium.js',
  HUB_RECEIVING_READBACK:'scripts/recette/g6-hub-receiving-readback.js',
- HUB_CUSTOMER_BAG:'scripts/recette/g6-hub-customer-bag-chromium.js',
- HUB_KOM_BOX:'scripts/recette/g6-hub-kom-box-chromium.js',
+ HUB_KOMBOX_DIRECT:'scripts/recette/g6-hub-kombox-direct-chromium.js',
  HUB_SHIPMENT:'scripts/recette/g6-hub-shipment-chromium.js',
  FORWARDER:'scripts/recette/g6-canonical-forwarder-chromium.js',
  CUSTOMS:'scripts/recette/g6-canonical-customs-chromium.js',
@@ -84,7 +82,7 @@ const SCRIPTS=Object.freeze({
 
  M06_SAV_ORACLE:'scripts/recette/g6-m06-sav-ui-oracle-chromium.js'
 });
-const DOWNSTREAM_M01=Object.freeze(['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP']);
+const DOWNSTREAM_M01=Object.freeze(['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP']);
 const M06_STAGES=Object.freeze(['M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT','M06_CLIENT_PICKUP','M06_SAV_ORACLE']);
 const M06_PREP_STAGES=Object.freeze(M06_STAGES.slice(0,5));
 const M06_FINAL_STAGES=Object.freeze(M06_STAGES.slice(5));
@@ -160,11 +158,10 @@ async function finalMileIdentity(db,context,{beforeShipment=false,m03=false,m06=
   return {shipment_id:handed.shipment_id,shipment_ref:handed.shipment_reference,order_item_id:items.rows[0].id,
    parcel_id:parcel,box_id:box,allocation_id:allocation,po_id:await uniquePoId(db,context.order_id)};
  }
- const packed=report('HUB_KOM_BOX').data,bag=report('HUB_CUSTOMER_BAG').data;
+ const packed=report('HUB_KOMBOX_DIRECT').data;
  const parcel=packed.parcel_id,box=packed.box_id;
  if(!UUID.test(String(parcel||''))||!UUID.test(String(box||''))||
-    !UUID.test(String(packed.allocation_id||''))||
-    packed.bag_id!==bag.bag_id)
+    !UUID.test(String(packed.allocation_id||''))||packed.after?.bags!==0)
   throw Error('G6_DYNAMIC_FINAL_MILE_BOX_DRIFT');
  // M03 : toutes les lignes IMPORT (une par PO) voyagent dans l'unique colis ; M01 : l'unique ligne de la commande.
  const items=await db.query('SELECT id FROM order_items WHERE order_id=$1'+(m03?" AND fulfillment_source='IMPORT' ORDER BY created_at,id":''),[context.order_id]);
@@ -182,7 +179,6 @@ async function finalMileIdentity(db,context,{beforeShipment=false,m03=false,m06=
  return {shipment_id:shipment.rows[0]?.id||null,
   shipment_ref:shipment.rows[0]?.reference||null,
   order_item_id:items.rows[0].id,parcel_id:parcel,box_id:box,
-  bag_id:bag.bag_id,bag_ref:bag.bag_ref,
   allocation_id:packed.allocation_id};
 }
 async function orderPg(db,context){
@@ -413,7 +409,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     fs.writeFileSync(out,JSON.stringify({scenario_id:SCENARIO,market:context.market,order_id:context.order_id,...proof},null,2)+'\n');
    }
   }else if(SCENARIO==='M03'&&M03_IMPORT_STAGES.includes(stageId)&&
-    ['HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX'].includes(stageId)){
+    ['HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'].includes(stageId)){
    // M03 : preuves par PO / sac consolidé (m03-import-stages) ; l'oracle PG reste indépendant du script.
    await m03import.verify(stageId,context,data,digest);
   }else if(stageId==='HUB_PO'){
@@ -478,7 +474,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      po.status!=='confirmed'||po.commitments!==1||po.payments!==0||po.executions!==1)
      throw Error('G6_DYNAMIC_HUB_VENDOR_SIMULATION_INVALID');
    }
-  }else if(['HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX'].includes(stageId)){
+  }else if(['HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'].includes(stageId)){
    const po=await poState(db,context);
    const receipt=stageId==='HUB_RECEIVING' ? data : report('HUB_RECEIVING').data;
    const source=receipt?.receipt?.reference;
@@ -507,24 +503,19 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
        data.readback.placements[0].reference!==source||
        data.readback.placements[0].evidence_method!=='MANUAL')
       throw Error('G6_DYNAMIC_RECEIVING_READBACK_INVALID');
-   }else if(stageId==='HUB_CUSTOMER_BAG'){
-    const bag=data.bag_id;
-    if(data.verdict!=='G6_CUSTOMER_BAG_SIMULATED_CHROMIUM_PG_PASS'||
-       !UUID.test(String(bag||''))||data.source_ref!==source||
-       data.after?.bags?.length!==1||data.after.bags[0].id!==bag||
-       data.after.bags[0].state!=='PACKED'||data.after?.units?.filter(u=>u.active).length!==1||
-       data.after.units.find(u=>u.active)?.id!==bag)
-      throw Error('G6_DYNAMIC_CUSTOMER_BAG_INVALID');
    }else{
-    const bag=report('HUB_CUSTOMER_BAG').data;
-    if(data.verdict!=='G6_KOM_BOX_SIMULATED_CHROMIUM_PG_PASS_PACKED'||
-       data.bag_id!==bag.bag_id||data.bag_ref!==bag.bag_ref||
-       !UUID.test(String(data.box_id||''))||
-       data.after?.box?.length!==1||data.after.box[0].id!==data.box_id||
-       data.after.box[0].state!=='PACKED'||data.after?.links?.length!==1||
-       data.after.links[0].bag_unit_id!==bag.bag_id||
-       data.after.links[0].box_unit_id!==data.box_id)
-      throw Error('G6_DYNAMIC_KOM_BOX_INVALID');
+    // V35 : KOMBOX directe (QR des la creation, remplissage unite par unite par scan, poids, aucun sac).
+    const boxState=await db.query(
+     "SELECT state::text AS state,unit_type::text AS unit_type,gross_weight_kg FROM hub_physical_units WHERE id=$1",[data.box_id]);
+    const bags=await db.query("SELECT COUNT(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[context.order_id]);
+    if(data.verdict!=='G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS'||data.direct_combox_certified!==true||
+       !UUID.test(String(data.box_id||''))||!UUID.test(String(data.parcel_id||''))||
+       data.after?.state!=='PACKED'||data.after?.bags!==0||Number(data.after?.units)<1||
+       Number(data.after?.label_scan_count)!==Number(data.after?.units)||
+       !(Number(data.after?.gross_weight_kg)>0)||
+       boxState.rows.length!==1||boxState.rows[0].state!=='PACKED'||boxState.rows[0].unit_type!=='MARKET_PARCEL'||
+       !(Number(boxState.rows[0].gross_weight_kg)>0)||bags.rows[0].n!==0)
+      throw Error('G6_DYNAMIC_KOMBOX_DIRECT_INVALID');
    }
   }else if(['HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'].includes(stageId)){
    const ids=await finalMileIdentity(db,context,{m03:SCENARIO==='M03'});
@@ -764,9 +755,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      HUB_VENDOR_SIMULATION:'HUB_VENDOR_READINESS',
      HUB_RECEIVING:'HUB_VENDOR_SIMULATION',
      HUB_RECEIVING_READBACK:'HUB_RECEIVING',
-     HUB_CUSTOMER_BAG:'HUB_RECEIVING_READBACK',
-     HUB_KOM_BOX:'HUB_CUSTOMER_BAG',
-     HUB_SHIPMENT:'HUB_KOM_BOX',FORWARDER:'HUB_SHIPMENT',
+     HUB_KOMBOX_DIRECT:'HUB_RECEIVING_READBACK',
+     HUB_SHIPMENT:'HUB_KOMBOX_DIRECT',FORWARDER:'HUB_SHIPMENT',
      CUSTOMS:'FORWARDER',RELAY_RECEIPT:'CUSTOMS',CLIENT_PICKUP:'RELAY_RECEIPT'
     }[stageId];
     if(!stageProofs.has(predecessor))
@@ -779,23 +769,16 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      throw Error('G6_DYNAMIC_HUB_PO_IDENTITY_DRIFT');
     // The physical supplier package does not exist during director commitment
     // or supplier readiness. Read it only after a successful HUB_RECEIVING.
-    const needsReceipt=['HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG',
-     'HUB_KOM_BOX','HUB_SHIPMENT','FORWARDER','CUSTOMS',
+    const needsReceipt=['HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT',
+     'HUB_SHIPMENT','FORWARDER','CUSTOMS',
      'RELAY_RECEIPT','CLIENT_PICKUP'].includes(stageId);
     const receipt=needsReceipt?report('HUB_RECEIVING').data:null;
-    const bag=stageId==='HUB_KOM_BOX'?report('HUB_CUSTOMER_BAG').data:null;
     const source=receipt?.receipt?.reference||'';
-    if(stageId!=='HUB_RECEIVING'&&['HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX'].includes(stageId)&&
+    if(stageId!=='HUB_RECEIVING'&&['HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'].includes(stageId)&&
       !/^SUPPLIER_PACKAGE-[A-Z0-9-]{8,}$/i.test(source))
      throw Error('G6_DYNAMIC_PHYSICAL_RECEIPT_REFERENCE_MISSING');
     const finalStages=['HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'];
     const finalIds=finalStages.includes(stageId)?await finalMileIdentity(db,context,{beforeShipment:stageId==='HUB_SHIPMENT'}):null;
-    const parcel=bag?.after?.parcels?.[0]?.id;
-    const allocation=bag?.after?.order?.allocation_id;
-    if(stageId==='HUB_KOM_BOX'&&
-       (!UUID.test(String(bag?.bag_id||''))||!UUID.test(String(parcel||''))||
-        !UUID.test(String(allocation||''))))
-     throw Error('G6_DYNAMIC_KOM_BOX_PREDECESSOR_INCOMPLETE');
     fs.rmSync(path.join(ROOT,REPORT_PATH[stageId]),{force:true});
     execute(SCRIPTS[stageId],{
      ...env,G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:stageId,
@@ -803,8 +786,6 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
      G6_CANONICAL_PO_ID:poId,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,
      G6_CANONICAL_RECEIPT_REFERENCE:source,
-     ...(bag?{G6_CANONICAL_BAG_ID:bag.bag_id,G6_CANONICAL_BAG_REF:bag.bag_ref,
-      G6_CANONICAL_PARCEL_ID:parcel,G6_CANONICAL_ALLOCATION_ID:allocation}:{}),
      ...(finalIds?Object.fromEntries(Object.entries(finalIds).map(([k,v])=>['G6_CANONICAL_'+k.toUpperCase(),v])):{})
     });
     return report(stageId).data;

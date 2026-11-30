@@ -8,7 +8,7 @@
  */
 'use strict';
 const id="HUB_SHIPMENT";
-const requires=Object.freeze(["HUB_KOM_BOX"]);
+const requires=Object.freeze(["HUB_KOMBOX_DIRECT"]);
 const produces=Object.freeze(["shipment"]);
 const roles=Object.freeze(["agent_hub"]);
 async function run(ctx){

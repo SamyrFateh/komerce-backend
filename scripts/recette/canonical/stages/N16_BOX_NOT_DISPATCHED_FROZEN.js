@@ -8,7 +8,7 @@
  */
 'use strict';
 const id="N16_BOX_NOT_DISPATCHED_FROZEN";
-const requires=Object.freeze(["HUB_KOM_BOX"]);
+const requires=Object.freeze(["HUB_KOMBOX_DIRECT"]);
 const produces=Object.freeze(["n16_box_not_dispatched_frozen"]);
 const roles=Object.freeze(["agent_hub"]);
 async function run(ctx){

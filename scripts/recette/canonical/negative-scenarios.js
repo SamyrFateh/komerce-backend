@@ -271,7 +271,7 @@ async function snapN16(db,{orderId,boxRef,shipmentRef}){
  const {rows:box}=await db.query('SELECT id,state::text AS state FROM hub_physical_units WHERE reference=$1',[boxRef]);
  ok(box.length===1,'G6_N16_PRODUCT_GAP_BOX_NOT_UNIQUE_'+box.length);
  const {rows:[c]}=await db.query(`SELECT
-  (SELECT count(*)::int FROM hub_box_bags l WHERE l.box_unit_id=$1) AS links,
+  (SELECT count(*)::int FROM hub_scan_label_box_scans l WHERE l.box_unit_id=$1) AS unit_scans,
   (SELECT count(*)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS effective,
   (SELECT COALESCE(SUM(p.quantity),0)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS qty,
   (SELECT count(*)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$2) AS placements,
@@ -308,7 +308,7 @@ async function oracleN04(db,{buyerId,productId,market,availableBefore}){
 async function shipmentForOrder(db,orderId){
  const {rows}=await db.query(`SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN parcels p ON p.shipment_id=s.id WHERE p.order_id=$1
   UNION SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id
-  JOIN hub_box_bags l ON l.box_unit_id=h.physical_unit_id JOIN hub_physical_units u ON u.id=l.bag_unit_id WHERE u.order_id=$1`,[orderId]);
+  JOIN hub_box_effective_placements e ON e.box_unit_id=h.physical_unit_id JOIN hub_purchase_allocations a ON a.id=e.allocation_id WHERE a.order_id=$1`,[orderId]);
  return rows.length===1?rows[0]:null;
 }
 async function snapJourney(db,reference){
@@ -415,19 +415,23 @@ async function oracleN35(db,{orderId}){
 }
 // N36 : modalité MANUAL de M01 (aucun second circuit) : chaque preuve physique de la commande porte la provenance MANUAL avec référence, jamais SCAN ni NULL.
 async function oracleN36(db,{orderId}){
- const {rows:pl}=await db.query(`SELECT p.evidence_method,length(btrim(COALESCE(p.evidence_ref,'')))>=6 AS ref_ok
+ const {rows:pl}=await db.query(`SELECT p.operation_type::text AS operation_type,p.evidence_method,length(btrim(COALESCE(p.evidence_ref,'')))>=6 AS ref_ok
    FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1`,[orderId]);
  ok(pl.length>0,'G6_N36_PRODUCT_GAP_NO_PLACEMENTS');
- ok(pl.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_'+[...new Set(pl.map(p=>p.evidence_method||'NULL'))].join('_'));
- const {rows:bb}=await db.query(`SELECT b.evidence_method,length(btrim(COALESCE(b.evidence_ref,'')))>=6 AS ref_ok FROM hub_box_bags b
-   JOIN hub_physical_units u ON u.id=b.bag_unit_id WHERE u.order_id=$1`,[orderId]);
- ok(bb.length>0,'G6_N36_PRODUCT_GAP_NO_BAG_LINK');
- ok(bb.every(b=>b.evidence_method==='MANUAL'&&b.ref_ok),'G6_N36_PRODUCT_GAP_BAG_LINK_NOT_MANUAL_'+[...new Set(bb.map(b=>b.evidence_method||'NULL'))].join('_'));
+ const receipts=pl.filter(p=>p.operation_type==='RECEIVE');
+ ok(receipts.length>0&&receipts.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_RECEIPT_NOT_MANUAL_'+[...new Set(receipts.map(p=>p.evidence_method||'NULL'))].join('_'));
+ // V35 : plus de sac. Réception Hub = MANUAL avec référence ; remplissage KOMBOX = une unité par SCAN d'étiquette, jamais NULL.
+ const {rows:bb}=await db.query(`SELECT p.evidence_method,s.label_id IS NOT NULL AS scanned FROM hub_physical_unit_placements p
+   JOIN hub_purchase_allocations a ON a.id=p.allocation_id LEFT JOIN hub_scan_label_box_scans s ON s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id
+   WHERE a.order_id=$1 AND p.operation_type='REPACK'`,[orderId]);
+ ok(bb.length>0,'G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
+ ok(bb.every(b=>b.evidence_method==='SCAN'),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_NOT_SCAN_'+[...new Set(bb.map(b=>b.evidence_method||'NULL'))].join('_'));
+ ok(bb.every(b=>b.scanned),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
  const {rows:[c]}=await db.query(`SELECT count(*)::int AS n FROM hub_custody_events e JOIN hub_physical_units u ON u.id=e.physical_unit_id WHERE u.order_id=$1`,[orderId]);
  ok(c.n>0,'G6_N36_PRODUCT_GAP_NO_CUSTODY_AUDIT');
  const {rows:[s]}=await db.query("SELECT count(*)::int AS n FROM scans WHERE order_id=$1 AND step='collected'",[orderId]);
  ok(s.n===1,'G6_N36_PRODUCT_GAP_HANDOFF_ATTESTATIONS_'+s.n);
- return {placements:pl.length,placements_manual:pl.length,bag_links:bb.length,bag_links_manual:bb.length,custody_events:c.n,collected_scans:s.n};
+ return {placements:pl.length,receipts_manual:receipts.length,kombox_fills_scanned:bb.length,custody_events:c.n,collected_scans:s.n};
 }
 // Documents confirmés de la commande : lecture seule, partagée par N37 et N38.
 async function docState(db,orderId){

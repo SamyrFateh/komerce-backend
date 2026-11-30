@@ -18,6 +18,8 @@ const {checkM06UnitScanCustody,checkM06UnitScanLineage}=require('./canonical/m06
 const {login}=require('./g6-hub-commitment-chromium');
 const env=process.env;
 const M06=env.G6_CANONICAL_SCENARIO==='M06';
+// V35 : tout parcours dynamique M01/M03 remplit la KOMBOX directement (HUB_KOMBOX_DIRECT), sans sac ni lien sac-KOMBOX.
+const DIRECT=!M06&&env.G6_DYNAMIC_FRESH_ORDER==='1';
 const OUT=path.resolve('test-results/g6-hub-shipment');
 const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress}=require('./canonical/actors/human-gestures');
@@ -28,7 +30,7 @@ const ALLOCATION=env.G6_CANONICAL_ALLOCATION_ID;
 const SC=require('./canonical/multi-po').importScope(env,{po:PO,allocation:ALLOCATION});
 const sameSet=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const placementIdsOf=s=>s.placement.map(p=>p.placement_id);
-const BOXREF=M06?'G6-M06-COMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
+const BOXREF=M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
 const BOX=env.G6_CANONICAL_BOX_ID;
 const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
 const HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-M01-REMISE-TRANSITAIRE-'+REF;
@@ -102,6 +104,17 @@ function checkBase(s){
   o.simulation_scope==='G6-BUYER'&&o.payment_status==='paid'&&
   o.po_status==='hub_received'&&o.sent_note?.startsWith('[SIMULATED / STAGING ONLY]')&&
   Number(o.payment_authorizations)===0),'G6_BOX_ORDER_SCOPE_INVALID');
+ if(DIRECT){
+  // Aucun sac : chaque placement actif de la commande est un REPACK par SCAN d'une unité dans la KOMBOX.
+  check(s.bag.length===0&&s.parcels.length===1&&s.parcels[0].id===PARCEL&&s.placement.length>=SC.items&&
+   s.placement.every(p=>p.physical_unit_id===BOX&&Number(p.quantity)===1&&p.operation_type==='REPACK'&&p.evidence_method==='SCAN'),
+   'G6_KOMBOX_DIRECT_CUSTODY_INVALID');
+  for(const allocationId of new Set(s.placement.map(p=>p.allocation_id))){
+   const rows=s.placement.filter(p=>p.allocation_id===allocationId);
+   checkM06UnitScanCustody({placement:rows},{boxId:BOX,allocationId,units:rows.length});
+  }
+  return;
+ }
  check(s.bag.length===1&&s.bag[0].id===BAG&&s.bag[0].reference===BAGREF&&s.bag[0].state==='PACKED'&&
   s.placement.length===SC.items&&sameSet(s.placement.map(p=>p.allocation_id),SC.allocations)&&
   s.placement.every(p=>p.physical_unit_id===BAG&&Number(p.quantity)===1&&p.operation_type==='REPACK'&&
@@ -119,6 +132,13 @@ function checkLink(s,boxId,placementIds){
    'G6_M06_DIRECT_BOX_LINEAGE_INVALID');
   // Each persisted effective row must reference exactly one scanned placement.
   checkM06UnitScanLineage(s,{boxId,allocationId:ALLOCATION,units:SC.units,placementIds});
+  return;
+ }
+ if(DIRECT){
+  check(s.box.length===1&&s.box[0].id===boxId&&s.box[0].unit_type==='MARKET_PARCEL'&&s.links.length===0&&
+   sameSet(placementIdsOf(s),placementIds)&&s.effective.length===s.placement.length&&
+   s.effective.every(e=>e.box_unit_id===boxId&&e.bag_unit_id===null&&Number(e.quantity)===1)&&
+   sameSet(s.effective.map(e=>e.placement_id),placementIds),'G6_KOMBOX_DIRECT_LINEAGE_INVALID');
   return;
  }
  check(s.box.length===1&&s.box[0].id===boxId&&s.box[0].unit_type==='MARKET_PARCEL'&&
@@ -282,9 +302,8 @@ async function main(){
      PARCEL==='95045ede-d5b8-405b-b65f-d9dbdddb4756'&&ALLOCATION==='3b430dcf-8662-44b4-a29f-27e38df19253'&&
      BOX==='6ca614e5-869c-40ab-80d7-3684974092fe')||
     (env.G6_DYNAMIC_FRESH_ORDER==='1'&&/^[A-Z0-9][A-Z0-9-]{5,63}$/.test(REF||'')&&
-     [ORDER,PO,BAG,PARCEL,ALLOCATION,BOX,...SC.pos,...SC.allocations].every(x=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(x||'')))&&
-     SC.pos[0]===PO&&SC.allocations[0]===ALLOCATION&&SC.pos.length===SC.items&&SC.allocations.length===SC.items&&SC.units===SC.items&&
-     /^KOM-ITEM-[A-Z0-9-]{8,}$/i.test(BAGREF||'')))&&!!env.DATABASE_URL,'G6_SHIPMENT_OWNER_STAGING_GUARD');
+     [ORDER,PO,PARCEL,ALLOCATION,BOX,...SC.pos,...SC.allocations].every(x=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(x||'')))&&
+     SC.pos[0]===PO&&SC.allocations[0]===ALLOCATION&&SC.pos.length===SC.items&&SC.allocations.length===SC.items&&SC.units===SC.items))&&!!env.DATABASE_URL,'G6_SHIPMENT_OWNER_STAGING_GUARD');
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_SHIPMENT_DB_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
