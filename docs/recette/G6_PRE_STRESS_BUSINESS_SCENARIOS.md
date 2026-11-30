@@ -259,3 +259,7 @@ Les requêtes Fable restent **inchangées** et en lecture seule ; la portée se 
 ## Rôles de coordination
 
 **ChatGPT** : lance les workflows déjà gouvernés et consigne le run + verdict sans forçage. **Opus** : lit ce contrat identique, mappe les mêmes IDs vers suites existantes, teste séparément sur fixtures OPUS, contre-expertise les divergences et ouvre une PR par cause si nécessaire. Chacun relit les preuves de l'autre ; aucun des deux ne peut s'auto-certifier en remplaçant une preuve humaine.
+
+## Limite connue N24 : stock local
+
+Un article de stock local n a pas d identite par unite (code physique au niveau SKU). Un doublon physique n est donc pas detectable : seul le plafond de quantite restante s applique (une attestation de remise maximum par unite disponible, jamais au-dela de qty_received moins qty_collected). L oracle N24 ne pretend pas prouver l unicite physique d une unite de stock local.
