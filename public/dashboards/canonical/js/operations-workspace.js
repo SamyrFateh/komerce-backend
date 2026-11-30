@@ -3367,6 +3367,12 @@
     });
     if (!(config.rows || []).length) return;
 
+    // V35 R3 : session de retrait (QR ou code client, scan article par article, confirmation globale). Le code manuel ci-dessous reste le repli.
+    const pickupSession = globalThis.KomerceRelayPickupSession;
+    if (pickupSession && context.mode === 'relay-execution' && context.user?.role === 'agent_relais') {
+      pickupSession.mount(slot, { document: doc, fetch: context.fetch, jsonRequest });
+    }
+
     const zone = doc.createElement('div');
     zone.className = 'kmc-workspace-manual-pickup';
     zone.setAttribute('data-manual-pickup-code', '');

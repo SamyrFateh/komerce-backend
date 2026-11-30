@@ -2193,3 +2193,15 @@ body.kmc-shell-v4 .kmc-operations-workspace[data-workspace-mode="execution"] > .
 .kmc-hub-po-v8-actions .kmc-hub-departure-table th:nth-child(2) {width:25%;}
 .kmc-hub-po-v8-actions .kmc-hub-departure-table th:nth-child(3) {width:26%;}
 .kmc-hub-po-v8-actions .kmc-hub-departure-table th:last-child {width:18%;}
+
+/* V35 R3 : session de retrait au relais (compteur, scan, retours vert/rouge). */
+.kmc-relay-pickup-session{display:grid;gap:8px;margin:0 0 12px;padding:12px;border:1px solid #dce4e9;border-radius:8px;background:#fff}
+.kmc-relay-pickup-title{margin:0;font-size:15px}
+.kmc-relay-pickup-open,.kmc-relay-pickup-scanrow,.kmc-relay-pickup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kmc-relay-pickup-open input,.kmc-relay-pickup-scanrow input{flex:1 1 260px;min-width:0;padding:9px 10px;border:1px solid #cbd8e0;border-radius:7px;font:inherit;font-size:14px}
+.kmc-relay-pickup-counter{font-size:16px}
+.kmc-relay-pickup-orders{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.kmc-relay-pickup-feedback{min-height:20px;font-size:13px;font-weight:650}
+.kmc-relay-pickup-feedback.is-success{color:#14633a;background:#e6f5ec;border-radius:6px;padding:6px 9px}
+.kmc-relay-pickup-feedback.is-critical{color:#8f1d1d;background:#fdeaea;border-radius:6px;padding:6px 9px}
+.kmc-relay-pickup-refocus,.kmc-relay-pickup-cancel{border:1px solid #cbd8e0;border-radius:7px;background:#fff;color:#31536c;font:inherit;font-size:13px;padding:8px 12px;cursor:pointer}
