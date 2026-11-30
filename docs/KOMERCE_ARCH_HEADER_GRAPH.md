@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 850
-- Files with full headers: 785
+- Scanned code files: 851
+- Files with full headers: 786
 - Files with lite headers: 65
-- Files with any headers: 850
+- Files with any headers: 851
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2201
-- Edges: 11020
-- DB tables: 269
-- Doctrines: 869
+- Graph nodes: 2204
+- Edges: 11028
+- DB tables: 270
+- Doctrines: 870
 - Impact areas: 213
-- Unresolved code edges: 1022
+- Unresolved code edges: 1023
 - Tables multi-écrivains directs (>=2): 100
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -61,7 +61,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - payments: 1
 - platform-ops: 2
 - providers-services: 7
-- purchasing: 53
+- purchasing: 54
 - recommendations: 6
 - refunds: 13
 - settlement: 3
@@ -96,7 +96,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 140
 - route-manifest: 1
 - schema: 1
-- service: 524
+- service: 525
 - service-policy: 1
 - state: 1
 - state-store: 1

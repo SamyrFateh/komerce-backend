@@ -81,7 +81,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 742 | 742 | 0 |
+| backend | 36 | 36 | 743 | 743 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -586,14 +586,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Transformer un besoin d'approvisionnement issu d'une commande en engagement fournisseur traçable (bon de commande), puis constater sa réception.
 
-- services: 53
+- services: 54
 - routes: 1
-- migrations: 18
+- migrations: 19
 - scripts: 14
-- tests: 92
-- tables owned (lifecycle): 15 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `supplier_execution_payments`, `supplier_payment_settlements`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
-- tables written: 15
-- interfaces exposed: 21
+- tests: 93
+- tables owned (lifecycle): 16 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
+- tables written: 16
+- interfaces exposed: 23
 - internal APIs: 14
 - dependencies (consumes): 14 — documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
 - consumers: 9 — catalog, dashboard, logistics, orders, payments, platform-ops, refunds, sourcing, decision-signals
@@ -925,6 +925,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `providers` | `providers-services` | single-writer | providers-services | market-delegation |
 | `purchase_lines` | `purchasing` | declared-table-owner | purchasing | dashboard, logistics, refunds |
 | `purchase_order_authorizations` | `purchasing` | declared-table-owner | purchasing | logistics |
+| `purchase_order_stage_notes` | `purchasing` | declared-table-owner | purchasing | — |
 | `purchase_orders` | `purchasing` | declared-table-owner | purchasing | dashboard, logistics, refunds |
 | `purchase_variance_decisions` | `purchasing` | declared-table-owner | purchasing | — |
 | `recipients` | `orders` | multi-writer-resolved-by-classification-signal | dashboard, orders | documents, economic-engine, logistics, notifications |
@@ -1452,18 +1453,18 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `POST /api/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
 | `GET /api/client-requests/{id}/attachments/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/markets/{id}/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/markets/{id}/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/markets/{id}/client-requests/{id}/attachments/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/close` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/reopen` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `DELETE /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/hub/client-requests` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/hub/client-requests/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `POST /api/hub/client-requests/{id}/messages` | market-delegation | `routes/client-requests.js` (resolved-owned) |
-| `GET /api/hub/client-requests/{id}/attachments/{id}` | market-delegation | `routes/client-requests.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-requests` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-requests/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/messages` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/markets/{id}/client-requests/{id}/attachments/{id}` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/close` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/reopen` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `POST /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `DELETE /api/markets/{id}/client-requests/{id}/hub-share` | market-delegation | `routes/market-local-stock.js` (resolved-owned) |
+| `GET /api/hub/client-requests` | market-delegation | `routes/hub.js` (resolved-different-owner) |
+| `GET /api/hub/client-requests/{id}` | market-delegation | `routes/hub.js` (resolved-different-owner) |
+| `POST /api/hub/client-requests/{id}/messages` | market-delegation | `routes/hub.js` (resolved-different-owner) |
+| `GET /api/hub/client-requests/{id}/attachments/{id}` | market-delegation | `routes/hub.js` (resolved-different-owner) |
 | `GET /api/market-delegation/markets/{id}/team` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
 | `POST /api/market-delegation/markets/{id}/team/invitations` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
 | `POST /api/market-delegation/team/invitations/{id}/accept` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
@@ -1604,6 +1605,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/purchasing/open-lines` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing/po/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing/po/{id}/commitment-pdf` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/po/{id}/stage-notes/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/po/{id}/stage-notes/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `POST /api/purchasing/po/prepare` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `POST /api/purchasing/po/{id}/detach` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `POST /api/purchasing/po/{id}/discard` | purchasing | `routes/purchasing.js` (resolved-owned) |
@@ -2386,12 +2389,16 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 - **[WRITER-NOT-OWNER]** wallet_transactions — table "wallet_transactions" : lifecycle owner = wallet (classification.signals.ownsTables), mais aussi écrite par dashboard
 - **[WRITER-NOT-OWNER]** wallets — table "wallets" : lifecycle owner = wallet (classification.signals.ownsTables), mais aussi écrite par dashboard
 
-### LIMITES DU GÉNÉRATEUR — hors dette (12)
+### LIMITES DU GÉNÉRATEUR — hors dette (16)
 
 - **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:backend — 30 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/canonical-pricing-atelier-views.test.js: path.join(CANONICAL, 'js', 'pricing-atelier-views.js') — limitation du modèle statique O5, jamais inventé
 - **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:boutique — 1 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope boutique (ex. public/boutique/tests/unit/modal-cart-sku-guard.test.js: bundleConfigPath) — limitation du modèle statique O5, jamais inventé
 - **[EXPOSE-ENTRY-UNPARSED]** logistics / GET/POST /api/parcels — entrée contract.exposes non parseable (attendu "METHOD /path")
 - **[EXPOSE-ENTRY-UNPARSED]** orders / GET/POST /api/orders — entrée contract.exposes non parseable (attendu "METHOD /path")
+- **[EXPOSED-ROUTE-OWNER-MISMATCH]** market-delegation / GET /api/hub/client-requests — contract.exposes déclare "GET /api/hub/client-requests" mais le contrat OpenAPI le résout vers "routes/hub.js", non déclaré dans market-delegation.files.routes
+- **[EXPOSED-ROUTE-OWNER-MISMATCH]** market-delegation / GET /api/hub/client-requests/{id} — contract.exposes déclare "GET /api/hub/client-requests/{id}" mais le contrat OpenAPI le résout vers "routes/hub.js", non déclaré dans market-delegation.files.routes
+- **[EXPOSED-ROUTE-OWNER-MISMATCH]** market-delegation / GET /api/hub/client-requests/{id}/attachments/{id} — contract.exposes déclare "GET /api/hub/client-requests/{id}/attachments/{id}" mais le contrat OpenAPI le résout vers "routes/hub.js", non déclaré dans market-delegation.files.routes
+- **[EXPOSED-ROUTE-OWNER-MISMATCH]** market-delegation / POST /api/hub/client-requests/{id}/messages — contract.exposes déclare "POST /api/hub/client-requests/{id}/messages" mais le contrat OpenAPI le résout vers "routes/hub.js", non déclaré dans market-delegation.files.routes
 - **[EXPOSED-ROUTE-UNRESOLVED]** infrastructure / GET /*.html — "GET /*.html" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[EXPOSED-ROUTE-UNRESOLVED]** infrastructure / GET /webhook/authkey-whatsapp — "GET /webhook/authkey-whatsapp" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)
 - **[INTERFACE-CONSUMER-FILE-UNRESOLVED]** dash:SourcingScannerView (/api/admin/customs-categories) — module consumer "SourcingScannerView" (scope dash, endpoint /api/admin/customs-categories) non résolu vers un fileId gouverné — INTERFACE-CONSUMER-FILE-UNRESOLVED
@@ -2413,7 +2420,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2452 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2454 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2493,7 +2500,7 @@ Meta Graph monté : oui.
 | dashboard | infrastructure | static-code | 113 | **DECLARED_AND_OBSERVED** |
 | dashboard | inventory | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | logistics | static-code, data-read, data-write | 40 | **DECLARED_AND_OBSERVED** |
+| dashboard | logistics | static-code, data-read, data-write | 41 | **DECLARED_AND_OBSERVED** |
 | dashboard | loyalty | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | market | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
@@ -2688,7 +2695,7 @@ Meta Graph monté : oui.
 | orders | market-delegation | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | orders | notifications | static-code | 15 | **DECLARED_AND_OBSERVED** |
 | orders | payments | static-code, interface | 9 | **DECLARED_AND_OBSERVED** |
-| orders | platform-ops | static-code | 43 | **DECLARED_AND_OBSERVED** |
+| orders | platform-ops | static-code | 44 | **DECLARED_AND_OBSERVED** |
 | orders | purchasing | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | orders | refunds | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | orders | shared-cart | static-code | 9 | **DECLARED_AND_OBSERVED** |
@@ -2741,7 +2748,7 @@ Meta Graph monté : oui.
 | purchasing | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | purchasing | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | incident-management | static-code | 2 | **DECLARED_AND_OBSERVED** |
-| purchasing | infrastructure | static-code | 61 | **DECLARED_AND_OBSERVED** |
+| purchasing | infrastructure | static-code | 62 | **DECLARED_AND_OBSERVED** |
 | purchasing | logistics | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | purchasing | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | purchasing | notifications | static-code | 11 | **DECLARED_AND_OBSERVED** |

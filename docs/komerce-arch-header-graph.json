@@ -13,19 +13,19 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 850,
-    "filesWithFullHeaders": 785,
+    "scannedCodeFiles": 851,
+    "filesWithFullHeaders": 786,
     "filesWithLiteHeaders": 65,
-    "filesWithAnyHeaders": 850,
+    "filesWithAnyHeaders": 851,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2201,
-    "edges": 11020,
-    "dbTables": 269,
-    "doctrines": 869,
+    "graphNodes": 2204,
+    "edges": 11028,
+    "dbTables": 270,
+    "doctrines": 870,
     "impactAreas": 213,
-    "unresolvedCodeEdges": 1022,
+    "unresolvedCodeEdges": 1023,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 100
   },
@@ -66,7 +66,7 @@
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
-    "purchasing": 53,
+    "purchasing": 54,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -116,7 +116,7 @@
     "schema": 1,
     "route": 140,
     "entrypoint": 1,
-    "service": 524,
+    "service": 525,
     "external-adapter": 2,
     "infrastructure": 1,
     "machine": 1,
@@ -127,7 +127,7 @@
   },
   "byCriticality": {
     "critical": 133,
-    "medium": 155,
+    "medium": 156,
     "high": 487,
     "low": 74,
     "unknown": 1
@@ -32342,6 +32342,51 @@
       "version": "2026-10"
     },
     {
+      "id": "services/purchasing-stage-notes.js",
+      "file": "services/purchasing-stage-notes.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "purchasing-stage-notes",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "grouped_purchase_order_id",
+        "stage_key",
+        "authenticated_hub_actor"
+      ],
+      "outputs": [
+        "immutable_internal_po_notes"
+      ],
+      "depends": [
+        "db.js"
+      ],
+      "usedBy": [
+        "routes/purchasing.js"
+      ],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_order_stage_notes"
+      ],
+      "dbWrite": [
+        "purchase_order_stage_notes"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "single_statement"
+      ],
+      "doctrine": [
+        "notes_are_not_business_transitions"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "hub"
+      ],
+      "version": "2026-11"
+    },
+    {
       "id": "services/purchasing-trigger-service.js",
       "file": "services/purchasing-trigger-service.js",
       "type": "file",
@@ -42886,6 +42931,11 @@
       "table": "supplier_execution_events"
     },
     {
+      "id": "db:purchase_order_stage_notes",
+      "type": "db-table",
+      "table": "purchase_order_stage_notes"
+    },
+    {
       "id": "db:pickup_client_sessions",
       "type": "db-table",
       "table": "pickup_client_sessions"
@@ -46659,6 +46709,11 @@
       "id": "doctrine:docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md",
       "type": "doctrine",
       "doctrine": "docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md"
+    },
+    {
+      "id": "doctrine:notes_are_not_business_transitions",
+      "type": "doctrine",
+      "doctrine": "notes_are_not_business_transitions"
     },
     {
       "id": "doctrine:qr_pickup_single_validation (P5-L5)",
@@ -100677,6 +100732,54 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "routes/purchasing.js",
+      "to": "services/purchasing-stage-notes.js",
+      "type": "uses",
+      "label": "routes/purchasing.js"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "db:purchase_order_stage_notes",
+      "type": "db-read",
+      "label": "purchase_order_stage_notes"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "db:purchase_order_stage_notes",
+      "type": "db-write",
+      "label": "purchase_order_stage_notes"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "doctrine:notes_are_not_business_transitions",
+      "type": "doctrine",
+      "label": "notes_are_not_business_transitions"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
       "from": "services/purchasing-trigger-service.js",
       "to": "db",
       "type": "depends",
@@ -127550,6 +127653,7 @@
         "services/purchasing-engagement-service.js",
         "services/purchasing-grouped-service.js",
         "services/purchasing-order-detail.js",
+        "services/purchasing-stage-notes.js",
         "services/purchasing-trigger-service.js",
         "services/repair-ordered-without-purchase-orders.js",
         "services/supplier-payment-settlement-service.js",
@@ -147864,6 +147968,44 @@
         "services/purchasing-grouped-service.js"
       ]
     },
+    "services/purchasing-stage-notes.js": {
+      "role": "purchasing-stage-notes",
+      "domain": "purchasing",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js"
+      ],
+      "directUsedBy": [
+        "routes/purchasing.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_order_stage_notes"
+      ],
+      "dbWrite": [
+        "purchase_order_stage_notes"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "notes_are_not_business_transitions"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "hub"
+      ],
+      "mustCheck": [
+        "db:purchase_order_stage_notes",
+        "db:purchase_orders",
+        "doctrine:notes_are_not_business_transitions",
+        "impact:hub",
+        "impact:purchasing",
+        "routes/purchasing.js"
+      ]
+    },
     "services/purchasing-trigger-service.js": {
       "role": "purchasing-trigger-service",
       "domain": "purchasing",
@@ -162729,6 +162871,12 @@
     },
     {
       "from": "services/purchasing-order-detail.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/purchasing-stage-notes.js",
       "to": "db.js",
       "type": "depends",
       "label": "db.js"

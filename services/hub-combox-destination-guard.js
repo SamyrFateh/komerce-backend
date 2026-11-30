@@ -8,7 +8,7 @@
  * @outputs       destination_mismatch_or_null
  * @depends       none
  * @used-by       services/hub-physical-identity.js
- * @db-read       hub_physical_unit_placements, hub_purchase_allocations
+ * @db-read       hub_physical_unit_placements, hub_purchase_allocations, order_items
  * @db-write      none
  * @db-txn        caller_owned_transaction_required
  * @doctrine      HUB-001 mono-relais COMBOX, same-market destination isolation

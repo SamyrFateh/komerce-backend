@@ -19185,6 +19185,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/purchasing-stage-notes.js",
+        "resolvedPath": "services/purchasing-stage-notes.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/g6-recipe-po-cancel-service.js",
         "resolvedPath": "services/g6-recipe-po-cancel-service.js",
         "status": "resolved-in-technical-graph"
@@ -19661,6 +19668,13 @@
       {
         "feature": "purchasing",
         "category": "migrations",
+        "declared": "migrations/458_hub_po_stage_notes.sql",
+        "resolvedPath": "migrations/458_hub_po_stage_notes.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "migrations",
         "declared": "migrations/404_manual_purchase_executions.sql",
         "resolvedPath": "migrations/404_manual_purchase_executions.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19775,6 +19789,13 @@
         "category": "tests",
         "declared": "tests/unit/purchasing-order-detail.test.js",
         "resolvedPath": "tests/unit/purchasing-order-detail.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/purchasing-stage-notes.test.js",
+        "resolvedPath": "tests/unit/purchasing-stage-notes.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -26778,7 +26799,7 @@
         "entry": "GET /api/markets/:code/client-requests",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26786,7 +26807,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26794,7 +26815,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/messages",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26802,7 +26823,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26810,7 +26831,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/close",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/close",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26818,7 +26839,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/reopen",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/reopen",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26826,7 +26847,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/hub-share",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26834,7 +26855,7 @@
         "entry": "DELETE /api/markets/:code/client-requests/:ref/hub-share",
         "method": "DELETE",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/client-requests.js",
+        "routeFile": "routes/market-local-stock.js",
         "status": "resolved-owned"
       },
       {
@@ -26842,32 +26863,32 @@
         "entry": "GET /api/hub/client-requests",
         "method": "GET",
         "path": "/api/hub/client-requests",
-        "routeFile": "routes/client-requests.js",
-        "status": "resolved-owned"
+        "routeFile": "routes/hub.js",
+        "status": "resolved-different-owner"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}",
-        "routeFile": "routes/client-requests.js",
-        "status": "resolved-owned"
+        "routeFile": "routes/hub.js",
+        "status": "resolved-different-owner"
       },
       {
         "feature": "market-delegation",
         "entry": "POST /api/hub/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/hub/client-requests/{id}/messages",
-        "routeFile": "routes/client-requests.js",
-        "status": "resolved-owned"
+        "routeFile": "routes/hub.js",
+        "status": "resolved-different-owner"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/client-requests.js",
-        "status": "resolved-owned"
+        "routeFile": "routes/hub.js",
+        "status": "resolved-different-owner"
       },
       {
         "feature": "market-delegation",
@@ -27986,6 +28007,22 @@
         "entry": "GET /api/purchasing/po/:po_id/commitment-pdf",
         "method": "GET",
         "path": "/api/purchasing/po/{id}/commitment-pdf",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "GET /api/purchasing/po/:po_id/stage-notes/:stage",
+        "method": "GET",
+        "path": "/api/purchasing/po/{id}/stage-notes/{id}",
+        "routeFile": "routes/purchasing.js",
+        "status": "resolved-owned"
+      },
+      {
+        "feature": "purchasing",
+        "entry": "POST /api/purchasing/po/:po_id/stage-notes/:stage",
+        "method": "POST",
+        "path": "/api/purchasing/po/{id}/stage-notes/{id}",
         "routeFile": "routes/purchasing.js",
         "status": "resolved-owned"
       },
@@ -33894,6 +33931,14 @@
       },
       {
         "boutiqueManifest": "orders-client",
+        "category": "boutique",
+        "declared": "../js/b-withdrawals.js",
+        "resolvedPath": "public/boutique/js/b-withdrawals.js",
+        "exists": true,
+        "status": "resolved-on-disk"
+      },
+      {
+        "boutiqueManifest": "orders-client",
         "category": "css",
         "declared": "../css/cart.css",
         "resolvedPath": "public/boutique/css/cart.css",
@@ -38799,6 +38844,10 @@
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
                 "targetFile": "services/hub-bag-box-service.js"
+              },
+              {
+                "sourceFileId": "routes/admin-operations-workspace.js",
+                "targetFile": "services/hub-combox-destination-guard.js"
               },
               {
                 "sourceFileId": "routes/admin-operations-workspace.js",
@@ -46995,6 +47044,10 @@
                 "targetFile": "public/boutique/js/b-store.js"
               },
               {
+                "sourceFileId": "public/boutique/js/b-withdrawals.js",
+                "targetFile": "public/boutique/js/b-utils.js"
+              },
+              {
                 "sourceFileId": "public/boutique/js/b-checkout.js",
                 "targetFile": "public/boutique/js/b-bus.js"
               },
@@ -49434,6 +49487,10 @@
             "evidence": [
               {
                 "sourceFileId": "services/purchasing-order-detail.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-stage-notes.js",
                 "targetFile": "db.js"
               },
               {
@@ -52451,7 +52508,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2452
+        "filesObserved": 2454
       },
       "boutique": {
         "filesObserved": 221,
@@ -56322,6 +56379,19 @@
       "lifecycleOwner": "providers-services",
       "resolution": "single-writer"
     },
+    "purchase_order_stage_notes": {
+      "writers": [
+        {
+          "feature": "purchasing",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
+    },
     "supplier_execution_payments": {
       "writers": [
         {
@@ -56805,8 +56875,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 742,
-        "technicalNodesOwned": 742,
+        "technicalNodesTotal": 743,
+        "technicalNodesOwned": 743,
         "technicalOrphans": 0
       },
       "dash": {
@@ -57228,6 +57298,26 @@
         "msg": "entrée contract.exposes non parseable (attendu \"METHOD /path\")"
       },
       {
+        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
+        "ref": "market-delegation / GET /api/hub/client-requests",
+        "msg": "contract.exposes déclare \"GET /api/hub/client-requests\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
+      },
+      {
+        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
+        "ref": "market-delegation / GET /api/hub/client-requests/{id}",
+        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
+      },
+      {
+        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
+        "ref": "market-delegation / GET /api/hub/client-requests/{id}/attachments/{id}",
+        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}/attachments/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
+      },
+      {
+        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
+        "ref": "market-delegation / POST /api/hub/client-requests/{id}/messages",
+        "msg": "contract.exposes déclare \"POST /api/hub/client-requests/{id}/messages\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
+      },
+      {
         "type": "EXPOSED-ROUTE-UNRESOLVED",
         "ref": "infrastructure / GET /*.html",
         "msg": "\"GET /*.html\" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
@@ -57272,8 +57362,8 @@
       "signals": 6,
       "debt": 6,
       "expectedTopology": 47,
-      "generatorLimitations": 12,
-      "classifiedCandidates": 65
+      "generatorLimitations": 16,
+      "classifiedCandidates": 69
     }
   }
 }

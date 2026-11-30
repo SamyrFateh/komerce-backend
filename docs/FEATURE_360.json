@@ -26853,7 +26853,7 @@
         "totalFiles": 115,
         "boutiqueManifest": "orders-client",
         "boutiqueFiles": {
-          "count": 19,
+          "count": 20,
           "files": [
             {
               "declared": "../css/cart.css",
@@ -26914,6 +26914,13 @@
             {
               "declared": "../js/b-tracking.js",
               "resolvedPath": "public/boutique/js/b-tracking.js",
+              "category": "boutique",
+              "exists": true,
+              "status": "resolved-on-disk"
+            },
+            {
+              "declared": "../js/b-withdrawals.js",
+              "resolvedPath": "public/boutique/js/b-withdrawals.js",
               "category": "boutique",
               "exists": true,
               "status": "resolved-on-disk"
@@ -30880,7 +30887,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 18,
+            "count": 19,
             "files": [
               {
                 "declared": "migrations/225_purchase_orders_exact_supplier_identity.sql",
@@ -30971,6 +30978,11 @@
                 "declared": "migrations/456_supplier_settlement_native_debit.sql",
                 "resolvedPath": "migrations/456_supplier_settlement_native_debit.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/458_hub_po_stage_notes.sql",
+                "resolvedPath": "migrations/458_hub_po_stage_notes.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -31060,7 +31072,7 @@
             ]
           },
           "services": {
-            "count": 53,
+            "count": 54,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -31125,6 +31137,11 @@
               {
                 "declared": "services/purchasing-order-detail.js",
                 "resolvedPath": "services/purchasing-order-detail.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/purchasing-stage-notes.js",
+                "resolvedPath": "services/purchasing-stage-notes.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -31330,7 +31347,7 @@
             ]
           },
           "tests": {
-            "count": 92,
+            "count": 93,
             "files": [
               {
                 "declared": "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
@@ -31688,6 +31705,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/purchasing-stage-notes.test.js",
+                "resolvedPath": "tests/unit/purchasing-stage-notes.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/purchasing-supplier-payment-settlements-route.test.js",
                 "resolvedPath": "tests/unit/purchasing-supplier-payment-settlements-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -31795,7 +31817,7 @@
             ]
           }
         },
-        "totalFiles": 178,
+        "totalFiles": 181,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -31822,6 +31844,10 @@
           },
           {
             "table": "purchase_order_authorizations",
+            "resolution": "declared-table-owner"
+          },
+          {
+            "table": "purchase_order_stage_notes",
             "resolution": "declared-table-owner"
           },
           {
@@ -31892,6 +31918,12 @@
           },
           {
             "table": "purchase_order_authorizations",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "purchase_order_stage_notes",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -32003,6 +32035,10 @@
             "resolution": "declared-table-owner"
           },
           {
+            "table": "purchase_order_stage_notes",
+            "resolution": "declared-table-owner"
+          },
+          {
             "table": "purchase_orders",
             "resolution": "declared-table-owner"
           },
@@ -32070,6 +32106,12 @@
           },
           {
             "table": "purchase_order_authorizations",
+            "mode": "RW",
+            "lifecycleOwner": "purchasing",
+            "ownershipStatus": "owner"
+          },
+          {
+            "table": "purchase_order_stage_notes",
             "mode": "RW",
             "lifecycleOwner": "purchasing",
             "ownershipStatus": "owner"
@@ -32232,7 +32274,7 @@
           }
         ],
         "httpInterfaces": {
-          "count": 21
+          "count": 23
         }
       },
       "businessDependencies": [
