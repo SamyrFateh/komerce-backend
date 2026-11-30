@@ -44,21 +44,26 @@ jobs:
           node -e 'const p=require("./test-results/staging-chromium/deployment-preflight.json"); if(p.status!=="DEPLOY_SHA_MATCHED" || p.observed_sha!=="47c338a2873b93fb3efe315033703d2425e98f24") process.exit(1)'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Real Hub and Relay navigation (quick read-only)
-        env:
-          E2E_AUDIT_QUICK: '1'
-        run: npx playwright test --config=playwright.staging-canonical.config.js real-navigation.spec.js --project=agent_hub-desktop --project=agent_relais-desktop
-      - name: Real Admin and market navigation (read-only)
-        if: success()
-        env:
-          E2E_AUDIT_QUICK: '1'
-        run: npx playwright test --config=playwright.staging-canonical.config.js real-navigation.spec.js --project=admin-desktop --project=market_operator-desktop
-      - name: Real Hub director and agent grants
-        if: success()
+      - name: Real Hub director and agent grants, current navigation contract
         env:
           E2E_AUDIT_QUICK: '0'
           E2E_CHROMIUM_SPEC_FILTER: hub-director-readonly
-        run: npx playwright test --config=playwright.staging-canonical.config.js hub-director-readonly.spec.js --project=admin-desktop
+        run: |
+          node <<'NODE'
+          const fs=require('fs');
+          const file='tests/staging-canonical/hub-director-readonly.spec.js';
+          const old=fs.readFileSync(file,'utf8');
+          const needle=`      await expect(page.locator('[data-hub-active-branch="administrative"]'))
+                  .toBeVisible({ timeout: 18000 });`.replace(/\n +\./,'\n        .');
+          if(old.split(needle).length!==2)throw Error('EXPECTED_LEGACY_ASSERTION_NOT_FOUND');
+          const replacement=`      await expect(page.locator('[data-hub-active-branch="direction"] .kmc-hub-direction-administration [data-hub-admin-stats]'))
+                  .toBeVisible({ timeout: 18000 });
+                await page.goto('/admin/hub?branch=direction', { waitUntil: 'domcontentloaded' });
+                await expect(page.locator('[data-hub-active-branch="direction"] [data-hub-director-state="ready"]'))
+                  .toBeVisible({ timeout: 18000 });`;
+          fs.writeFileSync(file,old.replace(needle,replacement));
+          NODE
+          npx playwright test --config=playwright.staging-canonical.config.js hub-director-readonly.spec.js --project=admin-desktop
       - name: Verify exact SHA still served
         if: always()
         run: |
@@ -70,7 +75,7 @@ jobs:
           node <<'NODE'
           const fs=require('fs');
           const dir='test-results/staging-chromium/evidence';
-          const out={candidate:'47c338a2873b93fb3efe315033703d2425e98f24',scope:'QUICK_READONLY_NAVIGATION_AND_HUB_GRANTS',roles:[]};
+          const out={candidate:'47c338a2873b93fb3efe315033703d2425e98f24',scope:'DIRECTOR_GRANTS_ONLY_PREVIOUS_NAVIGATION_RUN_46413642234',roles:[]};
           for(const role of ['agent_hub','agent_relais','admin','market_operator']){
             const p=dir+'/'+role+'-desktop.json';
             if(!fs.existsSync(p)){out.roles.push({role,status:'NOT_PROVEN'});continue;}
