@@ -743,7 +743,7 @@
     // Poste PO opérationnel par défaut ; ancienne lecture accessible en secours.
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
-    let visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
+    let visualScannerPanel=null, visualScannerDock=null, visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
     // Ne jamais exposer la table historique pendant la première lecture PO.
     // Exécuté synchroniquement avant toute attente réseau ou paint.
     const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
@@ -975,7 +975,7 @@
         const heading=make(doc,'div','kmc-hub-po-v8-heading');
         heading.append(make(doc,'h2','kmc-hub-po-v8-title',user?.role==='admin'?'Direction Hub · Tous les marchés':marketReadOnly?'Hub · Mes marchés':'Hub · Tous les marchés'));
         top.appendChild(heading);
-        if(canOperate){
+        if(user?.role==='admin'){
           const manage=make(doc,'a','kmc-hub-po-v8-manage','Gestion');
           manage.setAttribute('href',HUB_PATH+'?branch=direction');manage.setAttribute('data-hub-v8-manage','');top.appendChild(manage);
         }
@@ -984,15 +984,50 @@
         visualMarketSelect=make(doc,'select','');visualMarketSelect.setAttribute('aria-label','Filtrer les PO par marché');visualMarketSelect.setAttribute('data-hub-v8-market','');
         visualMarketSelect.addEventListener('change',()=>{visualMarket=visualMarketSelect.value;renderVisualPO();});
         search.remove();search.placeholder='Rechercher une PO, commande, QR…';search.setAttribute('aria-label',search.placeholder);toolbar.append(visualMarketSelect,search);
-        search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const code=safe(search.value).trim().toUpperCase();if(!code)return;const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));if(matches.length===1)visualSelect(createVisualEntry(matches[0]));});
+        // Identification d'un dossier par code exact : même chemin pour la recherche, « Ouvrir » et le scanner téléphone.
+        const openByCode=raw=>{
+          const code=safe(raw).trim().toUpperCase();if(!code)return null;
+          const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));
+          if(matches.length===1){visualSelect(createVisualEntry(matches[0]));return {ok:true,message:'PO '+displayPORef(matches[0])+' ouverte'};}
+          return {ok:false,message:matches.length>1?'Plusieurs PO correspondent à '+code+'.':'Aucune PO ne correspond à '+code+'.'};
+        };
+        search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();openByCode(search.value);});
         const openCode=make(doc,'button','kmc-hub-po-v8-open','Ouvrir');openCode.type='button';openCode.setAttribute('data-hub-v8-open','');
         openCode.addEventListener('click',()=>search.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Enter',cancelable:true})));
         toolbar.append(openCode,visualControls);
+        if(user?.role==='agent_hub'){
+          // Scanner téléphone (lecteur clavier) : même identification que la recherche, aucune mutation métier.
+          let enabled=false,accepted=0,last=null;
+          const panel=make(doc,'section','kmc-hub-scanner');panel.setAttribute('data-hub-scanner','');panel.setAttribute('aria-label','Lecteur de QR Barcode to PC');
+          const dock=make(doc,'div','kmc-hub-scanner-dock');dock.setAttribute('data-hub-scanner-dock','');
+          const submit=input=>{const result=openByCode(input.value);input.value='';if(!result){last={ok:false,message:'Aucun code reçu — scannez le QR ou vérifiez la transmission clavier.'};}else{last=result;if(result.ok)accepted++;}paint(true);};
+          const toggle=(label,primary)=>{const b=make(doc,'button','kmc-hub-scanner-btn'+(primary?' is-primary':''),label);b.type='button';b.setAttribute('data-hub-scanner-toggle','');b.addEventListener('click',()=>{enabled=!enabled;paint(enabled);});return b;};
+          function paint(focus){
+            const state=enabled?'Prêt à recevoir un scan':'Scanner désactivé';
+            const head=make(doc,'div','kmc-hub-scanner-head');head.append(make(doc,'strong','','Scanner téléphone'),make(doc,'span','kmc-hub-scanner-state',state));
+            const controls=make(doc,'div','kmc-hub-scanner-controls');let input=null;
+            if(enabled){
+              input=make(doc,'input','kmc-hub-scanner-input');input.setAttribute('aria-label','Réception des scans du téléphone');input.placeholder='Scanner un QR…';input.autocomplete='off';input.setAttribute('inputmode','none');
+              input.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();submit(input);});
+              const ok=make(doc,'button','kmc-hub-scanner-btn','Valider');ok.type='button';ok.addEventListener('click',()=>submit(input));
+              controls.append(input,ok,toggle('Désactiver',false));
+            }else controls.appendChild(toggle('Activer le scanner',true));
+            const caption=make(doc,'p','kmc-hub-scanner-caption','Scanner une PO, une référence de commande ou une KOMBOX ouverte.');
+            const status=make(doc,'div','kmc-hub-scanner-last'+(last?(last.ok?' is-ok':' is-error'):''));status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+            status.append(make(doc,'strong','',last?(last.ok?'✓ ':'✕ ')+last.message:(enabled?'Prêt — aucun scan reçu':'Scanner désactivé — aucun scan reçu')+'.'),make(doc,'span','',accepted+' scan(s) accepté(s)'));
+            const top=make(doc,'div','kmc-hub-scanner-top');top.append(head,controls,caption);
+            panel.replaceChildren(top,status);
+            dock.replaceChildren(make(doc,'span','kmc-hub-scanner-dock-state',state),toggle(enabled?'Désactiver':'Activer le scanner',!enabled));
+            if(focus&&input&&input.focus)input.focus();
+          }
+          paint(false);
+          visualScannerPanel=panel;visualScannerDock=dock;
+        }
         visualTitle=top;
-        visualChrome.append(toolbar,headerCount);
+        visualChrome.append(...(visualScannerPanel?[visualScannerPanel]:[]),toolbar,headerCount);
         visualConnectionNotice=make(doc,'p','kmc-hub-connection-notice','Connexion interrompue · données potentiellement périmées. Reconnexion automatique.');visualConnectionNotice.setAttribute('role','status');visualConnectionNotice.hidden=true;
         visualFoot=make(doc,'p','kmc-hub-po-v8-footnote','Les PO avancent indépendamment. Les ateliers d’emballage et d’expédition regroupent les articles par marché, relais et rail, quelle que soit leur PO.');
-        visualHost.append(visualConnectionNotice,visualTitle,visualTabs,visualChrome,visualBoard,visualFoot,visualPanels);
+        visualHost.append(visualConnectionNotice,visualTitle,visualTabs,visualChrome,visualBoard,visualFoot,visualPanels,...(visualScannerDock?[visualScannerDock]:[]));
         root.insertBefore(visualHost,scroll);
       }
       scroll.hidden=true;visualHost.hidden=false;
@@ -1131,8 +1166,13 @@
               const tasks=groupsFor(work);
               if(work.kind==='boxes'&&tasks.length){
                 const open=tasks.reduce((n,w)=>n+w.boxes_in_progress,0),toPlace=tasks.reduce((n,w)=>n+w.to_pack,0);
-                const multi=make(doc,'div','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-multi-kombox');
+                const multi=make(doc,user?.role==='agent_hub'&&!marketReadOnly?'button':'div','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-multi-kombox');
                 multi.setAttribute('data-hub-multi-kombox','');
+                if(multi.tagName==='BUTTON'||multi.type==='button'){
+                  multi.type='button';
+                  // L'atelier canonique est lu par marché : un onglet par marché concerné, le premier est affiché.
+                  multi.addEventListener('click',()=>{const marketsOpen=[...new Set(tasks.map(w=>w.market))].sort();for(const m of marketsOpen.slice().reverse())openLogistics(m,'boxes');});
+                }
                 multi.append(make(doc,'strong','','Atelier multi-KOMBOX'),make(doc,'small','kmc-hub-po-v8-muted',open+' ouvertes · '+toPlace+' articles à placer'));
                 body.push(multi);
               }
@@ -1803,9 +1843,11 @@
     });
     header.appendChild(focusToggle);
     applyFocus();
-    const v42Chrome=role==='admin'&&branch==='operations'&&params.get('ux')!=='legacy';
+    const v42Chrome=(role==='admin'||role==='agent_hub')&&branch==='operations'&&params.get('ux')!=='legacy';
     if(v42Chrome)root.classList.add('is-v42-chrome');
     if(!v42Chrome)root.appendChild(header);
+    // Poste Agent Hub : plein poste par défaut, navigation récupérable par un petit bouton discret (hors maquette).
+    else if(role==='agent_hub')root.appendChild(focusToggle);
     const nav=make(doc,'nav','kmc-hub-app-branches');
     nav.setAttribute('aria-label','Postes de travail Hub');
     for(const id of ['operations','direction',...(requestsAllowed?['requests']:[])]){

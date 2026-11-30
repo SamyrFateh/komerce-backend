@@ -124,3 +124,35 @@ test('Direction Hub : lecture seule, aucune requête d’écriture au chargement
   await mount(page);
   expect(writes).toEqual([]);
 });
+
+test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant, Atelier multi-KOMBOX ouvrable', async ({ page }) => {
+  const writes = [];
+  page.on('request', r => { if (new URL(r.url()).hostname === 'komerce.test' && r.method() !== 'GET') writes.push(r.method()); });
+  await mount(page, 'agent_hub');
+  await expect(page.getByRole('heading', { name: 'Hub · Tous les marchés', exact: true })).toBeVisible();
+  await expect(page.locator('[data-hub-v8-manage]')).toHaveCount(0);
+  await expect(page.getByText('Agrandir le Kanban')).toHaveCount(0);
+  await expect(page.locator('[data-hub-lane-role]')).toHaveText([
+    'Responsable Hub · Consultation', 'Agents Hub · Actions', 'Agents Hub · Actions', 'Agents Hub · Actions', 'Agents Relais · Consultation']);
+  const scanner = page.locator('[data-hub-scanner]');
+  await expect(scanner).toContainText('Scanner téléphone');
+  await expect(scanner).toContainText('Scanner désactivé — aucun scan reçu.');
+  await expect(scanner).toContainText('0 scan(s) accepté(s)');
+  await expect(page.locator('[data-hub-scanner-dock]')).toContainText('Scanner désactivé');
+  // Le panneau est au-dessus des filtres.
+  const [scanBox, filterBox] = [await scanner.boundingBox(), await page.locator('.kmc-hub-po-v8-toolbar').boundingBox()];
+  expect(scanBox.y).toBeLessThan(filterBox.y);
+  if (process.env.HUB_V42_SHOTS) await page.screenshot({ path: path.join(SHOTS, 'agent-app.png') });
+  // Activation par le panneau ou par le bouton flottant, scan inconnu refusé sans mutation.
+  await page.locator('[data-hub-scanner-dock] [data-hub-scanner-toggle]').click();
+  await expect(scanner).toContainText('Prêt à recevoir un scan');
+  await scanner.getByPlaceholder('Scanner un QR…').fill('INCONNU-1');
+  await scanner.getByPlaceholder('Scanner un QR…').press('Enter');
+  await expect(scanner).toContainText('Aucune PO ne correspond à INCONNU-1.');
+  await expect(scanner).toContainText('0 scan(s) accepté(s)');
+  // L'Atelier multi-KOMBOX s'ouvre depuis sa carte : un onglet par marché concerné.
+  await page.locator('[data-hub-multi-kombox]').click();
+  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · CM');
+  await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · KM');
+  expect(writes).toEqual([]);
+});

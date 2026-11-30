@@ -47,3 +47,9 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - Gestion renvoie vers ?branch=direction (existant). Dossier PO à deux volets, retrait, anomalie, garde de rail, pagination : inchangés.
 - Preuve de forme : tests/e2e/hub-v42-direction-form.spec.js (enregistré dans playwright.config.js) ; unitaires canonical-hub-workstation mis à jour (6 colonnes).
 - Suite : vue 2 Agent Hub après revue Opus.
+
+### Phase D — vue 2 Agent Hub (à relire par Opus)
+- Poste Agent Hub : même tableau que Direction, sous-titres côté agent (Responsable Hub · Consultation / Agents Hub · Actions), sans bouton Gestion, panneau « Scanner téléphone » au-dessus des filtres (activer, saisie, Valider, compteur de scans acceptés, aucune mutation : identification de PO par code exact, même chemin que « Ouvrir »), bouton scanner flottant, Atelier multi-KOMBOX ouvrable depuis sa carte (un onglet atelier par marché concerné).
+- Captures : fidelite-v42/agent-app.png et agent-maquette.png.
+- Écarts assumés : pas de QR de test (aucun générateur QR côté navigateur, c'est un artefact de prototype) ; plein poste conservé par défaut pour l'agent (la navigation du shell reste récupérable par un petit bouton « Réafficher la navigation »), sinon le dossier PO à deux volets déborde sous 1440 px.
+- Suite : vue 3 Relais après revue Opus.
