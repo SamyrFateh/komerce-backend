@@ -35,3 +35,11 @@ test('sans phase connue : tout est à venir ; le montage remplace l\'en-tête ex
   expect(root.children).toHaveLength(1);
   expect(root.children[0].children[0].children[4].attrs['data-state']).toBe('current');
 });
+
+test('markup() : même en-tête en balisage pour les postes en HTML (Relais), étape active marquée', () => {
+  const html = header.markup({ active: 'relay_receipt' });
+  expect((html.match(/data-hub-phase="/g) || [])).toHaveLength(6);
+  expect(html).toContain('data-hub-phase="relay_receipt" data-state="current" aria-current="step"');
+  expect(html).toContain('data-hub-phase="shipping" data-state="done"');
+  expect(header.markup({})).not.toContain('aria-current');
+});
