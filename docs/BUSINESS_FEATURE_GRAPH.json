@@ -14061,6 +14061,13 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "services/hub-box-article-removal.js",
+        "resolvedPath": "services/hub-box-article-removal.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/hub-physical-codes.js",
         "resolvedPath": "services/hub-physical-codes.js",
         "status": "resolved-in-technical-graph"
@@ -14392,6 +14399,13 @@
         "category": "tests",
         "declared": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
         "resolvedPath": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/hub-box-article-removal-postgres.test.js",
+        "resolvedPath": "tests/integration/hub-box-article-removal-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -19192,6 +19206,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/purchasing-line-anomaly.js",
+        "resolvedPath": "services/purchasing-line-anomaly.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/g6-recipe-po-cancel-service.js",
         "resolvedPath": "services/g6-recipe-po-cancel-service.js",
         "status": "resolved-in-technical-graph"
@@ -19796,6 +19817,13 @@
         "category": "tests",
         "declared": "tests/unit/purchasing-stage-notes.test.js",
         "resolvedPath": "tests/unit/purchasing-stage-notes.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/purchasing-line-anomaly.test.js",
+        "resolvedPath": "tests/unit/purchasing-line-anomaly.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -43161,6 +43189,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/hub-box-article-removal-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -49476,8 +49508,16 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/purchasing-line-anomaly.js",
+                "targetFile": "services/incident-write-service.js"
+              },
+              {
                 "sourceFileId": "services/supplier-shortage-service.js",
                 "targetFile": "services/incident-write-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/purchasing-line-anomaly.test.js",
+                "targetFile": "services/incident-governance.js"
               },
               {
                 "sourceFileId": "tests/unit/supplier-shortage-refund.test.js",
@@ -49501,6 +49541,10 @@
               },
               {
                 "sourceFileId": "services/purchasing-stage-notes.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-line-anomaly.js",
                 "targetFile": "db.js"
               },
               {
@@ -49857,6 +49901,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/purchasing-line-anomaly.js",
+                "targetFile": "services/client-notification-service.js"
+              },
+              {
                 "sourceFileId": "services/g6-recipe-po-cancel-service.js",
                 "targetFile": "utils/alerts.js"
               },
@@ -49887,6 +49935,10 @@
               {
                 "sourceFileId": "services/supplier-shortage-service.js",
                 "targetFile": "utils/alerts.js"
+              },
+              {
+                "sourceFileId": "tests/unit/purchasing-line-anomaly.test.js",
+                "targetFile": "services/client-notification-service.js"
               },
               {
                 "sourceFileId": "tests/unit/purchasing-trigger-service.test.js",
@@ -52518,7 +52570,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2454
+        "filesObserved": 2458
       },
       "boutique": {
         "filesObserved": 221,
@@ -56870,8 +56922,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 743,
-        "technicalNodesOwned": 743,
+        "technicalNodesTotal": 745,
+        "technicalNodesOwned": 745,
         "technicalOrphans": 0
       },
       "dash": {

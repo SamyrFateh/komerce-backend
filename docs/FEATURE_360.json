@@ -18983,7 +18983,7 @@
             ]
           },
           "services": {
-            "count": 58,
+            "count": 59,
             "files": [
               {
                 "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
@@ -19008,6 +19008,11 @@
               {
                 "declared": "services/hub-bag-box-service.js",
                 "resolvedPath": "services/hub-bag-box-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/hub-box-article-removal.js",
+                "resolvedPath": "services/hub-box-article-removal.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -19278,7 +19283,7 @@
             ]
           },
           "tests": {
-            "count": 114,
+            "count": 115,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -19343,6 +19348,11 @@
               {
                 "declared": "tests/integration/auto-parcel-reference-postgres.test.js",
                 "resolvedPath": "tests/integration/auto-parcel-reference-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/hub-box-article-removal-postgres.test.js",
+                "resolvedPath": "tests/integration/hub-box-article-removal-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19873,7 +19883,7 @@
             ]
           }
         },
-        "totalFiles": 222,
+        "totalFiles": 224,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -31082,7 +31092,7 @@
             ]
           },
           "services": {
-            "count": 54,
+            "count": 55,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -31142,6 +31152,11 @@
               {
                 "declared": "services/purchasing-grouped-service.js",
                 "resolvedPath": "services/purchasing-grouped-service.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/purchasing-line-anomaly.js",
+                "resolvedPath": "services/purchasing-line-anomaly.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -31357,7 +31372,7 @@
             ]
           },
           "tests": {
-            "count": 93,
+            "count": 94,
             "files": [
               {
                 "declared": "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
@@ -31700,6 +31715,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/purchasing-line-anomaly.test.js",
+                "resolvedPath": "tests/unit/purchasing-line-anomaly.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/purchasing-order-detail.test.js",
                 "resolvedPath": "tests/unit/purchasing-order-detail.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -31827,7 +31847,7 @@
             ]
           }
         },
-        "totalFiles": 181,
+        "totalFiles": 183,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

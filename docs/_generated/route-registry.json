@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-30T17:34:45.500Z",
+  "generatedAt": "2026-11-30T17:41:04.578Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 933,
+  "count": 935,
   "routes": [
     {
       "method": "GET",
@@ -8136,6 +8136,16 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/purchasing/po/:po_id/anomalies",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/po/:po_id/anomalies",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/purchasing/po/:po_id/attach",
       "mountPrefix": "/api/purchasing",
@@ -8210,6 +8220,16 @@
       "fullPath": "/api/purchasing/po/:po_id/discard",
       "mountPrefix": "/api/purchasing",
       "localPath": "/po/:po_id/discard",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/purchasing/po/:po_id/lines/:line_id/anomaly",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/po/:po_id/lines/:line_id/anomaly",
       "routeFile": "routes/purchasing.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

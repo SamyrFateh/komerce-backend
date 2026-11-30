@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 851
-- Files with full headers: 786
+- Scanned code files: 853
+- Files with full headers: 788
 - Files with lite headers: 65
-- Files with any headers: 851
+- Files with any headers: 853
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2204
-- Edges: 11030
+- Graph nodes: 2207
+- Edges: 11053
 - DB tables: 270
-- Doctrines: 870
+- Doctrines: 871
 - Impact areas: 213
-- Unresolved code edges: 1023
-- Tables multi-écrivains directs (>=2): 100
+- Unresolved code edges: 1024
+- Tables multi-écrivains directs (>=2): 101
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -45,7 +45,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 25
 - inventory: 2
 - local-stock: 4
-- logistics: 77
+- logistics: 78
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -61,7 +61,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - payments: 1
 - platform-ops: 2
 - providers-services: 7
-- purchasing: 54
+- purchasing: 55
 - recommendations: 6
 - refunds: 13
 - settlement: 3
@@ -96,7 +96,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 140
 - route-manifest: 1
 - schema: 1
-- service: 525
+- service: 526
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -114,6 +114,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - ui-runtime: 2
 - ui-service: 5
 - ui-state: 1
+- unknown: 1
 - util: 32
 - util-ui: 1
 - utility: 2
@@ -889,6 +890,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/market-structure-charge-reference.js -> charges
 - WRITE routes/client-notifications.js -> client_notifications
 - WRITE services/client-notification-service.js -> client_notifications
+- WRITE services/purchasing-line-anomaly.js -> client_notifications
 - WRITE services/market-delegation-client-request-service.js -> client_requests
 - WRITE services/pricing-strategy-service.js -> competitor_prices
 - WRITE services/conversation-service.js -> conversation_attachments
@@ -932,7 +934,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-config.js -> finance_config
 - WRITE services/economic-engine-queries.js -> finance_config
 - WRITE bootstrap/crons.js -> financial_movement_documents
-- WRITE services/financial-journal-projectors.js -> financial_movement_documents
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -1069,7 +1070,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notification_log: 9 écrivains directs — services/notification-service.js, services/notifications/internals.js, services/notifications/loyalty.js, services/notifications/misc.js, services/notifications/notification-service.js, services/notifications/order.js, services/notifications/otp-auth.js, services/notifications/parcel.js, services/simulator/state-advancer.js
 - order_items: 9 écrivains directs — routes/admin/delete-order-cascade.js, routes/admin/system.js, services/order-checkout-persistence.js, services/order-checkout-service.js, services/order-item-availability-service.js, services/order-item-refund-settlement.js, services/order-status-machine.js, services/sav-replacement-order.js, services/scan-engine.js
 - supplier_execution_events: 9 écrivains directs — services/supplier-execution-persistence.js, services/supplier-payment-orchestrator.js, services/supplier-payment-proof-persistence.js, services/supplier-payment-state.js, services/suppliers/cj-billing-history-reconciliation.js, services/suppliers/cj-payment-recovery.js, services/suppliers/cj-supplier-payment-runtime.js, services/suppliers/supplier-fulfillment-persistence.js, services/suppliers/supplier-fulfillment-runtime.js
-- incidents: 7 écrivains directs — services/incident-escalation.js, services/incident-service.js, services/incident-write-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/relay-shipment-receipt.js, services/supplier-shortage-service.js
+- incidents: 8 écrivains directs — services/incident-escalation.js, services/incident-service.js, services/incident-write-service.js, services/purchasing-completion-service.js, services/purchasing-engagement-service.js, services/purchasing-line-anomaly.js, services/relay-shipment-receipt.js, services/supplier-shortage-service.js
 - pickup_print_tokens: 7 écrivains directs — bootstrap/crons.js, routes/pickup-secret.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/pickup-secret-access-service.js, services/pickup-secret-customer-rotation-service.js, services/pickup-secret-rotation-service.js
 - pickup_reveal_codes: 7 écrivains directs — bootstrap/crons.js, routes/pickup-secret.js, services/pickup-collection-recorder.js, services/pickup-collection-service.js, services/pickup-secret-access-service.js, services/pickup-secret-customer-rotation-service.js, services/pickup-secret-rotation-service.js
 - purchase_lines: 7 écrivains directs — services/g6-recipe-po-cancel-service.js, services/purchase-line-snapshot.js, services/purchasing-admin-service.js, services/purchasing-cancel-service.js, services/purchasing-engagement-service.js, services/purchasing-grouped-service.js, services/purchasing-trigger-service.js
@@ -1102,6 +1103,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - cash_collections: 3 écrivains directs — services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - catalog_field_overrides: 3 écrivains directs — services/catalog-overrides.js, services/product-admin-service.js, services/refinery-fr-recheck.js
 - charges: 3 écrivains directs — bootstrap/startup-migrations.js, services/economic-engine-queries.js, services/market-structure-charge-reference.js
+- client_notifications: 3 écrivains directs — routes/client-notifications.js, services/client-notification-service.js, services/purchasing-line-anomaly.js
 - financial_movement_documents: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - financial_movements: 3 écrivains directs — bootstrap/crons.js, services/financial-journal-projectors.js, services/financial-journal.js
 - international_shipment_events: 3 écrivains directs — services/hub-box-shipment-service.js, services/international-shipment-journey.js, services/relay-shipment-receipt.js
@@ -1118,7 +1120,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - wallet_credit_lots: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 - assignment_memberships: 2 écrivains directs — services/market-delegation-service.js, services/market-delegation-team-service.js
 - business_rules: 2 écrivains directs — routes/admin-rules.js, utils/rules.js
-- business_rules_history: 2 écrivains directs — routes/admin-rules.js, utils/rules.js
 
 ## DB Write / Write-Via Overlap Warnings
 

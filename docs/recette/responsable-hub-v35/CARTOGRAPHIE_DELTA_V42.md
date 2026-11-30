@@ -82,3 +82,12 @@ C1, C2, C4, C5, C6, C7, C8 : implémentation directe en phase C. **C3 et C9 : co
 - **Traçabilité.** Les placements restent append-only (`removed_at`) ; la lecture PO ↔ articles ↔ KOMBOX ignore les lignes retirées.
 - **Tests prévus.** Positif : placer, retirer, replacer. Négatifs : KOMBOX fermée, KOMBOX expédiée, mauvais scan, MANUAL sans preuve, article d'une autre KOMBOX. PG pour les deux sens de traçabilité.
 - **Aucun code C3 / C9 avant revue.**
+
+## 6. Revue Opus des lots 1 à 3 : décisions et état d'implémentation
+
+- **C8 (fait).** Rail comparé en valeur effective via `resolveOrderItemTransportRail` (NULL = rail par défaut du registre, aujourd'hui SEA_STANDARD) ; verrou `FOR UPDATE` de l'unité cible déjà pris par `lockUnits` avant `checkBoxDestination` ; dépendance logistics vers economic-engine déclarée.
+- **C2 (fait).** Sans `lines`, chaque ligne active est confirmée à sa quantité commandée ; `CONFIRMED_PRICE_REQUIRED` et la preuve manuelle restent exigés (test).
+- **C3 (fait).** `createSupplierLineAnomalyIncident` (sous-type `supplier_line_anomaly`, PURCHASING / UPSTREAM_TRUTH), `POST /api/purchasing/po/:po_id/lines/:line_id/anomaly`, `GET /po/:po_id/anomalies`. Pas de migration. `notify_clients` n'utilise aucun garde ad hoc : il réutilise le garde de recette G6 (`KOMERCE_ENV=staging` et commande `simulation_scope=G6-BUYER`) ; hors recette la demande est refusée en 403 `ANOMALY_NOTIFICATION_RECETTE_ONLY`, jamais ignorée.
+- **C9 (fait, migration 463 relue).** Option B retenue (l'option A est refusée : elle effacerait l'historique). `hub_scan_label_box_scans` : `id` (nouvelle clé), `removed_at`, `removed_by`, unique partiel `WHERE removed_at IS NULL`. Tous les lecteurs filtrent la preuve active. Retrait : `removeAllocationFromBox` (REPACK inverse via `moveAllocationQuantity`, option `keepSourceOpen` pour que la KOMBOX vidée reste ouverte), route `POST /market/:marketCode/boxes/:unitId/unfill`.
+- **Destination du retour (C9).** L'unité de réception d'origine (`from_unit_id` de la preuve de placement) si elle est encore dans un état modifiable ; sinon une unité d'attente de type existant `SUPPLIER_PACKAGE` (référence `RETOUR-<KOMBOX>-xxxxxx`, `external_ref = return-from-box:<id>`), réutilisée tant qu'elle est ouverte. Aucun nouveau type d'unité. L'article réapparaît dans les quantités à mettre en KOMBOX.
+

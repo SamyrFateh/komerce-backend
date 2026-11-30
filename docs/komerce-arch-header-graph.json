@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 851,
-    "filesWithFullHeaders": 786,
+    "scannedCodeFiles": 853,
+    "filesWithFullHeaders": 788,
     "filesWithLiteHeaders": 65,
-    "filesWithAnyHeaders": 851,
+    "filesWithAnyHeaders": 853,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2204,
-    "edges": 11030,
+    "graphNodes": 2207,
+    "edges": 11053,
     "dbTables": 270,
-    "doctrines": 870,
+    "doctrines": 871,
     "impactAreas": 213,
-    "unresolvedCodeEdges": 1023,
+    "unresolvedCodeEdges": 1024,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 100
+    "multiWriterTables": 101
   },
   "byDomain": {
     "infrastructure": 25,
@@ -42,7 +42,7 @@
     "market": 10,
     "economic-engine": 77,
     "sourcing": 37,
-    "logistics": 77,
+    "logistics": 78,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
@@ -66,7 +66,7 @@
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
-    "purchasing": 54,
+    "purchasing": 55,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -116,9 +116,10 @@
     "schema": 1,
     "route": 140,
     "entrypoint": 1,
-    "service": 525,
+    "service": 526,
     "external-adapter": 2,
     "infrastructure": 1,
+    "unknown": 1,
     "machine": 1,
     "utility": 2,
     "service-policy": 1,
@@ -127,10 +128,10 @@
   },
   "byCriticality": {
     "critical": 133,
-    "medium": 156,
+    "medium": 157,
     "high": 487,
     "low": 74,
-    "unknown": 1
+    "unknown": 2
   },
   "nodes": [
     {
@@ -21275,6 +21276,50 @@
       "version": null
     },
     {
+      "id": "services/hub-box-article-removal.js",
+      "file": "services/hub-box-article-removal.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-box-article-removal",
+      "domain": "logistics",
+      "layer": null,
+      "criticality": null,
+      "owner": null,
+      "purpose": "V42 (C9) : retrait d'un article d'une KOMBOX ouverte par le moteur de placement canonique (REPACK inverse) ; la preuve de placement est marquée retirée, jamais supprimée.",
+      "inputs": [
+        "box_unit_id",
+        "allocation_id",
+        "evidence (SCAN|MANUAL)"
+      ],
+      "outputs": [
+        "placement_result_with_destination_unit"
+      ],
+      "depends": [
+        "services/hub-physical-identity.js",
+        "services/hub-physical-proof.js",
+        "services/hub-opaque-labels.js"
+      ],
+      "usedBy": [
+        "services/hub-operations.js"
+      ],
+      "dbRead": [
+        "hub_physical_units",
+        "hub_purchase_allocations",
+        "hub_scan_label_box_scans",
+        "hub_custody_events"
+      ],
+      "dbWrite": [
+        "hub_scan_label_box_scans"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller_owned_transaction_required"
+      ],
+      "doctrine": [],
+      "impactAreas": [],
+      "version": null
+    },
+    {
       "id": "services/hub-box-custody-scans.js",
       "file": "services/hub-box-custody-scans.js",
       "type": "file",
@@ -32298,6 +32343,59 @@
       "version": "2026-10"
     },
     {
+      "id": "services/purchasing-line-anomaly.js",
+      "file": "services/purchasing-line-anomaly.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "purchasing-line-anomaly",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "grouped_purchase_order_id",
+        "purchase_line_id",
+        "reason",
+        "notify_clients"
+      ],
+      "outputs": [
+        "canonical_incident",
+        "simulated_client_notifications"
+      ],
+      "depends": [
+        "db.js",
+        "services/incident-write-service.js",
+        "services/client-notification-service.js"
+      ],
+      "usedBy": [
+        "routes/purchasing.js"
+      ],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "incidents"
+      ],
+      "dbWrite": [
+        "incidents",
+        "client_notifications"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owns_transaction"
+      ],
+      "doctrine": [
+        "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "hub"
+      ],
+      "version": "2026-11"
+    },
+    {
       "id": "services/purchasing-order-detail.js",
       "file": "services/purchasing-order-detail.js",
       "type": "file",
@@ -42754,6 +42852,11 @@
       "table": "manual_purchase_executions"
     },
     {
+      "id": "db:hub_scan_label_box_scans",
+      "type": "db-table",
+      "table": "hub_scan_label_box_scans"
+    },
+    {
       "id": "db:hub_box_custody_scans",
       "type": "db-table",
       "table": "hub_box_custody_scans"
@@ -42772,11 +42875,6 @@
       "id": "db:v_purchase_line_market",
       "type": "db-table",
       "table": "v_purchase_line_market"
-    },
-    {
-      "id": "db:hub_scan_label_box_scans",
-      "type": "db-table",
-      "table": "hub_scan_label_box_scans"
     },
     {
       "id": "db:none_direct_via_hub_physical_codes",
@@ -46712,6 +46810,11 @@
       "id": "doctrine:docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md",
       "type": "doctrine",
       "doctrine": "docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md"
+    },
+    {
+      "id": "doctrine:docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md",
+      "type": "doctrine",
+      "doctrine": "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
     },
     {
       "id": "doctrine:notes_are_not_business_transitions",
@@ -82256,6 +82359,60 @@
       "label": "sealed_customer_bag_persists_inside_market_box; no_fake_repack_or_duplicate_allocation"
     },
     {
+      "from": "services/hub-box-article-removal.js",
+      "to": "services/hub-physical-identity.js",
+      "type": "depends",
+      "label": "services/hub-physical-identity.js"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "services/hub-physical-proof.js",
+      "type": "depends",
+      "label": "services/hub-physical-proof.js"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "services/hub-opaque-labels.js",
+      "type": "depends",
+      "label": "services/hub-opaque-labels.js"
+    },
+    {
+      "from": "services/hub-operations.js",
+      "to": "services/hub-box-article-removal.js",
+      "type": "uses",
+      "label": "services/hub-operations.js"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "db:hub_custody_events",
+      "type": "db-read",
+      "label": "hub_custody_events"
+    },
+    {
+      "from": "services/hub-box-article-removal.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-write",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
       "from": "services/hub-box-custody-scans.js",
       "to": "db",
       "type": "depends",
@@ -100661,6 +100818,90 @@
       "to": "impact:admin-dashboard",
       "type": "impact",
       "label": "admin-dashboard"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "services/incident-write-service.js",
+      "type": "depends",
+      "label": "services/incident-write-service.js"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "services/client-notification-service.js",
+      "type": "depends",
+      "label": "services/client-notification-service.js"
+    },
+    {
+      "from": "routes/purchasing.js",
+      "to": "services/purchasing-line-anomaly.js",
+      "type": "uses",
+      "label": "routes/purchasing.js"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:incidents",
+      "type": "db-read",
+      "label": "incidents"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:incidents",
+      "type": "db-write",
+      "label": "incidents"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:client_notifications",
+      "type": "db-write",
+      "label": "client_notifications"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "doctrine:docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md",
+      "type": "doctrine",
+      "label": "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
     },
     {
       "from": "services/purchasing-order-detail.js",
@@ -127667,6 +127908,7 @@
         "services/purchasing-canonical-money.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-grouped-service.js",
+        "services/purchasing-line-anomaly.js",
         "services/purchasing-order-detail.js",
         "services/purchasing-stage-notes.js",
         "services/purchasing-trigger-service.js",
@@ -131738,7 +131980,8 @@
         "routes/admin/demo-order-flow.js",
         "routes/client-notifications.js",
         "routes/client-requests.js",
-        "services/order-status-machine.js"
+        "services/order-status-machine.js",
+        "services/purchasing-line-anomaly.js"
       ]
     },
     "services/commercial-category-agreement.js": {
@@ -136737,6 +136980,45 @@
         "routes/admin-operations-workspace.js"
       ]
     },
+    "services/hub-box-article-removal.js": {
+      "role": "hub-box-article-removal",
+      "domain": "logistics",
+      "criticality": null,
+      "headerType": "full",
+      "owner": null,
+      "purpose": "V42 (C9) : retrait d'un article d'une KOMBOX ouverte par le moteur de placement canonique (REPACK inverse) ; la preuve de placement est marquée retirée, jamais supprimée.",
+      "directDependsOn": [
+        "services/hub-physical-identity.js",
+        "services/hub-physical-proof.js",
+        "services/hub-opaque-labels.js"
+      ],
+      "directUsedBy": [
+        "services/hub-operations.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "hub_physical_units",
+        "hub_purchase_allocations",
+        "hub_scan_label_box_scans",
+        "hub_custody_events"
+      ],
+      "dbWrite": [
+        "hub_scan_label_box_scans"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [],
+      "mustCheck": [
+        "db:hub_custody_events",
+        "db:hub_physical_units",
+        "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
+        "services/hub-opaque-labels.js",
+        "services/hub-operations.js",
+        "services/hub-physical-identity.js",
+        "services/hub-physical-proof.js"
+      ]
+    },
     "services/hub-box-custody-scans.js": {
       "role": "hub-box-custody-scan-service",
       "domain": "logistics",
@@ -137222,6 +137504,7 @@
         "impact:relay",
         "impact:scanning",
         "routes/admin-operations-workspace.js",
+        "services/hub-box-article-removal.js",
         "services/hub-physical-identity.js"
       ]
     },
@@ -137297,6 +137580,7 @@
         "impact:purchasing",
         "routes/hub.js",
         "routes/scans.js",
+        "services/hub-box-article-removal.js",
         "services/hub-physical-identity.js",
         "services/hub-receive-idempotency.js",
         "services/hub-reference.js",
@@ -137425,6 +137709,7 @@
         "impact:logistics",
         "impact:market",
         "impact:purchasing",
+        "services/hub-box-article-removal.js",
         "services/hub-combox-destination-guard.js",
         "services/hub-opaque-labels.js",
         "services/hub-operations.js",
@@ -137463,6 +137748,7 @@
         "db:none_direct_via_hub_physical_codes",
         "doctrine:HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change",
         "impact:logistics",
+        "services/hub-box-article-removal.js",
         "services/hub-physical-codes.js",
         "services/hub-physical-identity.js"
       ]
@@ -138207,6 +138493,7 @@
         "services/alert-engine.js",
         "services/hub-physical-identity.js",
         "services/incident-governance.js",
+        "services/purchasing-line-anomaly.js",
         "services/reconciliation-service.js",
         "services/relay-shipment-receipt.js",
         "services/scan-engine.js",
@@ -147938,6 +148225,56 @@
         "utils/logger.js"
       ]
     },
+    "services/purchasing-line-anomaly.js": {
+      "role": "purchasing-line-anomaly",
+      "domain": "purchasing",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "services/incident-write-service.js",
+        "services/client-notification-service.js"
+      ],
+      "directUsedBy": [
+        "routes/purchasing.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_lines",
+        "order_items",
+        "orders",
+        "incidents"
+      ],
+      "dbWrite": [
+        "incidents",
+        "client_notifications"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "hub"
+      ],
+      "mustCheck": [
+        "db:client_notifications",
+        "db:incidents",
+        "db:order_items",
+        "db:orders",
+        "db:purchase_lines",
+        "db:purchase_orders",
+        "doctrine:docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md",
+        "impact:hub",
+        "impact:purchasing",
+        "routes/purchasing.js",
+        "services/client-notification-service.js",
+        "services/incident-write-service.js"
+      ]
+    },
     "services/purchasing-order-detail.js": {
       "role": "purchasing-order-detail-reader",
       "domain": "purchasing",
@@ -157431,13 +157768,14 @@
     },
     {
       "table": "incidents",
-      "writerCount": 7,
+      "writerCount": 8,
       "writers": [
         "services/incident-escalation.js",
         "services/incident-service.js",
         "services/incident-write-service.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-engagement-service.js",
+        "services/purchasing-line-anomaly.js",
         "services/relay-shipment-receipt.js",
         "services/supplier-shortage-service.js"
       ]
@@ -157793,6 +158131,15 @@
       ]
     },
     {
+      "table": "client_notifications",
+      "writerCount": 3,
+      "writers": [
+        "routes/client-notifications.js",
+        "services/client-notification-service.js",
+        "services/purchasing-line-anomaly.js"
+      ]
+    },
+    {
       "table": "financial_movement_documents",
       "writerCount": 3,
       "writers": [
@@ -157959,14 +158306,6 @@
       ]
     },
     {
-      "table": "client_notifications",
-      "writerCount": 2,
-      "writers": [
-        "routes/client-notifications.js",
-        "services/client-notification-service.js"
-      ]
-    },
-    {
       "table": "customs_shipment_parcel_events",
       "writerCount": 2,
       "writers": [
@@ -158028,6 +158367,14 @@
       "writers": [
         "services/hub-authorization-service.js",
         "services/user-mutation-service.js"
+      ]
+    },
+    {
+      "table": "hub_scan_label_box_scans",
+      "writerCount": 2,
+      "writers": [
+        "services/hub-box-article-removal.js",
+        "services/hub-physical-identity.js"
       ]
     },
     {
@@ -162889,6 +163236,12 @@
       "to": "db",
       "type": "depends",
       "label": "db"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
     },
     {
       "from": "services/purchasing-order-detail.js",

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-30T17:35:59.141Z",
+  "generatedAt": "2026-11-30T17:41:33.179Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 928,
-    "protected": 871,
+    "total": 930,
+    "protected": 873,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -5760,6 +5760,14 @@
       ]
     },
     {
+      "key": "GET /api/purchasing/po/{po_id}/anomalies",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/{po_id}/attach",
       "level": "PROTECTED",
       "roles": [
@@ -5816,6 +5824,14 @@
     },
     {
       "key": "POST /api/purchasing/po/{po_id}/discard",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/purchasing/po/{po_id}/lines/{line_id}/anomaly",
       "level": "PROTECTED",
       "roles": [
         "admin",

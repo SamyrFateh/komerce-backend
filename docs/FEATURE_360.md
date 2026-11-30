@@ -1273,15 +1273,15 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 222 fichier(s) déclaré(s)
+**Implementation** : 224 fichier(s) déclaré(s)
   - boutique : 2
   - dash : 2
   - docs : 7
   - middleware : 1
   - migrations : 17
   - routes : 18
-  - services : 58
-  - tests : 114
+  - services : 59
+  - tests : 115
   - utils : 3
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="logistics"]_
@@ -2303,12 +2303,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 181 fichier(s) déclaré(s)
+**Implementation** : 183 fichier(s) déclaré(s)
   - migrations : 19
   - routes : 1
   - scripts : 14
-  - services : 54
-  - tests : 93
+  - services : 55
+  - tests : 94
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="purchasing"]_
 
