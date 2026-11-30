@@ -225,10 +225,16 @@ function execute(script,env){
    ' signal='+r.signal+(r.error?' spawn_error='+redact(r.error.message):'')+detail);
  }
 }
+// Pur : paramètre effectif de preuve du remplissage KOMBOX par profil.
+function komboxEvidenceMethod(scenario,env={}){
+ return scenario==='N36'||env.G6_KOMBOX_EVIDENCE_METHOD==='MANUAL'?'MANUAL':'SCAN';
+}
 function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  if(!db||typeof db.query!=='function')throw Error('G6_DYNAMIC_DATABASE_REQUIRED');
  guard(env);
  const SCENARIO=env.G6_CANONICAL_SCENARIO;
+ // V35 : preuve du remplissage KOMBOX. SCAN nominal ; MANUAL seulement pour N36 ou sur demande explicite de la variable.
+ env={...env,G6_KOMBOX_EVIDENCE_METHOD:komboxEvidenceMethod(SCENARIO,env)};
  // N20, N11 à N16 : chaîne import identique à M01 ; les scripts enfants (Hub, transitaire, douane) tournent sous l'alias M01, jamais modifiés.
  if(['N20','N11','N12','N13','N14','N15','N16','N17','N18','N19','N35','N36','N37','N38','N39F1','N39F2','N39F3','N40','N26a','N27'].includes(SCENARIO))env={...env,G6_CANONICAL_SCENARIO:'M01'};
  let issuedBuyer=null;
@@ -822,4 +828,4 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   persistEvidence
  };
 }
-module.exports={createRealBuyerCashAdapters};
+module.exports={createRealBuyerCashAdapters,komboxEvidenceMethod};

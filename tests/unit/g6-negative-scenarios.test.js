@@ -550,13 +550,12 @@ describe('G6-G5C N35 à N38 : modalités de M01 et oracles O-ECO, O-DOC, O-NOTIF
   await expect(N.oracleN35(mk([[ord()],[{...al[0],causal:false}]]),{orderId:'o'})).rejects.toThrow('G6_N35_PRODUCT_GAP_ALLOCATION_NOT_CAUSAL');
   await expect(N.oracleN35(mk([[ord()],al,[{cost_type:'freight',n:2}]]),{orderId:'o'})).rejects.toThrow('G6_N35_PRODUCT_GAP_COST_COMPONENT_DOUBLED_freight');
  });
- it('oracle N36 (V35) : réception Hub MANUAL avec référence, remplissage KOMBOX par SCAN d\u2019étiquette',async()=>{
-  const rec={operation_type:'RECEIVE',evidence_method:'MANUAL',ref_ok:true};
-  const good=[[rec],[{evidence_method:'SCAN',scanned:true}],[{n:3}],[{n:1}]];
-  await expect(N.oracleN36(mk(good),{orderId:'o'})).resolves.toMatchObject({receipts_manual:1,kombox_fills_scanned:1,collected_scans:1});
-  await expect(N.oracleN36(mk([[{...rec,evidence_method:'SCAN',ref_ok:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_RECEIPT_NOT_MANUAL_SCAN');
-  await expect(N.oracleN36(mk([good[0],[{evidence_method:'MANUAL',scanned:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_KOMBOX_FILL_NOT_SCAN_MANUAL');
-  await expect(N.oracleN36(mk([good[0],[{evidence_method:'SCAN',scanned:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
+ it('oracle N36 (V35) : toute preuve physique en MANUAL avec référence, remplissage KOMBOX compris',async()=>{
+  const good=[[{evidence_method:'MANUAL',ref_ok:true}],[{id:'f1',label_scans:1}],[{n:3}],[{n:1}]];
+  await expect(N.oracleN36(mk(good),{orderId:'o'})).resolves.toMatchObject({placements_manual:1,kombox_fills_labelled:1,collected_scans:1});
+  await expect(N.oracleN36(mk([[{evidence_method:'SCAN',ref_ok:false}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_SCAN');
+  await expect(N.oracleN36(mk([good[0],[]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
+  await expect(N.oracleN36(mk([good[0],[{id:'f1',label_scans:0}]]),{orderId:'o'})).rejects.toThrow('G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
  });
  const docs=(o={})=>[[{n:1,pdf:1}],[{id:'s1'}],[{subject_id:'s1',n:1}],[],...[]];
  it('oracle N37 : un document par événement, aucun envoi réel',async()=>{

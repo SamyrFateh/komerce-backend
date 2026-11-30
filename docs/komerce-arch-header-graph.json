@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2197,
-    "edges": 11005,
+    "edges": 11007,
     "dbTables": 268,
     "doctrines": 868,
     "impactAreas": 213,
@@ -32374,7 +32374,9 @@
         "parcel_items",
         "parcels",
         "pickup_client_sessions",
-        "pickup_client_session_items"
+        "pickup_client_session_items",
+        "order_items",
+        "product_sku_physical_codes"
       ],
       "dbWrite": [
         "orders",
@@ -100801,6 +100803,18 @@
     },
     {
       "from": "services/qr-collection-core.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/qr-collection-core.js",
+      "to": "db:product_sku_physical_codes",
+      "type": "db-read",
+      "label": "product_sku_physical_codes"
+    },
+    {
+      "from": "services/qr-collection-core.js",
       "to": "db:orders",
       "type": "db-write",
       "label": "orders"
@@ -147732,7 +147746,9 @@
         "parcel_items",
         "parcels",
         "pickup_client_sessions",
-        "pickup_client_session_items"
+        "pickup_client_session_items",
+        "order_items",
+        "product_sku_physical_codes"
       ],
       "dbWrite": [
         "orders",
@@ -147756,11 +147772,13 @@
       "mustCheck": [
         "db:hub_purchase_allocations",
         "db:hub_scan_labels",
+        "db:order_items",
         "db:orders",
         "db:parcel_items",
         "db:parcels",
         "db:pickup_client_session_items",
         "db:pickup_client_sessions",
+        "db:product_sku_physical_codes",
         "db:recipients",
         "db:relais",
         "db:scans",

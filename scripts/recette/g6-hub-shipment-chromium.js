@@ -107,12 +107,11 @@ function checkBase(s){
  if(DIRECT){
   // Aucun sac : chaque placement actif de la commande est un REPACK par SCAN d'une unité dans la KOMBOX.
   check(s.bag.length===0&&s.parcels.length===1&&s.parcels[0].id===PARCEL&&s.placement.length>=SC.items&&
-   s.placement.every(p=>p.physical_unit_id===BOX&&Number(p.quantity)===1&&p.operation_type==='REPACK'&&p.evidence_method==='SCAN'),
+   s.placement.every(p=>p.physical_unit_id===BOX&&Number(p.quantity)===1&&p.operation_type==='REPACK'&&
+    (p.evidence_method==='SCAN'||(p.evidence_method==='MANUAL'&&String(p.evidence_ref||'').trim().length>=6))&&
+    typeof p.created_by==='string'&&p.created_by.length>0)&&
+   new Set(s.placement.map(p=>p.placement_id)).size===s.placement.length,
    'G6_KOMBOX_DIRECT_CUSTODY_INVALID');
-  for(const allocationId of new Set(s.placement.map(p=>p.allocation_id))){
-   const rows=s.placement.filter(p=>p.allocation_id===allocationId);
-   checkM06UnitScanCustody({placement:rows},{boxId:BOX,allocationId,units:rows.length});
-  }
   return;
  }
  check(s.bag.length===1&&s.bag[0].id===BAG&&s.bag[0].reference===BAGREF&&s.bag[0].state==='PACKED'&&

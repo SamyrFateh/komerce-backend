@@ -24,10 +24,14 @@ const API='/api/admin/workspaces/operations/market/'+MK.code;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/i;
 const BOXREF='G6-KOMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
 const WEIGHT_KG='1.5';
+// V35 : nominal = SCAN (QR de l'étiquette lu via la saisie clavier du lecteur). MANUAL (alias tapé + preuve) seulement pour le profil N36,
+// ou si G6_KOMBOX_EVIDENCE_METHOD=MANUAL est explicitement demandé : la sélection est faite par l'adaptateur, jamais ici par défaut.
+const METHOD=env.G6_KOMBOX_EVIDENCE_METHOD==='MANUAL'?'MANUAL':'SCAN';
+const PROOF='[SIMULATED / STAGING ONLY] G6-KOMBOX-ALIAS-'+REF;
 let OBS=null;
 const report={schema:'komerce-g6-hub-kombox-direct/1',reference:REF||null,order_id:ORDER||null,po_id:PO||null,
  scenario_id:env.G6_CANONICAL_SCENARIO||null,market:MK.code,box_ref:BOXREF,box_id:null,parcel_id:null,allocation_id:null,
- allocation_ids:[],provenance:'SIMULATED / STAGING ONLY',verdict:'BLOCKED',direct_combox_certified:false,events:[],
+ allocation_ids:[],evidence_method:METHOD,provenance:'SIMULATED / STAGING ONLY',verdict:'BLOCKED',direct_combox_certified:false,events:[],
  external_supplier_calls:0,external_payment_executed:false,production_permitted:false};
 const save=()=>{fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n');};
 const check=(ok,code)=>{if(!ok)throw Error(code);};
@@ -47,7 +51,7 @@ async function readState(){
   JOIN hub_physical_units u ON u.id=p0.physical_unit_id
   WHERE a.order_id=$1 ORDER BY a.id`,[ORDER])).rows;
  const direct=(await db.query(`SELECT box.id AS box_id,box.state::text AS state,box.unit_type::text AS unit_type,
-   p.id AS placement_id,p.allocation_id,p.quantity,p.operation_type::text AS operation_type,p.evidence_method::text AS evidence_method,p.created_by
+   p.id AS placement_id,p.allocation_id,p.quantity,p.operation_type::text AS operation_type,p.evidence_method::text AS evidence_method,p.evidence_ref,p.created_by
   FROM hub_physical_units box JOIN hub_physical_unit_placements p ON p.physical_unit_id=box.id AND p.removed_at IS NULL
   WHERE box.reference=$1 AND box.unit_type='MARKET_PARCEL' ORDER BY p.id`,[BOXREF])).rows;
  const box=(await db.query('SELECT id,state::text AS state,unit_type::text AS unit_type,gross_weight_kg FROM hub_physical_units WHERE reference=$1',[BOXREF])).rows;
@@ -55,7 +59,7 @@ async function readState(){
   FROM hub_box_effective_placements e JOIN hub_physical_units b ON b.id=e.box_unit_id WHERE b.reference=$1`,[BOXREF])).rows;
  const scans=(await db.query(`SELECT s.label_id,s.allocation_id,s.box_unit_id FROM hub_scan_label_box_scans s
   JOIN hub_physical_units b ON b.id=s.box_unit_id WHERE b.reference=$1`,[BOXREF])).rows;
- const labels=(await db.query(`SELECT l.short_alias,l.allocation_id FROM hub_scan_labels l
+ const labels=(await db.query(`SELECT l.short_alias,l.qr_value,l.allocation_id FROM hub_scan_labels l
   JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1 AND l.target_type='ARTICLE' ORDER BY l.allocation_id,l.unit_number`,[ORDER])).rows;
  const boxLabel=(await db.query(`SELECT count(*)::int AS n FROM hub_scan_labels l JOIN hub_physical_units b ON b.id=l.physical_unit_id
   WHERE b.reference=$1 AND l.target_type='COMBOX'`,[BOXREF])).rows[0].n;
@@ -190,16 +194,21 @@ async function main(){
      }
      check(matches.length===1,'G6_KOMBOX_DIRECT_FILLABLE_UNIT_NOT_UNIQUE');
      await humanSelect(null,item,matches[0]);
-     await humanSelect(null,row.getByRole('combobox',{name:'Mode de preuve du scan article dans '+BOXREF}),'SCAN');
-     await humanFill(null,row.getByRole('textbox',{name:'Code physique de l’article à placer dans '+BOXREF}),alias);
+     await humanSelect(null,row.getByRole('combobox',{name:'Mode de preuve du scan article dans '+BOXREF}),METHOD);
+     const qr=(await readState()).labels.find(l=>l.short_alias===alias&&l.allocation_id===alloc.allocation_id)?.qr_value;
+     check(/^KQ1_[A-F0-9]{32}$/.test(qr||''),'G6_KOMBOX_DIRECT_LABEL_QR_MISSING');
+     const typed=METHOD==='SCAN'?qr:alias;
+     await humanFill(null,row.getByRole('textbox',{name:'Code physique de l’article à placer dans '+BOXREF}),typed);
+     if(METHOD==='MANUAL')await humanFill(null,row.getByRole('textbox',{name:'Preuve du constat manuel pour '+BOXREF}),PROOF);
      await humanFill(null,row.getByRole('spinbutton',{name:'Quantité de cet article à placer dans '+BOXREF}),'1');
      sequence++;
      await gesture(actor,'fill-combox-'+sequence,API+'/boxes/'+boxId+'/fill',row.locator('[data-workspace-action="fill-box"]'),
       b=>b&&b.from_unit_id===alloc.receipt_unit_id&&b.allocation_id===alloc.allocation_id&&Number(b.quantity)===1&&
-       b.box_reference_scan===BOXREF&&b.evidence_method==='SCAN'&&b.evidence_code===alias&&Object.keys(b).length===6);
+       b.box_reference_scan===BOXREF&&b.evidence_method===METHOD&&b.evidence_code===typed&&
+       (METHOD==='MANUAL'?b.evidence_ref===PROOF&&Object.keys(b).length===7:Object.keys(b).length===6));
      const now=await readState();
      check(now.direct.length===sequence&&now.scans.length===sequence&&now.bags===0&&now.bagLinks===0&&
-      now.direct.every(x=>x.box_id===boxId&&x.operation_type==='REPACK'&&x.evidence_method==='SCAN'&&Number(x.quantity)===1)&&
+      now.direct.every(x=>x.box_id===boxId&&x.operation_type==='REPACK'&&x.evidence_method===METHOD&&Number(x.quantity)===1)&&
       now.direct.filter(x=>x.allocation_id===alloc.allocation_id).length===index+1,'G6_KOMBOX_DIRECT_FILL_PG_INVALID');
     }
    }

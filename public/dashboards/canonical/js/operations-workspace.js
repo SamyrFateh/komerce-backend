@@ -1795,7 +1795,7 @@
         })));
         const method=doc.createElement('select');
         method.setAttribute('aria-label','Mode de preuve du scan article dans '+box.reference);
-        [['SCAN','Scanner le code article'],['MANUAL','Mode dégradé · constat manuel']]
+        [['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']]
           .forEach(([value,label])=>method.appendChild(Object.assign(doc.createElement('option'),{value,textContent:label})));
         const code=field('Scanner le code article','Code physique de l’article à placer dans '+box.reference);
         const proof=field('Référence de preuve manuelle (6 caractères minimum)','Preuve du constat manuel pour '+box.reference);
@@ -1804,8 +1804,8 @@
         qty.setAttribute('aria-label','Quantité de cet article à placer dans '+box.reference);
         const add=makeActionButton(doc,'Placer l’article dans la COMBOX','fill-box');
         const syncMethod=()=>{
-          const manual=method.value==='MANUAL'; code.hidden=manual; proof.hidden=!manual;
-          if(manual)code.value=''; else proof.value='';
+          const manual=method.value==='MANUAL'; proof.hidden=!manual;
+          if(!manual)proof.value='';
         };
         method.addEventListener('change',syncMethod);
         const fill=()=>{
@@ -1815,8 +1815,11 @@
           const line=options[Number(item.value)]; if(!line)return;
           const manual=method.value==='MANUAL';
           const proofRef=String(proof.value||'').trim();
-          if(manual?proofRef.length<6:!code.value.trim()){
-            setFeedback(context.root,manual?'Référence de preuve obligatoire (6 caractères minimum).':'Code article obligatoire.','critical'); return;
+          if(manual&&proofRef.length<6){
+            setFeedback(context.root,'Référence de preuve obligatoire (6 caractères minimum).','critical'); return;
+          }
+          if(!code.value.trim()){
+            setFeedback(context.root,'Code article obligatoire : scanner le QR ou saisir l’alias de l’étiquette.','critical'); return;
           }
           const quantity=Number(qty.value);
           if(!Number.isInteger(quantity)||quantity<1||quantity>Number(line.quantity))return;
@@ -1825,7 +1828,7 @@
             url:endpointFor(context.marketCode,'boxes/'+encodeURIComponent(box.unit_id)+'/fill'),
             body:{from_unit_id:line.from_unit_id,allocation_id:line.allocation_id,quantity,
               box_reference_scan:boxScan.value.trim(),
-              ...(manual?{evidence_method:'MANUAL',evidence_ref:proofRef}
+              ...(manual?{evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef}
                 :{evidence_method:'SCAN',evidence_code:code.value.trim()})},
             runningMessage:'Vérification de l’article et placement dans la COMBOX…',
             successMessage:quantity+' article(s) placé(s) dans '+box.reference+'.',

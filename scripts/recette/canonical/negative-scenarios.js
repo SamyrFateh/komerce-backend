@@ -415,23 +415,20 @@ async function oracleN35(db,{orderId}){
 }
 // N36 : modalité MANUAL de M01 (aucun second circuit) : chaque preuve physique de la commande porte la provenance MANUAL avec référence, jamais SCAN ni NULL.
 async function oracleN36(db,{orderId}){
- const {rows:pl}=await db.query(`SELECT p.operation_type::text AS operation_type,p.evidence_method,length(btrim(COALESCE(p.evidence_ref,'')))>=6 AS ref_ok
+ const {rows:pl}=await db.query(`SELECT p.evidence_method,length(btrim(COALESCE(p.evidence_ref,'')))>=6 AS ref_ok
    FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1`,[orderId]);
  ok(pl.length>0,'G6_N36_PRODUCT_GAP_NO_PLACEMENTS');
- const receipts=pl.filter(p=>p.operation_type==='RECEIVE');
- ok(receipts.length>0&&receipts.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_RECEIPT_NOT_MANUAL_'+[...new Set(receipts.map(p=>p.evidence_method||'NULL'))].join('_'));
- // V35 : plus de sac. Réception Hub = MANUAL avec référence ; remplissage KOMBOX = une unité par SCAN d'étiquette, jamais NULL.
- const {rows:bb}=await db.query(`SELECT p.evidence_method,s.label_id IS NOT NULL AS scanned FROM hub_physical_unit_placements p
-   JOIN hub_purchase_allocations a ON a.id=p.allocation_id LEFT JOIN hub_scan_label_box_scans s ON s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id
-   WHERE a.order_id=$1 AND p.operation_type='REPACK'`,[orderId]);
- ok(bb.length>0,'G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
- ok(bb.every(b=>b.evidence_method==='SCAN'),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_NOT_SCAN_'+[...new Set(bb.map(b=>b.evidence_method||'NULL'))].join('_'));
- ok(bb.every(b=>b.scanned),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
+ ok(pl.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_'+[...new Set(pl.map(p=>p.evidence_method||'NULL'))].join('_'));
+ // V35 : plus de lien sac-KOM-BOX ; chaque unité de KOMBOX est une saisie MANUAL d'un alias d'étiquette, jamais sans étiquette consommée.
+ const {rows:fills}=await db.query(`SELECT p.id,(SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id) AS label_scans
+   FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND p.operation_type='REPACK' AND p.removed_at IS NULL`,[orderId]);
+ ok(fills.length>0,'G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
+ ok(fills.every(f=>f.label_scans>0),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
  const {rows:[c]}=await db.query(`SELECT count(*)::int AS n FROM hub_custody_events e JOIN hub_physical_units u ON u.id=e.physical_unit_id WHERE u.order_id=$1`,[orderId]);
  ok(c.n>0,'G6_N36_PRODUCT_GAP_NO_CUSTODY_AUDIT');
  const {rows:[s]}=await db.query("SELECT count(*)::int AS n FROM scans WHERE order_id=$1 AND step='collected'",[orderId]);
  ok(s.n===1,'G6_N36_PRODUCT_GAP_HANDOFF_ATTESTATIONS_'+s.n);
- return {placements:pl.length,receipts_manual:receipts.length,kombox_fills_scanned:bb.length,custody_events:c.n,collected_scans:s.n};
+ return {placements:pl.length,placements_manual:pl.length,kombox_fills_labelled:fills.length,custody_events:c.n,collected_scans:s.n};
 }
 // Documents confirmés de la commande : lecture seule, partagée par N37 et N38.
 async function docState(db,orderId){
