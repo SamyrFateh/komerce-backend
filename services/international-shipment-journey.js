@@ -338,6 +338,53 @@ async function list(market,database=db){
     r.transport_mode==='sea'&&r.volume_m3!=null&&r.freight_rate_kmf_per_m3!=null
       ?(Number(r.volume_m3)*Number(r.freight_rate_kmf_per_m3)).toFixed(2):null}));
 }
+// V35 R4 : projection PAR KOMBOX (dates, acteurs, preuves). Lecture seule, aucune donnée client ni article.
+// Un départ différé est normal : une box n'est « en transit » que si SA prise en charge (CARRIER_LOADED) est prouvée
+// ET que le dossier est parti ; jamais « en transit » une fois réceptionnée par le relais. Aucun départ global inventé.
+const ARRIVED=new Set(['arrived','customs_released','local_delivery','relay_received']);
+function deriveBoxStatus({custody={},shipmentStage,relayReceived=false}){
+  if(relayReceived)return {key:'relay_received',color:'green'};
+  const loaded=!!custody.CARRIER_LOADED;
+  if(loaded&&ARRIVED.has(shipmentStage))return {key:'arrived_awaiting_relay',color:'orange'};
+  if(loaded&&shipmentStage==='in_transit')return {key:'in_transit',color:'blue'};
+  if(loaded)return {key:'loaded_awaiting_departure',color:'orange'};
+  if(custody.CARRIER_ACCEPTED)return {key:'carrier_accepted',color:'orange'};
+  if(custody.HUB_HANDOVER)return {key:'hub_handed_over',color:'orange'};
+  return {key:'not_started',color:'grey'};
+}
+function summarizeBoxes(boxes){
+  const n=boxes.length,inTransit=boxes.filter(b=>b.status.key==='in_transit').length;
+  return {total:n,in_transit:inTransit,
+    relay_received:boxes.filter(b=>b.status.key==='relay_received').length,
+    not_started:boxes.filter(b=>b.status.key==='not_started').length,
+    partial_departure:inTransit>0&&inTransit<n};
+}
+async function loadBoxJourney(q,shipment){
+  const {rows}=await q.query(
+    `SELECT u.id AS unit_id,u.reference,c.event_type,c.occurred_at,c.actor_id,c.proof_ref,
+            (SELECT COUNT(DISTINCT a.order_item_id)::int FROM hub_box_effective_placements pl
+               JOIN hub_purchase_allocations a ON a.id=pl.allocation_id WHERE pl.box_unit_id=u.id) AS items,
+            (SELECT COUNT(DISTINCT a.order_item_id)::int FROM hub_box_effective_placements pl
+               JOIN hub_purchase_allocations a ON a.id=pl.allocation_id
+               JOIN international_shipment_relay_receipts r ON r.shipment_id=$1 AND r.order_item_id=a.order_item_id
+              WHERE pl.box_unit_id=u.id) AS receipted
+       FROM international_shipment_hub_units h
+       JOIN hub_physical_units u ON u.id=h.physical_unit_id
+       LEFT JOIN hub_box_custody_scans c ON c.shipment_id=h.shipment_id AND c.box_unit_id=u.id
+      WHERE h.shipment_id=$1 ORDER BY u.reference,c.occurred_at`,[shipment.id]);
+  const boxes=new Map();
+  for(const r of rows){
+    if(!boxes.has(r.unit_id))boxes.set(r.unit_id,{unit_id:r.unit_id,reference:r.reference,custody:{},proofs:[],
+      relay_received:Number(r.items)>0&&Number(r.receipted)===Number(r.items)});
+    const b=boxes.get(r.unit_id);
+    if(r.event_type){b.custody[r.event_type]=r.occurred_at;
+      b.proofs.push({event_type:r.event_type,occurred_at:r.occurred_at,actor_id:r.actor_id,proof_ref:r.proof_ref});}
+  }
+  const list=[...boxes.values()].map(b=>({unit_id:b.unit_id,reference:b.reference,proofs:b.proofs,
+    status:deriveBoxStatus({custody:b.custody,shipmentStage:shipment.stage,relayReceived:b.relay_received})}));
+  return {boxes:list,summary:summarizeBoxes(list)};
+}
+
 async function detail(market,reference,database=db){
   marketOk(market);
   const s=await get(database,market,reference);
@@ -356,7 +403,8 @@ async function detail(market,reference,database=db){
     if(!boxes.has(r.unit_id))boxes.set(r.unit_id,{unit_id:r.unit_id,reference:r.reference,state:r.state,attached_at:r.attached_at,contents:[]});
     if(r.order_ref)boxes.get(r.unit_id).contents.push({order_ref:r.order_ref,purchase_order_id:r.purchase_order_id,purchase_line_id:r.purchase_line_id,product_sku_id:r.product_sku_id,quantity:Number(r.quantity)});
   }
-  return {shipment:{...s,...(snapshot.rows[0]||{})},hub_units:[...boxes.values()],events:events.rows,charges:charges.rows};
+  const box_journey=await loadBoxJourney(database,s);
+  return {shipment:{...s,...(snapshot.rows[0]||{})},hub_units:[...boxes.values()],box_journey,events:events.rows,charges:charges.rows};
 }
-module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,
+module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
   _internals:{ref,date,number,actorOk}};

@@ -13,7 +13,7 @@
  * @db-txn        issue transaction caller-owned; scan resolution read-only
  * @doctrine      QR_is_identity_not_authorization; no_personal_data_or_commercial_reference_on_paper
  * @impact-areas  hub, relay, logistics, scanning, G6
- * @version       2026-11
+ * @version       2026-11-v35-qr-at-creation
  */
 'use strict';
 
@@ -108,10 +108,8 @@ async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
   );
   if(!box||box.unit_type!=='MARKET_PARCEL'||(box.market_id&&String(box.market_id)!==String(marketId)))
     throw new LabelError(404,'HUB_LABEL_BOX_NOT_IN_MARKET');
-  // The final box label is issued only after the content is closed and locked.
-  // During composition, the Hub still uses its internal box reference for scanning.
-  if(!['PACKED','DISPATCHED'].includes(box.state))
-    throw new LabelError(409,'HUB_LABEL_BOX_NOT_CLOSED');
+  // V35: the QR identity is issued at box creation and never re-issued. The relay
+  // destination is only known once an article is placed, then bound exactly once.
   const {rows:destinations}=await q.query(
     `SELECT DISTINCT a.market_id,o.relais_id
        FROM hub_box_effective_placements p
@@ -119,21 +117,43 @@ async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
        JOIN orders o ON o.id=a.order_id
       WHERE p.box_unit_id=$1`,[box.id]
   );
-  if(destinations.length!==1||!destinations[0].relais_id)
+  if(destinations.length>1) throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_MISMATCH');
+  let actualRelay=null;
+  if(destinations.length===1){
+    const destination=destinations[0];
+    if(!destination.relais_id) throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_REQUIRED');
+    if(String(destination.market_id)!==String(marketId)||
+       (relaisId&&String(destination.relais_id)!==String(relaisId)))
+      throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_MISMATCH');
+    actualRelay=validId(String(destination.relais_id));
+    const {rows:[relay]}=await q.query(
+      'SELECT id FROM relais WHERE id=$1 AND market_id=$2 AND is_active=TRUE',
+      [actualRelay,validScope(marketId)]
+    );
+    if(!relay) throw new LabelError(404,'HUB_LABEL_RELAY_NOT_IN_MARKET');
+  } else if(['PACKED','DISPATCHED'].includes(box.state)) {
+    // A closed box must carry a destination: an empty closed box is never labelled.
     throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_REQUIRED');
-  const destination=destinations[0];
-  if(String(destination.market_id)!==String(marketId)||
-     (relaisId&&String(destination.relais_id)!==String(relaisId)))
-    throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_MISMATCH');
-  const actualRelay=validId(String(destination.relais_id));
-  const {rows:[relay]}=await q.query(
-    'SELECT id FROM relais WHERE id=$1 AND market_id=$2 AND is_active=TRUE',
-    [actualRelay,validScope(marketId)]
+  }
+  const {rows:[existing]}=await q.query(
+    "SELECT * FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX' FOR UPDATE",[box.id]
   );
-  if(!relay) throw new LabelError(404,'HUB_LABEL_RELAY_NOT_IN_MARKET');
+  if(existing){
+    if(String(existing.market_id)!==String(marketId)) throw new LabelError(404,'HUB_LABEL_BOX_NOT_IN_MARKET');
+    if(existing.relais_id&&actualRelay&&String(existing.relais_id)!==actualRelay)
+      throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_IMMUTABLE');
+    if(!existing.relais_id&&actualRelay){
+      const {rows:[bound]}=await q.query(
+        "UPDATE hub_scan_labels SET relais_id=$2 WHERE id=$1 AND relais_id IS NULL RETURNING *",
+        [existing.id,actualRelay]);
+      return bound||existing;
+    }
+    return existing; // same token before and after closing: no re-issue
+  }
   const label=await insertOpaque(q,{type:'COMBOX',boxId:box.id,marketId,
     relaisId:actualRelay,actorId:validId(actorId)});
-  if(String(label.market_id)!==String(marketId)||String(label.relais_id)!==actualRelay)
+  if(String(label.market_id)!==String(marketId)||
+     (actualRelay&&label.relais_id&&String(label.relais_id)!==actualRelay))
     throw new LabelError(409,'HUB_LABEL_BOX_DESTINATION_IMMUTABLE');
   return label;
 }

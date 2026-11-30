@@ -13,7 +13,7 @@ jest.mock('../../services/order-mutation-service', () => ({
 jest.mock('../../services/order-status-machine', () => ({ transitionOrderStatus: jest.fn() }));
 jest.mock('../../services/pickup-secret-rotation-service', () => ({ rotatePickupSecretAfterPartialCollection: jest.fn() }));
 jest.mock('../../utils/parcelSync', () => ({ safeSyncScanToParcels: jest.fn() }));
-jest.mock('../../services/order-delivery-wave-service', () => ({ closeWaveOnFirstHandoff: jest.fn().mockResolvedValue(true) }));
+jest.mock('../../services/order-delivery-wave-service', () => ({ closeWaveWhenFullyHandedOff: jest.fn().mockResolvedValue(true) }));
 
 const {
   recordCanonicalCollection,
@@ -22,7 +22,7 @@ const {
 
 describe('pickup-collection-recorder — fermeture invisible de vague', () => {
   const { safeSyncScanToParcels } = require('../../utils/parcelSync');
-  const { closeWaveOnFirstHandoff } = require('../../services/order-delivery-wave-service');
+  const { closeWaveWhenFullyHandedOff } = require('../../services/order-delivery-wave-service');
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -37,8 +37,8 @@ describe('pickup-collection-recorder — fermeture invisible de vague', () => {
     });
     expect(outcome.partial).toBe(true);
     expect(outcome.orderStatus).toBe('available');
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledTimes(1);
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledWith(client, 'order-1');
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledTimes(1);
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledWith(client, 'order-1');
   });
 
   test('une remise exceptionnelle prouvée ferme aussi la vague sans remplacer les preuves nominatives', async () => {
@@ -52,7 +52,7 @@ describe('pickup-collection-recorder — fermeture invisible de vague', () => {
       authorizationVersion: 1, documentChecked: true, notes: 'dérogation validée',
     });
     expect(outcome.partial).toBe(false);
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledWith(client, 'order-2');
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledWith(client, 'order-2');
   });
 });
 
@@ -100,7 +100,7 @@ describe('pickup-collection-recorder', () => {
       notes:'code de retrait valide',
     })).rejects.toThrow('La synchronisation du colis ciblé a échoué');
     expect(transitionOrderStatus).not.toHaveBeenCalled();
-    expect(require('../../services/order-delivery-wave-service').closeWaveOnFirstHandoff).not.toHaveBeenCalled();
+    expect(require('../../services/order-delivery-wave-service').closeWaveWhenFullyHandedOff).not.toHaveBeenCalled();
   });
 
   test('mappe les conflits canoniques en 409 sans masquer les erreurs inconnues', () => {

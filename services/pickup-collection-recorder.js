@@ -27,7 +27,7 @@ const {
 const { transitionOrderStatus } = require('./order-status-machine');
 const { rotatePickupSecretAfterPartialCollection } = require('./pickup-secret-rotation-service');
 const { safeSyncScanToParcels } = require('../utils/parcelSync');
-const { closeWaveOnFirstHandoff } = require('./order-delivery-wave-service');
+const { closeWaveWhenFullyHandedOff } = require('./order-delivery-wave-service');
 
 async function purgePickupCaches(client, orderId) {
   await client.query('DELETE FROM pickup_reveal_codes WHERE order_id = $1', [orderId]);
@@ -129,7 +129,7 @@ async function recordCanonicalCollection({
 
     await finalizePickupCollection(client, { orderId: order.id, method: pickupMethod });
     await purgePickupCaches(client, order.id);
-    await closeWaveOnFirstHandoff(client, order.id);
+    await closeWaveWhenFullyHandedOff(client, order.id);
 
     return {
       scanId: scan.id,
@@ -174,7 +174,7 @@ async function recordCanonicalCollection({
     await purgePickupCaches(client, order.id);
   }
 
-  await closeWaveOnFirstHandoff(client, order.id);
+  await closeWaveWhenFullyHandedOff(client, order.id);
 
   return {
     scanId: scan.id,

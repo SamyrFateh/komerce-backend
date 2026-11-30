@@ -579,6 +579,12 @@ async function boxMarketGuard(unitId, marketId, allocationId) {
   return null;
 }
 
+function ensureBoxLabel(boxId, req) {
+  return db.withTransaction(client => hubLabels.issueBoxLabel(client, {
+    boxId, marketId: req.workspaceMarket.id, actorId: req.user.id,
+  }));
+}
+
 router.post(
   '/market/:marketCode/boxes',
   attachHubExecutionCapability('execution.parcel.ship'),
@@ -593,6 +599,11 @@ router.post(
         idempotencyKey: req.get('Idempotency-Key') || '',
         idempotencyScope: req.workspaceMarket.id,
       });
+      // V35 : l'identité QR de la KOMBOX naît avec elle ; un rejeu idempotent renvoie le même jeton.
+      if (out.status >= 200 && out.status < 300 && out.body && out.body.physical_unit) {
+        const label = await ensureBoxLabel(out.body.physical_unit.id, req);
+        out.body.qr_alias = label.short_alias;
+      }
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }
@@ -619,6 +630,8 @@ router.post(
         quantity: body.quantity, operation_type: 'REPACK',
         evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
       }, req.user.id);
+      // Premier remplissage : la destination relais devient connue, liée une seule fois au même QR.
+      if (out.status >= 200 && out.status < 300) await ensureBoxLabel(req.params.unitId, req);
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }

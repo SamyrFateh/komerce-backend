@@ -542,6 +542,46 @@ router.post('/customer-regenerate/:orderId', authenticate, async (req, res, next
   } catch (err) { next(err); }
 });
 
+// ── V35 R3 : session de retrait « un QR client ou un code » (client x relais) ──
+// Autorité : services/qr-collection-core.js via services/verify-qr-collection.js.
+// Le client obtient son justificatif ; l'agent relais ouvre, scanne chaque article, confirme.
+const pickupSession = require('../services/verify-qr-collection');
+const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const sessionReply = (res, r) => { res.set('Cache-Control', 'private, no-store'); return res.status(r.status).json(r.body); };
+
+router.post('/client-session/credential', authenticate, async (req, res, next) => {
+  try {
+    const relaisId = String(req.body?.relais_id || '');
+    if (!UUID_RE.test(relaisId)) return res.status(400).json({ code: 'PICKUP_SESSION_RELAY_INVALID' });
+    sessionReply(res, await pickupSession.issueClientSessionCredential({ user: req.user, relaisId }));
+  } catch (err) { next(err); }
+});
+router.post('/client-session/open', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  try {
+    sessionReply(res, await pickupSession.openClientSession({
+      credential: req.body?.credential, agent: req.user }));
+  } catch (err) { next(err); }
+});
+router.post('/client-session/:id/scan', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
+    sessionReply(res, await pickupSession.scanClientSessionItem({
+      sessionId: req.params.id, agent: req.user, code: req.body?.code }));
+  } catch (err) { next(err); }
+});
+router.post('/client-session/:id/confirm', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
+    sessionReply(res, await pickupSession.confirmClientSession({ sessionId: req.params.id, agent: req.user }));
+  } catch (err) { next(err); }
+});
+router.post('/client-session/:id/cancel', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
+    sessionReply(res, await pickupSession.cancelClientSession({ sessionId: req.params.id, agent: req.user }));
+  } catch (err) { next(err); }
+});
+
 // cacheCodeForReveal : voir services/pickup-secret-service.js (O7.2 Cycle B)
 
 module.exports = router;
