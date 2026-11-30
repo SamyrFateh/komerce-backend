@@ -156,6 +156,15 @@ const scanCollectLimiter = createLimiter({
   message: { error: 'Trop de tentatives de scan, réessayez dans 1 minute' },
 }, 'scan');
 
+// ── V35 : ouverture d'une session de retrait, limiteur dédié aux échecs de justificatif ──
+const pickupSessionOpenLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { code: 'PICKUP_SESSION_RATE_LIMITED', error: 'Trop de tentatives, réessayez plus tard' },
+}, 'pickup-session-open');
+
 // ── Order creation limiter: 10 per minute per IP ───────────────────────────────
 const orderCreateLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -210,6 +219,7 @@ module.exports = {
   authLimiter,
   cashConfirmLimiter,
   scanCollectLimiter,
+  pickupSessionOpenLimiter,
   orderCreateLimiter,
   dashboardLimiter,
   adminLimiter,

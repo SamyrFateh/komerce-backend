@@ -14033,6 +14033,27 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "services/hub-physical-proof.js",
+        "resolvedPath": "services/hub-physical-proof.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
+        "resolvedPath": "public/dashboards/canonical/js/relay-pickup-session.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/dashboards/canonical/js/relay-spaces.js",
+        "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/hub-combox-destination-guard.js",
         "resolvedPath": "services/hub-combox-destination-guard.js",
         "status": "resolved-in-technical-graph"
@@ -14284,6 +14305,13 @@
       },
       {
         "feature": "logistics",
+        "category": "boutique",
+        "declared": "js/b-withdrawals.js",
+        "resolvedPath": "public/boutique/js/b-withdrawals.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
         "category": "dash",
         "declared": "dashboards/admin/js/views/HubRelaisView.js",
         "resolvedPath": "public/dashboards/admin/js/views/HubRelaisView.js",
@@ -14357,6 +14385,20 @@
         "category": "tests",
         "declared": "tests/integration/relay-shipment-receipt-postgres.test.js",
         "resolvedPath": "tests/integration/relay-shipment-receipt-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+        "resolvedPath": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+        "resolvedPath": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -14469,6 +14511,76 @@
         "category": "tests",
         "declared": "tests/integration/hub-physical-identity-postgres.test.js",
         "resolvedPath": "tests/integration/hub-physical-identity-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-physical-proof.test.js",
+        "resolvedPath": "tests/unit/hub-physical-proof.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/g6-v35-ref-script-contract.test.js",
+        "resolvedPath": "tests/unit/g6-v35-ref-script-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+        "resolvedPath": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/canonical/relay-receipt-scan.js",
+        "resolvedPath": "scripts/recette/canonical/relay-receipt-scan.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/canonical/v35-pickup-session.js",
+        "resolvedPath": "scripts/recette/canonical/v35-pickup-session.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/g6-v35-pickup-session-gestures.test.js",
+        "resolvedPath": "tests/unit/g6-v35-pickup-session-gestures.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+        "resolvedPath": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/relay-shipment-receipt-scan.test.js",
+        "resolvedPath": "tests/unit/relay-shipment-receipt-scan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/e2e/relay-pickup-session.spec.js",
+        "resolvedPath": "tests/e2e/relay-pickup-session.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/e2e/relay-spaces.spec.js",
+        "resolvedPath": "tests/e2e/relay-spaces.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -42894,6 +43006,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "middleware/rate-limit.js"
+              },
+              {
                 "sourceFileId": "routes/parcel-label.js",
                 "targetFile": "db.js"
               },
@@ -42982,11 +43098,23 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
                 "sourceFileId": "tests/integration/market-transport-sale-rates-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "scripts/recette/g6-v35-ref-pickup-chromium.js",
                 "targetFile": "db.js"
               },
               {
@@ -43406,6 +43534,14 @@
                 "targetFile": "services/order-status-machine.js"
               },
               {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "services/verify-qr-collection.js"
+              },
+              {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "services/qr-collection-core.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "services/relay-return-compensation-service.js"
               },
@@ -43440,6 +43576,10 @@
               {
                 "sourceFileId": "tests/unit/pickup-collection-recorder.test.js",
                 "targetFile": "services/order-status-machine.js"
+              },
+              {
+                "sourceFileId": "tests/unit/pickup-collection-recorder.test.js",
+                "targetFile": "services/order-mutation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/scan-operations.test.js",
@@ -46409,12 +46549,20 @@
                 "targetFile": "services/relais-mutation-service.js"
               },
               {
+                "sourceFileId": "services/verify-qr-collection.js",
+                "targetFile": "services/pickup-agent-lockout.js"
+              },
+              {
                 "sourceFileId": "services/qr-collection-core.js",
                 "targetFile": "services/scan-write-service.js"
               },
               {
                 "sourceFileId": "services/qr-collection-core.js",
                 "targetFile": "utils/parcelSync.js"
+              },
+              {
+                "sourceFileId": "services/qr-collection-core.js",
+                "targetFile": "services/pickup-collection-recorder.js"
               },
               {
                 "sourceFileId": "services/order-status-machine.js",
@@ -52303,10 +52451,10 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2437
+        "filesObserved": 2452
       },
       "boutique": {
-        "filesObserved": 220,
+        "filesObserved": 221,
         "nonCanonicalManifestFiles": 15
       },
       "dash": {
@@ -56657,8 +56805,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 741,
-        "technicalNodesOwned": 741,
+        "technicalNodesTotal": 742,
+        "technicalNodesOwned": 742,
         "technicalOrphans": 0
       },
       "dash": {
@@ -56672,8 +56820,8 @@
       "boutique": {
         "manifestsDiscovered": 16,
         "manifestsConnected": 16,
-        "technicalNodesTotal": 107,
-        "technicalNodesOwned": 107,
+        "technicalNodesTotal": 108,
+        "technicalNodesOwned": 108,
         "technicalOrphans": 0
       }
     },

@@ -283,3 +283,15 @@ describe('UX1 — identité du quota global sans affaiblir les protections IP', 
    for (let i = 0; i < 30; i++) await request(app).post('/request').expect(200);
    await request(app).post('/request').expect(429);
  });
+
+describe('V35 pickupSessionOpenLimiter', () => {
+  test('plafonne l ouverture de session de retrait a 20 tentatives par 15 minutes avec un code dedie', async () => {
+    const { pickupSessionOpenLimiter } = loadFreshModule({ NODE_ENV: 'test', DISABLE_RATE_LIMIT: '0', REDIS_URL: '' });
+    const app = require('express')();
+    app.post('/open', pickupSessionOpenLimiter, (_req, res) => res.sendStatus(200));
+    const request = require('supertest');
+    for (let i = 0; i < 20; i++) await request(app).post('/open').expect(200);
+    const refused = await request(app).post('/open').expect(429);
+    expect(refused.body.code).toBe('PICKUP_SESSION_RATE_LIMITED');
+  });
+});

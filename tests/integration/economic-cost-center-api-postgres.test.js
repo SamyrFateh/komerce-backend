@@ -19,6 +19,7 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
   const db=require('../../db');
   const tag='ECOAPI'+crypto.randomBytes(5).toString('hex').toUpperCase();
   let fx,app,a,b,g,activityRefs;
+  const activityItems={};
   const month='2026-01-01', mount='/api/admin/workspaces/pricing';
   const q=(sql,params)=>db.query(sql,params);
   async function seed(marketId,suffix){
@@ -31,10 +32,11 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
   // Historical projection fixtures in disposable CI only. Populate the
   // physical chain with normal DB guards enabled; snapshots and dated events
   // are test facts, NOT certification of the logistics writer or Chromium.
-  async function seedActivity(market,suffix,{financial=true,simulated=false,attested=true}={}){
+  async function seedActivity(market,suffix,{financial=true,simulated=false,attested=true,split=false}={}){
     const ref=tag+'-'+suffix, id=()=>crypto.randomUUID();
     const [relay,product,sku,order,item,supplier,po,allocation,unit,box,shipment,line,group,payment]=Array.from({length:14},id);
-    const purchase=financial&&!simulated;
+    const purchase=financial&&!simulated&&!split;
+    const qty=split?5:1, box2=id(); // split : même ligne de 5 unités sur 2 KOMBOX (2 + 3)
     const identity=JSON.stringify({provider:'manual',version:1,payload:{supplier_sku:ref}});
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'CI','+2693000001','CI',$3)",[relay,ref,market.id]);
     await q("INSERT INTO products(id,name,price_kmf,stock) VALUES($1,$2,10000,0)",[product,ref]);
@@ -43,7 +45,7 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
       VALUES($1,$2,$3,0,true,'SUPPLIER',$3,$3,$4::jsonb)`,[sku,product,ref,identity]);
     await q(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur,simulation_scope,created_at)
       VALUES($1,$2,$3,$4,$5,'confirmed','paid','cash_relais',10000,20,$6,'2026-01-05T10:00:00Z')`,[order,fx.viewerA.id,relay,market.id,ref,simulated?'G6-BUYER':null]);
-    await q("INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,sku_id,fulfillment_source) VALUES($1,$2,$3,1,10000,$4,'IMPORT')",[item,order,product,sku]);
+    await q("INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,sku_id,fulfillment_source) VALUES($1,$2,$3,$5,10000,$4,'IMPORT')",[item,order,product,sku,qty]);
     if(purchase){
       await q(`INSERT INTO purchase_orders(id,order_id,supplier_id,market_id,status,trigger_mode,procurement_hub_ref,qty,supplier_sku) VALUES($1,NULL,$2,$3,'draft','auto','DXB',NULL,NULL)`,[po,supplier,market.id]);
       await q(`INSERT INTO purchase_lines(id,order_item_id,supplier_id,product_sku_id,supplier_sku,supplier_unit_ref,supplier_order_identity,quantity,supplier_unit_price,supplier_currency,procurement_hub_ref) VALUES($1,$2,$3,$4,$5,$5,$6::jsonb,1,10,'USD','DXB')`,[line,item,supplier,sku,ref,identity]);
@@ -55,22 +57,31 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
       await q(`INSERT INTO supplier_execution_payments(id,purchase_order_id,provider,payment_execution_key,supplier_execution_group_id,expected_amount,observed_amount,currency,status,reconciliation_status,real_debit_verified) VALUES($1,$2,'cj',$3,$4,10,10,'USD','succeeded','matched',true)`,[payment,po,ref+'-PAY',group]);
       await q(`INSERT INTO supplier_payment_settlements(supplier_execution_payment_id,kind,amount_currency,currency,amount_kmf,fees_kmf,proof_ref,idempotency_key) VALUES($1,'payment',10,'USD',1000,25,$2,$3)`,[payment,ref+'-DEBIT',ref+'-IDEM']);
     }else await q(`INSERT INTO purchase_orders(id,order_id,order_item_id,product_sku_id,supplier_id,supplier_sku,supplier_unit_ref,supplier_order_identity,qty,status)
-      VALUES($1,$2,$3,$4,$5,$6,$6,$7::jsonb,1,'confirmed')`,[po,order,item,sku,supplier,ref,identity]);
+      VALUES($1,$2,$3,$4,$5,$6,$6,$7::jsonb,$8,'confirmed')`,[po,order,item,sku,supplier,ref,identity,qty]);
     await q(`INSERT INTO hub_purchase_allocations(id,purchase_order_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref,purchase_line_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,1,$9,$10,$11)`,[allocation,po,order,item,sku,supplier,ref,identity,market.id,'relais:'+relay,purchase?line:null]);
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$12,$9,$10,$11)`,[allocation,po,order,item,sku,supplier,ref,identity,market.id,'relais:'+relay,purchase?line:null,qty]);
     await q("INSERT INTO hub_physical_units(id,reference,unit_type,state,external_ref,current_location_ref) VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$2,'DXB-HUB')",[unit,ref+'-UNIT']);
     await q("INSERT INTO hub_physical_units(id,reference,unit_type,state,current_location_ref) VALUES($1,$2,'MARKET_PARCEL','RECEIVED','DXB-HUB')",[box,ref+'-BOX']);
-    await q("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,1,'RECEIVE')",[unit,allocation]);
+    await q("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'RECEIVE')",[unit,allocation,qty]);
     await q("UPDATE hub_physical_unit_placements SET removed_at=GREATEST(clock_timestamp(),placed_at+interval '1 microsecond') WHERE physical_unit_id=$1 AND allocation_id=$2 AND removed_at IS NULL",[unit,allocation]);
-    await q("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,1,'REPACK')",[box,allocation]);
+    await q("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'REPACK')",[box,allocation,split?2:1]);
+    if(split){
+      await q("INSERT INTO hub_physical_units(id,reference,unit_type,state,current_location_ref) VALUES($1,$2,'MARKET_PARCEL','RECEIVED','DXB-HUB')",[box2,ref+'-BOX2']);
+      await q("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,3,'REPACK')",[box2,allocation]);
+    }
     for(const state of ['IDENTIFIED','QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED','PACKED'])
-      await q('UPDATE hub_physical_units SET state=$1 WHERE id=$2',[state,box]);
+      await q('UPDATE hub_physical_units SET state=$1 WHERE id=ANY($2::uuid[])',[state,split?[box,box2]:[box]]);
     await q("INSERT INTO international_shipments(id,market_id,reference,created_by,hub_draft,volume_m3) VALUES($1,$2,$3,$4,true,0.25000)",[shipment,market.id,ref,fx.central.id]);
     await q("INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)",[shipment,box]);
-    await q("UPDATE hub_physical_units SET state='DISPATCHED' WHERE id=$1",[box]);
+    if(split)await q("INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)",[shipment,box2]);
+    await q("UPDATE hub_physical_units SET state='DISPATCHED' WHERE id=ANY($1::uuid[])",[split?[box,box2]:[box]]);
     await q("UPDATE international_shipments SET stage='handed_over',forwarder_name='CI carrier',transport_mode='sea' WHERE id=$1",[shipment]);
     await q("UPDATE international_shipments SET stage='local_delivery' WHERE id=$1",[shipment]);
-    if(attested)await q(`INSERT INTO international_shipment_relay_receipts(shipment_id,order_item_id,relais_id,expected_qty,received_qty,proof_ref,received_at)
+    if(attested&&split){
+      // Migration 462 : attestation additive par (article, KOMBOX), 2 puis 3 unités.
+      for(const [boxId,n] of [[box,2],[box2,3]])await q(`INSERT INTO international_shipment_relay_receipts(shipment_id,order_item_id,box_unit_id,relais_id,expected_qty,received_qty,proof_ref,received_at)
+        VALUES($1,$2,$3,$4,$5,$5,'CI receipt','2026-01-15T10:00:00Z')`,[shipment,item,boxId,relay,n]);
+    }else if(attested)await q(`INSERT INTO international_shipment_relay_receipts(shipment_id,order_item_id,relais_id,expected_qty,received_qty,proof_ref,received_at)
       VALUES($1,$2,$3,1,1,'CI receipt','2026-01-15T10:00:00Z')`,[shipment,item,relay]);
     await q("UPDATE international_shipments SET stage='relay_received' WHERE id=$1",[shipment]);
     await q(`INSERT INTO international_shipment_events(shipment_id,event_type,from_stage,to_stage,proof_ref,actor_id,occurred_at,payload)
@@ -82,6 +93,7 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
     }
     if(financial)await q(`INSERT INTO international_n1_reconciliations(shipment_id,snapshot_hash,total_freight_kmf,total_arrival_kmf,total_local_kmf,allocation_rows,actor_id,freight_known,total_customs_kmf,total_customs_fees_kmf,documented_total_kmf,financial_closed_at,financial_closed_by,financial_close_proof_ref)
       VALUES($1,$2,100.10,5.00,4.90,0,$3,true,20.00,1.00,131.00,'2026-02-10T10:00:00Z',$3,'CI financial proof')`,[shipment,crypto.createHash('sha256').update(ref).digest('hex'),fx.central.id]);
+    activityItems[ref]=item;
     return ref;
   }
   const endpoint=code=>mount+(code?'/market/'+code:'')+'/cost-centers';
@@ -758,6 +770,23 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
     expect((await groupTruth()).recognized_total_kmf-before).toBe(10000);
     const facts=(await q('SELECT COUNT(*)::int AS count,SUM(amount_kmf)::text AS total FROM hub_internal_invoices WHERE market_id=$1',[fx.marketA.id])).rows[0];
     expect(facts).toEqual({count:1,total:'40000.00'});
+  });
+
+  // Doit rester le DERNIER test : il ajoute une expédition (même ligne sur 2 KOMBOX) au marché B sans perturber les assertions précédentes.
+  test('même ligne sur 2 KOMBOX (2 + 3) : lecture centre de coûts et marge sans doublement, attendu = reçu = 5',async()=>{
+    const ref=await seedActivity(fx.marketB,'SPLIT',{split:true});
+    const response=await get(fx.central,fx.marketB.code);
+    expect(response.status).toBe(200);
+    const row=response.body.activity.shipments.find(s=>s.reference===ref);
+    expect(row).toMatchObject({boxCount:2,expectedArticles:5,receivedArticles:5,financialStatus:'DOCUMENTED_CLOSED'});
+    const single=response.body.activity.shipments.find(s=>s.reference===activityRefs.foreign);
+    expect(single).toMatchObject({boxCount:1,expectedArticles:1,receivedArticles:1});
+    // Marge : la ligne n'est comptée qu'une fois malgré deux attestations (une par KOMBOX).
+    const map=await loadComparableSaleShipments(fx.marketB.id,[{order_item_id:activityItems[ref],result:{reconciled_after_sale_margin_kmf:100}}]);
+    expect(map.size).toBe(1);
+    expect(map.get(activityItems[ref])).toMatchObject({sku_line_count:1});
+    const sums=(await q('SELECT COUNT(*)::int AS n,SUM(received_qty)::int AS received,SUM(expected_qty)::int AS expected FROM international_shipment_relay_receipts WHERE order_item_id=$1',[activityItems[ref]])).rows[0];
+    expect(sums).toEqual({n:2,received:5,expected:5});
   });
 
 });

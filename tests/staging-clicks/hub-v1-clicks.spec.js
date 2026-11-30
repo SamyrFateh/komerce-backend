@@ -736,15 +736,15 @@ test.describe.serial(`Hub V1 : clics reels Chromium (${MARKET_CODE}, fixture E2E
     await openMarket(page, RELAY_URL);
     const card = page.locator(`[data-relay-shipment="${SHIP()}"]`);
     await card.waitFor({ timeout: 30000 }).catch(() => {});
-    const inputs = card.locator('input[data-relay-received]');
-    const n = await inputs.count();
+    const counters = card.locator('[data-relay-received]');
+    const n = await counters.count();
     const submit = card.locator('[data-workspace-action="relay-shipment-receive"]');
     const absent = (await card.count()) === 0 ? `expedition ${SHIP()} absente de l'ecran Relais` : (n === 0 ? 'aucune ligne attestable (expedition non recevable)' : null);
     if (!absent) {
-      for (let i = 0; i < n; i++) {
-        const ph = (await inputs.nth(i).getAttribute('placeholder')) || '';
-        await inputs.nth(i).fill(String(Number((ph.match(/(\d+)\s*$/) || [])[1] || 0)));
-      }
+      // V35 : un scan par article de la KOMBOX (codes lus en lecture seule sur la fixture du run).
+      const codes = await q(`SELECT l.qr_value AS code FROM hub_scan_labels l JOIN hub_scan_label_box_scans bs ON bs.label_id = l.id JOIN international_shipment_hub_units h ON h.physical_unit_id = bs.box_unit_id JOIN international_shipments s ON s.id = h.shipment_id WHERE s.reference = $1 AND l.target_type = 'ARTICLE' ORDER BY l.unit_number`, [SHIP()]);
+      const scan = card.locator('input[data-relay-scan]');
+      for (const row of codes) { await scan.fill(row.code); await scan.press('Enter'); }
       await card.locator('input[data-relay-proof]').fill(`CLK-RELAIS-${RUN8}`);
     }
     await gesture(page, { key: 'relay:attest', role: 'agent_relais', route: `POST ${KM}/relay-shipments/${SHIP()}/receive`, ui: 'operations-workspace.js:1571 (Attester la reception)',

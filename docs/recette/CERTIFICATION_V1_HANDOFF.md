@@ -1,7 +1,7 @@
 # Certification métier V1 multi-marché : note de reprise
 
 Cette note sert à reprendre la certification exactement où elle s'est arrêtée, sans autre contexte : tout ce qu'il faut est ici.
-**Mise à jour 2026-11-10 : décision staging jetable et campagne réelle G2/G3/G4.** Lire en priorité [la preuve transactionnelle et ses limites](evidence/STAGING_G234_20261110.md) avant les historiques du 7 novembre. Les résultats antérieurs restent traçables mais ne dispensent pas des nouvelles preuves demandées.
+**Mise à jour 2026-11-10 : décision staging Railway exclusif et campagne réelle G2/G3/G4.** Lire en priorité [la preuve transactionnelle et ses limites](evidence/STAGING_G234_20261110.md) avant les historiques du 7 novembre. Les résultats antérieurs restent traçables mais ne dispensent pas des nouvelles preuves demandées.
 
 ## Décision de conduite du 10/11/2026
 

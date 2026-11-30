@@ -1,15 +1,15 @@
 /** @komerce-arch-lite
- * @role g6-canonical-stage-n15-bag-box-incomplete
- * @domain logistics
+ * @role g6-canonical-stage-hub-kombox-direct
+ * @domain orders
  * @layer test
  * @owner backend-core
- * @purpose N15: fermeture du sac et de la KOM-BOX avec une ligne manquante, puis départ non conforme, par l'écran Hub.
+ * @purpose V35 stage contract: the KOMBOX is created with its QR, filled unit by unit by scan from the received units, weighed and closed (replaces HUB_CUSTOMER_BAG + HUB_KOM_BOX); business execution stays in the certified Chromium runner.
  * @impact-areas staging-only
  */
 'use strict';
-const id="N15_BAG_BOX_INCOMPLETE";
+const id="HUB_KOMBOX_DIRECT";
 const requires=Object.freeze(["HUB_RECEIVING_READBACK"]);
-const produces=Object.freeze(["n15_bag_box_incomplete"]);
+const produces=Object.freeze(["kom_box"]);
 const roles=Object.freeze(["agent_hub"]);
 async function run(ctx){
  if(!ctx || typeof ctx.runCertifiedStage!=='function')throw Error('G6_STAGE_EXECUTOR_NOT_BOUND_'+id);

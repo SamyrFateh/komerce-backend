@@ -16,7 +16,9 @@ module.exports=Object.freeze({
  }),
  agent_relais:Object.freeze({
   receiptCard:reference=>'[data-relay-shipment="'+reference+'"]',
-  receivedLine:'input[data-relay-received]',
+  receivedLine:'[data-relay-received]',
+  receiptScanInput:'input[data-relay-scan]',
+  receiptScanned:'[data-relay-scanned] li',
   receivedProof:'input[data-relay-proof]',
   receiveButton:'[data-workspace-action="relay-shipment-receive"]',
   pickupPanel:'[data-manual-pickup-code]',

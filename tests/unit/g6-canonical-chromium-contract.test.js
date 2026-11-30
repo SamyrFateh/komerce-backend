@@ -8,7 +8,7 @@ const {assertStageSourceSafe,validateStageModuleSources,assertCanonicalProof}
 const cohorts=require('../../docs/recette/canonical/cohorts.json');
 const external=require('../../docs/recette/canonical/external-responses.json');
 test('all existing Golden stage modules reject direct business API or PostgreSQL mutations',()=>{
- expect(validateStageModuleSources()).toBe(15);
+ expect(validateStageModuleSources()).toBe(14);
  expect(()=>assertStageSourceSafe('stage.js',"require('axios')")).toThrow('G6_STAGE_DIRECT_WRITE_FORBIDDEN');
  expect(()=>assertStageSourceSafe('stage.js',"db.query('INSERT INTO orders VALUES (1)')")).toThrow('G6_STAGE_DIRECT_WRITE_FORBIDDEN');
  expect(()=>assertStageSourceSafe('stage.js',"page.request.post('/api/orders')")).toThrow('G6_STAGE_DIRECT_WRITE_FORBIDDEN');

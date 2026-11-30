@@ -40,6 +40,7 @@ import {
 } from './b-phone.js';
 import { getSharedCartLibrary, sharedListDisplayLabel } from './group/shared-cart-library-api.js';
 import { requireIdentity, restoreIdentity } from './b-identity.js';
+import { renderWithdrawals } from './b-withdrawals.js';
 
 'use strict';
 
@@ -511,6 +512,7 @@ export function renderTrackView() {
 
     el.innerHTML = '';
     renderMyOrdersList(el, orders);
+    await renderWithdrawals(el); // V35 « Mes retraits » : silencieux s'il n'y a rien à retirer
   })().catch((e) => {
     // Filet ultime : jamais de "Chargement…" résiduel.
     console.warn('[tracking] render:', e);

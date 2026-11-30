@@ -90,9 +90,9 @@ describe('operations-workspace.js — composition directe COMBOX (#3900)', () =>
   const ui = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
   test('COMBOX et articles exposent la preuve SCAN ou MANUAL', () => {
     expect(ui).toContain("boxScan.setAttribute('data-hub-box-scan','')");
-    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Mode dégradé · constat manuel']");
+    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']");
     expect(ui).toContain("evidence_method:'SCAN',evidence_code:code.value.trim()");
-    expect(ui).toContain("evidence_method:'MANUAL',evidence_ref:proofRef");
+    expect(ui).toContain("evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef");
     expect(ui).toContain('data-receive-manual-proof');
     expect(ui).toContain('data-receive-manual-toggle');
     expect(ui).not.toContain('data-hub-bag-preparation');
@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261129-hub-h5-workshops');
+    expect(html).toContain('operations-workspace.js?v=261130-hub-h5-v35');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261129-hub-h6-states');
     expect(html).toContain('operations-workspace.css?v=261126-hub-workshops-c1');

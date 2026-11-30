@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-28T13:39:13.611Z",
+  "generatedAt": "2026-11-30T15:50:08.644Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 920,
-    "protected": 863,
+    "total": 927,
+    "protected": 870,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2622,6 +2622,13 @@
       "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
     },
     {
       "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve",
@@ -5307,6 +5314,36 @@
     {
       "key": "POST /api/payments/stripe/webhook",
       "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/{id}/cancel",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/{id}/confirm",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/{id}/scan",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/credential",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/open",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/client-session/relays",
+      "level": "PROTECTED",
       "roles": []
     },
     {

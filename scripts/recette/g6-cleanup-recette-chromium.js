@@ -46,7 +46,9 @@ async function inventory(){
            EXISTS(SELECT 1 FROM hub_box_bags b WHERE b.bag_unit_id IN (SELECT u.id FROM hub_physical_units u WHERE u.order_id=o.id)
                OR b.box_unit_id IN (SELECT u.id FROM hub_physical_units u WHERE u.order_id=o.id)
                OR b.bag_unit_id IN (SELECT hp.physical_unit_id FROM hub_physical_unit_placements hp
-                                      JOIN hub_purchase_allocations a ON a.id=hp.allocation_id WHERE a.order_id=o.id)) AS box_linked,
+                                      JOIN hub_purchase_allocations a ON a.id=hp.allocation_id WHERE a.order_id=o.id)
+               OR b.box_unit_id IN (SELECT e.box_unit_id FROM hub_box_effective_placements e
+                                      JOIN hub_purchase_allocations a ON a.id=e.allocation_id WHERE a.order_id=o.id)) AS box_linked,
            EXISTS(SELECT 1 FROM international_shipment_relay_receipts r JOIN order_items oi ON oi.id=r.order_item_id
                    WHERE oi.order_id=o.id AND r.incident_id IS NOT NULL AND r.received_qty<r.expected_qty) AS open_discrepancy
       FROM orders o WHERE o.id=ANY($1::uuid[]) AND o.simulation_scope=$2`,[ids,SCOPE]):{rows:[]};

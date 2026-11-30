@@ -400,6 +400,7 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   const poId='10000000-0000-4000-8000-000000000001', other='10000000-0000-4000-8000-000000000002';
   const boxId='20000000-0000-4000-8000-000000000001';
   let placed=false, closed=false, issued=false;
+  const closedBodies=[];
   const row=(id,po,relay,rail,product,state='QUALITY_CHECKED')=>({allocation_id:id,purchase_order_id:po,relais_id:relay,relais_code:relay,requested_transport_rail:rail,source_state:state,product,quantity:1,from_unit_id:'source-'+id,from_unit_ref:'RCV-'+id});
   const a=row('a',poId,'M01','SEA_STANDARD','Article PO 1');
   const b=row('b',other,'M01','SEA_STANDARD','Article PO 2');
@@ -419,7 +420,7 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
     writes.push(route.request().postDataJSON());placed=true;return route.fulfill({json:{ok:true}});
   });
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/boxes/'+boxId+'/close',route=>{
-    closed=true;return route.fulfill({json:{state:'PACKED'}});
+    closedBodies.push(route.request().postDataJSON());closed=true;return route.fulfill({json:{state:'PACKED'}});
   });
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/boxes/'+boxId+'/issue',route=>{
     issued=true;return route.fulfill({json:{count:1}});
@@ -437,14 +438,27 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await options.selectOption({label:'Article PO 2 · M01 · 1 disponible(s) · RCV-b'});
   await box.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
   await box.getByLabel('Mode de preuve du scan article dans KOM-BOX-TEST').selectOption('MANUAL');
+  await box.getByLabel('Code physique de l’article à placer dans KOM-BOX-TEST').fill('ABCD2345');
   await box.getByLabel('Preuve du constat manuel pour KOM-BOX-TEST').fill('Contrôle test');
   await box.getByRole('button',{name:'Placer l’article dans la COMBOX'}).click();
   await expect(cell.getByText('1 article(s) placé(s) dans KOM-BOX-TEST.')).toBeVisible();
   expect(writes).toHaveLength(1);
   expect(writes[0].allocation_id).toBe('b');
+  expect(writes[0]).toMatchObject({evidence_method:'MANUAL',evidence_code:'ABCD2345',evidence_ref:'Contrôle test'});
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
+  const closeBox=cell.locator('[data-hub-inline-box="'+boxId+'"]');
+  await closeBox.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
+  // V35 : le poids est obligatoire à la fermeture. Sans poids (ou nul), l'écran refuse et n'envoie rien.
+  await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
+  await expect(cell.getByText('Indiquez un poids positif avant fermeture.')).toBeVisible();
+  await closeBox.getByLabel('Poids positif de la COMBOX KOM-BOX-TEST en kilogrammes').fill('0');
+  await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
+  await expect(cell.getByText('Indiquez un poids positif avant fermeture.')).toBeVisible();
+  expect(closed).toBe(false);
+  await closeBox.getByLabel('Poids positif de la COMBOX KOM-BOX-TEST en kilogrammes').fill('1,5');
   await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
   await expect(cell.getByText('KOM-BOX-TEST fermée et prête pour la suite.')).toBeVisible();
+  expect(closedBodies).toEqual([{box_reference_scan:'KOM-BOX-TEST',weight_kg:1.5}]);
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
   await cell.getByRole('button',{name:'Préparer QR COMBOX'}).click();
   await expect(cell.getByText('QR COMBOX définitif prêt à imprimer.')).toBeVisible();

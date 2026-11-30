@@ -334,11 +334,13 @@ async function loadShipmentActivity(client,marketId,periodStart,{includeHistory=
          LEFT JOIN orders o ON o.id=oi.order_id
          WHERE h.shipment_id=s.id GROUP BY a.order_item_id
        ), attested AS (
-         SELECT rr.order_item_id,rr.expected_qty,rr.received_qty,rr.received_at,
-           rr.relais_id IS NOT DISTINCT FROM o.relais_id AS relay_ok
+         SELECT rr.order_item_id,SUM(rr.expected_qty)::int AS expected_qty,SUM(rr.received_qty)::int AS received_qty,
+           MAX(rr.received_at) AS received_at,
+           BOOL_AND(rr.relais_id IS NOT DISTINCT FROM o.relais_id) AS relay_ok
          FROM international_shipment_relay_receipts rr
          LEFT JOIN order_items oi ON oi.id=rr.order_item_id
          LEFT JOIN orders o ON o.id=oi.order_id WHERE rr.shipment_id=s.id
+         GROUP BY rr.order_item_id
        )
        SELECT COUNT(*)::int AS n,SUM(x.expected_qty)::int AS expected_articles,
          SUM(rr.received_qty)::int AS received_articles,MAX(rr.received_at) AS last_received,

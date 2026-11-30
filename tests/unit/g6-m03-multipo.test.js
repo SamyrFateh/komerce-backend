@@ -90,9 +90,9 @@ describe('M03 multi-PO import loop (G6-C2b)',()=>{
   await expect(mp.readImportInventory({query:q},'pas-un-uuid')).rejects.toThrow('G6_MULTIPO_ORDER_ID_INVALID');
  });
  test('verdicts explicites : écran manquant ou manque produit, jamais contourné',()=>{
-  expect(classifyGap('HUB_CUSTOMER_BAG','... G6_BAG_EXACT_ORDER_NOT_AVAILABLE')).toBe('SCREEN_MISSING');
+  expect(classifyGap('HUB_KOMBOX_DIRECT','... G6_KOMBOX_DIRECT_FILLABLE_UNIT_NOT_UNIQUE')).toBe('SCREEN_MISSING');
   expect(classifyGap('RELAY_RECEIPT','G6_RELAY_UI_ITEM_NOT_UNIQUE')).toBe('SCREEN_MISSING');
-  expect(classifyGap('HUB_KOM_BOX','G6_BOX_CLIENT_PARCEL_NOT_UNIQUE')).toBe('PRODUCT_GAP');
+  expect(classifyGap('HUB_KOMBOX_DIRECT','G6_KOMBOX_DIRECT_PRECONDITION_INVALID')).toBe('PRODUCT_GAP');
   expect(classifyGap('HUB_PO','G6_HUB_PO_PRODUCT_GAP_AUTO_PURCHASE_LINES_1_OF_3')).toBe('PRODUCT_GAP');
   expect(classifyGap('HUB_COMMITMENT','G6_COMMITMENT_UNEXPECTED_ORDINARY_BROWSER_WRITE')).toBeNull();
  });
@@ -107,7 +107,7 @@ describe('M03 multi-PO import loop (G6-C2b)',()=>{
  test('scripts paramétrés restent dans chromium-policy (gestes par helpers, aucune écriture SQL)',()=>{
   expect(chromium.validateStageModuleSources()).toBeGreaterThan(0);
   const dir=path.join(ROOT,'scripts/recette');
-  const scripts=['g6-hub-customer-bag-chromium.js','g6-hub-kom-box-chromium.js','g6-hub-shipment-chromium.js','g6-canonical-forwarder-chromium.js',
+  const scripts=['g6-hub-kombox-direct-chromium.js','g6-hub-shipment-chromium.js','g6-canonical-forwarder-chromium.js',
    'g6-canonical-customs-chromium.js','g6-canonical-relay-receipt-chromium.js','g6-canonical-client-pickup-chromium.js'];
   for(const f of scripts){
    expect(()=>chromium.assertGestureSourceUsesHelper(path.join(dir,f))).not.toThrow();

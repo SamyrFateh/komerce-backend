@@ -24,7 +24,7 @@ describe('G6 dynamic runner market parameter',()=>{
       expect(()=>marketProfile({G6_TARGET_MARKET:m})).toThrow('G6_UNSUPPORTED_MARKET');
   });
   test('market is propagated to every stage script (no KM hardcoding left)',()=>{
-    expect(STAGE_SCRIPTS.length).toBeGreaterThanOrEqual(11);
+    expect(STAGE_SCRIPTS.length).toBeGreaterThanOrEqual(10);
     for(const f of STAGE_SCRIPTS){
       const s=read(f);
       expect(s).toContain('marketProfile(process.env)');

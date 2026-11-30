@@ -6,8 +6,8 @@
     "description": "Généré automatiquement par scripts/contract-generate.js.\nNE PAS ÉDITER À LA MAIN — relancer `npm run contract:generate` après tout changement de route ou de validateur.\n\nStatuts de contrat :\n  - x-contract-status: \"joi\"       → requête haute fidélité (schéma Joi)\n  - x-contract-status: \"test\"      → réponse couverte par un test intégration/unitaire\n  - x-contract-status: \"route-read\" → champs lus directement dans le handler (res.json),\n  - x-contract-status: \"service-read\" → forme top-level lue dans le service/lib appelée par la route,\n                                       pas de test sur le corps HTTP — confiance < \"test\"\n  - x-contract-status: \"scan-*\"    → champs observés dans le code front\n  - x-contract-status: \"UNKNOWN\"   → non couvert, à compléter"
   },
   "x-contract-debt": {
-    "unknown_responses": 121,
-    "total_routes": 848,
+    "unknown_responses": 122,
+    "total_routes": 855,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -7762,6 +7762,38 @@
     "/api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve": {
       "get": {
         "summary": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve",
+        "x-route-file": "routes/admin-operations-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "UNKNOWN",
+                  "description": "Forme de réponse non couverte par un test. À compléter via des tests d'intégration."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan",
         "x-route-file": "routes/admin-operations-workspace.js",
         "parameters": [
           {
@@ -27197,6 +27229,274 @@
         }
       }
     },
+    "/api/pickup/client-session/relays": {
+      "get": {
+        "summary": "GET /api/pickup/client-session/relays",
+        "x-route-file": "routes/pickup-secret.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "relays": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/pickup/client-session/credential": {
+      "post": {
+        "summary": "POST /api/pickup/client-session/credential",
+        "x-route-file": "routes/pickup-secret.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "qr_data_url": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/pickup/client-session/open": {
+      "post": {
+        "summary": "POST /api/pickup/client-session/open",
+        "x-route-file": "routes/pickup-secret.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "orders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "retry_after_min": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/pickup/client-session/{id}/scan": {
+      "post": {
+        "summary": "POST /api/pickup/client-session/{id}/scan",
+        "x-route-file": "routes/pickup-secret.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "refused": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "orders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "scanned": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "feedback": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/pickup/client-session/{id}/confirm": {
+      "post": {
+        "summary": "POST /api/pickup/client-session/{id}/confirm",
+        "x-route-file": "routes/pickup-secret.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "orders": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "needs_new_credential": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/pickup/client-session/{id}/cancel": {
+      "post": {
+        "summary": "POST /api/pickup/client-session/{id}/cancel",
+        "x-route-file": "routes/pickup-secret.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "cancelled": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/cash/collect/{orderId}": {
       "post": {
         "summary": "POST /api/cash/collect/{orderId}",
@@ -28179,7 +28479,7 @@
     "/api/markets/{code}/client-requests": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28218,7 +28518,7 @@
     "/api/markets/{code}/client-requests/{ref}": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests/{ref}",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28269,7 +28569,7 @@
     "/api/markets/{code}/client-requests/{ref}/messages": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/messages",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28320,7 +28620,7 @@
     "/api/markets/{code}/client-requests/{ref}/attachments/{id}": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28386,7 +28686,7 @@
     "/api/hub/client-requests": {
       "get": {
         "summary": "GET /api/hub/client-requests",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/hub.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -28415,7 +28715,7 @@
     "/api/hub/client-requests/{ref}": {
       "get": {
         "summary": "GET /api/hub/client-requests/{ref}",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/hub.js",
         "parameters": [
           {
             "name": "ref",
@@ -28458,7 +28758,7 @@
     "/api/hub/client-requests/{ref}/messages": {
       "post": {
         "summary": "POST /api/hub/client-requests/{ref}/messages",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/hub.js",
         "parameters": [
           {
             "name": "ref",
@@ -28501,7 +28801,7 @@
     "/api/hub/client-requests/{ref}/attachments/{id}": {
       "get": {
         "summary": "GET /api/hub/client-requests/{ref}/attachments/{id}",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/hub.js",
         "parameters": [
           {
             "name": "ref",
@@ -28559,7 +28859,7 @@
     "/api/markets/{code}/client-requests/{ref}/close": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/close",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28606,7 +28906,7 @@
     "/api/markets/{code}/client-requests/{ref}/reopen": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/reopen",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28653,7 +28953,7 @@
     "/api/markets/{code}/client-requests/{ref}/hub-share": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/hub-share",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",
@@ -28702,7 +29002,7 @@
       },
       "delete": {
         "summary": "DELETE /api/markets/{code}/client-requests/{ref}/hub-share",
-        "x-route-file": "routes/client-requests.js",
+        "x-route-file": "routes/market-local-stock.js",
         "parameters": [
           {
             "name": "code",

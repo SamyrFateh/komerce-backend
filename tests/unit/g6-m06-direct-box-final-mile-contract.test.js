@@ -12,7 +12,7 @@ const physicalView=source('migrations/394_hub_packed_bag_box_link.sql');
 describe('M06 final mile: shared Chromium route, truthful direct-COMBOX physical readback',()=>{
  test('uses the same shared reader but chooses the two real M06 references',()=>{
   expect(hub).toContain("const M06=env.G6_CANONICAL_SCENARIO==='M06'");
-  expect(hub).toContain("const BOXREF=M06?'G6-M06-COMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF");
+  expect(hub).toContain("const BOXREF=M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF");
   expect(hub).toContain("const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF");
   expect(hub).toContain('module.exports={readback,checkShipment,runtime,SC,sameSet,placementIdsOf}');
  });
