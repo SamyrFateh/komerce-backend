@@ -49,8 +49,6 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source) VALUES($1,$2,$3,0,true,'SUPPLIER')`, [skuId, productId, `${tag}-SKU-${label}`]);
     await q(`INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,sku_id,fulfillment_source) VALUES($1,$2,$3,$4,10000,$5,'IMPORT')`, [itemId, orderId, productId, quantity, skuId]);
     await q(`INSERT INTO parcels(id,order_id,reference,status) VALUES($1,$2,$3,'available')`, [parcelId, orderId, `${tag}-P-${label}`]);
-    await q(`INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity,qty_allocated,qty_packed,qty_shipped,qty_received)
-             VALUES($1,$2,$3,$4,$5,$5,$5,$5,$6)`, [id(), parcelId, itemId, productId, quantity, received]);
     const aliases = [];
     await fixture(async (c) => {
       const poId = id(); const supplier = id(); const allocId = id();
@@ -65,7 +63,16 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
         await c.query(`INSERT INTO hub_scan_labels(id,target_type,allocation_id,unit_number,market_id,relais_id,qr_value,short_alias)
                        VALUES($1,'ARTICLE',$2,$3,$4,$5,$6,$7)`, [id(), allocId, n, km, relay, 'KQ1_' + crypto.randomBytes(16).toString('hex').toUpperCase(), alias]);
       }
+      // Preuve de remise au transitaire exigée par le trigger parcel_items_guard_handed_over (migration 370) :
+      // COMBOX MARKET_PARCEL portant l'allocation, rattachée à une expédition hors hub_ready (même modèle que relay-shipment-receipt).
+      const box = id(); const shipmentId = id();
+      await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','DISPATCHED',$3)", [box, `${tag}-BOX-${label}`, km]);
+      await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'REPACK')", [box, allocId, quantity]);
+      await c.query("INSERT INTO international_shipments(id,market_id,reference,forwarder_name,transport_mode,stage,created_by) VALUES($1,$2,$3,'Transitaire','sea','local_delivery',$4)", [shipmentId, km, `${tag}-SHIP-${label}`, agentUser]);
+      await c.query('INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)', [shipmentId, box]);
     });
+    await q(`INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity,qty_allocated,qty_packed,qty_shipped,qty_received)
+             VALUES($1,$2,$3,$4,$5,$5,$5,$5,$6)`, [id(), parcelId, itemId, productId, quantity, received]);
     return { orderId, itemId, parcelId, aliases };
   }
   const collected = async (itemId) => Number((await q('SELECT COALESCE(SUM(qty_collected),0)::int AS n FROM parcel_items WHERE order_item_id=$1', [itemId])).rows[0].n);

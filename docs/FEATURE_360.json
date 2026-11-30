@@ -18971,7 +18971,7 @@
             ]
           },
           "services": {
-            "count": 55,
+            "count": 56,
             "files": [
               {
                 "declared": "services/auto-parcel.js",
@@ -19041,6 +19041,11 @@
               {
                 "declared": "services/hub-physical-identity.js",
                 "resolvedPath": "services/hub-physical-identity.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/hub-physical-proof.js",
+                "resolvedPath": "services/hub-physical-proof.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -19251,7 +19256,7 @@
             ]
           },
           "tests": {
-            "count": 103,
+            "count": 104,
             "files": [
               {
                 "declared": "tests/e2e-api/hub-membership-readers.e2e.test.js",
@@ -19466,6 +19471,11 @@
               {
                 "declared": "tests/unit/hub-physical-codes.test.js",
                 "resolvedPath": "tests/unit/hub-physical-codes.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/hub-physical-proof.test.js",
+                "resolvedPath": "tests/unit/hub-physical-proof.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19791,7 +19801,7 @@
             ]
           }
         },
-        "totalFiles": 207,
+        "totalFiles": 209,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

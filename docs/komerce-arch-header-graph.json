@@ -13,17 +13,17 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 848,
-    "filesWithFullHeaders": 784,
+    "scannedCodeFiles": 849,
+    "filesWithFullHeaders": 785,
     "filesWithLiteHeaders": 64,
-    "filesWithAnyHeaders": 848,
+    "filesWithAnyHeaders": 849,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2197,
-    "edges": 11007,
-    "dbTables": 268,
-    "doctrines": 868,
+    "graphNodes": 2200,
+    "edges": 11013,
+    "dbTables": 269,
+    "doctrines": 869,
     "impactAreas": 213,
     "unresolvedCodeEdges": 1020,
     "dbWriteViaOverlapWarnings": 13,
@@ -42,7 +42,7 @@
     "market": 10,
     "economic-engine": 77,
     "sourcing": 37,
-    "logistics": 76,
+    "logistics": 77,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
@@ -115,7 +115,7 @@
     "schema": 1,
     "route": 140,
     "entrypoint": 1,
-    "service": 523,
+    "service": 524,
     "external-adapter": 2,
     "infrastructure": 1,
     "machine": 1,
@@ -127,7 +127,7 @@
   "byCriticality": {
     "critical": 133,
     "medium": 155,
-    "high": 486,
+    "high": 487,
     "low": 73,
     "unknown": 1
   },
@@ -21862,7 +21862,8 @@
       ],
       "depends": [
         "services/outbox-producer.js",
-        "services/incident-write-service.js"
+        "services/incident-write-service.js",
+        "services/hub-physical-proof.js"
       ],
       "usedBy": [
         "HUB-001 internal logistics boundary"
@@ -21917,6 +21918,49 @@
         "incident-management"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/hub-physical-proof.js",
+      "file": "services/hub-physical-proof.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "hub-physical-proof",
+      "domain": "logistics",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "evidence_method",
+        "evidence_ref",
+        "scanned_code",
+        "purchase_allocation"
+      ],
+      "outputs": [
+        "verified_physical_code",
+        "manual_proof_validity"
+      ],
+      "depends": [
+        "services/hub-physical-codes.js"
+      ],
+      "usedBy": [
+        "services/hub-physical-identity.js"
+      ],
+      "dbRead": [
+        "none_direct_via_hub_physical_codes"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "caller_owned_transaction_required"
+      ],
+      "doctrine": [
+        "HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change"
+      ],
+      "impactAreas": [
+        "logistics"
+      ],
+      "version": "2026-11"
     },
     {
       "id": "services/hub-procurement-dossier.js",
@@ -42650,6 +42694,11 @@
       "table": "hub_scan_label_box_scans"
     },
     {
+      "id": "db:none_direct_via_hub_physical_codes",
+      "type": "db-table",
+      "table": "none_direct_via_hub_physical_codes"
+    },
+    {
       "id": "db:order_delivery_waves",
       "type": "db-table",
       "table": "order_delivery_waves"
@@ -45318,6 +45367,11 @@
       "id": "doctrine:Allocation & Custody; F2_INCIDENT_GOVERNANCE_CONTRACT; F3_PROOF_REVALIDATION_CONTRACT",
       "type": "doctrine",
       "doctrine": "Allocation & Custody; F2_INCIDENT_GOVERNANCE_CONTRACT; F3_PROOF_REVALIDATION_CONTRACT"
+    },
+    {
+      "id": "doctrine:HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change",
+      "type": "doctrine",
+      "doctrine": "HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change"
     },
     {
       "id": "doctrine:une décision",
@@ -83133,6 +83187,12 @@
       "label": "services/incident-write-service.js"
     },
     {
+      "from": "services/hub-physical-identity.js",
+      "to": "services/hub-physical-proof.js",
+      "type": "depends",
+      "label": "services/hub-physical-proof.js"
+    },
+    {
       "from": "HUB-001 internal logistics boundary",
       "to": "services/hub-physical-identity.js",
       "type": "uses",
@@ -83295,6 +83355,36 @@
       "to": "impact:incident-management",
       "type": "impact",
       "label": "incident-management"
+    },
+    {
+      "from": "services/hub-physical-proof.js",
+      "to": "services/hub-physical-codes.js",
+      "type": "depends",
+      "label": "services/hub-physical-codes.js"
+    },
+    {
+      "from": "services/hub-physical-identity.js",
+      "to": "services/hub-physical-proof.js",
+      "type": "uses",
+      "label": "services/hub-physical-identity.js"
+    },
+    {
+      "from": "services/hub-physical-proof.js",
+      "to": "db:none_direct_via_hub_physical_codes",
+      "type": "db-read",
+      "label": "none_direct_via_hub_physical_codes"
+    },
+    {
+      "from": "services/hub-physical-proof.js",
+      "to": "doctrine:HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change",
+      "type": "doctrine",
+      "label": "HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change"
+    },
+    {
+      "from": "services/hub-physical-proof.js",
+      "to": "impact:logistics",
+      "type": "impact",
+      "label": "logistics"
     },
     {
       "from": "services/hub-procurement-dossier.js",
@@ -137019,7 +137109,8 @@
         "db:purchase_orders",
         "db:v_purchase_line_market",
         "doctrine:code_identifies_sku_not_client; allocation_remains_in_hub_purchase_allocations",
-        "routes/hub.js"
+        "routes/hub.js",
+        "services/hub-physical-proof.js"
       ]
     },
     "services/hub-physical-identity.js": {
@@ -137031,7 +137122,8 @@
       "purpose": null,
       "directDependsOn": [
         "services/outbox-producer.js",
-        "services/incident-write-service.js"
+        "services/incident-write-service.js",
+        "services/hub-physical-proof.js"
       ],
       "directUsedBy": [
         "HUB-001 internal logistics boundary"
@@ -137107,9 +137199,43 @@
         "services/hub-combox-destination-guard.js",
         "services/hub-opaque-labels.js",
         "services/hub-operations.js",
+        "services/hub-physical-proof.js",
         "services/hub-supplier-receipt-quality.js",
         "services/incident-write-service.js",
         "services/outbox-producer.js"
+      ]
+    },
+    "services/hub-physical-proof.js": {
+      "role": "hub-physical-proof",
+      "domain": "logistics",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/hub-physical-codes.js"
+      ],
+      "directUsedBy": [
+        "services/hub-physical-identity.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "none_direct_via_hub_physical_codes"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change"
+      ],
+      "impactAreas": [
+        "logistics"
+      ],
+      "mustCheck": [
+        "db:none_direct_via_hub_physical_codes",
+        "doctrine:HUB-001 Physical Identity; proof_normalization_extracted_without_behavior_change",
+        "impact:logistics",
+        "services/hub-physical-codes.js",
+        "services/hub-physical-identity.js"
       ]
     },
     "services/hub-procurement-dossier.js": {

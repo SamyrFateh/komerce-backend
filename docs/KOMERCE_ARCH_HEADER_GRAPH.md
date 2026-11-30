@@ -6,17 +6,17 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 848
-- Files with full headers: 784
+- Scanned code files: 849
+- Files with full headers: 785
 - Files with lite headers: 64
-- Files with any headers: 848
+- Files with any headers: 849
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2197
-- Edges: 11007
-- DB tables: 268
-- Doctrines: 868
+- Graph nodes: 2200
+- Edges: 11013
+- DB tables: 269
+- Doctrines: 869
 - Impact areas: 213
 - Unresolved code edges: 1020
 - Tables multi-écrivains directs (>=2): 100
@@ -45,7 +45,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 25
 - inventory: 2
 - local-stock: 4
-- logistics: 76
+- logistics: 77
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -95,7 +95,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 140
 - route-manifest: 1
 - schema: 1
-- service: 523
+- service: 524
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -504,6 +504,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/hub-inbound-reconciliation.js — hub-inbound-reconciliation (logistics, high, full)
 - services/hub-internal-invoice-service.js — hub-internal-invoice-lifecycle (settlement, high, full)
 - services/hub-physical-codes.js — hub-physical-codes (logistics, high, full)
+- services/hub-physical-proof.js — hub-physical-proof (logistics, high, full)
 - services/hub-procurement-dossier.js — hub-procurement-dossier (logistics, high, full)
 - services/hub-receive-idempotency.js — hub-receive-idempotency (logistics, high, full)
 - services/hub-reception-quality-plan.js — hub-reception-quality-plan (logistics, high, full)

@@ -14033,6 +14033,13 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "services/hub-physical-proof.js",
+        "resolvedPath": "services/hub-physical-proof.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/hub-combox-destination-guard.js",
         "resolvedPath": "services/hub-combox-destination-guard.js",
         "status": "resolved-in-technical-graph"
@@ -14476,6 +14483,13 @@
         "category": "tests",
         "declared": "tests/integration/hub-physical-identity-postgres.test.js",
         "resolvedPath": "tests/integration/hub-physical-identity-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/hub-physical-proof.test.js",
+        "resolvedPath": "tests/unit/hub-physical-proof.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52338,7 +52352,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2438
+        "filesObserved": 2440
       },
       "boutique": {
         "filesObserved": 220,
@@ -56692,8 +56706,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 741,
-        "technicalNodesOwned": 741,
+        "technicalNodesTotal": 742,
+        "technicalNodesOwned": 742,
         "technicalOrphans": 0
       },
       "dash": {
