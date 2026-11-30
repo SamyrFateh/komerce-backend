@@ -14,19 +14,24 @@ const SHOTS = path.join(__dirname, '..', '..', 'docs', 'recette', 'responsable-h
 const po = (id, reference, market, supplier, extra = {}) => ({
   id, reference, market, supplier, order_references: [], order_count: 1, order_lines: [],
   ordered: 3, expected: 3, received: 0, missing: 3, anomalies: 0, purchase_stage: 'draft', purchase_step: 'draft',
-  trigger_mode: 'manual', exceptions: [], receipt_evidence: [], cancelled: false, reception_complete: false, ...extra,
+  trigger_mode: 'manual', amount: { value: 28, currency: 'EUR' }, exceptions: [], receipt_evidence: [], cancelled: false, reception_complete: false, ...extra,
 });
 const BOARD = {
   scope: 'HUB_GLOBAL', markets: ['KM', 'CM', 'CG'], orders: [],
   purchase_orders: [
     po('p1', 'PO-0143', 'CM', 'Atlas Distribution', { purchase_step: 'draft' }),
     po('p2', 'PO-027B', 'CG', 'Atlas Distribution', { purchase_step: 'sent', purchase_stage: 'sent', trigger_mode: 'manual' }),
-    po('p3', 'PO-0150', 'CM', 'AliExpress', { purchase_step: 'draft', trigger_mode: 'auto' }),
-    po('p4', 'PO-0151', 'CM', 'Atlas Distribution', { purchase_step: 'draft', anomalies: 1 }),
+    po('p3', 'PO-0150', 'CM', 'AliExpress', { purchase_step: 'draft', trigger_mode: 'auto', amount: { value: 42, currency: 'EUR' } }),
+    po('p4', 'PO-0151', 'CM', 'Atlas Distribution', { purchase_step: 'draft', anomalies: 1, amount: null }),
     po('p5', 'PO-0142', 'KM', 'Atlas Distribution', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'REC-1', received_at: '2026-11-29T23:42:00Z' }] }),
     po('p6', 'PO-0160', 'CG', 'Nova Trading', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'LIV-NOV-2408', received_at: '2026-11-29T10:00:00Z' }] }),
     po('p7', 'PO-0161', 'CM', 'Nova Trading', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'LIV-NOV-2408', received_at: '2026-11-29T10:00:00Z' }] }),
   ],
+  customer_orders_pending: [
+    { market: 'KM', order_ref: 'K8V4N21', articles: 3 }, { market: 'CM', order_ref: 'K7P3R18', articles: 2 },
+    { market: 'CG', order_ref: 'K9Q2S54', articles: 3 }, { market: 'CM', order_ref: 'K3A4D89', articles: 1 },
+  ],
+  relay_reception: [{ market: 'KM', relay_code: 'AJ01', shipment_ref: 'EXP-KM-12', boxes_waiting: 2, boxes_received: 1 }],
   logistics_work: [
     { market: 'CM', relay: 'r1', relay_code: 'YA01', rail: 'AIR_EXPRESS', group_key: 'g1', to_pack: 2, boxes_in_progress: 0, boxes_to_dispatch: 0, boxes_to_attach: 0, boxes_to_handover: 0 },
     { market: 'KM', relay: 'r2', relay_code: 'AJ01', rail: 'SEA_STANDARD', group_key: 'g2', to_pack: 5, boxes_in_progress: 3, boxes_to_dispatch: 0, boxes_to_attach: 0, boxes_to_handover: 0 },
@@ -66,16 +71,19 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   await expect(page.locator('[data-hub-lane-role]')).toHaveText([
     'Responsable Hub · Actions', 'Agents Hub · Consultation', 'Agents Hub · Consultation', 'Agents Hub · Consultation', 'Agents Relais · Consultation']);
   // Commandes clients et Réception Relais : pas de source, jamais de chiffre inventé.
-  await expect(page.locator('[data-hub-lane="orders"] [data-hub-not-projected]')).toHaveText('Non projeté');
-  await expect(page.locator('[data-hub-lane="orders"] .kmc-hub-po-v8-count')).toHaveCount(0);
-  await expect(page.locator('[data-hub-lane="relay_receipt"] .kmc-hub-po-v8-count')).toHaveCount(0);
+  await expect(page.locator('[data-hub-customer-order="K8V4N21"]')).toContainText('3 article(s) à rattacher');
+  await expect(page.locator('[data-hub-lane="relay_receipt"] [data-hub-relay-shipment="EXP-KM-12"]')).toContainText('2 KOMBOX à réceptionner · 1 reçues');
+  await expect(page.locator('[data-hub-lane="relay_receipt"] a')).toHaveCount(0);
+  await expect(page.getByText('Ouvrir Relais live')).toHaveCount(0);
+  await expect(page.locator('[data-hub-not-projected]')).toHaveCount(0);
   // Achats : référence, état, fournisseur, montant · mode.
   const achat = page.locator('[data-hub-lane="purchasing"] [data-hub-po-v8-card="p3"]');
   await expect(achat).toContainText('CM-PO-0150');
   await expect(achat).toContainText('Engagement à valider');
   await expect(achat).toContainText('AliExpress');
-  await expect(achat).toContainText('Montant non projeté · Auto');
-  await expect(page.locator('[data-hub-po-v8-card="p1"]')).toContainText('Montant non projeté · Manuel');
+  await expect(achat).toContainText(/42,00\s€ · Auto/);
+  await expect(page.locator('[data-hub-po-v8-card="p1"]')).toContainText(/28,00\s€ · Manuel/);
+  await expect(page.locator('[data-hub-po-v8-card="p4"]')).toContainText('Montant non projeté · Manuel');
   // Ton par bordure gauche, sans pastille de santé ni libellés retirés.
   await expect(page.locator('[data-hub-po-v8-card="p4"]')).toHaveAttribute('data-hub-tone', 'attention');
   await expect(page.locator('[data-hub-po-v8-card="p3"]')).toHaveAttribute('data-hub-tone', 'normal');
@@ -92,6 +100,15 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   await expect(packing).toContainText('CM · YA01 · A – Aérien express');
   await expect(packing).toContainText('KM · AJ01 · M – Maritime');
   await expect(page.locator('[data-hub-lane="shipping"]')).toContainText('Aucun dossier actif');
+  // Le compteur de chaque colonne égale le nombre de cartes affichées ; colonnes d'au moins 210 px, défilement horizontal.
+  const expectedCounts = { orders: 4, purchasing: 4, hub_receipt: 2, packing: 3, shipping: 0, relay_receipt: 1 };
+  for (const [key, n] of Object.entries(expectedCounts)) {
+    const lane = page.locator(`[data-hub-lane="${key}"]`);
+    await expect(lane.locator('.kmc-hub-po-v8-count')).toHaveText(String(n));
+    await expect(lane.locator('.kmc-hub-po-v8-card')).toHaveCount(n);
+    expect((await lane.boundingBox()).width).toBeGreaterThanOrEqual(205);
+  }
+  expect(await page.locator('.kmc-hub-po-v8-board').evaluate(el => getComputedStyle(el).overflowX)).toBe('auto');
   await expect(page.locator('.kmc-hub-po-v8-footnote')).toContainText('Les PO avancent indépendamment');
   // Pas de second chrome : ni ancien en-tête, ni bouton Agrandir.
   await expect(page.getByText('Agrandir le Kanban')).toHaveCount(0);
@@ -99,4 +116,11 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
     fs.mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: path.join(SHOTS, 'direction-app.png') });
   }
+});
+
+test('Direction Hub : lecture seule, aucune requête d’écriture au chargement', async ({ page }) => {
+  const writes = [];
+  page.on('request', r => { if (new URL(r.url()).hostname === 'komerce.test' && r.method() !== 'GET') writes.push(r.method() + ' ' + r.url()); });
+  await mount(page);
+  expect(writes).toEqual([]);
 });

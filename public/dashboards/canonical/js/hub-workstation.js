@@ -743,7 +743,7 @@
     // Poste PO opérationnel par défaut ; ancienne lecture accessible en secours.
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
-    let visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null;
+    let visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
     // Ne jamais exposer la table historique pendant la première lecture PO.
     // Exécuté synchroniquement avant toute attente réseau ou paint.
     const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
@@ -865,7 +865,7 @@
         if(marketReadOnly && (data.audience!=='MARKET_SCOPED' ||
           data.purchase_orders.some(p=>p.market_scoped!==true)))throw Error('Projection marché invalide');
         if(root.isConnected===false)return null;
-        const signature=JSON.stringify([data.purchase_orders,data.markets||[],data.logistics_work??null]);
+        const signature=JSON.stringify([data.purchase_orders,data.markets||[],data.logistics_work??null,data.customer_orders_pending??null,data.relay_reception??null]);
         if(background&&signature===visualSignature&&!headerCount.hasAttribute('data-hub-v8-stale')&&!root.hasAttribute('data-hub-v8-access-denied'))return data;
         // Ne pas remplacer les actions pendant une saisie ou une mutation.
         const active=visualOpen.get(visualActive);
@@ -873,6 +873,8 @@
         poRows=data.purchase_orders;
         visualMarkets=Array.isArray(data.markets)?data.markets:[];
         visualWork=Array.isArray(data.logistics_work)?data.logistics_work:null;
+        visualOrders=Array.isArray(data.customer_orders_pending)?data.customer_orders_pending:null;
+        visualRelay=Array.isArray(data.relay_reception)?data.relay_reception:null;
         renderVisualPO();
         if(background&&active?.handle&&!active.loading&&!active.handle.busy?.()){
           await active.handle.reload?.();
@@ -885,7 +887,7 @@
         if(marketReadOnly){
           // Un refus ou une projection inattendue ne doit jamais laisser
           // consultable le dernier dossier d'un droit révoqué.
-          poRows=[];rows=[];visualMarkets=[];visualWork=null;visualSignature=null;
+          poRows=[];rows=[];visualMarkets=[];visualWork=null;visualOrders=null;visualRelay=null;visualSignature=null;
           for(const entry of visualOpen.values())entry.panel.remove();
           visualOpen.clear();visualActive=null;
           if(visualHost)visualHost.hidden=true;
@@ -1059,8 +1061,10 @@
         if(lane==='purchasing'||visualView!=='board'){
           card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier||'Fournisseur non renseigné'));
           const mode=p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':'Mode non projeté';
-          // Le montant n'est pas dans la projection du tableau : jamais de chiffre reconstitué.
-          card.appendChild(make(doc,'small','kmc-hub-po-card-amount','Montant non projeté · '+mode));
+          // Montant projeté par le serveur (somme des lignes, devise de la PO) ; sinon « non projeté », jamais reconstitué.
+          let money='Montant non projeté';
+          if(p.amount&&Number.isFinite(Number(p.amount.value))){try{money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:p.amount.currency}).format(p.amount.value);}catch(_){money=p.amount.value+' '+p.amount.currency;}}
+          card.appendChild(make(doc,'small','kmc-hub-po-card-amount',money+' · '+mode));
         }else if(lane==='hub_receipt'&&p.supplier)card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier));
         if(visualView==='exceptions'){
           const state=make(doc,'strong','kmc-hub-po-exception-status',stage<0?'Étape à vérifier':'À traiter');
@@ -1087,13 +1091,31 @@
           title.appendChild(make(doc,'span','',work.label));
           const body=[];let count=null;
           if(work.kind==='orders'){
-            // Aucune source serveur pour les commandes clients à rattacher sur cette projection.
-            body.push(notProjected('orders'));
+            // Commandes dont des articles attendent leur rattachement à une PO (lignes d'achat sans PO).
+            if(visualOrders===null)body.push(notProjected('orders'));
+            else{
+              const rowsO=visualOrders.filter(o=>(visualMarket==='ALL'||o.market===visualMarket)&&(!term||[o.order_ref,o.market].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
+              for(const o of rowsO){
+                const card=make(doc,'div','kmc-hub-po-v8-card kmc-hub-tone-normal');card.setAttribute('data-hub-customer-order',o.order_ref);
+                const head=make(doc,'div','kmc-hub-po-card-row');head.append(make(doc,'strong','',o.order_ref),make(doc,'span','kmc-hub-po-v8-muted',o.market));
+                card.append(head,make(doc,'small','kmc-hub-po-v8-muted',o.articles+' article(s) à rattacher'));
+                body.push(card);
+              }
+              count=rowsO.length;
+            }
           }else if(work.kind==='relay'){
-            // La réception relais appartient au poste Relais : accès direct, aucun compteur reconstitué ici.
-            const link=make(doc,'a','kmc-hub-po-v8-card kmc-hub-tone-normal','Ouvrir Relais live');
-            link.href='/admin/relais-live';link.setAttribute('data-hub-relay-reception','');
-            body.push(notProjected('relay_receipt'),link,make(doc,'p','kmc-hub-po-v8-muted','Attestation par article et par COMBOX, faite par le relais'));
+            // Expéditions arrivées ou en attente de réception par le relais (lecture seule, l'attestation reste au poste Relais).
+            if(visualRelay===null)body.push(notProjected('relay_receipt'));
+            else{
+              const rowsR=visualRelay.filter(r=>(visualMarket==='ALL'||r.market===visualMarket)&&(!term||[r.market,r.relay_code,r.shipment_ref].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
+              for(const r of rowsR){
+                const card=make(doc,'div','kmc-hub-po-v8-card kmc-hub-tone-normal');card.setAttribute('data-hub-relay-shipment',r.shipment_ref);
+                card.append(make(doc,'strong','',r.market+' · '+r.relay_code),make(doc,'small','kmc-hub-po-v8-muted',r.shipment_ref),
+                  make(doc,'small','kmc-hub-po-v8-muted',r.boxes_waiting+' KOMBOX à réceptionner · '+r.boxes_received+' reçues'));
+                body.push(card);
+              }
+              count=rowsR.length;
+            }
           }else if(work.kind){
             if(visualWork===null){
               // Compatibilité pendant déploiement : accès sans compteur, jamais faux zéro.

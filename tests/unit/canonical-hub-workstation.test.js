@@ -789,8 +789,8 @@ test('V42 : six colonnes Commandes clients, Achats, Réception Hub, Emballage, E
   const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
   const lanes = src.match(/const workLanes=\[([\s\S]*?)\n    \];/)[1];
   expect([...lanes.matchAll(/label:'([^']+)'/g)].map((m) => m[1])).toEqual(['Commandes clients', 'Achats', 'Réception Hub', 'Emballage', 'Expédition', 'Réception Relais']);
-  expect(src).toContain("link.href='/admin/relais-live'");
-  expect(src).not.toMatch(/relais-live\?[^']*market/);
+  // V42 : la colonne Réception Relais projette les expéditions, sans lien ni texte explicatif hors maquette.
+  expect(src).not.toContain('/admin/relais-live');
 });
 
 test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli', () => {

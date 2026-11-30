@@ -4,7 +4,7 @@
  * @test-runner jest
  * @test-requires none
  */
-const { summarizeMarket, summarizePurchaseOrders, summarizeLogisticsWork, getGlobalBoard } = require('../../services/hub-global-board');
+const { summarizeMarket, summarizePurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard } = require('../../services/hub-global-board');
 
 const order = (id, ref, qty) => ({
   id, reference: ref, items: [{id:'item-'+id,product:'Objet confidentiel',ordered:qty}],
@@ -358,4 +358,36 @@ test('charge logistique centrale uniquement, scope marché sans projection',asyn
  const reader=jest.fn(async()=>({...empty([]),fillable:[{relais_id:'r1',requested_transport_rail:'AIR_EXPRESS',quantity:2,source_state:'QUALITY_CHECKED'}]}));
  expect((await getGlobalBoard(query,reader,{includePurchaseOrders:true})).logistics_work).toHaveLength(1);
  expect(await getGlobalBoard(query,reader,{marketIds:['m1'],includePurchaseOrders:true})).not.toHaveProperty('logistics_work');
+});
+
+describe('V42 projections Direction : montant PO, commandes à rattacher, réception relais (lecture seule)', () => {
+  const market = { code: 'KM' };
+  test('montant PO : somme chiffrée dans la devise, null sinon, absent de la projection marché', () => {
+    const po = (id, amount) => ({ id, ref: id, lines: [], amount });
+    const rows = summarizePurchaseOrders(market, { purchase_orders: [po('a', { amount: 28, currency: 'EUR' }), po('b', { amount: null, currency: null })] });
+    expect(rows.find(r => r.id === 'a').amount).toEqual({ value: 28, currency: 'EUR' });
+    expect(rows.find(r => r.id === 'b').amount).toBeNull();
+    const scoped = require('../../services/hub-global-board').summarizeMarketPurchaseOrders(market, { purchase_orders: [{ ...po('a', { amount: 28, currency: 'EUR' }), lines: [{ order_id: 'o', order_ref: 'K1', ordered: 1 }] }] });
+    expect(JSON.stringify(scoped)).not.toContain('"amount"');
+  });
+  test('commandes à rattacher : une ligne par commande, quantités cumulées, aucune identité client', () => {
+    const rows = summarizeCustomerNeeds(market, { needs: [{ order_ref: 'K2', quantity: 2, customer_name: 'X' }, { order_ref: 'K2', quantity: 1 }, { order_ref: 'K1', quantity: 3 }, { order_ref: null, quantity: 5 }] });
+    expect(rows).toEqual([{ market: 'KM', order_ref: 'K1', articles: 3 }, { market: 'KM', order_ref: 'K2', articles: 3 }]);
+  });
+  test('réception relais : expéditions en attente par relais, rien si tout est reçu ou non arrivé', () => {
+    const box = (id, ship, stage, relay) => ({ unit_id: id, shipment_ref: ship, shipment_stage: stage, contents: [{ relais_code: relay }] });
+    const rows = summarizeRelayReception(market, { boxes: [
+      box('1', 'EXP-1', 'arrived', 'AJ01'), box('2', 'EXP-1', 'relay_received', 'AJ01'), box('3', 'EXP-2', 'in_transit', 'AJ01'), box('4', 'EXP-3', 'relay_received', 'YA01'), box('5', null, 'arrived', 'AJ01')] });
+    expect(rows).toEqual([{ market: 'KM', shipment_ref: 'EXP-1', relay_code: 'AJ01', boxes_waiting: 1, boxes_received: 1 }]);
+  });
+  test('le board central expose les trois lectures, le board marché ne les expose pas', async () => {
+    const query = async () => ({ rows: [{ id: 'km', code: 'KM', name: 'Comores' }] });
+    const reader = async () => ({ purchase_orders: [], boxes: [], needs: [{ order_ref: 'K1', quantity: 2 }], fillable: [] });
+    const central = await getGlobalBoard({ query }, reader, { includePurchaseOrders: true });
+    expect(central.customer_orders_pending).toEqual([{ market: 'KM', order_ref: 'K1', articles: 2 }]);
+    expect(central.relay_reception).toEqual([]);
+    const scoped = await getGlobalBoard({ query }, reader, { marketIds: ['km'], includeMarketPurchaseOrders: true });
+    expect(scoped).not.toHaveProperty('customer_orders_pending');
+    expect(scoped).not.toHaveProperty('relay_reception');
+  });
 });
