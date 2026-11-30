@@ -1,3 +1,4 @@
+/** @test-kind unit @test-runner jest @test-requires none */
 'use strict';
 jest.mock('../../services/hub-physical-codes', () => ({ resolvePhysicalCode: jest.fn() }));
 const codes = require('../../services/hub-physical-codes');
