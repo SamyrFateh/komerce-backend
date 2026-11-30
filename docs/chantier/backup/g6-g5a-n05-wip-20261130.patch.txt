@@ -1,0 +1,420 @@
+From 2e56a65f73c164bb88fc98ed5e79fa19c5bf11f2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 30 Nov 2026 18:05:52 +0100
+Subject: [PATCH] =?UTF-8?q?wip(g6-g5a):=20sauvegarde=20N05=20non=20commit?=
+ =?UTF-8?q?=C3=A9e=20(=C3=A9tat=20local=20au=2030/11,=20conflits=20non=20r?=
+ =?UTF-8?q?=C3=A9solus=20inclus)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Sauvegarde brute du worktree wt-G6-G5A : contient des marqueurs de conflit
+non résolus dans 4 fichiers. Ne pas fusionner ; à reprendre par le
+responsable G6.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01SwgRpiat6KjVtGnaB4GKZi
+---
+ .../staging-g6-dynamic-fresh-buyer-cash.yml   |   4 +
+ docs/chantier/STATUS.md                       |   2 +-
+ scripts/recette/canonical/negative-runner.js  |  22 +++
+ .../recette/canonical/negative-scenarios.js   |  19 ++-
+ scripts/recette/canonical/stage-registry.js   |   6 +-
+ .../stages/N05_NO_PUBLICATION_ORACLE.js       |  22 +++
+ .../stages/N05_SKU_SOI_INCOMPLETE_ATTEMPT.js  |  22 +++
+ .../g6-negative-n05-sku-soi-chromium.js       | 127 ++++++++++++++++++
+ tests/unit/g6-human-gestures.test.js          |   2 +-
+ tests/unit/g6-negative-g5a.test.js            |  21 +++
+ .../unit/g6-real-buyer-cash-adapters.test.js  |   2 +-
+ 11 files changed, 240 insertions(+), 9 deletions(-)
+ create mode 100644 scripts/recette/canonical/stages/N05_NO_PUBLICATION_ORACLE.js
+ create mode 100644 scripts/recette/canonical/stages/N05_SKU_SOI_INCOMPLETE_ATTEMPT.js
+ create mode 100644 scripts/recette/g6-negative-n05-sku-soi-chromium.js
+
+diff --git a/.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml b/.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml
+index 882256cf3..0714796f1 100644
+--- a/.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml
++++ b/.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml
+@@ -126,6 +126,9 @@ jobs:
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N26b-KM' ||
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N26b-CM' ||
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N26b-CG' ||
++       github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N05-KM' ||
++       github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N05-CM' ||
++       github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N05-CG' ||
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N01-KM' ||
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N01-CM' ||
+        github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-N01-CG' ||
+@@ -165,6 +168,7 @@ jobs:
+       EXPECTED_RAILWAY_ENVIRONMENT: staging
+       G6_CANONICAL_SCENARIO: ${{ contains(github.event.issue.title, '-full-N07-') && 'N07' || contains(github.event.issue.title, '-full-N09-') && 'N09' || contains(github.event.issue.title, '-full-N04-') && 'N04' || contains(github.event.issue.title, '-full-N33-') && 'N33' || contains(github.event.issue.title, '-full-N23-') && 'N23' || contains(github.event.issue.title, '-full-N20-') && 'N20' || contains(github.event.issue.title, '-full-N29-') && 'N29' || contains(github.event.issue.title, '-full-N21-') && 'N21' || contains(github.event.issue.title, '-full-N22-') && 'N22' || contains(github.event.issue.title, '-full-N24-') && 'N24' || contains(github.event.issue.title, '-full-N11-') && 'N11' || contains(github.event.issue.title, '-full-N12-') && 'N12' || contains(github.event.issue.title, '-full-N13-') && 'N13' || contains(github.event.issue.title, '-full-N14-') && 'N14' || contains(github.event.issue.title, '-full-N15-') && 'N15' || contains(github.event.issue.title, '-full-N16-') && 'N16' || contains(github.event.issue.title, '-full-N17-') && 'N17' || contains(github.event.issue.title, '-full-N18-') && 'N18' || contains(github.event.issue.title, '-full-N19-') && 'N19' || contains(github.event.issue.title, '-full-N28-') && 'N28' || contains(github.event.issue.title, '-full-N32-') && 'N32' || contains(github.event.issue.title, '-full-N35-') && 'N35' || contains(github.event.issue.title, '-full-N36-') && 'N36' || contains(github.event.issue.title, '-full-N37-') && 'N37' || contains(github.event.issue.title, '-full-N38-') && 'N38' || contains(github.event.issue.title, '-full-N30-') && 'N30' || contains(github.event.issue.title, '-full-N31-') && 'N31' || contains(github.event.issue.title, '-full-N25-') && 'N25' || contains(github.event.issue.title, '-full-N26b-') && 'N26b' || contains(github.event.issue.title, '-full-N26a-') && 'N26a' || contains(github.event.issue.title, '-full-N27-') && 'N27' || contains(github.event.issue.title, '-full-N40-') && 'N40' || contains(github.event.issue.title, '-full-M03-') && 'M03' || contains(github.event.issue.title, '-full-M02-') && 'M02' || 'M01' }, '-full-N08-') && 'N08' || contains(github.event.issue.title, '-full-N10-') && 'N10' || contains(github.event.issue.title}
+       G6_CANONICAL_SCENARIO: ${{ contains(github.event.issue.title, '-full-N07-') && 'N07' || contains(github.event.issue.title, '-full-N09-') && 'N09' || contains(github.event.issue.title, '-full-N04-') && 'N04' || contains(github.event.issue.title, '-full-N33-') && 'N33' || contains(github.event.issue.title, '-full-N23-') && 'N23' || contains(github.event.issue.title, '-full-N20-') && 'N20' || contains(github.event.issue.title, '-full-N29-') && 'N29' || contains(github.event.issue.title, '-full-N21-') && 'N21' || contains(github.event.issue.title, '-full-N22-') && 'N22' || contains(github.event.issue.title, '-full-N24-') && 'N24' || contains(github.event.issue.title, '-full-N11-') && 'N11' || contains(github.event.issue.title, '-full-N12-') && 'N12' || contains(github.event.issue.title, '-full-N13-') && 'N13' || contains(github.event.issue.title, '-full-N14-') && 'N14' || contains(github.event.issue.title, '-full-N15-') && 'N15' || contains(github.event.issue.title, '-full-N16-') && 'N16' || contains(github.event.issue.title, '-full-N08-') && 'N08' || contains(github.event.issue.title, '-full-N01-') && 'N01' || contains(github.event.issue.title, '-full-N02-') && 'N02' || contains(github.event.issue.title, '-full-N03-') && 'N03' || contains(github.event.issue.title, '-full-N06-') && 'N06' || contains(github.event.issue.title, '-full-N10-') && 'N10' || contains(github.event.issue.title, '-full-M03-') && 'M03' || contains(github.event.issue.title, '-full-M02-') && 'M02' || 'M01' }}
++      G6_CANONICAL_SCENARIO: ${{ contains(github.event.issue.title, '-full-N07-') && 'N07' || contains(github.event.issue.title, '-full-N09-') && 'N09' || contains(github.event.issue.title, '-full-N04-') && 'N04' || contains(github.event.issue.title, '-full-N33-') && 'N33' || contains(github.event.issue.title, '-full-N23-') && 'N23' || contains(github.event.issue.title, '-full-N20-') && 'N20' || contains(github.event.issue.title, '-full-N29-') && 'N29' || contains(github.event.issue.title, '-full-N21-') && 'N21' || contains(github.event.issue.title, '-full-N22-') && 'N22' || contains(github.event.issue.title, '-full-N24-') && 'N24' || contains(github.event.issue.title, '-full-N11-') && 'N11' || contains(github.event.issue.title, '-full-N12-') && 'N12' || contains(github.event.issue.title, '-full-N13-') && 'N13' || contains(github.event.issue.title, '-full-N14-') && 'N14' || contains(github.event.issue.title, '-full-N15-') && 'N15' || contains(github.event.issue.title, '-full-N16-') && 'N16' || contains(github.event.issue.title, '-full-N08-') && 'N08' || contains(github.event.issue.title, '-full-N05-') && 'N05' || contains(github.event.issue.title, '-full-N01-') && 'N01' || contains(github.event.issue.title, '-full-N02-') && 'N02' || contains(github.event.issue.title, '-full-N03-') && 'N03' || contains(github.event.issue.title, '-full-N06-') && 'N06' || contains(github.event.issue.title, '-full-N10-') && 'N10' || contains(github.event.issue.title, '-full-M03-') && 'M03' || contains(github.event.issue.title, '-full-M02-') && 'M02' || 'M01' }}
+       G6_TARGET_MARKET: ${{ contains(github.event.issue.title, '-full-N') && endsWith(github.event.issue.title, '-CM') && 'CM' || contains(github.event.issue.title, '-full-N') && endsWith(github.event.issue.title, '-CG') && 'CG' || endsWith(github.event.issue.title, '-M01-CM') && 'CM' || endsWith(github.event.issue.title, '-M02-CM') && 'CM' || endsWith(github.event.issue.title, '-M01-CG') && 'CG' || endsWith(github.event.issue.title, '-M02-CG') && 'CG' || 'KM' }}
+       G6_DYNAMIC_TO_STAGE: ${{ github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M03-KM' && 'M03_COLLECTED_FINAL' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CG') && 'LOCAL_CLIENT_PICKUP' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CG') && 'CLIENT_PICKUP' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-kom-box-M01-KM' && 'HUB_KOM_BOX' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-customer-bag-M01-KM' && 'HUB_CUSTOMER_BAG' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-readback-M01-KM' && 'HUB_RECEIVING_READBACK' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-M01-KM' && 'HUB_RECEIVING' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-simulation-M01-KM' && 'HUB_VENDOR_SIMULATION' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-readiness-M01-KM' && 'HUB_VENDOR_READINESS' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-commitment-M01-KM' && 'HUB_COMMITMENT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-buyer-cash-hub-po-M01-KM' && 'HUB_PO' || 'RELAY_CASH' }}
+       E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+diff --git a/docs/chantier/STATUS.md b/docs/chantier/STATUS.md
+index 585418d88..48df8d123 100644
+--- a/docs/chantier/STATUS.md
++++ b/docs/chantier/STATUS.md
+@@ -38,7 +38,7 @@
+ 
+ ## G6-G5A — famille Boutique et paiement, N01 à N10 (Sonnet, 21/11/2026)
+ 
+-**Responsable :** Sonnet. **Statut :** en cours, aucun run ; Opus lance. **PR :** N08 + N10 (`g6-g5a/negative-n01-n10`) ; N01 + N02 + N03 + N06 (`g6-g5a/negative-n01-n10`, même branche) ; N05 (à venir). **Périmètre :** N08 (commande de l'écran rejouée sous la même clé x5, contenu différent, sans clé, sans total accepté ; sondes API signalées), N10 (webhooks PSP simulés non signés/dupliqués, Chromium NOT_APPLICABLE, preuve PG avant/après ; un doublon valablement signé n'est pas prouvable sans secret PSP). N01/N02/N03/N06 : configuration partagée changée par l'écran admin (Réinitialiser le prix, Masquer, Suspendre, Appliquer le prix) pendant le checkout du client, restaurée par l'écran dans la même exécution, instantané PG avant/pendant/après. **Prochaine action :** N05.
++**Responsable :** Sonnet. **Statut :** en cours, aucun run ; Opus lance. **PR :** N08 + N10 (`g6-g5a/negative-n01-n10`) ; N01 + N02 + N03 + N06 (`g6-g5a/negative-n01-n10`, même branche) ; N05 (même PR que N01 à N03 et N06). **Périmètre :** N08 (commande de l'écran rejouée sous la même clé x5, contenu différent, sans clé, sans total accepté ; sondes API signalées), N10 (webhooks PSP simulés non signés/dupliqués, Chromium NOT_APPLICABLE, preuve PG avant/après ; un doublon valablement signé n'est pas prouvable sans secret PSP). N01/N02/N03/N06 : configuration partagée changée par l'écran admin (Réinitialiser le prix, Masquer, Suspendre, Appliquer le prix) pendant le checkout du client, restaurée par l'écran dans la même exécution, instantané PG avant/pendant/après. N05 : écran Catalogue (« Contrôler les prérequis ») sur un produit candidat à SKU/SOI incomplet, sonde API signalée pour la validation directe, `PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT` si aucun produit. **Prochaine action :** fusion, puis rapport final.
+ 
+ ## G6 M01/KM — chaîne canonique boutique → retrait CERTIFIÉE sur staging (18/11/2026)
+ 
+diff --git a/scripts/recette/canonical/negative-runner.js b/scripts/recette/canonical/negative-runner.js
+index a732fe577..540ef0ad2 100644
+--- a/scripts/recette/canonical/negative-runner.js
++++ b/scripts/recette/canonical/negative-runner.js
+@@ -53,6 +53,8 @@ const N26A27_SCRIPT='scripts/recette/g6-negative-n26a-n27-screen-probe-chromium.
+ const N26A27_REPORT='test-results/g6-negative-n26a-n27/report.json';
+ const N10_SCRIPT='scripts/recette/g6-negative-n10-webhook-chromium.js';
+ const N10_REPORT='test-results/g6-negative-n10/report.json';
++const N05_SCRIPT='scripts/recette/g6-negative-n05-sku-soi-chromium.js';
++const N05_REPORT='test-results/g6-negative-n05/report.json';
+ const LOCAL_NEG={
+  N30:{script:N30_SCRIPT,report:N30_REPORT,phase:'N30_TRUTH_COMPARE',oracle:'N30_TRUTH_ORACLE'},
+  N31:{phase:'N31_FX_SNAPSHOT_ORACLE',oracle:'N31_FX_SNAPSHOT_ORACLE_EVIDENCE'},
+@@ -205,6 +207,26 @@ async function runNegativeScenario({scenario,env,db,adapters}){
+   return out;
+  }
+ 
++ // N05 (G6-G5A) : écran Catalogue (admin) sur un produit candidat à SKU/SOI incomplet, sans parcours Golden ni commande ; oracle PG sur le produit.
++ if(scenario==='N05'){
++  const runtime=await adapters.attestRuntimeBeforeBuyer();
++  fs.rmSync(path.join(ROOT,N05_REPORT),{force:true});
++  try{
++   spawnChild(N05_SCRIPT,{...env,G6_CANONICAL_PHASE:'N05_SKU_SOI_INCOMPLETE_ATTEMPT',G6_CANONICAL_DB_FINGERPRINT:runtime.db_fingerprint},N05_REPORT);
++  }catch(e){
++   let child=null;try{child=readJson(N05_REPORT)}catch(_){}
++   const m=/(?:G6_N05_(?:SCREEN_MISSING|PRODUCT_GAP)|PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT)[A-Za-z0-9_]*/.exec(String(child?.error||''));
++   throw Error(m?m[0]:e.message);
++  }
++  const g=readJson(N05_REPORT);
++  if(g.verdict!=='G6_N05_SKU_SOI_INCOMPLETE_VALIDATION_REFUSED_CHROMIUM_PG_PASS'||!g.product?.product_ref)throw Error('G6_N05_SCREEN_MISSING_NOT_PROVEN');
++  out.stages.push({stage_id:'N05_SKU_SOI_INCOMPLETE_ATTEMPT',steps_reached:g.steps_reached,product:g.product,screen:g.screen,probes:g.probes,ux_signal:g.ux_signal||null});
++  const o=await N.oracleN05(db,{productRef:g.product.product_ref,before:g.before});
++  out.stages.push(evidence('N05_NO_PUBLICATION_ORACLE',scenario,market,{oracle:o,product:g.product,screen:g.screen}));
++  out.verdict=g.verdict;
++  return out;
++ }
++
+  // N10 (G6-G5A) : commande créée par l'écran (BUYER), puis webhooks PSP simulés non signés/dupliqués par sondes API (Chromium NOT_APPLICABLE), oracle PG avant/après.
+  if(scenario==='N10'){
+   const result=await bootstrapFreshScenario({scenario,toStage:'BUYER',adapters});
+diff --git a/scripts/recette/canonical/negative-scenarios.js b/scripts/recette/canonical/negative-scenarios.js
+index 35d4e4fdd..19b4246b7 100644
+--- a/scripts/recette/canonical/negative-scenarios.js
++++ b/scripts/recette/canonical/negative-scenarios.js
+@@ -10,7 +10,7 @@
+  */
+ 'use strict';
+ const {isDeepStrictEqual}=require('node:util');
+-const NEGATIVE=Object.freeze(['N07','N09','N04','N33','N23','N24','N21','N22','N20','N29','N11','N12','N13','N14','N15','N16','N17','N18','N19','N28','N32','N35','N36','N37','N38','N30','N31','N39F1','N39F2','N39F3','N25','N26b','N40','N26a','N27','N08','N10','N01','N02','N03','N06']);
++const NEGATIVE=Object.freeze(['N07','N09','N04','N33','N23','N24','N21','N22','N20','N29','N11','N12','N13','N14','N15','N16','N17','N18','N19','N28','N32','N35','N36','N37','N38','N30','N31','N39F1','N39F2','N39F3','N25','N26b','N40','N26a','N27','N08','N10','N01','N02','N03','N06','N05']);
+ const isNegative=s=>NEGATIVE.includes(String(s));
+ // Produit vendable (prix LOCAL_ACTIVE, exposition ENABLED, actif) servi par l'import (aucun stock local exposé), SKU actifs en stock.
+ const MULTI_SKU_SQL=`
+@@ -583,10 +583,10 @@ function classifyNegative(scenario,message){
+  if(/PREREQ_MISSING_FOREIGN_MARKET_ORDER/.test(m))return 'PREREQ_MISSING_FOREIGN_MARKET_ORDER';
+  const g=new RegExp('G6_'+scenario+'_(SCREEN_MISSING|PRODUCT_GAP)').exec(m);
+  if(g)return g[1];
+- const p=/PREREQ_MISSING_CATALOGUE_NOT_SELLABLE_N0[1236]/.exec(m);
++ const p=/PREREQ_MISSING_(?:CATALOGUE_NOT_SELLABLE_N0[1236]|INCOMPLETE_SKU_PRODUCT)/.exec(m);
+  return p?p[0]:null;
+ }
+-module.exports={NEGATIVE,isNegative,MULTI_SKU_SQL,pickTwoSkus,readMultiSkuProducts,resolveMultiSku,oracleN07,oracleN33,oracleN09,oracleN23,oracleN24,oracleCrossRelay,oracleN20,oracleN04,oracleN11,oracleN12,oracleN13,oracleN14,oracleN15,oracleN16,oracleN28,oracleN32,oracleN30,oracleN31,oracleN35,oracleN36,oracleN37,oracleN38,ecoControls,snapN16,shipmentForOrder,snapJourney,snapLocalTransport,oracleN17,oracleN18,oracleN19,cancelEffects,oracleN39F1,oracleN39F2,oracleN39F3,oracleN25,oracleN40,importPo,classifyNegative,oracleN08,snapN10,oracleN10};
++module.exports={NEGATIVE,isNegative,MULTI_SKU_SQL,pickTwoSkus,readMultiSkuProducts,resolveMultiSku,oracleN07,oracleN33,oracleN09,oracleN23,oracleN24,oracleCrossRelay,oracleN20,oracleN04,oracleN11,oracleN12,oracleN13,oracleN14,oracleN15,oracleN16,oracleN28,oracleN32,oracleN30,oracleN31,oracleN35,oracleN36,oracleN37,oracleN38,ecoControls,snapN16,shipmentForOrder,snapJourney,snapLocalTransport,oracleN17,oracleN18,oracleN19,cancelEffects,oracleN39F1,oracleN39F2,oracleN39F3,oracleN25,oracleN40,importPo,classifyNegative,oracleN08,snapN10,oracleN10,oracleCfgRefusal,oracleN06,oracleN05};
+ // N08 : une seule commande, une seule ligne, une unité, une clé consommée, aucun paiement ni réservation en double.
+ async function oracleN08(db,{orderId,buyerId}){
+  const {rows:[n]}=await db.query('SELECT count(*)::int AS n FROM orders WHERE user_id=$1',[buyerId]);
+@@ -642,4 +642,15 @@ async function oracleN06(db,{orderId,buyerId,market,productRef,before,newPrice})
+  ok(sameSnap(after,before),'G6_N06_SCREEN_MISSING_RESTORE_MISMATCH');
+  return {order_total:Number(o.display_total_amount),new_price:newPrice,old_price:before.active_amount,restored:true};
+ }
+-module.exports={NEGATIVE,isNegative,MULTI_SKU_SQL,pickTwoSkus,readMultiSkuProducts,resolveMultiSku,oracleN07,oracleN33,oracleN09,oracleN23,oracleN24,oracleCrossRelay,oracleN20,oracleN04,oracleN11,oracleN12,oracleN13,oracleN14,oracleN15,oracleN16,snapN16,oracleN08,oracleCfgRefusal,oracleN06,snapN10,oracleN10,importPo,classifyNegative};
++// N05 : le produit à SKU/SOI incomplet reste candidat, inactif, non exposé et sans prix actif.
++async function oracleN05(db,{productRef,before}){
++ const {rows:[r]}=await db.query(`SELECT p.lifecycle_status::text AS lifecycle,p.is_active,p.is_available,
++  (SELECT count(*)::int FROM product_market_exposure e WHERE e.product_id=p.id AND e.commercial_exposure='ENABLED') AS enabled_markets,
++  (SELECT count(*)::int FROM product_market_price_drafts d WHERE d.product_id=p.id AND d.status='LOCAL_ACTIVE') AS active_prices
++  FROM products p WHERE p.product_ref=$1`,[productRef]);
++ ok(!!r,'G6_N05_PRODUCT_NOT_FOUND');
++ ok(r.lifecycle==='candidate'&&r.is_active===false&&r.enabled_markets===0&&r.active_prices===0,'G6_N05_PRODUCT_GAP_INCOMPLETE_SKU_PUBLISHED');
++ ok(isDeepStrictEqual(r,before),'G6_N05_PRODUCT_GAP_PRODUCT_STATE_CHANGED');
++ return {lifecycle:r.lifecycle,is_active:r.is_active,enabled_markets:r.enabled_markets,active_prices:r.active_prices};
++}
++module.exports={NEGATIVE,isNegative,MULTI_SKU_SQL,pickTwoSkus,readMultiSkuProducts,resolveMultiSku,oracleN07,oracleN33,oracleN09,oracleN23,oracleN24,oracleCrossRelay,oracleN20,oracleN04,oracleN11,oracleN12,oracleN13,oracleN14,oracleN15,oracleN16,oracleN28,oracleN32,oracleN30,oracleN31,oracleN35,oracleN36,oracleN37,oracleN38,ecoControls,snapN16,shipmentForOrder,snapJourney,snapLocalTransport,oracleN17,oracleN18,oracleN19,cancelEffects,oracleN39F1,oracleN39F2,oracleN39F3,oracleN25,oracleN40,importPo,classifyNegative,oracleN08,snapN10,oracleN10,oracleCfgRefusal,oracleN06,oracleN05};
+diff --git a/scripts/recette/canonical/stage-registry.js b/scripts/recette/canonical/stage-registry.js
+index ca9036475..6e152c34b 100644
+--- a/scripts/recette/canonical/stage-registry.js
++++ b/scripts/recette/canonical/stage-registry.js
+@@ -81,8 +81,10 @@ const N01_STAGE_IDS=Object.freeze(['N01_PRICE_INACTIVE_REFUSED','N01_NO_EFFECT_R
+ const N02_STAGE_IDS=Object.freeze(['N02_EXPOSURE_OFF_REFUSED','N02_NO_EFFECT_RESTORED_ORACLE']);
+ const N03_STAGE_IDS=Object.freeze(['N03_MARKET_SUSPENDED_REFUSED','N03_NO_EFFECT_RESTORED_ORACLE']);
+ const N06_STAGE_IDS=Object.freeze(['BUYER','N06_REQUOTE_ORACLE']);
++// N05 (G6-G5A) : validation Catalogue d'un produit à SKU/SOI incomplet refusée ; aucune commande ni parcours Golden.
++const N05_STAGE_IDS=Object.freeze(['N05_SKU_SOI_INCOMPLETE_ATTEMPT','N05_NO_PUBLICATION_ORACLE']);
+ const SCENARIO_STAGE_IDS=Object.freeze({M01:STAGE_IDS,M02:M02_STAGE_IDS,M03:M03_STAGE_IDS,
+- N07:N07_STAGE_IDS,N09:N09_STAGE_IDS,N04:N04_STAGE_IDS,N33:N33_STAGE_IDS,N23:N23_STAGE_IDS,N24:N24_STAGE_IDS,N21:N21_STAGE_IDS,N22:N22_STAGE_IDS,N20:N20_STAGE_IDS,N29:N29_STAGE_IDS,N11:N11_STAGE_IDS,N12:N12_STAGE_IDS,N13:N13_STAGE_IDS,N14:N14_STAGE_IDS,N15:N15_STAGE_IDS,N16:N16_STAGE_IDS,N17:N17_STAGE_IDS,N18:N18_STAGE_IDS,N19:N19_STAGE_IDS,N28:N28_STAGE_IDS,N32:N32_STAGE_IDS,N35:N35_STAGE_IDS,N36:N36_STAGE_IDS,N37:N37_STAGE_IDS,N38:N38_STAGE_IDS,N30:N30_STAGE_IDS,N31:N31_STAGE_IDS,N39F1:N39F1_STAGE_IDS,N39F2:N39F2_STAGE_IDS,N39F3:N39F3_STAGE_IDS,N25:N25_STAGE_IDS,N26b:N26B_STAGE_IDS,N40:N40_STAGE_IDS,N26a:N26A_STAGE_IDS,N27:N27_STAGE_IDS,N08:N08_STAGE_IDS,N10:N10_STAGE_IDS,N01:N01_STAGE_IDS,N02:N02_STAGE_IDS,N03:N03_STAGE_IDS,N06:N06_STAGE_IDS});
++ N07:N07_STAGE_IDS,N09:N09_STAGE_IDS,N04:N04_STAGE_IDS,N33:N33_STAGE_IDS,N23:N23_STAGE_IDS,N24:N24_STAGE_IDS,N21:N21_STAGE_IDS,N22:N22_STAGE_IDS,N20:N20_STAGE_IDS,N29:N29_STAGE_IDS,N11:N11_STAGE_IDS,N12:N12_STAGE_IDS,N13:N13_STAGE_IDS,N14:N14_STAGE_IDS,N15:N15_STAGE_IDS,N16:N16_STAGE_IDS,N17:N17_STAGE_IDS,N18:N18_STAGE_IDS,N19:N19_STAGE_IDS,N28:N28_STAGE_IDS,N32:N32_STAGE_IDS,N35:N35_STAGE_IDS,N36:N36_STAGE_IDS,N37:N37_STAGE_IDS,N38:N38_STAGE_IDS,N30:N30_STAGE_IDS,N31:N31_STAGE_IDS,N39F1:N39F1_STAGE_IDS,N39F2:N39F2_STAGE_IDS,N39F3:N39F3_STAGE_IDS,N25:N25_STAGE_IDS,N26b:N26B_STAGE_IDS,N40:N40_STAGE_IDS,N26a:N26A_STAGE_IDS,N27:N27_STAGE_IDS,N08:N08_STAGE_IDS,N10:N10_STAGE_IDS,N01:N01_STAGE_IDS,N02:N02_STAGE_IDS,N03:N03_STAGE_IDS,N06:N06_STAGE_IDS,N05:N05_STAGE_IDS});
+ function scenarioProfile(raw){
+  if(typeof raw!=='string'||!Object.hasOwn(SCENARIO_STAGE_IDS,raw))throw Error('G6_UNSUPPORTED_SCENARIO');
+  return raw;
+@@ -164,4 +166,4 @@ function planGolden({fromStage='BUYER',toStage='CLIENT_PICKUP'}={}){
+  return {contract:'G6-CANONICAL-JOURNEY-v1',mode:'dry-run',stages:g.order.slice(start,end+1),
+   missing_prerequisites:prerequisiteIds(from.id,g),mutations:0,verdict:'NOT_PROVEN'};
+ }
+-module.exports={M02_STAGE_IDS,M03_STAGE_IDS,N07_STAGE_IDS,N09_STAGE_IDS,N04_STAGE_IDS,N33_STAGE_IDS,N23_STAGE_IDS,N24_STAGE_IDS,N21_STAGE_IDS,N22_STAGE_IDS,N20_STAGE_IDS,N29_STAGE_IDS,N11_STAGE_IDS,N12_STAGE_IDS,N13_STAGE_IDS,N14_STAGE_IDS,N15_STAGE_IDS,N16_STAGE_IDS,N17_STAGE_IDS,N18_STAGE_IDS,N19_STAGE_IDS,N39F1_STAGE_IDS,N39F2_STAGE_IDS,N39F3_STAGE_IDS,N25_STAGE_IDS,N26B_STAGE_IDS,N40_STAGE_IDS,N26A_STAGE_IDS,N27_STAGE_IDS,N28_STAGE_IDS,N32_STAGE_IDS,N35_STAGE_IDS,N36_STAGE_IDS,N37_STAGE_IDS,N38_STAGE_IDS,N30_STAGE_IDS,N31_STAGE_IDS,SCENARIO_STAGE_IDS,scenarioProfile,loadScenarioStages,graphFor,STAGE_IDS,nextStageId,LEGACY_PHASE_MAP,loadGoldenStages,stageGraph,resolvePhase,prerequisiteIds,requiresResumeProof,validateProofBoundary,planGolden,N08_STAGE_IDS,N10_STAGE_IDS,N01_STAGE_IDS,N02_STAGE_IDS,N03_STAGE_IDS,N06_STAGE_IDS};
++module.exports={M02_STAGE_IDS,M03_STAGE_IDS,N07_STAGE_IDS,N09_STAGE_IDS,N04_STAGE_IDS,N33_STAGE_IDS,N23_STAGE_IDS,N24_STAGE_IDS,N21_STAGE_IDS,N22_STAGE_IDS,N20_STAGE_IDS,N29_STAGE_IDS,N11_STAGE_IDS,N12_STAGE_IDS,N13_STAGE_IDS,N14_STAGE_IDS,N15_STAGE_IDS,N16_STAGE_IDS,N17_STAGE_IDS,N18_STAGE_IDS,N19_STAGE_IDS,N39F1_STAGE_IDS,N39F2_STAGE_IDS,N39F3_STAGE_IDS,N25_STAGE_IDS,N26B_STAGE_IDS,N40_STAGE_IDS,N26A_STAGE_IDS,N27_STAGE_IDS,N28_STAGE_IDS,N32_STAGE_IDS,N35_STAGE_IDS,N36_STAGE_IDS,N37_STAGE_IDS,N38_STAGE_IDS,N30_STAGE_IDS,N31_STAGE_IDS,SCENARIO_STAGE_IDS,scenarioProfile,loadScenarioStages,graphFor,STAGE_IDS,nextStageId,LEGACY_PHASE_MAP,loadGoldenStages,stageGraph,resolvePhase,prerequisiteIds,requiresResumeProof,validateProofBoundary,planGolden,N08_STAGE_IDS,N10_STAGE_IDS,N01_STAGE_IDS,N02_STAGE_IDS,N03_STAGE_IDS,N06_STAGE_IDS,N05_STAGE_IDS};
+diff --git a/scripts/recette/canonical/stages/N05_NO_PUBLICATION_ORACLE.js b/scripts/recette/canonical/stages/N05_NO_PUBLICATION_ORACLE.js
+new file mode 100644
+index 000000000..19407bf26
+--- /dev/null
++++ b/scripts/recette/canonical/stages/N05_NO_PUBLICATION_ORACLE.js
+@@ -0,0 +1,22 @@
++/** @komerce-arch-lite
++ * @role g6-canonical-stage-n05-no-publication-oracle
++ * @domain catalog
++ * @layer test
++ * @owner backend-core
++ * @purpose N05: oracle PG lecture seule, produit inchangé (candidat, inactif, non exposé, sans prix actif).
++ * @impact-areas staging-only
++ */
++'use strict';
++const id="N05_NO_PUBLICATION_ORACLE";
++const requires=Object.freeze(["N05_SKU_SOI_INCOMPLETE_ATTEMPT"]);
++const produces=Object.freeze(["n05_no_publication_oracle"]);
++const roles=Object.freeze(["system_readonly"]);
++async function run(ctx){
++ if(!ctx || typeof ctx.runCertifiedStage!=='function')throw Error('G6_STAGE_EXECUTOR_NOT_BOUND_'+id);
++ return ctx.runCertifiedStage(id);
++}
++function validate(ctx,proof){
++ if(!ctx || typeof ctx.validateCertifiedStage!=='function')throw Error('G6_STAGE_VALIDATOR_NOT_BOUND_'+id);
++ return ctx.validateCertifiedStage(id,proof);
++}
++module.exports=Object.freeze({id,requires,produces,roles,run,validate});
+diff --git a/scripts/recette/canonical/stages/N05_SKU_SOI_INCOMPLETE_ATTEMPT.js b/scripts/recette/canonical/stages/N05_SKU_SOI_INCOMPLETE_ATTEMPT.js
+new file mode 100644
+index 000000000..916aad54b
+--- /dev/null
++++ b/scripts/recette/canonical/stages/N05_SKU_SOI_INCOMPLETE_ATTEMPT.js
+@@ -0,0 +1,22 @@
++/** @komerce-arch-lite
++ * @role g6-canonical-stage-n05-sku-soi-incomplete-attempt
++ * @domain catalog
++ * @layer test
++ * @owner backend-core
++ * @purpose N05: sur l'écran Catalogue, la validation d'un produit candidat dont un SKU fournisseur actif n'a pas d'identité de commande complète est refusée.
++ * @impact-areas staging-only
++ */
++'use strict';
++const id="N05_SKU_SOI_INCOMPLETE_ATTEMPT";
++const requires=Object.freeze([]);
++const produces=Object.freeze(["n05_sku_soi_incomplete_attempt"]);
++const roles=Object.freeze(["admin"]);
++async function run(ctx){
++ if(!ctx || typeof ctx.runCertifiedStage!=='function')throw Error('G6_STAGE_EXECUTOR_NOT_BOUND_'+id);
++ return ctx.runCertifiedStage(id);
++}
++function validate(ctx,proof){
++ if(!ctx || typeof ctx.validateCertifiedStage!=='function')throw Error('G6_STAGE_VALIDATOR_NOT_BOUND_'+id);
++ return ctx.validateCertifiedStage(id,proof);
++}
++module.exports=Object.freeze({id,requires,produces,roles,run,validate});
+diff --git a/scripts/recette/g6-negative-n05-sku-soi-chromium.js b/scripts/recette/g6-negative-n05-sku-soi-chromium.js
+new file mode 100644
+index 000000000..1cf6b210d
+--- /dev/null
++++ b/scripts/recette/g6-negative-n05-sku-soi-chromium.js
+@@ -0,0 +1,127 @@
++/** @komerce-arch-lite
++ * @role g6-negative-n05-sku-soi-chromium
++ * @domain catalog
++ * @layer script
++ * @owner backend-core
++ * @purpose N05 (SKU / SOI incomplet), staging only : sur l'écran Catalogue, un produit candidat dont un SKU fournisseur actif n'a pas d'identité de commande complète ne peut pas être validé ; sonde API signalée pour le geste que l'écran n'offre pas ; aucune écriture SQL.
++ * @db-read products, product_skus, product_market_exposure, product_market_price_drafts
++ * @db-write none
++ * @impact-areas staging-only, catalog
++ */
++'use strict';
++const fs=require('node:fs'),path=require('node:path');
++const {chromium}=require('playwright');
++const db=require('../../db');
++const {confirmTarget}=require('./target-guard');
++const {runtime}=require('./g6-hub-shipment-chromium');
++const {observe,fullError,startTraceAfterAuth}=require('./canonical/observability');
++const {humanGoto,humanClick,humanFill}=require('./canonical/actors/human-gestures');
++const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
++const OUT=path.resolve('test-results/g6-negative-n05');
++let OBS=null;
++const report={schema:'komerce-g6-negative-n05/1',scenario_id:'N05',provenance:'SIMULATED / STAGING ONLY',verdict:'BLOCKED',
++ steps_reached:[],screen:{},probes:[],gaps:[],blocked_writes:[],external_payment_executed:false,production_permitted:false};
++const save=()=>{fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n')};
++const reach=k=>{report.steps_reached.push(k);save()};
++const check=(ok,code)=>{if(!ok)throw Error(code)};
++// Prérequis en lecture seule : produit candidat inactif, non exposé, dont au moins un SKU fournisseur actif n'a pas d'identité de commande complète.
++const PREREQ_SQL=`SELECT p.id,p.product_ref,COUNT(*)::int AS active_skus,
++  COUNT(*) FILTER (WHERE NULLIF(BTRIM(sk.supplier_unit_ref),'') IS NOT NULL AND jsonb_typeof(sk.supplier_order_identity)='object' AND sk.supplier_order_identity<>'{}'::jsonb)::int AS complete_skus
++ FROM products p JOIN product_skus sk ON sk.product_id=p.id AND sk.source='SUPPLIER' AND sk.is_active=TRUE
++ WHERE p.lifecycle_status='candidate' AND p.is_active=FALSE
++  AND NOT EXISTS (SELECT 1 FROM product_market_exposure e WHERE e.product_id=p.id AND e.commercial_exposure='ENABLED')
++ GROUP BY p.id,p.product_ref
++ HAVING COUNT(*) FILTER (WHERE NULLIF(BTRIM(sk.supplier_unit_ref),'') IS NOT NULL AND jsonb_typeof(sk.supplier_order_identity)='object' AND sk.supplier_order_identity<>'{}'::jsonb)<COUNT(*)
++ ORDER BY p.product_ref LIMIT 1`;
++async function state(id){
++ const {rows:[r]}=await db.query(`SELECT p.lifecycle_status::text AS lifecycle,p.is_active,p.is_available,
++  (SELECT count(*)::int FROM product_market_exposure e WHERE e.product_id=p.id AND e.commercial_exposure='ENABLED') AS enabled_markets,
++  (SELECT count(*)::int FROM product_market_price_drafts d WHERE d.product_id=p.id AND d.status='LOCAL_ACTIVE') AS active_prices
++  FROM products p WHERE p.id=$1`,[id]);
++ check(!!r,'G6_N05_PRODUCT_NOT_FOUND');
++ return r;
++}
++async function main(){
++ let browser;
++ try{
++  save();
++  check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
++   env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&
++   env.KOMERCE_TARGET_ENV==='staging'&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&
++   env.G6_CANONICAL_PHASE==='N05_SKU_SOI_INCOMPLETE_ATTEMPT','G6_N05_OWNER_STAGING_GUARD');
++  const guard=await confirmTarget({db,env});
++  check(guard.confirmed&&guard.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_N05_DB_FINGERPRINT_DRIFT');
++  report.db_fingerprint=guard.fingerprint;report.sha=await runtime();
++  const {rows}=await db.query(PREREQ_SQL);
++  check(rows.length===1,'PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT');
++  const P=rows[0];report.product={product_ref:P.product_ref,active_skus:P.active_skus,complete_skus:P.complete_skus};
++  const before=await state(P.id);report.before=before;reach('PG_BEFORE');
++  check(before.lifecycle==='candidate'&&!before.is_active&&before.enabled_markets===0&&before.active_prices===0,'PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT');
++  browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
++  const ctx=await browser.newContext({viewport:{width:1440,height:900},baseURL:BASE});
++  const page=await ctx.newPage();
++  // Lecture seule côté navigateur : aucune écriture hors connexion.
++  await page.route('**/*',route=>{
++   const req=route.request(),u=new URL(req.url());
++   if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
++   if(u.origin===BASE&&req.method()==='POST'&&u.pathname==='/api/auth/login')return route.continue();
++   report.blocked_writes.push({method:req.method(),path:u.pathname});return route.abort('blockedbyclient');
++  });
++  await humanGoto(page,'/login.html?next='+encodeURIComponent('/admin/workspaces/catalog?product_ref='+P.product_ref));
++  await humanFill(null,page.locator('#email'),env.E2E_ADMIN_EMAIL);
++  await humanFill(null,page.locator('#password'),env.E2E_ADMIN_PASSWORD);
++  const auth=page.waitForResponse(x=>new URL(x.url()).pathname==='/api/auth/login'&&x.request().method()==='POST');
++  await humanClick(null,page.locator('#btn-submit'));
++  check((await auth).status()===200,'G6_N05_ADMIN_LOGIN_FAILED');
++  await page.waitForURL(u=>u.pathname!=='/login.html',{timeout:15000});
++  await startTraceAfterAuth(ctx);
++  reach('ADMIN_LOGGED_IN');
++  await humanGoto(page,'/admin/workspaces/catalog?product_ref='+encodeURIComponent(P.product_ref),{waitUntil:'domcontentloaded'});
++  const row=page.locator('tr[data-product-ref="'+P.product_ref+'"]');
++  await row.waitFor({state:'visible',timeout:30000}).catch(()=>{});
++  check(await row.count()===1,'G6_N05_SCREEN_MISSING_CATALOG_ROW_NOT_FOUND');
++  report.screen.row_status=await row.getAttribute('data-status');reach('ROW_FOUND');
++  await humanClick(null,row.locator('td').last().locator('button').first());
++  const inspector=page.locator('[data-catalog-product-inspector="'+P.product_ref+'"]');
++  await inspector.waitFor({state:'visible',timeout:20000}).catch(()=>{});
++  check(await inspector.count()===1,'G6_N05_SCREEN_MISSING_INSPECTOR_NOT_OPENED');
++  reach('INSPECTOR_OPEN');
++  const details=inspector.locator('[data-catalog-approval-details]');
++  const check_btn=inspector.locator('[data-workspace-action="inspector-check-approval"]');
++  check(await check_btn.count()===1,'G6_N05_SCREEN_MISSING_APPROVAL_CHECK_ABSENT_'+report.screen.row_status);
++  if(!(await check_btn.isVisible()))await humanClick(null,details.locator('summary').first());
++  const diag=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/workspaces/catalog'&&r.url().includes('diagnose_product_ref=')&&r.request().method()==='GET',{timeout:20000}).catch(()=>null);
++  await humanClick(null,check_btn);
++  const dr=await diag;
++  check(!!dr&&dr.status()===200,'G6_N05_SCREEN_MISSING_DIAGNOSIS_NOT_SENT_'+(dr?dr.status():'NONE'));
++  const j=await dr.json().catch(()=>({}));
++  const reasons=j?.certification?.reasons||[];
++  report.screen.diagnosis={http:dr.status(),certified:j?.certification?.certified===true,reasons};
++  if(j?.certification?.certified===true)report.gaps.push('INCOMPLETE_SKU_CERTIFIED');
++  else if(!reasons.includes('supplier_order_identity_incomplete'))report.gaps.push('REASON_SOI_INCOMPLETE_ABSENT');
++  report.screen.approve_button_offered=(await inspector.locator('[data-workspace-action="inspector-approve"]').count())>0;
++  if(report.screen.approve_button_offered)report.gaps.push('APPROVE_OFFERED_ON_INCOMPLETE_SKU');
++  // Signal d'ergonomie : l'écran doit dire pourquoi la validation est impossible.
++  const fb=(await inspector.locator('[role="status"], .kmc-catalog-inspector-feedback, [data-catalog-feedback]').allInnerTexts().catch(()=>[])).join(' ').slice(0,300);
++  report.screen.reason_visible=/compl|identit|SKU/i.test(fb);
++  if(!report.screen.reason_visible)report.ux_signal='MOTIF_NON_AFFICHE_SUR_REFUS_VALIDATION';
++  reach('SCREEN_REFUSAL_OBSERVED');
++  // Le geste direct de validation n'est offert par aucun écran sur ce produit : sonde API signalée ; le serveur doit refuser.
++  const res=await page.request.post('/api/admin/workspaces/catalog/approval/'+encodeURIComponent(P.product_ref)+'/approve',{headers:{origin:BASE}}).catch(()=>null);
++  const pj=res?await res.json().catch(()=>({})):{};
++  const probe={kind:'approve',via:'API_PROBE_NO_SCREEN_GESTURE',http:res?res.status():null,code:String(pj.code||'').slice(0,60)||null};
++  report.probes.push(probe);save();
++  check(probe.http!==null&&!/^csrf_/.test(probe.code||''),'G6_N05_SCREEN_MISSING_PROBE_'+(probe.code||'NO_RESPONSE'));
++  if(probe.http<400||probe.http>=500)report.gaps.push('APPROVE_HTTP_'+probe.http);
++  reach('API_PROBE_DONE');
++  check(report.blocked_writes.length===0,'G6_N05_UNEXPECTED_BROWSER_WRITE');
++  const after=await state(P.id);report.after=after;reach('PG_AFTER');
++  check(JSON.stringify(after)===JSON.stringify(before),'G6_N05_PRODUCT_GAP_PRODUCT_STATE_CHANGED');
++  if(report.gaps.length)throw Error('G6_N05_PRODUCT_GAP_'+report.gaps.join('_'));
++  await runtime();
++  report.verdict='G6_N05_SKU_SOI_INCOMPLETE_VALIDATION_REFUSED_CHROMIUM_PG_PASS';save();
++ }catch(e){report.error=fullError(e);if(report.gaps.length||/PRODUCT_GAP/.test(report.error))report.verdict='PRODUCT_GAP';save();process.exitCode=2}
++ finally{if(OBS)await OBS.finish(!!process.exitCode).catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.pool.end().catch(()=>{});console.log(JSON.stringify(report))}
++}
++if(require.main===module)main();
++module.exports={main,PREREQ_SQL};
+diff --git a/tests/unit/g6-human-gestures.test.js b/tests/unit/g6-human-gestures.test.js
+index 79195604a..13d9c7d7c 100644
+--- a/tests/unit/g6-human-gestures.test.js
++++ b/tests/unit/g6-human-gestures.test.js
+@@ -76,7 +76,7 @@ test('chromium-policy refuses gestures written outside the helper; all 36 script
+  expect(()=>assertGestureSourceUsesHelper('s.js',"await page.locator('#a').click();")).toThrow('G6_GESTURE_OUTSIDE_HELPER_FORBIDDEN');
+  expect(()=>assertGestureSourceUsesHelper('s.js',"await x.fill('v');")).toThrow('G6_GESTURE_OUTSIDE_HELPER_FORBIDDEN');
+  expect(assertGestureSourceUsesHelper('s.js',"// .click() in comment\nawait humanClick(page,'#a');")).toBe(true);
+- expect(validateChromiumScriptSources()).toBe(37);
++ expect(validateChromiumScriptSources()).toBe(38);
+ });
+ test('chromium-policy: trace may start only after authentication completes',()=>{
+  expect(()=>assertTraceStartsAfterAuth('s.js',"const c=await b.newContext();await c.tracing.start({});")).toThrow('G6_TRACE_STARTED_OUTSIDE_HELPER');
+diff --git a/tests/unit/g6-negative-g5a.test.js b/tests/unit/g6-negative-g5a.test.js
+index 3da9ac263..b02424ff7 100644
+--- a/tests/unit/g6-negative-g5a.test.js
++++ b/tests/unit/g6-negative-g5a.test.js
+@@ -117,3 +117,24 @@ describe('G6-G5A N01/N02/N03/N06 : configuration partagée changée puis restaur
+   await expect(N.oracleN06(mk([[{n:1}],[order],snapRow({...base,active_amount:6170})]),args)).rejects.toThrow('G6_N06_SCREEN_MISSING_RESTORE_MISMATCH');
+  });
+ });
++describe('G6-G5A N05 (SKU / SOI incomplet) : validation Catalogue refusée',()=>{
++ it('séquence, titres de workflow, script en lecture seule côté navigateur, sonde signalée',()=>{
++  expect(graphFor('N05').order).toEqual(['N05_SKU_SOI_INCOMPLETE_ATTEMPT','N05_NO_PUBLICATION_ORACLE']);
++  expect(graphFor('M01').order).toEqual(STAGE_IDS);
++  const wf=read('.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml');
++  for(const m of ['KM','CM','CG'])expect(wf).toContain("'[staging-op] g6-dynamic-fresh-full-N05-"+m+"'");
++  expect(wf).toContain("'-full-N05-') && 'N05'");
++  const s=read('scripts/recette/g6-negative-n05-sku-soi-chromium.js');
++  expect(s).toMatch(/API_PROBE_NO_SCREEN_GESTURE/);expect(s).toMatch(/PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT/);expect(s).toMatch(/blockedbyclient/);
++  expect(s).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b\s/);
++  expect(N.isNegative('N05')).toBe(true);
++  expect(validateStageModuleSources()).toBeGreaterThan(0);expect(validateChromiumScriptSources()).toBeGreaterThan(0);
++ });
++ it('oracle N05 : produit inchangé, ou écart produit',async()=>{
++  const row={lifecycle:'candidate',is_active:false,is_available:false,enabled_markets:0,active_prices:0};
++  await expect(N.oracleN05(mk([[row]]),{productRef:'KPR-1',before:row})).resolves.toMatchObject({lifecycle:'candidate'});
++  await expect(N.oracleN05(mk([[{...row,lifecycle:'active',is_active:true}]]),{productRef:'KPR-1',before:row})).rejects.toThrow('G6_N05_PRODUCT_GAP_INCOMPLETE_SKU_PUBLISHED');
++  await expect(N.oracleN05(mk([[{...row,is_available:true}]]),{productRef:'KPR-1',before:row})).rejects.toThrow('G6_N05_PRODUCT_GAP_PRODUCT_STATE_CHANGED');
++  expect(N.classifyNegative('N05','x PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT')).toBe('PREREQ_MISSING_INCOMPLETE_SKU_PRODUCT');
++ });
++});
+diff --git a/tests/unit/g6-real-buyer-cash-adapters.test.js b/tests/unit/g6-real-buyer-cash-adapters.test.js
+index 0abfa39a2..fcb7e4a6d 100644
+--- a/tests/unit/g6-real-buyer-cash-adapters.test.js
++++ b/tests/unit/g6-real-buyer-cash-adapters.test.js
+@@ -19,7 +19,7 @@ describe('G6 real Chromium/PG adapter — strict scope and no historical fallbac
+    {GITHUB_ACTOR:'other'},{GITHUB_EVENT_NAME:'workflow_dispatch'},
+    {GITHUB_REPOSITORY:'untrusted/repo'},{KOMERCE_ENV:'production'},
+    {KOMERCE_TARGET_ENV:'production'},{G6_TARGET_MARKET:'FR'},
+-   {G6_CANONICAL_SCENARIO:'N01'},{E2E_EXPECTED_DEPLOY_SHA:'invalid'},
++   {G6_CANONICAL_SCENARIO:'N99'},{E2E_EXPECTED_DEPLOY_SHA:'invalid'},
+    {GITHUB_RUN_ID:'7'},{DATABASE_URL:''}
+   ]){
+    expect(()=>createRealBuyerCashAdapters({db,env:{...env,...change}}))
+-- 
+2.43.0
+
