@@ -17,6 +17,13 @@ describe('N39 : bouton Annuler côté client (Mon Komerce)', () => {
   });
 });
 
+describe('V35 « Mes retraits » : montage depuis le suivi', () => {
+  test('section montée après la liste des commandes, jamais bloquante', () => {
+    expect(src).toContain("import { renderWithdrawals } from './b-withdrawals.js'");
+    expect(src.indexOf('renderMyOrdersList(el, orders);')).toBeLessThan(src.indexOf('await renderWithdrawals(el)'));
+  });
+});
+
 describe('Dépôt de caisse : point d\'entrée du responsable marché', () => {
   const j = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/finance-journal-workspace.js'), 'utf8');
   test('onglet Garde des espèces monte le workspace comptabilité (bouton Enregistrer la réception)', () => {
