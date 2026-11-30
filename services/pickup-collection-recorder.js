@@ -27,6 +27,7 @@ const {
 const { transitionOrderStatus } = require('./order-status-machine');
 const { rotatePickupSecretAfterPartialCollection } = require('./pickup-secret-rotation-service');
 const { safeSyncScanToParcels } = require('../utils/parcelSync');
+const { collectPickupUnits } = require('./scan-engine');
 const { closeWaveWhenFullyHandedOff } = require('./order-delivery-wave-service');
 
 async function purgePickupCaches(client, orderId) {
@@ -85,7 +86,6 @@ async function recordCanonicalCollection({
   if (units) {
     // V35 : remise atomique d'une liste d'unités. Le scan article n'est qu'une attestation de présence ;
     // la quantité remise vient d'ici, par le seul owner de qty_collected (scan-engine).
-    const { collectPickupUnits } = require('./scan-engine'); // lazy : scan-engine journalise au chargement
     const physical = await collectPickupUnits(client, units);
     let finalStatus = 'available';
     let firstParcel = null;
