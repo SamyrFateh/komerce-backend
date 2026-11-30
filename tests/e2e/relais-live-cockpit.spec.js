@@ -11,7 +11,7 @@ const { test, expect } = require('@playwright/test');
 
 const CANONICAL = path.join(__dirname, '..', '..', 'public', 'dashboards', 'canonical');
 const ORIGIN = 'http://komerce.test';
-const CSS = ['base', 'canonical-theme-v2', 'canonical-shell-v4', 'canonical-legacy-theme-v1', 'cockpit-legacy-v1', 'import-runtime', 'live-kit', 'relay-workboard'];
+const CSS = ['base', 'canonical-theme-v2', 'canonical-shell-v4', 'canonical-legacy-theme-v1', 'cockpit-legacy-v1', 'import-runtime', 'live-kit', 'operations-workspace', 'hub-workstation', 'relay-workboard'];
 
 const order = (n, over = {}) => ({
   id:`r-${n}`, reference:`KMC-0${100 + n}`, status:'available', client_nom:`Client ${n}`, relais_nom:'Relais Mitsamiouli', ile:'Grande Comore',
@@ -30,7 +30,7 @@ async function mountRelay(page, search = '', { failDetail = false, empty = false
     if (url.pathname === '/admin/relais-live') {
       const links = CSS.map((n) => `<link rel="stylesheet" href="/dashboards/canonical/css/${n}.css">`).join('');
       return route.fulfill({ contentType:'text/html', body:`<!doctype html><html lang="fr"><head><meta charset="utf-8">${links}</head>
-        <body class="kmc-shell-v4"><main id="root"></main><script src="/dashboards/canonical/js/live-kit.js"></script><script src="/dashboards/canonical/js/relay-live.js"></script></body></html>` });
+        <body class="kmc-shell-v4"><main id="root"></main><script src="/dashboards/canonical/js/live-kit.js"></script><script src="/dashboards/canonical/js/hub-phase-header.js"></script><script src="/dashboards/canonical/js/hub-phone-scanner.js"></script><script src="/dashboards/canonical/js/relay-live.js"></script></body></html>` });
     }
     if (url.pathname.startsWith('/dashboards/canonical/')) {
       const file = path.join(CANONICAL, url.pathname.replace('/dashboards/canonical/', ''));
@@ -228,12 +228,30 @@ test.describe('Cockpit Relais — navigation canonique', () => {
   }
 });
 
- test('Relais : URL normale, trois colonnes et quantités attestées sans mutation',async({page})=>{
+ test('Relais V42 : onglets, indicateurs, en-tête 6 étapes, KOMBOX confiées, scanner partagé, lecture seule',async({page})=>{
+   const state=await mountRelay(page,'',{role:'agent_relais',visual:true});
+   await page.setViewportSize({width:1440,height:900});
+   await expect(page.locator('[data-relay-v42-tab]')).toHaveText(['Réception & tri',/Remise client \(\d+\)/]);
+   await expect(page.getByRole('heading',{name:'Réception et tri'})).toBeVisible();
+   await expect(page.locator('.kmc-relay-v42-kpis dt')).toHaveText(['KOMBOX à réceptionner','KOMBOX reçues','Articles à contrôler','Commandes alimentées']);
+   await expect(page.locator('[data-hub-phase]')).toHaveCount(6);
+   await expect(page.locator('[data-hub-phase="relay_receipt"]')).toHaveAttribute('aria-current','step');
+   await expect(page.getByRole('heading',{name:'KOMBOX confiées au relais'})).toBeVisible();
+   await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner une KOMBOX arrivée');
+   await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+   if(process.env.HUB_V42_SHOTS)await page.screenshot({path:require('path').join(__dirname,'..','..','docs','recette','responsable-hub-v35','fidelite-v42','relais-app.png')});
+   expect(state.writes).toEqual([]);
+ });
+
+ test('Relais : URL normale, deux onglets V42 et quantités attestées sans mutation',async({page})=>{
    const state=await mountRelay(page,'',{role:'agent_relais',visual:true});
    await expect(page).toHaveURL(ORIGIN+'/admin/relais-live');
    await expect(page.locator('[data-relay-v4]')).toBeVisible();
-   await expect(page.locator('[data-relay-v4-lane]')).toHaveCount(3);
+   await expect(page.locator('[data-relay-v4-lane]')).toHaveCount(1);
+   await expect(page.locator('[data-relay-v4-lane="expected"]')).toContainText('KOMBOX confiées au relais');
    await expect(page.locator('[data-relay-v4-lane="expected"]')).toContainText('BOX-1');
+   await page.locator('[data-relay-v42-tab="handover"]').click();
+   await expect(page.locator('[data-relay-v4-lane]')).toHaveCount(2);
    await expect(page.locator('[data-relay-v4-lane="ready"]')).toContainText('2 articles disponibles');
    await expect(page.locator('[data-relay-v4-lane="done"]')).toContainText('1 articles remis');
    expect(state.writes).toEqual([]);

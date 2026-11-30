@@ -101,6 +101,11 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   await expect(packing).toContainText('KM · AJ01 · M – Maritime');
   await expect(page.locator('[data-hub-lane="shipping"]')).toContainText('Aucun dossier actif');
   // Le compteur de chaque colonne égale le nombre de cartes affichées ; colonnes d'au moins 210 px, défilement horizontal.
+  // Plein poste par défaut : les 6 colonnes tiennent à 1440 px, la navigation reste récupérable.
+  await expect(page.locator('[data-hub-focus-toggle]')).toContainText('Réafficher la navigation');
+  const edge = await page.locator('[data-hub-lane="relay_receipt"]').boundingBox();
+  expect(edge.x + edge.width).toBeLessThanOrEqual(1440);
+  expect(await page.locator('.kmc-hub-po-v8-board').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   const expectedCounts = { orders: 4, purchasing: 4, hub_receipt: 2, packing: 3, shipping: 0, relay_receipt: 1 };
   for (const [key, n] of Object.entries(expectedCounts)) {
     const lane = page.locator(`[data-hub-lane="${key}"]`);
@@ -144,7 +149,7 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant
   expect(scanBox.y).toBeLessThan(filterBox.y);
   if (process.env.HUB_V42_SHOTS) await page.screenshot({ path: path.join(SHOTS, 'agent-app.png') });
   // Activation par le panneau ou par le bouton flottant, scan inconnu refusé sans mutation.
-  await page.locator('[data-hub-scanner-dock] [data-hub-scanner-toggle]').click();
+  await page.locator('[data-hub-scanner-dock] [data-hub-scanner-toggle]:visible').click();
   await expect(scanner).toContainText('Prêt à recevoir un scan');
   await scanner.getByPlaceholder('Scanner un QR…').fill('INCONNU-1');
   await scanner.getByPlaceholder('Scanner un QR…').press('Enter');
@@ -154,5 +159,35 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant
   await page.locator('[data-hub-multi-kombox]').click();
   await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · CM');
   await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · KM');
+  expect(writes).toEqual([]);
+});
+
+test('Transitaire V42 : vue partenaire, scanner, en-tête 6 étapes, expéditions confiées uniquement, lecture seule', async ({ page }) => {
+  const writes = [];
+  const shipments = [];
+  await page.route(ORIGIN + '/**', async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() !== 'GET') { writes.push(req.method() + ' ' + url.pathname); return route.fulfill({ status: 405, body: 'readonly' }); }
+    if (url.pathname === '/admin/workspaces/shipping-customs') return route.fulfill({ contentType: 'text/html', path: path.join(CANONICAL, 'index.html') });
+    if (url.pathname.startsWith('/dashboards/canonical/')) {
+      const file = path.join(CANONICAL, url.pathname.replace('/dashboards/canonical/', ''));
+      return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    }
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { role: 'agent_transitaire', id: 'f761a3ed-0000-4000-8000-000000000009', full_name: 'Atlas Transit' } });
+    if (url.pathname.endsWith('/shipping-customs/market/KM/international')) return route.fulfill({ json: { shipments } });
+    if (url.pathname.endsWith('/shipping-customs/market/KM')) return route.fulfill({ json: { scope: { code: 'KM', name: 'Comores' }, summary: {}, queues: {} } });
+    if (url.pathname === '/api/admin/dashboard/context') return route.fulfill({ json: { actor: { id: 'f761a3ed-0000-4000-8000-000000000009', role: 'agent_transitaire' }, access: { mode: 'global', allowedMarkets: ['KM'], defaultMarket: 'KM', capabilities: [] } } });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(ORIGIN + '/admin/workspaces/shipping-customs?market=KM');
+  await expect(page.locator('[data-transit-v42]')).toBeVisible();
+  await expect(page.locator('[data-transit-v42] h1')).toHaveText('Atlas Transit');
+  await expect(page.locator('[data-transit-v42]')).toContainText('Partenaire externe');
+  await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner téléphone');
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+  await expect(page.locator('[data-hub-phase]')).toHaveCount(6);
+  await expect(page.locator('[data-transit-v42-card]')).toContainText('Uniquement les expéditions confiées à ce partenaire.');
+  await expect(page.locator('[data-transit-v42-card]')).toContainText('Aucune expédition confiée.');
+  if (process.env.HUB_V42_SHOTS) await page.screenshot({ path: path.join(SHOTS, 'transitaire-app.png') });
   expect(writes).toEqual([]);
 });

@@ -743,7 +743,7 @@
     // Poste PO opérationnel par défaut ; ancienne lecture accessible en secours.
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
-    let visualScannerPanel=null, visualScannerDock=null, visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
+    let visualScannerPanel=null, visualScannerDock=null, visualScannerHost=null, visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
     // Ne jamais exposer la table historique pendant la première lecture PO.
     // Exécuté synchroniquement avant toute attente réseau ou paint.
     const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
@@ -995,39 +995,20 @@
         const openCode=make(doc,'button','kmc-hub-po-v8-open','Ouvrir');openCode.type='button';openCode.setAttribute('data-hub-v8-open','');
         openCode.addEventListener('click',()=>search.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Enter',cancelable:true})));
         toolbar.append(openCode,visualControls);
-        if(user?.role==='agent_hub'){
-          // Scanner téléphone (lecteur clavier) : même identification que la recherche, aucune mutation métier.
-          let enabled=false,accepted=0,last=null;
-          const panel=make(doc,'section','kmc-hub-scanner');panel.setAttribute('data-hub-scanner','');panel.setAttribute('aria-label','Lecteur de QR Barcode to PC');
-          const dock=make(doc,'div','kmc-hub-scanner-dock');dock.setAttribute('data-hub-scanner-dock','');
-          const submit=input=>{const result=openByCode(input.value);input.value='';if(!result){last={ok:false,message:'Aucun code reçu — scannez le QR ou vérifiez la transmission clavier.'};}else{last=result;if(result.ok)accepted++;}paint(true);};
-          const toggle=(label,primary)=>{const b=make(doc,'button','kmc-hub-scanner-btn'+(primary?' is-primary':''),label);b.type='button';b.setAttribute('data-hub-scanner-toggle','');b.addEventListener('click',()=>{enabled=!enabled;paint(enabled);});return b;};
-          function paint(focus){
-            const state=enabled?'Prêt à recevoir un scan':'Scanner désactivé';
-            const head=make(doc,'div','kmc-hub-scanner-head');head.append(make(doc,'strong','','Scanner téléphone'),make(doc,'span','kmc-hub-scanner-state',state));
-            const controls=make(doc,'div','kmc-hub-scanner-controls');let input=null;
-            if(enabled){
-              input=make(doc,'input','kmc-hub-scanner-input');input.setAttribute('aria-label','Réception des scans du téléphone');input.placeholder='Scanner un QR…';input.autocomplete='off';input.setAttribute('inputmode','none');
-              input.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();submit(input);});
-              const ok=make(doc,'button','kmc-hub-scanner-btn','Valider');ok.type='button';ok.addEventListener('click',()=>submit(input));
-              controls.append(input,ok,toggle('Désactiver',false));
-            }else controls.appendChild(toggle('Activer le scanner',true));
-            const caption=make(doc,'p','kmc-hub-scanner-caption','Scanner une PO, une référence de commande ou une KOMBOX ouverte.');
-            const status=make(doc,'div','kmc-hub-scanner-last'+(last?(last.ok?' is-ok':' is-error'):''));status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-            status.append(make(doc,'strong','',last?(last.ok?'✓ ':'✕ ')+last.message:(enabled?'Prêt — aucun scan reçu':'Scanner désactivé — aucun scan reçu')+'.'),make(doc,'span','',accepted+' scan(s) accepté(s)'));
-            const top=make(doc,'div','kmc-hub-scanner-top');top.append(head,controls,caption);
-            panel.replaceChildren(top,status);
-            dock.replaceChildren(make(doc,'span','kmc-hub-scanner-dock-state',state),toggle(enabled?'Désactiver':'Activer le scanner',!enabled));
-            if(focus&&input&&input.focus)input.focus();
-          }
-          paint(false);
-          visualScannerPanel=panel;visualScannerDock=dock;
+        if(user?.role==='agent_hub'&&global.KomerceHubPhoneScanner){
+          // Scanner téléphone : composant partagé, même identification que la recherche, aucune mutation métier.
+          const scannerHost=make(doc,'div','kmc-hub-scanner-host');
+          scannerHost.innerHTML=global.KomerceHubPhoneScanner.html({caption:'Scanner une PO, une référence de commande ou une KOMBOX ouverte.'});
+          global.KomerceHubPhoneScanner.attach(scannerHost,{onScan:code=>openByCode(code)});
+          visualScannerPanel=scannerHost.querySelector('[data-hub-scanner]');visualScannerDock=scannerHost.querySelector('[data-hub-scanner-dock]');
+          // Le panneau et le bouton flottant partagent le même conteneur d'écoute.
+          visualScannerPanel.parentNode.className='kmc-hub-scanner-host';visualScannerHost=scannerHost;
         }
         visualTitle=top;
-        visualChrome.append(...(visualScannerPanel?[visualScannerPanel]:[]),toolbar,headerCount);
+        visualChrome.append(toolbar,headerCount);
         visualConnectionNotice=make(doc,'p','kmc-hub-connection-notice','Connexion interrompue · données potentiellement périmées. Reconnexion automatique.');visualConnectionNotice.setAttribute('role','status');visualConnectionNotice.hidden=true;
         visualFoot=make(doc,'p','kmc-hub-po-v8-footnote','Les PO avancent indépendamment. Les ateliers d’emballage et d’expédition regroupent les articles par marché, relais et rail, quelle que soit leur PO.');
-        visualHost.append(visualConnectionNotice,visualTitle,visualTabs,visualChrome,visualBoard,visualFoot,visualPanels,...(visualScannerDock?[visualScannerDock]:[]));
+        visualHost.append(visualConnectionNotice,visualTitle,visualTabs,...(visualScannerHost?[visualScannerHost]:[]),visualChrome,visualBoard,visualFoot,visualPanels);
         root.insertBefore(visualHost,scroll);
       }
       scroll.hidden=true;visualHost.hidden=false;
@@ -1055,6 +1036,7 @@
       headerCount.textContent=visualView==='exceptions'?'Exceptions · '+exceptionPOs.length+' PO':visualView==='archive'?'Historique · '+archived.length+' PO soldée(s)':'';
       headerCount.hidden=visualView==='board'&&!headerCount.hasAttribute('data-hub-v8-stale');
       visualChrome.hidden=Boolean(visualActive);
+      if(visualScannerPanel)visualScannerPanel.hidden=Boolean(visualActive);
       visualControls.replaceChildren();
       for(const [view,label] of [['exceptions','Exceptions ('+exceptionPOs.length+')'],['archive','Historique PO']]){
         const button=make(doc,'button','kmc-hub-app-branch',label);button.type='button';button.setAttribute('data-hub-v8-view',view);button.setAttribute('aria-pressed',String(visualView===view));
@@ -1828,7 +1810,7 @@
     const focusToggle=make(doc,'button','kmc-hub-focus-toggle');
     focusToggle.type='button';
     focusToggle.setAttribute('data-hub-focus-toggle','');
-    let focusEnabled=role==='agent_hub' && branch==='operations';
+    let focusEnabled=(role==='agent_hub'||(role==='admin'&&params.get('ux')!=='legacy')) && branch==='operations';
     const applyFocus=() => {
       root.classList.toggle('is-focus-workspace',focusEnabled);
       doc.body?.classList?.toggle('kmc-hub-agent-focus',focusEnabled);
@@ -1846,8 +1828,8 @@
     const v42Chrome=(role==='admin'||role==='agent_hub')&&branch==='operations'&&params.get('ux')!=='legacy';
     if(v42Chrome)root.classList.add('is-v42-chrome');
     if(!v42Chrome)root.appendChild(header);
-    // Poste Agent Hub : plein poste par défaut, navigation récupérable par un petit bouton discret (hors maquette).
-    else if(role==='agent_hub')root.appendChild(focusToggle);
+    // Postes Direction et Agent Hub : plein poste par défaut, navigation récupérable par un petit bouton discret (hors maquette).
+    else root.appendChild(focusToggle);
     const nav=make(doc,'nav','kmc-hub-app-branches');
     nav.setAttribute('aria-label','Postes de travail Hub');
     for(const id of ['operations','direction',...(requestsAllowed?['requests']:[])]){

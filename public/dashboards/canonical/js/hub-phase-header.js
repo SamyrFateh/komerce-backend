@@ -56,6 +56,18 @@
     return host;
   }
 
+  /** Même en-tête en balisage, pour les postes qui assemblent leur page en HTML (Relais). */
+  function markup(options) {
+    const index = PHASES.findIndex((phase) => phase.key === (options && options.active));
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const steps = PHASES.map((phase, i) => {
+      const state = index < 0 ? 'upcoming' : i < index ? 'done' : i === index ? 'current' : 'upcoming';
+      const cls = 'kmc-hub-journey-step' + (state === 'done' ? ' is-done' : state === 'current' ? ' is-current' : '');
+      return `<div class="${cls}" data-hub-phase="${phase.key}" data-state="${state}"${state === 'current' ? ' aria-current="step"' : ''}><strong>${esc(phase.label)}</strong></div>`;
+    }).join('');
+    return `<nav class="kmc-hub-journey kmc-hub-phase-header" aria-label="Parcours de la commande au relais" data-hub-phase-header><div class="kmc-hub-journey-steps">${steps}</div></nav>`;
+  }
+
   /** Insère l'en-tête unique en tête d'un conteneur, sans doublon (remplace l'existant). */
   function mount(container, doc, options) {
     if (!container || !doc) return null;
@@ -67,5 +79,5 @@
     return header;
   }
 
-  return Object.freeze({ PHASES, render, mount });
+  return Object.freeze({ PHASES, render, markup, mount });
 });

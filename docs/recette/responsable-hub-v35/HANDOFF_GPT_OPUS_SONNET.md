@@ -53,3 +53,10 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - Captures : fidelite-v42/agent-app.png et agent-maquette.png.
 - Écarts assumés : pas de QR de test (aucun générateur QR côté navigateur, c'est un artefact de prototype) ; plein poste conservé par défaut pour l'agent (la navigation du shell reste récupérable par un petit bouton « Réafficher la navigation »), sinon le dossier PO à deux volets déborde sous 1440 px.
 - Suite : vue 3 Relais après revue Opus.
+
+### Phase D — vues 3 Relais et 4 Transitaire, plein poste Direction
+- Direction : plein poste par défaut avec le même bouton « Réafficher la navigation » ; les 6 colonnes tiennent à 1440 px sans défilement.
+- Composant partagé hub-phone-scanner.js (panneau Scanner téléphone + bouton flottant) utilisé par Agent Hub, Relais et Transitaire ; l'en-tête 6 étapes reste hub-phase-header.js (ajout de markup() pour le Relais).
+- Relais (relay-live.js) : onglets Réception & tri / Remise client (n), indicateurs (KOMBOX à réceptionner, reçues, articles à contrôler, commandes alimentées) calculés sur les manifestes d'arrivage existants, en-tête 6 étapes, « KOMBOX confiées au relais ». Un scan ouvre le manifeste, aucune mutation. Non projeté : indicateurs si les arrivages sont indisponibles ; code relais du poste (absent des lectures actuelles).
+- Transitaire (shipping-customs-workspace.js) : vue partenaire (nom, « Partenaire externe »), scanner, en-tête 6 étapes, « Uniquement les expéditions confiées à ce partenaire », « Aucune expédition confiée » ; nom du partenaire = company_name ou full_name de la session, sinon « Transitaire ».
+- Captures : fidelite-v42/relais-*.png et transitaire-*.png. Pas de QR de test (accepté).

@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(require.resolve(`../../public/dashboards/ca
 function relay() {
   const win = { URLSearchParams, Date, Promise, Math, JSON, Number, String, Object, Array, Set, Map, Error, setInterval:() => 1, clearInterval:() => {},
     location:{ pathname:'/admin/relais-live', search:'' }, history:{ pushState:jest.fn() }, addEventListener:jest.fn() };
-  vm.runInNewContext(`${read('live-kit.js')}\n${read('relay-live.js')}`, win);
+  vm.runInNewContext(`${read('live-kit.js')}\n${read('hub-phase-header.js')}\n${read('hub-phone-scanner.js')}\n${read('relay-live.js')}`, win);
   return win.KomerceCanonicalRelayLive;
 }
 
@@ -148,31 +148,43 @@ test('V4 : COMBOX puis commandes, articles repliés, quantités physiques et auc
   {reference:'BOX-1',orders:[{reference:'KBOX001',items:[{product:'Lampe',expected:2,received:null},{product:'Robe',expected:3,received:null}]}]},
   {reference:'BOX-2',orders:[{reference:'KBOX002',items:[{product:'Coque',expected:1,received:1,received_gap:0}]}]}
  ]}]}});
- expect((h.match(/data-relay-v4-lane=/g)||[])).toHaveLength(3);
- expect(h).toContain('COMBOX attendues');
- expect(h).toContain('À remettre');
- expect(h).toContain('Remises');
+ // V42 : l'onglet Réception & tri porte la carte « KOMBOX confiées au relais » et les indicateurs ; la remise client est un autre onglet.
+ expect((h.match(/data-relay-v4-lane=/g)||[])).toHaveLength(1);
+ expect(h).toContain('KOMBOX confiées au relais');
+ expect(h).toContain('Remise client (1)');
+ expect(h).toContain('<dt>KOMBOX à réceptionner</dt><dd>1</dd>');
+ expect(h).toContain('<dt>KOMBOX reçues</dt><dd>1</dd>');
+ expect(h).toContain('<dt>Articles à contrôler</dt><dd>5</dd>');
+ expect(h).toContain('data-hub-phase="relay_receipt"');
+ expect(h).toContain('Scanner téléphone');
  expect(h).toContain('BOX-1');
  expect(h).toContain('5 articles annoncés');
  expect(h).toContain('KBOX001');
  expect(h).not.toContain('BOX-2');
- expect(h).toContain('6 articles disponibles');
- expect(h).toContain('3 articles remis');
  expect(h).not.toContain('KBLOCK1');
  expect(h).not.toContain('KOTHER1');
  expect(h).not.toContain('Fatima');
  expect(h).not.toContain('KMF');
  expect(h).not.toMatch(/<details[^>]*\sopen(?:\s|>)/);
  expect(h).not.toContain('data-workspace-action=');
+ const handover=html('?view=v4&market=KM&tab=handover',{markets:['KM'],orders:[
+  ORDER({id:'ready',reference:'KREADY1',payment_status:'paid',cash_pending:false,relay_ready_units:6}),
+  ORDER({id:'done',reference:'KDONE01',status:'collected',relay_handed_units:3})],shipments:{shipments:[]}});
+ expect((handover.match(/data-relay-v4-lane=/g)||[])).toHaveLength(2);
+ expect(handover).toContain('À remettre');
+ expect(handover).toContain('Remises');
+ expect(handover).toContain('6 articles disponibles');
+ expect(handover).toContain('3 articles remis');
 });
 test('V4 : un écart attesté reste dans la file COMBOX et les quantités commandées ne sont pas des quantités à remettre',()=>{
  const h=html('?view=v4&market=KM&sel=ready',{orders:[ORDER({id:'ready',payment_status:'paid',relay_ready_units:2})],
   detail:{order:{id:'ready'},items:[{produit:'Coque',quantity:5}]},
   shipments:{shipments:[{reference:'SHIP',receivable:false,boxes:[{reference:'BOX-GAP',orders:[{reference:'KREF001',items:[{expected:2,received:1,received_gap:1}]}]}]}]}});
  expect(h).toContain('Écart sur expédition');
- expect(h).toContain('2 articles disponibles');
- expect(h).toContain('5 commandé(s)');
- expect(h).toContain('Articles de la commande');
+ const ho=html('?view=v4&market=KM&sel=ready&tab=handover',{orders:[ORDER({id:'ready',payment_status:'paid',relay_ready_units:2})],detail:{order:{id:'ready'},items:[{produit:'Coque',quantity:5}]},shipments:{shipments:[]}});
+ expect(ho).toContain('2 articles disponibles');
+ expect(ho).toContain('5 commandé(s)');
+ expect(ho).toContain('Articles de la commande');
 });
 test('V4 : erreur manifeste affichée, pas de COMBOX fictive ni de prêt au retrait sans quantité',()=>{
  const h=html('?view=v4&market=KM',{shipmentsError:true,orders:[ORDER({payment_status:'paid',relay_ready_units:0})]});
@@ -181,10 +193,11 @@ test('V4 : erreur manifeste affichée, pas de COMBOX fictive ni de prêt au retr
  expect(h).not.toContain('data-relay-v4-order=');
 });
 
- test('URL Relais normale : le Kanban trois colonnes est la vue par défaut',()=>{
+ test('URL Relais normale : Réception & tri est la vue par défaut',()=>{
    const h=html('',{selectedMarket:'KM',markets:['KM'],orders:[],shipments:{shipments:[]}});
    expect(h).toContain('data-relay-v4');
-   for(const lane of ['expected','ready','done']) expect(h).toContain('data-relay-v4-lane="'+lane+'"');
+   expect(h).toContain('data-relay-v4-lane="expected"');
+   expect(h).toContain('data-relay-v42-tab="handover"');
    expect(h).toContain('/admin/relais-live?view=overview');
  });
 
