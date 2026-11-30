@@ -1,3 +1,4 @@
+/** @test-kind unit @test-runner jest @test-requires none */
 'use strict';
 const scanner = require('../../public/dashboards/canonical/js/hub-phone-scanner.js');
 
