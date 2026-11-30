@@ -1,0 +1,91 @@
+name: '5366 — Chromium staging candidat 47c338a (lecture seule)'
+on:
+  push:
+    branches: ['recette/5366-pinned-readonly-47c338a']
+    paths: ['.github/workflows/5366-pinned-readonly.yml']
+permissions:
+  contents: read
+concurrency:
+  group: komerce-canonical-chromium-staging
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      E2E_STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_EXPECTED_DEPLOY_SHA: 47c338a2873b93fb3efe315033703d2425e98f24
+      E2E_AUDIT_ROLES: all
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_EMAIL }}
+      E2E_MARKET_OPERATOR_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_PASSWORD }}
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+      E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+      E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 47c338a2873b93fb3efe315033703d2425e98f24
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Verify exact candidate before Chromium
+        run: |
+          test "$(git rev-parse HEAD)" = "47c338a2873b93fb3efe315033703d2425e98f24"
+          node scripts/recette/staging-chromium-deployment-preflight.js
+          node -e 'const p=require("./test-results/staging-chromium/deployment-preflight.json"); if(p.status!=="DEPLOY_SHA_MATCHED" || p.observed_sha!=="47c338a2873b93fb3efe315033703d2425e98f24") process.exit(1)'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Real Hub and Relay navigation (quick read-only)
+        env:
+          E2E_AUDIT_QUICK: '1'
+        run: npx playwright test --config=playwright.staging-canonical.config.js real-navigation.spec.js --project=agent_hub-desktop --project=agent_relais-desktop
+      - name: Real Admin and market navigation (read-only)
+        if: success()
+        env:
+          E2E_AUDIT_QUICK: '1'
+        run: npx playwright test --config=playwright.staging-canonical.config.js real-navigation.spec.js --project=admin-desktop --project=market_operator-desktop
+      - name: Real Hub director and agent grants
+        if: success()
+        env:
+          E2E_AUDIT_QUICK: '0'
+          E2E_CHROMIUM_SPEC_FILTER: hub-director-readonly
+        run: npx playwright test --config=playwright.staging-canonical.config.js hub-director-readonly.spec.js --project=admin-desktop
+      - name: Verify exact SHA still served
+        if: always()
+        run: |
+          node -e 'fetch(process.env.E2E_STAGING_BASE_URL+"/health/version",{redirect:"error",signal:AbortSignal.timeout(15000)}).then(async r=>{if(!r.ok)throw Error("VERSION_HTTP_"+r.status);const j=await r.json();if((j.commit||j.sha)!=="47c338a2873b93fb3efe315033703d2425e98f24")throw Error("DEPLOY_SHA_CHANGED");console.log("SHA verified 47c338a2873b93fb3efe315033703d2425e98f24")}).catch(e=>{console.error(e.message);process.exitCode=1})'
+      - name: Archive only redacted result counts
+        if: always()
+        run: |
+          mkdir -p test-results/5366-safe
+          node <<'NODE'
+          const fs=require('fs');
+          const dir='test-results/staging-chromium/evidence';
+          const out={candidate:'47c338a2873b93fb3efe315033703d2425e98f24',scope:'QUICK_READONLY_NAVIGATION_AND_HUB_GRANTS',roles:[]};
+          for(const role of ['agent_hub','agent_relais','admin','market_operator']){
+            const p=dir+'/'+role+'-desktop.json';
+            if(!fs.existsSync(p)){out.roles.push({role,status:'NOT_PROVEN'});continue;}
+            const j=JSON.parse(fs.readFileSync(p,'utf8'));
+            out.roles.push({role,version:j.version,versionAtEnd:j.versionAtEnd,loginHttpStatus:j.loginHttpStatus,routeCount:j.routes?.length,clickCount:j.edges?.filter(x=>x.kind==='clicked').length,findings:j.findings?.map(x=>({severity:x.severity,code:x.code})),blockedWrites:j.blockedWrites?.length,jsErrors:j.jsErrors?.length});
+          }
+          const p=dir+'/hub-director-readonly.json';
+          if(fs.existsSync(p))out.director=JSON.parse(fs.readFileSync(p,'utf8'));
+          fs.writeFileSync('test-results/5366-safe/result.json',JSON.stringify(out,null,2));
+          console.log(JSON.stringify(out));
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 5366-pinned-readonly-${{ github.run_id }}
+          path: test-results/5366-safe/result.json
+          retention-days: 14
+          if-no-files-found: error
