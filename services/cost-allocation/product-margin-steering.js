@@ -458,7 +458,7 @@ async function loadComparableSaleShipments(marketId, lines, { includeIncomplete 
   if (!ids.length) return new Map();
   const { rows } = await db.query(
     `SELECT r.order_item_id, r.shipment_id, s.transport_mode AS rail, n.financial_closed_at,
-       (SELECT COUNT(*)::int
+       (SELECT COUNT(DISTINCT member.order_item_id)::int
           FROM international_shipment_relay_receipts member
           JOIN order_items sibling ON sibling.id = member.order_item_id
          WHERE member.shipment_id = s.id AND sibling.sku_id = item.sku_id) AS sku_line_count

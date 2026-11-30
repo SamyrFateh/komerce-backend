@@ -203,6 +203,7 @@ module.exports = {
       'tests/e2e-api/logistics.hub-live-cockpit-roles.e2e.test.js',
       'tests/integration/hub-physical-proof-postgres.test.js',
       'tests/integration/relay-shipment-receipt-postgres.test.js',
+      'tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js',
       'tests/integration/pickup-client-session-v35-ref-postgres.test.js',
       'tests/unit/relay-product-return-intake.test.js',
       'tests/integration/relay-return-intake-postgres.test.js',

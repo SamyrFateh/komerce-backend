@@ -366,7 +366,7 @@ async function loadBoxJourney(q,shipment){
                JOIN hub_purchase_allocations a ON a.id=pl.allocation_id WHERE pl.box_unit_id=u.id) AS items,
             (SELECT COUNT(DISTINCT a.order_item_id)::int FROM hub_box_effective_placements pl
                JOIN hub_purchase_allocations a ON a.id=pl.allocation_id
-               JOIN international_shipment_relay_receipts r ON r.shipment_id=$1 AND r.order_item_id=a.order_item_id
+               JOIN international_shipment_relay_receipts r ON r.shipment_id=$1 AND r.order_item_id=a.order_item_id AND (r.box_unit_id IS NULL OR r.box_unit_id=u.id)
               WHERE pl.box_unit_id=u.id) AS receipted
        FROM international_shipment_hub_units h
        JOIN hub_physical_units u ON u.id=h.physical_unit_id

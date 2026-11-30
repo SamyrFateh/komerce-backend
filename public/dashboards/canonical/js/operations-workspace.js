@@ -3626,9 +3626,11 @@
             const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
             const row = data && data.label;
             const itemId = row && row.order_item_id;
-            const target = inputs.find(entry => String(entry.item.order_item_id) === String(itemId));
-            if (!target) throw new Error('Cette étiquette n’appartient pas à cette expédition.');
-            if ((target.item.scanCount || 0) >= Number(target.item.expected)) throw new Error('Plus d’article attendu pour cette ligne.');
+            // Une même ligne peut figurer dans plusieurs KOMBOX : le compteur avance sur la première KOMBOX non complète.
+            const rowsOfItem = inputs.filter(entry => String(entry.item.order_item_id) === String(itemId));
+            if (!rowsOfItem.length) throw new Error('Cette étiquette n’appartient pas à cette expédition.');
+            const target = rowsOfItem.find(entry => (entry.item.scanCount || 0) < Number(entry.item.expected));
+            if (!target) throw new Error('Plus d’article attendu pour cette ligne.');
             target.item.scanCount = (target.item.scanCount || 0) + 1;
             scanned.push(code);
             setFeedback(context.root, 'Article scanné.', 'success');

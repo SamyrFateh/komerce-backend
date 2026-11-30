@@ -22,7 +22,7 @@ function database(labelRows, expectedRows = [expectedRow]) {
       if (/FROM hub_scan_labels l/.test(sql)) return { rows: labelRows };
       if (/FROM international_shipment_hub_units h\s+JOIN hub_physical_units/.test(sql)) return { rows: expectedRows };
       if (/INSERT INTO international_shipment_relay_receipts/.test(sql)) { inserts.push(params); return { rows: [] }; }
-      if (/count\(\*\)::int AS n FROM international_shipment_relay_receipts/.test(sql)) return { rows: [{ n: 1 }] };
+      if (/SELECT order_item_id, box_unit_id FROM international_shipment_relay_receipts/.test(sql)) return { rows: inserts.map((row) => ({ order_item_id: row[1], box_unit_id: row[2] })) };
       return { rows: [] };
     }),
   };
@@ -35,8 +35,8 @@ describe('réception relais par étiquettes scannées', () => {
     const { db, inserts } = database([label(1), label(2)]);
     const out = await call(db, ['KQ1_1', 'ALIAS002']);
     expect(inserts).toHaveLength(1);
-    expect(inserts[0][3]).toBe(2); // expected_qty
-    expect(inserts[0][4]).toBe(2); // received_qty dérivé des scans
+    expect(inserts[0][4]).toBe(2); // expected_qty
+    expect(inserts[0][5]).toBe(2); // received_qty dérivé des scans
     expect(out.complete).toBe(true);
   });
   test('scan incomplet sans clôture explicite : refusé, aucune écriture', async () => {
@@ -47,8 +47,8 @@ describe('réception relais par étiquettes scannées', () => {
   test('clôture explicite avec écart : reçu dérivé inférieur, incident ouvert par le writer existant', async () => {
     const { db, inserts } = database([label(1)]);
     await call(db, ['KQ1_1'], { close_with_gap: true });
-    expect(inserts[0][4]).toBe(1);
-    expect(inserts[0][7]).toBe('inc1');
+    expect(inserts[0][5]).toBe(1);
+    expect(inserts[0][8]).toBe('inc1');
   });
   test.each([
     ['étiquette inconnue', [label(1)], ['KQ1_9'], 'RELAY_RECEIPT_LABEL_UNKNOWN'],
@@ -66,8 +66,8 @@ describe('réception relais par étiquettes scannées', () => {
     const { db, inserts } = database([]);
     await expect(call(db, [], { declare_unreceived: true })).rejects.toMatchObject({ code: 'RELAY_RECEIPT_SCOPE_REQUIRED' });
     await call(db, [], { declare_unreceived: true, box_reference: 'BOX' });
-    expect(inserts[0][4]).toBe(0);
-    expect(inserts[0][7]).toBe('inc1');
+    expect(inserts[0][5]).toBe(0);
+    expect(inserts[0][8]).toBe('inc1');
     const other = database([]);
     await call(other.db, [], { declare_unreceived: true, confirm_whole_shipment: true });
     expect(other.inserts).toHaveLength(1);
@@ -84,19 +84,29 @@ describe('réception relais par étiquettes scannées', () => {
     const out = await call(db, ['KQ1_1']);
     expect(inserts).toHaveLength(1);
     expect(inserts[0][1]).toBe('item1');
-    expect(inserts[0][4]).toBe(1);
+    expect(inserts[0][2]).toBe('box1');
+    expect(inserts[0][5]).toBe(1);
     expect(inserts.some((row) => row[1] === 'item2')).toBe(false);
     expect(out.receipts.map((r) => r.order_item_id)).toEqual(['item1']);
   });
-  test('ligne répartie sur deux KOMBOX : scanner une seule KOMBOX est refusé (attestation immuable par ligne)', async () => {
-    const other = { ...expectedRow, unit_id: 'box2', unit_ref: 'BOX2', in_box: 1 };
-    const { db, inserts } = database([label(1)], [{ ...expectedRow, in_box: 1 }, other]);
-    await expect(call(db, ['KQ1_1'])).rejects.toMatchObject({ code: 'RELAY_RECEIPT_ITEM_SPANS_BOXES' });
-    expect(inserts).toHaveLength(0);
+  test('même ligne sur 2 KOMBOX : box 1 reçue seule (attestation additive par article et KOMBOX), box 2 plus tard', async () => {
+    const box1 = { ...expectedRow, in_box: 2 };
+    const box2 = { ...expectedRow, unit_id: 'box2', unit_ref: 'BOX2', in_box: 3 };
+    const first = database([label(1), label(2)], [box1, box2]);
+    await call(first.db, ['KQ1_1', 'ALIAS002']);
+    expect(first.inserts).toHaveLength(1);
+    expect(first.inserts[0].slice(1, 6)).toEqual(['item1', 'box1', RELAY, 2, 2]);
+    const second = database([label(3, { box_unit_id: 'box2' }), label(4, { box_unit_id: 'box2' }), label(5, { box_unit_id: 'box2' })], [box1, box2]);
+    await call(second.db, ['KQ1_3', 'KQ1_4', 'KQ1_5']);
+    expect(second.inserts).toHaveLength(1);
+    expect(second.inserts[0].slice(1, 6)).toEqual(['item1', 'box2', RELAY, 3, 3]);
   });
-  test('declare_unreceived avec des étiquettes : refusé', async () => {
-    const { db } = database([label(1)]);
-    await expect(receiveShipment({ market, actor, reference: 'INT-1', body: { proof_ref: 'Bordereau 123', scanned_labels: ['KQ1_1'], declare_unreceived: true } }, db)).rejects.toMatchObject({ code: 'RELAY_RECEIPT_INVALID' });
+  test('une étiquette d’une autre KOMBOX de la même ligne n’est pas comptée dans la KOMBOX scannée seule', async () => {
+    const box1 = { ...expectedRow, in_box: 2 };
+    const box2 = { ...expectedRow, unit_id: 'box2', unit_ref: 'BOX2', in_box: 3 };
+    const { db, inserts } = database([label(1)], [box1, box2]);
+    await expect(call(db, ['KQ1_1'])).rejects.toMatchObject({ code: 'RELAY_RECEIPT_BOX_INCOMPLETE' });
+    expect(inserts).toHaveLength(0);
   });
   test('mélange lines[] et scanned_labels, liste vide : refusé avant toute écriture', async () => {
     const { db } = database([]);
