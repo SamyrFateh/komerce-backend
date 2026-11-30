@@ -1273,14 +1273,14 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 229 fichier(s) déclaré(s)
+**Implementation** : 231 fichier(s) déclaré(s)
   - boutique : 2
   - dash : 2
   - docs : 7
   - middleware : 1
   - migrations : 17
   - routes : 18
-  - services : 63
+  - services : 65
   - tests : 116
   - utils : 3
 
