@@ -1,0 +1,102 @@
+/**
+ * @e2e hub-v42-direction-form.spec.js
+ * @feature dashboard + logistics
+ * @brief Forme V42 de la vue Direction Hub : 6 colonnes, sous-titres de rôle, cartes Achats, Atelier multi-KOMBOX, aucune pastille de santé.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+
+const CANONICAL = path.join(__dirname, '..', '..', 'public', 'dashboards', 'canonical');
+const ORIGIN = 'http://komerce.test';
+const SHOTS = path.join(__dirname, '..', '..', 'docs', 'recette', 'responsable-hub-v35', 'fidelite-v42');
+const po = (id, reference, market, supplier, extra = {}) => ({
+  id, reference, market, supplier, order_references: [], order_count: 1, order_lines: [],
+  ordered: 3, expected: 3, received: 0, missing: 3, anomalies: 0, purchase_stage: 'draft', purchase_step: 'draft',
+  trigger_mode: 'manual', exceptions: [], receipt_evidence: [], cancelled: false, reception_complete: false, ...extra,
+});
+const BOARD = {
+  scope: 'HUB_GLOBAL', markets: ['KM', 'CM', 'CG'], orders: [],
+  purchase_orders: [
+    po('p1', 'PO-0143', 'CM', 'Atlas Distribution', { purchase_step: 'draft' }),
+    po('p2', 'PO-027B', 'CG', 'Atlas Distribution', { purchase_step: 'sent', purchase_stage: 'sent', trigger_mode: 'manual' }),
+    po('p3', 'PO-0150', 'CM', 'AliExpress', { purchase_step: 'draft', trigger_mode: 'auto' }),
+    po('p4', 'PO-0151', 'CM', 'Atlas Distribution', { purchase_step: 'draft', anomalies: 1 }),
+    po('p5', 'PO-0142', 'KM', 'Atlas Distribution', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'REC-1', received_at: '2026-11-29T23:42:00Z' }] }),
+    po('p6', 'PO-0160', 'CG', 'Nova Trading', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'LIV-NOV-2408', received_at: '2026-11-29T10:00:00Z' }] }),
+    po('p7', 'PO-0161', 'CM', 'Nova Trading', { purchase_step: 'received', received: 1, receipt_evidence: [{ reference: 'LIV-NOV-2408', received_at: '2026-11-29T10:00:00Z' }] }),
+  ],
+  logistics_work: [
+    { market: 'CM', relay: 'r1', relay_code: 'YA01', rail: 'AIR_EXPRESS', group_key: 'g1', to_pack: 2, boxes_in_progress: 0, boxes_to_dispatch: 0, boxes_to_attach: 0, boxes_to_handover: 0 },
+    { market: 'KM', relay: 'r2', relay_code: 'AJ01', rail: 'SEA_STANDARD', group_key: 'g2', to_pack: 5, boxes_in_progress: 3, boxes_to_dispatch: 0, boxes_to_attach: 0, boxes_to_handover: 0 },
+  ],
+};
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+async function mount(page, role = 'admin') {
+  await page.route(ORIGIN + '/**', async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() !== 'GET') return route.fulfill({ status: 405, body: 'readonly' });
+    if (url.pathname === '/admin/hub') return route.fulfill({ contentType: 'text/html', path: path.join(CANONICAL, 'index.html') });
+    if (url.pathname.startsWith('/dashboards/canonical/')) {
+      const file = path.join(CANONICAL, url.pathname.replace('/dashboards/canonical/', ''));
+      return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    }
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { role, id: 'f761a3ed-0000-4000-8000-000000000001' } });
+    if (url.pathname === '/api/hub/board') return route.fulfill({ json: BOARD });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(ORIGIN + '/admin/hub');
+  await expect(page.locator('[data-hub-po-v8]')).toBeVisible();
+  await expect(page.locator('[data-hub-v8-lane]')).toHaveCount(6);
+}
+
+test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-KOMBOX, sans pastille)', async ({ page }) => {
+  await mount(page);
+  await expect(page.getByRole('heading', { name: 'Direction Hub · Tous les marchés' })).toBeVisible();
+  await expect(page.locator('[data-hub-v8-manage]')).toHaveText('Gestion');
+  await expect(page.locator('.kmc-hub-po-v8-tabs button')).toHaveText(['Opérations']);
+  await expect(page.getByRole('button', { name: 'Exceptions (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Historique PO' })).toBeVisible();
+  const titles = ['Commandes clients', 'Achats', 'Réception Hub', 'Emballage', 'Expédition', 'Réception Relais'];
+  const lanes = page.locator('[data-hub-v8-lane]');
+  for (const [i, title] of titles.entries()) await expect(lanes.nth(i).locator('h3 > span').first()).toHaveText(title);
+  await expect(page.locator('[data-hub-lane-role]')).toHaveText([
+    'Responsable Hub · Actions', 'Agents Hub · Consultation', 'Agents Hub · Consultation', 'Agents Hub · Consultation', 'Agents Relais · Consultation']);
+  // Commandes clients et Réception Relais : pas de source, jamais de chiffre inventé.
+  await expect(page.locator('[data-hub-lane="orders"] [data-hub-not-projected]')).toHaveText('Non projeté');
+  await expect(page.locator('[data-hub-lane="orders"] .kmc-hub-po-v8-count')).toHaveCount(0);
+  await expect(page.locator('[data-hub-lane="relay_receipt"] .kmc-hub-po-v8-count')).toHaveCount(0);
+  // Achats : référence, état, fournisseur, montant · mode.
+  const achat = page.locator('[data-hub-lane="purchasing"] [data-hub-po-v8-card="p3"]');
+  await expect(achat).toContainText('CM-PO-0150');
+  await expect(achat).toContainText('Engagement à valider');
+  await expect(achat).toContainText('AliExpress');
+  await expect(achat).toContainText('Montant non projeté · Auto');
+  await expect(page.locator('[data-hub-po-v8-card="p1"]')).toContainText('Montant non projeté · Manuel');
+  // Ton par bordure gauche, sans pastille de santé ni libellés retirés.
+  await expect(page.locator('[data-hub-po-v8-card="p4"]')).toHaveAttribute('data-hub-tone', 'attention');
+  await expect(page.locator('[data-hub-po-v8-card="p3"]')).toHaveAttribute('data-hub-tone', 'normal');
+  await expect(page.locator('.kmc-hub-po-health')).toHaveCount(0);
+  await expect(page.locator('[data-hub-po-v8]')).not.toContainText('Délai non qualifié');
+  await expect(page.locator('[data-hub-po-v8]')).not.toContainText('Souci à traiter');
+  // Réception Hub : arrivage groupé.
+  await expect(page.locator('[data-hub-arrival-group="LIV-NOV-2408"]')).toContainText('2 PO / CG · CM');
+  await expect(page.locator('[data-hub-arrival-group="LIV-NOV-2408"]')).toContainText('Livraison groupée');
+  // Emballage : Atelier multi-KOMBOX puis une carte par marché · relais · rail.
+  const packing = page.locator('[data-hub-lane="packing"]');
+  await expect(packing.locator('[data-hub-multi-kombox]')).toContainText('Atelier multi-KOMBOX');
+  await expect(packing.locator('[data-hub-multi-kombox]')).toContainText('3 ouvertes · 7 articles à placer');
+  await expect(packing).toContainText('CM · YA01 · A – Aérien express');
+  await expect(packing).toContainText('KM · AJ01 · M – Maritime');
+  await expect(page.locator('[data-hub-lane="shipping"]')).toContainText('Aucun dossier actif');
+  await expect(page.locator('.kmc-hub-po-v8-footnote')).toContainText('Les PO avancent indépendamment');
+  // Pas de second chrome : ni ancien en-tête, ni bouton Agrandir.
+  await expect(page.getByText('Agrandir le Kanban')).toHaveCount(0);
+  if (process.env.HUB_V42_SHOTS) {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(SHOTS, 'direction-app.png') });
+  }
+});
