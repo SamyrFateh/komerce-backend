@@ -22,6 +22,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
   const crypto = require('crypto');
   const db = require('../../db');
   const core = require('../../services/qr-collection-core');
+  const relay_ = require('../../services/relay-shipment-receipt');
 
   const id = () => crypto.randomUUID();
   const q = (sql, params) => db.query(sql, params);
@@ -40,46 +41,59 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
   };
 
-  // Une commande payée, un article, un colis AVAILABLE dont `received` unités sont attestées, `labels` étiquettes article.
-  async function makeOrder(label, quantity, received, labels) {
+  // Une commande payée, un article, une expédition dont chaque KOMBOX porte `splits[n]` unités et ses étiquettes article.
+  // Aucune quantité reçue n'est écrite à la main : la réception passe par le service canonique `receiveShipment` (scan d'étiquettes),
+  // et `parcel_items.qty_received` dérive de cette attestation.
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // CHECK hub_scan_labels_short_alias_check : ^[A-HJ-NP-Z2-9]{8}$
+  const alias = () => Array.from(crypto.randomBytes(8), (b) => ALPHABET[b % ALPHABET.length]).join('');
+  async function makeOrder(label, quantity, splits) {
+    expect(splits.reduce((a, b) => a + b, 0)).toBe(quantity);
     const orderId = id(); const itemId = id(); const productId = id(); const skuId = id(); const parcelId = id();
+    const supplier = id(); const poId = id(); const allocId = id(); const shipmentId = id(); const reference = `${tag}-SHIP-${label}`;
+    const identity = { provider: 'local', version: 1, payload: { supplier_sku: `${tag}-S-${label}` } };
     await q(`INSERT INTO orders(id,user_id,relais_id,market_id,reference,status,payment_status,payment_mode,total_kmf,total_eur)
-             VALUES($1,$2,$3,$4,$5,'available','paid','stripe_eur',10000,20)`, [orderId, client, relay, km, `${tag}-${label}`]);
+             VALUES($1,$2,$3,$4,$5,'ordered','paid','stripe_eur',10000,20)`, [orderId, client, relay, km, `${tag}-${label}`]);
     await q(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')`, [productId, `P ${label} ${tag}`]);
-    await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source) VALUES($1,$2,$3,0,true,'SUPPLIER')`, [skuId, productId, `${tag}-SKU-${label}`]);
+    await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
+             VALUES($1,$2,$3,0,true,'SUPPLIER',$4,$5,$6::jsonb)`, [skuId, productId, `${tag}-SKU-${label}`, `${tag}-S-${label}`, `${tag}-${label}-U`, JSON.stringify(identity)]);
     await q(`INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,sku_id,fulfillment_source) VALUES($1,$2,$3,$4,10000,$5,'IMPORT')`, [itemId, orderId, productId, quantity, skuId]);
-    await q(`INSERT INTO parcels(id,order_id,reference,status) VALUES($1,$2,$3,'available')`, [parcelId, orderId, `${tag}-P-${label}`]);
-    const aliases = [];
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'local',true)", [supplier, `S ${label} ${tag}`]);
+    await q(`INSERT INTO international_shipments(id,market_id,reference,forwarder_name,transport_mode,stage,created_by)
+             VALUES($1,$2,$3,'Transitaire','sea','local_delivery',$4)`, [shipmentId, km, reference, agentUser]);
+    const aliases = []; const boxLabels = [];
     await fixture(async (c) => {
-      const poId = id(); const supplier = id(); const allocId = id();
-      await c.query("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'local',true)", [supplier, `S ${label} ${tag}`]);
       await c.query(`INSERT INTO purchase_orders(id,order_id,supplier_id,status,trigger_mode,procurement_hub_ref,market_id,qty,supplier_sku)
                      VALUES($1,NULL,$2,'hub_received','manual','DXB',$3,NULL,NULL)`, [poId, supplier, km]);
       await c.query(`INSERT INTO hub_purchase_allocations(id,purchase_order_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref)
-                     VALUES($1,$2,$3,$4,$5,$6,$7,'{"provider":"local","version":1,"payload":{"supplier_sku":"v35-ref"}}'::jsonb,$8,$9,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, quantity, km]);
-      for (let n = 1; n <= labels; n++) {
-        // CHECK hub_scan_labels_short_alias_check : ^[A-HJ-NP-Z2-9]{8}$ (ni 0, 1, I ni O) ; chiffre n+1 pour éviter le 1.
-        const alias = ('V35R' + label + String(n + 1)).toUpperCase().padEnd(8, '2').slice(0, 8);
-        expect(alias).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
-        aliases.push(alias);
-        await c.query(`INSERT INTO hub_scan_labels(id,target_type,allocation_id,unit_number,market_id,relais_id,qr_value,short_alias)
-                       VALUES($1,'ARTICLE',$2,$3,$4,$5,$6,$7)`, [id(), allocId, n, km, relay, 'KQ1_' + crypto.randomBytes(16).toString('hex').toUpperCase(), alias]);
-      }
-      // Preuve de remise au transitaire exigée par le trigger parcel_items_guard_handed_over (migration 370) :
-      // COMBOX MARKET_PARCEL portant l'allocation, rattachée à une expédition hors hub_ready (même modèle que relay-shipment-receipt).
-      const box = id(); const shipmentId = id();
-      await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','DISPATCHED',$3)", [box, `${tag}-BOX-${label}`, km]);
-      await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'REPACK')", [box, allocId, quantity]);
-      await c.query("INSERT INTO international_shipments(id,market_id,reference,forwarder_name,transport_mode,stage,created_by) VALUES($1,$2,$3,'Transitaire','sea','local_delivery',$4)", [shipmentId, km, `${tag}-SHIP-${label}`, agentUser]);
-      await c.query('INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)', [shipmentId, box]);
-      // Trigger 363 (parcel_items_guard_physical_proof) : la réception fournisseur (RECEIVE) distincte du REPACK doit exister.
+                     VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, JSON.stringify(identity), quantity, km]);
+      // Trigger 363 : la réception fournisseur (RECEIVE) distincte du REPACK doit exister.
       const inbound = id();
       await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$3)", [inbound, `${tag}-IN-${label}`, km]);
       await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'RECEIVE')", [inbound, allocId, quantity]);
+      let unit = 0;
+      for (const [index, qty] of splits.entries()) {
+        const box = id();
+        await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'MARKET_PARCEL','DISPATCHED',$3)", [box, `${tag}-BOX-${label}-${index + 1}`, km]);
+        await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'REPACK')", [box, allocId, qty]);
+        await c.query('INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)', [shipmentId, box]);
+        const qrs = [];
+        for (let n = 0; n < qty; n += 1) {
+          unit += 1;
+          const labelId = id(); const qr = `KQ1_${crypto.randomBytes(16).toString('hex').toUpperCase()}`; const short = alias();
+          await c.query(`INSERT INTO hub_scan_labels(id,target_type,allocation_id,unit_number,market_id,relais_id,qr_value,short_alias)
+                         VALUES($1,'ARTICLE',$2,$3,$4,$5,$6,$7)`, [labelId, allocId, unit, km, relay, qr, short]);
+          await c.query('INSERT INTO hub_scan_label_box_scans(label_id,allocation_id,from_unit_id,box_unit_id,actor_id) VALUES($1,$2,$3,$4,$5)', [labelId, allocId, inbound, box, agentUser]);
+          aliases.push(short); qrs.push(qr);
+        }
+        boxLabels.push(qrs);
+      }
     });
-    await q(`INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity,qty_allocated,qty_packed,qty_shipped,qty_received)
-             VALUES($1,$2,$3,$4,$5,$5,$5,$5,$6)`, [id(), parcelId, itemId, productId, quantity, received]);
-    return { orderId, itemId, parcelId, aliases };
+    await q("INSERT INTO parcels(id,order_id,reference,type,status,relais_id) VALUES($1,$2,$3,'standard','preparation',$4)", [parcelId, orderId, `${tag}-P-${label}`, relay]);
+    await q('INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity) VALUES($1,$2,$3,$4,$5)', [id(), parcelId, itemId, productId, quantity]);
+    const order = { orderId, itemId, parcelId, aliases, reference, boxLabels };
+    // Réception canonique : le relais scanne les articles de la KOMBOX (preuve de bord), une KOMBOX à la fois.
+    order.receiveBox = (index) => relay_.receiveShipment({ market: { id: km, code: 'KM' }, actor: agent, reference, body: { proof_ref: `BORD-${label}-${index + 1}`, scanned_labels: boxLabels[index] } });
+    return order;
   }
   const collected = async (itemId) => Number((await q('SELECT COALESCE(SUM(qty_collected),0)::int AS n FROM parcel_items WHERE order_item_id=$1', [itemId])).rows[0].n);
   const session = async (cred) => tx(async c => core.openClientPickupSession({ client: c, credential: cred, agent }));
@@ -94,8 +108,10 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000021','R',$3)", [relay, `R-${tag}`, km]);
     agent = { id: agentUser, role: 'agent_relais', relais_id: relay };
     // K7C2D91 : 2 commandées, 1 arrivée. K5A8D24 : 5 commandées, 2 arrivées (box 1) puis 3 (box 2).
-    fx.k7 = await makeOrder('K7', 2, 1, 2);
-    fx.k5 = await makeOrder('K5', 5, 2, 5);
+    fx.k7 = await makeOrder('K7', 2, [1, 1]); // KOMBOX 1 arrivée, KOMBOX 2 pas encore
+    await fx.k7.receiveBox(0);
+    fx.k5 = await makeOrder('K5', 5, [2, 3]); // KOMBOX 1 (2 unités) arrivée ; KOMBOX 2 (3 unités) plus tard
+    await fx.k5.receiveBox(0);
   });
   afterAll(async () => { await db.pool.end().catch(() => {}); });
 
@@ -117,7 +133,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
     await expect(session(first.code)).rejects.toMatchObject({ code: 'PICKUP_SESSION_ALREADY_USED' });
 
     // Box 2 arrive : 3 unités de K5A8D24 attestées de plus.
-    await q('UPDATE parcel_items SET qty_received = 5 WHERE order_item_id = $1', [fx.k5.itemId]);
+    await fx.k5.receiveBox(1);
     const second = await tx(c => core.issueClientPickupCredential({ client: c, userId: client, relaisId: relay }));
     const opened2 = await session(second.token);
     expect(opened2.orders.map(o => [o.reference.endsWith('K5'), o.available])).toEqual([[true, 3]]); // K7: rien de plus à remettre
@@ -135,7 +151,8 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
   });
 
   test('commande non payée : aucune unité éligible, aucun justificatif', async () => {
-    const unpaid = await makeOrder('UP', 1, 1, 1);
+    const unpaid = await makeOrder('UP', 1, [1]);
+    await unpaid.receiveBox(0);
     await q("UPDATE orders SET payment_status='pending' WHERE id=$1", [unpaid.orderId]);
     await q("UPDATE orders SET payment_status='pending' WHERE id = ANY($1::uuid[])", [[fx.k7.orderId, fx.k5.orderId]]);
     await expect(tx(c => core.issueClientPickupCredential({ client: c, userId: client, relaisId: relay })))

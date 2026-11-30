@@ -3596,6 +3596,7 @@
         form.className = 'kmc-relay-receipt-form';
         form.noValidate = true;
         const scanned = [];
+        let scanChain = Promise.resolve();
         const scanLine = doc.createElement('div');
         scanLine.className = 'kmc-relay-receipt-scan';
         const scanInput = doc.createElement('input');
@@ -3618,10 +3619,8 @@
           scanned.forEach(code => scanList.appendChild(text(doc, 'li', '', code.length > 14 ? code.slice(0, 6) + '…' + code.slice(-4) : code)));
           for (const { item, counter } of inputs) counter.textContent = (item.scanCount || 0) + ' / ' + item.expected + ' scanné(s)';
         };
-        const addScan = async () => {
-          const code = scanInput.value.trim();
-          if (!code) return;
-          if (scanned.includes(code)) { setFeedback(context.root, 'Étiquette déjà scannée.', 'critical'); scanInput.value = ''; scanInput.focus(); return; }
+        const processScan = async (code) => {
+          if (scanned.includes(code)) { setFeedback(context.root, 'Étiquette déjà scannée.', 'critical'); scanInput.focus(); return; }
           try {
             const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
             const row = data && data.label;
@@ -3637,9 +3636,16 @@
           } catch (error) {
             setFeedback(context.root, error.message || 'Étiquette refusée.', 'critical');
           }
-          scanInput.value = '';
           renderScanned();
           scanInput.focus();
+        };
+        // Un lecteur enchaîne les scans plus vite que la résolution : traitement en file, dans l'ordre de lecture.
+        const addScan = () => {
+          const code = scanInput.value.trim();
+          if (!code) return scanChain;
+          scanInput.value = '';
+          scanChain = scanChain.then(() => processScan(code));
+          return scanChain;
         };
         scanAdd.addEventListener('click', () => { addScan(); });
         scanInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addScan(); } });
