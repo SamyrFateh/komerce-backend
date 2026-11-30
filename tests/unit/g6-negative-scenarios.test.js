@@ -152,7 +152,7 @@ describe('G6-G4B N21 (agent d\'un autre relais) et N22 (relais A/B)',()=>{
    const buyer=read('scripts/recette/g6-p2-buyer-order-real-chromium.js');
    const cross=read('scripts/recette/g6-negative-n21-n22-cross-relay-chromium.js');
    expect(runner).toContain('G6_N22_EXCLUDE_RELAY_ID:first.relais_id');
-   expect(runner).toContain("const second=await bootstrapFreshScenario({scenario,toStage:'LOCAL_RELAY_AVAILABLE',adapters:bAdapters})");
+    expect(runner).toContain("const second=await bootstrapFreshScenario({scenario,toStage:scenario==='N15'?(L.to||'HUB_RECEIVING_READBACK'):'LOCAL_RELAY_AVAILABLE',adapters:bAdapters})");
    expect(runner).toContain('G6_N22_REVERSE_ORDER_ID:n22Second.id');
    expect(runner).toContain('orderId:n22Second.id,scenario,assertNoHubOrTransport');
    expect(runner).toContain('g6-n22-a');
@@ -350,21 +350,25 @@ describe('G6-G4C N15 (KOMBOX incomplète) et N16 (carton non DISPATCHED, composi
   expect(graphFor('M01').order).toEqual(STAGE_IDS);
   expect(validateStageModuleSources()).toBeGreaterThan(0);
  });
- const clean=[[{id:'b',state:'RECEIVED',gross_weight_kg:null}],[{n:0}],[{n:1}],[{n:0}],[],[{links:0,departed:0}]];
- const args={orderId:'o',boxRef:'B',shipmentRef:'S'};
- it('oracle N15 : KOMBOX vide non fermée, sans poids, QR présent, brouillon vide autorisé sans effet physique',async()=>{
+ const clean=[[{id:'b',state:'RECEIVED',gross_weight_kg:null}],[{quantity:1,order_id:'o'}],[{own:1,other:0}],[{n:1}],[{n:0}],[],[{links:0,departed:0}]];
+ const args={orderId:'o',otherOrderId:'o2',boxRef:'B',shipmentRef:'S'};
+ it('oracle N15 : KOMBOX à 1 placement exact, non fermée, sans poids, brouillon vide autorisé sans effet physique',async()=>{
   await expect(N.oracleN15(mk(clean),args))
-    .resolves.toMatchObject({box_state:'RECEIVED',gross_weight_kg:null,combox_labels:1,shipments:0,draft_only:false});
+    .resolves.toMatchObject({box_state:'RECEIVED',box_placements:1,label_scans:1,gross_weight_kg:null,combox_labels:1,shipments:0,draft_only:false});
   const draft=[{id:'draft-1',stage:'hub_ready',hub_draft:true,links:0,handovers:0}];
-  await expect(N.oracleN15(mk([...clean.slice(0,4),draft,clean[5]]),args))
+  await expect(N.oracleN15(mk([...clean.slice(0,5),draft,clean[6]]),args))
     .resolves.toMatchObject({shipments:1,draft_only:true,departed_parcels:0});
   const bad=(i,row)=>mk(clean.map((r,k)=>k===i?row:r));
   await expect(N.oracleN15(bad(0,[{id:'b',state:'PACKED',gross_weight_kg:null}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_INCOMPLETE_BOX_CLOSED');
   await expect(N.oracleN15(bad(0,[{id:'b',state:'RECEIVED',gross_weight_kg:'0'}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_WEIGHT_RECORDED_ON_INCOMPLETE_BOX');
   await expect(N.oracleN15(bad(0,[]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_BOX_COUNT_0');
-  await expect(N.oracleN15(bad(1,[{n:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_BOX_CONTENT_APPEARED');
-  await expect(N.oracleN15(bad(2,[{n:0}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_COMBOX_QR_MISSING');
-  await expect(N.oracleN15(bad(3,[{n:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_RETIRED_BAG_APPEARED');
+  await expect(N.oracleN15(bad(1,[]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_0');
+  await expect(N.oracleN15(bad(1,[{quantity:1,order_id:'o'},{quantity:1,order_id:'o2'}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_2');
+  await expect(N.oracleN15(bad(1,[{quantity:1,order_id:'o2'}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_1');
+  await expect(N.oracleN15(bad(2,[{own:2,other:0}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_LABEL_SCANS_2');
+  await expect(N.oracleN15(bad(2,[{own:1,other:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_OTHER_RELAY_LABEL_CONSUMED');
+  await expect(N.oracleN15(bad(3,[{n:0}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_COMBOX_QR_MISSING');
+  await expect(N.oracleN15(bad(4,[{n:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_RETIRED_BAG_APPEARED');
   for(const invalid of [
     [{...draft[0],stage:'handed_over'}],
     [{...draft[0],hub_draft:false}],
@@ -372,11 +376,11 @@ describe('G6-G4C N15 (KOMBOX incomplète) et N16 (carton non DISPATCHED, composi
     [{...draft[0],handovers:1}],
     [draft[0],draft[0]],
   ]){
-    await expect(N.oracleN15(bad(4,invalid),args))
+    await expect(N.oracleN15(bad(5,invalid),args))
       .rejects.toThrow(/G6_N15_PRODUCT_GAP_(NON_CONFORMING_DEPARTURE|SHIPMENT_NOT_UNIQUE)/);
   }
-  await expect(N.oracleN15(bad(5,[{links:0,departed:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
-  await expect(N.oracleN15(bad(5,[{links:1,departed:0}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
+  await expect(N.oracleN15(bad(6,[{links:0,departed:1}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
+  await expect(N.oracleN15(bad(6,[{links:1,departed:0}]),args)).rejects.toThrow('G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
  });
  const snap=(o={})=>[[{id:'x',state:'DISPATCHED'}],[{unit_scans:1,effective:1,qty:1,placements:2,removed:1,box_custody_events:7,shipment_links:1}],
   [{stage:'handed_over',forwarder_name:'F',transport_mode:'sea',...o}],[{statuses:'shipped',shipped:1}]];
@@ -388,8 +392,13 @@ describe('G6-G4C N15 (KOMBOX incomplète) et N16 (carton non DISPATCHED, composi
  });
  it('script : écran puis sondes signalées, refus de remise avant DISPATCHED, aucune capture',()=>{
   const a=read('scripts/recette/g6-negative-n15-n16-chromium.js');
-  expect(a).toMatch(/API_PROBE_NO_SCREEN_GESTURE/);expect(a).toMatch(/HANDOVER_ACCEPTED_BOX_NOT_DISPATCHED/);expect(a).toMatch(/close-box/);expect(a).toMatch(/HUB_BOX_EMPTY/);expect(a).toMatch(/HUB_BOX_WEIGHT_REQUIRED/);expect(a).not.toMatch(/customer-bag|\/bags/);
-  expect(a).toMatch(/detach_after_handover/);expect(a).not.toMatch(/screenshot/);
+  expect(a).toMatch(/API_PROBE_NO_SCREEN_GESTURE/);expect(a).toMatch(/HANDOVER_ACCEPTED_BOX_NOT_DISPATCHED/);expect(a).toMatch(/detach_after_handover/);expect(a).not.toMatch(/screenshot/);
+  // N15 : vrais gestes d'écran (remplissage par scan, autre relais, doublon, fermeture sans poids puis poids 0) ; sonde API seulement pour l'avancement direct.
+  expect(a).toMatch(/fill-box/);expect(a).toMatch(/close-box/);expect(a).toMatch(/evidence_method==='SCAN'/);
+  expect(a).toMatch(/FILL_OTHER_RELAY_SCREEN/);expect(a).toMatch(/FILL_DUPLICATE_SCREEN/);expect(a).toMatch(/CLOSE_'\+label\+'_SCREEN/);
+  expect(a).toMatch(/PREREQ_MISSING_OTHER_RELAY/);expect(a).toMatch(/kombox_advance_packed/);
+  expect(a).not.toMatch(/customer-bag|\/bags/);
+  expect(read('scripts/recette/canonical/negative-runner.js')).toMatch(/G6_N15_OTHER_ORDER_ID/);
   expect(validateChromiumScriptSources()).toBeGreaterThan(0);
  });
  it('workflow : titres N15/N16 pour KM, CM et CG',()=>{

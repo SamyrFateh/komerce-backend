@@ -234,15 +234,20 @@ async function oracleN14(db,{orderId,poId,ordered}){
  ok(x.supplier_payments===0&&x.payment_authorizations===0,'G6_N14_PRODUCT_GAP_PAYMENT_EFFECT');
  return {ordered,received:l[0].received,placements:p.length,supplier_payments:0};
 }
-// N15 (V35 : KOMBOX incomplète) : une KOMBOX vide ou sans poids positif ne se ferme jamais, ne reçoit ni destination ni expédition, et ne part pas.
-// Le contenu reste vide (aucun remplissage dans ce scénario), le poids brut reste NULL, le QR COMBOX existe dès la création, aucun sac n'existe.
-async function oracleN15(db,{orderId,boxRef,shipmentRef}){
+// N15 (V35 : KOMBOX incomplète) : après 1 article conforme, un article d'un autre relais, un doublon, une fermeture sans poids puis avec poids 0,
+// la KOMBOX contient exactement 1 placement (1 étiquette consommée), n'est ni PACKED ni DISPATCHED, sans poids, sans sac, sans rattachement ni départ.
+async function oracleN15(db,{orderId,otherOrderId,boxRef,shipmentRef}){
  const {rows:box}=await db.query("SELECT id,state::text AS state,gross_weight_kg FROM hub_physical_units WHERE reference=$1 AND unit_type='MARKET_PARCEL'",[boxRef]);
  ok(box.length===1,'G6_N15_PRODUCT_GAP_BOX_COUNT_'+box.length);
  ok(!['PACKED','DISPATCHED'].includes(box[0].state),'G6_N15_PRODUCT_GAP_INCOMPLETE_BOX_CLOSED');
  ok(box[0].gross_weight_kg==null,'G6_N15_PRODUCT_GAP_WEIGHT_RECORDED_ON_INCOMPLETE_BOX');
- const {rows:[d]}=await db.query('SELECT count(*)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[box[0].id]);
- ok(d.n===0,'G6_N15_PRODUCT_GAP_BOX_CONTENT_APPEARED');
+ const {rows:pl}=await db.query('SELECT p.quantity,a.order_id FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL',[box[0].id]);
+ ok(pl.length===1&&Number(pl[0].quantity)===1&&pl[0].order_id===orderId,'G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_'+pl.length);
+ const {rows:[sc]}=await db.query(`SELECT count(*)::int AS own,
+   (SELECT count(*)::int FROM hub_scan_label_box_scans x JOIN hub_purchase_allocations xa ON xa.id=x.allocation_id WHERE xa.order_id=$2) AS other
+   FROM hub_scan_label_box_scans WHERE box_unit_id=$1`,[box[0].id,otherOrderId]);
+ ok(sc.own===1,'G6_N15_PRODUCT_GAP_LABEL_SCANS_'+sc.own);
+ ok(sc.other===0,'G6_N15_PRODUCT_GAP_OTHER_RELAY_LABEL_CONSUMED');
  const {rows:[l]}=await db.query("SELECT count(*)::int AS n FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box[0].id]);
  ok(l.n>=1,'G6_N15_PRODUCT_GAP_COMBOX_QR_MISSING');
  const {rows:[g]}=await db.query("SELECT count(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[orderId]);
@@ -263,7 +268,7 @@ async function oracleN15(db,{orderId,boxRef,shipmentRef}){
    (SELECT COUNT(*)::int FROM parcels p WHERE p.order_id=$2
       AND (p.shipped_at IS NOT NULL OR p.in_transit_at IS NOT NULL)) AS departed`,[box[0].id,orderId]);
  ok(Number(s.links)===0&&Number(s.departed)===0,'G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
- return {box_state:box[0].state,box_content:0,gross_weight_kg:null,combox_labels:l.n,
+ return {box_state:box[0].state,box_placements:1,label_scans:1,gross_weight_kg:null,combox_labels:l.n,
    shipments:sh.length,draft_only:!!draft,departed_parcels:0};
 }
 // N16 : instantané PG (lecture seule) du carton, de sa composition, de l'expédition et des colis ; comparé avant et après les tentatives.

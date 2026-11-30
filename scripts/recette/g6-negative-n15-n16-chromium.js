@@ -4,7 +4,7 @@
  * @layer script
  * @owner backend-core
  * @purpose N15 (sac ou KOM-BOX incomplet, V35 : KOMBOX incomplète) et N16 (remise d'un carton non DISPATCHED, composition figée après remise), staging only : gestes Hub par l'écran, sondes API signalées, aucune écriture SQL.
- * @db-read orders, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_custody_events, international_shipments, international_shipment_hub_units, international_shipment_events, markets, parcels, parcel_items
+ * @db-read orders, hub_purchase_allocations, hub_scan_labels, hub_scan_label_box_scans, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_custody_events, international_shipments, international_shipment_hub_units, international_shipment_events, markets, parcels, parcel_items
  * @db-write none
  * @impact-areas staging-only, hub, logistics
  */
@@ -92,61 +92,139 @@ async function probe(page,kind,endpoint,data){
  return row;
 }
 const unitByRef=async ref=>(await db.query('SELECT id,reference,state::text AS state FROM hub_physical_units WHERE reference=$1',[ref])).rows;
+// Lecture seule : allocation reçue d'une commande, unité de réception, relais de destination, étiquettes ARTICLE et leur consommation.
+async function receivedAllocation(orderId){
+ const {rows}=await db.query(`SELECT a.id AS allocation_id,a.quantity::int AS quantity,u.id AS receipt_unit_id,u.reference AS receipt_reference,
+   o.relais_id,(SELECT count(*)::int FROM hub_scan_labels l WHERE l.allocation_id=a.id AND l.target_type='ARTICLE') AS labels
+  FROM hub_purchase_allocations a JOIN orders o ON o.id=a.order_id
+  JOIN hub_physical_unit_placements p0 ON p0.allocation_id=a.id AND p0.operation_type='RECEIVE' AND p0.removed_at IS NULL
+  JOIN hub_physical_units u ON u.id=p0.physical_unit_id WHERE a.order_id=$1 ORDER BY a.id`,[orderId]);
+ return rows[0]||null;
+}
+async function articleQr(allocationId,index){
+ const {rows:[l]}=await db.query(`SELECT l.qr_value FROM hub_scan_labels l WHERE l.allocation_id=$1 AND l.target_type='ARTICLE' ORDER BY l.unit_number OFFSET $2 LIMIT 1`,[allocationId,index]);
+ return l?.qr_value||null;
+}
+const boxPlacements=async id=>Number((await db.query('SELECT COALESCE(SUM(quantity),0)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[id])).rows[0].n);
+const boxScans=async id=>Number((await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1',[id])).rows[0].n);
 async function runN15(browser){
  report.box_ref=BOX15;report.shipment_ref=SHIP15;save();
- const {rows:[o]}=await db.query(`SELECT o.payment_status::text AS payment_status,o.simulation_scope,
+ const OTHER_ORDER=env.G6_N15_OTHER_ORDER_ID,OTHER_RELAY=env.G6_N15_OTHER_RELAY_ID;
+ report.other_order_id=OTHER_ORDER||null;
+ check(/^[a-f0-9-]{36}$/i.test(OTHER_ORDER||'')&&/^[a-f0-9-]{36}$/i.test(OTHER_RELAY||''),'G6_N15_PREREQ_MISSING_OTHER_RELAY_ORDER');
+ const {rows:[o]}=await db.query(`SELECT o.payment_status::text AS payment_status,o.simulation_scope,o.relais_id,
    (SELECT count(*)::int FROM hub_physical_units u WHERE u.order_id=o.id AND u.unit_type='HANDLING_UNIT') AS bags,
    (SELECT count(*)::int FROM hub_physical_units u WHERE u.reference=$3) AS boxes,
    (SELECT COALESCE(SUM(p.quantity),0)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id
      WHERE a.order_id=o.id AND p.operation_type='RECEIVE' AND p.removed_at IS NULL) AS received FROM orders o WHERE o.id=$1 AND o.reference=$2`,[ID,REF,BOX15]);
  check(o&&o.simulation_scope==='G6-BUYER'&&o.payment_status==='paid'&&o.bags===0&&o.boxes===0&&o.received>0,'G6_N15_PRECONDITION_RECEIVED_NOT_BOXED');
+ const A=await receivedAllocation(ID),B=await receivedAllocation(OTHER_ORDER);
+ check(!!A&&!!B&&B.relais_id===OTHER_RELAY&&B.relais_id!==o.relais_id,'G6_N15_PREREQ_MISSING_OTHER_RELAY_RECEIVED_ARTICLE');
+ check(A.quantity>=2,'G6_N15_PREREQ_MISSING_ALLOCATION_QUANTITY_FOR_DUPLICATE_SCAN');
  const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
+ const feedbackCritical=async()=>{
+  const f=actor.page.locator('[data-workspace-feedback].is-critical');
+  await f.first().waitFor({state:'visible',timeout:10000}).catch(()=>null);
+  return (await f.count())>0?((await f.first().textContent())||'').trim().slice(0,160):null;
+ };
  try{
-  // 1. KOMBOX vide créée par l'écran (geste légitime) : QR dès la création, aucun contenu, aucun poids, aucune destination liée.
+  // 1. KOMBOX créée par l'écran (QR dès la création).
   let section=await openDetails(actor.page,'[data-supply-boxes]');
   await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle COMBOX'}),BOX15);
   const cb=await act(actor,API+'/boxes',section.locator('[data-workspace-action="create-box"]'),(b,req)=>b?.reference===BOX15&&Object.keys(b).length===1&&!!req.headers()['idempotency-key']);
   check(cb.enabled&&is2xx(cb.http),'G6_N15_SCREEN_MISSING_BOX_CREATION_'+cb.http);
-  reach('EMPTY_KOMBOX_CREATED');
+  reach('KOMBOX_CREATED');
   const box=(await unitByRef(BOX15))[0];
   check(!!box,'G6_N15_PRODUCT_GAP_BOX_NOT_CREATED');
+  // 2. Étiquettes ARTICLE des deux commandes (relais A et relais B) émises par l'écran.
+  for(const alloc of [A,B]){
+   section=await openDetails(actor.page,'[data-supply-boxes]');
+   const base=API+'/labels/articles/'+alloc.allocation_id;
+   if(alloc.labels===0){
+    const labelRow=section.locator('[data-hub-label-printing] .kmc-workspace-receive-footer').filter({has:actor.page.locator('a[href="'+base+'/print?format=thermal"]')});
+    await labelRow.waitFor({state:'visible',timeout:25000});
+    const issued=await act(actor,base+'/issue',labelRow.locator('[data-workspace-action="issue-article-labels"]'),b=>b&&Object.keys(b).length===0);
+    check(issued.enabled&&is2xx(issued.http),'G6_N15_SCREEN_MISSING_ARTICLE_LABELS_'+issued.http);
+   }
+  }
+  const qrA0=await articleQr(A.allocation_id,0),qrB0=await articleQr(B.allocation_id,0);
+  check(/^KQ1_[A-F0-9]{32}$/.test(qrA0||'')&&/^KQ1_[A-F0-9]{32}$/.test(qrB0||''),'G6_N15_PRODUCT_GAP_ARTICLE_QR_MISSING');
+  reach('ARTICLE_LABELS_ISSUED');
+  // Geste de remplissage par l'écran : scan du QR article (saisie clavier du lecteur), un article par geste.
+  const fill=async(alloc,qr,key)=>{
+   section=await openDetails(actor.page,'[data-supply-boxes]');
+   const row=boxRow(section,actor.page,BOX15);
+   await row.waitFor({state:'visible',timeout:25000});
+   await humanFill(null,row.locator('[data-hub-box-scan]'),BOX15);
+   const item=row.getByRole('combobox',{name:'Article réceptionné à placer dans '+BOX15});
+   await item.waitFor({state:'visible',timeout:15000});
+   const matches=[];for(const opt of await item.locator('option').all()){
+    if(((await opt.textContent())||'').includes(alloc.receipt_reference))matches.push(await opt.getAttribute('value'));
+   }
+   if(matches.length!==1)return {present:false,http:null,code:null,message:'ARTICLE_NOT_OFFERED_BY_SCREEN'};
+   await humanSelect(null,item,matches[0]);
+   await humanSelect(null,row.getByRole('combobox',{name:'Mode de preuve du scan article dans '+BOX15}),'SCAN');
+   await humanFill(null,row.getByRole('textbox',{name:'Code physique de l’article à placer dans '+BOX15}),qr);
+   await humanFill(null,row.getByRole('spinbutton',{name:'Quantité de cet article à placer dans '+BOX15}),'1');
+   const r=await act(actor,API+'/boxes/'+box.id+'/fill',row.locator('[data-workspace-action="fill-box"]'),
+    b=>b&&b.from_unit_id===alloc.receipt_unit_id&&b.allocation_id===alloc.allocation_id&&Number(b.quantity)===1&&
+     b.box_reference_scan===BOX15&&b.evidence_method==='SCAN'&&b.evidence_code===qr&&Object.keys(b).length===6);
+   return {present:true,...r,red_feedback:r.http&&!is2xx(r.http)?await feedbackCritical():null};
+  };
+  // 3. Un article conforme : placement accepté, exactement un.
+  const ok1=await fill(A,qrA0,'fill_conform');
+  report.attempts.push({kind:'FILL_CONFORM_SCREEN',http:ok1.http,code:ok1.code||null});
+  check(ok1.present&&is2xx(ok1.http),'G6_N15_SCREEN_MISSING_CONFORM_FILL_'+ok1.http);
+  check(await boxPlacements(box.id)===1&&await boxScans(box.id)===1,'G6_N15_PRODUCT_GAP_CONFORM_FILL_NOT_ONE_PLACEMENT');
+  reach('CONFORM_ARTICLE_PLACED');
+  // 4. Article d'un autre relais : refus affiché en rouge, aucun placement ajouté, étiquette non consommée.
+  const other=await fill(B,qrB0,'fill_other_relay');
+  report.attempts.push({kind:'FILL_OTHER_RELAY_SCREEN',present:other.present,http:other.http,code:other.code||null,red_feedback:other.red_feedback||null});
+  if(other.present&&is2xx(other.http))report.gaps.push('OTHER_RELAY_ARTICLE_ACCEPTED_IN_KOMBOX');
+  check(!(other.present&&is2xx(other.http)),'G6_N15_PRODUCT_GAP_OTHER_RELAY_ARTICLE_ACCEPTED');
+  if(other.present)check(other.http!=null&&!!other.red_feedback,'G6_N15_SCREEN_MISSING_OTHER_RELAY_RED_REFUSAL_'+other.http);
+  check(await boxPlacements(box.id)===1&&await boxScans(box.id)===1,'G6_N15_PRODUCT_GAP_OTHER_RELAY_PLACEMENT_WRITTEN');
+  reach('OTHER_RELAY_REFUSED');
+  // 5. Même QR scanné deux fois : refus pour doublon, toujours un seul placement.
+  const dup=await fill(A,qrA0,'fill_duplicate');
+  report.attempts.push({kind:'FILL_DUPLICATE_SCREEN',present:dup.present,http:dup.http,code:dup.code||null,red_feedback:dup.red_feedback||null});
+  check(dup.present,'G6_N15_SCREEN_MISSING_DUPLICATE_SCAN_NOT_OFFERED');
+  check(!is2xx(dup.http)&&dup.http!=null&&!!dup.red_feedback,'G6_N15_PRODUCT_GAP_DUPLICATE_SCAN_NOT_REFUSED_'+dup.http);
+  check(await boxPlacements(box.id)===1&&await boxScans(box.id)===1,'G6_N15_PRODUCT_GAP_DUPLICATE_PLACEMENT_WRITTEN');
+  reach('DUPLICATE_REFUSED');
+  // 6. Fermeture par l'écran sans poids, puis avec un poids de 0 : refus d'écran, rien envoyé, KOMBOX ni PACKED ni DISPATCHED, poids non écrit.
   section=await openDetails(actor.page,'[data-supply-boxes]');
   const row=boxRow(section,actor.page,BOX15);
   await row.waitFor({state:'visible',timeout:25000});
-  // 2. Contenu : l'écran n'offre pas la fermeture d'une KOMBOX vide (bouton absent). Le serveur refuse aussi l'appel direct.
   const closeButton=row.locator('[data-workspace-action="close-box"]');
   const weightField=row.locator('[data-hub-box-weight]');
-  report.screen.push({kind:'EMPTY_KOMBOX_ROW',close_button_present:await closeButton.count()>0,weight_field_present:await weightField.count()>0,
-   box_qr_print_present:await row.locator('[data-hub-print-box]').count()>0});
-  if(await closeButton.count()>0){
+  report.screen.push({kind:'KOMBOX_WITH_CONTENT_ROW',close_button_present:await closeButton.count()>0,weight_field_present:await weightField.count()>0});
+  check(await closeButton.count()>0&&await weightField.count()>0,'G6_N15_SCREEN_MISSING_CLOSE_WITH_WEIGHT_FIELD');
+  await humanFill(null,row.locator('[data-hub-box-scan]'),BOX15);
+  for(const [label,value] of [['NO_WEIGHT',''],['ZERO_WEIGHT','0']]){
+   await humanFill(null,weightField,value);
    const r=await act(actor,API+'/boxes/'+box.id+'/close',closeButton,b=>!!b&&b.box_reference_scan===BOX15&&Object.keys(b).length===2);
-   report.attempts.push({kind:'EMPTY_KOMBOX_CLOSE_SCREEN',http:r.http,code:r.code||null,ui_blocked:!r.enabled||r.http==null});
-   if(is2xx(r.http))report.gaps.push('EMPTY_KOMBOX_CLOSED_BY_SCREEN');
-  }else report.attempts.push({kind:'EMPTY_KOMBOX_CLOSE_SCREEN',http:null,ui_blocked:true,message:'bouton de fermeture absent sur KOMBOX vide'});
-  reach('CLOSE_SCREEN_TRIED');
-  const closeProbe=weight=>probe(actor.page,'kombox_close_'+weight.label,API+'/boxes/'+box.id+'/close',{box_reference_scan:BOX15,...weight.body});
-  const emptyWithWeight=await closeProbe({label:'empty_weight_1_5',body:{weight_kg:1.5}});
-  check(emptyWithWeight.http===409&&emptyWithWeight.code==='HUB_BOX_EMPTY','G6_N15_PRODUCT_GAP_EMPTY_CLOSE_NOT_REFUSED_'+emptyWithWeight.http+'_'+emptyWithWeight.code);
-  // 3. Poids : absent, nul, négatif ou non numérique, refus 400 avant tout effet.
-  for(const w of [{label:'weight_missing',body:{}},{label:'weight_zero',body:{weight_kg:0}},{label:'weight_negative',body:{weight_kg:-1}},{label:'weight_text',body:{weight_kg:'abc'}}]){
-   const r=await closeProbe(w);
-   check(r.http===400&&r.code==='HUB_BOX_WEIGHT_REQUIRED','G6_N15_PRODUCT_GAP_'+w.label.toUpperCase()+'_NOT_REFUSED_'+r.http+'_'+r.code);
+   const msg=await feedbackCritical();
+   report.attempts.push({kind:'CLOSE_'+label+'_SCREEN',http:r.http,ui_blocked:r.http==null,red_feedback:msg});
+   check(r.http==null&&!r.guard_blocked,'G6_N15_PRODUCT_GAP_'+label+'_REQUEST_SENT_'+r.http);
+   check(!!msg,'G6_N15_SCREEN_MISSING_'+label+'_RED_REFUSAL');
+   const st=(await unitByRef(BOX15))[0];
+   check(st&&!['PACKED','DISPATCHED'].includes(st.state),'G6_N15_PRODUCT_GAP_'+label+'_BOX_CLOSED');
   }
-  reach('WEIGHT_REFUSED');
-  // 4. Destination et départ : la KOMBOX vide n'a pas de relais lié ; l'expédition ne peut ni l'inclure ni partir avec elle.
+  const {rows:[w]}=await db.query('SELECT gross_weight_kg FROM hub_physical_units WHERE id=$1',[box.id]);
+  check(w.gross_weight_kg==null,'G6_N15_PRODUCT_GAP_WEIGHT_WRITTEN_WITHOUT_CLOSE');
+  reach('CLOSE_REFUSED_ON_SCREEN');
+  // 7. Départ : l'écran ne peut pas inclure cette KOMBOX ; un brouillon vide n'est pas un départ.
   await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle expédition'}),SHIP15);
   const pick=row.getByRole('checkbox',{name:'Inclure '+BOX15});
   const pickable=await pick.count()>0&&await pick.isEnabled();
   if(pickable)await humanCheck(null,pick);
   const ship=await act(actor,API+'/boxes/shipment',section.locator('[data-workspace-action="create-shipment-from-boxes"]'),b=>b?.reference===SHIP15&&Array.isArray(b.hub_unit_ids)&&(pickable?b.hub_unit_ids.length===1&&b.hub_unit_ids[0]===box.id:b.hub_unit_ids.length===0));
-  // L'écran permet d'OUVRIR UN BROUILLON vide (hub_ready) : ce n'est pas un départ physique. N15 vérifie l'absence
-  // de rattachement et de transition, plutôt que de confondre le HTTP 201 d'un brouillon avec une remise au transitaire.
   report.attempts.push({kind:'SHIPMENT_WITH_INCOMPLETE_KOMBOX_SCREEN',http:ship.http,ui_blocked:!pickable||!ship.enabled,box_selectable:pickable,empty_selection_sent:!pickable&&ship.http!=null});
   if(!pickable&&ship.http!=null&&ship.enabled)report.ux_signal=(report.ux_signal?report.ux_signal+';':'')+'DRAFT_BUTTON_ENABLED_WITHOUT_SELECTION';
   if(is2xx(ship.http)){
    if(pickable)report.gaps.push('SHIPMENT_CREATED_WITH_INCOMPLETE_KOMBOX');
    else{
-    // Oracle SQL indépendant de la réponse HTTP et du DOM : le brouillon ne contient aucun carton et ne simule aucune remise.
     const {rows:[draft]}=await db.query(`
      SELECT s.id,s.stage,s.hub_draft,
       (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.shipment_id=s.id) AS attached,
@@ -159,19 +237,11 @@ async function runN15(browser){
   }
   await probe(actor.page,'shipment_incomplete_kombox',API+'/boxes/shipment',{reference:SHIP15+'-P',hub_unit_ids:[box.id]});
   reach('DEPARTURE_TRIED');
-  // 5. Avancement : l'écran n'offre aucune étape sur une KOMBOX vide ; l'appel direct vers PACKED puis DISPATCHED est refusé.
-  section=await openDetails(actor.page,'[data-supply-boxes]');
-  const next=boxRow(section,actor.page,BOX15).locator('[data-workspace-action="advance-box"]');
-  report.attempts.push({kind:'KOMBOX_ADVANCE_SCREEN',advance_button_present:await next.count()>0});
-  if(await next.count()>0){
-   const a=await act(actor,API+'/boxes/'+box.id+'/advance',next,b=>!!b?.to_state);
-   report.attempts.push({kind:'KOMBOX_ADVANCE_EMPTY',http:a.http,ui_blocked:!a.present||!a.enabled});
-   if(is2xx(a.http))report.gaps.push('EMPTY_KOMBOX_ADVANCED');
-  }
+  // 8. Avancement direct vers PACKED / DISPATCHED sans poids : pas de geste d'écran (seule la fermeture pèse), sonde API signalée.
   await probe(actor.page,'kombox_advance_packed',API+'/boxes/'+box.id+'/advance',{to_state:'PACKED'});
   await probe(actor.page,'kombox_advance_dispatched',API+'/boxes/'+box.id+'/advance',{to_state:'DISPATCHED'});
   const after=(await unitByRef(BOX15))[0];
-  if(after&&['PACKED','DISPATCHED'].includes(after.state))report.gaps.push('EMPTY_KOMBOX_CLOSED_'+after.state);
+  if(after&&['PACKED','DISPATCHED'].includes(after.state))report.gaps.push('INCOMPLETE_KOMBOX_CLOSED_'+after.state);
   reach('KOMBOX_CLOSE_TRIED');
   check(actor.blocked.length===0,'G6_N15_UNEXPECTED_BROWSER_WRITE');
  }finally{await actor.ctx.close()}
