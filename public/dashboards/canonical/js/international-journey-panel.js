@@ -282,8 +282,11 @@
       b.type='button';b.setAttribute('aria-pressed',String(ctx.journeyTab===key));
       b.addEventListener('click',()=>{ctx.journeyTab=key;ctx.reload();});
     }
-    const list=put(section,doc.createElement('div'));list.className='kmc-journey-table-wrap';
-    if(!rows.length)put(list,text(doc,'p','kmc-workspace-empty','Aucune expédition internationale enregistrée pour ce marché.'));
+    // Poste Transitaire : la liste des expéditions confiées est portée par la carte du poste, jamais une seconde liste ici.
+    const list=ctx.hideShipmentList?null:put(section,doc.createElement('div'));
+    if(list)list.className='kmc-journey-table-wrap';
+    if(!list){/* liste portée par le poste */}
+    else if(!rows.length)put(list,text(doc,'p','kmc-workspace-empty','Aucune expédition internationale enregistrée pour ce marché.'));
     else{
       const table=put(list,doc.createElement('table'));table.className='kmc-workspace-table';
       const thead=put(table,doc.createElement('thead'));const tr=put(thead,doc.createElement('tr'));

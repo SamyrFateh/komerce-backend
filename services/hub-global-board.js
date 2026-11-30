@@ -5,7 +5,7 @@
  * @layer         service
  * @criticality   medium
  * @inputs        active market identifiers and canonical hub procurement dossiers
- * @outputs       cross-market read-only board without supplier/financial/identity details
+ * @outputs       cross-market read-only board without identity details (PO amount central only, read-only)
  * @depends       db.js, services/hub-procurement-dossier.js
  * @used-by       routes/hub.js
  * @db-read       markets, orders, order_items, purchase_orders, purchase_lines, hub_physical_units, international_shipments
@@ -246,6 +246,8 @@ function summarizePurchaseOrders(market, payload) {
       exceptions: (payload.to_handle || []).filter(t => String(t.po_id || '') === String(po.id))
         .map(t => ({ kind:t.kind, reason:t.reason })),
       trigger_mode: po.trigger_mode || null, sent: Boolean(po.sent_at),
+      // Lecture seule : somme des lignes de la PO dans sa devise, null si une ligne n'est pas chiffrée.
+      amount: po.amount && po.amount.amount != null && po.amount.currency ? { value: Number(po.amount.amount), currency: po.amount.currency } : null,
       cancelled,
       // Réception complète ne signifie ni qualité validée, ni départ Hub.
       reception_complete: !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0,
@@ -313,6 +315,37 @@ function summarizeLogisticsWork(market,payload) {
     .sort((a,b)=>a.relay_code.localeCompare(b.relay_code)||String(a.rail||'').localeCompare(String(b.rail||'')));
 }
 
+// Commandes dont des articles attendent encore leur rattachement à une PO (lignes d'achat sans PO,
+// même source que « Achats et PO »). Référence commande seulement : aucune identité client.
+function summarizeCustomerNeeds(market, payload) {
+  const byOrder = new Map();
+  for (const n of payload.needs || []) {
+    if (!n.order_ref) continue;
+    const row = byOrder.get(n.order_ref) || { market: market.code, order_ref: n.order_ref, articles: 0 };
+    row.articles += number(n.quantity);
+    byOrder.set(n.order_ref, row);
+  }
+  return [...byOrder.values()].filter(r => r.articles > 0).sort((a, b) => a.order_ref.localeCompare(b.order_ref));
+}
+
+// Expéditions arrivées ou en attente de réception par le relais : KOMBOX par expédition et par relais.
+// Une KOMBOX reçue reste comptée tant que d'autres KOMBOX de la même expédition attendent.
+function summarizeRelayReception(market, payload) {
+  const waiting = ['arrived', 'customs_released', 'local_delivery'];
+  const groups = new Map();
+  for (const box of payload.boxes || []) {
+    const stage = box.shipment_stage;
+    if (!box.shipment_ref || !(waiting.includes(stage) || stage === 'relay_received')) continue;
+    const relay = (box.contents || []).find(c => c.relais_code)?.relais_code || 'Relais à vérifier';
+    const key = box.shipment_ref + '|' + relay;
+    const g = groups.get(key) || { market: market.code, shipment_ref: box.shipment_ref, relay_code: relay, boxes_waiting: 0, boxes_received: 0 };
+    if (stage === 'relay_received') g.boxes_received++; else g.boxes_waiting++;
+    groups.set(key, g);
+  }
+  return [...groups.values()].filter(g => g.boxes_waiting > 0)
+    .sort((a, b) => a.relay_code.localeCompare(b.relay_code) || a.shipment_ref.localeCompare(b.shipment_ref));
+}
+
 // La vérité Hub reste centrale. Le responsable marché ne reçoit qu'une projection
 // filtrée par ses market_id résolus côté serveur, AVANT lecture des dossiers.
 // Aucun filtrage client ne peut servir de garde de sécurité.
@@ -329,6 +362,8 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
   const marketPurchaseOrders = [];
   const marketLogisticsWork = [];
   const logisticsWork = [];
+  const customerNeeds = [];
+  const relayReception = [];
   for (const market of markets) {
     const payload = await dossierReader(market.id);
     orders.push(...summarizeMarket(market, payload));
@@ -337,6 +372,8 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
     if (includePurchaseOrders && !scoped) {
       purchaseOrders.push(...summarizePurchaseOrders(market, payload));
       logisticsWork.push(...summarizeLogisticsWork(market,payload));
+      customerNeeds.push(...summarizeCustomerNeeds(market, payload));
+      relayReception.push(...summarizeRelayReception(market, payload));
     }
     if (scoped && includeMarketPurchaseOrders) {
       marketPurchaseOrders.push(...summarizeMarketPurchaseOrders(market, payload));
@@ -349,10 +386,10 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
     scope: 'HUB_GLOBAL',
     ...(scoped ? { audience: 'MARKET_SCOPED' } : {}),
     markets: markets.map(m => m.code),
-    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork } : {}),
+    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork, customer_orders_pending: customerNeeds, relay_reception: relayReception } : {}),
     ...(scoped && includeMarketPurchaseOrders ? { purchase_orders: marketPurchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work: marketLogisticsWork } : {}),
     orders: orders.sort((a, b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)),
   };
 }
 
-module.exports = { summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, getGlobalBoard };
+module.exports = { summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard };

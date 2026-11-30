@@ -220,3 +220,19 @@ describe('shipping-customs-workspace — rafraîchissement intersession sans des
     expect(source).toContain('Accès expiré ou non autorisé. Rechargez votre session.');
   });
 });
+
+describe('V42 poste Transitaire (source UI)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/shipping-customs-workspace.js'), 'utf8');
+  test('vue partenaire réservée au rôle agent_transitaire, scanner partagé, expéditions confiées uniquement', () => {
+    expect(src).toContain("context.user.role === 'agent_transitaire'");
+    expect(src).toContain('createTransitHeader');
+    expect(src).toContain('KomerceHubPhoneScanner');
+    expect(src).toContain('Uniquement les expéditions confiées à ce partenaire.');
+    expect(src).toContain('Aucune expédition confiée.');
+  });
+  test('le scan ouvre un dossier déjà confié et ne déclenche aucune requête', () => {
+    const scan = src.slice(src.indexOf('onScan: (raw)'), src.indexOf('} });', src.indexOf('onScan: (raw)')));
+    expect(scan).not.toMatch(/fetch|jsonRequest|method/);
+    expect(scan).toContain('open.click()');
+  });
+});

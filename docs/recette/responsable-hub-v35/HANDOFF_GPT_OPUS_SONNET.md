@@ -37,3 +37,31 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - **Règles :** aucun déploiement, staging ni fusion ; pas de `--no-verify` ; ne pas toucher ECO #5280/#5314, Finance B4/A1 #5353, CANON-MARKET.
 - **Dernier état (reprise par GPT, consigne du propriétaire) :** HEAD `725a5710a`. CI de `a22fb736b` : deux rouges, tous deux dus à la fixture et non au garde : « Hub — réception V3 sur PostgreSQL 16 isolé » et « From-scratch DB + integration + E2E API » (`column "requested_transport_rail" does not exist`, levé par `checkBoxRail` dans `hub-physical-identity-postgres.test.js`, 4 tests, et `hub-physical-hardening-postgres.test.js`, 1 test). Corrigé en ajoutant la colonne et son CHECK (migration 117) au schéma isolé des deux tests ; garde inchangé ; les autres tests PG passent par le schéma réel. **Verdict final de `a22fb736b` :** échecs = les deux jobs ci-dessus et `Required verdict` ; « Reproduce canonical PR preflight » annulé ; `g6-hub` terminé sans figurer parmi les échecs en fin de run (logs jamais relus en détail : à relire si la CI de `725a5710a` le remet en rouge). **À lire :** la CI de `725a5710a`.
 - **Prochaine action exacte :** 1) lire la CI de `725a5710a` et les logs `g6-hub` et préflight, corriger les rouges (hypothèses : e2e de la colonne Réception Relais ou du dossier PO à deux volets) ; 2) CI verte ; 3) transfert du staging autorisé par le propriétaire, déploiement de #5371, recette Chromium ; 4) validation finale Opus et propriétaire. Aucune fusion d'ici là.
+
+## Phase D — fidélité UI (PR #5375, brouillon, ne pas fusionner avant validation Opus + propriétaire)
+- Vue 1 Direction Hub faite : commit code 83a63e89d (branche ui/v42-fidelite). Vues 2 à 4 (Agent Hub, Relais, Transitaire) : à faire, une revue Opus après chaque vue.
+- Captures 1440x900 : docs/recette/responsable-hub-v35/fidelite-v42/direction-app.png et direction-maquette.png (maquette sha256 bda47faa…, acteur direction).
+- Forme : titre, Gestion, onglet Opérations, filtres, Exceptions (n) / Historique PO, 6 colonnes avec sous-titres de rôle, Achats complets, arrivage groupé, Atelier multi-KOMBOX puis cartes marché · relais · rail, ton par bordure gauche, note de bas de page. Ancien en-tête, navigation, « Agrandir le Kanban », pastilles de santé : retirés pour l'admin sur Opérations.
+- Corrections revue Opus (vue 1) : montant PO, commandes à rattacher (lignes d’achat sans PO) et réception relais (expéditions arrivées ou en attente) projetés en lecture seule par services/hub-global-board.js ; colonnes >= 210 px avec défilement horizontal ; lien Relais live retiré. « Non projeté » restant : compteurs Emballage/Expédition si logistics_work est absent, et les trois lectures pour un responsable marché (projection marché inchangée).
+- Compteur Emballage = Atelier multi-KOMBOX + cartes de groupe (comme la maquette). L'Atelier multi-KOMBOX est informatif ici ; son ouverture depuis la carte relève de la vue 2.
+- Gestion renvoie vers ?branch=direction (existant). Dossier PO à deux volets, retrait, anomalie, garde de rail, pagination : inchangés.
+- Preuve de forme : tests/e2e/hub-v42-direction-form.spec.js (enregistré dans playwright.config.js) ; unitaires canonical-hub-workstation mis à jour (6 colonnes).
+- Suite : vue 2 Agent Hub après revue Opus.
+
+### Phase D — vue 2 Agent Hub (à relire par Opus)
+- Poste Agent Hub : même tableau que Direction, sous-titres côté agent (Responsable Hub · Consultation / Agents Hub · Actions), sans bouton Gestion, panneau « Scanner téléphone » au-dessus des filtres (activer, saisie, Valider, compteur de scans acceptés, aucune mutation : identification de PO par code exact, même chemin que « Ouvrir »), bouton scanner flottant, Atelier multi-KOMBOX ouvrable depuis sa carte (un onglet atelier par marché concerné).
+- Captures : fidelite-v42/agent-app.png et agent-maquette.png.
+- Écarts assumés : pas de QR de test (aucun générateur QR côté navigateur, c'est un artefact de prototype) ; plein poste conservé par défaut pour l'agent (la navigation du shell reste récupérable par un petit bouton « Réafficher la navigation »), sinon le dossier PO à deux volets déborde sous 1440 px.
+- Suite : vue 3 Relais après revue Opus.
+
+### Phase D — vues 3 Relais et 4 Transitaire, plein poste Direction
+- Direction : plein poste par défaut avec le même bouton « Réafficher la navigation » ; les 6 colonnes tiennent à 1440 px sans défilement.
+- Composant partagé hub-phone-scanner.js (panneau Scanner téléphone + bouton flottant) utilisé par Agent Hub, Relais et Transitaire ; l'en-tête 6 étapes reste hub-phase-header.js (ajout de markup() pour le Relais).
+- Relais (relay-live.js) : onglets Réception & tri / Remise client (n), indicateurs (KOMBOX à réceptionner, reçues, articles à contrôler, commandes alimentées) calculés sur les manifestes d'arrivage existants, en-tête 6 étapes, « KOMBOX confiées au relais ». Un scan ouvre le manifeste, aucune mutation. Non projeté : indicateurs si les arrivages sont indisponibles ; code relais du poste (absent des lectures actuelles).
+- Transitaire (shipping-customs-workspace.js) : vue partenaire (nom, « Partenaire externe »), scanner, en-tête 6 étapes, « Uniquement les expéditions confiées à ce partenaire », « Aucune expédition confiée » ; nom du partenaire = company_name ou full_name de la session, sinon « Transitaire ».
+- Captures : fidelite-v42/relais-*.png et transitaire-*.png. Pas de QR de test (accepté).
+
+### Phase D — finitions (revue Opus de dc9e58031)
+- En-tête 6 étapes : variante compacte du composant canonique hub-phase-header.js (pastille + libellé, étape courante en accent léger), utilisée par Relais et Transitaire.
+- Relais et Transitaire : plein poste par défaut avec « Réafficher la navigation » (composant hub-focus-toggle.js, même classe de corps que le poste Hub) ; plus de marge blanche à gauche.
+- Transitaire : la carte « Uniquement les expéditions confiées à ce partenaire » liste les expéditions de la lecture existante (international) ; la chaîne réelle n'affiche plus son tableau pour ce rôle, ses gestes (Confirmer le transit, etc.) restent. Captures relais-app.png et transitaire-app.png régénérées.

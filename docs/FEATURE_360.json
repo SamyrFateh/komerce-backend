@@ -18983,11 +18983,16 @@
             ]
           },
           "services": {
-            "count": 61,
+            "count": 63,
             "files": [
               {
                 "declared": "public/dashboards/canonical/js/hub-phase-header.js",
                 "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/dashboards/canonical/js/hub-phone-scanner.js",
+                "resolvedPath": "public/dashboards/canonical/js/hub-phone-scanner.js",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -19288,6 +19293,11 @@
               {
                 "declared": "tests/unit/hub-phase-header.test.js",
                 "resolvedPath": "tests/unit/hub-phase-header.test.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "tests/unit/hub-phone-scanner.test.js",
+                "resolvedPath": "tests/unit/hub-phone-scanner.test.js",
                 "status": "resolved-on-disk-no-header"
               }
             ]
@@ -19898,7 +19908,7 @@
             ]
           }
         },
-        "totalFiles": 227,
+        "totalFiles": 229,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

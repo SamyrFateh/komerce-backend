@@ -209,3 +209,14 @@ test('C2 : manifeste compact complet, aucune transition si une COMBOX non sortie
  expect(all(root,n=>n.attributes['data-journey-next-task']!==undefined)).toHaveLength(0);
  expect(ctx.fetch).not.toHaveBeenCalled();
 });
+
+test('V42 Transitaire : hideShipmentList retire le tableau des expéditions, sans autre liste concurrente',()=>{
+  const row={reference:'EXP-1',stage:'hub_ready',forwarder_name:'Atlas',hub_unit_count:2};
+  const base={marketCode:'KM',journeyTab:'transport',user:{role:'agent_transitaire'},reload:()=>{}};
+  const withList=node('main');panel.render({createElement:node},withList,{...base},[row]);
+  expect(all(withList,n=>n.className==='kmc-journey-table-wrap')).toHaveLength(1);
+  const hidden=node('main');panel.render({createElement:node},hidden,{...base,hideShipmentList:true},[row]);
+  expect(all(hidden,n=>n.className==='kmc-journey-table-wrap')).toHaveLength(0);
+  expect(all(hidden,n=>n.tagName==='TABLE')).toHaveLength(0);
+  expect(all(hidden,n=>n.className==='kmc-journey-title')).toHaveLength(1);
+});
