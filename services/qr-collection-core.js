@@ -387,6 +387,26 @@ async function recordClientSessionScan({ client, sessionId, agent, code }) {
   return { refused: false, orders, scanned: orders.reduce((n, o) => n + o.scanned, 0) };
 }
 
+// Un colis (parcel) est la plus petite unité que le moteur canonique remet. Il est couvert quand
+// CHACUN de ses articles a été attesté (scanné) en quantité reçue. Fonction pure, testée.
+function selectCoveredParcels(parcelRows, unitsByItem) {
+  const remaining = new Map(Object.entries(unitsByItem));
+  const parcels = new Map();
+  for (const r of parcelRows) {
+    if (!parcels.has(r.parcel_id)) parcels.set(r.parcel_id, []);
+    parcels.get(r.parcel_id).push({ item: r.order_item_id, qty: Number(r.qty_received) });
+  }
+  const selected = [];
+  for (const [parcelId, lines] of parcels) {
+    const covered = lines.every(l => l.item && l.qty > 0 && (remaining.get(l.item) || 0) >= l.qty);
+    if (!covered) continue;
+    lines.forEach(l => remaining.set(l.item, remaining.get(l.item) - l.qty));
+    selected.push(parcelId);
+  }
+  const leftover = [...remaining.values()].reduce((n, v) => n + v, 0);
+  return { selected, leftover };
+}
+
 async function confirmClientPickupSession({ client, sessionId, agent }) {
   const session = await lockOpenSession(client, sessionId, agent);
   // Atomic single consumption: a concurrent or replayed confirm finds status<>'OPEN'.
@@ -394,27 +414,44 @@ async function confirmClientPickupSession({ client, sessionId, agent }) {
     `UPDATE pickup_client_sessions SET status='CONSUMED', closed_at=now()
       WHERE id=$1 AND status='OPEN' RETURNING id`, [session.id]);
   if (!consumed) throw new SessionError(409, 'PICKUP_SESSION_NOT_OPEN');
-  const { rows: items } = await client.query(
-    `SELECT order_id, COUNT(*)::int AS units FROM pickup_client_session_items WHERE session_id=$1 GROUP BY order_id`,
-    [session.id]);
-  if (!items.length) throw new SessionError(409, 'PICKUP_SESSION_EMPTY');
+  // Le scan article n'est qu'une attestation de présence ; la remise reste celle du moteur canonique.
+  const { rows: attested } = await client.query(
+    `SELECT a.order_id, a.order_item_id, COUNT(*)::int AS units
+       FROM pickup_client_session_items i
+       JOIN hub_scan_labels l ON l.id=i.label_id
+       JOIN hub_purchase_allocations a ON a.id=l.allocation_id
+      WHERE i.session_id=$1 GROUP BY a.order_id, a.order_item_id`, [session.id]);
+  if (!attested.length) throw new SessionError(409, 'PICKUP_SESSION_EMPTY');
+  const { memberParcelPredicate } = require('./parcel-order-membership');
   const { recordCanonicalCollection } = require('./pickup-collection-recorder');
+  const byOrder = new Map();
+  for (const r of attested) {
+    if (!byOrder.has(r.order_id)) byOrder.set(r.order_id, {});
+    byOrder.get(r.order_id)[r.order_item_id] = Number(r.units);
+  }
   const results = [];
-  for (const item of items) {
+  for (const [orderId, unitsByItem] of byOrder) {
     // Re-check eligibility under the order lock (fail-closed on payment).
     const { rows: [order] } = await client.query(
       `SELECT o.* FROM orders o WHERE o.id=$3 AND ${ELIGIBLE_ORDER_SQL} FOR UPDATE OF o`,
-      [session.user_id, session.relais_id, item.order_id]);
+      [session.user_id, session.relais_id, orderId]);
     if (!order) throw new SessionError(409, 'PICKUP_SESSION_ORDER_NOT_ELIGIBLE');
+    const { rows: parcelRows } = await client.query(
+      `SELECT p.id AS parcel_id, pi.order_item_id, pi.qty_received
+         FROM parcels p JOIN parcel_items pi ON pi.parcel_id=p.id
+        WHERE ${memberParcelPredicate('p', '$1')} AND p.status='available'
+        ORDER BY p.available_at NULLS LAST, p.created_at ASC, p.id ASC`, [orderId]);
+    const { selected, leftover } = selectCoveredParcels(parcelRows, unitsByItem);
+    // Attested units that do not complete an available parcel cannot be handed over: refuse everything.
+    if (!selected.length || leftover > 0) throw new SessionError(409, 'PICKUP_SESSION_UNITS_NOT_COVERED');
     let last = null;
-    // The canonical recorder hands over exactly one parcel per call: one call per scanned unit.
-    for (let i = 0; i < item.units; i++) {
+    for (const parcelId of selected) {
       last = await recordCanonicalCollection({
-        client, order, agentId: agent.id, role: agent.role,
+        client, order, agentId: agent.id, role: agent.role, parcelId,
         pickupMethod: 'PICKUP_CODE', notes: 'Remise client via session de retrait V35',
       });
     }
-    results.push({ order_id: order.id, reference: order.reference, units: item.units,
+    results.push({ order_id: order.id, reference: order.reference, parcels: selected.length,
       order_status: last.orderStatus, partial: last.partial });
   }
   // After a partial pickup the old credential is dead: the client must obtain a new one.
@@ -432,5 +469,5 @@ module.exports = {
   resolveQrCollection, issueOrRotateQrToken,
   SessionError, SESSION_MAX_ATTEMPTS,
   issueClientPickupCredential, openClientPickupSession, recordClientSessionScan,
-  confirmClientPickupSession, cancelClientPickupSession,
+  confirmClientPickupSession, cancelClientPickupSession, selectCoveredParcels,
 };

@@ -1,4 +1,4 @@
--- @migration 460_order_wave_close_all_handed_off.sql
+-- @migration 461_order_wave_close_all_handed_off.sql
 -- @domain orders
 -- @purpose V35 D1 #5239: a client wave stays open while units of the same client and relay remain to hand over.
 ALTER TABLE public.order_delivery_waves DROP CONSTRAINT IF EXISTS chk_order_wave_close;

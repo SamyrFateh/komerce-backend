@@ -43,6 +43,7 @@ async function recordCanonicalCollection({
   notes,
   authorizationVersion = null,
   documentChecked = false,
+  parcelId = null, // V35 : remise d'un colis précis (session de retrait) ; null = comportement historique
 }) {
   if (!client) throw new Error('_recordCanonicalCollection: client transactionnel requis');
   if (!order || order.status !== 'available') {
@@ -88,6 +89,7 @@ async function recordCanonicalCollection({
     step: 'collected',
     scan_id: scan.id,
     target_one_available: true,
+    target_parcel_id: parcelId,
     scanned_by: agentId,
     notes,
   }, client);

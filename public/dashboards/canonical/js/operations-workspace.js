@@ -1765,7 +1765,14 @@
         printBox.addEventListener('click',event=>openLabelPrint(event,printBox.href));
         cell.append(createQr,printBox,pdfLink('boxes',box.unit_id,'a4'),pdfLink('boxes',box.unit_id,'thermal'));
       }else{
-        cell.appendChild(text(doc,'small','kmc-workspace-note','Étiquette COMBOX après fermeture et contrôle du contenu.'));
+        // V35 : le QR de la COMBOX existe dès sa création et ne change pas à la fermeture.
+        const printOpen=doc.createElement('a');
+        printOpen.href=endpointFor(context.marketCode,'labels/boxes/'+encodeURIComponent(box.unit_id)+'/print?format=thermal');
+        printOpen.target='_blank';printOpen.rel='noopener';
+        printOpen.textContent='Imprimer QR COMBOX';
+        printOpen.setAttribute('data-hub-print-box','');
+        printOpen.addEventListener('click',event=>openLabelPrint(event,printOpen.href));
+        cell.append(printOpen,pdfLink('boxes',box.unit_id,'a4'),pdfLink('boxes',box.unit_id,'thermal'));
       }
       const readyBoxCode=value=>value===box.reference||
         /^KQ1_[A-F0-9]{32}$/i.test(String(value||''))||
@@ -1846,16 +1853,20 @@
         add.addEventListener('click',fill);
         if((box.contents||[]).length){
           const close=makeActionButton(doc,'Fermer la COMBOX','close-box');
+          const weight=field('Poids de la COMBOX (kg)','Poids positif de la COMBOX '+box.reference+' en kilogrammes');
+          weight.setAttribute('data-hub-box-weight','');weight.setAttribute('inputmode','decimal');
           close.addEventListener('click',()=>{
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant fermeture.','critical');return;}
+            const weightKg=Number(String(weight.value||'').replace(',','.'));
+            if(!Number.isFinite(weightKg)||weightKg<=0){setFeedback(context.root,'Indiquez un poids positif avant fermeture.','critical');return;}
             runAction(context,close,{
               url:endpointFor(context.marketCode,'boxes/'+encodeURIComponent(box.unit_id)+'/close'),
-              body:{box_reference_scan:boxScan.value.trim()},
+              body:{box_reference_scan:boxScan.value.trim(),weight_kg:weightKg},
               runningMessage:'Contrôle du contenu et fermeture…',
               successMessage:box.reference+' fermée et prête pour la suite.',
             }).catch(()=>{});
           });
-          cell.appendChild(close);
+          cell.append(weight,close);
         }
       }
       }

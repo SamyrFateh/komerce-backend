@@ -109,7 +109,7 @@ const STEP_TO_ORDER_STATUS = Object.freeze({
  *                                            FOR UPDATE de hub.js pendant tout le sync.
  * @returns {Promise<{synced: boolean, parcelsUpdated: number, orderStatus: string|null}>}
  */
-async function syncScanToParcels({ order_id, step, scan_id, target_one_available = false, order_item_id = null, scanned_by = null, notes = null, skipHistory = false }, dbClient = null) {
+async function syncScanToParcels({ order_id, step, scan_id, target_one_available = false, target_parcel_id = null, order_item_id = null, scanned_by = null, notes = null, skipHistory = false }, dbClient = null) {
   // FIX-004: utiliser le client de transaction si fourni, sinon le pool
   const q = dbClient || db;
 
@@ -133,10 +133,11 @@ async function syncScanToParcels({ order_id, step, scan_id, target_one_available
        FROM parcels p
        WHERE ${memberParcelPredicate('p', '$1')}
          AND p.status = 'available'
+         AND ($2::uuid IS NULL OR p.id = $2::uuid)
        ORDER BY p.available_at NULLS LAST, p.created_at ASC, p.id ASC
        FOR UPDATE OF p
        LIMIT 1`,
-      [order_id]
+      [order_id, target_parcel_id]
     );
     parcels = rows;
 

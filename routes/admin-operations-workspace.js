@@ -539,6 +539,26 @@ router.get(
   }
 );
 
+// V35 R2 : scan d'une KOMBOX au relais = lecture seule (contenu attendu + repère), avant tout scan article.
+router.get(
+  '/market/:marketCode/relay/boxes/scan',
+  attachRelayExecutionCapability('execution.parcel.receive'),
+  requireRole(['agent_relais']),
+  async(req,res,next)=>{
+    try{
+      if(!req.user||!req.user.relais_id) return res.status(403).json({code:'HUB_LABEL_RELAY_SCOPE_REQUIRED'});
+      const label=await hubLabels.resolveLabel(db,{
+        code:req.query.code,marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,
+      });
+      const expectation=await require('../services/relay-shipment-receipt').readBoxExpectation({
+        marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,label,
+      });
+      res.set('Cache-Control','private, no-store');
+      return res.json({ok:true,...expectation});
+    }catch(err){return sendWorkspaceError(err,res,next);}
+  }
+);
+
 // Composition des KOM-BOX depuis Hub Live : mêmes commandes canoniques que /api/hub/* (hub-operations), avec le marché
 // du Workspace imposé côté serveur (allocation et contenu du carton doivent appartenir au marché).
 async function boxScanMatches(q, scannedValue, box, marketId) {
@@ -643,9 +663,15 @@ router.post(
   requireHubWorkspaceAction,
   async (req, res, next) => {
     try {
+      const body = req.body || {};
+      // V35 : poids positif obligatoire à la fermeture (refus si absent, nul, négatif ou non numérique).
+      const weightKg = typeof body.weight_kg === 'number' || /^\d{1,6}(?:[.,]\d{1,3})?$/.test(String(body.weight_kg || ''))
+        ? Number(String(body.weight_kg).replace(',', '.')) : NaN;
+      if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 100000) {
+        return res.status(400).json({ error: 'Poids de la COMBOX positif obligatoire', code: 'HUB_BOX_WEIGHT_REQUIRED' });
+      }
       const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
       if (refused) return res.status(refused.status).json(refused.body);
-      const body = req.body || {};
       const result = await db.withTransaction(async client => {
         const { rows: [box] } = await client.query(
           "SELECT id, reference, state FROM hub_physical_units WHERE id=$1 AND unit_type='MARKET_PARCEL' FOR UPDATE",
@@ -669,6 +695,7 @@ router.post(
             details: { operator_action: 'close_combox' },
           });
         }
+        await physicalIdentity.recordBoxGrossWeight(client, { unitId: box.id, weightKg });
         return { id: box.id, state: 'PACKED', already_closed: false };
       });
       return res.json(result);

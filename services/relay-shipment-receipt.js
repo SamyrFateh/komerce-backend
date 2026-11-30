@@ -106,6 +106,43 @@ async function listRelayShipments({ market, relaisId = null }, q = db) {
   return { market: { id: market.id, code: market.code }, shipments: out };
 }
 
+/**
+ * V35 R2 : le scan d'une KOMBOX au relais est une LECTURE. Contenu attendu (placements article -> box) et repère
+ * de regroupement (moteur de vagues) sont affichés AVANT le scan article ; aucune écriture, aucun nouveau schéma.
+ * L'attestation reste par article (receiveShipment) ; la disponibilité se calcule par unité attestée.
+ */
+async function readBoxExpectation({ marketId, relaisId, label }, q = db) {
+  if (!marketId || !relaisId || !label || label.target_type !== 'COMBOX' || !label.physical_unit_id) {
+    fail(404, 'RELAY_BOX_NOT_FOUND', 'KOMBOX introuvable pour ce relais');
+  }
+  const { rows: [h] } = await q.query(
+    `SELECT h.shipment_id, s.reference AS shipment_reference, s.stage
+       FROM international_shipment_hub_units h JOIN international_shipments s ON s.id = h.shipment_id
+      WHERE h.physical_unit_id = $1 AND s.market_id = $2 ORDER BY h.attached_at DESC LIMIT 1`,
+    [label.physical_unit_id, marketId]);
+  if (!h) fail(404, 'RELAY_BOX_NOT_IN_SHIPMENT', 'Cette KOMBOX n’est dans aucune expédition');
+  const expected = (await loadExpected(q, h.shipment_id, relaisId)).filter((e) => e.unit_id === label.physical_unit_id);
+  const itemIds = [...new Set(expected.map((e) => e.order_item_id))];
+  const { rows: receipts } = itemIds.length ? await q.query(
+    `SELECT order_item_id, received_qty FROM international_shipment_relay_receipts
+      WHERE shipment_id = $1 AND order_item_id = ANY($2::uuid[])`, [h.shipment_id, itemIds]) : { rows: [] };
+  const receiptBy = new Map(receipts.map((r) => [r.order_item_id, Number(r.received_qty)]));
+  const orderIds = [...new Set(expected.map((e) => e.order_id))];
+  const { rows: waves } = orderIds.length ? await q.query(
+    `SELECT o.id AS order_id, w.client_code FROM orders o
+       LEFT JOIN order_delivery_waves w ON w.id = o.delivery_wave_id WHERE o.id = ANY($1::uuid[])`, [orderIds]) : { rows: [] };
+  const codeBy = new Map(waves.map((w) => [w.order_id, w.client_code || null]));
+  return {
+    shipment_reference: h.shipment_reference, stage: h.stage, box_reference: expected[0] ? expected[0].unit_ref : null,
+    items: expected.map((e) => ({
+      order_item_id: e.order_item_id, product: e.product_name, expected_in_box: Number(e.in_box),
+      repere: codeBy.get(e.order_id) || null, // repère du moteur ; null si le moteur est désactivé
+      attested: receiptBy.has(e.order_item_id),
+      received: receiptBy.has(e.order_item_id) ? receiptBy.get(e.order_item_id) : null,
+    })),
+  };
+}
+
 function parseLines(body) {
   const raw = body && body.lines;
   if (!Array.isArray(raw) || !raw.length) fail(400, 'RELAY_RECEIPT_LINES_REQUIRED', 'lines[] obligatoire (une entrée par article reçu)');
@@ -208,4 +245,4 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   return outcome;
 }
 
-module.exports = { listRelayShipments, receiveShipment, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };
+module.exports = { listRelayShipments, receiveShipment, readBoxExpectation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };

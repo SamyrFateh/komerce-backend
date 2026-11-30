@@ -1,4 +1,4 @@
--- @migration 458_hub_combox_label_at_creation.sql
+-- @migration 459_hub_combox_label_at_creation.sql
 -- @domain logistics
 -- @purpose V35 #5239: the KOMBOX QR identity exists from box creation and never changes; destination relay is bound once at first fill.
 -- A box has no destination before its first article is placed, so relais_id becomes nullable for COMBOX labels only.
@@ -25,3 +25,9 @@ CREATE TRIGGER hub_scan_labels_identity_immutable BEFORE UPDATE ON public.hub_sc
   FOR EACH ROW EXECUTE FUNCTION public.hub_scan_label_identity_immutable();
 COMMENT ON COLUMN public.hub_scan_labels.relais_id IS
   'Relais de destination ; NULL seulement pour une COMBOX encore vide, lié une seule fois au premier remplissage.';
+
+-- V35: poids brut positif de la KOMBOX, saisi à la fermeture (refus applicatif si absent ou <= 0).
+ALTER TABLE public.hub_physical_units ADD COLUMN IF NOT EXISTS gross_weight_kg numeric(9,3);
+ALTER TABLE public.hub_physical_units DROP CONSTRAINT IF EXISTS chk_hub_physical_units_gross_weight_positive;
+ALTER TABLE public.hub_physical_units ADD CONSTRAINT chk_hub_physical_units_gross_weight_positive
+  CHECK (gross_weight_kg IS NULL OR gross_weight_kg > 0);

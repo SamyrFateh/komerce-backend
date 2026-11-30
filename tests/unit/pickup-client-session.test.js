@@ -70,9 +70,14 @@ function fakeDb({ orders, labels }) {
         return { rows: eligible(a[0], a[1]).map(o => ({ id: o.id, reference: o.reference,
           scanned: items.filter(i => i.session_id === a[2] && i.order_id === o.id).length })) };
       }
-      if (sql.includes('GROUP BY order_id')) {
+      if (sql.includes('GROUP BY a.order_id, a.order_item_id')) {
         const by = {}; items.filter(i => i.session_id === a[0]).forEach(i => { by[i.order_id] = (by[i.order_id] || 0) + 1; });
-        return { rows: Object.entries(by).map(([order_id, units]) => ({ order_id, units })) };
+        return { rows: Object.entries(by).map(([order_id, units]) => ({ order_id, order_item_id: 'it-' + order_id, units })) };
+      }
+      if (sql.includes('FROM parcels p JOIN parcel_items pi')) {
+        // o1 = un colis de 2 unités ; o2 = un colis d'1 unité ; o1 a un second colis de 1 unité
+        const parcels = { o1: [['p1a', 2], ['p1b', 1]], o2: [['p2', 1]] }[a[0]] || [];
+        return { rows: parcels.map(([parcel_id, qty_received]) => ({ parcel_id, order_item_id: 'it-' + a[0], qty_received })) };
       }
       if (sql.includes('FOR UPDATE OF o')) return { rows: eligible(a[0], a[1]).filter(o => o.id === a[2]) };
       throw new Error('SQL inattendu: ' + sql);
@@ -178,8 +183,9 @@ describe('V35 R3 — session de retrait client x relais', () => {
     await core.recordClientSessionScan({ client: db.client, sessionId, agent, code: 'FFFFFFF2' });
     await core.recordClientSessionScan({ client: db.client, sessionId, agent, code: 'BBBBBBB2' });
     const out = await core.confirmClientPickupSession({ client: db.client, sessionId, agent });
-    expect(recordCanonicalCollection).toHaveBeenCalledTimes(3);
-    expect(out.results.map(r => [r.order_id, r.units]).sort()).toEqual([['o1', 2], ['o2', 1]]);
+    // Le moteur canonique remet exactement les colis couverts par les unités attestées : p1a (2 unités) et p2.
+    expect(recordCanonicalCollection.mock.calls.map(c => c[0].parcelId).sort()).toEqual(['p1a', 'p2']);
+    expect(out.results.map(r => [r.order_id, r.parcels]).sort()).toEqual([['o1', 1], ['o2', 1]]);
     expect(out.needs_new_credential).toBe(false);
     await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent }))
       .rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_OPEN' });
@@ -203,6 +209,24 @@ describe('V35 R3 — session de retrait client x relais', () => {
     const { sessionId } = await core.openClientPickupSession({ client: db.client, credential: cred.code, agent });
     await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent }))
       .rejects.toMatchObject({ code: 'PICKUP_SESSION_EMPTY' });
+  });
+
+  test('une unité attestée complète le petit colis seul, sans toucher le colis de 2 unités', async () => {
+    const db = fakeDb({ orders: [order('o1')], labels: [label('a', 'o1', 'AAAAAAA2')] });
+    const cred = await core.issueClientPickupCredential({ client: db.client, userId: U.client, relaisId: U.relay });
+    const { sessionId } = await core.openClientPickupSession({ client: db.client, credential: cred.code, agent });
+    await core.recordClientSessionScan({ client: db.client, sessionId, agent, code: 'AAAAAAA2' });
+    const out = await core.confirmClientPickupSession({ client: db.client, sessionId, agent });
+    expect(recordCanonicalCollection.mock.calls.map(c => c[0].parcelId)).toEqual(['p1b']);
+    expect(out.results[0].parcels).toBe(1);
+  });
+
+  test('selectCoveredParcels : sous-ensemble exact, reliquat refusé', () => {
+    const rows = [{ parcel_id: 'p1', order_item_id: 'i', qty_received: 2 }, { parcel_id: 'p2', order_item_id: 'i', qty_received: 1 }];
+    expect(core.selectCoveredParcels(rows, { i: 3 })).toEqual({ selected: ['p1', 'p2'], leftover: 0 });
+    expect(core.selectCoveredParcels(rows, { i: 1 })).toEqual({ selected: ['p2'], leftover: 0 });
+    expect(core.selectCoveredParcels(rows, { i: 4 })).toEqual({ selected: ['p1', 'p2'], leftover: 1 });
+    expect(core.selectCoveredParcels(rows, { other: 2 })).toEqual({ selected: [], leftover: 2 });
   });
 
   test('annulation : aucune remise enregistrée', async () => {

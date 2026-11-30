@@ -1472,7 +1472,14 @@ async function recordPhysicalUnitOutcome(executor, {
   return { noop: false, unit, outbox_event_id: outboxEventId };
 }
 
+async function recordBoxGrossWeight(executor, { unitId, weightKg }) { // V35 poids positif à la fermeture
+  const kg = Number(weightKg);
+  if (!(kg > 0 && kg <= 100000)) throw new HubPhysicalError('HUB_BOX_WEIGHT_REQUIRED', 'Poids positif obligatoire');
+  await executor.query("UPDATE hub_physical_units SET gross_weight_kg=$2 WHERE id=$1 AND unit_type='MARKET_PARCEL' AND gross_weight_kg IS NULL", [unitId, kg]);
+}
+
 module.exports = {
+  recordBoxGrossWeight,
   HubPhysicalError,
   UNIT_TYPES,
   UNIT_STATES,

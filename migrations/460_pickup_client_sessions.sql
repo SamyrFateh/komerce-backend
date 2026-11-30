@@ -1,4 +1,4 @@
--- @migration 459_pickup_client_sessions.sql
+-- @migration 460_pickup_client_sessions.sql
 -- @domain logistics
 -- @purpose V35 #5239 R3: one opaque client credential (QR or code) opens one pickup session per client x relay.
 -- Only hashes are stored. A credential is single-use (ISSUED -> OPEN -> CONSUMED|CANCELLED|EXPIRED|REVOKED).
