@@ -14362,6 +14362,13 @@
       {
         "feature": "logistics",
         "category": "tests",
+        "declared": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+        "resolvedPath": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
         "declared": "tests/unit/relay-product-return-intake.test.js",
         "resolvedPath": "tests/unit/relay-product-return-intake.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -42894,6 +42901,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "middleware/rate-limit.js"
+              },
+              {
                 "sourceFileId": "routes/parcel-label.js",
                 "targetFile": "db.js"
               },
@@ -42979,6 +42990,10 @@
               },
               {
                 "sourceFileId": "tests/integration/relay-shipment-receipt-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -43410,6 +43425,10 @@
                 "targetFile": "services/verify-qr-collection.js"
               },
               {
+                "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "targetFile": "services/qr-collection-core.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-return-intake-postgres.test.js",
                 "targetFile": "services/relay-return-compensation-service.js"
               },
@@ -43444,6 +43463,10 @@
               {
                 "sourceFileId": "tests/unit/pickup-collection-recorder.test.js",
                 "targetFile": "services/order-status-machine.js"
+              },
+              {
+                "sourceFileId": "tests/unit/pickup-collection-recorder.test.js",
+                "targetFile": "services/order-mutation-service.js"
               },
               {
                 "sourceFileId": "tests/unit/scan-operations.test.js",
@@ -46423,10 +46446,6 @@
               {
                 "sourceFileId": "services/qr-collection-core.js",
                 "targetFile": "utils/parcelSync.js"
-              },
-              {
-                "sourceFileId": "services/qr-collection-core.js",
-                "targetFile": "services/parcel-order-membership.js"
               },
               {
                 "sourceFileId": "services/qr-collection-core.js",
@@ -52319,7 +52338,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2437
+        "filesObserved": 2438
       },
       "boutique": {
         "filesObserved": 220,

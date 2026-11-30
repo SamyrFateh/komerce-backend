@@ -19251,7 +19251,7 @@
             ]
           },
           "tests": {
-            "count": 102,
+            "count": 103,
             "files": [
               {
                 "declared": "tests/e2e-api/hub-membership-readers.e2e.test.js",
@@ -19341,6 +19341,11 @@
               {
                 "declared": "tests/integration/market-transport-sale-rates-postgres.test.js",
                 "resolvedPath": "tests/integration/market-transport-sale-rates-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
+                "resolvedPath": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19786,7 +19791,7 @@
             ]
           }
         },
-        "totalFiles": 206,
+        "totalFiles": 207,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

@@ -9,7 +9,7 @@
  *                { ok:true, order, token, expiresAt, rotated } | { ok:false, response:{status,body} }
  * @depends       db.js (via client fourni par l'appelant), services/order-status-machine.js, services/scan-write-service.js, utils/parcelSync.js
  * @used-by       services/verify-qr-collection.js, services/scan-operations.js, routes/orders/qr.js
- * @db-read       orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, pickup_client_sessions, pickup_client_session_items
+ * @db-read       orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
  * @db-write      orders, pickup_client_sessions, pickup_client_session_items
  * @db-write-via:scan-write-service scans
  * @db-txn        caller_transaction_required
