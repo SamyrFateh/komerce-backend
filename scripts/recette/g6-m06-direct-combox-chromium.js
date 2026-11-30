@@ -215,10 +215,10 @@ async function main(){
    section=await openBoxes(actor.page);const closeRow=rowFor(section,actor.page);
    await closeRow.waitFor({state:'visible',timeout:25000});
    await humanFill(null,closeRow.locator('[data-hub-box-scan]'),BOXREF);
-   const closeBody={box_reference_scan:BOXREF};
+   await humanFill(null,closeRow.locator('[data-hub-box-weight]'),'1.5');
    const closed=await gesture(actor,'close-combox',API+'/boxes/'+boxId+'/close',
     closeRow.locator('[data-workspace-action="close-box"]'),
-    b=>b&&b.box_reference_scan===BOXREF&&Object.keys(b).length===1);
+    b=>b&&b.box_reference_scan===BOXREF&&Number(b.weight_kg)===1.5&&Object.keys(b).length===2);
    check(closed.state==='PACKED','G6_M06_COMBOX_CLOSE_RESPONSE_INVALID');
   }finally{await actor.ctx.close();}
   await runtime();

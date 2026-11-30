@@ -34,10 +34,11 @@ describe('M06 receipt quantity is derived from real UI expected quantities',()=>
  });
  test('Chromium fills its validated exact payload; keeps physical PostgreSQL oracle',()=>{
   const s=fs.readFileSync(path.join(__dirname,'../../scripts/recette/g6-canonical-relay-receipt-chromium.js'),'utf8');
-  expect(s).toContain('planFullReceiptLines(rows,{itemIds:ITEMS,totalUnits:SC.units})');
-  expect(s).toContain('String(expectedLines[i].received_qty)');
-  expect(s).toContain('const expected={proof_ref:PROOF,lines:expectedLines}');
-  expect(s).not.toContain("humanFill(null,field.nth(i),'1')");
+  // V35 : plus de quantité saisie ; un geste de scan par article, quantités dérivées côté serveur.
+  expect(s).toContain('planScans(await articleCodesForShipment(db,ID');
+  expect(s).toContain('scanArticlesOnCard(card,plan.codes,{humanFill,humanPress})');
+  expect(s).toContain('sameBody(payload,PROOF,plan.codes)');
+  expect(s).not.toContain('input[data-relay-received]');
   expect(s).toContain("after.items.every(i=>Number(i.qty_received)===SC.units");
   expect(s).toContain("after.receipts.length===SC.items");
  });

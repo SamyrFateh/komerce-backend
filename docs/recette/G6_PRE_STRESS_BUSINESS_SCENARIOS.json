@@ -3,7 +3,7 @@
   "source_doc": "docs/recette/G6_PRE_STRESS_BUSINESS_SCENARIOS.md",
   "basis_issue": 3754,
   "created": "2026-11-12",
-  "allowed_env": "Railway staging jetable",
+  "allowed_env": "Railway staging (recette exclusive)",
   "browser_viewport": {
     "width": 1440,
     "height": 900
@@ -46,7 +46,7 @@
       "markets": [
         "KM"
       ],
-      "title": "Fournisseur réel -> catalogue approuvé -> prix/exposition KM -> vrai panier/boutique/POST commande -> cash simulé -> engagement PO puis autorisation paiement -> réception Hub -> sac/KOM-BOX -> transitaire/douane -> Relais -> remise -> finance",
+      "title": "Fournisseur réel -> catalogue approuvé -> prix/exposition KM -> vrai panier/boutique/POST commande -> cash simulé -> engagement PO puis autorisation paiement -> réception Hub -> KOMBOX directe -> transitaire/douane -> Relais -> remise -> finance",
       "expected": "Une filiation source→commande→colis→remise, quantités et coûts sans doubles",
       "priority": "P0",
       "verdict": "NOT_PROVEN",
@@ -419,7 +419,7 @@
         "CM",
         "CG"
       ],
-      "title": "Sac/carton incomplet",
+      "title": "KOMBOX incomplète (contenu, poids, destination)",
       "expected": "Pas de fermeture ni départ non conforme",
       "priority": "P0",
       "verdict": "NOT_PROVEN",
@@ -941,7 +941,7 @@
       "écart prix confirmé",
       "annulation/remboursement partiel"
     ],
-    "correlation_tree": "order_item -> source/supplier -> PO/purchase_line -> manual_purchase (C04) -> Hub receipt -> bag/KOM-BOX/shipment -> Relay receipt -> parcel_item -> pickup scan -> finance/document/notification"
+    "correlation_tree": "order_item -> source/supplier -> PO/purchase_line -> manual_purchase (C04) -> Hub receipt -> KOMBOX/shipment -> Relay receipt -> parcel_item -> pickup scan -> finance/document/notification"
   },
   "transversal_oracles": {
     "O-ECO": {

@@ -27,6 +27,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Install Boutique test dependencies used by pr:preflight
+        run: npm ci --prefix public/boutique
       - run: npm run pr:preflight
       - run: npx playwright install --with-deps chromium
       - name: UX2 PO filter and preserved history with Chromium

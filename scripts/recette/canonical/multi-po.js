@@ -3,7 +3,7 @@
  * @domain orders
  * @layer script
  * @owner backend-core
- * @purpose Read-only inventory and loop plan of the import branch of a multi-PO order (M03): one mono-supplier mono-market PO per source, one consolidated customer bag.
+ * @purpose Read-only inventory and loop plan of the import branch of a multi-PO order (M03): one mono-supplier mono-market PO per source, one KOMBOX filled directly.
  * @impact-areas staging-only
  */
 'use strict';
@@ -12,7 +12,7 @@ const MIN_IMPORT_POS=3;
 // Étapes jouées UNE FOIS PAR PO (un geste = une mutation, scripts historiques paramétrés par G6_CANONICAL_PO_ID).
 const PER_PO_STAGES=Object.freeze(['HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK']);
 // Étapes jouées UNE FOIS PAR COMMANDE (sac client unique consolidé, KOM-BOX, expédition, douane, relais, remise).
-const ORDER_STAGES=Object.freeze(['HUB_CUSTOMER_BAG','HUB_KOM_BOX','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP']);
+const ORDER_STAGES=Object.freeze(['HUB_KOMBOX_DIRECT','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP']);
 const IMPORT_STAGES=Object.freeze(['HUB_PO',...PER_PO_STAGES,...ORDER_STAGES]);
 // Lignes IMPORT de la commande avec leur PO (lecture seule). Une ligne locale n'a jamais de ligne d'achat.
 const IMPORT_SQL=`

@@ -23,7 +23,7 @@ describe('G6 M03 mixed basket',()=>{
  });
  test('M01 and M02 effective parameters strictly unchanged',()=>{
   expect(SCENARIO_STAGE_IDS.M01).toBe(STAGE_IDS);expect(SCENARIO_STAGE_IDS.M02).toBe(M02_STAGE_IDS);
-  expect(STAGE_IDS).toHaveLength(15);expect(M02_STAGE_IDS).toEqual(['BUYER','RELAY_CASH','LOCAL_RELAY_AVAILABLE','LOCAL_CLIENT_PICKUP']);
+  expect(STAGE_IDS).toHaveLength(14);expect(M02_STAGE_IDS).toEqual(['BUYER','RELAY_CASH','LOCAL_RELAY_AVAILABLE','LOCAL_CLIENT_PICKUP']);
   for(const [m,price] of [['KM',5990],['CM',7987],['CG',7987]]){
    const p=buyerParams({G6_TARGET_MARKET:m,G6_M03_BASKET:'{"x":1}'});
    expect(p).toEqual({scenario:'M01',market:m,product_ref:'KPR-000165',expected_price:price,source:'FIXED_CATALOGUE',fulfillment:null});

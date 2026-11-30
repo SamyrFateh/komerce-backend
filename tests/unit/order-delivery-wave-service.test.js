@@ -139,15 +139,16 @@ describe('order delivery waves — référence commerciale unique', () => {
     })).rejects.toThrow('ORDER_WAVE_RECIPIENT_NOT_VERIFIED');
   });
 
-  test('première remise ferme la vague dans la même transaction', async () => {
+  test('vague fermée seulement quand plus rien n’est à remettre (D1), même transaction', async () => {
     const before = process.env.KOMERCE_ENV;
     const flag = process.env.KOMERCE_ORDER_WAVES_ENABLED;
     try {
       process.env.KOMERCE_ENV = 'staging';
       process.env.KOMERCE_ORDER_WAVES_ENABLED = '1';
       const query = jest.fn().mockResolvedValue({ rows: [{ id: 'wave1' }] });
-      await expect(waves.closeWaveOnFirstHandoff({ query }, 'order1')).resolves.toBe(true);
-      expect(query.mock.calls[0][0]).toContain("close_reason='FIRST_HANDOFF'");
+      await expect(waves.closeWaveWhenFullyHandedOff({ query }, 'order1')).resolves.toBe(true);
+      expect(query.mock.calls[0][0]).toContain("close_reason='ALL_HANDED_OFF'");
+      expect(query.mock.calls[0][0]).toContain("o2.status NOT IN ('collected','cancelled','refunded')");
     } finally {
       if (before == null) delete process.env.KOMERCE_ENV; else process.env.KOMERCE_ENV = before;
       if (flag == null) delete process.env.KOMERCE_ORDER_WAVES_ENABLED; else process.env.KOMERCE_ORDER_WAVES_ENABLED = flag;

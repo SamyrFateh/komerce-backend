@@ -36,6 +36,7 @@ const OUT=path.resolve('test-results/g6-canonical-client-pickup');
 const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {startTraceAfterAuth}=require('./canonical/observability');
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress}=require('./canonical/actors/human-gestures');
+const V35=require('./canonical/v35-pickup-session');
 const report={schema:'komerce-g6-client-pickup/1',scenario_id:'M01',market:MK.code,reference:env.G6_CANONICAL_ORDER_REFERENCE||'KL1WGP6',
  order_id:ID,parcel_id:PARCEL,shipment_id:SHIPMENT,provenance:'SIMULATED / STAGING ONLY',
  verdict:'BLOCKED',events:[],external_supplier_calls:0,external_payment_executed:false,
@@ -89,6 +90,8 @@ async function customer(browser,owner,opts={}){
  await page.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),m=req.method();
   if(['GET','HEAD','OPTIONS'].includes(m))return route.continue();
+  // V35 « Mes retraits » : l'émission du justificatif par le bouton de l'écran client est la seule écriture client autorisée en plus de l'OTP.
+  if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/pickup/client-session/credential')return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/auth/otp/request'&&requestCount++===0)return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname==='/api/auth/otp/verify'&&verifyCount++===0)return route.continue();
   if(url.origin===BASE&&m==='POST'&&url.pathname===revealPath&&rotateCount++===0){
@@ -120,6 +123,8 @@ async function customer(browser,owner,opts={}){
   await startTraceAfterAuth(ctx);
   await runtime();
   report.events.push({key:'client-otp',http:200,role:'client',order_reference:targetReference});save();
+  // V35 : le client n'obtient plus un code de commande ; son justificatif de retrait (QR/code client x relais) ouvre une session au relais.
+  if(opts.sessionOnly)return {ctx,page};
   await humanGoto(page,'/boutique/?market='+MK.code+'&tab=track',{waitUntil:'domcontentloaded'});
   const card=page.locator('.k-myorder-card[data-ref="'+targetReference+'"]');
   await card.waitFor({state:'visible',timeout:30000});await humanClick(null,card);
@@ -214,6 +219,47 @@ async function relay(browser,code,expectedRelay){
   return user.id;
  }finally{await actor.ctx.close()}
 }
+// V35 : retrait par SESSION (QR/code client x relais) — le relais scanne chaque article (QR d'étiquette import, code SKU stock local),
+// puis confirme globalement. Une remise atomique par commande ; aucune écriture SQL, aucun contournement de l'écran.
+async function relaySession(browser,token,expectedRelay,{orderId=ID}={}){
+ const actor=await login(browser,'E2E_AGENT_RELAIS_','agent_relais');
+ try{
+  const me=await actor.page.request.get('/api/auth/me'),user=await me.json();
+  const {rows:staff}=await db.query('SELECT id,role::text AS role,relais_id FROM users WHERE id=$1',[user.id]);
+  check(me.ok()&&staff.length===1&&staff[0].role==='agent_relais'&&staff[0].relais_id===expectedRelay,
+   'G6_PICKUP_RELAY_ACTOR_MISMATCH');
+  await V35.allowSessionWrites(actor.page);
+  actor.page.on('dialog',d=>d.accept());
+  const codes=await V35.scanCodesForOrder(db,orderId);
+  check(codes.length>0,'G6_PICKUP_PREREQ_MISSING_ATTESTED_UNITS');
+  const open=await V35.openSessionScreen(actor.page,token,MK.code);
+  check(open.opened,'G6_PICKUP_SCREEN_MISSING_SESSION_OPEN_'+open.text);
+  report.events.push({key:'relay-session-open',role:'agent_relais',ui:true,credential_masked:'********'});save();
+  for(const code of codes){
+   const r=await V35.scanScreen(actor.page,code);
+   check(r.tone==='success','G6_PICKUP_PRODUCT_GAP_SCAN_REFUSED_'+r.text);
+  }
+  report.events.push({key:'relay-session-scans',count:codes.length,counter:(await actor.page.locator('[data-pickup-counter]').textContent()||'').trim()});save();
+  await V35.confirmScreen(actor.page);
+  report.events.push({key:'relay-session-confirm',role:'agent_relais',ui:true});save();await runtime();
+  const {rows:[once]}=await db.query(`SELECT o.status::text AS status,
+     (SELECT COUNT(*)::int FROM scans s WHERE s.order_id=o.id AND s.step='collected') AS collect_scans,
+     (SELECT COUNT(*)::int FROM scans s WHERE s.order_id=o.id AND s.step='collected' AND s.pickup_method='PICKUP_CODE') AS code_scans,
+     (SELECT COUNT(*)::int FROM pickup_client_sessions k WHERE k.user_id=o.user_id AND k.relais_id=o.relais_id AND k.status='CONSUMED') AS consumed_sessions
+    FROM orders o WHERE o.id=$1`,[orderId]);
+  const MIXED=LOCAL_MIXED;
+  if(MIXED&&once?.status==='collected')throw Error('G6_M03_ORDER_COLLECTED_BEFORE_IMPORT_DELIVERY');
+  report.pickup_scan_oracle={phase:env.G6_CANONICAL_PHASE,previous_scans:PRE,expected_total:1+PRE,collected_scans:once?.collect_scans??null,
+   pickup_code_scans:once?.code_scans??null,consumed_sessions:once?.consumed_sessions??null,order_status:once?.status??null};save();
+  check(once&&(MIXED?true:once.status==='collected')&&once.collect_scans===1+PRE&&once.code_scans===1+PRE&&once.consumed_sessions>=1&&
+    actor.blocked.length===0,'G6_PICKUP_SESSION_HANDOFF_NOT_RECORDED');
+  // Le justificatif est consommé : le rejouer est refusé en rouge (jamais deux remises).
+  const replay=await V35.openSessionScreen(actor.page,token,MK.code);
+  check(!replay.opened&&replay.tone==='critical','G6_PICKUP_PRODUCT_GAP_CREDENTIAL_REUSED');
+  report.second_handoff_ui={credential_replay_refused:true,pg_collect_scans:once.collect_scans,second_post_attempted:false};
+  return user.id;
+ }finally{await actor.ctx.close()}
+}
 async function main(){
  let browser,clientContext;
  try{
@@ -240,10 +286,9 @@ async function main(){
   const buyer={id:owner.user_id,email:owner.email,phone:owner.phone,role:owner.role};
   check(await verifyMarkedG6Buyer(db,buyer,env),'G6_PICKUP_EXISTING_MARKED_BUYER_REQUIRED');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const c=await customer(browser,buyer);clientContext=c.ctx;
-  const agent=await relay(browser,c.code,owner.relais_id);
-  // Never include the code in any log, screenshot or report. Wipe local reference.
-  c.code=null;
+  const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
+  const token=await V35.credentialFor(c.page,owner.relais_id,report,MK.code);save();
+  const agent=await relaySession(browser,token,owner.relais_id,{orderId:ID});
   const after=await state();
   report.after={base:after.base,orders:after.orders.map(o=>({id:o.id,status:o.status,payment_status:o.payment_status,secret_exists:!!o.pickup_secret_hash})),
     lines:after.lines,receipts:after.receipts,scans:after.scans};
@@ -264,4 +309,4 @@ async function main(){
 }
 if(require.main===module)main();
 // M02 (LOCAL_STOCK) réutilise les gestes client (code) et relais (saisie clavier) sans les dupliquer.
-module.exports={customer,relay};
+module.exports={customer,relay,relaySession};

@@ -44,6 +44,8 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
+      - name: Install Boutique test dependencies used by pr:preflight
+        run: npm ci --prefix public/boutique
       - name: Install real Chromium
         run: npx playwright install --with-deps chromium
       - name: Seven PO clicks and three T3/T9/T10 tasks in real Chromium, without HTTP

@@ -19,7 +19,7 @@ jest.mock('../../services/operations-workspace', () => ({
   OperationsWorkspaceError: class OperationsWorkspaceError extends Error {},
 }));
 jest.mock('../../utils/logger', () => ({
-  child: () => ({ error: jest.fn() }),
+  child: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }),
 }));
 
 const { _test } = require('../../routes/admin-operations-workspace');

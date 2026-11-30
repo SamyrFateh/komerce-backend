@@ -1094,3 +1094,11 @@ La migration 456 étend `supplier_payment_settlements` sans réécriture des fai
 ### On Demand V1 — migration 457 (intended_migration_schema)
 
 Ces objets sont prévus, non confirmés live sur Railway. Les dossiers sont bornés au client et au marché ; les messages distinguent canal client et interne. Les photos privées sont limitées en taille, contrôlées par dossier et purgées après clôture. Les contraintes de `client_notifications` permettent les réponses On Demand sans modifier le circuit commande. Aucun paiement, commande ou rail express activé.
+
+## V35 #5239 : schémas visés (non vérifiés live)
+
+<!-- schema-pending: pickup_client_sessions, pickup_client_session_items (migration 460, session de retrait client x relais, hashes seulement, mode intended_migration_schema) -->
+
+Migration 459 (`intended_migration_schema`) : `hub_physical_units.gross_weight_kg` numeric(9,3) nullable, strictement positif, posé à la fermeture de la KOMBOX ; `hub_scan_labels.relais_id` devient nullable pour les étiquettes COMBOX (lié une seule fois au premier remplissage). Migration 461 : `order_delivery_waves.close_reason` accepte `ALL_HANDED_OFF`.
+
+Migration 462 (`intended_migration_schema`) : `international_shipment_relay_receipts.box_unit_id` uuid nullable (FK `hub_physical_units`) rend l'attestation de réception relais additive par (expédition, article, KOMBOX), pour qu'une même ligne répartie sur deux KOMBOX arrivant à des moments différents se reçoive box par box. Unicité `(shipment_id, order_item_id, COALESCE(box_unit_id, nil))` ; `NULL` = attestation d'article historique couvrant toutes les KOMBOX ; une attestation d'article et une attestation par KOMBOX ne coexistent jamais pour le même article (trigger de portée) ; `box_unit_id` ne change plus une fois posé. Les lecteurs somment par article.

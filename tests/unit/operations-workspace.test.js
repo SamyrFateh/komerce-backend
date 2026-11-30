@@ -90,9 +90,9 @@ describe('operations-workspace.js — composition directe COMBOX (#3900)', () =>
   const ui = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
   test('COMBOX et articles exposent la preuve SCAN ou MANUAL', () => {
     expect(ui).toContain("boxScan.setAttribute('data-hub-box-scan','')");
-    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Mode dégradé · constat manuel']");
+    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']");
     expect(ui).toContain("evidence_method:'SCAN',evidence_code:code.value.trim()");
-    expect(ui).toContain("evidence_method:'MANUAL',evidence_ref:proofRef");
+    expect(ui).toContain("evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef");
     expect(ui).toContain('data-receive-manual-proof');
     expect(ui).toContain('data-receive-manual-toggle');
     expect(ui).not.toContain('data-hub-bag-preparation');

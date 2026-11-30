@@ -7,7 +7,7 @@ const step=(id,requires=[])=>({id,requires,produces:[id.toLowerCase()+'_proof'],
 describe('G6 Golden declarative stage registry (non-mutating)',()=>{
  test('one contract module per Golden stage, preserving full M01 chain',()=>{
   const modules=loadGoldenStages(),g=stageGraph(modules);
-  expect(modules).toHaveLength(15);
+  expect(modules).toHaveLength(14);
   expect(g.order).toEqual(STAGE_IDS);
   expect(resolvePhase('BUYER_CASH',g).id).toBe('RELAY_CASH');
   expect(resolvePhase('CLIENT_PICKUP',g).roles).toEqual(['client','agent_relais']);
@@ -36,7 +36,7 @@ describe('G6 Golden declarative stage registry (non-mutating)',()=>{
  });
  test.each([
   'HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION',
-  'HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX'
+  'HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'
  ])('%s requires actual executor and independent oracle',async id=>{
   const stage=resolvePhase(id);
   const proof={stage_id:id,reference:'TEST-ORDER',external_supplier_calls:0};
@@ -68,13 +68,13 @@ describe('G6 Golden declarative stage registry (non-mutating)',()=>{
  });
  test('historical phase aliases and all registered stage IDs remain unambiguous',()=>{
   const graph=stageGraph(loadGoldenStages());
-  expect(graph.order).toHaveLength(15);
-  expect(new Set(graph.order).size).toBe(15);
+  expect(graph.order).toHaveLength(14);
+  expect(new Set(graph.order).size).toBe(14);
   expect(resolvePhase('BUYER_CASH',graph).id).toBe('RELAY_CASH');
   expect(graph.order.slice(3)).toEqual([
    'HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION',
-   'HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG',
-   'HUB_KOM_BOX','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'
+   'HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT',
+   'HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'
   ]);
   expect(()=>resolvePhase('UNKNOWN_STAGE',graph)).toThrow(/NOT_REGISTERED/);
  });

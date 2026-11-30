@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 848
-- Files with full headers: 784
-- Files with lite headers: 64
-- Files with any headers: 848
+- Scanned code files: 850
+- Files with full headers: 785
+- Files with lite headers: 65
+- Files with any headers: 850
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2194
-- Edges: 10991
-- DB tables: 265
-- Doctrines: 868
+- Graph nodes: 2201
+- Edges: 11020
+- DB tables: 269
+- Doctrines: 869
 - Impact areas: 213
-- Unresolved code edges: 1020
+- Unresolved code edges: 1022
 - Tables multi-écrivains directs (>=2): 100
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -45,7 +45,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - infrastructure: 25
 - inventory: 2
 - local-stock: 4
-- logistics: 76
+- logistics: 77
 - logistics,purchasing: 1
 - loyalty: 3
 - market: 10
@@ -56,7 +56,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - notification: 22
 - notifications: 2
 - operations: 11
-- orders: 43
+- orders: 44
 - payment: 30
 - payments: 1
 - platform-ops: 2
@@ -87,6 +87,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - domain-logic: 1
 - entrypoint: 1
 - external-adapter: 2
+- frontend: 1
 - infrastructure: 1
 - machine: 1
 - manual-test: 1
@@ -95,7 +96,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - route: 140
 - route-manifest: 1
 - schema: 1
-- service: 523
+- service: 524
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -504,6 +505,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/hub-inbound-reconciliation.js — hub-inbound-reconciliation (logistics, high, full)
 - services/hub-internal-invoice-service.js — hub-internal-invoice-lifecycle (settlement, high, full)
 - services/hub-physical-codes.js — hub-physical-codes (logistics, high, full)
+- services/hub-physical-proof.js — hub-physical-proof (logistics, high, full)
 - services/hub-procurement-dossier.js — hub-procurement-dossier (logistics, high, full)
 - services/hub-receive-idempotency.js — hub-receive-idempotency (logistics, high, full)
 - services/hub-reception-quality-plan.js — hub-reception-quality-plan (logistics, high, full)
@@ -762,6 +764,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - public/boutique/js/b-pdp-curation-suggestions.js -> owner public/boutique/js/b-modal-suggestions.js (recommendations-b-pdp-curation-suggestions)
 - public/boutique/js/b-product-open-contract.js -> owner public/boutique/js/b-modal-core.js (catalog-b-product-open-contract)
 - public/boutique/js/b-share-phone-guard.js -> owner public/boutique/js/b-share-cart.js (boutique-b-share-phone-guard)
+- public/boutique/js/b-withdrawals.js -> owner backend-core (boutique-withdrawals)
 - public/boutique/js/card-config.js -> owner public/boutique/js/b-catalog.js (boutique-card-config)
 - public/boutique/js/cart-product-summary.js -> owner public/boutique/js/b-cart.js (cart-product-summary)
 - public/boutique/js/checkout-desktop-style.js -> owner public/boutique/js/b-checkout.js (checkout-desktop-style-loader)

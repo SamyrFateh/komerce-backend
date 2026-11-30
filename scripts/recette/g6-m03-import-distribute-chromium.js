@@ -17,14 +17,13 @@ const {humanGoto,humanClick}=require('./canonical/actors/human-gestures');
 const MK=require('./canonical/market-profile').marketProfile(process.env);
 const env=process.env;
 const ORDER=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
-const BAG=env.G6_CANONICAL_BAG_ID;
 const EXPECTED=Number(env.G6_M03_IMPORT_ITEMS);
 const OUT=path.resolve('test-results/g6-m03-parcel-distribution');
 const API='/api/admin/workspaces/operations/market/'+MK.code+'/orders/'+encodeURIComponent(REF||'')+'/distribute';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const SHA=/^[a-f0-9]{40}$/;
 const report={schema:'komerce-g6-m03-import-distribution/1',scenario_id:'M03',market:MK.code,
- reference:REF,order_id:ORDER,bag_id:BAG,verdict:'BLOCKED',staging_only:true,
+ reference:REF,order_id:ORDER,verdict:'BLOCKED',staging_only:true,
  external_supplier_calls:0,external_payment_executed:false,production_permitted:false};
 const check=(ok,code)=>{if(!ok)throw Error(code)};
 const save=()=>{fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n')};
@@ -47,16 +46,12 @@ async function snapshot(){
   +"pi.order_item_id,pi.quantity::int AS quantity,oi.fulfillment_source::text AS lane "
   +"FROM parcel_items pi JOIN parcels p ON p.id=pi.parcel_id JOIN order_items oi ON oi.id=pi.order_item_id "
   +"WHERE oi.order_id=$1 AND p.status<>'cancelled' AND p.cancelled_at IS NULL ORDER BY p.id,oi.id",[ORDER]);
- const {rows:[bag]}=await db.query(
-  "SELECT id,order_id,state::text AS state,unit_type::text AS unit_type FROM hub_physical_units WHERE id=$1",[BAG]);
- return {order,items,memberships,bag};
+ return {order,items,memberships};
 }
 function attest(s,{after=false}={}){
  check(s.order?.id===ORDER&&s.order?.reference===REF&&s.order?.simulation_scope==='G6-BUYER'&&
   s.order?.payment_status==='paid'&&['ordered','preparation','available'].includes(s.order?.status),
   'G6_M03_DISTRIBUTION_ORDER_SCOPE_INVALID');
- check(s.bag?.id===BAG&&s.bag?.order_id===ORDER&&s.bag?.state==='PACKED'&&s.bag?.unit_type==='HANDLING_UNIT',
-  'G6_M03_DISTRIBUTION_BAG_NOT_PHYSICALLY_PACKED');
  const imports=s.items.filter(x=>x.lane==='IMPORT');
  const locals=s.items.filter(x=>x.lane==='LOCAL_STOCK');
  check(imports.length===EXPECTED&&locals.length===1&&s.items.length===EXPECTED+1&&
@@ -87,9 +82,9 @@ async function main(){
    env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.NODE_ENV==='test'&&
    env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&
    env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.G6_CANONICAL_SCENARIO==='M03'&&
-   env.G6_CANONICAL_PHASE==='HUB_KOM_BOX'&&env.G6_DYNAMIC_FRESH_ORDER==='1'&&
+   env.G6_CANONICAL_PHASE==='HUB_KOMBOX_DIRECT'&&env.G6_DYNAMIC_FRESH_ORDER==='1'&&
    env.STAGING_BASE_URL==='https://komerce-backend-production.up.railway.app'&&
-   env.G6_TARGET_MARKET===MK.code&&UUID.test(String(ORDER))&&UUID.test(String(BAG))&&
+   env.G6_TARGET_MARKET===MK.code&&UUID.test(String(ORDER))&&
    SHA.test(String(env.E2E_EXPECTED_DEPLOY_SHA))&&
    /^[A-Z0-9-]{6,64}$/.test(String(REF))&&EXPECTED===3&&!!env.DATABASE_URL,
    'G6_M03_DISTRIBUTION_OWNER_STAGING_GUARD');
@@ -100,7 +95,7 @@ async function main(){
   report.sha=await runtime();
   const before=await snapshot();
   attest(before);
-  report.before={order_status:before.order.status,bag_state:before.bag.state,
+  report.before={order_status:before.order.status,
     imported_items:before.items.filter(x=>x.lane==='IMPORT').length,
     imported_parcels:0};
   save();

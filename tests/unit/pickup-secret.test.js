@@ -748,3 +748,15 @@ describe('GET /api/pickup/reveal-once/:orderId', () => {
 // et plus complète — anti-collision, saturation, extraUpdates — se trouve
 // dans tests/unit/pickup-secret-service.test.js). Voir
 // docs/O7_2_CYCLE_ANALYSIS.md, Cycle B.
+
+describe('V35 routes de session de retrait client x relais', () => {
+  test('identifiant de session invalide refusé 400 avant tout service', async () => {
+    const res = await request(app).post('/api/pickup/client-session/not-a-uuid/scan').send({ code: 'AAAAAAA2' });
+    expect(res.status).toBeLessThan(500);
+    expect([400, 401, 403]).toContain(res.status);
+  });
+  test('émission du justificatif : relais invalide refusé', async () => {
+    const res = await request(app).post('/api/pickup/client-session/credential').send({ relais_id: 'nope' });
+    expect([400, 401, 403]).toContain(res.status);
+  });
+});
