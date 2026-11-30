@@ -106,7 +106,7 @@ async function articleQr(allocationId,index){
  return l?.qr_value||null;
 }
 const boxPlacements=async id=>Number((await db.query('SELECT COALESCE(SUM(quantity),0)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[id])).rows[0].n);
-const boxScans=async id=>Number((await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1',[id])).rows[0].n);
+const boxScans=async id=>Number((await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL',[id])).rows[0].n);
 async function runN15(browser){
  report.box_ref=BOX15;report.shipment_ref=SHIP15;save();
  const OTHER_ORDER=env.G6_N15_OTHER_ORDER_ID,OTHER_RELAY=env.G6_N15_OTHER_RELAY_ID;
@@ -271,7 +271,7 @@ async function runN16(browser){
  report.box_ref=BOX16;report.shipment_ref=SHIP16;save();
  const box=(await unitByRef(BOX16))[0];
  check(box&&box.state==='PACKED','G6_N16_PRECONDITION_BOX_NOT_PACKED');
- const {rows:[l]}=await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1',[box.id]);
+ const {rows:[l]}=await db.query('SELECT count(*)::int AS n FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL',[box.id]);
  check(l.n>=1,'G6_N16_PRECONDITION_BOX_WITHOUT_SCANNED_UNITS');
  const {rows:[fillable]}=await db.query('SELECT allocation_id,physical_unit_id AS box_id FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL ORDER BY id LIMIT 1',[box.id]);
  check(!!fillable,'G6_N16_PRECONDITION_BOX_WITHOUT_PLACEMENT');

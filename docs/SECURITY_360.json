@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-30T15:50:08.644Z",
+  "generatedAt": "2026-11-30T17:35:59.141Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 927,
-    "protected": 870,
+    "total": 928,
+    "protected": 871,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2461,6 +2461,14 @@
     },
     {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/shipment",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/unfill",
       "level": "PROTECTED",
       "roles": [
         "admin",

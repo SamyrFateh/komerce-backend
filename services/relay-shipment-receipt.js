@@ -172,7 +172,7 @@ async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes)
             EXISTS (SELECT 1 FROM international_shipment_hub_units h WHERE h.shipment_id = $2 AND h.physical_unit_id = bs.box_unit_id) AS in_shipment
        FROM hub_scan_labels l
        JOIN hub_purchase_allocations a ON a.id = l.allocation_id
-       LEFT JOIN hub_scan_label_box_scans bs ON bs.label_id = l.id
+       LEFT JOIN hub_scan_label_box_scans bs ON bs.label_id = l.id AND bs.removed_at IS NULL
       WHERE l.target_type = 'ARTICLE' AND (l.qr_value = ANY($1::text[]) OR l.short_alias = ANY($1::text[]))`,
     [normalized, shipmentId]);
   const byCode = new Map();

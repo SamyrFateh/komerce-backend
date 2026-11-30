@@ -663,6 +663,28 @@ router.post(
 );
 
 router.post(
+  '/market/:marketCode/boxes/:unitId/unfill',
+  attachHubExecutionCapability('execution.parcel.ship'),
+  requireHubWorkspaceAction,
+  async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
+      if (refused) return res.status(refused.status).json(refused.body);
+      const { rows: [box] } = await db.query('SELECT id,reference FROM hub_physical_units WHERE id=$1', [req.params.unitId]);
+      if (!await boxScanMatches(db, body.box_reference_scan, box, req.workspaceMarket.id)) {
+        return res.status(409).json({ error: 'Scannez la référence ou le QR de la COMBOX concernée', code: 'HUB_BOX_SCAN_MISMATCH' });
+      }
+      const out = await hubOps.removeFromBoxCommand({
+        box_unit_id: req.params.unitId, allocation_id: body.allocation_id, quantity: body.quantity,
+        evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
+      }, req.user.id);
+      return res.status(out.status).json(out.body);
+    } catch (err) { return sendWorkspaceError(err, res, next); }
+  }
+);
+
+router.post(
   '/market/:marketCode/boxes/:unitId/close',
   attachHubExecutionCapability('execution.parcel.ship'),
   requireHubWorkspaceAction,

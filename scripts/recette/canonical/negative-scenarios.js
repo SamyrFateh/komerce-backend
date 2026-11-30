@@ -244,8 +244,8 @@ async function oracleN15(db,{orderId,otherOrderId,boxRef,shipmentRef}){
  const {rows:pl}=await db.query('SELECT p.quantity,a.order_id FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL',[box[0].id]);
  ok(pl.length===1&&Number(pl[0].quantity)===1&&pl[0].order_id===orderId,'G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_'+pl.length);
  const {rows:[sc]}=await db.query(`SELECT count(*)::int AS own,
-   (SELECT count(*)::int FROM hub_scan_label_box_scans x JOIN hub_purchase_allocations xa ON xa.id=x.allocation_id WHERE xa.order_id=$2) AS other
-   FROM hub_scan_label_box_scans WHERE box_unit_id=$1`,[box[0].id,otherOrderId]);
+   (SELECT count(*)::int FROM hub_scan_label_box_scans x JOIN hub_purchase_allocations xa ON xa.id=x.allocation_id WHERE xa.order_id=$2 AND x.removed_at IS NULL) AS other
+   FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL`,[box[0].id,otherOrderId]);
  ok(sc.own===1,'G6_N15_PRODUCT_GAP_LABEL_SCANS_'+sc.own);
  ok(sc.other===0,'G6_N15_PRODUCT_GAP_OTHER_RELAY_LABEL_CONSUMED');
  const {rows:[l]}=await db.query("SELECT count(*)::int AS n FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box[0].id]);
@@ -276,7 +276,7 @@ async function snapN16(db,{orderId,boxRef,shipmentRef}){
  const {rows:box}=await db.query('SELECT id,state::text AS state FROM hub_physical_units WHERE reference=$1',[boxRef]);
  ok(box.length===1,'G6_N16_PRODUCT_GAP_BOX_NOT_UNIQUE_'+box.length);
  const {rows:[c]}=await db.query(`SELECT
-  (SELECT count(*)::int FROM hub_scan_label_box_scans l WHERE l.box_unit_id=$1) AS unit_scans,
+  (SELECT count(*)::int FROM hub_scan_label_box_scans l WHERE l.box_unit_id=$1 AND l.removed_at IS NULL) AS unit_scans,
   (SELECT count(*)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS effective,
   (SELECT COALESCE(SUM(p.quantity),0)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS qty,
   (SELECT count(*)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$2) AS placements,
@@ -425,7 +425,7 @@ async function oracleN36(db,{orderId}){
  ok(pl.length>0,'G6_N36_PRODUCT_GAP_NO_PLACEMENTS');
  ok(pl.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_'+[...new Set(pl.map(p=>p.evidence_method||'NULL'))].join('_'));
  // V35 : plus de lien sac-KOM-BOX ; chaque unité de KOMBOX est une saisie MANUAL d'un alias d'étiquette, jamais sans étiquette consommée.
- const {rows:fills}=await db.query(`SELECT p.id,(SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id) AS label_scans
+ const {rows:fills}=await db.query(`SELECT p.id,(SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id AND s.removed_at IS NULL) AS label_scans
    FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND p.operation_type='REPACK' AND p.removed_at IS NULL`,[orderId]);
  ok(fills.length>0,'G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
  ok(fills.every(f=>f.label_scans>0),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');

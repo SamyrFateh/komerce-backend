@@ -56,7 +56,7 @@ async function readback(){
    box.id AS box_id,box.reference AS box_reference,box.unit_type::text AS box_unit_type,box.state::text AS box_state,
    (SELECT count(*)::int FROM hub_physical_unit_placements bx WHERE bx.physical_unit_id=box.id AND bx.removed_at IS NULL) AS box_placement_count,
    (SELECT coalesce(sum(bp.quantity),0)::int FROM hub_physical_unit_placements bp WHERE bp.physical_unit_id=box.id AND bp.allocation_id=a.id AND bp.removed_at IS NULL AND bp.operation_type='REPACK' AND bp.evidence_method='SCAN' AND bp.quantity=1) AS box_placement_quantity,
-   (SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=box.id AND s.allocation_id=a.id) AS box_label_scan_count,
+   (SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=box.id AND s.allocation_id=a.id AND s.removed_at IS NULL) AS box_label_scan_count,
    (SELECT count(*)::int FROM hub_physical_units bu WHERE bu.order_id=o.id AND bu.unit_type='HANDLING_UNIT') AS customer_bag_count,
    parcel.id AS parcel_id,parcel.status::text AS parcel_status,
    (SELECT count(*)::int FROM parcels p2 JOIN parcel_items pi2 ON pi2.parcel_id=p2.id JOIN order_items oi2 ON oi2.id=pi2.order_item_id WHERE p2.order_id=o.id AND oi2.fulfillment_source='IMPORT' AND p2.status<>'cancelled') AS parcel_count,

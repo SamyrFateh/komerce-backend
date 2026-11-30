@@ -58,7 +58,7 @@ async function readState(){
  const effective=(await db.query(`SELECT e.placement_id,e.box_unit_id,e.bag_unit_id,e.allocation_id,e.quantity
   FROM hub_box_effective_placements e JOIN hub_physical_units b ON b.id=e.box_unit_id WHERE b.reference=$1`,[BOXREF])).rows;
  const scans=(await db.query(`SELECT s.label_id,s.allocation_id,s.box_unit_id FROM hub_scan_label_box_scans s
-  JOIN hub_physical_units b ON b.id=s.box_unit_id WHERE b.reference=$1`,[BOXREF])).rows;
+  JOIN hub_physical_units b ON b.id=s.box_unit_id WHERE b.reference=$1 AND s.removed_at IS NULL`,[BOXREF])).rows;
  const labels=(await db.query(`SELECT l.short_alias,l.qr_value,l.allocation_id FROM hub_scan_labels l
   JOIN hub_purchase_allocations a ON a.id=l.allocation_id WHERE a.order_id=$1 AND l.target_type='ARTICLE' ORDER BY l.allocation_id,l.unit_number`,[ORDER])).rows;
  const boxLabel=(await db.query(`SELECT count(*)::int AS n FROM hub_scan_labels l JOIN hub_physical_units b ON b.id=l.physical_unit_id

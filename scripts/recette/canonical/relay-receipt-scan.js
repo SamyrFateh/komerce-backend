@@ -16,7 +16,7 @@ async function articleCodesForShipment(db,shipmentId,relaisId){
   `SELECT a.order_item_id::text AS order_item_id,l.qr_value AS code
      FROM hub_scan_labels l
      JOIN hub_purchase_allocations a ON a.id=l.allocation_id
-     JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id
+     JOIN hub_scan_label_box_scans bs ON bs.label_id=l.id AND bs.removed_at IS NULL
      JOIN international_shipment_hub_units h ON h.physical_unit_id=bs.box_unit_id AND h.shipment_id=$1
     WHERE l.target_type='ARTICLE' AND l.relais_id=$2
     ORDER BY a.order_item_id,l.unit_number`,[shipmentId,relaisId]);

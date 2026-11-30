@@ -1180,6 +1180,8 @@ async function moveAllocationQuantity(executor, {
   evidenceRef = null,
   actorId = null,
   locationRef = null,
+  keepSourceOpen = false,
+  custodyDetails = null,
 }) {
   const db = requireExecutor(executor);
   if (!fromUnitId || !toUnitId || String(fromUnitId) === String(toUnitId)) {
@@ -1249,7 +1251,7 @@ async function moveAllocationQuantity(executor, {
       fail('HUB_BOX_ITEM_SCAN_SKU_MISMATCH');
     await db.query('SELECT id FROM hub_scan_labels WHERE id=$1 FOR UPDATE',[resolved.label_id]);
     const {rows:used}=await db.query(
-      'SELECT 1 FROM hub_scan_label_box_scans WHERE label_id=$1',[resolved.label_id]);
+      'SELECT 1 FROM hub_scan_label_box_scans WHERE label_id=$1 AND removed_at IS NULL',[resolved.label_id]);
     if(used.length) fail('HUB_BOX_ITEM_LABEL_ALREADY_USED');
     opaqueArticleLabelId=resolved.label_id;
     verifiedCode=code;
@@ -1325,7 +1327,7 @@ async function moveAllocationQuantity(executor, {
     operationType,
     actorId,
     locationRef,
-    details: { target_unit_id: toUnitId },
+    details: { target_unit_id: toUnitId, ...(custodyDetails || {}) },
   });
   await insertCustodyEvent(db, {
     physicalUnitId: toUnitId,
@@ -1346,7 +1348,8 @@ async function moveAllocationQuantity(executor, {
     [fromUnitId]
   );
   let sourceState = source.state;
-  if (Number(left.count) === 0) {
+  // V42 (C9) : une KOMBOX ouverte qu'on vide reste ouverte (keepSourceOpen) ; sinon l'unité vidée est remplacée.
+  if (Number(left.count) === 0 && !keepSourceOpen) {
     const { rows: [superseded] } = await db.query(
       `UPDATE hub_physical_units SET state = 'SUPERSEDED', updated_at = now()
         WHERE id = $1 RETURNING *`,
@@ -1477,5 +1480,7 @@ module.exports = {
   revalidateQuarantinedInbound,
   transitionPhysicalUnit,
   moveAllocationQuantity,
+  lockUnits,
+  CONTENT_MUTABLE_STATES,
   recordPhysicalUnitOutcome,
 };
