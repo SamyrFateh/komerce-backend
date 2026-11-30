@@ -32,7 +32,25 @@ async function checkBoxDestination(db, toUnitId, allocation) {
     !row.destination_ref || row.destination_ref !== allocation.destination_ref)) {
     return {code:'HUB_BOX_RELAY_MISMATCH', message:'Article destiné à un autre relais : choisissez une COMBOX de sa destination'};
   }
+  return checkBoxRail(db, toUnitId, allocation);
+}
+
+// V42 (C8) : une KOMBOX ouverte reçoit des articles de plusieurs PO, mais d'un seul rail de transport
+// (requested_transport_rail de la ligne client ; NULL = pas de choix explicite, classe distincte).
+async function checkBoxRail(db, toUnitId, allocation) {
+  if (!allocation || !allocation.order_item_id) return null;
+  const { rows: [incoming] } = await db.query(
+    'SELECT requested_transport_rail AS rail FROM order_items WHERE id=$1', [allocation.order_item_id]);
+  const rail = incoming ? incoming.rail || null : null;
+  const { rows: present } = await db.query(
+    `SELECT DISTINCT oi.requested_transport_rail AS rail FROM hub_physical_unit_placements p
+       JOIN hub_purchase_allocations a ON a.id=p.allocation_id
+       JOIN order_items oi ON oi.id=a.order_item_id
+      WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL`, [toUnitId]);
+  if (present.some(row => (row.rail || null) !== rail)) {
+    return {code:'HUB_BOX_RAIL_MISMATCH', message:'Article d’un autre rail de transport : choisissez une COMBOX du même rail'};
+  }
   return null;
 }
 
-module.exports = { checkBoxDestination };
+module.exports = { checkBoxDestination, checkBoxRail };

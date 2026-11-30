@@ -22,3 +22,26 @@ test('different or unknown relay fails closed',async()=>{
   }
   expect(await check([],{market_id:'KM',destination_ref:null})).toMatchObject({code:'HUB_BOX_RELAY_MISMATCH'});
 });
+
+describe('V42 (C8) : compatibilité de rail de transport', () => {
+  const {checkBoxRail}=require('../../services/hub-combox-destination-guard');
+  const rail=async(incomingRail,presentRails)=>{
+    const db={query:jest.fn(async(sql)=>/FROM order_items WHERE id/.test(sql)?{rows:[{rail:incomingRail}]}:{rows:presentRails.map(r=>({rail:r}))})};
+    return checkBoxRail(db,'box-1',{order_item_id:'item-1'});
+  };
+  test('positif : KOMBOX vide ou même rail, plusieurs PO sans importer',async()=>{
+    expect(await rail('SEA_STANDARD',[])).toBeNull();
+    expect(await rail('SEA_STANDARD',['SEA_STANDARD'])).toBeNull();
+    expect(await rail(null,[null])).toBeNull();
+  });
+  test('négatif : rail différent, ou rail explicite face à une absence de choix',async()=>{
+    expect(await rail('AIR_EXPRESS',['SEA_STANDARD'])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
+    expect(await rail('SEA_STANDARD',[null])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
+    expect(await rail(null,['AIR_EXPRESS'])).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
+  });
+  test('checkBoxDestination applique le rail après marché et relais',async()=>{
+    const db={query:jest.fn(async(sql)=>/FROM order_items WHERE id/.test(sql)?{rows:[{rail:'AIR_EXPRESS'}]}
+      :/requested_transport_rail/.test(sql)?{rows:[{rail:'SEA_STANDARD'}]}:{rows:[{market_id:'KM',destination_ref:'relais:A'}]})};
+    expect(await checkBoxDestination(db,'box-1',{market_id:'KM',destination_ref:'relais:A',order_item_id:'item-1'})).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
+  });
+});

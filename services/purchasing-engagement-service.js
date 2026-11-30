@@ -570,7 +570,9 @@ async function getPurchaseReconciliation(poId) {
 
 async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, context = {} } = {}) {
   requireUuid(poId, 'po_id');
-  const confirmations = parseConfirmationLines(body);
+  // V42 (C2) : « Confirmer » sans ressaisie des quantités : sans `lines`, chaque ligne non annulée est confirmée à sa quantité
+  // commandée. Seule la réception physique atteste les quantités réellement reçues ; le détail par ligne reste accepté.
+  let confirmations = body && body.lines !== undefined && body.lines !== null ? parseConfirmationLines(body) : null;
   const supplierOrderId = optionalText(body.supplier_order_id);
   const trackingUrl = optionalText(body.tracking_url);
   const trackingNumber = optionalText(body.tracking_number);
@@ -579,6 +581,12 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
 
   const outcome = await withTransaction(async (client) => {
     const po = await lockGroupedPo(client, poId, { requireDraft: false });
+    if (confirmations === null) {
+      const { rows: asOrdered } = await client.query(
+        'SELECT id, quantity FROM purchase_lines WHERE purchase_order_id = $1 AND cancelled_at IS NULL ORDER BY id', [po.id]);
+      if (!asOrdered.length) throw fail(409, 'PURCHASE_ORDER_HAS_NO_LINES', 'PO sans ligne active : rien à confirmer');
+      confirmations = asOrdered.map((l) => ({ id: l.id, confirmedQuantity: Number(l.quantity), price: null, currency: null }));
+    }
     const simulation = await g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller: true });
     if (simulation) {
       const { rows: [sent] } = await client.query(

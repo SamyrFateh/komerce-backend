@@ -29,6 +29,7 @@ const supply = require('../services/hub-procurement-dossier');
 const { summarizeMarket } = require('../services/hub-global-board');
 const boxShipment = require('../services/hub-box-shipment-service');
 const bagBox = require('../services/hub-bag-box-service');
+const { checkBoxRail } = require('../services/hub-combox-destination-guard');
 const physicalIdentity = require('../services/hub-physical-identity');
 const hubOps = require('../services/hub-operations');
 const shipmentJourney = require('../services/international-shipment-journey');
@@ -595,6 +596,10 @@ async function boxMarketGuard(unitId, marketId, allocationId) {
     if (mismatch.length) return { status: 409, body: {
       error:'Article destiné à un autre relais',code:'HUB_LABEL_BOX_RELAY_MISMATCH'
     }};
+    // V42 (C8) : même rail de transport que le contenu déjà placé (contrôle serveur, pas seulement l'écran).
+    const { rows: [allocation] } = await db.query('SELECT * FROM hub_purchase_allocations WHERE id = $1', [allocationId]);
+    const rail = await checkBoxRail(db, unitId, allocation);
+    if (rail) return { status: 409, body: { error: rail.message, code: rail.code } };
   }
   return null;
 }

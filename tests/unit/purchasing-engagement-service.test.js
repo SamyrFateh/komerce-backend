@@ -294,6 +294,24 @@ describe('confirmGroupedPurchaseOrder — garde-fous', () => {
       .rejects.toMatchObject({ status: 400, code: 'MANUAL_PURCHASE_PROOF_REQUIRED' });
   });
 
+  it('V42 (C2) : sans `lines`, chaque ligne active est confirmée à sa quantité commandée (la preuve manuelle reste exigée)', async () => {
+    scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified', trigger_mode: 'manual' })] }],
+      [/FROM purchase_lines WHERE purchase_order_id = \$1 AND cancelled_at IS NULL ORDER BY id/, { rows: [{ id: L1, quantity: 3 }] }],
+    ]);
+    await expect(engagement.confirmGroupedPurchaseOrder(PO, {}))
+      .rejects.toMatchObject({ status: 400, code: 'MANUAL_PURCHASE_PROOF_REQUIRED' });
+  });
+
+  it('V42 (C2) : sans `lines` et sans ligne active, refus explicite', async () => {
+    scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified' })] }],
+      [/FROM purchase_lines WHERE purchase_order_id = \$1 AND cancelled_at IS NULL ORDER BY id/, { rows: [] }],
+    ]);
+    await expect(engagement.confirmGroupedPurchaseOrder(PO, {}))
+      .rejects.toMatchObject({ status: 409, code: 'PURCHASE_ORDER_HAS_NO_LINES' });
+  });
+
   it('M03 manuel sans devis : prix, devise et justificatif explicitement obligatoires; aucune écriture si absents', async () => {
     const setup = () => scripted([
       [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified', trigger_mode: 'manual' })] }],
