@@ -16,6 +16,7 @@ if (!process.env.DATABASE_URL) {
   const crypto = require('crypto');
   const db = require('../../db');
   const identity = require('../../services/hub-physical-identity');
+  const removal = require('../../services/hub-box-article-removal');
   const relay = require('../../services/relay-shipment-receipt');
 
   describe('C9 : placer en A, retirer, replacer en B', () => {
@@ -36,7 +37,7 @@ if (!process.env.DATABASE_URL) {
     const place = (toUnitId, code) => db.withTransaction((c) => identity.moveAllocationQuantity(c, {
       fromUnitId: inbound, toUnitId, allocationId: allocId, quantity: 1, operationType: 'REPACK', evidenceMethod: 'SCAN', evidenceCode: code, actorId: user,
     }));
-    const remove = (boxUnitId, extra) => db.withTransaction((c) => identity.removeAllocationFromBox(c, {
+    const remove = (boxUnitId, extra) => db.withTransaction((c) => removal.removeAllocationFromBox(c, {
       boxUnitId, allocationId: allocId, quantity: 1, actorId: user, ...extra,
     }));
     const activePlacements = async () => (await q(
