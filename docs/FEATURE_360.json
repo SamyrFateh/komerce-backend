@@ -19266,7 +19266,7 @@
             ]
           },
           "tests": {
-            "count": 111,
+            "count": 112,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -19391,6 +19391,11 @@
               {
                 "declared": "tests/integration/relay-shipment-receipt-postgres.test.js",
                 "resolvedPath": "tests/integration/relay-shipment-receipt-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+                "resolvedPath": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19846,7 +19851,7 @@
             ]
           }
         },
-        "totalFiles": 218,
+        "totalFiles": 219,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

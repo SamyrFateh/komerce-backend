@@ -14383,6 +14383,13 @@
       {
         "feature": "logistics",
         "category": "tests",
+        "declared": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+        "resolvedPath": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
         "declared": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
         "resolvedPath": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -43070,6 +43077,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/relay-shipment-receipt-split-boxes-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/pickup-client-session-v35-ref-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -52419,7 +52430,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2449
+        "filesObserved": 2450
       },
       "boutique": {
         "filesObserved": 220,
