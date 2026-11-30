@@ -221,6 +221,8 @@ module.exports = {
       'tests/e2e-api/orders.pickup-code-vs-authorized-name.e2e.test.js',
       'tests/integration/hub-physical-identity-postgres.test.js',
       'tests/unit/hub-physical-proof.test.js',
+      'tests/unit/g6-v35-ref-script-contract.test.js',
+      'scripts/recette/g6-v35-ref-pickup-chromium.js',
       'tests/e2e/relay-pickup-session.spec.js',
       'tests/e2e/relay-spaces.spec.js',
       'tests/integration/hub-order-bag-ownership-postgres.test.js',
