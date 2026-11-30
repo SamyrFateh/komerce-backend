@@ -425,6 +425,8 @@
       }
       const empty=make(doc,'p','hlc-director-empty','Aucun dossier dans ce filtre.');
       list.appendChild(empty);
+      // V42 : même en-tête de parcours à six étapes que les autres phases (lecture seule).
+      if(globalThis.KomerceHubPhaseHeader)body.append(globalThis.KomerceHubPhaseHeader.render(doc,{active:'purchasing'}));
       body.append(tabs,pilot,gestion);apply();
       return payload;
     } catch(error) {

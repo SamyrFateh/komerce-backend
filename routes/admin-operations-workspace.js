@@ -240,7 +240,10 @@ router.get(
   async (req, res, next) => {
     try {
       res.set('Cache-Control', 'private, no-store');
-      const dossier = await supply.getDossier({ marketId: req.workspaceMarket.id, viewer: req.user || null });
+      const dossier = await supply.getDossier({
+        marketId: req.workspaceMarket.id, viewer: req.user || null,
+        page: { fillable: { limit: req.query.fillable_limit, offset: req.query.fillable_offset }, empty_boxes: { limit: req.query.boxes_limit, offset: req.query.boxes_offset } },
+      });
       const market = { id: req.workspaceMarket.id, code: req.workspaceMarket.code, name: req.workspaceMarket.name };
       // Exactement la même projection que le Kanban, sur le dossier déjà lu.
       const hub_journeys = summarizeMarket(market, dossier).map(row => ({

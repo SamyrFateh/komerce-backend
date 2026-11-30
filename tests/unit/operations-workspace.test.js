@@ -257,13 +257,13 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261130-hub-v42');
+    expect(html).toContain('operations-workspace.js?v=261130-hub-v42b');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261129-hub-h6-states');
     expect(html).toContain('operations-workspace.css?v=261126-hub-workshops-c1');
     expect(html).not.toContain('operations-workspace.js?v=261113-director-h4');
     const hubVersion=html.match(/hub-workstation\.js\?v=([^"]+)"/)?.[1];
-    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout','261130-v42-mode']).toContain(hubVersion);
+    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout','261130-v42-mode','261130-v42-head']).toContain(hubVersion);
     expect(html).toContain('hub-workstation.css?v='+hubVersion+'"');
     expect(html).not.toContain('hub-workstation.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-context-actions.js?v=261125-v8-retire-1');
@@ -313,4 +313,14 @@ test('Direction écart fournisseur : PO du marché et droits avant formulaire',(
  expect(src).toContain("context.decisionKind==='variance'");
  expect(src).toContain("context.dossier?.purchase_orders?.some(po=>po.id===id)");
  expect(src).toContain('api.directionVariance(panel');
+});
+
+test('V42 C7 : les réceptions par PO s\'enchaînent depuis un écran, avec échec partiel explicite et même writer', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
+  expect(src).toContain('recordReceptionOutcome(context, po, true,');
+  expect(src).toContain('recordReceptionOutcome(context, po, false,');
+  expect(src).toContain("data-chain-state', entry.ok ? 'ok' : 'failed'");
+  expect(src).toContain('data-hub-reception-next');
+  // aucun second endpoint de réception : le chaînage réutilise RECEIVE_ENDPOINT par carte
+  expect((src.match(/const RECEIVE_ENDPOINT =/g) || []).length).toBe(1);
 });

@@ -773,3 +773,8 @@ test('V42 C4 : le mode d\'achat du dossier PO est dérivé de trigger_mode et se
   expect(src).toContain("p.sent_at?'Manuel · envoi fournisseur enregistré':'Manuel · aucun envoi fournisseur enregistré'");
   expect(src).not.toMatch(/sur place/i);
 });
+
+test('V42 : la direction Hub monte le même en-tête de parcours à six étapes', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
+  expect(src).toContain("KomerceHubPhaseHeader.render(doc,{active:'purchasing'})");
+});

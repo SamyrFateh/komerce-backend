@@ -453,6 +453,40 @@
     return true;
   }
 
+  // V42 (C7) : réceptions canoniques enchaînées depuis un seul écran ; chaque PO reste une réception distincte (même writer),
+  // le résultat de chacune est conservé et un échec partiel reste explicite, sans annuler les réceptions déjà faites.
+  function recordReceptionOutcome(context, po, ok, detail) {
+    if (!Array.isArray(context.receptionChain)) context.receptionChain = [];
+    context.receptionChain.push({ id: String(po.purchase_order_id), label: `PO ${String(po.purchase_order_id).slice(0, 8)}`, ok, detail });
+  }
+
+  function renderReceptionChain(doc, context, orders, onNext) {
+    const chain = context.receptionChain || [];
+    if (!chain.length) return null;
+    const panel = doc.createElement('section');
+    panel.className = 'kmc-workspace-note';
+    panel.setAttribute('data-hub-reception-chain', '');
+    const failed = chain.filter((x) => !x.ok).length;
+    panel.appendChild(text(doc, 'strong', '', `Réceptions de cette session : ${chain.length - failed} enregistrée(s)` + (failed ? ` · ${failed} en échec` : '')));
+    const list = doc.createElement('ul');
+    for (const entry of chain) {
+      const item = text(doc, 'li', '', `${entry.label} · ${entry.ok ? 'reçue' : 'ÉCHEC'} · ${entry.detail}`);
+      item.setAttribute('data-chain-state', entry.ok ? 'ok' : 'failed');
+      list.appendChild(item);
+    }
+    panel.appendChild(list);
+    const done = new Set(chain.filter((x) => x.ok).map((x) => x.id));
+    const next = orders.find((o) => !done.has(String(o.purchase_order_id)) && String(o.purchase_order_id) !== String(context.receptionPO));
+    if (next) {
+      const button = text(doc, 'button', 'kmc-workspace-action is-secondary', 'PO suivante à recevoir');
+      button.type = 'button';
+      button.setAttribute('data-hub-reception-next', '');
+      button.addEventListener('click', () => onNext(String(next.purchase_order_id)));
+      panel.appendChild(button);
+    }
+    return panel;
+  }
+
   function createReceptionCard(doc, context, po) {
     const card = doc.createElement('article');
     card.className = 'kmc-workspace-receive-card';
@@ -859,8 +893,9 @@
         runningMessage: 'Réception en cours…',
         successMessage: receptionMessage,
         successTone: result => (result && result.quarantined ? 'critical' : 'positive'),
-        onSuccess: () => { context.receiveRefs.delete(po.purchase_order_id); },
+        onSuccess: () => { context.receiveRefs.delete(po.purchase_order_id); recordReceptionOutcome(context, po, true, `${total} article(s) reçu(s)`); },
       }).catch(error => {
+        recordReceptionOutcome(context, po, false, error && error.message ? error.message : 'Échec de la réception');
         if (error && error.code === 'HUB_RECEPTION_REFERENCE_CONFLICT') {
           context.receiveRefs.delete(po.purchase_order_id);
           setFeedback(context.root, 'Cette saisie existe déjà avec un contenu différent. Vérifiez les quantités restantes, puis recommencez.', 'critical');
@@ -1288,6 +1323,8 @@
       if(context.receivableError||context.dossierError||!context.dossier){
         body.appendChild(text(doc,'div','kmc-workspace-empty','Réception indisponible : '+(context.receivableError||context.dossierError||'dossier marché non chargé')));return;
       }
+      const chainPanel=renderReceptionChain(doc,context,orders,next=>{context.receptionPO=next;context.renderCurrent();});
+      if(chainPanel)body.appendChild(chainPanel);
       if(po)body.appendChild(createReceptionCard(doc,context,po));
       else body.appendChild(text(doc,'p','kmc-workspace-empty',id&&!dossierPO?'PO absente de ce marché.':id?'Aucune quantité attendue pour cette PO.':orders.length?'Sélectionnez une PO pour afficher uniquement son dossier.':'Aucun bon fournisseur en attente de réception.'));
       if(dossierPO){
