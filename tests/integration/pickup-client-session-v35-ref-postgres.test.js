@@ -56,7 +56,7 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
       await c.query(`INSERT INTO purchase_orders(id,order_id,supplier_id,status,trigger_mode,procurement_hub_ref,market_id,qty,supplier_sku)
                      VALUES($1,NULL,$2,'hub_received','manual','DXB',$3,NULL,NULL)`, [poId, supplier, km]);
       await c.query(`INSERT INTO hub_purchase_allocations(id,purchase_order_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref)
-                     VALUES($1,$2,$3,$4,$5,$6,$7,'{"provider":"local","version":1,"payload":{}}'::jsonb,$8,$9,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, quantity, km]);
+                     VALUES($1,$2,$3,$4,$5,$6,$7,'{"provider":"local","version":1,"payload":{"supplier_sku":"v35-ref"}}'::jsonb,$8,$9,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, quantity, km]);
       for (let n = 1; n <= labels; n++) {
         const alias = ('ABCDEFGH'.slice(0, 5) + label + String(n)).toUpperCase().slice(0, 8).padEnd(8, '2');
         aliases.push(alias);
