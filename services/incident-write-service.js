@@ -191,6 +191,47 @@ async function createSupplierShortageIncident(executor, {
   return { incident, created: true };
 }
 
+/**
+ * V42 (C3) : anomalie fournisseur par ligne d'achat et article client. Incident canonique (jamais une note) :
+ * aucune réduction de quantité, aucune annulation, aucun remboursement automatique. Idempotent tant qu'un incident
+ * de même ligne et même article est ouvert ou en cours de traitement ; un incident résolu laisse signaler une nouvelle anomalie.
+ */
+async function createSupplierLineAnomalyIncident(executor, {
+  purchaseLineId, purchaseOrderId, orderId, orderItemId, reason, actorId = null,
+}) {
+  const db = requireExecutor(executor);
+  const text = String(reason || '').trim();
+  if (!purchaseLineId || !orderItemId || text.length < 4 || text.length > 500) {
+    throw new TypeError('[createSupplierLineAnomalyIncident] purchaseLineId, orderItemId et reason (4 à 500 caractères) requis');
+  }
+  const governance = resolveGovernanceOrThrow({ incident_type: 'reconciliation_error', subtype: 'supplier_line_anomaly' });
+  const { rows: existing } = await db.query(`
+    SELECT * FROM incidents
+     WHERE incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
+       AND details->>'purchase_line_id' = $1 AND order_item_id = $2 AND status IN ('open', 'investigating')
+     LIMIT 1
+  `, [String(purchaseLineId), orderItemId]);
+  if (existing.length > 0) return { incident: existing[0], created: false };
+  const { rows: [incident] } = await db.query(`
+    INSERT INTO incidents (
+      parcel_id, order_id, order_item_id, incident_type, severity, title, description, details,
+      client_impact, detected_by, detected_source, origin_domain, resolver_domain, resolution_class, due_at
+    ) VALUES (NULL,$1,$2,'reconciliation_error','medium',$3,$4,$5,'delayed',$6,$7,$8,$9,$10,$11)
+    RETURNING *
+  `, [
+    orderId || null, orderItemId, 'Anomalie fournisseur sur une ligne d\'achat', text,
+    JSON.stringify({
+      type: 'supplier_line_anomaly', purchase_line_id: String(purchaseLineId),
+      purchase_order_id: purchaseOrderId ? String(purchaseOrderId) : null, order_item_id: String(orderItemId),
+      reported_by: actorId ? String(actorId) : null,
+    }),
+    actorId || null, actorId ? 'hub_agent' : 'system',
+    governance.origin_domain, governance.resolver_domain, governance.resolution_class,
+    computeDueAt(governance.resolution_class),
+  ]);
+  return { incident, created: true };
+}
+
 const ALERT_TYPE_TO_INCIDENT_TYPE = Object.freeze({ stuck_parcel: 'delay' });
 
 async function createAlertEngineIncidentIfNew(executor, {
@@ -510,6 +551,7 @@ async function seedIncident(executor, values) {
 
 module.exports = {
   createSupplierShortageIncident,
+  createSupplierLineAnomalyIncident,
   createScanIncident,
   createReconciliationIncident,
   createHubPhysicalReconciliationIncident,

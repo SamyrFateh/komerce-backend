@@ -42,7 +42,7 @@ describe('G6 real Chromium/PG adapter — strict scope and no historical fallbac
   }})).rejects.toThrow('G6_DYNAMIC_BUYER_CHECKPOINT_MISSING');
   expect(db.query).not.toHaveBeenCalled();
  });
- test.each(['HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'])(
+ test.each(['HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT','FORWARDER','CUSTOMS','RELAY_RECEIPT','CLIENT_PICKUP'])(
   '%s refuses to run without authenticated previous Hub checkpoint',async stageId=>{
    const a=createRealBuyerCashAdapters({db,env});
    await expect(a.executeStage({stageId,context:{}}))
@@ -59,7 +59,7 @@ describe('G6 real Chromium/PG adapter — strict scope and no historical fallbac
   const text=src.slice(start,end);
   for(const stage of ['HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING'])
    expect(text).not.toContain("'"+stage+"'");
-  for(const stage of ['HUB_RECEIVING_READBACK','HUB_CUSTOMER_BAG','HUB_KOM_BOX'])
+  for(const stage of ['HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'])
    expect(text).toContain("'"+stage+"'");
  });
  test('requires database adapter and stage evidence',()=>{

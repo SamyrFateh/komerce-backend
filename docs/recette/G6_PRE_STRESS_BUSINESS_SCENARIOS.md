@@ -8,14 +8,14 @@
 2. Sérialiser toute campagne modifiant l'affectation du compte Relais E2E partagé; restaurer la délégation même en cas d'échec. Pas de reset global de staging, pas de fausses attestations humaines.
 3. Preuve par scénario : état avant SQL, vrai geste Chromium 1440x900 et rôle, POST/GET réellement observé sans interception métier, état après PostgreSQL indépendant, journal d'audit, effets financiers ou absence d'effets. Capturer SHA, marché, RUN8 et références de tous les objets.
 4. Valeurs de verdict : PASS, FAIL, BLOCKED, NOT_PROVEN. Une CI verte pour un sous-geste n'établit pas le PASS d'une chaîne. Un refus attendu n'est PASS qu'avec UI/HTTP/SQL prouvant ZÉRO mutation illicite.
-5. Interdits : route.fulfill de succès, écriture SQL de forçage de statut, prix/publication inventés, charges PSP/fournisseur, SMS ou WhatsApp réels. Seul le staging Railway jetable est autorisé.
+5. Interdits : route.fulfill de succès, écriture SQL de forçage de statut, prix/publication inventés, charges PSP/fournisseur, SMS ou WhatsApp réels. Seul le staging Railway (environnement de recette exclusif, jamais une base jetable) est autorisé.
 6. Ordre : **M nominaux → N P0 → N P1 → recette guidée humaine → stress**. Toute chaîne import demeure BLOCKED si source réellement vendable, fournisseur central ou décisions humaines requises font défaut.
 
 ## M — Parcours positifs intégraux
 
 | ID | Marché | Geste complet exigé | Oracle de sortie |
 |---|---|---|---|
-| M01 | KM | Fournisseur réel -> catalogue approuvé -> prix/exposition KM -> vrai panier/boutique/POST commande -> cash simulé -> engagement PO puis autorisation paiement -> réception Hub -> sac/KOM-BOX -> transitaire/douane -> Relais -> remise -> finance | Une filiation source→commande→colis→remise, quantités et coûts sans doubles |
+| M01 | KM | Fournisseur réel -> catalogue approuvé -> prix/exposition KM -> vrai panier/boutique/POST commande -> cash simulé -> engagement PO puis autorisation paiement -> réception Hub -> KOMBOX directe -> transitaire/douane -> Relais -> remise -> finance | Une filiation source→commande→colis→remise, quantités et coûts sans doubles |
 | M02 | KM, CM, CG | Produit LOCAL_STOCK vendable -> vrai achat boutique -> cash test -> mise à disposition Relais -> code canonique saisi au clavier -> remise | Sans Hub, PO ou transport import ; commande, colis et lignes physiques collected |
 | M03 | KM | Panier mixte stock local + import, deux branches de traitement, deux retraits possibles | Pas de statut collected tant que les lignes import n'ont pas été remises |
 | M04 | CM | M01 avec responsable marché CM, caisse, fournisseur, transitaire et Relais CM | Prix XAF, clients et stocks CM, aucune fuite KM/CG |
@@ -40,7 +40,7 @@
 | N12 | Paiement fournisseur sans deuxième validation | Refus ; preuves d'autorisation distinctes |
 | N13 | Rupture fournisseur / backorder | Reliquat enregistré, sans réception fictive |
 | N14 | Réception partielle / excès / quantité négative | Quantités exactes, refus/incident si écart |
-| N15 | Sac/carton incomplet | Pas de fermeture ni départ non conforme |
+| N15 | KOMBOX incomplète (contenu, poids, destination) | Pas de fermeture ni départ non conforme |
 | N16 | Carton non DISPATCHED / composition figée | Refus de remise et de modification post-remise |
 | N17 | Transitaire hors rôle/marché | HTTP 403 sans transition |
 | N18 | Douane bloquée puis mainlevée | Pas de transit fictif avant autorisation |
@@ -87,7 +87,7 @@
 | C04 | M06 | Commande spéciale, achats physiques chez plusieurs petits vendeurs A/B/C sous coordination du Fournisseur central (L-A2) |
 | C05 | M03 | Import multi-fournisseurs + stock local Relais ; branche locale `NOT_APPLICABLE` pour Hub/PO |
 
-Variations à jouer quand elles s'appliquent : deux variantes du même produit et quantités multiples ; réception partielle, backorder ou excès ; consolidation multi-PO et carton multi-commandes ; écart de prix confirmé (N40) ; annulation ou remboursement partiel. Arbre de corrélation commun : `order_item → source/supplier → PO/purchase_line → achat physique (C04) → réception Hub → sac/KOM-BOX/expédition → réception Relais → parcel_item → scan de retrait → finance/document/notification`.
+Variations à jouer quand elles s'appliquent : deux variantes du même produit et quantités multiples ; réception partielle, backorder ou excès ; consolidation multi-PO et carton multi-commandes ; écart de prix confirmé (N40) ; annulation ou remboursement partiel. Arbre de corrélation commun : `order_item → source/supplier → PO/purchase_line → achat physique (C04) → réception Hub → KOMBOX directe/expédition → réception Relais → parcel_item → scan de retrait → finance/document/notification`.
 
 ### Oracles transversaux
 - **O-ECO** : N1/N2/N3 sur les objets réels ; fret non doublé, allocations causales, N3 séparé, snapshots prix/FX intacts. Complété par les contrôles Fable Q1–Q3 et les cas extrêmes ECO-X1 à ECO-X7 (voir « Oracle O-ECO » plus bas).
@@ -160,7 +160,7 @@ Le script SQL **lecture seule** [`G6_HUB_SQL_ORACLES.sql`](./G6_HUB_SQL_ORACLES.
 - **Deux campagnes, un seul contrat :** ChatGPT et Opus exécutent *exactement* le même script sur le **même SHA staging**, mais sur leurs cohortes distinctes. Enregistrer, pour chaque H1–H9, l'horodatage, les paramètres de sélection/identifiants de la cohorte, le nombre de lignes, les clés des anomalies, l'interprétation et la preuve SQL/Chromium/HTTP correspondante.
 - **Zéro anomalie non justifiée** est exigé à état stabilisé pour H1 (commande reçue bloquée), H3 (préparation sans colis), H4 (répartition excédentaire), H5a (sur-réception), H6 (sur-engagement), H7 (mélange de marchés). Les états transitoires pendant une transaction ne sont pas un FAIL : vérifier au terme de la transition et après le balayage si nécessaire.
 - **Rupture et allocations :** H2 (sous-couverture terminale) doit être rapproché de `supplier_shortage`, de l'alerte et de la décision administrative de remboursement ; une rupture légitime n'est pas automatiquement un FAIL. H5b (allocation figée vs quantité soldée) est une **investigation**, pas une assertion zéro aveugle : examiner les placements réellement reçus et exclure la quarantaine.
-- **File directrice :** H8 (colis fournisseur non rapproché >24 h) et H9 (sac/carton en attente >48 h) doivent produire une visibilité opérationnelle, une ancienneté et une alerte au seuil de 48 h dans la vue tous marchés. L'existence d'une tâche âgée n'est pas un FAIL si le suivi et la reprise sont prouvés.
+- **File directrice :** H8 (colis fournisseur non rapproché >24 h) et H9 (KOMBOX en attente >48 h) doivent produire une visibilité opérationnelle, une ancienneté et une alerte au seuil de 48 h dans la vue tous marchés. L'existence d'une tâche âgée n'est pas un FAIL si le suivi et la reprise sont prouvés.
 - **Preuve métier complémentaire obligatoire :** arrêt/redémarrage au dernier reçu, rejeu idempotent, réception partielle, refus confirmation sous le reçu, quarantaine, deux répartitions concurrentes sur PostgreSQL réel, commande manuelle M06 avec variante, rupture soldée → incident unique → réservation et exécution de remboursement validées par l'admin. Aucune autorisation de paiement ni mouvement financier n'est fabriqué par le script SQL.
 
 La source Fable est [#3998](https://github.com/SamyrFateh/komerce-backend/issues/3998). **Aucun des contrôles SQL ci-dessus n'est déclaré exécuté ni PASS par l'ajout documentaire.** La campagne E2E reste sous le GO explicite du propriétaire.
@@ -259,3 +259,7 @@ Les requêtes Fable restent **inchangées** et en lecture seule ; la portée se 
 ## Rôles de coordination
 
 **ChatGPT** : lance les workflows déjà gouvernés et consigne le run + verdict sans forçage. **Opus** : lit ce contrat identique, mappe les mêmes IDs vers suites existantes, teste séparément sur fixtures OPUS, contre-expertise les divergences et ouvre une PR par cause si nécessaire. Chacun relit les preuves de l'autre ; aucun des deux ne peut s'auto-certifier en remplaçant une preuve humaine.
+
+## Limite connue N24 : stock local
+
+Un article de stock local n a pas d identite par unite (code physique au niveau SKU). Un doublon physique n est donc pas detectable : seul le plafond de quantite restante s applique (une attestation de remise maximum par unite disponible, jamais au-dela de qty_received moins qty_collected). L oracle N24 ne pretend pas prouver l unicite physique d une unite de stock local.

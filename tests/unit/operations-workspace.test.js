@@ -90,9 +90,9 @@ describe('operations-workspace.js — composition directe COMBOX (#3900)', () =>
   const ui = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
   test('COMBOX et articles exposent la preuve SCAN ou MANUAL', () => {
     expect(ui).toContain("boxScan.setAttribute('data-hub-box-scan','')");
-    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Mode dégradé · constat manuel']");
+    expect(ui).toContain("['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']");
     expect(ui).toContain("evidence_method:'SCAN',evidence_code:code.value.trim()");
-    expect(ui).toContain("evidence_method:'MANUAL',evidence_ref:proofRef");
+    expect(ui).toContain("evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef");
     expect(ui).toContain('data-receive-manual-proof');
     expect(ui).toContain('data-receive-manual-toggle');
     expect(ui).not.toContain('data-hub-bag-preparation');
@@ -196,7 +196,7 @@ test('Hub : retour au Kanban et station étiquettes même lorsque la file est vi
   expect(src).toContain("execution ? '/admin/hub?branch=operations'");
   expect(src).toContain("labels: '[data-hub-label-printing]'");
   expect(src).toContain("if(!labelRows.size)");
-  expect(src).toContain('Aucun article reçu disponible');
+  expect(src).toContain('Aucun article à étiqueter.');
   expect(src).toContain("pdfLink('articles',line.allocation_id,'a4')");
   expect(src).toContain("pdfLink('articles',line.allocation_id,'thermal')");
 });
@@ -257,13 +257,13 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261126-hub-workshops-c1');
+    expect(html).toContain('operations-workspace.js?v=261130-hub-v42c');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
-    expect(html).toContain('hub-live-cockpit.js?v=261126-hub-workshops-c');
+    expect(html).toContain('hub-live-cockpit.js?v=261130-v42-anomaly');
     expect(html).toContain('operations-workspace.css?v=261126-hub-workshops-c1');
     expect(html).not.toContain('operations-workspace.js?v=261113-director-h4');
     const hubVersion=html.match(/hub-workstation\.js\?v=([^"]+)"/)?.[1];
-    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4']).toContain(hubVersion);
+    expect(['261125-hub-kanban-default','261125-hub-v8-fidelity','261125-v8-direction-1','261125-v8-retire-1','261125-v8-stay-1','261126-hub-reception-v3','261126-hub-workshops-c1','261126-hub-canon-market-4','261129-hub-h5-workshops','261129-hub-h6-states','261129-hub-h6-layout','261130-v42-mode','261130-v42-head','261130-v42-cols','261130-v42-cols2']).toContain(hubVersion);
     expect(html).toContain('hub-workstation.css?v='+hubVersion+'"');
     expect(html).not.toContain('hub-workstation.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-context-actions.js?v=261125-v8-retire-1');
@@ -313,4 +313,22 @@ test('Direction écart fournisseur : PO du marché et droits avant formulaire',(
  expect(src).toContain("context.decisionKind==='variance'");
  expect(src).toContain("context.dossier?.purchase_orders?.some(po=>po.id===id)");
  expect(src).toContain('api.directionVariance(panel');
+});
+
+test('V42 C7 : les réceptions par PO s\'enchaînent depuis un écran, avec échec partiel explicite et même writer', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
+  expect(src).toContain('recordReceptionOutcome(context, po, true,');
+  expect(src).toContain('recordReceptionOutcome(context, po, false,');
+  expect(src).toContain("data-chain-state', entry.ok ? 'ok' : 'failed'");
+  expect(src).toContain('data-hub-reception-next');
+  // aucun second endpoint de réception : le chaînage réutilise RECEIVE_ENDPOINT par carte
+  expect((src.match(/const RECEIVE_ENDPOINT =/g) || []).length).toBe(1);
+});
+
+test('V42 C9/pagination : retrait d\'un article et chargement explicite de la suite dans l\'atelier COMBOX', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/operations-workspace.js'), 'utf8');
+  expect(src).toContain("'/unfill'");
+  expect(src).toContain('data-hub-box-unfill');
+  expect(src).toContain('data-supply-fillable-more');
+  expect(src).toContain('fillable_offset');
 });

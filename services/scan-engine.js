@@ -702,6 +702,59 @@ async function projectCollectedPickupQuantities(client, parcelId) {
   return { parcelId, orderItemIds: ids };
 }
 
+/**
+ * V35 : remise ATOMIQUE d'une liste d'unités (retrait partiel). Seul owner de qty_collected : les unités sont
+ * réparties sur les parcel_items disponibles (qty_received - qty_collected), jamais au-delà. Un colis n'est
+ * « complet » que lorsque tous ses articles sont remis en totalité (qty_collected = quantity).
+ * @param {object} client transactionnel
+ * @param {{order_item_id:string, quantity:number}[]} units
+ * @returns {{touchedParcelIds:string[], completedParcelIds:string[]}}
+ */
+async function collectPickupUnits(client, units) {
+  if (!client || typeof client.query !== 'function') throw new Error('PICKUP_PHYSICAL_TRANSACTION_REQUIRED');
+  const wanted = new Map();
+  for (const u of units || []) {
+    if (!u || !u.order_item_id || !Number.isInteger(u.quantity) || u.quantity <= 0) throw new Error('PICKUP_UNITS_INVALID');
+    wanted.set(u.order_item_id, (wanted.get(u.order_item_id) || 0) + u.quantity);
+  }
+  if (!wanted.size) throw new Error('PICKUP_UNITS_INVALID');
+  const { rows: lines } = await client.query(
+    `SELECT pi.id, pi.parcel_id, pi.order_item_id, pi.qty_received, pi.qty_collected
+       FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+      WHERE pi.order_item_id = ANY($1::uuid[]) AND p.status = 'available' AND p.cancelled_at IS NULL
+      ORDER BY p.created_at, pi.id FOR UPDATE OF pi, p`,
+    [[...wanted.keys()]]
+  );
+  const touched = new Set();
+  for (const [itemId, qty] of wanted) {
+    let left = qty;
+    for (const line of lines.filter(l => l.order_item_id === itemId)) {
+      const take = Math.min(left, Number(line.qty_received) - Number(line.qty_collected));
+      if (take <= 0) continue;
+      await client.query('UPDATE parcel_items SET qty_collected = qty_collected + $2 WHERE id = $1', [line.id, take]);
+      line.qty_collected = Number(line.qty_collected) + take;
+      touched.add(line.parcel_id);
+      left -= take;
+      if (!left) break;
+    }
+    if (left > 0) {
+      const error = new Error('Unités non disponibles au retrait');
+      error.code = 'PICKUP_UNITS_NOT_AVAILABLE';
+      throw error;
+    }
+  }
+  const { rows: done } = await client.query(
+    `SELECT parcel_id, bool_and(qty_collected = quantity) AS complete
+       FROM parcel_items WHERE parcel_id = ANY($1::uuid[]) GROUP BY parcel_id`, [[...touched]]);
+  await client.query(
+    `UPDATE order_items oi SET qty_collected = agg.collected
+       FROM (SELECT pi.order_item_id, COALESCE(SUM(pi.qty_collected),0)::integer AS collected
+               FROM parcel_items pi JOIN parcels p ON p.id = pi.parcel_id
+              WHERE pi.order_item_id = ANY($1::uuid[]) AND p.status <> 'cancelled' GROUP BY pi.order_item_id) agg
+      WHERE oi.id = agg.order_item_id`, [[...wanted.keys()]]);
+  return { touchedParcelIds: [...touched], completedParcelIds: done.filter(d => d.complete).map(d => d.parcel_id) };
+}
+
 /** Cascade les quantités vers le champ cible pour tous les items d'un colis */
 async function cascadeQuantities(client, parcelId, qtyField) {
   // Le champ source est toujours le champ précédent dans la chaîne
@@ -1223,6 +1276,7 @@ module.exports = {
   getParcelTrace,
   syncOrderFromParcels,
   projectCollectedPickupQuantities,
+  collectPickupUnits,
   ScanError,
   // @test-only — helpers internes exposés pour les tests de caractérisation
   _assertCollectionScanAuthorized: assertCollectionScanAuthorized,

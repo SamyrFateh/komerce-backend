@@ -165,13 +165,20 @@ async function reserveWaveReference(client, { userId, recipientId, marketId, rel
   return { reference, waveId: wave.id, relayCode, clientCode: wave.client_code, orderNumber };
 }
 
-async function closeWaveOnFirstHandoff(client, orderId) {
+// V35 D1 (arbitré) : la vague d'un client dans un relais reste ouverte tant qu'une commande
+// de la même vague n'est pas terminée ; le repère reste donc identique d'une arrivée à l'autre,
+// y compris après un retrait partiel. Fermeture seulement quand plus rien n'est à remettre.
+async function closeWaveWhenFullyHandedOff(client, orderId) {
   if (!wavesEnabled()) return false;
   const { rows } = await client.query(
     `UPDATE order_delivery_waves w
-        SET closed_at=now(), close_reason='FIRST_HANDOFF'
+        SET closed_at=now(), close_reason='ALL_HANDED_OFF'
       FROM orders o
       WHERE o.id=$1 AND o.delivery_wave_id=w.id AND w.closed_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM orders o2
+           WHERE o2.delivery_wave_id=w.id
+             AND o2.status NOT IN ('collected','cancelled','refunded'))
       RETURNING w.id`,
     [orderId]
   );
@@ -180,5 +187,5 @@ async function closeWaveOnFirstHandoff(client, orderId) {
 
 module.exports = {
   LETTERS, SYMBOLS, wavesEnabled, randomClientCode, buildReference, chooseLetter,
-  reserveWaveReference, closeWaveOnFirstHandoff,
+  reserveWaveReference, closeWaveWhenFullyHandedOff,
 };

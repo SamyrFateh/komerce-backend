@@ -3,12 +3,12 @@
  * @domain logistics
  * @layer test
  * @owner backend-core
- * @purpose N15: oracle PG en lecture seule, ni sac fermé, ni carton rempli, ni expédition non conforme.
+ * @purpose N15: oracle PG en lecture seule, KOMBOX jamais PACKED sans contenu ni poids, aucun rattachement ni départ.
  * @impact-areas staging-only
  */
 'use strict';
 const id="N15_NO_CLOSURE_ORACLE";
-const requires=Object.freeze(["N15_BAG_BOX_INCOMPLETE"]);
+const requires=Object.freeze(["N15_KOMBOX_INCOMPLETE"]);
 const produces=Object.freeze(["n15_no_closure_oracle"]);
 const roles=Object.freeze(["system_readonly"]);
 async function run(ctx){

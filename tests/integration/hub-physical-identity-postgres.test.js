@@ -181,7 +181,9 @@ beforeAll(async () => {
         id uuid PRIMARY KEY,
         order_id uuid NOT NULL REFERENCES orders(id),
         sku_id uuid REFERENCES product_skus(id),
-        quantity integer NOT NULL DEFAULT 1
+        quantity integer NOT NULL DEFAULT 1,
+        -- migration 117 : lu par le garde de rail des KOMBOX (checkBoxRail)
+        requested_transport_rail text CONSTRAINT order_items_requested_transport_rail_check CHECK (requested_transport_rail IN ('SEA_STANDARD', 'AIR_EXPRESS'))
       );
       CREATE TABLE product_suppliers (id uuid PRIMARY KEY);
       CREATE TABLE purchase_orders (

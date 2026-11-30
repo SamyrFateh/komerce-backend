@@ -99,7 +99,7 @@ describe('G6 registered dynamic execution core, no fixture fallback',()=>{
  test('all-stage run still requires final independent E2E certificate',async()=>{
   const a=services();
   const result=await executeBoundJourney({context,adapters:a});
-  expect(result.stages).toHaveLength(15);
+  expect(result.stages).toHaveLength(14);
   expect(result.next_action).toBe('INDEPENDENT_FINAL_CHROMIUM_PG_CERTIFICATION_REQUIRED');
   expect(result).toMatchObject({verdict:'NOT_PROVEN',full_chain_certified:false});
  });

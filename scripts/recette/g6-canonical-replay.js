@@ -39,9 +39,6 @@ const HUB_RECEIVING=path.join(ROOT,'test-results/g6-hub-receiving/report.json');
 const RESUME_HUB_RECEIVING=path.join(ROOT,'test-results/g6-canonical-resume/g6-hub-receiving/report.json');
 const HUB_RECEIVING_READBACK=path.join(ROOT,'test-results/g6-hub-receiving-readback/report.json');
 const RESUME_RECEIVING_READBACK=path.join(ROOT,'test-results/g6-canonical-resume/g6-hub-receiving-readback/report.json');
-const CUSTOMER_BAG=path.join(ROOT,'test-results/g6-hub-customer-bag/report.json');
-const RESUME_CUSTOMER_BAG=path.join(ROOT,'test-results/g6-canonical-resume/g6-hub-customer-bag/report.json');
-const HUB_KOM_BOX=path.join(ROOT,'test-results/g6-hub-kom-box/report.json');
 const RESUME_KOM_BOX=path.join(ROOT,'test-results/g6-canonical-resume/g6-hub-kom-box/report.json');
 const HUB_SHIPMENT=path.join(ROOT,'test-results/g6-hub-shipment/report.json');
 const RESUME_SHIPMENT=path.join(ROOT,'test-results/g6-canonical-resume/g6-hub-shipment/report.json');
@@ -702,91 +699,6 @@ async function main(env=process.env) {
         evidence:'test-results/g6-hub-shipment/report.json'});
       report.next_stage='FORWARDER_RECEIPT';report.verdict='NOT_PROVEN';save();
       console.log('[g6-canonical] same KOM-BOX dispatched and handed over by Hub; forwarder receipt NOT_PROVEN');
-      return report;
-          },
-      'HUB_KOM_BOX': async()=>{
-      if(!/^\d{8,}$/.test(resumeRun)||!fs.existsSync(RESUME_CANONICAL)||!fs.existsSync(RESUME_CUSTOMER_BAG))
-        throw Error('G6_KOM_BOX_CUSTOMER_BAG_ARTIFACT_MISSING');
-      const previous=JSON.parse(fs.readFileSync(RESUME_CANONICAL,'utf8'));
-      const bag=JSON.parse(fs.readFileSync(RESUME_CUSTOMER_BAG,'utf8'));
-      const bound=validateKomBoxCheckpoint(previous,bag,scope);
-      report.resumed_from_run_id=resumeRun;report.order=bound.order;report.po_id=bound.poId;
-      report.db_fingerprint=bound.dbFingerprint;
-      report.stages=previous.stages.map(st=>({
-        id:st.id,verdict:st.verdict==='PASS_SIMULATED_STAGING'?'PASS_SIMULATED_STAGING':'PREVIOUS_RUN_PASS',
-        source_run_id:resumeRun,reference:bound.order.reference
-      }));
-      report.next_stage='HUB_KOM_BOX';save();
-      const box=await graph.byId.get('HUB_KOM_BOX').run({
-        runCertifiedStage(stageId){
-          if(stageId!=='HUB_KOM_BOX')throw Error('G6_STAGE_ID_MISMATCH_HUB_KOM_BOX');
-          return executeExisting('scripts/recette/g6-hub-kom-box-chromium.js',
-        HUB_KOM_BOX,{...env,PGOPTIONS:'-c default_transaction_read_only=on',
-          G6_CANONICAL_ORDER_ID:bound.order.id,G6_CANONICAL_ORDER_REFERENCE:bound.order.reference,
-          G6_CANONICAL_PO_ID:bound.poId,G6_CANONICAL_DB_FINGERPRINT:bound.dbFingerprint,
-          G6_CANONICAL_BAG_ID:bound.bagId,G6_CANONICAL_BAG_REF:bound.bagRef,
-          G6_CANONICAL_PARCEL_ID:bound.parcelId,G6_CANONICAL_ALLOCATION_ID:bound.allocationId});
-        }
-      });
-      graph.byId.get('HUB_KOM_BOX').validate({
-        validateCertifiedStage(stageId,proof){
-          if(stageId!=='HUB_KOM_BOX'||proof!==box)throw Error('G6_STAGE_PROOF_CONTEXT_HUB_KOM_BOX');
-          if(box.verdict!=='G6_KOM_BOX_SIMULATED_CHROMIUM_PG_PASS_PACKED'||box.order_id!==bound.order.id||
-         box.po_id!==bound.poId||box.bag_id!==bound.bagId||box.parcel_id!==bound.parcelId||
-         box.allocation_id!==bound.allocationId||box.db_fingerprint!==bound.dbFingerprint||
-         box.external_supplier_calls!==0||box.external_payment_executed!==false||
-         box.provenance!=='SIMULATED / STAGING ONLY'||!box.box_id||box.events?.length!==8)
-        throw Error('G6_KOM_BOX_FINAL_PROOF_INVALID');
-          return true;
-        }
-      },box);
-      report.stages.push({id:'HUB_KOM_BOX',verdict:'PASS_SIMULATED_STAGING',via:'Chromium_UI',
-        reference:bound.order.reference,box_id:box.box_id,box_ref:box.box_ref,
-        evidence:'test-results/g6-hub-kom-box/report.json'});
-      report.next_stage='HUB_SHIPMENT';report.verdict='NOT_PROVEN';save();
-      console.log('[g6-canonical] same sealed bag in PACKED KOM-BOX; shipment NOT_PROVEN');
-      return report;
-          },
-      'HUB_CUSTOMER_BAG': async()=>{
-      if(!/^\d{8,}$/.test(resumeRun)||!fs.existsSync(RESUME_CANONICAL)||!fs.existsSync(RESUME_RECEIVING_READBACK))
-        throw Error('G6_CUSTOMER_BAG_RECEIVING_ARTIFACT_MISSING');
-      const previous=JSON.parse(fs.readFileSync(RESUME_CANONICAL,'utf8'));
-      const receipt=JSON.parse(fs.readFileSync(RESUME_RECEIVING_READBACK,'utf8'));
-      const bound=validateCustomerBagCheckpoint(previous,receipt,scope);
-      report.resumed_from_run_id=resumeRun;report.order=bound.order;report.po_id=bound.poId;
-      report.db_fingerprint=bound.dbFingerprint;
-      report.stages=previous.stages.map(st=>({
-        id:st.id,verdict:st.verdict==='PASS_SIMULATED_STAGING'?'PASS_SIMULATED_STAGING':'PREVIOUS_RUN_PASS',
-        source_run_id:resumeRun,reference:bound.order.reference
-      }));
-      report.next_stage='HUB_CUSTOMER_BAG';save();
-      const bag=await graph.byId.get('HUB_CUSTOMER_BAG').run({
-        runCertifiedStage(stageId){
-          if(stageId!=='HUB_CUSTOMER_BAG')throw Error('G6_STAGE_ID_MISMATCH_HUB_CUSTOMER_BAG');
-          return executeExisting('scripts/recette/g6-hub-customer-bag-chromium.js',
-        CUSTOMER_BAG,{...env,PGOPTIONS:'-c default_transaction_read_only=on',
-          G6_CANONICAL_ORDER_ID:bound.order.id,G6_CANONICAL_ORDER_REFERENCE:bound.order.reference,
-          G6_CANONICAL_PO_ID:bound.poId,G6_CANONICAL_DB_FINGERPRINT:bound.dbFingerprint,
-          G6_CANONICAL_RECEIPT_REFERENCE:bound.sourceRef});
-        }
-      });
-      graph.byId.get('HUB_CUSTOMER_BAG').validate({
-        validateCertifiedStage(stageId,proof){
-          if(stageId!=='HUB_CUSTOMER_BAG'||proof!==bag)throw Error('G6_STAGE_PROOF_CONTEXT_HUB_CUSTOMER_BAG');
-          if(bag.verdict!=='G6_CUSTOMER_BAG_SIMULATED_CHROMIUM_PG_PASS'||bag.order_id!==bound.order.id||
-         bag.po_id!==bound.poId||bag.source_ref!==bound.sourceRef||
-         bag.db_fingerprint!==bound.dbFingerprint||bag.provenance!=='SIMULATED / STAGING ONLY'||
-         bag.external_supplier_calls!==0||bag.external_payment_executed!==false||
-         !bag.bag_id||!bag.bag_ref||bag.events?.length!==3)
-        throw Error('G6_CUSTOMER_BAG_FINAL_PROOF_INVALID');
-          return true;
-        }
-      },bag);
-      report.stages.push({id:'HUB_CUSTOMER_BAG',verdict:'PASS_SIMULATED_STAGING',via:'Chromium_UI',
-        reference:bound.order.reference,bag_id:bag.bag_id,bag_ref:bag.bag_ref,
-        evidence:'test-results/g6-hub-customer-bag/report.json'});
-      report.next_stage='KOM_BOX';report.verdict='NOT_PROVEN';save();
-      console.log('[g6-canonical] customer bag packed on SAME order; KOM-BOX NOT_PROVEN');
       return report;
           },
       'HUB_RECEIVING_READBACK': async()=>{

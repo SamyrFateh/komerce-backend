@@ -13,7 +13,8 @@ jest.mock('../../services/order-mutation-service', () => ({
 jest.mock('../../services/order-status-machine', () => ({ transitionOrderStatus: jest.fn() }));
 jest.mock('../../services/pickup-secret-rotation-service', () => ({ rotatePickupSecretAfterPartialCollection: jest.fn() }));
 jest.mock('../../utils/parcelSync', () => ({ safeSyncScanToParcels: jest.fn() }));
-jest.mock('../../services/order-delivery-wave-service', () => ({ closeWaveOnFirstHandoff: jest.fn().mockResolvedValue(true) }));
+jest.mock('../../services/scan-engine', () => ({ collectPickupUnits: jest.fn() }));
+jest.mock('../../services/order-delivery-wave-service', () => ({ closeWaveWhenFullyHandedOff: jest.fn().mockResolvedValue(true) }));
 
 const {
   recordCanonicalCollection,
@@ -22,7 +23,7 @@ const {
 
 describe('pickup-collection-recorder — fermeture invisible de vague', () => {
   const { safeSyncScanToParcels } = require('../../utils/parcelSync');
-  const { closeWaveOnFirstHandoff } = require('../../services/order-delivery-wave-service');
+  const { closeWaveWhenFullyHandedOff } = require('../../services/order-delivery-wave-service');
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -37,8 +38,8 @@ describe('pickup-collection-recorder — fermeture invisible de vague', () => {
     });
     expect(outcome.partial).toBe(true);
     expect(outcome.orderStatus).toBe('available');
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledTimes(1);
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledWith(client, 'order-1');
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledTimes(1);
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledWith(client, 'order-1');
   });
 
   test('une remise exceptionnelle prouvée ferme aussi la vague sans remplacer les preuves nominatives', async () => {
@@ -52,7 +53,7 @@ describe('pickup-collection-recorder — fermeture invisible de vague', () => {
       authorizationVersion: 1, documentChecked: true, notes: 'dérogation validée',
     });
     expect(outcome.partial).toBe(false);
-    expect(closeWaveOnFirstHandoff).toHaveBeenCalledWith(client, 'order-2');
+    expect(closeWaveWhenFullyHandedOff).toHaveBeenCalledWith(client, 'order-2');
   });
 });
 
@@ -100,7 +101,7 @@ describe('pickup-collection-recorder', () => {
       notes:'code de retrait valide',
     })).rejects.toThrow('La synchronisation du colis ciblé a échoué');
     expect(transitionOrderStatus).not.toHaveBeenCalled();
-    expect(require('../../services/order-delivery-wave-service').closeWaveOnFirstHandoff).not.toHaveBeenCalled();
+    expect(require('../../services/order-delivery-wave-service').closeWaveWhenFullyHandedOff).not.toHaveBeenCalled();
   });
 
   test('mappe les conflits canoniques en 409 sans masquer les erreurs inconnues', () => {
@@ -111,5 +112,42 @@ describe('pickup-collection-recorder', () => {
       body: { error: 'aucun colis', code: 'NO_PARCEL_AVAILABLE' },
     });
     expect(mapCanonicalCollectionError(new Error('boom'))).toBeNull();
+  });
+});
+
+describe('pickup-collection-recorder — V35 remise atomique d’une liste d’unités', () => {
+  const { safeSyncScanToParcels } = require('../../utils/parcelSync');
+  const { collectPickupUnits } = require('../../services/scan-engine');
+  const { finalizePickupCollection } = require('../../services/order-mutation-service');
+  const { rotatePickupSecretAfterPartialCollection } = require('../../services/pickup-secret-rotation-service');
+  const base = { agentId: 'agent-1', role: 'agent_relais', pickupMethod: 'PICKUP_CODE', notes: 'session V35' };
+  const units = [{ order_item_id: 'it1', quantity: 2 }];
+  beforeEach(() => jest.clearAllMocks());
+
+  test('partiel : aucun colis complet, la commande reste ouverte, nouveau secret, pas de sync colis', async () => {
+    collectPickupUnits.mockResolvedValue({ touchedParcelIds: ['p1'], completedParcelIds: [] });
+    const client = { query: jest.fn().mockResolvedValue({ rows: [{ id: 'scan-1' }] }) };
+    const out = await recordCanonicalCollection({ ...base, client, units,
+      order: { id: 'o1', status: 'in_transit', relais_id: 'r1' } }); // statut commande non filtré
+    expect(collectPickupUnits).toHaveBeenCalledWith(client, units);
+    expect(safeSyncScanToParcels).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ partial: true, orderStatus: 'available' });
+    expect(rotatePickupSecretAfterPartialCollection).toHaveBeenCalledTimes(1);
+    expect(finalizePickupCollection).not.toHaveBeenCalled();
+  });
+
+  test('dernier colis complet : sync ciblée, commande collectée, finalisation', async () => {
+    collectPickupUnits.mockResolvedValue({ touchedParcelIds: ['p1'], completedParcelIds: ['p1'] });
+    safeSyncScanToParcels.mockResolvedValue({ synced: true, parcelsUpdated: 1, orderStatus: 'collected', parcelId: 'p1', parcelReference: 'P1' });
+    const client = { query: jest.fn().mockResolvedValue({ rows: [{ id: 'scan-2' }] }) };
+    const out = await recordCanonicalCollection({ ...base, client, units, order: { id: 'o1', status: 'available', relais_id: 'r1' } });
+    expect(safeSyncScanToParcels).toHaveBeenCalledWith(expect.objectContaining({ target_parcel_id: 'p1', target_one_available: true }), client);
+    expect(out).toMatchObject({ partial: false, orderStatus: 'collected' });
+    expect(finalizePickupCollection).toHaveBeenCalledTimes(1);
+  });
+
+  test('commande annulée refusée même en mode unités', async () => {
+    await expect(recordCanonicalCollection({ ...base, client: { query: jest.fn() }, units,
+      order: { id: 'o1', status: 'cancelled', relais_id: 'r1' } })).rejects.toThrow('non disponible');
   });
 });

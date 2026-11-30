@@ -43,9 +43,9 @@ describe('Hub mobile labels — secure UI and writers',()=>{
     expect(routes).toContain('boxScanMatches');
     expect(routes).toContain("labels/resolve");
   });
-  test('COMBOX final label is issued after PACKED; scan and pose guard dispatch in canonical writer',()=>{
+  test('COMBOX QR is issued at creation (V35), a closed box requires its destination; scan and pose guard dispatch in canonical writer',()=>{
     const service=from('services/hub-opaque-labels.js');
-    expect(service).toContain('HUB_LABEL_BOX_NOT_CLOSED');
+    expect(service).toContain('HUB_LABEL_BOX_DESTINATION_REQUIRED');
     expect(ui).toContain("['PACKED','DISPATCHED'].includes(box.state)");
     expect(ui).toContain('data-hub-final-box-scan');
     expect(ui).toContain('data-hub-box-label-applied');

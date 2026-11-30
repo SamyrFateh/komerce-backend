@@ -31,7 +31,7 @@ describe('Hero-first shell conformance v1', () => {
     expect(css).toContain('> .kmc-admin-topbar .kmc-admin-market-select');
     expect(css).toContain('height: 46px');
     expect(css).toContain('margin: 0 auto');
-    expect(css).toContain('width: min(100%, var(--kmc-layout-max, 1680px))');
+    expect(css).toContain('width: min(100%, var(--kmc-layout-max, 100%))');
     expect(css).toContain('[data-dashboard-role="hero"]');
   });
 
@@ -73,7 +73,7 @@ describe('Hero-first shell conformance v1 — cadre des contrôles', () => {
 
 describe('Hero-first shell conformance v1 — cadre commun Action Center / Commandes', () => {
   test('Action Center et Commandes plafonnent leur cadre au Layout Canon (comme les cockpits)', () => {
-    expect(css).toContain('width: min(100%, var(--kmc-layout-max, 1680px))');
+    expect(css).toContain('width: min(100%, var(--kmc-layout-max, 100%))');
     expect(css).toContain('max-width: none;');
     expect(css).toContain('[data-kmc-surface="action-center"] #canonical-admin-root {\n  box-sizing: border-box;');
   });
@@ -112,4 +112,9 @@ test('hero-first-shell-conformance-v1.css : plancher typographique (aucun texte 
 test('hero-first-shell-conformance-v1.css : gouttière du drapeau préservée sur le sélecteur de marché', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/css/hero-first-shell-conformance-v1.css'), 'utf8');
   expect(css).toContain('.kmc-admin-market-select.has-flag { padding-left: 40px; }');
+});
+
+test('hero illustration lane adapts instead of consuming a fixed 560px at every width', () => {
+  expect(css).toContain('--kmc-hero-lane: clamp(280px, 34%, 560px)');
+  expect(css).not.toContain('--kmc-hero-lane: 560px;');
 });

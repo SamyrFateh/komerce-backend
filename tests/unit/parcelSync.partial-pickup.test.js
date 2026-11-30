@@ -105,3 +105,22 @@ describe('parcelSync — retrait partiel ciblé', () => {
     }));
   });
 });
+
+describe('parcelSync — V35 remise d\'un colis précis (session de retrait)', () => {
+  test('target_parcel_id restreint la sélection du colis AVAILABLE à ce colis', async () => {
+    const client = { query: jest.fn() };
+    client.query.mockImplementation((sql) => {
+      if (sql.includes("status = 'available'") && sql.includes('FOR UPDATE')) {
+        return Promise.resolve({ rows: [{ id: 'p-target', status: 'available', reference: 'PAR-T' }] });
+      }
+      if (sql.includes('SELECT status, type FROM parcels')) return Promise.resolve({ rows: [{ status: 'collected', type: 'standard' }] });
+      return Promise.resolve({ rows: [] });
+    });
+    mockTransitionOrderStatus.mockResolvedValue({ success: true, newStatus: 'collected' });
+    await syncScanToParcels({ order_id: 'o1', step: 'collected', scan_id: 's1', target_one_available: true,
+      target_parcel_id: 'p-target' }, client);
+    const select = client.query.mock.calls.find(([sql]) => sql.includes("status = 'available'") && sql.includes('FOR UPDATE'));
+    expect(select[0]).toContain('$2::uuid IS NULL OR p.id = $2::uuid');
+    expect(select[1]).toEqual(['o1', 'p-target']);
+  });
+});

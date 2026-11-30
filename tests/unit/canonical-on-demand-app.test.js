@@ -59,7 +59,11 @@ describe('canonical app — On Demand mounting boundaries', () => {
     const user = { role };
     await expect(api.renderReady(root, user, {})).resolves.toEqual({ ok: true });
     expect(hub).toHaveBeenCalledWith(expect.objectContaining({ root, user }));
-    expect(requests).toHaveBeenCalledWith({ root: root.children[0], hub: true });
+    expect(requests).not.toHaveBeenCalled();
+    const options=hub.mock.calls[0][0];
+    const host=node();
+    await options.renderRequests(host);
+    expect(requests).toHaveBeenCalledWith({ root:host, hub:true });
   });
 
   test.each([['agent_relais', true], ['market_operator', true], ['agent_hub', false]])('Hub ne monte pas le dossier pour %s / connecté=%s', async (role, connected) => {

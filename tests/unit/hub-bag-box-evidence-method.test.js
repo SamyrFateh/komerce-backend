@@ -31,9 +31,10 @@ describe('Composition directe en COMBOX : provenance explicite (#3900 P0-2)', ()
     expect(route).toContain('box_reference_scan');
     expect(ui).toContain("boxScan.setAttribute('data-hub-box-scan','')");
     expect(ui).toContain("method.value==='MANUAL'");
-    expect(ui).toContain("body:{box_reference_scan:boxScan.value.trim()}");
+    expect(ui).toContain("body:{box_reference_scan:boxScan.value.trim(),weight_kg:weightKg}");
     expect(ui).toContain("evidence_method:'SCAN',evidence_code:code.value.trim()");
-    expect(ui).toContain("evidence_method:'MANUAL',evidence_ref:proofRef");
+    // V35 : l'alias saisi au clavier est transmis avec la preuve (MANUAL), consommé une fois côté serveur.
+    expect(ui).toContain("evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef");
     expect(ui).not.toContain('data-hub-bag-preparation');
   });
 });

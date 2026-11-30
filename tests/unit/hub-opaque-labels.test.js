@@ -117,15 +117,63 @@ describe('Étiquettes QR opaques Hub — contrat réel',()=>{
     await expect(labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,
       relaisId:UUID.relay,actorId:UUID.actor})).rejects.toThrow('HUB_LABEL_BOX_DESTINATION_MISMATCH');
   });
-  test('COMBOX ouverte : émission définitive refusée même avec destination valide',async()=>{
-    const {client}=fakeDb();
-    client.query=jest.fn(async sql=>{
+  function boxDb({state='RECEIVED',dest=[],existing=null}={}){
+    const rows={existing};
+    const client={query:jest.fn(async(sql,args=[])=>{
       if(sql.includes('FROM hub_physical_units WHERE id=$1'))
-        return {rows:[{id:UUID.box,market_id:UUID.market,unit_type:'MARKET_PARCEL',state:'PICKED'}]};
-      throw Error('Une COMBOX ouverte ne doit pas déclencher d’autre requête: '+sql);
-    });
-    await expect(labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,
-      actorId:UUID.actor})).rejects.toThrow('HUB_LABEL_BOX_NOT_CLOSED');
+        return {rows:[{id:UUID.box,market_id:UUID.market,unit_type:'MARKET_PARCEL',state}]};
+      if(sql.includes('SELECT DISTINCT a.market_id,o.relais_id'))return {rows:dest};
+      if(sql.includes('FROM relais WHERE id=$1'))return {rows:[{id:UUID.relay}]};
+      if(sql.includes("FROM hub_scan_labels WHERE physical_unit_id=$1"))return {rows:rows.existing?[rows.existing]:[]};
+      if(sql.includes('INSERT INTO hub_scan_labels')){
+        rows.existing={id:'88888888-8888-4888-8888-000000000001',target_type:args[0],physical_unit_id:args[3],
+          market_id:args[4],relais_id:args[5],qr_value:args[6],short_alias:args[7]};
+        return {rows:[rows.existing]};
+      }
+      if(sql.includes('UPDATE hub_scan_labels SET relais_id')){
+        rows.existing={...rows.existing,relais_id:args[1]};return {rows:[rows.existing]};
+      }
+      throw new Error('SQL inattendu: '+sql);
+    })};
+    return {client,rows};
+  }
+  test('V35 : COMBOX vide reçoit son QR dès la création, sans destination',async()=>{
+    const {client}=boxDb();
+    const label=await labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor});
+    expect(label.qr_value).toMatch(/^KQ1_[A-F0-9]{32}$/);
+    expect(label.relais_id).toBeNull();
+  });
+  test('V35 : le QR reste identique au premier remplissage puis à la fermeture (aucune réémission)',async()=>{
+    const {client,rows}=boxDb();
+    const created=await labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor});
+    const dest=[{market_id:UUID.market,relais_id:UUID.relay}];
+    const filled=boxDb({state:'RECEIVED',dest,existing:rows.existing});
+    const afterFill=await labels.issueBoxLabel(filled.client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor});
+    expect(afterFill.qr_value).toBe(created.qr_value);
+    expect(afterFill.relais_id).toBe(UUID.relay);
+    const closed=boxDb({state:'PACKED',dest,existing:filled.rows.existing});
+    const afterClose=await labels.issueBoxLabel(closed.client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor});
+    expect(afterClose.qr_value).toBe(created.qr_value);
+    expect(afterClose.short_alias).toBe(created.short_alias);
+    expect(closed.client.query.mock.calls.some(c=>String(c[0]).includes('INSERT INTO hub_scan_labels'))).toBe(false);
+  });
+  test('V35 : destination différente de celle déjà liée refusée (immuable)',async()=>{
+    const existing={id:'88888888-8888-4888-8888-000000000001',market_id:UUID.market,
+      relais_id:'99999999-9999-4999-8999-999999999999',qr_value:'KQ1_'+'A'.repeat(32),short_alias:'ABCDEFGH'};
+    const {client}=boxDb({dest:[{market_id:UUID.market,relais_id:UUID.relay}],existing});
+    await expect(labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor}))
+      .rejects.toThrow('HUB_LABEL_BOX_DESTINATION_IMMUTABLE');
+  });
+  test('V35 : COMBOX fermée sans contenu ni destination jamais étiquetée',async()=>{
+    const {client}=boxDb({state:'PACKED'});
+    await expect(labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor}))
+      .rejects.toThrow('HUB_LABEL_BOX_DESTINATION_REQUIRED');
+  });
+  test('V35 : contenu à deux relais refusé (destination incompatible)',async()=>{
+    const {client}=boxDb({dest:[{market_id:UUID.market,relais_id:UUID.relay},
+      {market_id:UUID.market,relais_id:'99999999-9999-4999-8999-999999999999'}]});
+    await expect(labels.issueBoxLabel(client,{boxId:UUID.box,marketId:UUID.market,actorId:UUID.actor}))
+      .rejects.toThrow('HUB_LABEL_BOX_DESTINATION_MISMATCH');
   });
   test('résolution de QR sous contrainte SQL du marché et du relais',async()=>{
     const q={query:jest.fn().mockResolvedValue({rows:[]})};

@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        caller_owned_transaction_executor, purchase_order_identity, physical_unit_operation
  * @outputs       immutable_purchase_allocation, physical_unit, custody_events, governed_incident, transactional_outbox_event
- * @depends       services/outbox-producer.js, services/incident-write-service.js
+ * @depends       services/outbox-producer.js, services/incident-write-service.js, services/hub-physical-proof.js
  * @used-by       HUB-001 internal logistics boundary
  * @db-read       purchase_orders, orders, order_items, incidents, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, purchase_lines, suppliers, manual_purchase_executions, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_custody_events, hub_scan_label_box_scans
@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const { checkBoxDestination } = require('./hub-combox-destination-guard');
+const { isManualProof, verifyScannedPhysicalCode } = require('./hub-physical-proof');
 const { reportPhysicalOutcome, VALID_OUTCOME_TYPES } = require('./outbox-producer');
 const {
   createHubPhysicalReconciliationIncident,
@@ -1179,6 +1180,8 @@ async function moveAllocationQuantity(executor, {
   evidenceRef = null,
   actorId = null,
   locationRef = null,
+  keepSourceOpen = false,
+  custodyDetails = null,
 }) {
   const db = requireExecutor(executor);
   if (!fromUnitId || !toUnitId || String(fromUnitId) === String(toUnitId)) {
@@ -1210,21 +1213,11 @@ async function moveAllocationQuantity(executor, {
   if (target.unit_type === 'HANDLING_UNIT' && target.order_id) {
     if (String(target.order_id) !== String(allocation.order_id)) fail('HUB_ORDER_BAG_ALLOCATION_MISMATCH');
     if (evidenceMethod === 'SCAN') {
-      const physicalCodes = require('./hub-physical-codes');
-      let observation;
-      try {
-        observation = await physicalCodes.resolvePhysicalCode(db, {
-          purchaseOrderId: allocation.purchase_order_id,
-          code: evidenceCode,
-        });
-      } catch (error) {
-        fail('HUB_ORDER_BAG_SCAN_INVALID', error.code || 'Code physique inconnu');
-      }
-      if (!observation.confirmed || String(observation.product_sku_id) !== String(allocation.product_sku_id)) {
-        fail('HUB_ORDER_BAG_SCAN_SKU_MISMATCH');
-      }
-      verifiedCode = observation.code;
-    } else if (evidenceMethod === 'MANUAL' && typeof evidenceRef === 'string' && evidenceRef.trim().length >= 6) {
+      verifiedCode = await verifyScannedPhysicalCode(db, {
+        allocation, code: evidenceCode, fail,
+        invalidCode: 'HUB_ORDER_BAG_SCAN_INVALID', mismatchCode: 'HUB_ORDER_BAG_SCAN_SKU_MISMATCH',
+      });
+    } else if (isManualProof(evidenceMethod, evidenceRef)) {
       if (evidenceCode) fail('HUB_ORDER_BAG_MANUAL_CODE_FORBIDDEN');
     } else {
       fail('HUB_ORDER_BAG_DEPOSIT_EVIDENCE_REQUIRED');
@@ -1238,8 +1231,9 @@ async function moveAllocationQuantity(executor, {
     if(policy?.qr_required){
     // Every physical unit placed in a COMBOX must have its own persistent Komerce QR.
     // A supplier SKU, unsigned MANUAL flag or absence of evidence cannot bypass traceability.
-    if(evidenceMethod!=='SCAN') fail('HUB_BOX_ARTICLE_QR_REQUIRED',
-      'Étiquette ARTICLE et scan QR obligatoires avant placement en COMBOX');
+    // V35 : le code (QR ou alias) est toujours résolu ; SCAN = lecteur, MANUAL = alias tapé au clavier avec preuve (>= 6 car.).
+    if(evidenceMethod!=='SCAN'&&!isManualProof(evidenceMethod,evidenceRef))
+      fail('HUB_BOX_ARTICLE_QR_REQUIRED','Étiquette ARTICLE (scan ou alias saisi avec preuve) obligatoire avant placement en COMBOX');
     if(moveQty!==1) fail('HUB_BOX_SCAN_ONE_ITEM_PER_OPERATION');
     const code=String(evidenceCode||'').trim().toUpperCase();
     if(!/^KQ1_[A-F0-9]{32}$/.test(code) && !/^[A-HJ-NP-Z2-9]{8}$/.test(code))
@@ -1257,7 +1251,7 @@ async function moveAllocationQuantity(executor, {
       fail('HUB_BOX_ITEM_SCAN_SKU_MISMATCH');
     await db.query('SELECT id FROM hub_scan_labels WHERE id=$1 FOR UPDATE',[resolved.label_id]);
     const {rows:used}=await db.query(
-      'SELECT 1 FROM hub_scan_label_box_scans WHERE label_id=$1',[resolved.label_id]);
+      'SELECT 1 FROM hub_scan_label_box_scans WHERE label_id=$1 AND removed_at IS NULL',[resolved.label_id]);
     if(used.length) fail('HUB_BOX_ITEM_LABEL_ALREADY_USED');
     opaqueArticleLabelId=resolved.label_id;
     verifiedCode=code;
@@ -1266,21 +1260,11 @@ async function moveAllocationQuantity(executor, {
       // Allocation historique sans nouvelle vague et sans QR attribué :
       // conserver les gestes valides antérieurs, jamais pour une unité étiquetée.
       if (evidenceMethod === 'SCAN') {
-        const physicalCodes = require('./hub-physical-codes');
-        let observation;
-        try {
-          observation = await physicalCodes.resolvePhysicalCode(db, {
-            purchaseOrderId: allocation.purchase_order_id,
-            code: evidenceCode,
-          });
-        } catch (error) {
-          fail('HUB_BOX_ITEM_SCAN_INVALID', error.code || 'Code physique inconnu');
-        }
-        if (!observation.confirmed || String(observation.product_sku_id) !== String(allocation.product_sku_id)) {
-          fail('HUB_BOX_ITEM_SCAN_SKU_MISMATCH');
-        }
-        verifiedCode = observation.code;
-      } else if (evidenceMethod === 'MANUAL' && typeof evidenceRef === 'string' && evidenceRef.trim().length >= 6) {
+        verifiedCode = await verifyScannedPhysicalCode(db, {
+          allocation, code: evidenceCode, fail,
+          invalidCode: 'HUB_BOX_ITEM_SCAN_INVALID', mismatchCode: 'HUB_BOX_ITEM_SCAN_SKU_MISMATCH',
+        });
+      } else if (isManualProof(evidenceMethod, evidenceRef)) {
         if (evidenceCode) fail('HUB_BOX_ITEM_MANUAL_CODE_FORBIDDEN');
       } else {
         fail('HUB_BOX_ITEM_EVIDENCE_REQUIRED');
@@ -1330,7 +1314,7 @@ async function moveAllocationQuantity(executor, {
        evidence_method, evidence_code, evidence_ref
      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [toUnitId, allocationId, moveQty, operationId, operationType, actorId,
-     verifiedCode ? 'SCAN' : evidenceMethod === 'MANUAL' ? 'MANUAL' : null,
+     evidenceMethod === 'MANUAL' ? 'MANUAL' : verifiedCode ? 'SCAN' : null,
      verifiedCode, evidenceMethod === 'MANUAL' ? evidenceRef.trim() : null]
   );
 
@@ -1343,7 +1327,7 @@ async function moveAllocationQuantity(executor, {
     operationType,
     actorId,
     locationRef,
-    details: { target_unit_id: toUnitId },
+    details: { target_unit_id: toUnitId, ...(custodyDetails || {}) },
   });
   await insertCustodyEvent(db, {
     physicalUnitId: toUnitId,
@@ -1364,7 +1348,8 @@ async function moveAllocationQuantity(executor, {
     [fromUnitId]
   );
   let sourceState = source.state;
-  if (Number(left.count) === 0) {
+  // V42 (C9) : une KOMBOX ouverte qu'on vide reste ouverte (keepSourceOpen) ; sinon l'unité vidée est remplacée.
+  if (Number(left.count) === 0 && !keepSourceOpen) {
     const { rows: [superseded] } = await db.query(
       `UPDATE hub_physical_units SET state = 'SUPERSEDED', updated_at = now()
         WHERE id = $1 RETURNING *`,
@@ -1472,7 +1457,14 @@ async function recordPhysicalUnitOutcome(executor, {
   return { noop: false, unit, outbox_event_id: outboxEventId };
 }
 
+async function recordBoxGrossWeight(executor, { unitId, weightKg }) { // V35 poids positif à la fermeture
+  const kg = Number(weightKg);
+  if (!(kg > 0 && kg <= 100000)) throw new HubPhysicalError('HUB_BOX_WEIGHT_REQUIRED', 'Poids positif obligatoire');
+  await executor.query("UPDATE hub_physical_units SET gross_weight_kg=$2 WHERE id=$1 AND unit_type='MARKET_PARCEL' AND gross_weight_kg IS NULL", [unitId, kg]);
+}
+
 module.exports = {
+  recordBoxGrossWeight,
   HubPhysicalError,
   UNIT_TYPES,
   UNIT_STATES,
@@ -1488,5 +1480,7 @@ module.exports = {
   revalidateQuarantinedInbound,
   transitionPhysicalUnit,
   moveAllocationQuantity,
+  lockUnits,
+  CONTENT_MUTABLE_STATES,
   recordPhysicalUnitOutcome,
 };

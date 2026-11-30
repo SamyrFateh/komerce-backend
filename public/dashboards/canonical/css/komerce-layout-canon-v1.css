@@ -11,9 +11,9 @@ body.kmc-shell-v4 {
   --kmc-layout-page-pad-bottom: 24px;
   --kmc-layout-gap: 12px;
   --kmc-layout-gap-tight: 10px;
-  --kmc-layout-hero-h: 150px;
-  --kmc-layout-attention-h: 104px;
-  --kmc-layout-max: 1680px;
+  --kmc-layout-hero-h: 112px;
+  --kmc-layout-attention-h: 96px;
+  --kmc-layout-max: 100%;
 }
 
 /* One page frame. Every management surface starts at the same Y position. */
@@ -52,9 +52,9 @@ body.kmc-shell-v4 [data-dashboard-hierarchy="hero-attention-primary-secondary"] 
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-dashboard-header,
 body.kmc-shell-v4 [data-dashboard-role="hero"].kmc-workspace-header {
   width: 100%;
-  height: var(--kmc-layout-hero-h);
+  height: auto;
   min-height: var(--kmc-layout-hero-h);
-  max-height: var(--kmc-layout-hero-h);
+  max-height: none;
   margin: 0;
   align-content: center;
 }
@@ -105,7 +105,7 @@ body.kmc-shell-v4 .kmc-metric-strip > *,
 body.kmc-shell-v4 .kmc-commerce-essential-metrics > *,
 body.kmc-shell-v4 .kmc-finance-essential-metrics > * {
   min-height: var(--kmc-layout-attention-h);
-  height: var(--kmc-layout-attention-h);
+  height: auto;
   box-sizing: border-box;
 }
 
@@ -151,7 +151,7 @@ body.kmc-shell-v4 .kmc-action-center {
 @media (min-width: 1280px) and (min-height: 820px) {
   body.kmc-shell-v4 .kmc-domain-cockpit,
   body.kmc-shell-v4 .kmc-action-center {
-    min-height: calc(100vh - 1px);
+    min-height: 0;
     grid-auto-rows: max-content;
   }
 
@@ -173,7 +173,7 @@ body.kmc-shell-v4 .kmc-action-center {
   body.kmc-shell-v4 {
     --kmc-layout-page-pad-x: 16px;
     --kmc-layout-page-pad-top: 14px;
-    --kmc-layout-hero-h: 142px;
+    --kmc-layout-hero-h: 104px;
   }
 
   body.kmc-shell-v4 [data-dashboard-role="attention"] .kmc-decision-strip,

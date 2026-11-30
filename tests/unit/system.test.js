@@ -199,6 +199,19 @@ describe('POST /api/admin/reset', () => {
     expect(del).toBeGreaterThan(catalog);
   });
 
+  it('V35 : purge items puis sessions de retrait avant la suppression des relais (FK RESTRICT)', async () => {
+    const client = makeFlexibleClient({ orderCount: 1 });
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/admin/reset').send({ mode: 'factory', confirm: true });
+    expect(res.status).toBe(200);
+    const items = client.calls.indexOf('DELETE FROM pickup_client_session_items');
+    const sessions = client.calls.indexOf('DELETE FROM pickup_client_sessions');
+    const relais = client.calls.indexOf('DELETE FROM relais');
+    expect(items).toBeGreaterThan(-1);
+    expect(sessions).toBeGreaterThan(items);
+    expect(relais).toBeGreaterThan(sessions);
+  });
+
   it('erreur en cours de transaction → ROLLBACK + 500, client toujours release', async () => {
     const client = makeFlexibleClient({ orderCount: 1, failOn: /TRUNCATE orders CASCADE/ });
     db.getClient.mockResolvedValue(client);

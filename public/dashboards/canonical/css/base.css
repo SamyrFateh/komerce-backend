@@ -204,10 +204,17 @@ select {
 }
 
 .kmc-filter-field {
-  min-width: 150px;
+  min-width: 0;
   display: grid;
   gap: 6px;
-  flex: 1 1 170px;
+}
+
+/* Compact V5.4 toolbar: one field does not expand across an entire row.
+ * Grid-based business forms keep their own column geometry. */
+.kmc-filter-bar > .kmc-filter-field {
+  min-width: min(100%, 150px);
+  max-width: 320px;
+  flex: 0 1 220px;
 }
 
 .kmc-filter-label {
@@ -220,8 +227,10 @@ select {
 
 .kmc-filter-control {
   width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 9px;
+  font: inherit;
   color: var(--kmc-ink);
   background: var(--kmc-card);
   border: 1px solid var(--kmc-line-strong);

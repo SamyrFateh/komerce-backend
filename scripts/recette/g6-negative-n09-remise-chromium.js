@@ -3,7 +3,7 @@
  * @domain orders
  * @layer script
  * @owner backend-core
- * @purpose N09 (staging only) : cash non encaissé (RELAY_CASH sauté), tentative de remise par l'écran Remises ; refus attendu, aucune écriture SQL.
+ * @purpose N09 (staging only) : cash non encaissé (RELAY_CASH sauté), commande impayée absente de la session de retrait V35 ; refus attendu à l'ouverture, aucune écriture SQL.
  * @db-read orders, users, cash_collections, scans
  * @db-write none
  * @impact-areas staging-only, pickup
@@ -18,10 +18,9 @@ const {verifyMarkedG6Buyer}=require('../../services/g6-staging-buyer-identity-gu
 const {runtime}=require('./g6-hub-shipment-chromium');
 const {login}=require('./g6-canonical-forwarder-chromium');
 const {customer}=require('./g6-canonical-client-pickup-chromium');
+const V35=require('./canonical/v35-pickup-session');
 const {attachDedicatedRelayByUI}=require('./g6-canonical-relay-receipt-chromium');
-const {openRelayLive}=require('./canonical/relay-live-navigation');
 const {observe,fullError}=require('./canonical/observability');
-const {humanClick,humanFill}=require('./canonical/actors/human-gestures');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
 const OUT=path.resolve('test-results/g6-negative-n09');
@@ -29,7 +28,6 @@ let OBS=null;
 const report={schema:'komerce-g6-negative-n09/1',scenario_id:'N09',market:MK.code,reference:REF,order_id:ID,
  provenance:'SIMULATED / STAGING ONLY',verdict:'BLOCKED',refusal_point:null,refusal_visible:false,events:[],
  external_supplier_calls:0,external_payment_executed:false,plaintext_pickup_code_logged:false,production_permitted:false};
-const norm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const check=(v,e)=>{if(!v)throw Error(e)};
 const save=()=>{fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n')};
 async function main(){
@@ -52,13 +50,14 @@ async function main(){
   const buyer={id:o.user_id,email:o.email,phone:o.phone,role:o.role};
   check(await verifyMarkedG6Buyer(db,buyer,env),'G6_N09_EXISTING_MARKED_BUYER_REQUIRED');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  // Côté client : l'écran « Mes commandes » ; un code n'est jamais fabriqué ni lu en base.
-  const c=await customer(browser,buyer,{allowNoCode:true});clientContext=c.ctx;
-  report.client_code_offered=!!c.code;
-  if(c.no_code_ui){report.refusal_point='CLIENT_NO_CODE_OFFERED';report.refusal_visible=true}
-  else if(c.rotation_status){report.refusal_point='CLIENT_ROTATION_REFUSED_'+c.rotation_status;report.refusal_visible=true}
-  report.events.push({key:'client-pickup-code-screen',offered:!!c.code,refusal_point:report.refusal_point});save();
-  // Côté relais : écran Remises.
+  // V35 : commande impayée = aucune unité éligible. Côté client, aucun justificatif de retrait n'est émis ; côté relais, aucune session ne s'ouvre.
+  const c=await customer(browser,buyer,{sessionOnly:true});clientContext=c.ctx;
+  let credential=null;
+  try{credential=await V35.credentialFor(c.page,o.relais_id,report,MK.code)}
+  catch(e){report.refusal_point='CLIENT_CREDENTIAL_REFUSED_'+String(e.message).split('_').pop();report.refusal_visible=true}
+  save();
+  report.client_credential_offered=!!credential;
+  report.events.push({key:'client-credential-attempt',offered:!!credential,refusal_point:report.refusal_point||null});save();
   const actor=await login(browser,'E2E_AGENT_RELAIS_','agent_relais');
   try{
    const me=await (await actor.page.request.get('/api/auth/me')).json();
@@ -69,51 +68,20 @@ async function main(){
     ({rows:[staff]}=await db.query('SELECT role::text AS role,relais_id FROM users WHERE id=$1',[me.id]));
    }
    check(staff.relais_id===o.relais_id,'G6_N09_RELAY_ACTOR_MISMATCH');
-   // Saisie à l'écran Remises : le code du client s'il existe, sinon la référence de la commande impayée (jamais un code fabriqué ni lu en base).
-   const typed=c.code||REF;report.typed_kind=c.code?'CLIENT_CODE':'ORDER_REFERENCE';
-   const url=BASE+'/api/scans/collect';let calls=0,collectStatus=null,collectBody=null;
-   await actor.page.route(url,route=>{
-    const req=route.request();let body;try{body=req.postDataJSON()}catch(_){}
-    if(req.method()==='POST'&&calls++===0&&norm(body?.pickup_code)===norm(typed)&&Object.keys(body||{}).length===1)return route.continue();
-    actor.blocked.push({method:req.method(),path:'/api/scans/collect'});return route.abort('blockedbyclient');
-   });
-   actor.page.on('dialog',d=>d.type()==='confirm'?d.accept():d.dismiss());
-   actor.page.on('response',async r=>{if(r.url()===url&&r.request().method()==='POST'){collectStatus=r.status();collectBody=await r.json().catch(()=>null)}});
-   let box=null;
-   try{box=await openRelayLive(actor.page,{selector:'[data-manual-pickup-code]',timeout:30000,entry:'remises'})}catch(_){box=null}
-   report.remises_counter_visible=!!box;
-   const bodyText=await actor.page.locator('body').innerText().catch(()=>'');
-   report.order_listed_on_remises=bodyText.includes(REF);
-   if(box){
-    const input=box.locator('[data-pickup-code-input]');
-    await humanFill(null,input,typed);
-    const pending=actor.page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST',{timeout:30000}).catch(()=>null);
-    if(await box.locator('[data-pickup-code-confirm]').isEnabled()){
-     await humanClick(null,box.locator('[data-pickup-code-confirm]'));
-     const res=await pending;
-     if(!res){
-      // Aucune requête de collecte émise malgré le bouton actif : refus côté écran (validation du format) ; on établit ce que l'écran montre.
-      const after=await actor.page.locator('body').innerText().catch(()=>'');
-      report.no_request_sent=true;report.screen_changed=after!==bodyText;
-      report.refusal_point='RELAY_NO_REQUEST_SENT';report.refusal_visible=report.screen_changed;
-      await actor.page.screenshot({path:path.join(OUT,'n09-no-request.png')}).catch(()=>{});
-     }else{
-     check(res.status()>=400,'G6_N09_PRODUCT_GAP_REMISE_ACCEPTED_WITHOUT_CASH_'+res.status());
-     report.refusal_point='RELAY_COLLECT_REFUSED_'+res.status();
-     const msg=String(collectBody?.error||collectBody?.message||'').slice(0,160);
-     report.refusal_message=msg||null;
-     report.refusal_visible=!!msg&&(await actor.page.locator('body').innerText().catch(()=>'')).includes(msg);
-     }
-    }else{report.refusal_point='RELAY_CONFIRM_DISABLED_FOR_'+report.typed_kind;report.refusal_visible=true}
-   }else{
-    // Aucun comptoir de saisie sur Remises (aucun colis en attente) : documenté, aucune saisie pertinente possible.
-    report.remises_input_absent=true;
-    report.refusal_point=report.refusal_point||'RELAY_REMISES_COUNTER_ABSENT';
-   }
-   c.code=null;
-   await actor.page.screenshot({path:path.join(OUT,'n09-remises.png')}).catch(()=>{});
-   check(calls<=1&&actor.blocked.length===0,'G6_N09_UNEXPECTED_RELAY_WRITE_'+JSON.stringify(actor.blocked.map(x=>x.path)));
-   report.events.push({key:'relay-remises-attempt',collect_http:collectStatus,refusal_point:report.refusal_point});save();
+   await V35.allowSessionWrites(actor.page);
+   actor.page.on('dialog',d=>d.accept());
+   // Écran de session : on tente d'ouvrir avec le justificatif s'il existe (alors aucun article éligible), sinon avec la référence de la commande impayée.
+   report.typed_kind=credential?'CLIENT_CREDENTIAL':'ORDER_REFERENCE';
+   const open=await V35.openSessionScreen(actor.page,credential||REF,MK.code);
+   report.session_opened=open.opened;report.open_feedback=open.text;
+   check(!open.opened,'G6_N09_PRODUCT_GAP_SESSION_OPENED_FOR_UNPAID_ORDER');
+   report.refusal_point=report.refusal_point||('RELAY_SESSION_REFUSED_'+(open.tone||'NO_TONE'));
+   report.refusal_visible=report.refusal_visible||!!open.text;
+   const {rows:[after]}=await db.query(`SELECT (SELECT count(*)::int FROM scans WHERE order_id=$1 AND step='collected') AS collected_scans,
+     (SELECT status::text FROM orders WHERE id=$1) AS status`,[ID]);
+   check(after.collected_scans===0&&after.status==='pending'&&actor.blocked.length===0,'G6_N09_PRODUCT_GAP_UNPAID_ORDER_HANDED_OFF');
+   report.events.push({key:'relay-session-attempt',refusal_point:report.refusal_point});save();
+   await actor.page.screenshot({path:path.join(OUT,'n09-session.png')}).catch(()=>{});
   }finally{await actor.ctx.close()}
   check(!!report.refusal_point,'G6_N09_SCREEN_MISSING_NO_REFUSAL_OBSERVED');
   await runtime();

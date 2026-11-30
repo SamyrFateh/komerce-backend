@@ -234,19 +234,25 @@ async function oracleN14(db,{orderId,poId,ordered}){
  ok(x.supplier_payments===0&&x.payment_authorizations===0,'G6_N14_PRODUCT_GAP_PAYMENT_EFFECT');
  return {ordered,received:l[0].received,placements:p.length,supplier_payments:0};
 }
-// N15 : ni sac fermé avec une ligne manquante, ni KOM-BOX remplie ou fermée sans ce sac, ni expédition avec ce carton.
-async function oracleN15(db,{orderId,boxRef,shipmentRef}){
- const {rows:bags}=await db.query("SELECT id,state::text AS state FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[orderId]);
- ok(bags.length===1,'G6_N15_PRODUCT_GAP_BAG_COUNT_'+bags.length);
- ok(bags[0].state!=='PACKED'&&bags[0].state!=='DISPATCHED','G6_N15_PRODUCT_GAP_BAG_CLOSED_WITH_MISSING_LINE');
- const {rows:[d]}=await db.query('SELECT count(*)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[bags[0].id]);
- ok(d.n===0,'G6_N15_PRODUCT_GAP_BAG_CONTENT_APPEARED');
- const {rows:[l]}=await db.query('SELECT count(*)::int AS n FROM hub_box_bags WHERE bag_unit_id=$1',[bags[0].id]);
- ok(l.n===0,'G6_N15_PRODUCT_GAP_INCOMPLETE_BAG_IN_BOX');
- const {rows:box}=await db.query("SELECT id,state::text AS state FROM hub_physical_units WHERE reference=$1",[boxRef]);
- ok(box.length<=1&&box.every(b=>!['PACKED','DISPATCHED'].includes(b.state)),'G6_N15_PRODUCT_GAP_EMPTY_BOX_CLOSED');
- // Un dossier Hub vide est un brouillon administratif autorisé. N15 refuse
- // un départ ou un carton rattaché, pas l'ouverture d'un dossier hub_ready.
+// N15 (V35 : KOMBOX incomplète) : après 1 article conforme, un article d'un autre relais, un doublon, une fermeture sans poids puis avec poids 0,
+// la KOMBOX contient exactement 1 placement (1 étiquette consommée), n'est ni PACKED ni DISPATCHED, sans poids, sans sac, sans rattachement ni départ.
+async function oracleN15(db,{orderId,otherOrderId,boxRef,shipmentRef}){
+ const {rows:box}=await db.query("SELECT id,state::text AS state,gross_weight_kg FROM hub_physical_units WHERE reference=$1 AND unit_type='MARKET_PARCEL'",[boxRef]);
+ ok(box.length===1,'G6_N15_PRODUCT_GAP_BOX_COUNT_'+box.length);
+ ok(!['PACKED','DISPATCHED'].includes(box[0].state),'G6_N15_PRODUCT_GAP_INCOMPLETE_BOX_CLOSED');
+ ok(box[0].gross_weight_kg==null,'G6_N15_PRODUCT_GAP_WEIGHT_RECORDED_ON_INCOMPLETE_BOX');
+ const {rows:pl}=await db.query('SELECT p.quantity,a.order_id FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL',[box[0].id]);
+ ok(pl.length===1&&Number(pl[0].quantity)===1&&pl[0].order_id===orderId,'G6_N15_PRODUCT_GAP_BOX_CONTENT_NOT_EXACTLY_ONE_PLACEMENT_'+pl.length);
+ const {rows:[sc]}=await db.query(`SELECT count(*)::int AS own,
+   (SELECT count(*)::int FROM hub_scan_label_box_scans x JOIN hub_purchase_allocations xa ON xa.id=x.allocation_id WHERE xa.order_id=$2 AND x.removed_at IS NULL) AS other
+   FROM hub_scan_label_box_scans WHERE box_unit_id=$1 AND removed_at IS NULL`,[box[0].id,otherOrderId]);
+ ok(sc.own===1,'G6_N15_PRODUCT_GAP_LABEL_SCANS_'+sc.own);
+ ok(sc.other===0,'G6_N15_PRODUCT_GAP_OTHER_RELAY_LABEL_CONSUMED');
+ const {rows:[l]}=await db.query("SELECT count(*)::int AS n FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box[0].id]);
+ ok(l.n>=1,'G6_N15_PRODUCT_GAP_COMBOX_QR_MISSING');
+ const {rows:[g]}=await db.query("SELECT count(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[orderId]);
+ ok(g.n===0,'G6_N15_PRODUCT_GAP_RETIRED_BAG_APPEARED');
+ // Un dossier Hub vide est un brouillon administratif autorisé. N15 refuse un départ ou un carton rattaché, pas l'ouverture d'un dossier hub_ready.
  const {rows:sh}=await db.query(`SELECT s.id,s.stage,s.hub_draft,
    (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.shipment_id=s.id) AS links,
    (SELECT COUNT(*)::int FROM international_shipment_events e
@@ -258,12 +264,11 @@ async function oracleN15(db,{orderId,boxRef,shipmentRef}){
    Number(draft.links)===0&&Number(draft.handovers)===0),
    'G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
  const {rows:[s]}=await db.query(`SELECT
-   (SELECT COUNT(*)::int FROM international_shipment_hub_units h JOIN hub_physical_units u
-      ON u.id=h.physical_unit_id WHERE u.reference=$1) AS links,
+   (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.physical_unit_id=$1) AS links,
    (SELECT COUNT(*)::int FROM parcels p WHERE p.order_id=$2
-      AND (p.shipped_at IS NOT NULL OR p.in_transit_at IS NOT NULL)) AS departed`,[boxRef,orderId]);
+      AND (p.shipped_at IS NOT NULL OR p.in_transit_at IS NOT NULL)) AS departed`,[box[0].id,orderId]);
  ok(Number(s.links)===0&&Number(s.departed)===0,'G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
- return {bag_state:bags[0].state,bag_content:0,box_state:box[0]?box[0].state:null,
+ return {box_state:box[0].state,box_placements:1,label_scans:1,gross_weight_kg:null,combox_labels:l.n,
    shipments:sh.length,draft_only:!!draft,departed_parcels:0};
 }
 // N16 : instantané PG (lecture seule) du carton, de sa composition, de l'expédition et des colis ; comparé avant et après les tentatives.
@@ -271,7 +276,7 @@ async function snapN16(db,{orderId,boxRef,shipmentRef}){
  const {rows:box}=await db.query('SELECT id,state::text AS state FROM hub_physical_units WHERE reference=$1',[boxRef]);
  ok(box.length===1,'G6_N16_PRODUCT_GAP_BOX_NOT_UNIQUE_'+box.length);
  const {rows:[c]}=await db.query(`SELECT
-  (SELECT count(*)::int FROM hub_box_bags l WHERE l.box_unit_id=$1) AS links,
+  (SELECT count(*)::int FROM hub_scan_label_box_scans l WHERE l.box_unit_id=$1 AND l.removed_at IS NULL) AS unit_scans,
   (SELECT count(*)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS effective,
   (SELECT COALESCE(SUM(p.quantity),0)::int FROM hub_box_effective_placements p WHERE p.box_unit_id=$1) AS qty,
   (SELECT count(*)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$2) AS placements,
@@ -308,7 +313,7 @@ async function oracleN04(db,{buyerId,productId,market,availableBefore}){
 async function shipmentForOrder(db,orderId){
  const {rows}=await db.query(`SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN parcels p ON p.shipment_id=s.id WHERE p.order_id=$1
   UNION SELECT s.id,s.reference,s.stage FROM international_shipments s JOIN international_shipment_hub_units h ON h.shipment_id=s.id
-  JOIN hub_box_bags l ON l.box_unit_id=h.physical_unit_id JOIN hub_physical_units u ON u.id=l.bag_unit_id WHERE u.order_id=$1`,[orderId]);
+  JOIN hub_box_effective_placements e ON e.box_unit_id=h.physical_unit_id JOIN hub_purchase_allocations a ON a.id=e.allocation_id WHERE a.order_id=$1`,[orderId]);
  return rows.length===1?rows[0]:null;
 }
 async function snapJourney(db,reference){
@@ -419,15 +424,16 @@ async function oracleN36(db,{orderId}){
    FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1`,[orderId]);
  ok(pl.length>0,'G6_N36_PRODUCT_GAP_NO_PLACEMENTS');
  ok(pl.every(p=>p.evidence_method==='MANUAL'&&p.ref_ok),'G6_N36_PRODUCT_GAP_PLACEMENT_NOT_MANUAL_'+[...new Set(pl.map(p=>p.evidence_method||'NULL'))].join('_'));
- const {rows:bb}=await db.query(`SELECT b.evidence_method,length(btrim(COALESCE(b.evidence_ref,'')))>=6 AS ref_ok FROM hub_box_bags b
-   JOIN hub_physical_units u ON u.id=b.bag_unit_id WHERE u.order_id=$1`,[orderId]);
- ok(bb.length>0,'G6_N36_PRODUCT_GAP_NO_BAG_LINK');
- ok(bb.every(b=>b.evidence_method==='MANUAL'&&b.ref_ok),'G6_N36_PRODUCT_GAP_BAG_LINK_NOT_MANUAL_'+[...new Set(bb.map(b=>b.evidence_method||'NULL'))].join('_'));
+ // V35 : plus de lien sac-KOM-BOX ; chaque unité de KOMBOX est une saisie MANUAL d'un alias d'étiquette, jamais sans étiquette consommée.
+ const {rows:fills}=await db.query(`SELECT p.id,(SELECT count(*)::int FROM hub_scan_label_box_scans s WHERE s.box_unit_id=p.physical_unit_id AND s.allocation_id=p.allocation_id AND s.removed_at IS NULL) AS label_scans
+   FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE a.order_id=$1 AND p.operation_type='REPACK' AND p.removed_at IS NULL`,[orderId]);
+ ok(fills.length>0,'G6_N36_PRODUCT_GAP_NO_KOMBOX_FILL');
+ ok(fills.every(f=>f.label_scans>0),'G6_N36_PRODUCT_GAP_KOMBOX_FILL_WITHOUT_LABEL_SCAN');
  const {rows:[c]}=await db.query(`SELECT count(*)::int AS n FROM hub_custody_events e JOIN hub_physical_units u ON u.id=e.physical_unit_id WHERE u.order_id=$1`,[orderId]);
  ok(c.n>0,'G6_N36_PRODUCT_GAP_NO_CUSTODY_AUDIT');
  const {rows:[s]}=await db.query("SELECT count(*)::int AS n FROM scans WHERE order_id=$1 AND step='collected'",[orderId]);
  ok(s.n===1,'G6_N36_PRODUCT_GAP_HANDOFF_ATTESTATIONS_'+s.n);
- return {placements:pl.length,placements_manual:pl.length,bag_links:bb.length,bag_links_manual:bb.length,custody_events:c.n,collected_scans:s.n};
+ return {placements:pl.length,placements_manual:pl.length,kombox_fills_labelled:fills.length,custody_events:c.n,collected_scans:s.n};
 }
 // Documents confirmés de la commande : lecture seule, partagée par N37 et N38.
 async function docState(db,orderId){

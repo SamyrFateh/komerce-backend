@@ -3,7 +3,7 @@
  * @domain orders
  * @layer test
  * @owner backend-core
- * @purpose N24: oracle PG lecture seule, une seule attestation de remise.
+ * @purpose N24: oracle PG lecture seule, une seule attestation de remise. Limite stock local : pas d identite par unite, un doublon physique est indetectable, seul le plafond de quantite restante s applique.
  * @impact-areas staging-only
  */
 'use strict';
