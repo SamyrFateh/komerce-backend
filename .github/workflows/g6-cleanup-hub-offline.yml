@@ -32,6 +32,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Install Boutique test dependencies used by pr:preflight
+        run: npm ci --prefix public/boutique
       - name: Mandatory preflight
         run: npm run pr:preflight
       - name: Jest scope, custody, planning, no bypass

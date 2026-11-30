@@ -19,7 +19,8 @@ const {runtime}=require('./g6-hub-shipment-chromium');
 const {openRelayLive}=require('./canonical/relay-live-navigation');
 const {shipmentForOrder,snapLocalTransport}=require('./canonical/negative-scenarios');
 const {observe,fullError}=require('./canonical/observability');
-const {humanClick,humanFill}=require('./canonical/actors/human-gestures');
+const {humanClick,humanFill,humanCheck}=require('./canonical/actors/human-gestures');
+const {articleCodesForShipment}=require('./canonical/relay-receipt-scan');
 const {bindAgent,check}=require('./g6-negative-n23-n24-chromium');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
@@ -60,26 +61,23 @@ async function main(){
    const card=await openRelayLive(actor.page,{selector:'[data-relay-shipment="'+sh.reference+'"]',timeout:30000,execute:true});
    reach('RECEPTION_CARD_VISIBLE');
    if(!await card.evaluate(el=>el.open))await humanClick(null,card.locator('summary').first());
-   const fields=card.locator('input[data-relay-received]');
-   const n=await fields.count();
+   const counters=card.locator('[data-relay-received]');
+   const n=await counters.count();
    if(n<1)throw Error('G6_N19_SCREEN_MISSING_RELAY_LOSS_ENTRY');
-   const expected=[];
-   for(let i=0;i<n;i++){
-    const id=await fields.nth(i).getAttribute('data-relay-received');
-    const max=Number(await fields.nth(i).getAttribute('max'));
-    if(!Number.isInteger(max)||max<1)throw Error('G6_N19_SCREEN_MISSING_RELAY_LOSS_ENTRY');
-    await humanFill(null,fields.nth(i),'0');
-    expected.push({order_item_id:id,received_qty:0});report.lines.push({expected:max,typed:0});
-   }
+   // Perte au transport local : aucun article n'arrive, donc aucun scan ; le relais déclare « non reçu » avec sa preuve.
+   const plan=await articleCodesForShipment(db,sh.id,o.relais_id);
+   if(!plan.length)throw Error('G6_N19_SCREEN_MISSING_RELAY_LOSS_ENTRY');
+   report.lines.push({expected:plan.length,scanned:0});
    await humanFill(null,card.locator('input[data-relay-proof]'),PROOF);
-   const sort=l=>[...l].sort((a,b)=>String(a.order_item_id).localeCompare(String(b.order_item_id)));
+   await humanCheck(null,card.locator('input[data-relay-confirm-whole]'));
+   const expectedBody={proof_ref:PROOF,scanned_labels:[],declare_unreceived:true,confirm_whole_shipment:true};
    let calls=0;
    await actor.page.route(url,route=>{
     const req=route.request();let body;try{body=req.postDataJSON()}catch(_){}
-    if(req.method()==='POST'&&calls++===0&&body&&isDeepStrictEqual({...body,lines:sort(body.lines||[])},{proof_ref:PROOF,lines:sort(expected)}))return route.continue();
+    if(req.method()==='POST'&&calls++===0&&body&&isDeepStrictEqual(body,expectedBody))return route.continue();
     actor.blocked.push({method:req.method(),path:'/relay-shipments/receive'});return route.abort('blockedbyclient');
    });
-   const button=card.locator('[data-workspace-action="relay-shipment-receive"]');
+   const button=card.locator('[data-workspace-action="relay-shipment-declare-unreceived"]');
    await button.waitFor({state:'visible',timeout:20000});
    if(!await button.isEnabled())throw Error('G6_N19_SCREEN_MISSING_RECEIVE_BUTTON_DISABLED');
    const pending=actor.page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST',{timeout:30000});

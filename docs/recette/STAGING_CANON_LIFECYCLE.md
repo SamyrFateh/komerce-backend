@@ -30,7 +30,7 @@ Le rapport est volontairement **bloquant** pour la suppression tant qu'il manque
 - Cible staging vérifiée, dry-run transactionnel, identifiants exacts, inventaire complet de descendants FK et relations non-FK.
 - Aucune ligne fondamentale (marchés, change, référentiel, règles, utilisateurs non créés par la campagne, configuration, preuves de certification) supprimée ni modifiée.
 - Tableaux de nombres attendus/observés avant et après ; opérations atomiques, arrêt au moindre écart.
-- Test sur **base jetable avec migrations réelles**, injection → vérification dashboard → nettoyage → vérification invariants/fondation et rejouabilité.
+- Test sur **staging Railway avec migrations réelles**, injection → vérification dashboard → nettoyage → vérification invariants/fondation et rejouabilité.
 - Suppression réelle du staging seulement après revue explicite du rapport de suppression, et après validation de la campagne. Ce lot ne contient aucune opération de suppression.
 
 ## Statut du lot

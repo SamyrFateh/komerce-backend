@@ -7,8 +7,7 @@ const ROOT=path.resolve(__dirname,'../..');
 const scripts=[
  'scripts/recette/g6-hub-receiving-chromium.js',
  'scripts/recette/g6-hub-receiving-readback.js',
- 'scripts/recette/g6-hub-customer-bag-chromium.js',
- 'scripts/recette/g6-hub-kom-box-chromium.js'
+ 'scripts/recette/g6-hub-kombox-direct-chromium.js'
 ];
 describe('G6 physical Hub dynamic proof refactor: syntax and fail-closed boundaries',()=>{
  test.each(scripts)('%s compiles and retains staging owner and dynamic identity guards',file=>{
@@ -18,12 +17,12 @@ describe('G6 physical Hub dynamic proof refactor: syntax and fail-closed boundar
   expect(source).toContain("GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER");
   expect(source).toContain("KOMERCE_ENV==='staging'");
   expect(source).toContain("G6_CANONICAL_DB_FINGERPRINT");
-  expect(source).toContain('KL1WGP6'); // historical compatibility only, not default dynamic identity
+  if(!file.includes('kombox-direct'))expect(source).toContain('KL1WGP6'); // historical compatibility only, not default dynamic identity
  });
  test('dynamic stages never allow final mile before the rest of the chain migrates',()=>{
   const entry=fs.readFileSync(path.join(ROOT,'scripts/recette/g6-dynamic-buyer-cash.js'),'utf8');
   expect(entry).toContain('STAGE_IDS'); // single registry-driven allowlist
-  expect(entry).not.toContain("'HUB_KOM_BOX'");
+  expect(entry).not.toContain("'HUB_KOMBOX_DIRECT'");
   expect(entry).not.toContain("'CLIENT_PICKUP'].includes(toStage)");
  });
 });

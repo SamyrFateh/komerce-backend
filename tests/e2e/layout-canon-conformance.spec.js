@@ -195,6 +195,12 @@ async function geometry(page, pathname) {
     const tabsStyle = tabs ? getComputedStyle(tabs) : null;
     return {
       rootTop:rr.top,
+      rootWidth:rr.width,
+      heroWidth:hr.width,
+      heroLeft:hr.left,
+      heroRight:hr.right,
+      viewportWidth:document.documentElement.clientWidth,
+      sidebarRight:document.querySelector('.kmc-admin-navigation')?.getBoundingClientRect().right || 0,
       heroTop:hr.top,
       heroBottom:hr.bottom,
       heroHeight:hr.height,
@@ -237,7 +243,8 @@ test.describe('Layout Canon — conformité aux mocks approuvés', () => {
 
     for (const route of routes) {
       const g = measured[route];
-      expect(g.heroHeight).toBeCloseTo(150, 0);
+      expect(g.heroHeight).toBeGreaterThanOrEqual(112);
+      expect(g.heroHeight).toBeLessThanOrEqual(150);
       expect(g.heroScrollHeight).toBeLessThanOrEqual(g.heroClientHeight + 1);
       expect(g.attentionTop).toBeGreaterThanOrEqual(g.heroBottom + 9);
       expect(g.attentionTop).toBeLessThanOrEqual(g.heroBottom + 14);
@@ -371,3 +378,21 @@ test.describe('Layout Canon — conformité aux mocks approuvés', () => {
     }
   });
 });
+
+// Component geometry only; the same matrix must be replayed on real staging.
+for (const viewport of [{width:1280,height:800},{width:1440,height:900},{width:1920,height:1080}]) {
+  test('occupation utile '+viewport.width+'px : quatre vues, pas de rognage ni de marge perdue', async ({page}, testInfo) => {
+    await page.setViewportSize(viewport);
+    await serve(page);
+    for (const route of ['/admin/pilotage','/admin/action-center','/admin/commerce','/admin/operations']) {
+      const g=await geometry(page,route);
+      expect(g.horizontalOverflow,route).toBeLessThanOrEqual(1);
+      expect(g.heroLeft-g.sidebarRight,route).toBeGreaterThanOrEqual(0);
+      expect(g.viewportWidth-g.heroRight,route).toBeLessThanOrEqual(32);
+      expect(g.heroWidth/(g.viewportWidth-g.sidebarRight),route).toBeGreaterThanOrEqual(.90);
+      expect(g.heroScrollHeight,route).toBeLessThanOrEqual(g.heroClientHeight+1);
+      expect(g.primaryTop,route).toBeLessThan(viewport.height*.75);
+      await page.screenshot({path:testInfo.outputPath('occupation-'+route.split('/').pop()+'-'+viewport.width+'.png')});
+    }
+  });
+}

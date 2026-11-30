@@ -23,7 +23,7 @@ describe('Hub V1 — COMBOX directe / relais',()=>{
     expect(workspace).toContain("from_unit_id:line.from_unit_id,allocation_id:line.allocation_id,quantity");
     expect(workspace).toContain("box_reference_scan:boxScan.value.trim()");
     expect(workspace).toContain("evidence_method:'SCAN',evidence_code:code.value.trim()");
-    expect(workspace).toContain("evidence_method:'MANUAL',evidence_ref:proofRef");
+    expect(workspace).toContain("evidence_method:'MANUAL',evidence_code:code.value.trim(),evidence_ref:proofRef");
   });
   test('la route de remplissage exige le scan COMBOX et la preuve de chaque article',()=>{
     const i=routes.indexOf("'/market/:marketCode/boxes/:unitId/fill'");

@@ -46,6 +46,8 @@ const DASHBOARD_SPECS = [
   'pricing-atelier-views',
   'hub-live-execution',
   'hub-global-board',
+  'relay-pickup-session',
+  'relay-spaces',
   'hub-context-actions',
   'hub-administration-board',
   'hub-label-center',

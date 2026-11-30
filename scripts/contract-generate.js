@@ -182,6 +182,8 @@ const ROUTE_SCHEMA_MAP = [
   // PICKUP
   { prefix: '/api/pickup/verify',       method: 'post',   schema: null },
   { prefix: '/api/pickup/collect',      method: 'post',   schema: null },
+  { prefix: '/api/pickup/client-session', method: 'post',  schema: null },
+  { prefix: '/api/pickup/client-session', method: 'get',   schema: null },
   // ADMIN — surfaces dashboards
   // LOT 2C — Canonical AdminContext + Pilotage market-scoped
   // LOT 2D — Canonical Commerce global + market-scoped
@@ -362,6 +364,7 @@ const KNOWN_RESPONSES = {
   '/api/hub/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   // Binary response specified in RESPONSE_OVERRIDES.
   '/api/purchasing/po/{po_id}/commitment-pdf': { get: { fields: [], source: 'route-read' } },
+  '/api/purchasing/po/{po_id}/stage-notes/{stage}': { get: { fields: ['notes'], source: 'route-read' }, post: { fields: ['note'], source: 'route-read' } },
   '/api/admin/dashboard/reference/resolve': {
     get: { fields: ['query','found','ambiguous','matches'], source: 'test' }
   },
@@ -1464,6 +1467,25 @@ const KNOWN_RESPONSES = {
   },
 
   // pickup-secret.js — réponses lues dans les handlers
+  // V35 R3 : session de retrait (un QR/code client, scan article par article, confirmation globale). Aucun montant.
+  '/api/pickup/client-session/relays': {
+    get: { fields: ['relays'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/credential': {
+    post: { fields: ['token','code','expires_at','qr_data_url'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/open': {
+    post: { fields: ['sessionId','expiresAt','orders','code','retry_after_min'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/{id}/scan': {
+    post: { fields: ['refused','orders','scanned','code','feedback'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/{id}/confirm': {
+    post: { fields: ['success','orders','needs_new_credential','code'], source: 'route-read' }
+  },
+  '/api/pickup/client-session/{id}/cancel': {
+    post: { fields: ['sessionId','cancelled','code'], source: 'route-read' }
+  },
   '/api/pickup/pay-cash/{orderId}': {
     post: { fields: ['success','message','code','print_token','order_ref','amount_kmf'], source: 'route-read' }
   },
@@ -2899,6 +2921,7 @@ if (inventory.length < 150) {
 }
 
 const SUCCESS_STATUS_OVERRIDES = Object.freeze({
+  'POST /api/purchasing/po/{po_id}/stage-notes/{stage}': '201',
   'POST /api/client-requests': '201',
   'POST /api/client-requests/{ref}/messages': '201',
   'POST /api/markets/{code}/client-requests/{ref}/messages': '201',

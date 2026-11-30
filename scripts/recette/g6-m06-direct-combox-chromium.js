@@ -74,7 +74,7 @@ async function readState(){
   WHERE box.reference=$1 ORDER BY e.created_at,e.id`,[BOXREF])).rows;
  const scans=(await db.query(`SELECT s.label_id,l.short_alias,s.allocation_id,s.box_unit_id
   FROM hub_scan_label_box_scans s JOIN hub_scan_labels l ON l.id=s.label_id
-  WHERE s.allocation_id=$1 ORDER BY l.unit_number`,[rows[0].allocation_id])).rows;
+  WHERE s.allocation_id=$1 AND s.removed_at IS NULL ORDER BY l.unit_number`,[rows[0].allocation_id])).rows;
  return {...rows[0],direct,custody,scans};
 }
 async function openBoxes(page){
@@ -215,10 +215,10 @@ async function main(){
    section=await openBoxes(actor.page);const closeRow=rowFor(section,actor.page);
    await closeRow.waitFor({state:'visible',timeout:25000});
    await humanFill(null,closeRow.locator('[data-hub-box-scan]'),BOXREF);
-   const closeBody={box_reference_scan:BOXREF};
+   await humanFill(null,closeRow.locator('[data-hub-box-weight]'),'1.5');
    const closed=await gesture(actor,'close-combox',API+'/boxes/'+boxId+'/close',
     closeRow.locator('[data-workspace-action="close-box"]'),
-    b=>b&&b.box_reference_scan===BOXREF&&Object.keys(b).length===1);
+    b=>b&&b.box_reference_scan===BOXREF&&Number(b.weight_kg)===1.5&&Object.keys(b).length===2);
    check(closed.state==='PACKED','G6_M06_COMBOX_CLOSE_RESPONSE_INVALID');
   }finally{await actor.ctx.close();}
   await runtime();

@@ -162,9 +162,22 @@ test.describe('Operations — logistics control board', () => {
     const visual = await header.evaluate(el => {
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      return { height:r.height, backgroundImage:getComputedStyle(el, '::before').backgroundImage, radius:cs.borderRadius };
+      const primary = el.parentElement.querySelector('[data-dashboard-role="primary"]');
+      const title = el.querySelector('.kmc-dashboard-title');
+      const t = title.getBoundingClientRect();
+      return { height:r.height, minimum:parseFloat(cs.minHeight), clientHeight:el.clientHeight,
+        scrollHeight:el.scrollHeight, titleInside:t.top>=r.top && t.bottom<=r.bottom,
+        primaryTop:primary.getBoundingClientRect().top, viewportHeight:innerHeight,
+        backgroundImage:getComputedStyle(el, '::before').backgroundImage, radius:cs.borderRadius };
     });
-    expect(visual.height).toBeGreaterThanOrEqual(150);
+    // #5315: the old 150px floor wasted vertical space; the compact hero
+    // must still fit its copy and leave the logistics chain in the first viewport.
+    expect(visual.minimum).toBe(112);
+    expect(visual.height).toBeGreaterThanOrEqual(visual.minimum);
+    expect(visual.height).toBeLessThan(150);
+    expect(visual.scrollHeight).toBeLessThanOrEqual(visual.clientHeight + 1);
+    expect(visual.titleInside).toBe(true);
+    expect(visual.primaryTop).toBeLessThan(visual.viewportHeight * .75);
     expect(visual.backgroundImage).toContain('operations-logistics-hero-gold.svg');
     expect(visual.radius).toBe('16px');
   });

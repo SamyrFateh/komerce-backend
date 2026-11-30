@@ -677,6 +677,7 @@
     const tasks = panel?.capture?.(rootNode, doc);
     rootNode.replaceChildren();
     rootNode.appendChild(createHeader(doc, payload, context));
+    if (globalThis.KomerceHubPhaseHeader) rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc, { active: 'shipping' }));
     // The three real-world stages share this ONE workspace and retain the
     // original customs/transit owners. No second technical dashboard.
     if (panel && typeof panel.render === 'function') {

@@ -3,7 +3,7 @@
  * @domain orders
  * @layer script
  * @owner backend-core
- * @purpose Orchestrator loop of the M03 import branch (HUB_PO..CLIENT_PICKUP): one gesture sequence per PO from a read-only PG inventory, one consolidated bag, no bypass.
+ * @purpose Orchestrator loop of the M03 import branch (HUB_PO..CLIENT_PICKUP): one gesture sequence per PO from a read-only PG inventory, no bag (KOMBOX direct), no bypass.
  * @impact-areas staging-only
  */
 'use strict';
@@ -13,18 +13,18 @@ const mp=require('./multi-po');
 const {UUID}=mp;
 const PREDECESSOR=Object.freeze({
  HUB_COMMITMENT:'HUB_PO',HUB_VENDOR_READINESS:'HUB_COMMITMENT',HUB_VENDOR_SIMULATION:'HUB_VENDOR_READINESS',
- HUB_RECEIVING:'HUB_VENDOR_SIMULATION',HUB_RECEIVING_READBACK:'HUB_RECEIVING',HUB_CUSTOMER_BAG:'HUB_RECEIVING_READBACK',
- HUB_KOM_BOX:'HUB_CUSTOMER_BAG',HUB_SHIPMENT:'HUB_KOM_BOX',FORWARDER:'HUB_SHIPMENT',CUSTOMS:'FORWARDER',
+ HUB_RECEIVING:'HUB_VENDOR_SIMULATION',HUB_RECEIVING_READBACK:'HUB_RECEIVING',HUB_KOMBOX_DIRECT:'HUB_RECEIVING_READBACK',
+ HUB_SHIPMENT:'HUB_KOMBOX_DIRECT',FORWARDER:'HUB_SHIPMENT',CUSTOMS:'FORWARDER',
  RELAY_RECEIPT:'CUSTOMS',CLIENT_PICKUP:'RELAY_RECEIPT'});
 const SUPPLIER_PACKAGE=/^SUPPLIER_PACKAGE-[A-Z0-9-]{8,}$/i;
 // Pur : un échec enfant qui prouve un manque d'écran ou de produit devient un verdict explicite (jamais un contournement).
 function classifyGap(stageId,message){
  const m=String(message||'');
  if(/PRODUCT_GAP/.test(m))return 'PRODUCT_GAP';
- const screen={HUB_CUSTOMER_BAG:/G6_BAG_EXACT_(ORDER|SOURCE)_NOT_AVAILABLE/,RELAY_RECEIPT:/G6_RELAY_UI_ITEM_NOT_UNIQUE/,
-  HUB_KOM_BOX:/G6_BOX_UNEXPECTED_PARCEL_AMBIGUITY/}[stageId];
+ const screen={RELAY_RECEIPT:/G6_RELAY_UI_ITEM_NOT_UNIQUE/,
+  HUB_KOMBOX_DIRECT:/G6_KOMBOX_DIRECT_FILLABLE_UNIT_NOT_UNIQUE/}[stageId];
  if(screen&&screen.test(m))return 'SCREEN_MISSING';
- if(/G6_BOX_CLIENT_PARCEL_NOT_UNIQUE|G6_BOX_LINK_OR_SINGLE_PLACEMENT_INVALID|G6_BAG_CREATE_PG_INVALID/.test(m))return 'PRODUCT_GAP';
+ if(/G6_KOMBOX_DIRECT_PRECONDITION_INVALID|G6_KOMBOX_DIRECT_FILL_PG_INVALID|G6_KOMBOX_DIRECT_ARTICLE_LABEL_COUNT/.test(m))return 'PRODUCT_GAP';
  return null;
 }
 function createM03ImportStages({db,env,ROOT,REPORT_PATH,SCRIPTS,execute,report,stageProofs,verifyStage,orderPg,poState,marketProfile}){
@@ -120,13 +120,10 @@ function createM03ImportStages({db,env,ROOT,REPORT_PATH,SCRIPTS,execute,report,s
   await requirePredecessor(stageId,context);
   const inv=await inventory(context,{requirePo:true});
   const receipts=receiptsOf(inv),allocations=await allocationsFor(inv,context.order_id);
-  const bag=stageId==='HUB_KOM_BOX'?report('HUB_CUSTOMER_BAG').data:null;
   const [it]=mp.planStage(stageId,inv,{receipts,allocations});
   let parcel=null;
-  if(stageId==='HUB_KOM_BOX'){
-   if(!UUID.test(String(bag?.bag_id||''))||bag?.after?.parcels?.length!==0)
-    throw Error('G6_M03_KOM_BOX_BAG_OR_PARCEL_PRESTATE_INVALID');
-   // The sealed physical bag is NOT a client parcel. This stage must first play
+  if(stageId==='HUB_KOMBOX_DIRECT'){
+   // V35 : aucun sac. Avant de remplir la KOMBOX, ce stage joue d'abord
    // the authorized per-order "Répartir" UI gesture, after all IMPORT receipts,
    // to create the one canonical IMPORT parcel/parcel_items membership.
    // Never invent a parcel ID or run a global market-wide distribution.
@@ -134,7 +131,7 @@ function createM03ImportStages({db,env,ROOT,REPORT_PATH,SCRIPTS,execute,report,s
    fs.rmSync(out(rel),{force:true});
    execute('scripts/recette/g6-m03-import-distribute-chromium.js',{
     ...baseStageEnv(stageId,context),...it.env,
-    G6_CANONICAL_BAG_ID:bag.bag_id,G6_M03_IMPORT_ITEMS:String(inv.item_count)
+    G6_M03_IMPORT_ITEMS:String(inv.item_count)
    });
    const proof=JSON.parse(fs.readFileSync(out(rel),'utf8'));
    if(proof.verdict!=='G6_M03_IMPORT_PARCEL_DISTRIBUTION_CHROMIUM_PG_PASS'||
@@ -162,7 +159,7 @@ function createM03ImportStages({db,env,ROOT,REPORT_PATH,SCRIPTS,execute,report,s
   fs.rmSync(out(REPORT_PATH[stageId]),{force:true});
   execute(SCRIPTS[stageId],{...baseStageEnv(stageId,context),...it.env,
    G6_CANONICAL_RECEIPT_REFERENCE:receipts[0],G6_CANONICAL_ALLOCATION_ID:allocations[0],
-   ...(stageId==='HUB_KOM_BOX'?{G6_CANONICAL_BAG_ID:bag.bag_id,G6_CANONICAL_BAG_REF:bag.bag_ref,G6_CANONICAL_PARCEL_ID:parcel}:{}),
+   ...(stageId==='HUB_KOMBOX_DIRECT'?{G6_CANONICAL_PARCEL_ID:parcel}:{}),
    ...(ids?Object.fromEntries(Object.entries(ids).map(([k,v])=>['G6_CANONICAL_'+k.toUpperCase(),v])):{})});
   return report(stageId).data;
  }
@@ -246,21 +243,15 @@ function createM03ImportStages({db,env,ROOT,REPORT_PATH,SCRIPTS,execute,report,s
       throw Error('G6_DYNAMIC_RECEIVING_READBACK_INVALID');
     }
    }
-  }else if(stageId==='HUB_CUSTOMER_BAG'){
-   const inv=await inventory(context,{requirePo:true}),receipts=receiptsOf(inv);
-   const act=(data.after?.units||[]).filter(u=>u.active);
-   if(!provenance||data.sha!==context.staging_sha||data.verdict!=='G6_CUSTOMER_BAG_SIMULATED_CHROMIUM_PG_PASS'||
-      !UUID.test(String(data.bag_id||''))||JSON.stringify([...(data.source_refs||[])].sort())!==JSON.stringify([...receipts].sort())||
-      data.after?.bags?.length!==1||data.after.bags[0].id!==data.bag_id||data.after.bags[0].state!=='PACKED'||
-      act.length!==inv.item_count||act.some(u=>u.id!==data.bag_id))
-    throw Error('G6_DYNAMIC_CUSTOMER_BAG_INVALID');
-  }else if(stageId==='HUB_KOM_BOX'){
-   const inv=await inventory(context,{requirePo:true}),bag=report('HUB_CUSTOMER_BAG').data;
-   if(!provenance||data.bag_id!==bag.bag_id||data.bag_ref!==bag.bag_ref||!UUID.test(String(data.box_id||''))||
-      data.after?.box?.length!==1||data.after.box[0].id!==data.box_id||data.after.box[0].state!=='PACKED'||
-      data.after?.links?.length!==1||data.after.links[0].bag_unit_id!==bag.bag_id||data.after.links[0].box_unit_id!==data.box_id||
-      data.after?.effective?.length!==inv.item_count)
-    throw Error('G6_DYNAMIC_KOM_BOX_INVALID');
+  }else if(stageId==='HUB_KOMBOX_DIRECT'){
+   const inv=await inventory(context,{requirePo:true});
+   const bags=await db.query("SELECT COUNT(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[context.order_id]);
+   if(!provenance||data.sha!==context.staging_sha||data.verdict!=='G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS'||
+      data.direct_combox_certified!==true||!UUID.test(String(data.box_id||''))||!UUID.test(String(data.parcel_id||''))||
+      data.allocation_ids?.length!==inv.item_count||data.after?.state!=='PACKED'||data.after?.bags!==0||
+      Number(data.after?.units)<inv.item_count||Number(data.after?.label_scan_count)!==Number(data.after?.units)||
+      !(Number(data.after?.gross_weight_kg)>0)||bags.rows[0].n!==0)
+    throw Error('G6_DYNAMIC_KOMBOX_DIRECT_INVALID');
   }else throw Error('G6_REAL_BUYER_CASH_STAGE_NOT_IMPLEMENTED_'+stageId);
   void digest;
   return true;

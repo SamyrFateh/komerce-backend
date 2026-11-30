@@ -529,7 +529,16 @@ async function loadCockpit({
   };
 }
 
-async function getDossier({ marketId, supplierId = null, viewer = null, now = new Date() }, q = db) {
+// V42 : pagination explicite à la place des plafonds silencieux (LIMIT 20 KOMBOX vides, LIMIT 200 quantités à mettre en KOMBOX).
+function pageWindow(raw, { fallback, max }) {
+  const limit = Math.min(Math.max(Number.parseInt(raw && raw.limit, 10) || fallback, 1), max);
+  const offset = Math.max(Number.parseInt(raw && raw.offset, 10) || 0, 0);
+  return { limit, offset };
+}
+
+async function getDossier({ marketId, supplierId = null, viewer = null, now = new Date(), page = {} }, q = db) {
+  const emptyBoxWindow = pageWindow(page.empty_boxes, { fallback: 20, max: 100 });
+  const fillableWindow = pageWindow(page.fillable, { fallback: 200, max: 500 });
   // Entrée Work : la commande IMPORT reste visible même avant l'ouverture de
   // sa première ligne d'achat. LOCAL_STOCK et les sources inconnues ne sont
   // jamais projetées dans la file Hub. Aucun état métier calculé ici.
@@ -756,11 +765,12 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
 
   // KOM-BOX vides (créées depuis le Hub, pas encore composées) : visibles pour pouvoir être remplies.
   const { rows: emptyBoxRows } = await q.query(`
-    SELECT u.id AS unit_id, u.reference, u.state, u.created_at FROM hub_physical_units u
+    SELECT u.id AS unit_id, u.reference, u.state, u.created_at, COUNT(*) OVER() AS total_count FROM hub_physical_units u
      WHERE u.unit_type = 'MARKET_PARCEL' AND u.state NOT IN ('DISPATCHED','SUPERSEDED','QUARANTINED')
        AND (u.market_id = $1 OR u.market_id IS NULL)
        AND NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = u.id)
-     ORDER BY u.created_at DESC LIMIT 20`, [marketId]);
+     ORDER BY u.created_at DESC, u.id LIMIT $2 OFFSET $3`, [marketId, emptyBoxWindow.limit, emptyBoxWindow.offset]);
+  const emptyBoxesTotal = emptyBoxRows.length ? Number(emptyBoxRows[0].total_count || emptyBoxRows.length) : 0;
   for (const r of emptyBoxRows) {
     if (!boxes.has(r.unit_id)) boxes.set(r.unit_id, { unit_id: r.unit_id, reference: r.reference, state: r.state, created_at: r.created_at || null, shipment_ref: null, shipment_stage: null, contents: [] });
   }
@@ -769,7 +779,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
   const { rows: fillableRows } = await q.query(`
     SELECT p.allocation_id, u.id AS from_unit_id, u.reference AS from_unit_ref, a.purchase_order_id, a.order_id, o.reference AS order_ref,
            o.relais_id, rl.short_code AS relais_code,
-           a.order_item_id, a.product_sku_id, pr.name AS product_name, p.quantity, oi.requested_transport_rail, u.state AS source_state
+           a.order_item_id, a.product_sku_id, pr.name AS product_name, p.quantity, oi.requested_transport_rail, u.state AS source_state,
+           COUNT(*) OVER() AS total_count
       FROM hub_physical_unit_placements p
       JOIN hub_physical_units u ON u.id = p.physical_unit_id AND u.unit_type <> 'MARKET_PARCEL'
            AND u.state NOT IN ('QUARANTINED','SUPERSEDED','DISPATCHED')
@@ -780,7 +791,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
       LEFT JOIN order_items oi ON oi.id = a.order_item_id
       LEFT JOIN products pr ON pr.id = oi.product_id
      WHERE p.removed_at IS NULL AND p.quantity > 0 AND a.market_id = $1
-     ORDER BY u.created_at DESC, p.allocation_id LIMIT 200`, [marketId]);
+     ORDER BY u.created_at DESC, p.allocation_id, p.id LIMIT $2 OFFSET $3`, [marketId, fillableWindow.limit, fillableWindow.offset]);
+  const fillableTotal = fillableRows.length ? Number(fillableRows[0].total_count || fillableRows.length) : 0;
   const fillable = fillableRows.map((r) => ({
     allocation_id: r.allocation_id, from_unit_id: r.from_unit_id, from_unit_ref: r.from_unit_ref, purchase_order_id: r.purchase_order_id,
     order_id: r.order_id, order_ref: r.order_ref,
@@ -957,6 +969,10 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     bags_ready,
     bags_open,
     fillable,
+    pagination: {
+      fillable: { total: fillableTotal, offset: fillableWindow.offset, limit: fillableWindow.limit, has_more: fillableWindow.offset + fillable.length < fillableTotal },
+      empty_boxes: { total: emptyBoxesTotal, offset: emptyBoxWindow.offset, limit: emptyBoxWindow.limit, has_more: emptyBoxWindow.offset + emptyBoxRows.length < emptyBoxesTotal },
+    },
     open_shipments: shipmentRows,
     to_handle: toHandle,
   };

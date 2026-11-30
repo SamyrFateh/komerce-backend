@@ -5,7 +5,7 @@
 ## 0. Préparer une session vérifiable
 
 - **Marché :** KM / CM / CG (une session et des références distinctes par marché).
-- **Environnement :** `https://komerce-backend-production.up.railway.app` (nom contenant “production”, environnement réel = staging Railway jetable). Aucun PSP, fournisseur, SMS ou WhatsApp réel.
+- **Environnement :** `https://komerce-backend-production.up.railway.app` (nom contenant “production”, environnement réel = staging Railway (environnement de recette exclusif, jamais une base jetable)). Aucun PSP, fournisseur, SMS ou WhatsApp réel.
 - **Navigateur :** Chromium desktop **1440 × 900**. Le mobile est hors campagne.
 - **Responsable partenaire, date et rôle :** _________________________.
 - **SHA observé à `/health/version` :** _________________________.

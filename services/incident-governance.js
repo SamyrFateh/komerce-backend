@@ -84,6 +84,8 @@ const RECONCILIATION_SUBTYPE_MAPPING = Object.freeze({
   hub_destination_conflict:       Object.freeze({ origin_domain: 'ORDERS', resolver_domain: 'ORDERS', resolution_class: 'UPSTREAM_TRUTH' }),
   // H1 : rupture fournisseur constatée par la clôture Hub d'une ligne sans reliquat (sous-type de reconciliation_error).
   supplier_shortage:              Object.freeze({ origin_domain: 'PURCHASING', resolver_domain: 'PURCHASING', resolution_class: 'UPSTREAM_TRUTH' }),
+  // V42 (C3) : anomalie signalée sur une ligne d'achat. Distincte de supplier_shortage : aucune source de remboursement, aucune réduction de quantité.
+  supplier_line_anomaly:          Object.freeze({ origin_domain: 'PURCHASING', resolver_domain: 'PURCHASING', resolution_class: 'UPSTREAM_TRUTH' }),
 });
 
 function resolveGovernance(incidentType, context = {}) {

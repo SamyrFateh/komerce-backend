@@ -310,6 +310,12 @@ test('SPLIT/MERGE/REPACK command passes only physical placement identifiers', as
   }));
 });
 
+test('V42 C9 : le retrait KOMBOX refuse des identifiants invalides avant toute écriture', async () => {
+  expect((await hubOps.removeFromBoxCommand({ box_unit_id: 'x', allocation_id: A1 }, 'user-1')).status).toBe(400);
+  expect((await hubOps.removeFromBoxCommand({ box_unit_id: U1, allocation_id: 'y' }, 'user-1')).status).toBe(400);
+  expect(db.withTransaction).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ removed: true }));
+});
+
 test('quarantine revalidation delegates to F3-backed HUB-001 boundary', async () => {
   hubPhysical.revalidateQuarantinedInbound.mockResolvedValue({ resolved: true, unit: { id: U1, state: 'RECEIVED' } });
   const result = await hubOps.revalidateQuarantineCommand({ unit_id: U1, incident_id: I1 }, 'user-1');

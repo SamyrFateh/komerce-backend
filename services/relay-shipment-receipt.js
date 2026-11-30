@@ -8,7 +8,7 @@
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
  * @depends       db, services/incident-write-service.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels
+ * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
  * @db-txn        withTransaction
  * @doctrine      relay_reception_attested_by_relay, no_status_deduced_from_hub_or_admin, market_scope_server_owned
@@ -62,35 +62,20 @@ async function listRelayShipments({ market, relaisId = null }, q = db) {
   const out = [];
   for (const s of shipments) {
     const expected = await loadExpected(q, s.id, relaisId);
-    const { rows: packedBags } = await q.query(
-      `SELECT l.box_unit_id, b.id AS bag_unit_id, b.reference AS bag_reference, b.order_id,
-              pa.id AS parcel_id, pa.reference AS parcel_reference, o.reference AS order_reference
-         FROM hub_box_bags l
-         JOIN international_shipment_hub_units h ON h.physical_unit_id=l.box_unit_id
-         JOIN hub_physical_units b ON b.id=l.bag_unit_id
-         JOIN parcels pa ON pa.id=l.parcel_id
-         JOIN orders o ON o.id=b.order_id
-        WHERE h.shipment_id=$1 AND ($2::uuid IS NULL OR o.relais_id=$2)
-        ORDER BY b.reference`, [s.id, relaisId]
-    );
+    // V35 : plus de jointure sur le sac client ; le contenu attendu vient du placement article -> KOMBOX.
     const bagsByBox = new Map();
-    for (const bag of packedBags) {
-      if (!bagsByBox.has(bag.box_unit_id)) bagsByBox.set(bag.box_unit_id, []);
-      bagsByBox.get(bag.box_unit_id).push({ unit_id: bag.bag_unit_id, reference: bag.bag_reference,
-        order_id: bag.order_id, order_reference: bag.order_reference,
-        parcel_id: bag.parcel_id, parcel_reference: bag.parcel_reference });
-    }
     if (relaisId && !expected.length) continue;
     const itemIds = [...new Set(expected.map((e) => e.order_item_id))];
     const { rows: receipts } = itemIds.length ? await q.query(
-      `SELECT order_item_id, expected_qty, received_qty, proof_ref, received_at, incident_id
+      `SELECT order_item_id, box_unit_id, expected_qty, received_qty, proof_ref, received_at, incident_id
          FROM international_shipment_relay_receipts WHERE shipment_id = $1 AND order_item_id = ANY($2::uuid[])`,
       [s.id, itemIds]) : { rows: [] };
     const { rows: handed } = itemIds.length ? await q.query(
       `SELECT pi.order_item_id, COALESCE(SUM(pi.qty_collected), 0)::int AS handed
          FROM parcel_items pi JOIN parcels pa ON pa.id = pi.parcel_id
         WHERE pi.order_item_id = ANY($1::uuid[]) AND pa.cancelled_at IS NULL GROUP BY pi.order_item_id`, [itemIds]) : { rows: [] };
-    const receiptBy = new Map(receipts.map((r) => [r.order_item_id, r]));
+    // Une attestation par (article, KOMBOX) ; une attestation d'article historique (box NULL) couvre toutes les KOMBOX.
+    const receiptBy = new Map(receipts.map((r) => [`${r.box_unit_id || '*'}|${r.order_item_id}`, r]));
     const handedBy = new Map(handed.map((r) => [r.order_item_id, Number(r.handed)]));
     const shippedBy = new Map();
     expected.forEach((e) => shippedBy.set(e.order_item_id, (shippedBy.get(e.order_item_id) || 0) + Number(e.in_box)));
@@ -101,7 +86,7 @@ async function listRelayShipments({ market, relaisId = null }, q = db) {
         bags: bagsByBox.get(e.unit_id) || [], orders: new Map() });
       const box = boxes.get(e.unit_id);
       if (!box.orders.has(e.order_id)) box.orders.set(e.order_id, { order_id: e.order_id, reference: e.order_ref, items: [] });
-      const receipt = receiptBy.get(e.order_item_id);
+      const receipt = receiptBy.get(`${e.unit_id}|${e.order_item_id}`) || receiptBy.get(`*|${e.order_item_id}`);
       const shipped = shippedBy.get(e.order_item_id);
       box.orders.get(e.order_id).items.push({
         order_item_id: e.order_item_id, product: e.product_name, ordered: Number(e.ordered),
@@ -122,6 +107,43 @@ async function listRelayShipments({ market, relaisId = null }, q = db) {
   return { market: { id: market.id, code: market.code }, shipments: out };
 }
 
+/**
+ * V35 R2 : le scan d'une KOMBOX au relais est une LECTURE. Contenu attendu (placements article -> box) et repère
+ * de regroupement (moteur de vagues) sont affichés AVANT le scan article ; aucune écriture, aucun nouveau schéma.
+ * L'attestation reste par article (receiveShipment) ; la disponibilité se calcule par unité attestée.
+ */
+async function readBoxExpectation({ marketId, relaisId, label }, q = db) {
+  if (!marketId || !relaisId || !label || label.target_type !== 'COMBOX' || !label.physical_unit_id) {
+    fail(404, 'RELAY_BOX_NOT_FOUND', 'KOMBOX introuvable pour ce relais');
+  }
+  const { rows: [h] } = await q.query(
+    `SELECT h.shipment_id, s.reference AS shipment_reference, s.stage
+       FROM international_shipment_hub_units h JOIN international_shipments s ON s.id = h.shipment_id
+      WHERE h.physical_unit_id = $1 AND s.market_id = $2 ORDER BY h.attached_at DESC LIMIT 1`,
+    [label.physical_unit_id, marketId]);
+  if (!h) fail(404, 'RELAY_BOX_NOT_IN_SHIPMENT', 'Cette KOMBOX n’est dans aucune expédition');
+  const expected = (await loadExpected(q, h.shipment_id, relaisId)).filter((e) => e.unit_id === label.physical_unit_id);
+  const itemIds = [...new Set(expected.map((e) => e.order_item_id))];
+  const { rows: receipts } = itemIds.length ? await q.query(
+    `SELECT order_item_id, received_qty FROM international_shipment_relay_receipts
+      WHERE shipment_id = $1 AND order_item_id = ANY($2::uuid[]) AND (box_unit_id IS NULL OR box_unit_id = $3::uuid)`, [h.shipment_id, itemIds, label.physical_unit_id]) : { rows: [] };
+  const receiptBy = new Map(receipts.map((r) => [r.order_item_id, Number(r.received_qty)]));
+  const orderIds = [...new Set(expected.map((e) => e.order_id))];
+  const { rows: waves } = orderIds.length ? await q.query(
+    `SELECT o.id AS order_id, w.client_code FROM orders o
+       LEFT JOIN order_delivery_waves w ON w.id = o.delivery_wave_id WHERE o.id = ANY($1::uuid[])`, [orderIds]) : { rows: [] };
+  const codeBy = new Map(waves.map((w) => [w.order_id, w.client_code || null]));
+  return {
+    shipment_reference: h.shipment_reference, stage: h.stage, box_reference: expected[0] ? expected[0].unit_ref : null,
+    items: expected.map((e) => ({
+      order_item_id: e.order_item_id, product: e.product_name, expected_in_box: Number(e.in_box),
+      repere: codeBy.get(e.order_id) || null, // repère du moteur ; null si le moteur est désactivé
+      attested: receiptBy.has(e.order_item_id),
+      received: receiptBy.has(e.order_item_id) ? receiptBy.get(e.order_item_id) : null,
+    })),
+  };
+}
+
 function parseLines(body) {
   const raw = body && body.lines;
   if (!Array.isArray(raw) || !raw.length) fail(400, 'RELAY_RECEIPT_LINES_REQUIRED', 'lines[] obligatoire (une entrée par article reçu)');
@@ -137,6 +159,39 @@ function parseLines(body) {
   });
 }
 
+/**
+ * V35 : réception par scan des étiquettes ARTICLE de la KOMBOX. Les quantités par article d'expédition sont DÉRIVÉES des étiquettes
+ * scannées dans la même transaction (une étiquette = une unité). Refus : étiquette inconnue, d'un autre relais, absente des KOMBOX de
+ * cette expédition, ou scannée deux fois (code ou alias). Aucun nouvel écrivain : les lignes alimentent l'attestation existante.
+ */
+async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes) {
+  const normalized = codes.map((c) => String(c || '').trim().toUpperCase());
+  if (normalized.some((c) => !c || c.length > 128)) fail(400, 'RELAY_RECEIPT_LABEL_INVALID', 'Code étiquette illisible');
+  const { rows } = await client.query(
+    `SELECT l.id AS label_id, l.qr_value, l.short_alias, l.relais_id, a.order_item_id, bs.box_unit_id,
+            EXISTS (SELECT 1 FROM international_shipment_hub_units h WHERE h.shipment_id = $2 AND h.physical_unit_id = bs.box_unit_id) AS in_shipment
+       FROM hub_scan_labels l
+       JOIN hub_purchase_allocations a ON a.id = l.allocation_id
+       LEFT JOIN hub_scan_label_box_scans bs ON bs.label_id = l.id AND bs.removed_at IS NULL
+      WHERE l.target_type = 'ARTICLE' AND (l.qr_value = ANY($1::text[]) OR l.short_alias = ANY($1::text[]))`,
+    [normalized, shipmentId]);
+  const byCode = new Map();
+  rows.forEach((r) => { byCode.set(r.qr_value, r); byCode.set(r.short_alias, r); });
+  const seenLabels = new Set();
+  const perItem = new Map(); // clé `${box}|${article}` : une attestation par (article, KOMBOX)
+  for (const code of normalized) {
+    const label = byCode.get(code);
+    if (!label) fail(404, 'RELAY_RECEIPT_LABEL_UNKNOWN', 'Étiquette inconnue');
+    if (String(label.relais_id) !== String(relaisId)) fail(409, 'RELAY_RECEIPT_LABEL_OTHER_RELAY', 'Étiquette destinée à un autre relais');
+    if (!label.box_unit_id || !label.in_shipment) fail(409, 'RELAY_RECEIPT_LABEL_NOT_IN_BOX', 'Étiquette absente des KOMBOX de cette expédition');
+    if (seenLabels.has(label.label_id)) fail(409, 'RELAY_RECEIPT_LABEL_DUPLICATE', 'Étiquette déjà scannée');
+    seenLabels.add(label.label_id);
+    const key = `${label.box_unit_id}|${label.order_item_id}`;
+    perItem.set(key, (perItem.get(key) || 0) + 1);
+  }
+  return { perItem, boxIds: new Set(normalized.map((c) => byCode.get(c).box_unit_id)) };
+}
+
 /** Attestation de réception par le relais (agent_relais rattaché à un relais) pour une expédition arrivée en local. */
 async function receiveShipment({ market, actor, reference, body = {} }, database = db) {
   if (!market || !market.id) fail(400, 'RELAY_MARKET_REQUIRED', 'Marché serveur requis');
@@ -145,7 +200,18 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   }
   const proof = typeof body.proof_ref === 'string' ? body.proof_ref.trim() : '';
   if (!proof || proof.length > 240) fail(400, 'RELAY_RECEIPT_PROOF_REQUIRED', 'proof_ref obligatoire (bordereau, photo, référence)');
-  const lines = parseLines(body);
+  const scanned = Array.isArray(body.scanned_labels) ? body.scanned_labels : null;
+  const declareUnreceived = body.declare_unreceived === true;
+  const boxReference = typeof body.box_reference === 'string' ? body.box_reference.trim() : '';
+  const closeWithGap = body.close_with_gap === true;
+  const wholeShipment = body.confirm_whole_shipment === true;
+  if (scanned && (body.lines !== undefined || scanned.length > 500 || (!scanned.length && !declareUnreceived) || (scanned.length && (declareUnreceived || boxReference || wholeShipment)))) {
+    fail(400, 'RELAY_RECEIPT_INVALID', 'scanned_labels : 1 à 500 codes, ou declare_unreceived sans code (avec box_reference ou confirm_whole_shipment), sans lines[]');
+  }
+  if (scanned && !scanned.length && !boxReference && !wholeShipment) {
+    fail(400, 'RELAY_RECEIPT_SCOPE_REQUIRED', 'Non-reçu : indiquer la KOMBOX (box_reference) ou confirmer explicitement toute l’expédition');
+  }
+  const parsedLines = scanned ? null : parseLines(body);
 
   let newlyAvailable = [];
   const outcome = await database.withTransaction(async (client) => {
@@ -156,14 +222,42 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
     if (s.stage !== 'local_delivery') fail(409, 'RELAY_SHIPMENT_NOT_AT_RELAY', `Expédition à l'étape "${s.stage}" : la réception relais s'atteste au transport local`);
 
     const mine = await loadExpected(client, s.id, actor.relais_id);
-    const expectedByItem = new Map();
-    mine.forEach((e) => expectedByItem.set(e.order_item_id, (expectedByItem.get(e.order_item_id) || 0) + Number(e.in_box)));
+    // Attestation additive par (article, KOMBOX). Mode scan : la portée est UNIQUEMENT le contenu des KOMBOX scannées (ou désignées) ;
+    // les autres KOMBOX gardent leur état. Un écart se déclare explicitement (close_with_gap / declare_unreceived), jamais implicitement.
+    // Mode lines[] (historique) : une attestation d'article (box NULL) pour toutes les KOMBOX de l'expédition.
+    let lines;
+    if (scanned) {
+      let boxIds;
+      let counted = new Map();
+      if (scanned.length) {
+        const derived = await deriveLinesFromScannedLabels(client, s.id, actor.relais_id, scanned);
+        counted = derived.perItem;
+        boxIds = derived.boxIds;
+      } else if (boxReference) {
+        boxIds = new Set(mine.filter((e) => e.unit_ref === boxReference).map((e) => e.unit_id));
+        if (!boxIds.size) fail(404, 'RELAY_RECEIPT_BOX_NOT_IN_SHIPMENT', 'KOMBOX absente de cette expédition pour ce relais');
+      } else {
+        boxIds = new Set(mine.map((e) => e.unit_id));
+      }
+      const scope = mine.filter((e) => boxIds.has(e.unit_id));
+      const scopeKeys = new Set(scope.map((e) => `${e.unit_id}|${e.order_item_id}`));
+      for (const key of counted.keys()) if (!scopeKeys.has(key)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette KOMBOX');
+      lines = scope.map((e) => ({ itemId: e.order_item_id, boxId: e.unit_id, expected: Number(e.in_box), info: e, qty: counted.get(`${e.unit_id}|${e.order_item_id}`) || 0 }));
+      if (scanned.length && !closeWithGap && lines.some((l) => l.qty < l.expected)) {
+        fail(409, 'RELAY_RECEIPT_BOX_INCOMPLETE', 'Scan incomplet : scanner tous les articles de la KOMBOX ou clôturer explicitement avec écart');
+      }
+    } else {
+      const expectedByItem = new Map();
+      mine.forEach((e) => expectedByItem.set(e.order_item_id, (expectedByItem.get(e.order_item_id) || 0) + Number(e.in_box)));
+      lines = parsedLines.map((l) => {
+        if (!expectedByItem.has(l.itemId)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette expédition');
+        return { itemId: l.itemId, boxId: null, expected: expectedByItem.get(l.itemId), info: mine.find((e) => e.order_item_id === l.itemId), qty: l.qty };
+      });
+    }
     const results = [];
     for (const l of lines) {
-      if (!expectedByItem.has(l.itemId)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette expédition');
-      const expected = expectedByItem.get(l.itemId);
-      const info = mine.find((e) => e.order_item_id === l.itemId);
-      // Un relais ne peut pas attester plus que ce qui a été expédié vers lui : refus avant toute écriture.
+      const { expected, info } = l;
+      // Un relais ne peut pas attester plus que ce qui a été expédié vers lui (dans cette KOMBOX) : refus avant toute écriture.
       if (l.qty > expected) fail(409, 'RELAY_RECEIPT_EXCEEDS_SHIPPED', `Quantité reçue (${l.qty}) supérieure à la quantité expédiée (${expected})`);
       let incidentId = null;
       if (l.qty !== expected) {
@@ -172,34 +266,35 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
           order_id: info.order_id, order_item_id: l.itemId,
           incident_type: missing ? 'missing_item' : 'quantity_mismatch', severity: missing && l.qty === 0 ? 'high' : 'medium',
           title: `Écart de réception relais · ${info.order_ref} · ${info.product_name}`,
-          description: `Expédition ${s.reference} : attendu ${expected}, reçu ${l.qty}.`,
-          details: { shipment_reference: s.reference, expected, received: l.qty, relais_id: actor.relais_id, proof_ref: proof },
+          description: `Expédition ${s.reference}${l.boxId ? ` · KOMBOX ${info.unit_ref}` : ''} : attendu ${expected}, reçu ${l.qty}.`,
+          details: { shipment_reference: s.reference, box_reference: l.boxId ? info.unit_ref : null, expected, received: l.qty, relais_id: actor.relais_id, proof_ref: proof },
           client_impact: missing ? 'partial_delivery' : 'delayed', detected_by: actor.id, detected_source: 'relay_agent',
         });
         incidentId = inc.id;
       }
       try {
         await client.query(`
-          INSERT INTO international_shipment_relay_receipts (shipment_id, order_item_id, relais_id, expected_qty, received_qty, received_by, proof_ref, incident_id)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [s.id, l.itemId, actor.relais_id, expected, l.qty, actor.id, proof, incidentId]);
+          INSERT INTO international_shipment_relay_receipts (shipment_id, order_item_id, box_unit_id, relais_id, expected_qty, received_qty, received_by, proof_ref, incident_id)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [s.id, l.itemId, l.boxId, actor.relais_id, expected, l.qty, actor.id, proof, incidentId]);
       } catch (error) {
-        if (error && error.code === '23505') fail(409, 'RELAY_RECEIPT_ALREADY_ATTESTED', 'Réception déjà attestée pour cet article');
+        if (error && (error.code === '23505' || error.code === '23514')) fail(409, 'RELAY_RECEIPT_ALREADY_ATTESTED', 'Réception déjà attestée pour cet article dans cette KOMBOX');
         throw error;
       }
       const projection = await projectRelayReceiptToClientParcels(client, l.itemId);
-      results.push({ order_item_id: l.itemId, expected, received: l.qty, incident_id: incidentId, ...projection });
+      results.push({ order_item_id: l.itemId, box_unit_id: l.boxId, expected, received: l.qty, incident_id: incidentId, ...projection });
     }
 
     // L'attestation devient effective : colis puis commande disponibles pour les quantités attestées.
-    newlyAvailable = await makeAttestedQuantitiesAvailable(client, lines.map((l) => l.itemId), actor, proof);
+    newlyAvailable = await makeAttestedQuantitiesAvailable(client, [...new Set(lines.map((l) => l.itemId))], actor, proof);
 
-    // L'étape relay_received découle des attestations : tous les articles attendus (tous relais) ont une attestation.
+    // L'étape relay_received découle des attestations : chaque (article, KOMBOX) attendu (tous relais) est couvert par une attestation
+    // de sa KOMBOX ou une attestation d'article historique (box NULL).
     const all = await loadExpected(client, s.id, null);
-    const allItems = [...new Set(all.map((e) => e.order_item_id))];
-    const { rows: [{ n }] } = await client.query(
-      'SELECT count(*)::int AS n FROM international_shipment_relay_receipts WHERE shipment_id = $1 AND order_item_id = ANY($2::uuid[])',
-      [s.id, allItems]);
-    const complete = allItems.length > 0 && n === allItems.length;
+    const { rows: attestedRows } = await client.query(
+      'SELECT order_item_id, box_unit_id FROM international_shipment_relay_receipts WHERE shipment_id = $1', [s.id]);
+    const covered = new Set(attestedRows.map((r) => `${r.box_unit_id || '*'}|${r.order_item_id}`));
+    const n = attestedRows.length;
+    const complete = all.length > 0 && all.every((e) => covered.has(`${e.unit_id}|${e.order_item_id}`) || covered.has(`*|${e.order_item_id}`));
     if (complete) {
       await client.query("UPDATE international_shipments SET stage = 'relay_received', updated_at = now() WHERE id = $1", [s.id]);
       await client.query(
@@ -224,4 +319,4 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   return outcome;
 }
 
-module.exports = { listRelayShipments, receiveShipment, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };
+module.exports = { listRelayShipments, receiveShipment, readBoxExpectation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };

@@ -197,6 +197,15 @@ test('toutes les anciennes mutations de sac client sont refusées 410 après vé
   expect(denied.status).toBe(403);
 });
 
+test('V35 : fermeture de KOMBOX refusée sans poids positif', async () => {
+  for (const body of [{}, { weight_kg: 0 }, { weight_kg: -2 }, { weight_kg: 'abc' }]) {
+    const res = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes/00000000-0000-4000-8000-000000000012/close')
+      .send({ box_reference_scan: 'KB-1', ...body });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('HUB_BOX_WEIGHT_REQUIRED');
+  }
+});
+
 test('D3 retire complètement require-market-scope du Workspace Opérations', () => {
   expect(routeSource).not.toMatch(/require\(['"][^'"]*require-market-scope/);
   expect(routeSource).not.toMatch(/\b(?:attachAuthorizedMarkets|requireMarketScope|operator_market_scopes)\b/);

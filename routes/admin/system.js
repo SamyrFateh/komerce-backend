@@ -108,6 +108,18 @@ router.post('/reset', ...guard, validate(admin.reset), requireLocalMaintenance, 
       await client.query('ROLLBACK TO SAVEPOINT sp_sms');
     }
 
+    // V35 : sessions de retrait client x relais. Les items suivent la commande (cascade ci-dessus) ; les sessions, elles,
+    // ont des FK RESTRICT vers users et relais et bloqueraient leur suppression. Ordre FK : items puis sessions.
+    for (const tbl of ['pickup_client_session_items', 'pickup_client_sessions']) {
+      try {
+        await client.query(`SAVEPOINT sp_pcs_${tbl}`);
+        await client.query(`DELETE FROM ${tbl}`); // arch-safe: littéral issu de la liste fermée ci-dessus
+        await client.query(`RELEASE SAVEPOINT sp_pcs_${tbl}`);
+      } catch (_) {
+        await client.query(`ROLLBACK TO SAVEPOINT sp_pcs_${tbl}`);
+      }
+    }
+
     // Clean baskets and recipients (no FK to orders, but related session data)
     const CLEAN_TABLES_ALLOWLIST = ['basket_items', 'baskets', 'recipients']; // AUD-07
     for (const tbl of CLEAN_TABLES_ALLOWLIST) {

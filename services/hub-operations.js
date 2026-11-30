@@ -425,6 +425,27 @@ async function moveAllocationCommand(payload, userId) {
   }
 }
 
+// V42 (C9) : retrait d'un article d'une KOMBOX ouverte (REPACK inverse, même moteur de placement).
+const { removeAllocationFromBox } = require('./hub-box-article-removal');
+
+async function removeFromBoxCommand(payload, userId) {
+  try {
+    const result = await withOperatorTransaction((client) => removeAllocationFromBox(client, {
+      boxUnitId: requireUuid(payload && payload.box_unit_id, 'box_unit_id'),
+      allocationId: requireUuid(payload && payload.allocation_id, 'allocation_id'),
+      quantity: payload && payload.quantity !== undefined ? Number(payload.quantity) : 1,
+      evidenceMethod: payload && payload.evidence_method ? String(payload.evidence_method).trim().toUpperCase() : null,
+      evidenceCode: payload && payload.evidence_code ? String(payload.evidence_code).trim() : null,
+      evidenceRef: payload && payload.evidence_ref ? String(payload.evidence_ref).trim() : null,
+      actorId: userId || null,
+      locationRef: payload && payload.location_ref ? String(payload.location_ref).trim() : null,
+    }));
+    return { status: 200, body: result };
+  } catch (error) {
+    return hubErrorResponse(error);
+  }
+}
+
 async function revalidateQuarantineCommand(payload, userId) {
   try {
     const unitId = requireUuid(payload && payload.unit_id, 'unit_id');
@@ -623,6 +644,7 @@ module.exports = {
   createOperatorUnitCommand,
   transitionOperatorUnitCommand,
   moveAllocationCommand,
+  removeFromBoxCommand,
   revalidateQuarantineCommand,
   recordPhysicalOutcomeCommand,
   packParcel,

@@ -9,8 +9,8 @@
  *                { ok:true, order, token, expiresAt, rotated } | { ok:false, response:{status,body} }
  * @depends       db.js (via client fourni par l'appelant), services/order-status-machine.js, services/scan-write-service.js, utils/parcelSync.js
  * @used-by       services/verify-qr-collection.js, services/scan-operations.js, routes/orders/qr.js
- * @db-read       orders, recipients, relais, users
- * @db-write      orders
+ * @db-read       orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
+ * @db-write      orders, pickup_client_sessions, pickup_client_session_items
  * @db-write-via:scan-write-service scans
  * @db-txn        caller_transaction_required
  * @doctrine      qr_pickup_single_validation (P5-L5)
@@ -268,4 +268,227 @@ async function issueOrRotateQrToken({ client, orderId, expirationHours = 48, pre
   return { ok: true, order, token, expiresAt, rotated };
 }
 
-module.exports = { resolveQrCollection, issueOrRotateQrToken };
+/* ───────────────────────────────────────────────────────────────────────────
+ * V35 R3 — Session de retrait client x relais (même autorité que le QR par commande).
+ * Un justificatif opaque (QR ou code) ouvre UNE session qui couvre toutes les
+ * commandes éligibles du client dans CE relais. Seuls des hashes sont stockés.
+ * Le geste de remise reste le moteur canonique (pickup-collection-recorder).
+ * Toutes les fonctions exigent un client transactionnel (BEGIN posé par l'appelant)
+ * et lèvent SessionError : l'appelant fait ROLLBACK.
+ * ─────────────────────────────────────────────────────────────────────────── */
+const SESSION_TTL_MINUTES = 30;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+class SessionError extends Error {
+  constructor(status, code) { super(code); this.status = status; this.code = code; }
+}
+const sha = v => crypto.createHash('sha256').update(String(v)).digest('hex');
+function newCode() { return [...crypto.randomBytes(8)].map(n => CODE_ALPHABET[n % CODE_ALPHABET.length]).join(''); }
+function normalizeCredential(raw) {
+  const v = String(raw || '').trim().toUpperCase();
+  if (!/^KPS1_[A-F0-9]{32}$/.test(v) && !/^[A-HJ-NP-Z2-9]{8}$/.test(v)) throw new SessionError(400, 'PICKUP_SESSION_CREDENTIAL_INVALID');
+  return v;
+}
+// V35 R-B1 : éligibilité PAR UNITÉ attestée et non remise (même client, même relais, commande payée,
+// colis non annulé). Aucun filtre sur orders.status : une commande à moitié arrivée (K7C2D91 1/2) ou
+// partiellement remise puis réalimentée (K5A8D24) reste éligible pour ses unités disponibles.
+const AVAILABLE_UNITS_SQL = `
+  SELECT oi.id AS order_item_id, oi.order_id, o.reference, oi.sku_id, oi.fulfillment_source,
+         SUM(pi.qty_received - pi.qty_collected)::int AS available
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    JOIN parcel_items pi ON pi.order_item_id = oi.id
+    JOIN parcels p ON p.id = pi.parcel_id AND p.cancelled_at IS NULL AND p.status = 'available'
+   WHERE o.user_id = $1 AND o.relais_id = $2 AND o.payment_status::text = 'paid'
+     AND o.status NOT IN ('cancelled', 'refunded')
+   GROUP BY oi.id, oi.order_id, o.reference, oi.sku_id, oi.fulfillment_source
+  HAVING SUM(pi.qty_received - pi.qty_collected) > 0`;
+
+async function availableUnits(client, session) {
+  const { rows } = await client.query(AVAILABLE_UNITS_SQL, [session.user_id, session.relais_id]);
+  const { rows: used } = await client.query(
+    `SELECT order_item_id, COUNT(*)::int AS n FROM pickup_client_session_items WHERE session_id=$1 GROUP BY order_item_id`,
+    [session.id]);
+  const usedBy = new Map(used.map(u => [u.order_item_id, Number(u.n)]));
+  return rows.map(r => ({ ...r, scanned: usedBy.get(r.order_item_id) || 0,
+    remaining: Number(r.available) - (usedBy.get(r.order_item_id) || 0) }));
+}
+
+// V35 « Mes retraits » : relais où le client a des unités attestées non remises (références et compteurs, aucun montant).
+async function listClientPickupRelays({ client, userId }) {
+  const { rows } = await client.query(
+    `SELECT o.relais_id, r.name AS relais_name, SUM(pi.qty_received - pi.qty_collected)::int AS available,
+            COUNT(DISTINCT o.id)::int AS orders
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       JOIN parcel_items pi ON pi.order_item_id = oi.id
+       JOIN parcels p ON p.id = pi.parcel_id AND p.cancelled_at IS NULL AND p.status = 'available'
+       LEFT JOIN relais r ON r.id = o.relais_id
+      WHERE o.user_id = $1 AND o.relais_id IS NOT NULL AND o.payment_status::text = 'paid'
+        AND o.status NOT IN ('cancelled', 'refunded')
+      GROUP BY o.relais_id, r.name
+     HAVING SUM(pi.qty_received - pi.qty_collected) > 0
+      ORDER BY r.name`, [userId]);
+  return rows.map((r) => ({ relais_id: r.relais_id, relais_name: r.relais_name, available: Number(r.available), orders: Number(r.orders) }));
+}
+
+async function issueClientPickupCredential({ client, userId, relaisId, ttlMinutes = SESSION_TTL_MINUTES }) {
+  const units = await availableUnits(client, { id: null, user_id: userId, relais_id: relaisId });
+  if (!units.length) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
+  // New credential => previous QR/code is revoked immediately (also after a partial pickup).
+  await client.query(
+    `UPDATE pickup_client_sessions SET status='REVOKED', closed_at=now()
+      WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')`, [userId, relaisId]);
+  const token = 'KPS1_' + crypto.randomBytes(16).toString('hex').toUpperCase();
+  const code = newCode();
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+  const { rows: [row] } = await client.query(
+    `INSERT INTO pickup_client_sessions(user_id,relais_id,token_hash,code_hash,expires_at)
+     VALUES($1,$2,$3,$4,$5) RETURNING id`, [userId, relaisId, sha(token), sha(code), expiresAt]);
+  return { sessionId: row.id, token, code, expiresAt };
+}
+
+// Compteurs par commande (références seulement : ni montant, ni identité).
+async function listSessionOrders(client, session) {
+  const units = await availableUnits(client, session);
+  const byOrder = new Map();
+  for (const u of units) {
+    const o = byOrder.get(u.order_id) || { id: u.order_id, reference: u.reference, available: 0, scanned: 0 };
+    o.available += Number(u.available); o.scanned += u.scanned;
+    byOrder.set(u.order_id, o);
+  }
+  return [...byOrder.values()];
+}
+
+async function openClientPickupSession({ client, credential, agent }) {
+  if (!agent || !agent.relais_id) throw new SessionError(403, 'PICKUP_SESSION_RELAY_SCOPE_REQUIRED');
+  const value = normalizeCredential(credential);
+  // Scope by the agent's own relay: a credential of another relay is simply unknown.
+  const { rows: [session] } = await client.query(
+    `SELECT * FROM pickup_client_sessions WHERE (token_hash=$1 OR code_hash=$1) AND relais_id=$2 FOR UPDATE`,
+    [sha(value), agent.relais_id]);
+  if (!session) throw new SessionError(404, 'PICKUP_SESSION_UNKNOWN');
+  if (session.status === 'OPEN' || session.status === 'CONSUMED') throw new SessionError(409, 'PICKUP_SESSION_ALREADY_USED');
+  if (session.status !== 'ISSUED') throw new SessionError(409, 'PICKUP_SESSION_NOT_ACTIVE');
+  if (new Date(session.expires_at) <= new Date()) {
+    await client.query(`UPDATE pickup_client_sessions SET status='EXPIRED', closed_at=now() WHERE id=$1`, [session.id]);
+    throw new SessionError(410, 'PICKUP_SESSION_EXPIRED');
+  }
+  const { rows: [opened] } = await client.query(
+    `UPDATE pickup_client_sessions SET status='OPEN', opened_by=$2, opened_at=now()
+      WHERE id=$1 AND status='ISSUED' RETURNING *`, [session.id, agent.id]);
+  if (!opened) throw new SessionError(409, 'PICKUP_SESSION_ALREADY_USED');
+  const orders = await listSessionOrders(client, opened);
+  if (!orders.length) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
+  // No amount, payment badge or client identity is returned: references and counters only.
+  return { sessionId: opened.id, expiresAt: opened.expires_at, orders };
+}
+
+async function lockOpenSession(client, sessionId, agent) {
+  const { rows: [s] } = await client.query(`SELECT * FROM pickup_client_sessions WHERE id=$1 FOR UPDATE`, [sessionId]);
+  if (!s || String(s.relais_id) !== String(agent && agent.relais_id)) throw new SessionError(404, 'PICKUP_SESSION_UNKNOWN');
+  if (s.status !== 'OPEN') throw new SessionError(409, 'PICKUP_SESSION_NOT_OPEN');
+  if (new Date(s.expires_at) <= new Date()) {
+    await client.query(`UPDATE pickup_client_sessions SET status='EXPIRED', closed_at=now() WHERE id=$1`, [s.id]);
+    throw new SessionError(410, 'PICKUP_SESSION_EXPIRED');
+  }
+  return s;
+}
+
+// R-B4 : un scan article refusé donne UN retour rouge ; il n'annule jamais la session du client.
+// Le compteur est informatif (audit) ; la protection anti-brute-force vit sur l'ouverture (verrou agent + limiteur).
+async function refuseScan(client, session, code, status = 409) {
+  await client.query(`UPDATE pickup_client_sessions SET attempts=attempts+1 WHERE id=$1`, [session.id]);
+  return { refused: true, status, code, feedback: 'red' };
+}
+
+// Résolution d'un scan en UNE unité d'un article du client : QR article (import) ou code SKU existant (stock local).
+async function resolveScannedUnit(client, session, scan) {
+  const units = await availableUnits(client, session);
+  const { rows: [label] } = await client.query(
+    `SELECT l.id, a.order_item_id FROM hub_scan_labels l
+       JOIN hub_purchase_allocations a ON a.id = l.allocation_id
+      WHERE l.target_type='ARTICLE' AND (l.qr_value=$1 OR l.short_alias=$1) AND l.relais_id=$2`,
+    [scan, session.relais_id]);
+  if (label) {
+    const unit = units.find(u => u.order_item_id === label.order_item_id);
+    return unit && unit.remaining > 0 ? { unit, labelId: label.id } : null;
+  }
+  // Stock local : identité d'unité existante = code physique du SKU (product_sku_physical_codes), un scan = une unité.
+  const { rows: skus } = await client.query(`SELECT DISTINCT product_sku_id FROM product_sku_physical_codes WHERE code=$1`, [scan]);
+  const skuIds = new Set(skus.map(r => r.product_sku_id));
+  const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && skuIds.has(u.sku_id) && u.remaining > 0);
+  return unit ? { unit, labelId: null } : null;
+}
+
+async function recordClientSessionScan({ client, sessionId, agent, code }) {
+  const session = await lockOpenSession(client, sessionId, agent);
+  const scan = String(code || '').trim().toUpperCase();
+  if (!scan || scan.length > 128) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_INVALID', 400);
+  const resolved = await resolveScannedUnit(client, session, scan);
+  if (!resolved) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // other client/relay, unavailable, unknown
+  const { rows: ins } = await client.query(
+    `INSERT INTO pickup_client_session_items(session_id,order_id,order_item_id,label_id,scanned_by)
+     VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    [session.id, resolved.unit.order_id, resolved.unit.order_item_id, resolved.labelId, agent.id]);
+  if (!ins.length) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_DUPLICATE');
+  const orders = await listSessionOrders(client, session);
+  return { refused: false, orders, scanned: orders.reduce((n, o) => n + o.scanned, 0) };
+}
+
+async function confirmClientPickupSession({ client, sessionId, agent }) {
+  const session = await lockOpenSession(client, sessionId, agent);
+  // Atomic single consumption: a concurrent or replayed confirm finds status<>'OPEN'.
+  const { rows: [consumed] } = await client.query(
+    `UPDATE pickup_client_sessions SET status='CONSUMED', closed_at=now()
+      WHERE id=$1 AND status='OPEN' RETURNING id`, [session.id]);
+  if (!consumed) throw new SessionError(409, 'PICKUP_SESSION_NOT_OPEN');
+  const { rows: attested } = await client.query(
+    `SELECT order_id, order_item_id, COUNT(*)::int AS units
+       FROM pickup_client_session_items WHERE session_id=$1 GROUP BY order_id, order_item_id`, [session.id]);
+  if (!attested.length) throw new SessionError(409, 'PICKUP_SESSION_EMPTY');
+  const { recordCanonicalCollection, mapCanonicalCollectionError } = require('./pickup-collection-recorder');
+  const byOrder = new Map();
+  for (const r of attested) {
+    if (!byOrder.has(r.order_id)) byOrder.set(r.order_id, []);
+    byOrder.get(r.order_id).push({ order_item_id: r.order_item_id, quantity: Number(r.units) });
+  }
+  const results = [];
+  for (const [orderId, units] of byOrder) {
+    // Re-check under the order lock: same client, same relay, paid (fail-closed). No order.status filter.
+    const { rows: [order] } = await client.query(
+      `SELECT o.* FROM orders o WHERE o.id=$3 AND o.user_id=$1 AND o.relais_id=$2
+          AND o.payment_status::text='paid' AND o.status NOT IN ('cancelled','refunded') FOR UPDATE OF o`,
+      [session.user_id, session.relais_id, orderId]);
+    if (!order) throw new SessionError(409, 'PICKUP_SESSION_ORDER_NOT_ELIGIBLE');
+    let out;
+    try {
+      // UNE remise atomique par commande, avec la liste exacte des unités attestées (pas de refus du partiel).
+      out = await recordCanonicalCollection({
+        client, order, agentId: agent.id, role: agent.role, units,
+        pickupMethod: 'PICKUP_CODE', notes: 'Remise client via session de retrait V35',
+      });
+    } catch (err) {
+      const mapped = mapCanonicalCollectionError(err);
+      if (mapped) throw new SessionError(mapped.status, mapped.body.code);
+      throw err;
+    }
+    results.push({ order_id: order.id, reference: order.reference,
+      units: units.reduce((n, u) => n + u.quantity, 0), order_status: out.orderStatus, partial: out.partial });
+  }
+  // After a partial pickup the old credential is dead: the client must obtain a new one.
+  return { sessionId: session.id, results, needs_new_credential: results.some(r => r.partial) };
+}
+
+async function cancelClientPickupSession({ client, sessionId, agent }) {
+  const session = await lockOpenSession(client, sessionId, agent);
+  await client.query(`UPDATE pickup_client_sessions SET status='CANCELLED', closed_at=now() WHERE id=$1`, [session.id]);
+  await client.query(`DELETE FROM pickup_client_session_items WHERE session_id=$1`, [session.id]); // no handover recorded
+  return { sessionId: session.id, cancelled: true };
+}
+
+module.exports = {
+  resolveQrCollection, issueOrRotateQrToken,
+  SessionError,
+  issueClientPickupCredential, listClientPickupRelays, openClientPickupSession, recordClientSessionScan,
+  confirmClientPickupSession, cancelClientPickupSession,
+};

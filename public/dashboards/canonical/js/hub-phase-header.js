@@ -1,0 +1,71 @@
+/**
+ * @komerce-arch
+ * @role          hub-phase-header-ui
+ * @domain        logistics
+ * @layer         ui-workspace
+ * @criticality   low
+ * @inputs        active_phase
+ * @outputs       compact_six_step_journey_header
+ * @depends       none
+ * @used-by       public/dashboards/canonical/js/operations-workspace.js, public/dashboards/canonical/js/shipping-customs-workspace.js, public/dashboards/canonical/js/hub-workstation.js
+ * @db-read       none
+ * @db-write      none
+ * @db-txn        none
+ * @doctrine      V42 : un seul en-tête canonique de parcours, six étapes, réutilisé par toutes les phases ; styles kmc-hub-journey existants, aucun CSS parallèle
+ * @impact-areas  logistics, hub
+ * @version       2026-11
+ */
+'use strict';
+
+(function initHubPhaseHeader(root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.KomerceHubPhaseHeader = api;
+})(typeof globalThis !== 'undefined' ? globalThis : null, function createHubPhaseHeader() {
+  const PHASES = Object.freeze([
+    Object.freeze({ key: 'orders', label: 'Commandes clients' }),
+    Object.freeze({ key: 'purchasing', label: 'Achats' }),
+    Object.freeze({ key: 'hub_receipt', label: 'Réception Hub' }),
+    Object.freeze({ key: 'packing', label: 'Emballage' }),
+    Object.freeze({ key: 'shipping', label: 'Expédition' }),
+    Object.freeze({ key: 'relay_receipt', label: 'Réception relais' }),
+  ]);
+
+  /** Une phase active est marquée ; les précédentes sont terminées (gris), les suivantes à venir. Lecture seule, aucun clic. */
+  function render(doc, { active = null } = {}) {
+    const index = PHASES.findIndex((phase) => phase.key === active);
+    const host = doc.createElement('nav');
+    host.className = 'kmc-hub-journey kmc-hub-phase-header';
+    host.setAttribute('aria-label', 'Parcours de la commande au relais');
+    host.setAttribute('data-hub-phase-header', '');
+    const list = doc.createElement('div');
+    list.className = 'kmc-hub-journey-steps';
+    PHASES.forEach((phase, i) => {
+      const step = doc.createElement('div');
+      const state = index < 0 ? 'upcoming' : i < index ? 'done' : i === index ? 'current' : 'upcoming';
+      step.className = 'kmc-hub-journey-step' + (state === 'done' ? ' is-done' : state === 'current' ? ' is-current' : '');
+      step.setAttribute('data-hub-phase', phase.key);
+      step.setAttribute('data-state', state);
+      if (state === 'current') step.setAttribute('aria-current', 'step');
+      const label = doc.createElement('strong');
+      label.textContent = phase.label;
+      step.appendChild(label);
+      list.appendChild(step);
+    });
+    host.appendChild(list);
+    return host;
+  }
+
+  /** Insère l'en-tête unique en tête d'un conteneur, sans doublon (remplace l'existant). */
+  function mount(container, doc, options) {
+    if (!container || !doc) return null;
+    const previous = container.querySelector ? container.querySelector('[data-hub-phase-header]') : null;
+    if (previous && previous.parentNode) previous.parentNode.removeChild(previous);
+    const header = render(doc, options);
+    if (container.firstChild && container.insertBefore) container.insertBefore(header, container.firstChild);
+    else container.appendChild(header);
+    return header;
+  }
+
+  return Object.freeze({ PHASES, render, mount });
+});

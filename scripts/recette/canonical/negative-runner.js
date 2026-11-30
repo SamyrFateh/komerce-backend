@@ -76,8 +76,8 @@ const LOCAL_NEG={
  N17:{script:N1718_SCRIPT,report:N1718_REPORT,phase:'N17_FORWARDER_ROLE_MARKET_ATTEMPTS',oracle:'N17_NO_TRANSITION_ORACLE',to:'HUB_SHIPMENT',ship:true},
  N18:{script:N1718_SCRIPT,report:N1718_REPORT,phase:'N18_CUSTOMS_HOLD_ATTEMPTS',oracle:'N18_HOLD_RELEASE_ORACLE',to:'FORWARDER',ship:true},
  N19:{script:N19_SCRIPT,report:N19_REPORT,phase:'N19_LOCAL_TRANSPORT_DELAY_LOSS',oracle:'N19_LOSS_INCIDENT_ORACLE',to:'CUSTOMS'},
- N15:{script:N1516_SCRIPT,report:N1516_REPORT,phase:'N15_BAG_BOX_INCOMPLETE',oracle:'N15_NO_CLOSURE_ORACLE',to:'HUB_RECEIVING_READBACK'},
- N16:{script:N1516_SCRIPT,report:N1516_REPORT,phase:'N16_BOX_NOT_DISPATCHED_FROZEN',oracle:'N16_BOX_FROZEN_ORACLE',to:'HUB_KOM_BOX'},
+ N15:{script:N1516_SCRIPT,report:N1516_REPORT,phase:'N15_KOMBOX_INCOMPLETE',oracle:'N15_NO_CLOSURE_ORACLE',to:'HUB_RECEIVING_READBACK'},
+ N16:{script:N1516_SCRIPT,report:N1516_REPORT,phase:'N16_BOX_NOT_DISPATCHED_FROZEN',oracle:'N16_BOX_FROZEN_ORACLE',to:'HUB_KOMBOX_DIRECT'},
  N13:{script:N1314_SCRIPT,report:N1314_REPORT,phase:'N13_SUPPLIER_BACKORDER',oracle:'N13_BACKORDER_ORACLE',to:'HUB_VENDOR_READINESS',po:true},
  N14:{script:N1314_SCRIPT,report:N1314_REPORT,phase:'N14_RECEIVING_QTY_ATTEMPTS',oracle:'N14_RECEIVING_ORACLE',to:'HUB_VENDOR_SIMULATION',po:true},
  N11:{script:N1112_SCRIPT,report:N1112_REPORT,phase:'N11_PO_NO_COMMITMENT_ATTEMPT',oracle:'N11_NO_ENGAGEMENT_ORACLE',to:'HUB_PO',po:true},
@@ -126,16 +126,16 @@ async function runNegativeScenario({scenario,env,db,adapters}){
   const result=await bootstrapFreshScenario({scenario,toStage:L.to||'LOCAL_RELAY_AVAILABLE',adapters});
   out.order_id=result.order_id;out.reference=result.order_reference;out.stages.push(...result.stages);
   let n22Second=null;
-  if(scenario==='N22'){
+  if(scenario==='N22'||scenario==='N15'){
    const {rows:[first]}=await db.query('SELECT relais_id,market_id,user_id FROM orders WHERE id=$1',[result.order_id]);
-   if(!first?.relais_id)throw Error('G6_N22_PREREQ_MISSING_ORDER_AT_RELAY_A');
+   if(!first?.relais_id)throw Error('G6_'+scenario+'_PREREQ_MISSING_ORDER_AT_RELAY_A');
    const {rows:choices}=await db.query(`SELECT r.id FROM relais r
     JOIN markets m ON m.id=r.market_id AND m.code=$1
     WHERE r.is_active=TRUE AND r.id<>$2 ORDER BY r.created_at`,[market,first.relais_id]);
-   if(!choices.length)throw Error('G6_N22_PREREQ_MISSING_SECOND_RELAY');
+   if(!choices.length)throw Error('G6_'+scenario+'_PREREQ_MISSING_SECOND_RELAY');
    // Sauvegarder les captures et oracles de A avant la seconde commande : les
    // stages canoniques réutilisent leurs chemins de sortie pour B.
-   const paths=['g6-p2-buyer-order','g6-a-relay-cash','g6-local-relay-available'];
+   const paths=scenario==='N22'?['g6-p2-buyer-order','g6-a-relay-cash','g6-local-relay-available']:[];
    for(const p of paths){
     const src=path.join(ROOT,'test-results',p);
     if(!fs.existsSync(path.join(src,'report.json')))throw Error('G6_N22_PREREQ_MISSING_ORDER_A_STAGE_'+p);
@@ -143,15 +143,15 @@ async function runNegativeScenario({scenario,env,db,adapters}){
    }
    const secondEnv={...env,G6_N22_EXCLUDE_RELAY_ID:first.relais_id};
    const bAdapters=createRealBuyerCashAdapters({db,env:secondEnv});
-   const second=await bootstrapFreshScenario({scenario,toStage:'LOCAL_RELAY_AVAILABLE',adapters:bAdapters});
+   const second=await bootstrapFreshScenario({scenario,toStage:scenario==='N15'?(L.to||'HUB_RECEIVING_READBACK'):'LOCAL_RELAY_AVAILABLE',adapters:bAdapters});
    const {rows:[b]}=await db.query(`SELECT o.id,o.reference,o.relais_id,o.user_id,
       o.status::text AS status,o.payment_status::text AS payment_status,
       o.simulation_scope,m.code AS market
       FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1`,[second.order_id]);
    if(!b||b.id===result.order_id||b.user_id===first.user_id||
-      (!b.relais_id||b.relais_id===first.relais_id)||b.market!==market||b.status!=='available'||
+      (!b.relais_id||b.relais_id===first.relais_id)||b.market!==market||(scenario==='N22'&&b.status!=='available')||
       b.payment_status!=='paid'||b.simulation_scope!=='G6-BUYER')
-    throw Error('G6_N22_PRODUCT_GAP_FRESH_SECOND_ORDER_NOT_AT_RELAY_B');
+    throw Error('G6_'+scenario+'_PRODUCT_GAP_FRESH_SECOND_ORDER_NOT_AT_RELAY_B');
    n22Second={id:b.id,reference:b.reference,relay_id:b.relais_id};
    for(const p of paths)fs.cpSync(path.join(ROOT,'test-results',p),
     path.join(ROOT,'test-results/g6-n22-b',p),{recursive:true});
@@ -169,7 +169,8 @@ async function runNegativeScenario({scenario,env,db,adapters}){
    spawnChild(L.script,{...env,G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:phase,
     G6_CANONICAL_ORDER_ID:result.order_id,G6_CANONICAL_ORDER_REFERENCE:result.order_reference,G6_CANONICAL_DB_FINGERPRINT:runtime.db_fingerprint,
     ...(poId?{G6_CANONICAL_PO_ID:poId}:{}),...(ship?{G6_CANONICAL_SHIPMENT_REF:ship.reference,G6_CANONICAL_SHIPMENT_ID:ship.id}:{}),
-    ...(n22Second?{G6_N22_REVERSE_ORDER_ID:n22Second.id,G6_N22_REVERSE_ORDER_REFERENCE:n22Second.reference,G6_N22_REVERSE_RELAY_ID:n22Second.relay_id}:{}),
+    ...(n22Second&&scenario==='N22'?{G6_N22_REVERSE_ORDER_ID:n22Second.id,G6_N22_REVERSE_ORDER_REFERENCE:n22Second.reference,G6_N22_REVERSE_RELAY_ID:n22Second.relay_id}:{}),
+    ...(n22Second&&scenario==='N15'?{G6_N15_OTHER_ORDER_ID:n22Second.id,G6_N15_OTHER_RELAY_ID:n22Second.relay_id}:{}),
     },L.report);
   }catch(e){
    // Verdict : défaut produit ou écran manquant relevé par le script ; sinon l'erreur d'origine.
@@ -206,7 +207,7 @@ async function runNegativeScenario({scenario,env,db,adapters}){
    :scenario==='N17'?await N.oracleN17(db,{orderId:result.order_id,shipmentRef:ship.reference,baseline:g.baseline})
    :scenario==='N18'?await N.oracleN18(db,{orderId:result.order_id,shipmentRef:ship.reference,customsRef:'SIM-STAGING-DOU-N18-'+result.order_reference})
    :scenario==='N19'?await N.oracleN19(db,{orderId:result.order_id})
-   :scenario==='N15'?await N.oracleN15(db,{orderId:result.order_id,boxRef:g.box_ref,shipmentRef:g.shipment_ref})
+   :scenario==='N15'?await N.oracleN15(db,{orderId:result.order_id,otherOrderId:g.other_order_id,boxRef:g.box_ref,shipmentRef:g.shipment_ref})
    :scenario==='N16'?await N.oracleN16(db,{orderId:result.order_id,boxRef:g.box_ref,shipmentRef:g.shipment_ref,baseline:g.baseline})
    :scenario==='N13'?await N.oracleN13(db,{orderId:result.order_id,poId,ordered:g.ordered,typed:g.typed})
    :scenario==='N14'?await N.oracleN14(db,{orderId:result.order_id,poId,ordered:g.ordered})
@@ -221,7 +222,7 @@ async function runNegativeScenario({scenario,env,db,adapters}){
   out.stages.push(evidence(sid,scenario,market,{oracle:o,order_id:result.order_id,http:g.tabs||g.intruder||(g.attempts||[]).map(a=>({kind:a.kind,http:a.http,ui_blocked:a.ui_blocked,message_visible:a.message_visible}))}));
   out.verdict={N23:'G6_N23_WITHDRAWAL_REFUSED_SECURITY_COUNTER_PG_PASS',N24:'G6_N24_PARALLEL_HANDOFF_SINGLE_ATTESTATION_PG_PASS',
    N20:'G6_N20_RELAY_DISCREPANCY_INCIDENT_NO_HANDOFF_PG_PASS',N29:'G6_N29_SESSION_401_ROLE_403_NO_MUTATION_PG_PASS',
-   N15:'G6_N15_BAG_BOX_INCOMPLETE_NO_CLOSURE_NO_DEPARTURE_PG_PASS',N16:'G6_N16_BOX_NOT_DISPATCHED_COMPOSITION_FROZEN_PG_PASS',
+   N15:'G6_N15_KOMBOX_INCOMPLETE_NO_CLOSURE_NO_DEPARTURE_PG_PASS',N16:'G6_N16_BOX_NOT_DISPATCHED_COMPOSITION_FROZEN_PG_PASS',
    N13:'G6_N13_SUPPLIER_BACKORDER_REMNANT_NO_FICTIVE_RECEIPT_PG_PASS',N14:'G6_N14_RECEIVING_EXACT_QUANTITIES_NO_EXCESS_NO_NEGATIVE_PG_PASS',
    N11:'G6_N11_PO_WITHOUT_COMMITMENT_REFUSED_NO_ENGAGEMENT_PG_PASS',N12:'G6_N12_PAYMENT_SINGLE_VALIDATOR_REFUSED_NO_PAYMENT_PG_PASS',
    N17:'G6_N17_FORWARDER_OUT_OF_ROLE_MARKET_REFUSED_NO_TRANSITION_PG_PASS',N18:'G6_N18_CUSTOMS_HOLD_NO_TRANSIT_THEN_RELEASE_PG_PASS',

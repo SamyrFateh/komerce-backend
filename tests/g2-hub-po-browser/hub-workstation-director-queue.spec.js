@@ -104,10 +104,12 @@ test('V8 direction desktop : exact dossier, formulaire canonique monté et palet
    fetch:async(url,opts)=>{if(opts.method!=='GET')throw Error('Unexpected write');return {ok:true,json:async()=>url.includes('view=po')?{scope:'HUB_GLOBAL',purchase_orders:[po]}:{scope:'HUB_GLOBAL',orders:[]}};}
   });
  });
- await expect(page.getByRole('heading',{name:'PO-CI-0001'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'KM-PO-CI-0001',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Valider l’engagement'})).toBeVisible();
  await expect(page.locator('[data-hub-po-v8]')).toHaveCSS('background-color','rgb(243, 246, 248)');
  await expect(page.getByRole('button',{name:'Valider l’engagement'})).toHaveCSS('background-color','rgb(23, 101, 173)');
+ await expect(page.getByRole('button',{name:'Valider l’engagement'})).toHaveCSS('background-image',/linear-gradient/);
+ await expect(page.getByRole('button',{name:'Valider l’engagement'})).toHaveCSS('border-bottom-width','3px');
  expect(await page.evaluate(()=>window.__v8Mount)).toEqual([['po-1','commitment']]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
  await page.screenshot({path:testInfo.outputPath('v8-decision-desktop.png'),fullPage:true});

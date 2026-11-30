@@ -12,6 +12,7 @@ const {
   detachUserFromIncidents,
   seedIncident,
   createSupplierShortageIncident,
+  createSupplierLineAnomalyIncident,
 } = require('../../services/incident-write-service');
 
 describe('incident-write-service — F2/F3', () => {
@@ -327,6 +328,32 @@ describe('H1 — createSupplierShortageIncident', () => {
   test('entrées invalides refusées avant SQL', async () => {
     const executor = { query: jest.fn() };
     await expect(createSupplierShortageIncident(executor, { ...base, missingQuantity: 0 })).rejects.toThrow(TypeError);
+    expect(executor.query).not.toHaveBeenCalled();
+  });
+});
+
+describe('V42 C3 — createSupplierLineAnomalyIncident', () => {
+  const base = { purchaseLineId: 'l1', purchaseOrderId: 'po1', orderId: 'o1', orderItemId: 'i1', reason: 'Article abîmé', actorId: 'u1' };
+
+  test('crée un incident supplier_line_anomaly gouverné PURCHASING, ligne et PO en preuve', async () => {
+    const executor = { query: jest.fn().mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ id: 'inc-a' }] }) };
+    const out = await createSupplierLineAnomalyIncident(executor, base);
+    expect(out).toEqual({ incident: { id: 'inc-a' }, created: true });
+    const values = executor.query.mock.calls[1][1];
+    expect(JSON.parse(values[4])).toMatchObject({ type: 'supplier_line_anomaly', purchase_line_id: 'l1', purchase_order_id: 'po1', order_item_id: 'i1' });
+    expect(values.slice(5, 10)).toEqual(['u1', 'hub_agent', 'PURCHASING', 'PURCHASING', 'UPSTREAM_TRUTH']);
+  });
+
+  test('incident ouvert pour la même ligne et le même article : aucun INSERT', async () => {
+    const executor = { query: jest.fn().mockResolvedValueOnce({ rows: [{ id: 'inc-old' }] }) };
+    expect(await createSupplierLineAnomalyIncident(executor, base)).toEqual({ incident: { id: 'inc-old' }, created: false });
+    expect(executor.query).toHaveBeenCalledTimes(1);
+  });
+
+  test('motif trop court ou article absent : refusé avant SQL', async () => {
+    const executor = { query: jest.fn() };
+    await expect(createSupplierLineAnomalyIncident(executor, { ...base, reason: 'a' })).rejects.toThrow(TypeError);
+    await expect(createSupplierLineAnomalyIncident(executor, { ...base, orderItemId: null })).rejects.toThrow(TypeError);
     expect(executor.query).not.toHaveBeenCalled();
   });
 });

@@ -87,6 +87,12 @@ async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = ''
     if (url.pathname === '/api/admin/dashboard/context') return json(FX.context);
     if (url.pathname === API) return json(WORKSPACE);
     if (url.pathname === `${API}/relay-shipments`) return json(shipments);
+    if (url.pathname === `${API}/relay/labels/resolve`) {
+      const code = url.searchParams.get('code');
+      if (/^KQ1_A\d$/.test(code)) return json({ ok: true, label: { label_id: code, order_item_id: ITEM_A } });
+      if (code === 'KQ1_X1') return json({ ok: true, label: { label_id: code, order_item_id: '99999999-9999-4999-8999-999999999999' } });
+      return json({ code: 'HUB_LABEL_NOT_FOUND', error: 'Étiquette inconnue' }, 404);
+    }
     if (url.pathname === CASH_API) return json(CASH);
     return route.fulfill({ status: 404, body: '' });
   });
@@ -206,15 +212,20 @@ for (const [name, viewport] of [['desktop', { width: 1536, height: 1024 }], ['mo
   test.describe(`Relais live · Exécution — ${name}`, () => {
     test.use({ viewport });
 
-    test('atelier : accès directs vers les 4 files physiques, sans compteurs Hub ni action fictive', async ({page})=>{
+    test('atelier : accès directs vers les espaces du relais (Réception & tri, À remettre, En attente, Historique + files historiques), sans compteurs Hub ni action fictive', async ({page})=>{
       await mount(page);
       const dock=page.locator('.kmc-relay-execution-jumpbar');
-      await expect(dock.locator('[data-relay-execution-jump]')).toHaveCount(4);
-      for(const key of ['shipments','cash','receive','collect']){
+      await expect(dock.locator('[data-relay-execution-jump]')).toHaveCount(6);
+      for(const key of ['shipments','cash','receive','collect','pending','history']){
         const jump=dock.locator('[data-relay-execution-jump="'+key+'"]');
         await expect(jump).toHaveAttribute('href','#relay-execution-'+key);
         await expect(page.locator('#relay-execution-'+key)).toHaveCount(1);
       }
+      await expect(dock.locator('[data-relay-execution-jump="shipments"]')).toContainText('Réception & tri');
+      await expect(dock.locator('[data-relay-execution-jump="pending"]')).toContainText('En attente');
+      await expect(dock.locator('[data-relay-execution-jump="history"]')).toContainText('Historique');
+      await expect(page.locator('#relay-execution-pending [data-relay-pending]')).toHaveCount(1);
+      await expect(page.locator('[data-relay-search]')).toHaveCount(1);
       await expect(dock.locator('[data-relay-execution-jump="shipments"]')).toContainText('1');
       await expect(dock.locator('[data-relay-execution-jump="receive"]')).toContainText('2');
       await expect(page.locator('[data-workspace-mode="relay-execution"] .kmc-workspace-metrics')).toHaveCount(0);
@@ -362,15 +373,27 @@ for (const [name, viewport] of [['desktop', { width: 1536, height: 1024 }], ['mo
       await expect(shipment.locator('thead th')).toHaveText(['Article','Expédié','Manquant','Reçu']);
       await expect(coque.locator('td').nth(1)).toHaveText('3');   // expédié
       await expect(coque.locator('td').nth(2)).toHaveText('1');   // manquant / reliquat
-      await expect(coque.locator('input[data-relay-received]')).toHaveValue('');
+      await expect(coque.locator('[data-relay-received]')).toHaveText('0 / 3 scanné(s)');
       await expect(shipment.locator(`[data-relay-item="${ITEM_B}"]`)).toContainText('2'); // déjà attesté
       await expect(shipment.locator(`[data-relay-item="${ITEM_B}"] input`)).toHaveCount(0);
-      await coque.locator('input[data-relay-received]').fill('2');
+      const scan = shipment.locator('input[data-relay-scan]');
+      // Étiquette inconnue / hors expédition : refus rouge, aucune quantité ne bouge.
+      await scan.fill('KQ1_UNKNOWN'); await scan.press('Enter');
+      await expect(page.locator('[data-workspace-feedback]')).toContainText('Étiquette inconnue');
+      await scan.fill('KQ1_X1'); await scan.press('Enter');
+      await expect(page.locator('[data-workspace-feedback]')).toContainText('n’appartient pas à cette expédition');
+      await expect(coque.locator('[data-relay-received]')).toHaveText('0 / 3 scanné(s)');
+      await scan.fill('KQ1_A1'); await scan.press('Enter');
+      await scan.fill('KQ1_A2'); await scan.press('Enter');
+      await scan.fill('KQ1_A2'); await scan.press('Enter');
+      await expect(page.locator('[data-workspace-feedback]')).toContainText('déjà scannée');
+      await expect(coque.locator('[data-relay-received]')).toHaveText('2 / 3 scanné(s)');
       await page.locator('[data-relay-proof]').fill('BORD-1');
-      await page.locator('[data-workspace-action="relay-shipment-receive"]').click();
+      // Écart (2 scannés sur 3) : jamais implicite, geste dédié « Clôturer la réception de cette KOMBOX avec écart ».
+      await page.locator('[data-workspace-action="relay-shipment-close-gap"]').click();
       await expect.poll(() => posts.length).toBe(1);
       expect(posts[0].path).toBe(`${API}/relay-shipments/SHIP-KM-1/receive`);
-      expect(posts[0].body).toEqual({ proof_ref: 'BORD-1', lines: [{ order_item_id: ITEM_A, received_qty: 2 }] });
+      expect(posts[0].body).toEqual({ proof_ref: 'BORD-1', scanned_labels: ['KQ1_A1', 'KQ1_A2'], close_with_gap: true });
       await expect(page.locator('[data-workspace-feedback]')).toContainText('écart enregistré en incident');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(1);
@@ -399,10 +422,10 @@ test('Relais guidé : la seule file active explique le prochain geste sans POST 
   const posts=[];
   await mount(page,posts);
   const guide=page.locator('[data-relay-next]');
-  await expect(guide).toContainText('À faire maintenant · Arrivages');
+  await expect(guide).toContainText('À faire maintenant · Réception & tri');
   await expect(guide).toContainText('1 dossier(s)');
   for(const [key,title,count] of [
-    ['cash','Encaisser','1'],['receive','Réception locale','2'],['collect','Remise client','1']
+    ['cash','Encaisser','1'],['receive','Réception locale','2'],['collect','À remettre','1']
   ]){
     await page.locator('[data-relay-execution-jump="'+key+'"]').click();
     await expect(page.locator('[data-relay-active-operation="'+key+'"]')).toHaveCount(1);

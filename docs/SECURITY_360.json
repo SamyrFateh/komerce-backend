@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-28T13:39:13.611Z",
+  "generatedAt": "2026-11-30T17:41:33.179Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 918,
-    "protected": 861,
+    "total": 930,
+    "protected": 873,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2468,6 +2468,14 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/unfill",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes/shipment",
       "level": "PROTECTED",
       "roles": [
@@ -2622,6 +2630,13 @@
       "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
     },
     {
       "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve",
@@ -5310,6 +5325,36 @@
       "roles": []
     },
     {
+      "key": "POST /api/pickup/client-session/{id}/cancel",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/{id}/confirm",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/{id}/scan",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/credential",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/pickup/client-session/open",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/client-session/relays",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/pickup/collect/{orderId}",
       "level": "PROTECTED",
       "roles": []
@@ -5715,6 +5760,14 @@
       ]
     },
     {
+      "key": "GET /api/purchasing/po/{po_id}/anomalies",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/{po_id}/attach",
       "level": "PROTECTED",
       "roles": [
@@ -5778,6 +5831,14 @@
       ]
     },
     {
+      "key": "POST /api/purchasing/po/{po_id}/lines/{line_id}/anomaly",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "GET /api/purchasing/po/{po_id}/reconciliation",
       "level": "PROTECTED",
       "roles": [
@@ -5787,6 +5848,22 @@
     },
     {
       "key": "POST /api/purchasing/po/{po_id}/sent",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/po/{po_id}/stage-notes/{stage}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/purchasing/po/{po_id}/stage-notes/{stage}",
       "level": "PROTECTED",
       "roles": [
         "admin",

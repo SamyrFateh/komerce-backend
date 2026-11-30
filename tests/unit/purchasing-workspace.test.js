@@ -28,3 +28,8 @@ describe('purchasing-workspace — rafraîchissement intersession sans destructi
     expect(source).toContain('Accès expiré ou non autorisé. Rechargez votre session.');
   });
 });
+
+test('V42 : l\'espace Achats monte l\'en-tête unique de parcours (phase Achats) via la primitive partagée', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/purchasing-workspace.js'), 'utf8');
+  expect(src).toContain("KomerceHubPhaseHeader.render(doc, { active: 'purchasing' })");
+});

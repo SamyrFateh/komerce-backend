@@ -29,6 +29,7 @@ const supply = require('../services/hub-procurement-dossier');
 const { summarizeMarket } = require('../services/hub-global-board');
 const boxShipment = require('../services/hub-box-shipment-service');
 const bagBox = require('../services/hub-bag-box-service');
+const { checkBoxRail } = require('../services/hub-combox-destination-guard');
 const physicalIdentity = require('../services/hub-physical-identity');
 const hubOps = require('../services/hub-operations');
 const shipmentJourney = require('../services/international-shipment-journey');
@@ -239,7 +240,10 @@ router.get(
   async (req, res, next) => {
     try {
       res.set('Cache-Control', 'private, no-store');
-      const dossier = await supply.getDossier({ marketId: req.workspaceMarket.id, viewer: req.user || null });
+      const dossier = await supply.getDossier({
+        marketId: req.workspaceMarket.id, viewer: req.user || null,
+        page: { fillable: { limit: req.query.fillable_limit, offset: req.query.fillable_offset }, empty_boxes: { limit: req.query.boxes_limit, offset: req.query.boxes_offset } },
+      });
       const market = { id: req.workspaceMarket.id, code: req.workspaceMarket.code, name: req.workspaceMarket.name };
       // Exactement la même projection que le Kanban, sur le dossier déjà lu.
       const hub_journeys = summarizeMarket(market, dossier).map(row => ({
@@ -539,6 +543,26 @@ router.get(
   }
 );
 
+// V35 R2 : scan d'une KOMBOX au relais = lecture seule (contenu attendu + repère), avant tout scan article.
+router.get(
+  '/market/:marketCode/relay/boxes/scan',
+  attachRelayExecutionCapability('execution.parcel.receive'),
+  requireRole(['agent_relais']),
+  async(req,res,next)=>{
+    try{
+      if(!req.user||!req.user.relais_id) return res.status(403).json({code:'HUB_LABEL_RELAY_SCOPE_REQUIRED'});
+      const label=await hubLabels.resolveLabel(db,{
+        code:req.query.code,marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,
+      });
+      const expectation=await require('../services/relay-shipment-receipt').readBoxExpectation({
+        marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,label,
+      });
+      res.set('Cache-Control','private, no-store');
+      return res.json({ok:true,...expectation});
+    }catch(err){return sendWorkspaceError(err,res,next);}
+  }
+);
+
 // Composition des KOM-BOX depuis Hub Live : mêmes commandes canoniques que /api/hub/* (hub-operations), avec le marché
 // du Workspace imposé côté serveur (allocation et contenu du carton doivent appartenir au marché).
 async function boxScanMatches(q, scannedValue, box, marketId) {
@@ -575,8 +599,18 @@ async function boxMarketGuard(unitId, marketId, allocationId) {
     if (mismatch.length) return { status: 409, body: {
       error:'Article destiné à un autre relais',code:'HUB_LABEL_BOX_RELAY_MISMATCH'
     }};
+    // V42 (C8) : même rail de transport que le contenu déjà placé (contrôle serveur, pas seulement l'écran).
+    const { rows: [allocation] } = await db.query('SELECT * FROM hub_purchase_allocations WHERE id = $1', [allocationId]);
+    const rail = await checkBoxRail(db, unitId, allocation);
+    if (rail) return { status: 409, body: { error: rail.message, code: rail.code } };
   }
   return null;
+}
+
+function ensureBoxLabel(boxId, req) {
+  return db.withTransaction(client => hubLabels.issueBoxLabel(client, {
+    boxId, marketId: req.workspaceMarket.id, actorId: req.user.id,
+  }));
 }
 
 router.post(
@@ -593,6 +627,11 @@ router.post(
         idempotencyKey: req.get('Idempotency-Key') || '',
         idempotencyScope: req.workspaceMarket.id,
       });
+      // V35 : l'identité QR de la KOMBOX naît avec elle ; un rejeu idempotent renvoie le même jeton.
+      if (out.status >= 200 && out.status < 300 && out.body && out.body.physical_unit) {
+        const label = await ensureBoxLabel(out.body.physical_unit.id, req);
+        out.body.qr_alias = label.short_alias;
+      }
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }
@@ -619,6 +658,30 @@ router.post(
         quantity: body.quantity, operation_type: 'REPACK',
         evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
       }, req.user.id);
+      // Premier remplissage : la destination relais devient connue, liée une seule fois au même QR.
+      if (out.status >= 200 && out.status < 300) await ensureBoxLabel(req.params.unitId, req);
+      return res.status(out.status).json(out.body);
+    } catch (err) { return sendWorkspaceError(err, res, next); }
+  }
+);
+
+router.post(
+  '/market/:marketCode/boxes/:unitId/unfill',
+  attachHubExecutionCapability('execution.parcel.ship'),
+  requireHubWorkspaceAction,
+  async (req, res, next) => {
+    try {
+      const body = req.body || {};
+      const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
+      if (refused) return res.status(refused.status).json(refused.body);
+      const { rows: [box] } = await db.query('SELECT id,reference FROM hub_physical_units WHERE id=$1', [req.params.unitId]);
+      if (!await boxScanMatches(db, body.box_reference_scan, box, req.workspaceMarket.id)) {
+        return res.status(409).json({ error: 'Scannez la référence ou le QR de la COMBOX concernée', code: 'HUB_BOX_SCAN_MISMATCH' });
+      }
+      const out = await hubOps.removeFromBoxCommand({
+        box_unit_id: req.params.unitId, allocation_id: body.allocation_id, quantity: body.quantity,
+        evidence_method: body.evidence_method, evidence_code: body.evidence_code, evidence_ref: body.evidence_ref,
+      }, req.user.id);
       return res.status(out.status).json(out.body);
     } catch (err) { return sendWorkspaceError(err, res, next); }
   }
@@ -630,9 +693,15 @@ router.post(
   requireHubWorkspaceAction,
   async (req, res, next) => {
     try {
+      const body = req.body || {};
+      // V35 : poids positif obligatoire à la fermeture (refus si absent, nul, négatif ou non numérique).
+      const weightKg = typeof body.weight_kg === 'number' || /^\d{1,6}(?:[.,]\d{1,3})?$/.test(String(body.weight_kg || ''))
+        ? Number(String(body.weight_kg).replace(',', '.')) : NaN;
+      if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 100000) {
+        return res.status(400).json({ error: 'Poids de la COMBOX positif obligatoire', code: 'HUB_BOX_WEIGHT_REQUIRED' });
+      }
       const refused = await boxMarketGuard(req.params.unitId, req.workspaceMarket.id, null);
       if (refused) return res.status(refused.status).json(refused.body);
-      const body = req.body || {};
       const result = await db.withTransaction(async client => {
         const { rows: [box] } = await client.query(
           "SELECT id, reference, state FROM hub_physical_units WHERE id=$1 AND unit_type='MARKET_PARCEL' FOR UPDATE",
@@ -656,6 +725,7 @@ router.post(
             details: { operator_action: 'close_combox' },
           });
         }
+        await physicalIdentity.recordBoxGrossWeight(client, { unitId: box.id, weightKg });
         return { id: box.id, state: 'PACKED', already_closed: false };
       });
       return res.json(result);

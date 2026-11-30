@@ -20,14 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - run: git fetch origin main:refs/remotes/origin/main
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run pr:preflight
+      # Le préflight intégral est unique : PR enforcement / SHA exact.
+      # Ici, uniquement le contrôle Chromium spécifique à cette UX.
       - run: npx playwright install --with-deps chromium
       - name: URL selection and browser history, local mocked HTTP only
         run: npx playwright test tests/e2e/hub-live-execution.spec.js --grep 'UX3 — aucune sélection arbitraire'

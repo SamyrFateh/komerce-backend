@@ -1,0 +1,189 @@
+'use strict';
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief V35 R3: one client QR/code opens one client x relay pickup session by attested, not-yet-handed UNIT
+ *        (replay, expiry, old QR, scope, partial, unpaid, local stock, red scan never cancels the session).
+ */
+const core = require('../../services/qr-collection-core');
+
+jest.mock('../../services/pickup-collection-recorder', () => ({
+  recordCanonicalCollection: jest.fn(),
+  mapCanonicalCollectionError: jest.fn(() => null),
+}));
+const { recordCanonicalCollection } = require('../../services/pickup-collection-recorder');
+
+const U = { client: 'c1', relay: 'r1', relay2: 'r2', agent: 'a1' };
+const agent = { id: U.agent, role: 'agent_relais', relais_id: U.relay };
+
+// In-memory double of the statements the session authority issues.
+function fakeDb({ units, labels, skuCodes = {}, orders }) {
+  const sessions = []; const items = [];
+  const client = {
+    query: jest.fn(async (sql, a = []) => {
+      if (sql.includes('SUM(pi.qty_received - pi.qty_collected)::int AS available')) {
+        return { rows: units.filter(u => u.user_id === a[0] && u.relais_id === a[1] && u.paid && u.available > 0) };
+      }
+      if (sql.includes('SELECT order_item_id, COUNT(*)::int AS n FROM pickup_client_session_items')) {
+        const by = {}; items.filter(i => i.session_id === a[0]).forEach(i => { by[i.order_item_id] = (by[i.order_item_id] || 0) + 1; });
+        return { rows: Object.entries(by).map(([order_item_id, n]) => ({ order_item_id, n })) };
+      }
+      if (sql.includes("SET status='REVOKED'")) {
+        sessions.filter(s => s.user_id === a[0] && s.relais_id === a[1] && ['ISSUED', 'OPEN'].includes(s.status)).forEach(s => { s.status = 'REVOKED'; });
+        return { rows: [] };
+      }
+      if (sql.includes('INSERT INTO pickup_client_sessions')) {
+        const s = { id: 's' + (sessions.length + 1), user_id: a[0], relais_id: a[1], token_hash: a[2], code_hash: a[3], expires_at: a[4], status: 'ISSUED', attempts: 0 };
+        sessions.push(s); return { rows: [{ id: s.id }] };
+      }
+      if (sql.includes('WHERE (token_hash=$1 OR code_hash=$1) AND relais_id=$2')) {
+        return { rows: sessions.filter(s => (s.token_hash === a[0] || s.code_hash === a[0]) && s.relais_id === a[1]) };
+      }
+      if (sql.includes("SET status='OPEN'")) {
+        const s = sessions.find(x => x.id === a[0] && x.status === 'ISSUED');
+        if (!s) return { rows: [] }; s.status = 'OPEN'; return { rows: [s] };
+      }
+      if (sql.includes('SELECT * FROM pickup_client_sessions WHERE id=$1')) return { rows: sessions.filter(s => s.id === a[0]) };
+      if (sql.includes("SET status='EXPIRED'")) { sessions.find(s => s.id === a[0]).status = 'EXPIRED'; return { rows: [] }; }
+      if (sql.includes('SET attempts=attempts+1')) { sessions.find(s => s.id === a[0]).attempts += 1; return { rows: [] }; }
+      if (sql.includes("SET status='CONSUMED'")) {
+        const s = sessions.find(x => x.id === a[0] && x.status === 'OPEN');
+        if (!s) return { rows: [] }; s.status = 'CONSUMED'; return { rows: [{ id: s.id }] };
+      }
+      if (sql.includes("SET status='CANCELLED', closed_at=now() WHERE id=$1")) { sessions.find(s => s.id === a[0]).status = 'CANCELLED'; return { rows: [] }; }
+      if (sql.includes('DELETE FROM pickup_client_session_items')) { items.splice(0, items.length, ...items.filter(i => i.session_id !== a[0])); return { rows: [] }; }
+      if (sql.includes('FROM hub_scan_labels l')) {
+        const l = labels.find(x => (x.qr === a[0] || x.alias === a[0]) && x.relais_id === a[1]);
+        return { rows: l ? [{ id: l.id, order_item_id: l.order_item_id }] : [] };
+      }
+      if (sql.includes('FROM product_sku_physical_codes')) return { rows: (skuCodes[a[0]] || []).map(product_sku_id => ({ product_sku_id })) };
+      if (sql.includes('INSERT INTO pickup_client_session_items')) {
+        if (a[3] && items.some(i => i.label_id === a[3])) return { rows: [] };
+        const it = { id: 'i' + (items.length + 1), session_id: a[0], order_id: a[1], order_item_id: a[2], label_id: a[3] };
+        items.push(it); return { rows: [{ id: it.id }] };
+      }
+      if (sql.includes('GROUP BY order_id, order_item_id')) {
+        const by = {}; items.filter(i => i.session_id === a[0]).forEach(i => { const k = i.order_id + '|' + i.order_item_id; by[k] = (by[k] || 0) + 1; });
+        return { rows: Object.entries(by).map(([k, units]) => { const [order_id, order_item_id] = k.split('|'); return { order_id, order_item_id, units }; }) };
+      }
+      if (sql.includes('FOR UPDATE OF o')) {
+        return { rows: orders.filter(o => o.id === a[2] && o.user_id === a[0] && o.relais_id === a[1] && o.payment_status === 'paid') };
+      }
+      throw new Error('SQL inattendu: ' + sql);
+    }),
+  };
+  return { client, sessions, items };
+}
+const unit = (order, item, available, extra = {}) => ({ user_id: U.client, relais_id: U.relay, paid: true, order_id: order,
+  order_item_id: item, reference: 'REF-' + order, sku_id: 'sku-' + item, fulfillment_source: 'IMPORT', available, ...extra });
+const ord = (id, extra = {}) => ({ id, reference: 'REF-' + id, user_id: U.client, relais_id: U.relay, payment_status: 'paid', status: 'available', ...extra });
+const label = (id, order_item_id, alias, extra = {}) => ({ id, order_item_id, alias, qr: 'KQ1_' + id.repeat(32).slice(0, 32).toUpperCase(), relais_id: U.relay, ...extra });
+
+const setup = () => fakeDb({
+  // K5A8D24: 5 unités dont 3 déjà remises plus tard réalimentées => 2 disponibles ; K7C2D91: 1 disponible sur 2 ; local: 2.
+  units: [unit('o1', 'it1', 2), unit('o2', 'it2', 1), unit('o3', 'it3', 2, { fulfillment_source: 'LOCAL_STOCK' }),
+    unit('o4', 'it4', 1, { paid: false }), unit('o5', 'it5', 1, { user_id: 'other' })],
+  orders: [ord('o1', { status: 'in_transit' }), ord('o2', { status: 'shipped' }), ord('o3')],
+  labels: [label('a', 'it1', 'AAAAAAA2'), label('f', 'it1', 'FFFFFFF2'), label('b', 'it2', 'BBBBBBB2'),
+    label('d', 'it5', 'DDDDDDD2'), label('e', 'it1', 'EEEEEEE2', { relais_id: U.relay2 }), label('g', 'it4', 'GGGGGGG2')],
+  skuCodes: { '6000000000001': ['sku-it3'] },
+});
+const issued = db => core.issueClientPickupCredential({ client: db.client, userId: U.client, relaisId: U.relay });
+const open = async (db) => { const c = await issued(db); const o = await core.openClientPickupSession({ client: db.client, credential: c.code, agent }); return { cred: c, ...o }; };
+const scan = (db, sessionId, code) => core.recordClientSessionScan({ client: db.client, sessionId, agent, code });
+
+beforeEach(() => {
+  recordCanonicalCollection.mockReset();
+  recordCanonicalCollection.mockResolvedValue({ orderStatus: 'available', partial: true });
+});
+
+describe('V35 R3 — session de retrait client x relais par unité', () => {
+  test('justificatif stocké haché, jamais en clair', async () => {
+    const db = setup(); const cred = await issued(db);
+    expect(cred.token).toMatch(/^KPS1_[A-F0-9]{32}$/);
+    expect(cred.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    const stored = JSON.stringify(db.sessions);
+    expect(stored).not.toContain(cred.token); expect(stored).not.toContain(cred.code);
+  });
+
+  test('R-B1 : éligibilité par unité, sans filtre sur le statut commande (in_transit/shipped acceptés) ; impayé et autre client masqués', async () => {
+    const db = setup(); const { orders } = await open(db);
+    expect(orders.map(o => [o.id, o.available])).toEqual([['o1', 2], ['o2', 1], ['o3', 2]]);
+    expect(JSON.stringify(orders)).not.toMatch(/amount|montant|price|paid|payment/i);
+    const sql = db.client.query.mock.calls.map(c => String(c[0])).join('\n');
+    expect(sql).not.toMatch(/o\.status\s*=\s*'available'/);
+  });
+
+  test('anti-rejeu, expiration, ancien QR, hors relais', async () => {
+    let db = setup(); let c = await issued(db);
+    await core.openClientPickupSession({ client: db.client, credential: c.token, agent });
+    await expect(core.openClientPickupSession({ client: db.client, credential: c.token, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_ALREADY_USED' });
+    db = setup(); c = await core.issueClientPickupCredential({ client: db.client, userId: U.client, relaisId: U.relay, ttlMinutes: -1 });
+    await expect(core.openClientPickupSession({ client: db.client, credential: c.code, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_EXPIRED' });
+    db = setup(); const old = await issued(db); const fresh = await issued(db);
+    await expect(core.openClientPickupSession({ client: db.client, credential: old.token, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_ACTIVE' });
+    await expect(core.openClientPickupSession({ client: db.client, credential: fresh.token, agent })).resolves.toBeTruthy();
+    db = setup(); c = await issued(db);
+    await expect(core.openClientPickupSession({ client: db.client, credential: c.token, agent: { ...agent, relais_id: U.relay2 } })).rejects.toMatchObject({ code: 'PICKUP_SESSION_UNKNOWN' });
+  });
+
+  test('aucune unité disponible (impayé) : pas de justificatif', async () => {
+    const db = fakeDb({ units: [unit('o4', 'it4', 1, { paid: false })], labels: [], orders: [] });
+    await expect(issued(db)).rejects.toMatchObject({ code: 'PICKUP_SESSION_NO_ELIGIBLE_ORDER' });
+  });
+
+  test('R-B4 : scans refusés (doublon, autre client, impayé, autre relais, inconnu) = retour rouge, la session reste ouverte', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    expect((await scan(db, sessionId, 'AAAAAAA2')).refused).toBe(false);
+    for (const [code, expected] of [['AAAAAAA2', 'PICKUP_SESSION_ITEM_DUPLICATE'], ['DDDDDDD2', 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'],
+      ['GGGGGGG2', 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'], ['EEEEEEE2', 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'], ['ZZZZZZZ2', 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE']]) {
+      expect(await scan(db, sessionId, code)).toMatchObject({ refused: true, code: expected, feedback: 'red' });
+    }
+    for (let i = 0; i < 10; i++) await scan(db, sessionId, 'ZZZZZZZ2');
+    expect(db.sessions[0].status).toBe('OPEN');
+    expect((await scan(db, sessionId, 'BBBBBBB2')).refused).toBe(false); // un bon scan reste possible après des rouges
+  });
+
+  test('plafond par unité disponible : au-delà, refus rouge', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    expect((await scan(db, sessionId, 'BBBBBBB2')).refused).toBe(false);
+    expect(await scan(db, sessionId, 'BBBBBBB2')).toMatchObject({ refused: true });
+  });
+
+  test('R-B3 : stock local dans la même session, identité = code SKU existant, un scan = une unité', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    expect((await scan(db, sessionId, '6000000000001')).refused).toBe(false);
+    expect((await scan(db, sessionId, '6000000000001')).refused).toBe(false);
+    expect(await scan(db, sessionId, '6000000000001')).toMatchObject({ refused: true }); // 2 unités locales seulement
+    expect(db.items.filter(i => i.order_item_id === 'it3' && i.label_id === null)).toHaveLength(2);
+  });
+
+  test('R-B2 : confirmation = UNE remise atomique par commande avec la liste exacte des unités ; partiel accepté', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    await scan(db, sessionId, 'AAAAAAA2'); await scan(db, sessionId, 'BBBBBBB2'); await scan(db, sessionId, '6000000000001');
+    const out = await core.confirmClientPickupSession({ client: db.client, sessionId, agent });
+    expect(recordCanonicalCollection).toHaveBeenCalledTimes(3);
+    const calls = recordCanonicalCollection.mock.calls.map(c => [c[0].order.id, c[0].units]);
+    expect(calls).toEqual(expect.arrayContaining([['o1', [{ order_item_id: 'it1', quantity: 1 }]], ['o2', [{ order_item_id: 'it2', quantity: 1 }]],
+      ['o3', [{ order_item_id: 'it3', quantity: 1 }]]]));
+    expect(out.needs_new_credential).toBe(true);
+    await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_NOT_OPEN' });
+  });
+
+  test('confirmation vide refusée ; annulation sans remise', async () => {
+    let db = setup(); let s = await open(db);
+    await expect(core.confirmClientPickupSession({ client: db.client, sessionId: s.sessionId, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_EMPTY' });
+    db = setup(); s = await open(db); await scan(db, s.sessionId, 'AAAAAAA2');
+    await core.cancelClientPickupSession({ client: db.client, sessionId: s.sessionId, agent });
+    expect(recordCanonicalCollection).not.toHaveBeenCalled(); expect(db.items).toHaveLength(0);
+  });
+
+  test('commande devenue non payée à la confirmation : refus fail-closed', async () => {
+    const db = setup(); const { sessionId } = await open(db); await scan(db, sessionId, 'AAAAAAA2');
+    db.client.query.mockImplementationOnce(db.client.query.getMockImplementation());
+    const impl = db.client.query.getMockImplementation();
+    db.client.query.mockImplementation(async (sql, a) => (String(sql).includes('FOR UPDATE OF o') ? { rows: [] } : impl(sql, a)));
+    await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_ORDER_NOT_ELIGIBLE' });
+  });
+});
