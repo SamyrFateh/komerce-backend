@@ -75,6 +75,7 @@ const g6RecipePo = require('../services/g6-recipe-po-cancel-service');
 const settlements = require('../services/supplier-payment-settlement-service');
 const hubAuth = require('../services/hub-authorization-service');
 const poNotes = require('../services/purchasing-stage-notes');
+const lineAnomaly = require('../services/purchasing-line-anomaly');
 const {hasDashboardGlobalAuthority}=require('../middleware/require-dashboard-global-authority');
 
 const guard = [authenticate, requireRole(['admin'])];
@@ -146,6 +147,17 @@ router.post('/po/:po_id/stage-notes/:stage', ...groupedGuard, async (req,res,nex
     const note=await poNotes.add(req.params.po_id,req.params.stage,req.user,req.body?.content);
     res.set('Cache-Control','private, no-store').status(201).json({note});
   } catch(err){groupedError(err,res,next);}
+});
+
+// V42 (C3) : anomalie fournisseur par ligne = incident canonique (aucune quantité, annulation ni remboursement automatique).
+router.get('/po/:po_id/anomalies', ...groupedGuard, async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store').json(await lineAnomaly.listPoAnomalies(req.params.po_id)); } catch (err) { groupedError(err, res, next); }
+});
+router.post('/po/:po_id/lines/:line_id/anomaly', ...groupedGuard, async (req, res, next) => {
+  try {
+    const out = await lineAnomaly.reportLineAnomaly({ poId: req.params.po_id, lineId: req.params.line_id, actor: req.user, body: req.body || {} });
+    res.status(out.created ? 201 : 200).json(out);
+  } catch (err) { groupedError(err, res, next); }
 });
 
 router.get('/po/:po_id/commitment-pdf', ...groupedGuard, async (req, res, next) => {

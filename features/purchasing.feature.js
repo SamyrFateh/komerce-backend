@@ -82,6 +82,7 @@ module.exports = {
       'services/suppliers/central-hub-supplier.js',
       'services/purchasing-order-detail.js',
       'services/purchasing-stage-notes.js',
+      'services/purchasing-line-anomaly.js',
       'services/g6-recipe-po-cancel-service.js',
       'services/hub-administration-board.js',
       'services/suppliers/allegro-fulfillment-adapter.js',
@@ -177,6 +178,7 @@ module.exports = {
     tests: [
       'tests/unit/purchasing-order-detail.test.js',
       'tests/unit/purchasing-stage-notes.test.js',
+      'tests/unit/purchasing-line-anomaly.test.js',
       'tests/unit/hub-administration-board.test.js',
       'tests/integration/purchasing-order-detail-postgres.test.js',
       'tests/unit/purchase-line-snapshot.test.js',
