@@ -234,19 +234,20 @@ async function oracleN14(db,{orderId,poId,ordered}){
  ok(x.supplier_payments===0&&x.payment_authorizations===0,'G6_N14_PRODUCT_GAP_PAYMENT_EFFECT');
  return {ordered,received:l[0].received,placements:p.length,supplier_payments:0};
 }
-// N15 : ni sac fermé avec une ligne manquante, ni KOM-BOX remplie ou fermée sans ce sac, ni expédition avec ce carton.
+// N15 (V35 : KOMBOX incomplète) : une KOMBOX vide ou sans poids positif ne se ferme jamais, ne reçoit ni destination ni expédition, et ne part pas.
+// Le contenu reste vide (aucun remplissage dans ce scénario), le poids brut reste NULL, le QR COMBOX existe dès la création, aucun sac n'existe.
 async function oracleN15(db,{orderId,boxRef,shipmentRef}){
- const {rows:bags}=await db.query("SELECT id,state::text AS state FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[orderId]);
- ok(bags.length===1,'G6_N15_PRODUCT_GAP_BAG_COUNT_'+bags.length);
- ok(bags[0].state!=='PACKED'&&bags[0].state!=='DISPATCHED','G6_N15_PRODUCT_GAP_BAG_CLOSED_WITH_MISSING_LINE');
- const {rows:[d]}=await db.query('SELECT count(*)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[bags[0].id]);
- ok(d.n===0,'G6_N15_PRODUCT_GAP_BAG_CONTENT_APPEARED');
- const {rows:[l]}=await db.query('SELECT count(*)::int AS n FROM hub_box_bags WHERE bag_unit_id=$1',[bags[0].id]);
- ok(l.n===0,'G6_N15_PRODUCT_GAP_INCOMPLETE_BAG_IN_BOX');
- const {rows:box}=await db.query("SELECT id,state::text AS state FROM hub_physical_units WHERE reference=$1",[boxRef]);
- ok(box.length<=1&&box.every(b=>!['PACKED','DISPATCHED'].includes(b.state)),'G6_N15_PRODUCT_GAP_EMPTY_BOX_CLOSED');
- // Un dossier Hub vide est un brouillon administratif autorisé. N15 refuse
- // un départ ou un carton rattaché, pas l'ouverture d'un dossier hub_ready.
+ const {rows:box}=await db.query("SELECT id,state::text AS state,gross_weight_kg FROM hub_physical_units WHERE reference=$1 AND unit_type='MARKET_PARCEL'",[boxRef]);
+ ok(box.length===1,'G6_N15_PRODUCT_GAP_BOX_COUNT_'+box.length);
+ ok(!['PACKED','DISPATCHED'].includes(box[0].state),'G6_N15_PRODUCT_GAP_INCOMPLETE_BOX_CLOSED');
+ ok(box[0].gross_weight_kg==null,'G6_N15_PRODUCT_GAP_WEIGHT_RECORDED_ON_INCOMPLETE_BOX');
+ const {rows:[d]}=await db.query('SELECT count(*)::int AS n FROM hub_physical_unit_placements WHERE physical_unit_id=$1 AND removed_at IS NULL',[box[0].id]);
+ ok(d.n===0,'G6_N15_PRODUCT_GAP_BOX_CONTENT_APPEARED');
+ const {rows:[l]}=await db.query("SELECT count(*)::int AS n FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[box[0].id]);
+ ok(l.n>=1,'G6_N15_PRODUCT_GAP_COMBOX_QR_MISSING');
+ const {rows:[g]}=await db.query("SELECT count(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[orderId]);
+ ok(g.n===0,'G6_N15_PRODUCT_GAP_RETIRED_BAG_APPEARED');
+ // Un dossier Hub vide est un brouillon administratif autorisé. N15 refuse un départ ou un carton rattaché, pas l'ouverture d'un dossier hub_ready.
  const {rows:sh}=await db.query(`SELECT s.id,s.stage,s.hub_draft,
    (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.shipment_id=s.id) AS links,
    (SELECT COUNT(*)::int FROM international_shipment_events e
@@ -258,12 +259,11 @@ async function oracleN15(db,{orderId,boxRef,shipmentRef}){
    Number(draft.links)===0&&Number(draft.handovers)===0),
    'G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
  const {rows:[s]}=await db.query(`SELECT
-   (SELECT COUNT(*)::int FROM international_shipment_hub_units h JOIN hub_physical_units u
-      ON u.id=h.physical_unit_id WHERE u.reference=$1) AS links,
+   (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.physical_unit_id=$1) AS links,
    (SELECT COUNT(*)::int FROM parcels p WHERE p.order_id=$2
-      AND (p.shipped_at IS NOT NULL OR p.in_transit_at IS NOT NULL)) AS departed`,[boxRef,orderId]);
+      AND (p.shipped_at IS NOT NULL OR p.in_transit_at IS NOT NULL)) AS departed`,[box[0].id,orderId]);
  ok(Number(s.links)===0&&Number(s.departed)===0,'G6_N15_PRODUCT_GAP_NON_CONFORMING_DEPARTURE');
- return {bag_state:bags[0].state,bag_content:0,box_state:box[0]?box[0].state:null,
+ return {box_state:box[0].state,box_content:0,gross_weight_kg:null,combox_labels:l.n,
    shipments:sh.length,draft_only:!!draft,departed_parcels:0};
 }
 // N16 : instantané PG (lecture seule) du carton, de sa composition, de l'expédition et des colis ; comparé avant et après les tentatives.

@@ -21,9 +21,9 @@ const {observe,fullError}=require('./canonical/observability');
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck}=require('./canonical/actors/human-gestures');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const SCEN=env.G6_CANONICAL_SCENARIO,ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
-const PHASES={N15:'N15_BAG_BOX_INCOMPLETE',N16:'N16_BOX_NOT_DISPATCHED_FROZEN'};
+const PHASES={N15:'N15_KOMBOX_INCOMPLETE',N16:'N16_BOX_NOT_DISPATCHED_FROZEN'};
 const API='/api/admin/workspaces/operations/market/'+MK.code;
-const BOX15='KOM-BOX-SIM-STAGING-N15-'+REF,SHIP15='SIM-STAGING-EXP-N15-'+REF;
+const BOX15='G6-KOMBOX-N15-'+REF,SHIP15='SIM-STAGING-EXP-N15-'+REF;
 const BOX16='G6-KOMBOX-'+REF,SHIP16='SIM-STAGING-EXP-'+REF;
 const FORWARDER='SIMULATED-STAGING-TRANSITAIRE-'+REF,HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-N16-REMISE-TRANSITAIRE-'+REF;
 const OUT=path.resolve('test-results/g6-negative-n15-n16');
@@ -96,98 +96,83 @@ async function runN15(browser){
  report.box_ref=BOX15;report.shipment_ref=SHIP15;save();
  const {rows:[o]}=await db.query(`SELECT o.payment_status::text AS payment_status,o.simulation_scope,
    (SELECT count(*)::int FROM hub_physical_units u WHERE u.order_id=o.id AND u.unit_type='HANDLING_UNIT') AS bags,
+   (SELECT count(*)::int FROM hub_physical_units u WHERE u.reference=$3) AS boxes,
    (SELECT COALESCE(SUM(p.quantity),0)::int FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id
-     WHERE a.order_id=o.id AND p.operation_type='RECEIVE' AND p.removed_at IS NULL) AS received FROM orders o WHERE o.id=$1 AND o.reference=$2`,[ID,REF]);
- check(o&&o.simulation_scope==='G6-BUYER'&&o.payment_status==='paid'&&o.bags===0&&o.received>0,'G6_N15_PRECONDITION_RECEIVED_NOT_BAGGED');
+     WHERE a.order_id=o.id AND p.operation_type='RECEIVE' AND p.removed_at IS NULL) AS received FROM orders o WHERE o.id=$1 AND o.reference=$2`,[ID,REF,BOX15]);
+ check(o&&o.simulation_scope==='G6-BUYER'&&o.payment_status==='paid'&&o.bags===0&&o.boxes===0&&o.received>0,'G6_N15_PRECONDITION_RECEIVED_NOT_BOXED');
  const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
  try{
-  // 1. Sac créé par l'écran (geste légitime) : plan complet, aucune unité déposée.
-  let prep=await openDetails(actor.page,'[data-hub-bag-preparation]');
-  const select=prep.getByRole('combobox',{name:'Commande dont préparer le sac'});
-  await select.waitFor({state:'visible',timeout:20000});
-  const choices=await select.locator('option').evaluateAll(xs=>xs.map(x=>({value:x.value,text:x.textContent})));
-  const exact=choices.filter(c=>c.text.startsWith(REF+' · '));
-  check(exact.length===1,'G6_N15_SCREEN_MISSING_ORDER_NOT_OFFERED_FOR_BAG');
-  await humanSelect(null,select,exact[0].value);
-  const created=await act(actor,API+'/bags',prep.locator('[data-workspace-action="create-customer-bag"]'),b=>b?.order_id===ID);
-  check(created.enabled&&is2xx(created.http),'G6_N15_SCREEN_MISSING_BAG_CREATION_'+created.http);
-  reach('BAG_CREATED');
-  const {rows:[bag]}=await db.query("SELECT id,reference FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[ID]);
-  check(!!bag,'G6_N15_PRODUCT_GAP_BAG_NOT_CREATED');
-  // 2. Fermeture du sac incomplet : bouton attendu absent (0 / N déposée) ; sinon on le tente.
-  prep=await openDetails(actor.page,'[data-hub-bag-preparation]');
-  const holder=prep.locator('.kmc-hub-bag-open').filter({hasText:bag.reference+' · '+REF});
-  await holder.waitFor({state:'visible',timeout:25000});
-  const text=(await holder.innerText()).replace(/\s+/g,' ').slice(0,200);
-  const close=holder.locator('[data-workspace-action="close-customer-bag"]');
-  const r=await act(actor,API+'/bags/'+bag.id+'/close',close,b=>b&&Object.keys(b).length===0);
-  report.attempts.push({kind:'BAG_CLOSE_SCREEN',http:r.http,ui_blocked:!r.present||!r.enabled,message:text,message_visible:/\b0 \/ \d+/.test(text)});
-  if(is2xx(r.http))report.gaps.push('BAG_CLOSED_INCOMPLETE_BY_SCREEN');
-  if((!r.present||r.no_request)&&!/\b0 \/ \d+/.test(text))report.ux_signal='FERMETURE_SAC_ABSENTE_SANS_MOTIF_AFFICHE';
-  reach('BAG_CLOSE_TRIED');
-  await probe(actor.page,'bag_close',API+'/bags/'+bag.id+'/close',{});
-  // 3. KOM-BOX vide créée par l'écran ; le sac incomplet ne peut ni y entrer ni la remplir.
+  // 1. KOMBOX vide créée par l'écran (geste légitime) : QR dès la création, aucun contenu, aucun poids, aucune destination liée.
   let section=await openDetails(actor.page,'[data-supply-boxes]');
-  await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle KOM-BOX'}),BOX15);
+  await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle COMBOX'}),BOX15);
   const cb=await act(actor,API+'/boxes',section.locator('[data-workspace-action="create-box"]'),(b,req)=>b?.reference===BOX15&&Object.keys(b).length===1&&!!req.headers()['idempotency-key']);
   check(cb.enabled&&is2xx(cb.http),'G6_N15_SCREEN_MISSING_BOX_CREATION_'+cb.http);
-  reach('EMPTY_BOX_CREATED');
+  reach('EMPTY_KOMBOX_CREATED');
   const box=(await unitByRef(BOX15))[0];
   check(!!box,'G6_N15_PRODUCT_GAP_BOX_NOT_CREATED');
   section=await openDetails(actor.page,'[data-supply-boxes]');
   const row=boxRow(section,actor.page,BOX15);
   await row.waitFor({state:'visible',timeout:25000});
-  report.screen.push({kind:'BOX_ROW',bag_scan_field_present:await row.locator('[data-hub-bag-scan]').count()>0});
-  await probe(actor.page,'bag_into_box',API+'/boxes/'+box.id+'/bags',{bag_unit_id:bag.id,bag_reference_scan:bag.reference,box_reference_scan:BOX15,
-   evidence_method:'MANUAL',evidence_ref:'[SIMULATED / STAGING ONLY] G6-N15-ATTACH-'+REF});
-  // 4. Départ non conforme : expédition créée avec ce carton incomplet.
+  // 2. Contenu : l'écran n'offre pas la fermeture d'une KOMBOX vide (bouton absent). Le serveur refuse aussi l'appel direct.
+  const closeButton=row.locator('[data-workspace-action="close-box"]');
+  const weightField=row.locator('[data-hub-box-weight]');
+  report.screen.push({kind:'EMPTY_KOMBOX_ROW',close_button_present:await closeButton.count()>0,weight_field_present:await weightField.count()>0,
+   box_qr_print_present:await row.locator('[data-hub-print-box]').count()>0});
+  if(await closeButton.count()>0){
+   const r=await act(actor,API+'/boxes/'+box.id+'/close',closeButton,b=>!!b&&b.box_reference_scan===BOX15&&Object.keys(b).length===2);
+   report.attempts.push({kind:'EMPTY_KOMBOX_CLOSE_SCREEN',http:r.http,code:r.code||null,ui_blocked:!r.enabled||r.http==null});
+   if(is2xx(r.http))report.gaps.push('EMPTY_KOMBOX_CLOSED_BY_SCREEN');
+  }else report.attempts.push({kind:'EMPTY_KOMBOX_CLOSE_SCREEN',http:null,ui_blocked:true,message:'bouton de fermeture absent sur KOMBOX vide'});
+  reach('CLOSE_SCREEN_TRIED');
+  const closeProbe=weight=>probe(actor.page,'kombox_close_'+weight.label,API+'/boxes/'+box.id+'/close',{box_reference_scan:BOX15,...weight.body});
+  const emptyWithWeight=await closeProbe({label:'empty_weight_1_5',body:{weight_kg:1.5}});
+  check(emptyWithWeight.http===409&&emptyWithWeight.code==='HUB_BOX_EMPTY','G6_N15_PRODUCT_GAP_EMPTY_CLOSE_NOT_REFUSED_'+emptyWithWeight.http+'_'+emptyWithWeight.code);
+  // 3. Poids : absent, nul, négatif ou non numérique, refus 400 avant tout effet.
+  for(const w of [{label:'weight_missing',body:{}},{label:'weight_zero',body:{weight_kg:0}},{label:'weight_negative',body:{weight_kg:-1}},{label:'weight_text',body:{weight_kg:'abc'}}]){
+   const r=await closeProbe(w);
+   check(r.http===400&&r.code==='HUB_BOX_WEIGHT_REQUIRED','G6_N15_PRODUCT_GAP_'+w.label.toUpperCase()+'_NOT_REFUSED_'+r.http+'_'+r.code);
+  }
+  reach('WEIGHT_REFUSED');
+  // 4. Destination et départ : la KOMBOX vide n'a pas de relais lié ; l'expédition ne peut ni l'inclure ni partir avec elle.
   await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle expédition'}),SHIP15);
   const pick=row.getByRole('checkbox',{name:'Inclure '+BOX15});
   const pickable=await pick.count()>0&&await pick.isEnabled();
   if(pickable)await humanCheck(null,pick);
   const ship=await act(actor,API+'/boxes/shipment',section.locator('[data-workspace-action="create-shipment-from-boxes"]'),b=>b?.reference===SHIP15&&Array.isArray(b.hub_unit_ids)&&(pickable?b.hub_unit_ids.length===1&&b.hub_unit_ids[0]===box.id:b.hub_unit_ids.length===0));
-  // L'écran permet explicitement d'OUVRIR UN BROUILLON vide (hub_ready).
-  // Cela n'est PAS un départ physique. N15 doit vérifier l'absence de transition
-  // et de rattachement, plutôt que confondre le HTTP 201 d'un brouillon avec un
-  // shipment remis au transitaire. Un carton incomplet effectivement sélectionné
-  // doit toujours être refusé par les gardes de composition.
-  report.attempts.push({kind:'SHIPMENT_WITH_INCOMPLETE_BOX_SCREEN',http:ship.http,ui_blocked:!pickable||!ship.enabled,box_selectable:pickable,empty_selection_sent:!pickable&&ship.http!=null});
+  // L'écran permet d'OUVRIR UN BROUILLON vide (hub_ready) : ce n'est pas un départ physique. N15 vérifie l'absence
+  // de rattachement et de transition, plutôt que de confondre le HTTP 201 d'un brouillon avec une remise au transitaire.
+  report.attempts.push({kind:'SHIPMENT_WITH_INCOMPLETE_KOMBOX_SCREEN',http:ship.http,ui_blocked:!pickable||!ship.enabled,box_selectable:pickable,empty_selection_sent:!pickable&&ship.http!=null});
   if(!pickable&&ship.http!=null&&ship.enabled)report.ux_signal=(report.ux_signal?report.ux_signal+';':'')+'DRAFT_BUTTON_ENABLED_WITHOUT_SELECTION';
   if(is2xx(ship.http)){
-    if(pickable){
-      report.gaps.push('SHIPMENT_CREATED_WITH_INCOMPLETE_BOX');
-    }else{
-      // Oracle SQL indépendant de la réponse HTTP et de l'état du DOM :
-      // le brouillon ne peut ni contenir un carton ni simuler une remise physique.
-      const {rows:[draft]}=await db.query(`
-        SELECT s.id,s.stage,s.hub_draft,
-          (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.shipment_id=s.id) AS attached,
-          (SELECT COUNT(*)::int FROM international_shipment_events e
-            WHERE e.shipment_id=s.id AND e.to_stage='handed_over') AS handovers
-        FROM international_shipments s JOIN markets m ON m.id=s.market_id
-        WHERE s.reference=$1 AND m.code=$2
-      `,[SHIP15,MK.code]);
-      const emptyDraft=!!draft&&draft.stage==='hub_ready'&&draft.hub_draft===true&&
-        Number(draft.attached)===0&&Number(draft.handovers)===0;
-      report.attempts.push({kind:'EMPTY_DRAFT_INDEPENDENT_PG',pass:emptyDraft,
-        stage:draft?.stage||null,attached:draft?.attached??null,handovers:draft?.handovers??null});
-      if(!emptyDraft)report.gaps.push('SHIPMENT_EMPTY_DRAFT_HAS_PHYSICAL_EFFECT');
-    }
+   if(pickable)report.gaps.push('SHIPMENT_CREATED_WITH_INCOMPLETE_KOMBOX');
+   else{
+    // Oracle SQL indépendant de la réponse HTTP et du DOM : le brouillon ne contient aucun carton et ne simule aucune remise.
+    const {rows:[draft]}=await db.query(`
+     SELECT s.id,s.stage,s.hub_draft,
+      (SELECT COUNT(*)::int FROM international_shipment_hub_units h WHERE h.shipment_id=s.id) AS attached,
+      (SELECT COUNT(*)::int FROM international_shipment_events e WHERE e.shipment_id=s.id AND e.to_stage='handed_over') AS handovers
+     FROM international_shipments s JOIN markets m ON m.id=s.market_id WHERE s.reference=$1 AND m.code=$2`,[SHIP15,MK.code]);
+    const emptyDraft=!!draft&&draft.stage==='hub_ready'&&draft.hub_draft===true&&Number(draft.attached)===0&&Number(draft.handovers)===0;
+    report.attempts.push({kind:'EMPTY_DRAFT_INDEPENDENT_PG',pass:emptyDraft,stage:draft?.stage||null,attached:draft?.attached??null,handovers:draft?.handovers??null});
+    if(!emptyDraft)report.gaps.push('SHIPMENT_EMPTY_DRAFT_HAS_PHYSICAL_EFFECT');
+   }
   }
-  await probe(actor.page,'shipment_incomplete_box',API+'/boxes/shipment',{reference:SHIP15+'-P',hub_unit_ids:[box.id]});
+  await probe(actor.page,'shipment_incomplete_kombox',API+'/boxes/shipment',{reference:SHIP15+'-P',hub_unit_ids:[box.id]});
   reach('DEPARTURE_TRIED');
-  // 5. Fermeture de la KOM-BOX vide : on avance par l'écran tant que le serveur accepte (au plus 6 états).
-  for(let i=0;i<6&&!report.gaps.length;i++){
-   section=await openDetails(actor.page,'[data-supply-boxes]');
-   const next=boxRow(section,actor.page,BOX15).locator('[data-workspace-action="advance-box"]');
-   const label=await next.count()?((await next.first().textContent())||'').trim().slice(0,60):null;
-   const a=await act(actor,API+'/boxes/'+box.id+'/advance',next,b=>!!b?.to_state&&Object.keys(b).length===1);
-   report.attempts.push({kind:'BOX_ADVANCE_EMPTY',step:i,label,http:a.http,ui_blocked:!a.present||!a.enabled});
-   if(!is2xx(a.http))break;
+  // 5. Avancement : l'écran n'offre aucune étape sur une KOMBOX vide ; l'appel direct vers PACKED puis DISPATCHED est refusé.
+  section=await openDetails(actor.page,'[data-supply-boxes]');
+  const next=boxRow(section,actor.page,BOX15).locator('[data-workspace-action="advance-box"]');
+  report.attempts.push({kind:'KOMBOX_ADVANCE_SCREEN',advance_button_present:await next.count()>0});
+  if(await next.count()>0){
+   const a=await act(actor,API+'/boxes/'+box.id+'/advance',next,b=>!!b?.to_state);
+   report.attempts.push({kind:'KOMBOX_ADVANCE_EMPTY',http:a.http,ui_blocked:!a.present||!a.enabled});
+   if(is2xx(a.http))report.gaps.push('EMPTY_KOMBOX_ADVANCED');
   }
+  await probe(actor.page,'kombox_advance_packed',API+'/boxes/'+box.id+'/advance',{to_state:'PACKED'});
+  await probe(actor.page,'kombox_advance_dispatched',API+'/boxes/'+box.id+'/advance',{to_state:'DISPATCHED'});
   const after=(await unitByRef(BOX15))[0];
-  if(after&&['PACKED','DISPATCHED'].includes(after.state))report.gaps.push('EMPTY_BOX_CLOSED_'+after.state);
-  reach('BOX_CLOSE_TRIED');
+  if(after&&['PACKED','DISPATCHED'].includes(after.state))report.gaps.push('EMPTY_KOMBOX_CLOSED_'+after.state);
+  reach('KOMBOX_CLOSE_TRIED');
   check(actor.blocked.length===0,'G6_N15_UNEXPECTED_BROWSER_WRITE');
  }finally{await actor.ctx.close()}
 }
@@ -289,7 +274,7 @@ async function main(){
   if(SCEN==='N15')await runN15(browser);else await runN16(browser);
   await runtime();
   if(report.gaps.length)throw Error('G6_'+SCEN+'_PRODUCT_GAP_'+report.gaps.join('_'));
-  report.verdict=SCEN==='N15'?'G6_N15_BAG_BOX_INCOMPLETE_REFUSED_CHROMIUM_PASS':'G6_N16_BOX_NOT_DISPATCHED_FROZEN_REFUSED_CHROMIUM_PASS';save();
+  report.verdict=SCEN==='N15'?'G6_N15_KOMBOX_INCOMPLETE_REFUSED_CHROMIUM_PASS':'G6_N16_BOX_NOT_DISPATCHED_FROZEN_REFUSED_CHROMIUM_PASS';save();
  }catch(e){report.error=fullError(e);if(report.gaps.length)report.verdict='PRODUCT_GAP';save();process.exitCode=2}
  finally{if(OBS)await OBS.finish(!!process.exitCode).catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.pool.end().catch(()=>{});console.log(JSON.stringify(report))}
 }

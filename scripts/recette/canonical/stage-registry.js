@@ -53,7 +53,7 @@ const N12_STAGE_IDS=Object.freeze([...upTo('HUB_VENDOR_SIMULATION'),'N12_PAYMENT
 const N13_STAGE_IDS=Object.freeze([...upTo('HUB_VENDOR_READINESS'),'N13_SUPPLIER_BACKORDER','N13_BACKORDER_ORACLE']);
 const N14_STAGE_IDS=Object.freeze([...upTo('HUB_VENDOR_SIMULATION'),'N14_RECEIVING_QTY_ATTEMPTS','N14_RECEIVING_ORACLE']);
 // N15 : unités reçues, rien ensaché ; sac incomplet puis KOM-BOX sans ce sac. N16 : carton PACKED dans la KOM-BOX, remise refusée avant DISPATCHED, composition figée après.
-const N15_STAGE_IDS=Object.freeze([...upTo('HUB_RECEIVING_READBACK'),'N15_BAG_BOX_INCOMPLETE','N15_NO_CLOSURE_ORACLE']);
+const N15_STAGE_IDS=Object.freeze([...upTo('HUB_RECEIVING_READBACK'),'N15_KOMBOX_INCOMPLETE','N15_NO_CLOSURE_ORACLE']);
 const N16_STAGE_IDS=Object.freeze([...upTo('HUB_KOMBOX_DIRECT'),'N16_BOX_NOT_DISPATCHED_FROZEN','N16_BOX_FROZEN_ORACLE']);
 // N17 (G6-G5B) : chaîne M01 jusqu'à la remise au transitaire, puis gestes refusés. N18 : jusqu'à l'arrivée (transitaire), puis douane retenue et mainlevée. N19 : jusqu'au transport local, puis retard et perte.
 const N17_STAGE_IDS=Object.freeze([...upTo('HUB_SHIPMENT'),'N17_FORWARDER_ROLE_MARKET_ATTEMPTS','N17_NO_TRANSITION_ORACLE']);
