@@ -18983,8 +18983,13 @@
             ]
           },
           "services": {
-            "count": 59,
+            "count": 61,
             "files": [
+              {
+                "declared": "public/dashboards/canonical/js/hub-phase-header.js",
+                "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
+                "status": "resolved-on-disk-no-header"
+              },
               {
                 "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
                 "resolvedPath": "public/dashboards/canonical/js/relay-pickup-session.js",
@@ -19279,11 +19284,16 @@
                 "declared": "services/transport-rails.js",
                 "resolvedPath": "services/transport-rails.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "tests/unit/hub-phase-header.test.js",
+                "resolvedPath": "tests/unit/hub-phase-header.test.js",
+                "status": "resolved-on-disk-no-header"
               }
             ]
           },
           "tests": {
-            "count": 115,
+            "count": 116,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -19393,6 +19403,11 @@
               {
                 "declared": "tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js",
                 "resolvedPath": "tests/integration/hub-v1-fixture-dependency-inventory-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+                "resolvedPath": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19883,7 +19898,7 @@
             ]
           }
         },
-        "totalFiles": 224,
+        "totalFiles": 227,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
