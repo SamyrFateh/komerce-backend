@@ -277,7 +277,6 @@ async function issueOrRotateQrToken({ client, orderId, expirationHours = 48, pre
  * et lèvent SessionError : l'appelant fait ROLLBACK.
  * ─────────────────────────────────────────────────────────────────────────── */
 const SESSION_TTL_MINUTES = 30;
-const SESSION_MAX_ATTEMPTS = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 class SessionError extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
@@ -289,13 +288,34 @@ function normalizeCredential(raw) {
   if (!/^KPS1_[A-F0-9]{32}$/.test(v) && !/^[A-HJ-NP-Z2-9]{8}$/.test(v)) throw new SessionError(400, 'PICKUP_SESSION_CREDENTIAL_INVALID');
   return v;
 }
-// Eligible = same client, same relay, available and PAID (fail-closed: unknown payment state is refused).
-const ELIGIBLE_ORDER_SQL = `o.user_id=$1 AND o.relais_id=$2 AND o.status='available' AND o.payment_status::text='paid'`;
+// V35 R-B1 : éligibilité PAR UNITÉ attestée et non remise (même client, même relais, commande payée,
+// colis non annulé). Aucun filtre sur orders.status : une commande à moitié arrivée (K7C2D91 1/2) ou
+// partiellement remise puis réalimentée (K5A8D24) reste éligible pour ses unités disponibles.
+const AVAILABLE_UNITS_SQL = `
+  SELECT oi.id AS order_item_id, oi.order_id, o.reference, oi.sku_id, oi.fulfillment_source,
+         SUM(pi.qty_received - pi.qty_collected)::int AS available
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    JOIN parcel_items pi ON pi.order_item_id = oi.id
+    JOIN parcels p ON p.id = pi.parcel_id AND p.cancelled_at IS NULL AND p.status = 'available'
+   WHERE o.user_id = $1 AND o.relais_id = $2 AND o.payment_status::text = 'paid'
+     AND o.status NOT IN ('cancelled', 'refunded')
+   GROUP BY oi.id, oi.order_id, o.reference, oi.sku_id, oi.fulfillment_source
+  HAVING SUM(pi.qty_received - pi.qty_collected) > 0`;
+
+async function availableUnits(client, session) {
+  const { rows } = await client.query(AVAILABLE_UNITS_SQL, [session.user_id, session.relais_id]);
+  const { rows: used } = await client.query(
+    `SELECT order_item_id, COUNT(*)::int AS n FROM pickup_client_session_items WHERE session_id=$1 GROUP BY order_item_id`,
+    [session.id]);
+  const usedBy = new Map(used.map(u => [u.order_item_id, Number(u.n)]));
+  return rows.map(r => ({ ...r, scanned: usedBy.get(r.order_item_id) || 0,
+    remaining: Number(r.available) - (usedBy.get(r.order_item_id) || 0) }));
+}
 
 async function issueClientPickupCredential({ client, userId, relaisId, ttlMinutes = SESSION_TTL_MINUTES }) {
-  const { rows: [eligible] } = await client.query(
-    `SELECT COUNT(*)::int AS n FROM orders o WHERE ${ELIGIBLE_ORDER_SQL}`, [userId, relaisId]);
-  if (!eligible || eligible.n < 1) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
+  const units = await availableUnits(client, { id: null, user_id: userId, relais_id: relaisId });
+  if (!units.length) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
   // New credential => previous QR/code is revoked immediately (also after a partial pickup).
   await client.query(
     `UPDATE pickup_client_sessions SET status='REVOKED', closed_at=now()
@@ -309,13 +329,16 @@ async function issueClientPickupCredential({ client, userId, relaisId, ttlMinute
   return { sessionId: row.id, token, code, expiresAt };
 }
 
+// Compteurs par commande (références seulement : ni montant, ni identité).
 async function listSessionOrders(client, session) {
-  const { rows } = await client.query(
-    `SELECT o.id, o.reference,
-            (SELECT COUNT(*)::int FROM pickup_client_session_items i WHERE i.session_id=$3 AND i.order_id=o.id) AS scanned
-       FROM orders o WHERE ${ELIGIBLE_ORDER_SQL} ORDER BY o.created_at`,
-    [session.user_id, session.relais_id, session.id]);
-  return rows;
+  const units = await availableUnits(client, session);
+  const byOrder = new Map();
+  for (const u of units) {
+    const o = byOrder.get(u.order_id) || { id: u.order_id, reference: u.reference, available: 0, scanned: 0 };
+    o.available += Number(u.available); o.scanned += u.scanned;
+    byOrder.set(u.order_id, o);
+  }
+  return [...byOrder.values()];
 }
 
 async function openClientPickupSession({ client, credential, agent }) {
@@ -353,58 +376,45 @@ async function lockOpenSession(client, sessionId, agent) {
   return s;
 }
 
-// A refused scan counts as an attempt; the session locks (CANCELLED) after SESSION_MAX_ATTEMPTS.
+// R-B4 : un scan article refusé donne UN retour rouge ; il n'annule jamais la session du client.
+// Le compteur est informatif (audit) ; la protection anti-brute-force vit sur l'ouverture (verrou agent + limiteur).
 async function refuseScan(client, session, code, status = 409) {
-  const attempts = session.attempts + 1;
-  await client.query(
-    `UPDATE pickup_client_sessions SET attempts=$2, status=CASE WHEN $2>=$3 THEN 'CANCELLED' ELSE status END,
-            closed_at=CASE WHEN $2>=$3 THEN now() ELSE closed_at END WHERE id=$1`,
-    [session.id, attempts, SESSION_MAX_ATTEMPTS]);
-  return { refused: true, status, code, remaining: Math.max(0, SESSION_MAX_ATTEMPTS - attempts) };
+  await client.query(`UPDATE pickup_client_sessions SET attempts=attempts+1 WHERE id=$1`, [session.id]);
+  return { refused: true, status, code, feedback: 'red' };
+}
+
+// Résolution d'un scan en UNE unité d'un article du client : QR article (import) ou code SKU existant (stock local).
+async function resolveScannedUnit(client, session, scan) {
+  const units = await availableUnits(client, session);
+  const { rows: [label] } = await client.query(
+    `SELECT l.id, a.order_item_id FROM hub_scan_labels l
+       JOIN hub_purchase_allocations a ON a.id = l.allocation_id
+      WHERE l.target_type='ARTICLE' AND (l.qr_value=$1 OR l.short_alias=$1) AND l.relais_id=$2`,
+    [scan, session.relais_id]);
+  if (label) {
+    const unit = units.find(u => u.order_item_id === label.order_item_id);
+    return unit && unit.remaining > 0 ? { unit, labelId: label.id } : null;
+  }
+  // Stock local : identité d'unité existante = code physique du SKU (product_sku_physical_codes), un scan = une unité.
+  const { rows: skus } = await client.query(`SELECT DISTINCT product_sku_id FROM product_sku_physical_codes WHERE code=$1`, [scan]);
+  const skuIds = new Set(skus.map(r => r.product_sku_id));
+  const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && skuIds.has(u.sku_id) && u.remaining > 0);
+  return unit ? { unit, labelId: null } : null;
 }
 
 async function recordClientSessionScan({ client, sessionId, agent, code }) {
   const session = await lockOpenSession(client, sessionId, agent);
   const scan = String(code || '').trim().toUpperCase();
-  if (!/^KQ1_[A-F0-9]{32}$/.test(scan) && !/^[A-HJ-NP-Z2-9]{8}$/.test(scan))
-    return refuseScan(client, session, 'PICKUP_SESSION_ITEM_INVALID', 400);
-  const { rows: [label] } = await client.query(
-    `SELECT l.id, a.order_id FROM hub_scan_labels l
-       JOIN hub_purchase_allocations a ON a.id=l.allocation_id
-      WHERE l.target_type='ARTICLE' AND (l.qr_value=$1 OR l.short_alias=$1) AND l.relais_id=$2`,
-    [scan, session.relais_id]);
-  if (!label) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // unknown or other relay
-  const { rows: [order] } = await client.query(
-    `SELECT o.id FROM orders o WHERE o.id=$3 AND ${ELIGIBLE_ORDER_SQL}`,
-    [session.user_id, session.relais_id, label.order_id]);
-  if (!order) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // other client / unavailable / unpaid
+  if (!scan || scan.length > 128) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_INVALID', 400);
+  const resolved = await resolveScannedUnit(client, session, scan);
+  if (!resolved) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // other client/relay, unavailable, unknown
   const { rows: ins } = await client.query(
-    `INSERT INTO pickup_client_session_items(session_id,label_id,order_id,scanned_by)
-     VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING label_id`,
-    [session.id, label.id, order.id, agent.id]);
+    `INSERT INTO pickup_client_session_items(session_id,order_id,order_item_id,label_id,scanned_by)
+     VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    [session.id, resolved.unit.order_id, resolved.unit.order_item_id, resolved.labelId, agent.id]);
   if (!ins.length) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_DUPLICATE');
   const orders = await listSessionOrders(client, session);
   return { refused: false, orders, scanned: orders.reduce((n, o) => n + o.scanned, 0) };
-}
-
-// Un colis (parcel) est la plus petite unité que le moteur canonique remet. Il est couvert quand
-// CHACUN de ses articles a été attesté (scanné) en quantité reçue. Fonction pure, testée.
-function selectCoveredParcels(parcelRows, unitsByItem) {
-  const remaining = new Map(Object.entries(unitsByItem));
-  const parcels = new Map();
-  for (const r of parcelRows) {
-    if (!parcels.has(r.parcel_id)) parcels.set(r.parcel_id, []);
-    parcels.get(r.parcel_id).push({ item: r.order_item_id, qty: Number(r.qty_received) });
-  }
-  const selected = [];
-  for (const [parcelId, lines] of parcels) {
-    const covered = lines.every(l => l.item && l.qty > 0 && (remaining.get(l.item) || 0) >= l.qty);
-    if (!covered) continue;
-    lines.forEach(l => remaining.set(l.item, remaining.get(l.item) - l.qty));
-    selected.push(parcelId);
-  }
-  const leftover = [...remaining.values()].reduce((n, v) => n + v, 0);
-  return { selected, leftover };
 }
 
 async function confirmClientPickupSession({ client, sessionId, agent }) {
@@ -414,45 +424,38 @@ async function confirmClientPickupSession({ client, sessionId, agent }) {
     `UPDATE pickup_client_sessions SET status='CONSUMED', closed_at=now()
       WHERE id=$1 AND status='OPEN' RETURNING id`, [session.id]);
   if (!consumed) throw new SessionError(409, 'PICKUP_SESSION_NOT_OPEN');
-  // Le scan article n'est qu'une attestation de présence ; la remise reste celle du moteur canonique.
   const { rows: attested } = await client.query(
-    `SELECT a.order_id, a.order_item_id, COUNT(*)::int AS units
-       FROM pickup_client_session_items i
-       JOIN hub_scan_labels l ON l.id=i.label_id
-       JOIN hub_purchase_allocations a ON a.id=l.allocation_id
-      WHERE i.session_id=$1 GROUP BY a.order_id, a.order_item_id`, [session.id]);
+    `SELECT order_id, order_item_id, COUNT(*)::int AS units
+       FROM pickup_client_session_items WHERE session_id=$1 GROUP BY order_id, order_item_id`, [session.id]);
   if (!attested.length) throw new SessionError(409, 'PICKUP_SESSION_EMPTY');
-  const { memberParcelPredicate } = require('./parcel-order-membership');
-  const { recordCanonicalCollection } = require('./pickup-collection-recorder');
+  const { recordCanonicalCollection, mapCanonicalCollectionError } = require('./pickup-collection-recorder');
   const byOrder = new Map();
   for (const r of attested) {
-    if (!byOrder.has(r.order_id)) byOrder.set(r.order_id, {});
-    byOrder.get(r.order_id)[r.order_item_id] = Number(r.units);
+    if (!byOrder.has(r.order_id)) byOrder.set(r.order_id, []);
+    byOrder.get(r.order_id).push({ order_item_id: r.order_item_id, quantity: Number(r.units) });
   }
   const results = [];
-  for (const [orderId, unitsByItem] of byOrder) {
-    // Re-check eligibility under the order lock (fail-closed on payment).
+  for (const [orderId, units] of byOrder) {
+    // Re-check under the order lock: same client, same relay, paid (fail-closed). No order.status filter.
     const { rows: [order] } = await client.query(
-      `SELECT o.* FROM orders o WHERE o.id=$3 AND ${ELIGIBLE_ORDER_SQL} FOR UPDATE OF o`,
+      `SELECT o.* FROM orders o WHERE o.id=$3 AND o.user_id=$1 AND o.relais_id=$2
+          AND o.payment_status::text='paid' AND o.status NOT IN ('cancelled','refunded') FOR UPDATE OF o`,
       [session.user_id, session.relais_id, orderId]);
     if (!order) throw new SessionError(409, 'PICKUP_SESSION_ORDER_NOT_ELIGIBLE');
-    const { rows: parcelRows } = await client.query(
-      `SELECT p.id AS parcel_id, pi.order_item_id, pi.qty_received
-         FROM parcels p JOIN parcel_items pi ON pi.parcel_id=p.id
-        WHERE ${memberParcelPredicate('p', '$1')} AND p.status='available'
-        ORDER BY p.available_at NULLS LAST, p.created_at ASC, p.id ASC`, [orderId]);
-    const { selected, leftover } = selectCoveredParcels(parcelRows, unitsByItem);
-    // Attested units that do not complete an available parcel cannot be handed over: refuse everything.
-    if (!selected.length || leftover > 0) throw new SessionError(409, 'PICKUP_SESSION_UNITS_NOT_COVERED');
-    let last = null;
-    for (const parcelId of selected) {
-      last = await recordCanonicalCollection({
-        client, order, agentId: agent.id, role: agent.role, parcelId,
+    let out;
+    try {
+      // UNE remise atomique par commande, avec la liste exacte des unités attestées (pas de refus du partiel).
+      out = await recordCanonicalCollection({
+        client, order, agentId: agent.id, role: agent.role, units,
         pickupMethod: 'PICKUP_CODE', notes: 'Remise client via session de retrait V35',
       });
+    } catch (err) {
+      const mapped = mapCanonicalCollectionError(err);
+      if (mapped) throw new SessionError(mapped.status, mapped.body.code);
+      throw err;
     }
-    results.push({ order_id: order.id, reference: order.reference, parcels: selected.length,
-      order_status: last.orderStatus, partial: last.partial });
+    results.push({ order_id: order.id, reference: order.reference,
+      units: units.reduce((n, u) => n + u.quantity, 0), order_status: out.orderStatus, partial: out.partial });
   }
   // After a partial pickup the old credential is dead: the client must obtain a new one.
   return { sessionId: session.id, results, needs_new_credential: results.some(r => r.partial) };
@@ -467,7 +470,7 @@ async function cancelClientPickupSession({ client, sessionId, agent }) {
 
 module.exports = {
   resolveQrCollection, issueOrRotateQrToken,
-  SessionError, SESSION_MAX_ATTEMPTS,
+  SessionError,
   issueClientPickupCredential, openClientPickupSession, recordClientSessionScan,
-  confirmClientPickupSession, cancelClientPickupSession, selectCoveredParcels,
+  confirmClientPickupSession, cancelClientPickupSession,
 };

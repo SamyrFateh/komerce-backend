@@ -140,7 +140,7 @@ async function openClientSession({ credential, agent }) {
 async function scanClientSessionItem({ sessionId, agent, code }) {
   const r = await inSessionTx(client => core.recordClientSessionScan({ client, sessionId, agent, code }));
   if (r.failure) return { status: r.status, body: r.body };
-  if (r.body.refused) return { status: r.body.status, body: { code: r.body.code, remaining_attempts: r.body.remaining } };
+  if (r.body.refused) return { status: r.body.status, body: { code: r.body.code, feedback: 'red' } };
   return r;
 }
 

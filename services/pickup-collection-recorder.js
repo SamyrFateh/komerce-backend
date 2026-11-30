@@ -43,10 +43,11 @@ async function recordCanonicalCollection({
   notes,
   authorizationVersion = null,
   documentChecked = false,
-  parcelId = null, // V35 : remise d'un colis précis (session de retrait) ; null = comportement historique
+  parcelId = null, // colis précis ; null = comportement historique
+  units = null, // V35 : liste exacte d'unités [{order_item_id, quantity}] remises atomiquement (retrait partiel)
 }) {
   if (!client) throw new Error('_recordCanonicalCollection: client transactionnel requis');
-  if (!order || order.status !== 'available') {
+  if (!order || (units ? ['cancelled', 'refunded'].includes(order.status) : order.status !== 'available')) {
     throw new Error('_recordCanonicalCollection: commande non disponible au retrait');
   }
 
@@ -80,6 +81,42 @@ async function recordCanonicalCollection({
       order.relais_id,
     ]
   );
+
+  if (units) {
+    // V35 : remise atomique d'une liste d'unités. Le scan article n'est qu'une attestation de présence ;
+    // la quantité remise vient d'ici, par le seul owner de qty_collected (scan-engine).
+    const { collectPickupUnits } = require('./scan-engine'); // lazy : scan-engine journalise au chargement
+    const physical = await collectPickupUnits(client, units);
+    let finalStatus = 'available';
+    let firstParcel = null;
+    for (const completedId of physical.completedParcelIds) {
+      const sync = await safeSyncScanToParcels({
+        order_id: order.id, step: 'collected', scan_id: scan.id, target_one_available: true,
+        target_parcel_id: completedId, scanned_by: agentId, notes,
+      }, client);
+      if (!sync.synced) {
+        const error = new Error('La synchronisation du colis ciblé a échoué');
+        error.code = 'PARCEL_SYNC_INCOMPLETE';
+        throw error;
+      }
+      finalStatus = sync.orderStatus;
+      firstParcel = firstParcel || sync;
+    }
+    const unitsPartial = finalStatus !== 'collected';
+    if (unitsPartial) {
+      await setExceptionalPickupAttemptState(client, { orderId: order.id, attempts: 0, blockedUntil: null });
+      await rotatePickupSecretAfterPartialCollection({ client, orderId: order.id, relaisId: order.relais_id || null });
+    } else {
+      await finalizePickupCollection(client, { orderId: order.id, method: pickupMethod });
+      await purgePickupCaches(client, order.id);
+    }
+    await closeWaveWhenFullyHandedOff(client, order.id);
+    return {
+      scanId: scan.id, collectedAt: new Date(), parcelId: firstParcel ? firstParcel.parcelId : null,
+      parcelReference: firstParcel ? firstParcel.parcelReference : null,
+      orderStatus: finalStatus, partial: unitsPartial,
+    };
+  }
 
   // V1 fulfillment mixte : la collecte normale cible exactement UN parcel
   // AVAILABLE. parcelSync choisit le premier prêt selon un ordre stable,
@@ -194,6 +231,7 @@ function mapCanonicalCollectionError(err) {
     TRANSITION_REFUSED: 409,
     PARCEL_SYNC_INCOMPLETE: 409,
     NO_PARCEL_AVAILABLE: 409,
+    PICKUP_UNITS_NOT_AVAILABLE: 409,
   };
   const status = err && statusByCode[err.code];
   if (!status) return null;

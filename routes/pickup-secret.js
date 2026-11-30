@@ -556,7 +556,7 @@ router.post('/client-session/credential', authenticate, async (req, res, next) =
     sessionReply(res, await pickupSession.issueClientSessionCredential({ user: req.user, relaisId }));
   } catch (err) { next(err); }
 });
-router.post('/client-session/open', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+router.post('/client-session/open', authenticate, requireRelaisOrAdmin, (req, res, next) => require('../middleware/rate-limit').pickupSessionOpenLimiter(req, res, next), async (req, res, next) => {
   try {
     sessionReply(res, await pickupSession.openClientSession({
       credential: req.body?.credential, agent: req.user }));
