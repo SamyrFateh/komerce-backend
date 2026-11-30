@@ -462,7 +462,11 @@ async function loadComparableSaleShipments(marketId, lines, { includeIncomplete 
           FROM international_shipment_relay_receipts member
           JOIN order_items sibling ON sibling.id = member.order_item_id
          WHERE member.shipment_id = s.id AND sibling.sku_id = item.sku_id) AS sku_line_count
-       FROM international_shipment_relay_receipts r
+       FROM (
+         -- Attestation additive par (article, KOMBOX) : la ligne est comparée sur la somme de ses attestations (une seule fois par article).
+         SELECT order_item_id, shipment_id, SUM(received_qty)::int AS received_qty, SUM(expected_qty)::int AS expected_qty, MAX(received_at) AS received_at
+           FROM international_shipment_relay_receipts GROUP BY order_item_id, shipment_id
+       ) r
        JOIN order_items item ON item.id = r.order_item_id
        JOIN orders o ON o.id = item.order_id
        JOIN international_shipments s ON s.id = r.shipment_id
