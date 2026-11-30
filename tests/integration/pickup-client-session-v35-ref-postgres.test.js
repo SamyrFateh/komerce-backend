@@ -58,7 +58,9 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
       await c.query(`INSERT INTO hub_purchase_allocations(id,purchase_order_id,order_id,order_item_id,product_sku_id,supplier_id,supplier_unit_ref,supplier_order_identity,quantity,market_id,destination_ref)
                      VALUES($1,$2,$3,$4,$5,$6,$7,'{"provider":"local","version":1,"payload":{"supplier_sku":"v35-ref"}}'::jsonb,$8,$9,'KM')`, [allocId, poId, orderId, itemId, skuId, supplier, `${tag}-${label}-U`, quantity, km]);
       for (let n = 1; n <= labels; n++) {
-        const alias = ('ABCDEFGH'.slice(0, 5) + label + String(n)).toUpperCase().slice(0, 8).padEnd(8, '2');
+        // CHECK hub_scan_labels_short_alias_check : ^[A-HJ-NP-Z2-9]{8}$ (ni 0, 1, I ni O) ; chiffre n+1 pour éviter le 1.
+        const alias = ('V35R' + label + String(n + 1)).toUpperCase().padEnd(8, '2').slice(0, 8);
+        expect(alias).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
         aliases.push(alias);
         await c.query(`INSERT INTO hub_scan_labels(id,target_type,allocation_id,unit_number,market_id,relais_id,qr_value,short_alias)
                        VALUES($1,'ARTICLE',$2,$3,$4,$5,$6,$7)`, [id(), allocId, n, km, relay, 'KQ1_' + crypto.randomBytes(16).toString('hex').toUpperCase(), alias]);
@@ -70,6 +72,10 @@ if (!process.env.DATABASE_URL && process.env.CI === 'true') {
       await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'REPACK')", [box, allocId, quantity]);
       await c.query("INSERT INTO international_shipments(id,market_id,reference,forwarder_name,transport_mode,stage,created_by) VALUES($1,$2,$3,'Transitaire','sea','local_delivery',$4)", [shipmentId, km, `${tag}-SHIP-${label}`, agentUser]);
       await c.query('INSERT INTO international_shipment_hub_units(shipment_id,physical_unit_id) VALUES($1,$2)', [shipmentId, box]);
+      // Trigger 363 (parcel_items_guard_physical_proof) : la réception fournisseur (RECEIVE) distincte du REPACK doit exister.
+      const inbound = id();
+      await c.query("INSERT INTO hub_physical_units(id,reference,unit_type,state,market_id) VALUES($1,$2,'SUPPLIER_PACKAGE','RECEIVED',$3)", [inbound, `${tag}-IN-${label}`, km]);
+      await c.query("INSERT INTO hub_physical_unit_placements(physical_unit_id,allocation_id,quantity,operation_type) VALUES($1,$2,$3,'RECEIVE')", [inbound, allocId, quantity]);
     });
     await q(`INSERT INTO parcel_items(id,parcel_id,order_item_id,product_id,quantity,qty_allocated,qty_packed,qty_shipped,qty_received)
              VALUES($1,$2,$3,$4,$5,$5,$5,$5,$6)`, [id(), parcelId, itemId, productId, quantity, received]);

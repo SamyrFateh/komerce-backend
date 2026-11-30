@@ -3570,16 +3570,12 @@
             if (item.received !== null) {
               receivedCell.textContent = formatNumber(item.received) + (item.incident_id ? ' · incident ouvert' : '');
             } else if (shipment.receivable) {
-              const input = doc.createElement('input');
-              input.type = 'number';
-              input.min = '0';
-              input.max = String(item.expected);
-              input.step = '1';
-              input.placeholder = '0 à ' + item.expected;
-              input.setAttribute('aria-label', 'Reçu ' + item.product);
-              input.setAttribute('data-relay-received', item.order_item_id);
-              receivedCell.appendChild(input);
-              inputs.push({ item, input });
+              const counter = doc.createElement('span');
+              counter.setAttribute('data-relay-received', item.order_item_id);
+              counter.setAttribute('aria-live', 'polite');
+              counter.textContent = '0 / ' + item.expected + ' scanné(s)';
+              receivedCell.appendChild(counter);
+              inputs.push({ item, counter });
             } else {
               receivedCell.textContent = 'Non attesté';
             }
@@ -3599,6 +3595,52 @@
         const form = doc.createElement('form');
         form.className = 'kmc-relay-receipt-form';
         form.noValidate = true;
+        const scanned = [];
+        const scanLine = doc.createElement('div');
+        scanLine.className = 'kmc-relay-receipt-scan';
+        const scanInput = doc.createElement('input');
+        scanInput.type = 'text';
+        scanInput.autocomplete = 'off';
+        scanInput.placeholder = 'Scanner une étiquette article (QR ou code)';
+        scanInput.setAttribute('aria-label', 'Étiquette article scannée');
+        scanInput.setAttribute('data-relay-scan', '');
+        const scanAdd = makeActionButton(doc, 'Ajouter', 'relay-shipment-scan');
+        scanAdd.type = 'button';
+        const scanList = doc.createElement('ul');
+        scanList.className = 'kmc-relay-receipt-scanned';
+        scanList.setAttribute('data-relay-scanned', '');
+        scanLine.appendChild(scanInput);
+        scanLine.appendChild(scanAdd);
+        form.appendChild(scanLine);
+        form.appendChild(scanList);
+        const renderScanned = () => {
+          scanList.textContent = '';
+          scanned.forEach(code => scanList.appendChild(text(doc, 'li', '', code.length > 14 ? code.slice(0, 6) + '…' + code.slice(-4) : code)));
+          for (const { item, counter } of inputs) counter.textContent = (item.scanCount || 0) + ' / ' + item.expected + ' scanné(s)';
+        };
+        const addScan = async () => {
+          const code = scanInput.value.trim();
+          if (!code) return;
+          if (scanned.includes(code)) { setFeedback(context.root, 'Étiquette déjà scannée.', 'critical'); scanInput.value = ''; scanInput.focus(); return; }
+          try {
+            const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
+            const row = data && data.label;
+            const itemId = row && row.order_item_id;
+            const target = inputs.find(entry => String(entry.item.order_item_id) === String(itemId));
+            if (!target) throw new Error('Cette étiquette n’appartient pas à cette expédition.');
+            if ((target.item.scanCount || 0) >= Number(target.item.expected)) throw new Error('Plus d’article attendu pour cette ligne.');
+            target.item.scanCount = (target.item.scanCount || 0) + 1;
+            scanned.push(code);
+            setFeedback(context.root, 'Article scanné.', 'success');
+          } catch (error) {
+            setFeedback(context.root, error.message || 'Étiquette refusée.', 'critical');
+          }
+          scanInput.value = '';
+          renderScanned();
+          scanInput.focus();
+        };
+        scanAdd.addEventListener('click', () => { addScan(); });
+        scanInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addScan(); } });
         const proof = doc.createElement('input');
         proof.type = 'text';
         proof.placeholder = 'Référence de preuve (bordereau, photo)';
@@ -3608,29 +3650,54 @@
         const submit = makeActionButton(doc, 'Attester la réception', 'relay-shipment-receive');
         submit.type = 'submit';
         form.appendChild(submit);
+        const receiveUrl = endpointFor(context.marketCode, 'relay-shipments/' + encodeURIComponent(shipment.reference) + '/receive');
+        // Écart explicite : la réception ne porte que sur les KOMBOX scannées ; jamais de mise à zéro implicite.
+        const gap = makeActionButton(doc, 'Clôturer la réception de cette KOMBOX avec écart', 'relay-shipment-close-gap');
+        gap.type = 'button';
+        form.appendChild(gap);
+        gap.addEventListener('click', () => {
+          if (!scanned.length || !proof.value.trim()) {
+            setFeedback(context.root, 'Clôture avec écart : scannez au moins un article de la KOMBOX et saisissez la preuve.', 'critical');
+            return;
+          }
+          runAction(context, gap, {
+            url: receiveUrl,
+            body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice(), close_with_gap: true },
+            runningMessage: 'Clôture en cours…',
+            successMessage: () => 'KOMBOX clôturée avec écart · écart enregistré en incident.',
+          }).catch(() => {});
+        });
+        const wholeLabel = doc.createElement('label');
+        const whole = doc.createElement('input');
+        whole.type = 'checkbox';
+        whole.setAttribute('data-relay-confirm-whole', '');
+        wholeLabel.appendChild(whole);
+        wholeLabel.appendChild(doc.createTextNode(' Confirmer : toute l’expédition est non reçue'));
+        form.appendChild(wholeLabel);
+        const unreceived = makeActionButton(doc, 'Déclarer non reçu', 'relay-shipment-declare-unreceived');
+        unreceived.type = 'button';
+        form.appendChild(unreceived);
+        unreceived.addEventListener('click', () => {
+          if (scanned.length || !proof.value.trim() || !whole.checked) {
+            setFeedback(context.root, 'Non reçu : aucun article scanné, une preuve et la confirmation de toute l’expédition sont requis.', 'critical');
+            return;
+          }
+          runAction(context, unreceived, {
+            url: receiveUrl,
+            body: { proof_ref: proof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true },
+            runningMessage: 'Déclaration en cours…',
+            successMessage: () => 'Non-réception attestée · écart enregistré en incident.',
+          }).catch(() => {});
+        });
         form.addEventListener('submit', event => {
           event.preventDefault();
-          const lines = [];
-          for (const { item, input } of inputs) {
-            if (input.value.trim() === '') continue;
-            const qty = Number(input.value);
-            if (!Number.isInteger(qty) || qty < 0) {
-              setFeedback(context.root, 'Quantité reçue invalide pour ' + item.product + '.', 'critical');
-              return;
-            }
-            if (qty > Number(item.expected)) {
-              setFeedback(context.root, 'Reçu supérieur à l’expédié pour ' + item.product + ' (' + formatNumber(item.expected) + ' max).', 'critical');
-              return;
-            }
-            lines.push({ order_item_id: item.order_item_id, received_qty: qty });
-          }
-          if (!lines.length || !proof.value.trim()) {
-            setFeedback(context.root, 'Saisissez les quantités réellement reçues et la preuve.', 'critical');
+          if (!scanned.length || !proof.value.trim()) {
+            setFeedback(context.root, 'Scannez les articles reçus et saisissez la preuve.', 'critical');
             return;
           }
           runAction(context, submit, {
             url: endpointFor(context.marketCode, 'relay-shipments/' + encodeURIComponent(shipment.reference) + '/receive'),
-            body: { proof_ref: proof.value.trim(), lines },
+            body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice() },
             runningMessage: 'Attestation en cours…',
             successMessage: result => (result.result && result.result.receipts || []).some(r => r.incident_id)
               ? 'Réception attestée · écart enregistré en incident.' : 'Réception attestée.',

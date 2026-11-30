@@ -8,7 +8,7 @@
  * @outputs       shipment_content_tree, immutable_relay_receipts, traceable_incidents
  * @depends       db, services/incident-write-service.js
  * @used-by       routes/admin-operations-workspace.js
- * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves
+ * @db-read       international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, hub_physical_units, hub_physical_unit_placements, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, products, relais, parcel_items, parcels, order_delivery_waves, hub_scan_labels, hub_scan_label_box_scans
  * @db-write      international_shipment_relay_receipts, international_shipments, international_shipment_events, incidents
  * @db-txn        withTransaction
  * @doctrine      relay_reception_attested_by_relay, no_status_deduced_from_hub_or_admin, market_scope_server_owned
@@ -158,6 +158,38 @@ function parseLines(body) {
   });
 }
 
+/**
+ * V35 : réception par scan des étiquettes ARTICLE de la KOMBOX. Les quantités par article d'expédition sont DÉRIVÉES des étiquettes
+ * scannées dans la même transaction (une étiquette = une unité). Refus : étiquette inconnue, d'un autre relais, absente des KOMBOX de
+ * cette expédition, ou scannée deux fois (code ou alias). Aucun nouvel écrivain : les lignes alimentent l'attestation existante.
+ */
+async function deriveLinesFromScannedLabels(client, shipmentId, relaisId, codes) {
+  const normalized = codes.map((c) => String(c || '').trim().toUpperCase());
+  if (normalized.some((c) => !c || c.length > 128)) fail(400, 'RELAY_RECEIPT_LABEL_INVALID', 'Code étiquette illisible');
+  const { rows } = await client.query(
+    `SELECT l.id AS label_id, l.qr_value, l.short_alias, l.relais_id, a.order_item_id, bs.box_unit_id,
+            EXISTS (SELECT 1 FROM international_shipment_hub_units h WHERE h.shipment_id = $2 AND h.physical_unit_id = bs.box_unit_id) AS in_shipment
+       FROM hub_scan_labels l
+       JOIN hub_purchase_allocations a ON a.id = l.allocation_id
+       LEFT JOIN hub_scan_label_box_scans bs ON bs.label_id = l.id
+      WHERE l.target_type = 'ARTICLE' AND (l.qr_value = ANY($1::text[]) OR l.short_alias = ANY($1::text[]))`,
+    [normalized, shipmentId]);
+  const byCode = new Map();
+  rows.forEach((r) => { byCode.set(r.qr_value, r); byCode.set(r.short_alias, r); });
+  const seenLabels = new Set();
+  const perItem = new Map();
+  for (const code of normalized) {
+    const label = byCode.get(code);
+    if (!label) fail(404, 'RELAY_RECEIPT_LABEL_UNKNOWN', 'Étiquette inconnue');
+    if (String(label.relais_id) !== String(relaisId)) fail(409, 'RELAY_RECEIPT_LABEL_OTHER_RELAY', 'Étiquette destinée à un autre relais');
+    if (!label.box_unit_id || !label.in_shipment) fail(409, 'RELAY_RECEIPT_LABEL_NOT_IN_BOX', 'Étiquette absente des KOMBOX de cette expédition');
+    if (seenLabels.has(label.label_id)) fail(409, 'RELAY_RECEIPT_LABEL_DUPLICATE', 'Étiquette déjà scannée');
+    seenLabels.add(label.label_id);
+    perItem.set(label.order_item_id, (perItem.get(label.order_item_id) || 0) + 1);
+  }
+  return { perItem, boxIds: new Set(normalized.map((c) => byCode.get(c).box_unit_id)) };
+}
+
 /** Attestation de réception par le relais (agent_relais rattaché à un relais) pour une expédition arrivée en local. */
 async function receiveShipment({ market, actor, reference, body = {} }, database = db) {
   if (!market || !market.id) fail(400, 'RELAY_MARKET_REQUIRED', 'Marché serveur requis');
@@ -166,7 +198,18 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   }
   const proof = typeof body.proof_ref === 'string' ? body.proof_ref.trim() : '';
   if (!proof || proof.length > 240) fail(400, 'RELAY_RECEIPT_PROOF_REQUIRED', 'proof_ref obligatoire (bordereau, photo, référence)');
-  const lines = parseLines(body);
+  const scanned = Array.isArray(body.scanned_labels) ? body.scanned_labels : null;
+  const declareUnreceived = body.declare_unreceived === true;
+  const boxReference = typeof body.box_reference === 'string' ? body.box_reference.trim() : '';
+  const closeWithGap = body.close_with_gap === true;
+  const wholeShipment = body.confirm_whole_shipment === true;
+  if (scanned && (body.lines !== undefined || scanned.length > 500 || (!scanned.length && !declareUnreceived) || (scanned.length && (declareUnreceived || boxReference || wholeShipment)))) {
+    fail(400, 'RELAY_RECEIPT_INVALID', 'scanned_labels : 1 à 500 codes, ou declare_unreceived sans code (avec box_reference ou confirm_whole_shipment), sans lines[]');
+  }
+  if (scanned && !scanned.length && !boxReference && !wholeShipment) {
+    fail(400, 'RELAY_RECEIPT_SCOPE_REQUIRED', 'Non-reçu : indiquer la KOMBOX (box_reference) ou confirmer explicitement toute l’expédition');
+  }
+  const parsedLines = scanned ? null : parseLines(body);
 
   let newlyAvailable = [];
   const outcome = await database.withTransaction(async (client) => {
@@ -177,8 +220,39 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
     if (s.stage !== 'local_delivery') fail(409, 'RELAY_SHIPMENT_NOT_AT_RELAY', `Expédition à l'étape "${s.stage}" : la réception relais s'atteste au transport local`);
 
     const mine = await loadExpected(client, s.id, actor.relais_id);
+    let lines = parsedLines;
+    // Réception par scan : la portée est UNIQUEMENT le contenu des KOMBOX scannées (ou désignées). Les articles d'une KOMBOX
+    // non encore reçue gardent leur état ; un écart se déclare explicitement (close_with_gap / declare_unreceived), jamais implicitement.
+    let scope = mine;
+    if (scanned) {
+      let boxIds;
+      let counted = new Map();
+      if (scanned.length) {
+        const derived = await deriveLinesFromScannedLabels(client, s.id, actor.relais_id, scanned);
+        counted = derived.perItem;
+        boxIds = derived.boxIds;
+      } else if (boxReference) {
+        boxIds = new Set(mine.filter((e) => e.unit_ref === boxReference).map((e) => e.unit_id));
+        if (!boxIds.size) fail(404, 'RELAY_RECEIPT_BOX_NOT_IN_SHIPMENT', 'KOMBOX absente de cette expédition pour ce relais');
+      } else {
+        boxIds = new Set(mine.map((e) => e.unit_id));
+      }
+      scope = mine.filter((e) => boxIds.has(e.unit_id));
+      const scopedItems = [...new Set(scope.map((e) => e.order_item_id))];
+      for (const id of counted.keys()) if (!scopedItems.includes(id)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette expédition');
+      // L'attestation est immuable par (expédition, article) : une ligne répartie sur plusieurs KOMBOX se reçoit avec toutes ses KOMBOX.
+      if (mine.some((e) => scopedItems.includes(e.order_item_id) && !boxIds.has(e.unit_id))) {
+        fail(409, 'RELAY_RECEIPT_ITEM_SPANS_BOXES', 'Cette ligne est répartie sur plusieurs KOMBOX : scanner aussi les articles des autres KOMBOX');
+      }
+      const scopedQty = new Map();
+      scope.forEach((e) => scopedQty.set(e.order_item_id, (scopedQty.get(e.order_item_id) || 0) + Number(e.in_box)));
+      if (scanned.length && !closeWithGap && scopedItems.some((id) => (counted.get(id) || 0) < scopedQty.get(id))) {
+        fail(409, 'RELAY_RECEIPT_BOX_INCOMPLETE', 'Scan incomplet : scanner tous les articles de la KOMBOX ou clôturer explicitement avec écart');
+      }
+      lines = scopedItems.map((itemId) => ({ itemId, qty: counted.get(itemId) || 0 }));
+    }
     const expectedByItem = new Map();
-    mine.forEach((e) => expectedByItem.set(e.order_item_id, (expectedByItem.get(e.order_item_id) || 0) + Number(e.in_box)));
+    scope.forEach((e) => expectedByItem.set(e.order_item_id, (expectedByItem.get(e.order_item_id) || 0) + Number(e.in_box)));
     const results = [];
     for (const l of lines) {
       if (!expectedByItem.has(l.itemId)) fail(409, 'RELAY_RECEIPT_ITEM_NOT_EXPECTED', 'Article non attendu par ce relais dans cette expédition');

@@ -14047,6 +14047,13 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/relay-spaces.js",
+        "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "services/hub-combox-destination-guard.js",
         "resolvedPath": "services/hub-combox-destination-guard.js",
         "status": "resolved-in-technical-graph"
@@ -14502,8 +14509,50 @@
       {
         "feature": "logistics",
         "category": "tests",
+        "declared": "tests/unit/g6-v35-ref-script-contract.test.js",
+        "resolvedPath": "tests/unit/g6-v35-ref-script-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+        "resolvedPath": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "scripts/recette/canonical/relay-receipt-scan.js",
+        "resolvedPath": "scripts/recette/canonical/relay-receipt-scan.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+        "resolvedPath": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/relay-shipment-receipt-scan.test.js",
+        "resolvedPath": "tests/unit/relay-shipment-receipt-scan.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
         "declared": "tests/e2e/relay-pickup-session.spec.js",
         "resolvedPath": "tests/e2e/relay-pickup-session.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/e2e/relay-spaces.spec.js",
+        "resolvedPath": "tests/e2e/relay-spaces.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -43033,6 +43082,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/hub-order-bag-ownership-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -52366,7 +52419,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2442
+        "filesObserved": 2449
       },
       "boutique": {
         "filesObserved": 220,

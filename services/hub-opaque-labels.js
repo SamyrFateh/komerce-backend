@@ -163,7 +163,7 @@ async function resolveLabel(q,{code,marketId,relaisId=null}) {
   const {rows:[row]}=await q.query(
     `SELECT l.id,l.target_type,l.allocation_id,l.unit_number,l.physical_unit_id,
             l.market_id,l.relais_id,l.short_alias,l.qr_value,
-            a.product_sku_id,a.purchase_order_id,a.order_id,u.reference AS box_reference
+            a.product_sku_id,a.purchase_order_id,a.order_id,a.order_item_id,u.reference AS box_reference
        FROM hub_scan_labels l
        LEFT JOIN hub_purchase_allocations a ON a.id=l.allocation_id
        LEFT JOIN hub_physical_units u ON u.id=l.physical_unit_id
@@ -175,7 +175,7 @@ async function resolveLabel(q,{code,marketId,relaisId=null}) {
     unit_number:row.unit_number,physical_unit_id:row.physical_unit_id,
     market_id:row.market_id,relais_id:row.relais_id,short_alias:row.short_alias,
     product_sku_id:row.product_sku_id,purchase_order_id:row.purchase_order_id,
-    order_id:row.order_id,box_reference:row.box_reference};
+    order_id:row.order_id,order_item_id:row.order_item_id||null,box_reference:row.box_reference};
 }
 async function listLabels(q,{targetType,targetId,marketId}) {
   const {rows}=await q.query(

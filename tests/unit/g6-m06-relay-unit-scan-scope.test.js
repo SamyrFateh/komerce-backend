@@ -23,8 +23,8 @@ describe('M06 relay scope retains 3 scanned physical units for one commercial li
  });
  test('retains M01/M03 bag contract, and keeps relay actual receipt UI',()=>{
   expect(relay).toContain('M06?base.links.length===0&&base.effective.every(e=>e.bag_unit_id===null):base.links.length===1');
-  expect(relay).toContain("check(await field.count()===SC.items");
-  expect(relay).toContain('planFullReceiptLines(rows,{itemIds:ITEMS,totalUnits:SC.units})');
+  expect(relay).toContain("check(await counters.count()===SC.items");
+  expect(relay).toContain('scanArticlesOnCard(card,plan.codes,{humanFill,humanPress})');
   expect(relay).toContain("await openRelayLive(actor.page,");
   expect(relay).toContain("before.receipts.length===0");
  });

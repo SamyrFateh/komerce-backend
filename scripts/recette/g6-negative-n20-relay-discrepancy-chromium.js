@@ -18,7 +18,8 @@ const {confirmTarget}=require('./target-guard');
 const {runtime}=require('./g6-hub-shipment-chromium');
 const {openRelayLive}=require('./canonical/relay-live-navigation');
 const {observe,fullError}=require('./canonical/observability');
-const {humanClick,humanFill}=require('./canonical/actors/human-gestures');
+const {humanClick,humanFill,humanPress}=require('./canonical/actors/human-gestures');
+const {articleCodesForShipment,planScans,scanArticlesOnCard,sameBody}=require('./canonical/relay-receipt-scan');
 const {bindAgent,check}=require('./g6-negative-n23-n24-chromium');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
@@ -62,28 +63,23 @@ async function main(){
    const card=await openRelayLive(actor.page,{selector:'[data-relay-shipment="'+sh.reference+'"]',timeout:30000,execute:true});
    reach('RECEPTION_CARD_VISIBLE');
    if(!await card.evaluate(el=>el.open))await humanClick(null,card.locator('summary').first());
-   const fields=card.locator('input[data-relay-received]');
-   const n=await fields.count();
-   // Écran sans champ de quantité : verdict explicite, jamais un contournement.
-   check(n>=1,'G6_N20_SCREEN_MISSING_RELAY_DISCREPANCY');
-   const expected=[];
-   for(let i=0;i<n;i++){
-    const id=await fields.nth(i).getAttribute('data-relay-received');
-    const max=Number(await fields.nth(i).getAttribute('max'));
-    check(Number.isInteger(max)&&max>=1,'G6_N20_SCREEN_MISSING_RELAY_DISCREPANCY');
-    const qty=max-1;
-    await humanFill(null,fields.nth(i),String(qty));
-    expected.push({order_item_id:id,received_qty:qty});report.lines.push({expected:max,typed:qty});
-   }
+   const counters=card.locator('[data-relay-received]');
+   const n=await counters.count();
+   // Écran sans zone de scan article : verdict explicite, jamais un contournement.
+   check(n>=1&&await card.locator('input[data-relay-scan]').count()===1,'G6_N20_SCREEN_MISSING_RELAY_DISCREPANCY');
+   // V35 : on scanne tous les articles de la KOMBOX sauf un ; l'écart est dérivé du scan, jamais saisi.
+   const plan=planScans(await articleCodesForShipment(db,sh.id,o.relais_id),{omitLast:1});
+   check(plan.codes.length>=1,'G6_N20_SCREEN_MISSING_RELAY_DISCREPANCY');
+   await scanArticlesOnCard(card,plan.codes,{humanFill,humanPress});
+   plan.lines.forEach(l=>report.lines.push({expected:l.expected,scanned:l.received_qty}));
    await humanFill(null,card.locator('input[data-relay-proof]'),PROOF);
-   const sort=l=>[...l].sort((a,b)=>String(a.order_item_id).localeCompare(String(b.order_item_id)));
    let calls=0;
    await actor.page.route(url,route=>{
     const req=route.request();let body;try{body=req.postDataJSON()}catch(_){}
-    if(req.method()==='POST'&&calls++===0&&body&&isDeepStrictEqual({...body,lines:sort(body.lines||[])},{proof_ref:PROOF,lines:sort(expected)}))return route.continue();
+    if(req.method()==='POST'&&calls++===0&&sameBody(body,PROOF,plan.codes,{close_with_gap:true}))return route.continue();
     actor.blocked.push({method:req.method(),path:'/relay-shipments/receive'});return route.abort('blockedbyclient');
    });
-   const button=card.locator('[data-workspace-action="relay-shipment-receive"]');
+   const button=card.locator('[data-workspace-action="relay-shipment-close-gap"]');
    await button.waitFor({state:'visible',timeout:20000});
    check(await button.isEnabled(),'G6_N20_SCREEN_MISSING_RECEIVE_BUTTON_DISABLED');
    const pending=actor.page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST',{timeout:30000});

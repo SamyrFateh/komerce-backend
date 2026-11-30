@@ -18971,11 +18971,16 @@
             ]
           },
           "services": {
-            "count": 57,
+            "count": 58,
             "files": [
               {
                 "declared": "public/dashboards/canonical/js/relay-pickup-session.js",
                 "resolvedPath": "public/dashboards/canonical/js/relay-pickup-session.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "public/dashboards/canonical/js/relay-spaces.js",
+                "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -19261,8 +19266,18 @@
             ]
           },
           "tests": {
-            "count": 105,
+            "count": 111,
             "files": [
+              {
+                "declared": "scripts/recette/canonical/relay-receipt-scan.js",
+                "resolvedPath": "scripts/recette/canonical/relay-receipt-scan.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+                "resolvedPath": "scripts/recette/g6-v35-ref-pickup-chromium.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
               {
                 "declared": "tests/e2e-api/hub-membership-readers.e2e.test.js",
                 "resolvedPath": "tests/e2e-api/hub-membership-readers.e2e.test.js",
@@ -19296,6 +19311,11 @@
               {
                 "declared": "tests/e2e/relay-pickup-session.spec.js",
                 "resolvedPath": "tests/e2e/relay-pickup-session.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/relay-spaces.spec.js",
+                "resolvedPath": "tests/e2e/relay-spaces.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19406,6 +19426,16 @@
               {
                 "declared": "tests/unit/customer-handoff-reconciliation.test.js",
                 "resolvedPath": "tests/unit/customer-handoff-reconciliation.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+                "resolvedPath": "tests/unit/g6-relay-receipt-scan-plan.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/g6-v35-ref-script-contract.test.js",
+                "resolvedPath": "tests/unit/g6-v35-ref-script-contract.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -19724,6 +19754,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/relay-shipment-receipt-scan.test.js",
+                "resolvedPath": "tests/unit/relay-shipment-receipt-scan.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/routing.test.js",
                 "resolvedPath": "tests/unit/routing.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -19811,7 +19846,7 @@
             ]
           }
         },
-        "totalFiles": 211,
+        "totalFiles": 218,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

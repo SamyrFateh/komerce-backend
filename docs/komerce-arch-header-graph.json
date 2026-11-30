@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2200,
-    "edges": 11013,
+    "edges": 11015,
     "dbTables": 269,
     "doctrines": 869,
     "impactAreas": 213,
@@ -33488,7 +33488,9 @@
         "relais",
         "parcel_items",
         "parcels",
-        "order_delivery_waves"
+        "order_delivery_waves",
+        "hub_scan_labels",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -102555,6 +102557,18 @@
     },
     {
       "from": "services/relay-shipment-receipt.js",
+      "to": "db:hub_scan_labels",
+      "type": "db-read",
+      "label": "hub_scan_labels"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/relay-shipment-receipt.js",
       "to": "db:international_shipment_relay_receipts",
       "type": "db-write",
       "label": "international_shipment_relay_receipts"
@@ -148921,7 +148935,9 @@
         "relais",
         "parcel_items",
         "parcels",
-        "order_delivery_waves"
+        "order_delivery_waves",
+        "hub_scan_labels",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "international_shipment_relay_receipts",
@@ -148944,6 +148960,8 @@
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
         "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
+        "db:hub_scan_labels",
         "db:incidents",
         "db:international_shipment_events",
         "db:international_shipment_hub_units",
