@@ -147,6 +147,8 @@ module.exports = {
       'services/hub-physical-identity.js',
       'services/hub-physical-proof.js',
       'public/dashboards/canonical/js/relay-pickup-session.js',
+      'public/dashboards/canonical/js/hub-phase-header.js',
+      'tests/unit/hub-phase-header.test.js',
       'public/dashboards/canonical/js/relay-spaces.js',
       'services/hub-combox-destination-guard.js',
       'services/hub-box-article-removal.js',

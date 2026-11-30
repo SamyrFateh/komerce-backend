@@ -2987,6 +2987,11 @@
         context.marketCode+' · Identifier le bon colis, vérifier les conditions de retrait, attester la remise.';
     }
     rootNode.appendChild(header);
+    // V42 : un seul en-tête de parcours à six étapes (primitive partagée), phase selon le poste ouvert.
+    if(globalThis.KomerceHubPhaseHeader&&!context.decisionOnly&&!context.focusOnly&&(context.mode==='execution'||context.mode==='relay-execution')){
+      const active=context.mode==='relay-execution'?'relay_receipt':context.view==='labels'?'packing':'hub_receipt';
+      rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc,{active}));
+    }
     if(context.decisionOnly){
       header.querySelector('.kmc-workspace-kicker').textContent='DIRECTION HUB · DÉCISIONS';
       header.querySelector('.kmc-workspace-title').textContent='Direction Hub · Décisions PO';

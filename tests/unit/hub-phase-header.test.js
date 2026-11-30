@@ -1,0 +1,37 @@
+/** @test-kind unit @test-runner jest @test-requires none */
+'use strict';
+const header = require('../../public/dashboards/canonical/js/hub-phase-header');
+
+function fakeDoc() {
+  const make = (tag) => ({
+    tagName: tag, className: '', textContent: '', children: [], attrs: {}, parentNode: null,
+    setAttribute(k, v) { this.attrs[k] = v; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    insertBefore(c, b) { const i = this.children.indexOf(b); c.parentNode = this; this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; },
+    removeChild(c) { this.children.splice(this.children.indexOf(c), 1); },
+    get firstChild() { return this.children[0] || null; },
+    querySelector(sel) { return this.children.find((c) => sel === '[data-hub-phase-header]' && c.attrs['data-hub-phase-header'] !== undefined) || null; },
+  });
+  return { createElement: make };
+}
+
+test('V42 : les six étapes sont dans l\'ordre canonique', () => {
+  expect(header.PHASES.map((p) => p.label)).toEqual(['Commandes clients', 'Achats', 'Réception Hub', 'Emballage', 'Expédition', 'Réception relais']);
+});
+
+test('l\'étape active est marquée, les précédentes terminées, les suivantes à venir', () => {
+  const nav = header.render(fakeDoc(), { active: 'packing' });
+  const steps = nav.children[0].children;
+  expect(steps.map((s) => s.attrs['data-state'])).toEqual(['done', 'done', 'done', 'current', 'upcoming', 'upcoming']);
+  expect(steps[3].attrs['aria-current']).toBe('step');
+});
+
+test('sans phase connue : tout est à venir ; le montage remplace l\'en-tête existant (un seul)', () => {
+  const doc = fakeDoc();
+  expect(header.render(doc, {}).children[0].children.every((s) => s.attrs['data-state'] === 'upcoming')).toBe(true);
+  const root = doc.createElement('div');
+  header.mount(root, doc, { active: 'purchasing' });
+  header.mount(root, doc, { active: 'shipping' });
+  expect(root.children).toHaveLength(1);
+  expect(root.children[0].children[0].children[4].attrs['data-state']).toBe('current');
+});

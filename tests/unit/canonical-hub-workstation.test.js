@@ -766,3 +766,10 @@ test('demandes partagées : branche distincte et accès limité au Hub',()=>{
   expect(app.mount({root:other,user:{role:'agent_relais'},document:doc,location:{search:'?branch=requests'},fetch:mockFetch({}),renderAdministrative:jest.fn(),renderOperations:ops,renderRequests:requests}).branch).toBe('operations');
   expect(requests).not.toHaveBeenCalled();expect(other.querySelector('[data-hub-branch="requests"]')).toBeNull();
 });
+
+test('V42 C4 : le mode d\'achat du dossier PO est dérivé de trigger_mode et sent_at, jamais saisi', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
+  expect(src).toContain("p.trigger_mode==='auto'?'Automatique (exécution API)'");
+  expect(src).toContain("p.sent_at?'Manuel · envoi fournisseur enregistré':'Manuel · aucun envoi fournisseur enregistré'");
+  expect(src).not.toMatch(/sur place/i);
+});

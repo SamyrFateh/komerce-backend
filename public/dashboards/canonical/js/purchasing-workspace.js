@@ -1103,6 +1103,7 @@
     rootNode.classList.add('kmc-purchasing-workspace');
     rootNode.setAttribute('data-workspace-kind', 'purchasing');
     rootNode.appendChild(createHeader(doc));
+    if (globalThis.KomerceHubPhaseHeader) rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc, { active: 'purchasing' }));
     if (context.poId) {
       if (state.detail) renderPurchaseOrder(rootNode, ui, doc, state.detail, context);
       if (state.detailError) {
