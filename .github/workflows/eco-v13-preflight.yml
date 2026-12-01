@@ -1,0 +1,28 @@
+name: ECO V13 — préflight rapide candidat exact
+on:
+  push:
+    branches: ['recette/eco-v13-preflight-44f135b']
+permissions:
+  contents: read
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 44f135bbd974168cf6516d89c5184aa867e552ff
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Verify candidate and base
+        run: |
+          test "$(git rev-parse HEAD)" = "44f135bbd974168cf6516d89c5184aa867e552ff"
+          git cat-file -e c9e08eed4468f7480e70988dde8c5a980300867d^{commit}
+          git merge-base --is-ancestor c9e08eed4468f7480e70988dde8c5a980300867d HEAD
+      - run: npm ci --no-audit --no-fund
+      - name: Quick preflight only
+        run: npm run pr:preflight -- --quick --base c9e08eed4468f7480e70988dde8c5a980300867d
