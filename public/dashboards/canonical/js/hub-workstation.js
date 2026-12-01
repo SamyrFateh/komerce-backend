@@ -1305,8 +1305,8 @@
             const content=make(doc,'div','kmc-hub-po-v8-content');
             const orders=make(doc,'div','kmc-hub-po-v8-order-card');
             const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
-            const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=decision?null:make(doc,'div','kmc-hub-po-context');
-            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(contextPanel,main);}
+            const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=!decision||decision==='buy'?make(doc,'div','kmc-hub-po-context'):null;
+            if(!contextPanel){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(contextPanel,main);}
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
             const anomalyHistory=canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id))
@@ -1321,7 +1321,7 @@
       if(!visualHost){
         visualHost=make(doc,'section','kmc-hub-po-visual');
         visualHost.setAttribute('data-hub-po-v8','');
-        if(initialDecision)visualHost.classList.add('is-direction-decision');
+        if(initialDecision&&initialDecision!=='buy')visualHost.classList.add('is-direction-decision');
         visualTabs=make(doc,'nav','kmc-hub-po-v8-tabs');visualTabs.setAttribute('aria-label','Dossiers PO ouverts');
         visualBoard=make(doc,'div','kmc-hub-po-v8-board');
         visualPanels=make(doc,'div','kmc-hub-po-v8-panels');
@@ -1604,8 +1604,9 @@
         if(entry.recap?.open)paintRecap(entry);
         // La réception utilise toute la largeur ; le récapitulatif natif existant
         // reste accessible, sans second panneau redondant.
-        if(entry.contextPanel)entry.contextPanel.hidden=stage>=4;
-        entry.panel.classList.toggle('is-v42-purchase-dossier', Boolean(entry.contextPanel && stage < 4));
+        const purchaseLayout=entry.decision==='buy'||(!entry.decision&&stage<4);
+        if(entry.contextPanel)entry.contextPanel.hidden=!purchaseLayout;
+        entry.panel.classList.toggle('is-v42-purchase-dossier', purchaseLayout);
         if(stage>=4&&!entry.decision)entry.panel.setAttribute('data-hub-v42-reception','');
         else entry.panel.removeAttribute('data-hub-v42-reception');
         const metrics=compactMetrics(stage<4?[['Commandés',p.ordered]]:[['Commandés',p.ordered],['Reçus',p.received],['Reliquat',p.missing]],'data-hub-po-head-metrics');
@@ -1692,7 +1693,7 @@
         }
         // Quantités reçues complètes ne prouvent pas le contrôle qualité ni l'étiquetage.
         const mode=entry.decision==='variance'?'variance':entry.decision?'purchase':stage===4?'reception':stage>=0&&stage<4?'purchase':null;
-        entry.panel.classList.toggle('is-direction-decision',Boolean(entry.decision));
+        entry.panel.classList.toggle('is-direction-decision',Boolean(entry.decision&&entry.decision!=='buy'));
         const actionLabel=entry.decision==='commitment'?'Validation de l’engagement':entry.decision==='payment'?'Autorisation de paiement':entry.decision==='review'?'Décisions PO':entry.decision==='buy'?'Achats fournisseur':entry.decision==='variance'?'Arbitrage d’écart fournisseur':mode==='reception'?'Réception & contrôle des articles':stage>=0&&stage<4?'Achats fournisseur':'À vérifier';
         if(entry.loading||entry.handle?.busy?.())continue;
         if(entry.mode===mode && entry.handle){
