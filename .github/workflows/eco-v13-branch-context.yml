@@ -1,39 +1,33 @@
-name: ECO V13 branch context (temporary)
+name: ECO V13 branch targeted checks (temporary)
 on:
   push:
     branches:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
+      - 'public/dashboards/canonical/js/pricing-economic-cockpit.js'
+      - 'tests/unit/pricing-economic-cockpit.test.js'
+      - 'tests/e2e/pricing-atelier-mock.spec.js'
 permissions:
   contents: read
 concurrency:
-  group: eco-v13-branch-context
-  cancel-in-progress: false
+  group: eco-v13-branch-targeted
+  cancel-in-progress: true
 jobs:
-  context:
+  targeted:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Canonical context and impact
-        shell: bash
+      - name: Syntax and targeted unit contracts
         run: |
-          set -euo pipefail
-          for feature in economic-engine settlement market-delegation; do
-            npm run agent:context -- --pack service --feature "$feature"
-            npm run agent:context -- --pack authz --feature "$feature"
-            npm run arch:impact -- "$feature"
-          done
-          npm run agent:context -- --pack ui --feature economic-engine
-          npm run agent:context -- --pack migration --feature economic-engine
-          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/pricing-economic-cockpit.js
-          npm run arch:impact -- public/dashboards/canonical/js/pricing-economic-cockpit.js
+          node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
+          node --check tests/e2e/pricing-atelier-mock.spec.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js
