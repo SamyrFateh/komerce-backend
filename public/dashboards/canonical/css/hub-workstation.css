@@ -1327,3 +1327,10 @@
 .kmc-hub-po-recap-content .kmc-hub-po-v8-order{padding:10px 12px;margin:0}
 .kmc-hub-po-recap-content h4,.kmc-hub-po-recap-content p{margin:6px 0;overflow-wrap:anywhere}
 .kmc-hub-po-recap-body h3{margin:18px 0 10px}
+
+
+/* V42 : motif détaillé dans le dossier, pas de signal redondant sur les cartes. */
+.kmc-hub-po-visual .kmc-hub-po-attention{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-inline-start:4px solid var(--danger,#b33b3b);border-radius:8px;background:var(--surface,#fff)}
+.kmc-hub-po-attention h3{margin:0 0 6px;font-size:15px}
+.kmc-hub-po-attention p{margin:4px 0;overflow-wrap:anywhere}
+.kmc-hub-po-visual [data-hub-logistics-summary]{margin:12px 0}
