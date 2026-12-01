@@ -1311,16 +1311,19 @@
 .kmc-transit-v42-head .kmc-workspace-title{margin:0;font-size:23px;color:#183044}
 .kmc-transit-v42-card{background:#fff;border:1px solid #dbe4eb;border-radius:8px;padding:16px;margin:12px 0}
 
-/* Phase D / V42 — en-tête 6 étapes compact (Relais, Transitaire) et bouton plein poste. */
-.kmc-hub-journey.is-compact{margin:8px 0 12px;padding:0;border:1px solid #dbe4eb;border-radius:6px;background:#fff;overflow:hidden}
-.kmc-hub-journey.is-compact .kmc-hub-journey-steps{gap:0}
-.kmc-hub-journey.is-compact .kmc-hub-journey-step{flex-direction:row;align-items:center;gap:6px;padding:7px 10px;border:0;border-left:1px solid #dbe4eb;border-radius:0;background:transparent;color:#62768a;font-size:11px;font-weight:650;box-shadow:none}
+/* V42 — primitive de parcours unique, six étapes sur une ligne, 32 px au desktop. */
+.kmc-hub-journey.is-compact{box-sizing:border-box;margin:8px 0 12px;padding:0;border:1px solid #dbe4eb;border-radius:6px;background:#fff;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.kmc-hub-journey.is-compact .kmc-hub-journey-steps{grid-template-columns:repeat(6,minmax(112px,1fr));grid-template-rows:30px;grid-auto-flow:column;gap:0;min-width:672px}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step{box-sizing:border-box;flex-direction:row;align-items:center;gap:5px;padding:3px 6px;border:0;border-left:1px solid #dbe4eb;border-radius:0;background:transparent;color:#778697;font-size:11px;font-weight:650;line-height:1;white-space:nowrap;box-shadow:none;cursor:default}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step strong{font-size:11px;line-height:1.1;white-space:nowrap}
 .kmc-hub-journey.is-compact .kmc-hub-journey-step:first-child{border-left:0}
-.kmc-hub-journey.is-compact .kmc-hub-journey-step.is-done{background:transparent;color:#62768a}
-.kmc-hub-journey.is-compact .kmc-hub-journey-step.is-current{background:#eaf2fa;color:#1762a7;border-color:#dbe4eb;box-shadow:none}
-.kmc-hub-journey-dot{width:8px;height:8px;border-radius:50%;background:#cbd7e1;flex:0 0 auto}
-.kmc-hub-journey.is-compact .is-done .kmc-hub-journey-dot{background:#66a77c}
-.kmc-hub-journey.is-compact .is-current .kmc-hub-journey-dot{background:#1762a7}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step.is-done{background:#f1f3f6;color:#728093}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step.is-current{background:#eef6ef;color:#2e6846;box-shadow:inset 0 -2px #66a77c}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step[data-state="warning"]{background:#fff7e6;color:#805b21;box-shadow:inset 0 -2px #d9a03c}
+.kmc-hub-journey.is-compact .kmc-hub-journey-step[data-state="critical"]{background:#fceeed;color:#8f4744;box-shadow:inset 0 -2px #b33b3b}
+.kmc-hub-journey-dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#edf1f5;color:#8291a3;font-size:10px;flex:0 0 auto}
+.kmc-hub-journey.is-compact .is-done .kmc-hub-journey-dot{background:#e3e8ee;color:#68788a}
+.kmc-hub-journey.is-compact .is-current .kmc-hub-journey-dot{background:#fff;color:inherit}
 .kmc-hub-focus-bar{display:flex;justify-content:flex-end;margin:0 0 8px}
 .kmc-hub-focus-toggle-v42{min-height:30px;padding:0 10px;border:1px solid #cbd7e1;border-radius:7px;background:transparent;color:#62768a;font:inherit;font-size:12px;cursor:pointer}
 
@@ -1345,3 +1348,31 @@
 .kmc-hub-po-attention h3{margin:0 0 6px;font-size:15px}
 .kmc-hub-po-attention p{margin:4px 0;overflow-wrap:anywhere}
 .kmc-hub-po-visual [data-hub-logistics-summary]{margin:12px 0}
+
+/* V42 dossiers : compteurs à droite, parcours immédiatement après le titre. */
+.kmc-hub-po-visual .kmc-hub-po-v8-summary{padding:10px 12px;margin-bottom:12px}
+.kmc-hub-po-visual .kmc-hub-po-v8-dossier-head{min-height:54px;gap:12px}
+.kmc-hub-po-visual .kmc-hub-po-v8-dossier-head h2{font-size:22px;line-height:1.2;margin:0 0 4px;letter-spacing:-.02em}
+.kmc-hub-po-visual .kmc-hub-po-v8-dossier-head p{margin:0}
+.kmc-hub-po-visual .kmc-hub-v42-head-metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}
+.kmc-hub-v42-head-metric{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.kmc-hub-v42-head-metric strong{font-size:16px;color:#182c3b}
+.kmc-hub-v42-head-metric small{font-size:11px;color:#647588}
+.kmc-hub-po-visual [data-hub-logistics-summary]{margin:0}
+.kmc-hub-po-visual [data-hub-v42-reception] .kmc-hub-po-v8-content{grid-template-columns:minmax(0,1fr)}
+.kmc-hub-po-receipt{margin:0 0 12px;min-width:0;overflow-x:auto}
+.kmc-hub-po-receipt h2{margin:0 0 10px;font-size:19px;color:#182c3b}
+.kmc-hub-po-receipt-table{width:100%;border-collapse:collapse;text-align:left}
+.kmc-hub-po-receipt-table th,.kmc-hub-po-receipt-table td{padding:9px 10px;border-bottom:1px solid #e5ebef;vertical-align:top}
+.kmc-hub-po-receipt-table th{font-size:11px;color:#647588;background:#f4f7f9}
+.kmc-hub-po-receipt-table td small{display:block;margin-top:3px}
+.kmc-hub-po-receipt-table .is-gap td:first-child{border-inline-start:3px solid #d9a03c}
+.kmc-hub-po-notice{margin:0 0 12px;padding:10px 12px;border-radius:6px;background:#eef6ef;color:#2e6846;font-weight:650}
+
+/* V42 : dossiers transversaux, même grille et tables du poste PO. */
+.kmc-hub-v42-customer-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:12px;align-items:start}
+.kmc-hub-v42-customer-side{min-width:0}
+.kmc-hub-v42-customer-side .kmc-hub-po-v8-order-card{margin-bottom:12px}
+.kmc-hub-po-v42-arrival-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e5ebef}
+.kmc-hub-po-v42-arrival-row small{display:block}
+@media(max-width:800px){.kmc-hub-v42-customer-layout{grid-template-columns:1fr}.kmc-hub-po-v42-arrival-row{flex-wrap:wrap}}
