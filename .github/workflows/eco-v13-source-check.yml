@@ -1,0 +1,22 @@
+name: ECO V13 — provisioning et garde de référentiel
+on:
+  push:
+    branches: ['feat/5280-eco-v13-source-continuity']
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check services/economic-cost-reference-service.js && node --check services/economic-cost-center-read-model.js && node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
+      - run: npm test -- --runTestsByPath tests/unit/economic-cost-center-read-model.test.js tests/unit/market-control-plane-service.test.js tests/unit/canonical-pricing-economic-cockpit.test.js
