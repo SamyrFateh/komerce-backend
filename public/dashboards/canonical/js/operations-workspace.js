@@ -1143,7 +1143,7 @@
       if(!quantity)continue;
       const sku=String(line.product_sku_id||'');
       if(!sku)throw Error('Variante attendue non identifiée');
-      const current=bySku.get(sku)||{sku,name:line.product_name||sku,quantity:0};
+      const current=bySku.get(sku)||{sku,name:line.product_name||'Article · Non projeté',quantity:0};
       current.quantity+=quantity;bySku.set(sku,current);
     }
     return [...bySku.values()];
@@ -1151,14 +1151,14 @@
   function renderQualityReceiptV3(doc,context,receipt){
     const card=doc.createElement('article');card.className='kmc-workspace-receive-card';
     card.setAttribute('data-hub-quality-v3','');card.setAttribute('data-receive-po',receipt.purchase_order_id);
-    card.appendChild(text(doc,'h3','','Réception et contrôle qualité'));
+    card.appendChild(text(doc,'h3','','Réception & contrôle des articles'));
     card.appendChild(text(doc,'p','kmc-workspace-note','Contrôler les articles reçus.'));
     const rows=qualityReceiptRows(receipt.lines);
     if(!rows.length){card.appendChild(text(doc,'p','','Aucune quantité attendue.'));return card;}
     const fields=[];
     const table=doc.createElement('table');table.className='kmc-workspace-table kmc-quality-v3-table';
     const thead=doc.createElement('thead'),head=doc.createElement('tr');
-    for(const title of ['Article','Attendu','Reçu / confirmé','Conforme','Retour','Identification']){
+    for(const title of ['Article','Attendus','Reçu / reliquat','Conforme','Défaut / retour','Identification']){
       const th=text(doc,'th','',title);th.setAttribute('scope','col');head.appendChild(th);
     }
     thead.appendChild(head);table.appendChild(thead);
@@ -1177,10 +1177,11 @@
     for(const line of rows){
       const row=doc.createElement('tr');row.setAttribute('data-hub-quality-sku',line.sku);
       const cell=(...nodes)=>{const td=doc.createElement('td');td.append(...nodes);row.appendChild(td);return td;};
-      cell(text(doc,'strong','',line.name));cell(text(doc,'span','',String(line.quantity)));
-      const ok=checkbox('Conforme — à emballer : '+line.name,true),bad=checkbox('Non conforme — à retourner : '+line.name),missing=checkbox('Non reçu : '+line.name,false,'Non reçu');
+      const lineSummary=text(doc,'small','kmc-quality-v3-line-summary','');lineSummary.setAttribute('data-hub-quality-line-summary','');
+      cell(text(doc,'strong','',line.name),lineSummary);cell(text(doc,'strong','kmc-quality-v3-expected',String(line.quantity)));
+      const ok=checkbox('Conforme — à emballer : '+line.name,true,'Conforme'),bad=checkbox('Non conforme — à retourner : '+line.name,false,'Défaut'),missing=checkbox('Non reçu : '+line.name,false,'Reliquat');
       const received=qty('Quantité reçue : '+line.name,line.quantity,line.quantity),rejected=qty('Quantité à retourner : '+line.name,0,line.quantity);
-      const confirmed=checkbox('Quantité confirmée : '+line.name),manual=checkbox('Contrôle visuel sans scanner (code illisible ou indisponible) : '+line.name,false,'Visuel');
+      const confirmed=checkbox('Quantité confirmée : '+line.name,false,'Confirmée'),manual=checkbox('Contrôle visuel sans scanner (code illisible ou indisponible) : '+line.name,false,'Visuel');
       const scan=doc.createElement('input');scan.type='text';scan.maxLength=128;scan.autocomplete='off';scan.placeholder='Code fournisseur';scan.setAttribute('aria-label','Code physique '+line.name);
       const proof=doc.createElement('div');proof.className='kmc-quality-v3-inline';proof.append(scan,manual.wrap);
       const receiveCell=cell();const receiveControls=doc.createElement('div');receiveControls.className='kmc-quality-v3-inline';receiveCell.appendChild(receiveControls);
@@ -1190,7 +1191,7 @@
       const returnCell=cell();const returnControls=doc.createElement('div');returnControls.className='kmc-quality-v3-inline';returnControls.appendChild(bad.wrap);
       if(line.quantity>1)returnControls.appendChild(rejected.wrap);
       returnCell.appendChild(returnControls);cell(proof);tbody.appendChild(row);
-      const f={line,ok,bad,missing,received,rejected,confirmed,manual,scan,proof};fields.push(f);
+      const f={line,row,lineSummary,ok,bad,missing,received,rejected,confirmed,manual,scan,proof};fields.push(f);
       const change=()=>{context.markQualityDirty?.();sync();};
       ok.input.addEventListener('change',()=>{bad.input.checked=!ok.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=ok.input.checked?'0':received.input.value;change();});
       bad.input.addEventListener('change',()=>{ok.input.checked=!bad.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=bad.input.checked?received.input.value:'0';change();});
@@ -1218,6 +1219,9 @@
         f.rejected.wrap.hidden=!f.bad.input.checked;
         f.proof.hidden=!(r>b);f.scan.disabled=f.manual.input.checked||sending;
         if(!Number.isSafeInteger(r)||!Number.isSafeInteger(b)||r<0||r>f.line.quantity||b<0||b>r||!o.quantity_confirmed||(r>b&&!o.evidence_code&&!o.evidence_ref))valid=false;
+        const countValid=Number.isSafeInteger(r)&&Number.isSafeInteger(b)&&r>=0&&r<=f.line.quantity&&b>=0&&b<=r;
+        f.row.setAttribute('data-hub-quality-tone',!countValid?'invalid':b>0?'defect':r<f.line.quantity?'gap':'normal');
+        f.lineSummary.textContent=countValid?(r-b)+' conformes · '+b+' défaut(s) · '+(f.line.quantity-r)+' reliquat':'Quantités à vérifier';
         if(Number.isSafeInteger(r)&&Number.isSafeInteger(b)){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
       }
       totals.textContent=good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
@@ -1242,7 +1246,7 @@
     section.appendChild(text(doc,'h3','','Retours fournisseur'));
     for(const line of checks||[]){
       if(!Number(line.rejected_quantity))continue;
-      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||line.product_sku_id;
+      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||'Article · Non projeté';
       const row=doc.createElement('div');
       row.appendChild(text(doc,'strong','',name+' · '+line.to_return_quantity+' à retourner · '+line.returned_quantity+' retourné(s)'));
       const remaining=Number(line.to_return_quantity);
