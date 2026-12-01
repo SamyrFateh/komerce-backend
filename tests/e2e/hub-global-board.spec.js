@@ -349,7 +349,7 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[{id:poId},{id:otherId}],cockpit:{viewer:{role:'agent_hub'}},
     receipts:received?[{id:'30000000-0000-4000-8000-000000000001',reference:'KOM-RCV-1',state:qualityState,po_ids:[poId],qty:received,single_purchase_order:true}]:[],
-    fillable:[...(received?[{allocation_id:alloc,purchase_order_id:poId,order_id:'one',quantity:received,product:'Article reçu',relais_code:'M01',source_state:qualityState}]:[]),
+    fillable:[...(received?[{allocation_id:alloc,purchase_order_id:poId,order_id:'one',quantity:received,product:'Article reçu',relais_code:'M01',source_state:qualityState,issued_label_count:issued?1:0}]:[]),
       {allocation_id:'20000000-0000-4000-8000-000000000002',purchase_order_id:otherId,order_id:'one',quantity:1,product:'Article autre PO'}],
   }}));
   await page.route(ORIGIN+'/api/scans/hub/receivable',route=>route.fulfill({json:{purchase_orders:[
@@ -389,9 +389,12 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await cell.getByRole('button',{name:'Confirmer le contrôle qualité'}).click();
   await expect(cell.getByRole('button',{name:'Préparer les étiquettes'})).toBeVisible();
   expect(qualityWrites).toEqual(['IDENTIFIED','QUALITY_CHECKED']);
+  await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('Aucun QR émis');
   await cell.getByRole('button',{name:'Préparer les étiquettes'}).click();
   await expect(cell.getByText('1 QR article(s) disponibles à imprimer.')).toBeVisible();
   expect(issued).toBe(true);
+  await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('1 QR émis pour cette allocation');
+  await expect(cell.getByRole('link',{name:'Réimprimer les étiquettes'})).toBeVisible();
   await expect(cell.locator('[data-hub-pdf-article-a4]')).toHaveCount(1);
   await expect(page).toHaveURL(ORIGIN+'/admin/hub?ux=legacy');
 });
