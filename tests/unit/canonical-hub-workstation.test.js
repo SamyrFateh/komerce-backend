@@ -653,7 +653,7 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(0);
 });
 
-test('Direction V8 : ouvre exactement la PO demandée, décision distincte même après réception',async()=>{
+test.each(['payment','buy'])('Direction V42 : ouvre la PO demandée avec la disposition adaptée à %s',async decision=>{
  const app=load(),root=el('main');
  const po={id:'p1',reference:'PO-1',market:'KM',supplier:'Fournisseur',order_count:0,ordered:2,expected:2,received:2,missing:0,reception_complete:true};
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',purchase_orders:[po]}:{scope:'HUB_GLOBAL',orders:[]}}));
@@ -662,9 +662,17 @@ test('Direction V8 : ouvre exactement la PO demandée, décision distincte même
  const prev=global.KomerceCanonicalOperationsWorkspace;
  global.KomerceCanonicalOperationsWorkspace={mountPurchaseActions,mountReceptionActions};
  try{
-  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:'?branch=operations&sel=po%3Ap1&decision=payment'}});
+  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:'?branch=operations&sel=po%3Ap1&decision='+decision}});
   await Promise.resolve();await Promise.resolve();
-  expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',decisionOnly:'payment'}));
+  expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',decisionOnly:decision}));
+  const panel=mountPurchaseActions.mock.calls[0][0].parentNode.parentNode.parentNode.parentNode;
+  expect(panel.classList.contains('is-v42-purchase-dossier')).toBe(decision==='buy');
+  if(decision==='buy'){
+    const [context,actions]=panel.children[1].children;
+    expect(context.className).toBe('kmc-hub-po-context');
+    expect(context.hidden).toBe(false);
+    expect(actions.className).toBe('kmc-hub-po-v8-main');
+  }
   expect(mountReceptionActions).not.toHaveBeenCalled();
   expect(fetch.mock.calls.every(([,options])=>options.method==='GET')).toBe(true);
  }finally{global.KomerceCanonicalOperationsWorkspace=prev;}
