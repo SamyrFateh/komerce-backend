@@ -260,3 +260,12 @@ test('V13 allocation reference covers all 26 posts without a policy activation o
  expect(ref.rules.every(r=>!('amount' in r)&&!('rate' in r))).toBe(true);
  ref.rules[0].mode='BROKEN';expect(allocationReference().rules[0].mode).toBe('DIRECT');
 });
+
+test('fixed-cost coverage is derived separately from closure evidence; zero or absent denominator is unknown',()=>{
+ const {fixedCoveragePercent}=require('../../services/economic-cost-center-read-model');
+ expect(fixedCoveragePercent({contributionKmf:'534.72',structureKmf:'200.12'})).toBe('267.20');
+ expect(fixedCoveragePercent({contributionKmf:'-10.00',structureKmf:'100.00'})).toBe('-10.00');
+ expect(fixedCoveragePercent({contributionKmf:'0.00',structureKmf:'100.00'})).toBe('0.00');
+ expect(fixedCoveragePercent({contributionKmf:'100.00',structureKmf:'0.00'})).toBeNull();
+ expect(fixedCoveragePercent({})).toBeNull();
+});

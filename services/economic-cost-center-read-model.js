@@ -588,7 +588,6 @@ function projectGroupPeriodResult(recognition, structure, reviewedRisk) {
     variableCostKmf:eurString(variableCosts),
     actualRiskKmf:eurString(risk),
     contributionKmf:eurString(contribution),
-    fixedCoveragePercent:fixed>0n?eurString(roundHalfEven(contribution*100n,fixed,2)):null,
     structureKmf:eurString(fixed),
     resultKmf:eurString(contribution-fixed),
   };
@@ -804,6 +803,11 @@ async function projectActivityCurrency(client,currency,activity,profitability){
   }
 }
 
+// A derived display measure must not alter historical closure evidence hashes.
+function fixedCoveragePercent(result){
+  const fixed=cents(result?.structureKmf),contribution=cents(result?.contributionKmf);
+  return fixed!==null&&fixed>0n&&contribution!==null?eurString(roundHalfEven(contribution*100n,fixed,2)):null;
+}
 async function periodResultDisplay(client,result,currency){
   const display={currency,fxStatus:'NO_RESULT',fxLegs:[],result:null,contribution:null,netSales:null,variableCost:null,actualRisk:null,structure:null};
   if(result.resultKmf==null)return display;
@@ -930,13 +934,13 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       const decision=await groupPeriodDecision(client,input.periodStart,profitability.recognitionEvidence);
       profitability.structureCoverage=decision.structureCoverage;
       // Presentation is added after the evidence hash; it is not a new economic fact.
-      profitability.groupPeriodResult={...decision.result,display:await periodResultDisplay(client,decision.result,'EUR')};
+      profitability.groupPeriodResult={...decision.result,fixedCoveragePercent:fixedCoveragePercent(decision.result),display:await periodResultDisplay(client,decision.result,'EUR')};
     }else if(marketId!==null&&profitability){
       const decision=await marketPeriodDecision(client,marketId,input.periodStart,profitability.recognitionEvidence);
       profitability.structureCoverage=decision.structureCoverage;
       const {rows:[market]}=await client.query('SELECT currency FROM markets WHERE id=$1 AND code=$2',[marketId,input.marketCode]);
       displayCurrency=market?.currency||null;
-      profitability.marketPeriodResult={...decision.result,display:await periodResultDisplay(client,decision.result,displayCurrency)};
+      profitability.marketPeriodResult={...decision.result,fixedCoveragePercent:fixedCoveragePercent(decision.result),display:await periodResultDisplay(client,decision.result,displayCurrency)};
     }
     const activityCurrencyProjection=await projectActivityCurrency(client,displayCurrency,activity,profitability);
     const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
@@ -944,4 +948,4 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
       centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
