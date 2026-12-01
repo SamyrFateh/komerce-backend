@@ -120,6 +120,38 @@ Coûts résiduels attendus (à justifier au dossier) : couverture intégrale sur
 
 Limites de l'audit : chiffres de runs d'un échantillon de 3 PR ; les causes de doublons `edited` sont inférées (le payload de l'événement n'est pas exposé par l'API, seul `ready_for_review` est confirmé par `issues/5379/events`) ; ~150 workflows `staging-*` non analysés.
 
-## 8. Mesures avant/après (runs réels de #5385)
+## 8. Mesures avant/après (runs réels de #5385, API REST)
 
-Run de référence 46645370566 (SHA 525a2bd0, CI seule) : 118 s mural, 220 s runner, 6 jobs exécutés, verdict unique `success` à 12:23:43.
+Temps mural = création du run -> fin ; runner = somme des durées de jobs exécutés. « Avant » = #5379 SHA `1fb290f0c`, runs 46637055151 + 46637918569 : 705 s jusqu'au verdict (11:30:18 -> 11:42:03), 1318 s runner, 12 jobs dont 1 annulé après 307 s.
+
+| Cas | Run(s) | Mural | Runner | Jobs | Preuves réutilisées / invalidées (raison) | Verdict |
+|---|---|---|---|---|---|---|
+| Référence (CI seule) | 46645370566 | 118 s | 220 s | 6 | aucune preuve antérieure | success |
+| Doc seule | 46645853125 | 121 s | 146 s | 4 | Backend, Governance réutilisés (empreinte identique) ; préflight invalidé (arbre changé) | success |
+| Corps modifié, version 1 | 46646297660 | 129 s | 157 s | 4 | préflight rejoué 81 s sans changement de HEAD/base/contrat : défaut relevé par Opus | success |
+| Corps modifié, après correction (préflight sans corps) | 46648976847 | 83 s | 94 s | 4 | Backend, préflight réutilisés ; Governance rejoué (Debt Zero lit les commentaires) ; Metadata rejoué (lit le corps) | success |
+| Échec localisé : sonde rouge en CI | 46647496656 | 140 s | 232 s | 6 | Backend, préflight rouges (attendu) | failure, publié sur ce SHA |
+| Échec localisé : correction | 46648065282 | 126 s | 234 s | 6 | rejoués : Backend, Governance, préflight, Metadata (la surface tests/ a changé) ; coverage/dashboard/DB/boutique hors périmètre : rien à conserver | success |
+| Transverse : `utils/phone.js` + version du contrat | 46650887263 | 333 s | 557 s | 7 | tout invalidé : `proof-contract-version-changed` ; couverture 279 s justifiée (source instrumentée) ; DB non requise par l'analyse d'impact | success |
+| Rafale (2 pushes en 44 s : CSS+JS puis doc) | 46655408163 (intermédiaire), 46655533945 (dernier) | 292 s (dernier) | 547 s (dernier) + 568 s (intermédiaire) | 8 + 8 | invalidés : Backend, couverture, Boutique, Governance, préflight (changements réels depuis c2972a08) | intermédiaire : AUCUN statut publié (garde de fraîcheur) ; dernier : success 13:26:39 |
+| Revert (arbre identique à c2972a08) + `ready_for_review` + corps modifié pendant le run | 46656990009, 46657035445 | 89 s / 102 s depuis le push | 81 s + 105 s | 3 + 4 | réutilisés : Backend, couverture, Boutique, préflight (empreintes identiques, preuves antérieures) ; Governance rejoué seulement au 2e run (même HEAD) | 2 x success ; aucun faux rouge ; aucun run annulé |
+
+Lecture : un revert ou un événement de métadonnées coûte 81-105 s runner au lieu de 220-557 s ; la modification du corps passe de 157 s à 94 s.
+
+### Anomalies relevées et corrigées dans cette PR
+1. Préflight rejoué sur simple modification du corps (Opus, run 46646297660) : l'empreinte du préflight n'inclut plus le corps (couvert par `Metadata gates`).
+2. Gouvernance atteignable via la chaîne de candidats sur une tête répétée (même run) : `headRepeated`.
+3. Après un revert, la preuve à empreinte identique n'était pas retrouvée (run 46653317077 : Backend et préflight rejoués) : la recherche continue au-delà des candidats aux entrées différentes ; une preuve rouge à entrées identiques n'est jamais contournée (tests).
+
+### Constats pendant la rafale et le cas `ready_for_review` (dispatcher de main, ancien)
+- Run intermédiaire 46655408163 non annulé : 568 s runner gaspillés, mais aucun statut publié (conforme). Le dispatcher de cette branche annulerait les runs des anciennes têtes : NON PROUVÉ avant fusion.
+- Le dispatcher de main (concurrence `cancel-in-progress: true`) a annulé le dispatch du push (run 46656952716) lorsque `ready_for_review` est arrivé : le défaut décrit en C1, corrigé dans le dispatcher de cette branche (file d'attente), NON PROUVÉ avant fusion.
+
+### NON PROUVÉ avant fusion (mesure prévue après fusion)
+- Déduplication et annulation des seuls anciens SHA par `ci-dispatch-plan.js` (le dispatcher lit la branche `main` ; `pr-enforcement-dispatch.yml` filtre `branches: [main]`, non élargi). Mesure : rafale de 3 pushes sur une PR de test après fusion, comptage des runs annulés et des statuts.
+- Synchronisation avec main pendant un run (main n'a pas avancé depuis `88400cea`). Mesure : PR de test + commit sur main pendant un run.
+- Cas CSS seule sur Dashboard (aucun fichier Hub/ECO touché) : couvert par test unitaire (empreintes) uniquement. `from_scratch` et recouvrement Playwright (C8/C9) non mesurés : aucune migration ni changement dashboard joués.
+- Gain du cache Chromium et du garde de delta sur les workflows hors verdict : visibles seulement sur une PR touchant leurs chemins.
+
+### Coûts résiduels justifiés
+Couverture intégrale (226-279 s) sur toute source instrumentée ; préflight (64-156 s) par arbre distinct ; Metadata gates (~35 s) à chaque événement ; Governance (~15-20 s, Debt Zero lit les commentaires) sur tête répétée ; scope (30-60 s, calcul des empreintes et de l'historique). `order-wave-branch-preflight` et `eco-v13-branch-context` conservent `pr:preflight` : déclenchés par push de branche avant toute PR, sans verdict à consommer.
