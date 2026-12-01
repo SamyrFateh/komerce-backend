@@ -1,4 +1,4 @@
-name: ECO V13 — références sources automatiques et inventaire des postes
+name: ECO V13 — rapprochement historique et couverture des sources
 on:
   push:
     branches: ['recette/eco-v13-initialisation-88400cea']
@@ -42,7 +42,7 @@ jobs:
           node scripts/recette/staging-chromium-deployment-preflight.js
           node -e 'const p=require("./test-results/staging-chromium/deployment-preflight.json");if(p.status!=="DEPLOY_SHA_MATCHED"||p.observed_sha!=="88400ceaeb1b25bb2066ca44169a33f462aad719")process.exit(1)'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Initialize three source-owned references on active markets, no financial fact
+      - name: Inventory historical references and assess source coverage, read only
         run: |
           node <<'NODE'
           const fs=require('fs'),assert=require('node:assert/strict');
@@ -53,9 +53,8 @@ jobs:
           const base=process.env.STAGING_BASE_URL,sha=process.env.E2E_EXPECTED_DEPLOY_SHA;
           const root='/api/admin/workspaces/pricing';
           const dir='test-results/eco-v13-reference';fs.mkdirSync(dir,{recursive:true});
-          const report={run_id:process.env.GITHUB_RUN_ID,sha,scope:'AUTOMATIC_REFERENCE_ONLY',previous_readback_run:'46637002061',status:'NOT_PROVEN',reference_writes:0,financial_writes:0,scopes:[],limitations:['Reference metadata only; per-post realized-source projection NOT_PROVEN. No amounts, charges, budget or commitment created. DJ/YT excluded from writes.']};
+          const report={run_id:process.env.GITHUB_RUN_ID,sha,scope:'HISTORICAL_INVENTORY_AND_SOURCE_COVERAGE_READ_ONLY',previous_run:'46640532261',status:'NOT_PROVEN',reference_writes:0,financial_writes:0,inventory:[],observations:[]};
           const save=()=>fs.writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
-          const plan=[{center:'PUR',family:'ACHATS_FOURNISSEURS',code:'MARCHANDISES',label:'Marchandises'},{center:'LOG',family:'TRANSPORT_DOUANE',code:'FRET',label:'Fret'},{center:'LOG',family:'TRANSPORT_DOUANE',code:'DOUANE',label:'Douane'}];
           async function pin(){
             const r=await fetch(base+'/health/version',{redirect:'error',signal:AbortSignal.timeout(15000)});
             assert.equal(r.status,200);assert.equal((await r.json()).commit,sha);
@@ -63,53 +62,49 @@ jobs:
             if(report.fingerprint)assert.equal(t.fingerprint,report.fingerprint);
             report.fingerprint=t.fingerprint;
           }
-          async function snapshot(id){
-            return (await db.query('SELECT p.id,p.code,p.label,p.economic_nature,p.allocation_perimeter,p.allocation_basis,p.structure_charge_id,f.code AS family_code,c.code AS center_code FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id JOIN economic_cost_families f ON f.id=p.family_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY p.id',[id])).rows;
-          }
           (async()=>{let ctx;try{
             assert.equal(process.env.KOMERCE_ENV,'staging');
             assert.equal((await db.query('SHOW default_transaction_read_only')).rows[0].default_transaction_read_only,'on');
             await pin();
             const rules=allocationReference().rules;assert.equal(rules.length,26);
+            const inventory=(await db.query(`SELECT c.id,c.name,c.family,c.is_active,c.is_recurring,c.recurrence_period,
+              (SELECT COUNT(*)::int FROM economic_structure_cost_events e WHERE e.charge_id=c.id) AS event_count,
+              (SELECT COUNT(*)::int FROM economic_cost_posts p WHERE p.structure_charge_id=c.id) AS linked_posts
+              FROM charges c WHERE c.market_owner_id IS NULL ORDER BY c.name,c.id`)).rows;
+            report.inventory=inventory.map(c=>({id:c.id,label:c.name,family:c.family,active:c.is_active,recurring:c.is_recurring,recurrence:c.recurrence_period,eventCount:c.event_count,linkedPosts:c.linked_posts,
+              exactLabelCandidates:rules.filter(r=>r.post.toLocaleLowerCase('fr')===c.name.toLocaleLowerCase('fr')).map(r=>({center:r.centerCode,post:r.post})),mappingStatus:c.linked_posts?'ALREADY_LINKED':'TO_QUALIFY'}));
+            report.inventoryCount=inventory.length;
+            save();
             ctx=await request.newContext({baseURL:base,maxRedirects:0,extraHTTPHeaders:{Origin:base}});
             assert.equal((await ctx.post('/api/auth/login',{data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD}})).status(),200);
             const me=await ctx.get('/api/auth/me');assert.equal(me.status(),200);assert.equal((await me.json()).role,'admin');
-            const markets=(await db.query("SELECT id,code,is_active,lifecycle_status FROM markets WHERE code IN ('KM','CM','CG','DJ','YT') ORDER BY code")).rows;
-            assert.equal(markets.length,5,'MISSING_MARKET');
+            const markets=(await db.query("SELECT id,code FROM markets WHERE code IN ('KM','CM','CG') AND is_active AND lifecycle_status='ACTIVE'")).rows;
+            assert.equal(markets.length,3);
+            const sourceCodes={MARCHANDISES:'purchaseKmf',FRET:'freightKmf',DOUANE:'customsKmf'};
             for(const scope of [{id:null,code:'GROUP'},...markets]){
-              const x={scope:scope.code,lifecycle:scope.lifecycle_status||'GROUP',status:'INVENTORY_ONLY',operations:[]};report.scopes.push(x);save();
-              const before=await snapshot(scope.id);x.beforePosts=before.length;
-              const charges=(await db.query('SELECT COUNT(*)::int AS count FROM charges WHERE market_owner_id IS NOT DISTINCT FROM $1::uuid',[scope.id])).rows[0].count;
-              x.existingChargeReferences=charges;
-              if(!['KM','CM','CG'].includes(scope.code)){x.afterPosts=before.length;save();continue;}
-              assert.equal(scope.lifecycle_status,'ACTIVE');assert.equal(scope.is_active,true);
-              const endpoint=root+'/market/'+scope.code+'/cost-centers';
-              const res=await ctx.get(endpoint+'?periodStart=2026-12-01');assert.equal(res.status(),200);const model=await res.json();assert.equal(model.costCapabilities.reference,true);
-              for(const p of plan){
-                const rule=rules.find(r=>r.centerCode===p.center&&r.post===p.label);assert.ok(rule&&rule.mode==='DIRECT');
-                const center=model.centers.find(c=>c.code===p.center);assert.ok(center);
-                const family=model.families.find(f=>f.center_id===center.id&&f.code===p.family);assert.ok(family);
-                const existing=before.filter(r=>r.code===p.code||r.label===p.label);
-                assert.ok(existing.every(r=>r.code===p.code&&r.center_code===p.center&&r.family_code===p.family&&r.label===p.label&&r.economic_nature==='VARIABLE'&&r.allocation_perimeter==='DIRECT'&&r.allocation_basis===rule.basis&&r.structure_charge_id===null),'EXISTING_POST_CONFLICT_'+p.code);
-                await pin();
-                const body={code:p.code,label:p.label,economicNature:'VARIABLE',allocationPerimeter:'DIRECT',allocationBasis:rule.basis,source:'CANONICAL_SOURCE',resourceId:null,reason:'Référentiel V13 validé — source propriétaire : '+rule.source+' ; aucune ressaisie ni montant initial.'};
-                const result=await ctx.post(endpoint+'/families/'+family.id+'/posts',{data:body});
-                const out=await result.json().catch(()=>({}));const op={code:p.code,http:result.status(),outcome:out.outcome||null};x.operations.push(op);save();
-                assert.ok([200,201].includes(result.status()),'POST_'+scope.code+'_'+p.code+'_'+String(out.code||result.status()));
-                assert.ok(['created','replayed'].includes(out.outcome));if(out.outcome==='created')report.reference_writes++;
-                assert.equal(out.post.structure_charge_id,null);
-                const replay=await ctx.post(endpoint+'/families/'+family.id+'/posts',{data:body});assert.ok([200,201].includes(replay.status()));assert.equal((await replay.json()).outcome,'replayed');op.replay='PASS';save();
+              for(const period of ['2026-11-01','2026-12-01']){
+                const x={scope:scope.code,period,status:'NOT_PROVEN'};report.observations.push(x);
+                const res=await ctx.get(root+(scope.id?'/market/'+scope.code:'')+'/cost-centers?periodStart='+period);assert.equal(res.status(),200);
+                const m=await res.json(),a=m.activity||{},shipments=a.shipments||[];
+                const rows=(await db.query('SELECT p.code,p.structure_charge_id FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid',[scope.id])).rows;
+                x.physicalClosed=a.physicalClosedCount??null;x.financialClosed=a.financialClosedCount??null;
+                x.shipmentRows=shipments.length;x.activityCoverage=a.coverage||null;x.coefficientCoverage=a.purchaseTransportObservation?.coverage||null;
+                x.unclassifiedFacts=m.consolidatedReferences?.unclassified?.structureEvidence?.unmapped??m.structureEvidence?.unmapped??null;
+                x.posts=Object.entries(sourceCodes).map(([code,field])=>{
+                  const p=m.posts.find(r=>r.code===code),dbPost=rows.filter(r=>r.code===code);
+                  if(scope.id){assert.equal(dbPost.length,1);assert.equal(dbPost[0].structure_charge_id,null);assert.ok(p);assert.equal(p.acceptsStructureActual,false);}
+                  const covered=shipments.filter(s=>s[field]!==null&&s[field]!==undefined).length;
+                  const projected=p?.actual!==null&&p?.actual!==undefined;
+                  return {code,sourceObservations:covered,sourceRows:shipments.length,referencePresent:!!p,actualProjected:projected,
+                    status:covered===0?'NO_SOURCE_OBSERVATIONS':!projected?'SOURCE_TO_POST_PROJECTION_MISSING':'PROJECTION_PRESENT_NOT_RECONCILED'};
+                });
+                x.status=x.posts.some(p=>p.status==='SOURCE_TO_POST_PROJECTION_MISSING')?'GAP_OBSERVED':'COVERAGE_INVENTORIED_NOT_CERTIFIED';
+                save();
               }
-              const after=await snapshot(scope.id);
-              for(const r of before)assert.ok(after.some(a=>JSON.stringify(a)===JSON.stringify(r)),'HISTORY_CHANGED');
-              for(const p of plan){const match=after.filter(r=>r.code===p.code&&r.center_code===p.center&&r.family_code===p.family);assert.equal(match.length,1);assert.equal(match[0].structure_charge_id,null);}
-              assert.equal((await db.query('SELECT COUNT(*)::int AS count FROM charges WHERE market_owner_id IS NOT DISTINCT FROM $1::uuid',[scope.id])).rows[0].count,charges,'STRUCTURE_CHARGES_CHANGED');
-              const read=await ctx.get(endpoint+'?periodStart=2026-12-01');assert.equal(read.status(),200);const m=await read.json();
-              for(const p of plan){const post=m.posts.find(r=>r.code===p.code);assert.ok(post);assert.equal(post.acceptsStructureActual,false);assert.equal(post.budget,null);assert.equal(post.actual,null);}
-              x.afterPosts=after.length;x.status='PASS_SOURCE_REFERENCE_ONLY';save();
             }
-            await pin();report.status='PASS_SOURCE_REFERENCES_ONLY';save();console.log(JSON.stringify(report));
-          }catch(e){report.status='FAIL_OR_PARTIAL';report.errorCode=String(e.code||e.message).slice(0,140);save();console.log(JSON.stringify(report));process.exitCode=1;}finally{if(ctx)await ctx.dispose();await db.pool.end();}})();
+            await pin();report.status='PASS_READONLY_INVENTORY_NOT_ECO_CERTIFICATION';save();
+            console.log(JSON.stringify({run_id:report.run_id,status:report.status,inventoryCount:report.inventoryCount,linked:report.inventory.filter(c=>c.linkedPosts>0).length,observations:report.observations}));
+          }catch(e){report.status='FAIL';report.errorCode=String(e.code||e.message).slice(0,140);save();console.log(JSON.stringify({run_id:report.run_id,status:report.status,errorCode:report.errorCode}));process.exitCode=1;}finally{if(ctx)await ctx.dispose();await db.pool.end();}})();
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
