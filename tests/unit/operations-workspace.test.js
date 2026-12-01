@@ -351,3 +351,23 @@ describe('V42 lot 2 — libellés de réception et de destination', () => {
     expect(ui.workshopDestinationLabel({ relayCode:'AJ01', rail:'SEA_STANDARD' })).toBe('AJ01 · Maritime (rail demandé)');
   });
 });
+
+describe('V42 — contrôle de fermeture et étiquettes QR émises',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  test.each(['','0','-1','abc','Infinity'])('refuse le poids %s même après contrôle',weight=>{
+    expect(workspace.boxCloseValidation(weight,true).error).toMatch(/poids positif/);
+  });
+  test('un poids positif ne remplace jamais le contrôle physique',()=>{
+    expect(workspace.boxCloseValidation('1,5',false).error).toMatch(/contrôle du contenu/);
+    expect(workspace.boxCloseValidation('1,5',true)).toEqual({weightKg:1.5});
+  });
+  const ticket=(src,alias)=>({querySelector:selector=>selector==='img.qr'?{getAttribute:()=>src}:{textContent:alias}});
+  test('ne conserve que les PNG émis et leur alias',()=>{
+    const src='data:image/png;base64,QUJD';
+    expect(workspace.readIssuedQrTickets([ticket(src,'ABCD2345')])).toEqual([{src,alias:'ABCD2345'}]);
+    for(const bad of ['https://example.test/qr.png','data:image/svg+xml;base64,QUJD','javascript:alert(1)'])
+      expect(()=>workspace.readIssuedQrTickets([ticket(bad,'ABCD2345')])).toThrow('Étiquette QR non conforme');
+    expect(()=>workspace.readIssuedQrTickets([ticket(src,'<script>')])).toThrow('Étiquette QR non conforme');
+    expect(workspace.readIssuedQrTickets([])).toEqual([]);
+  });
+});
