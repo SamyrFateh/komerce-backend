@@ -810,7 +810,7 @@ test('V42 : six colonnes Commandes clients, Achats, Réception Hub, Emballage, E
 
 test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
-  expect(src).toContain('content.append(main,contextPanel)');
+  expect(src).toContain('content.append(contextPanel,main)');
   expect(src).not.toContain("'kmc-hub-po-context-toggle'");
   expect(fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/css/hub-workstation.css'), 'utf8'))
     .toContain('.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}');

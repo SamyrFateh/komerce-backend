@@ -1306,7 +1306,7 @@
             const orders=make(doc,'div','kmc-hub-po-v8-order-card');
             const proofs=make(doc,'div','kmc-hub-po-v8-proofs');
             const main=make(doc,'div','kmc-hub-po-v8-main');const contextPanel=decision?null:make(doc,'div','kmc-hub-po-context');
-            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(main,contextPanel);} // V42 : dossier PO à deux volets visibles (actions | commandes et preuves)
+            if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(contextPanel,main);}
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
             const anomalyHistory=canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id))
@@ -1605,6 +1605,7 @@
         // La réception utilise toute la largeur ; le récapitulatif natif existant
         // reste accessible, sans second panneau redondant.
         if(entry.contextPanel)entry.contextPanel.hidden=stage>=4;
+        entry.panel.classList.toggle('is-v42-purchase-dossier', Boolean(entry.contextPanel && stage < 4));
         if(stage>=4&&!entry.decision)entry.panel.setAttribute('data-hub-v42-reception','');
         else entry.panel.removeAttribute('data-hub-v42-reception');
         const metrics=compactMetrics(stage<4?[['Commandés',p.ordered]]:[['Commandés',p.ordered],['Reçus',p.received],['Reliquat',p.missing]],'data-hub-po-head-metrics');
