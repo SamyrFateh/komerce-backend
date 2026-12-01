@@ -650,7 +650,10 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[],cockpit:{viewer:{role:'agent_hub'}},fillable:[item],boxes
   }}));
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/boxes/*/print?format=thermal',route=>route.fulfill({contentType:'text/html',body:'<section class="ticket"><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'}));
   await page.locator('[data-hub-workshop="boxes"]').click();
+  await expect(page.locator('[data-hub-workshop-available]')).toContainText('Chargeur');
+  await expect(page.locator('[data-hub-workshop-available]')).toContainText('30 disponible(s)');
   const table=page.locator('[data-hub-compact-box-table]');
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(30);
@@ -663,6 +666,7 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel).toBeHidden();
   await table.getByRole('button',{name:'Préparer KOM-BOX-001'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-001')).toBeVisible();
+  await expect(panel.getByRole('img',{name:'QR KOMBOX KOM-BOX-001'})).toBeVisible();
   await expect(panel.getByLabel('Article réceptionné à placer dans KOM-BOX-001')).toHaveCount(1);
   await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toBeVisible();
