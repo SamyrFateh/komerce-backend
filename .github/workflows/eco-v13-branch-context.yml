@@ -39,6 +39,8 @@ jobs:
           npm run agent:context -- --pack ui --files public/dashboards/canonical/js/market-readonly-views.js public/dashboards/canonical/js/app.js
           npm run arch:impact -- public/dashboards/canonical/js/market-readonly-views.js
           npm run arch:impact -- public/dashboards/canonical/js/app.js
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/hub-workstation.js
+          npm run arch:impact -- public/dashboards/canonical/js/hub-workstation.js
       - name: Syntax and targeted unit contracts
         run: |
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js

@@ -25,7 +25,7 @@
  * c'est l'unité comptable de la plateforme, pas la devise locale du Market.
  */
 (function bootMarketReadonlyViews(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null, viewKeys = null, periodStart = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, viewKeys = null, periodStart = null, readOnly = false } = {}) {
 
   const mounting = new Set();
   const denied = new Set();
@@ -244,6 +244,7 @@
       )));
       if (data.truncated) result.appendChild(el('p', 'kmc-team-help', 'Liste tronquée. Réduisez la période pour afficher toutes les lignes.'));
       if (!centralFinance) return;
+      if (readOnly) return;
       if (reply.can_issue) {
         addAction([], 'Valider et émettre la facture interne', () => request(invoiceUrl, {
           from: day(data.period.from), to: day(data.period.to), evidence_hash: reply.evidence_hash,
@@ -424,9 +425,9 @@
   }
 
   global.KomerceMarketReadonlyViews = Object.freeze({
-    mount: ({ root, marketCode = null, viewKeys = [], periodStart = null } = {}) => {
+    mount: ({ root, marketCode = null, viewKeys = [], periodStart = null, readOnly = false } = {}) => {
       if (!root) throw new Error('market_readonly_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode, viewKeys, periodStart }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, viewKeys, periodStart, readOnly }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');

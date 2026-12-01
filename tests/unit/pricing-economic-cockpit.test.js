@@ -387,3 +387,21 @@ test('Hub projection component exported for reuse by the V42 Gestion host',()=>{
  expect(texts(view)).not.toContain('Foreign Hub');
  expect(texts(view)).toContain('Données Hub non disponibles.');
 });
+
+test('Gestion Hub adapter consumes the same scoped GET, rejects non-admin and never renders stale data',async()=>{
+ const {mountV13HubManagement}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+ const root=node('div'), pending=[];
+ const workspace={endpointFor:()=>'/pricing',jsonRequest:jest.fn((...args)=>new Promise(resolve=>pending.push({resolve,args})))};
+ const options={root,document:doc,workspace,fetch:()=>{},adminContext:{access:{allowedMarkets:['CM']}}};
+ expect(await mountV13HubManagement({...options,user:{role:'agent_hub'}})).toBe(false);
+ expect(workspace.jsonRequest).not.toHaveBeenCalled();
+ const first=mountV13HubManagement({...options,user:{role:'admin'}});
+ const period=all(root).find(n=>n.type==='month');
+ const old=period.value+'-01';period.value='2026-03';period.change();
+ pending[1].resolve({scope:'GROUP',marketCode:null,periodStart:'2026-03-01',hubActivity:{posts:[{label:'Current Hub'}]}});
+ await Promise.resolve();await Promise.resolve();
+ pending[0].resolve({scope:'GROUP',marketCode:null,periodStart:old,hubActivity:{posts:[{label:'Stale Hub'}]}});
+ expect(await first).toBe(false);
+ expect(texts(root)).toContain('Current Hub');expect(texts(root)).not.toContain('Stale Hub');
+ expect(pending[1].args[1]).toBe('/pricing/cost-centers?periodStart=2026-03-01');
+});

@@ -807,6 +807,38 @@
     return host;
   }
 
+  // Shared read-only adapter for Gestion Hub V42. The pricing route remains
+  // the server authorization boundary; never call it for a delegated Hub actor.
+  function mountV13HubManagement({root,document:doc,workspace,fetch,user,adminContext,mountRefacturation}={}){
+    if(!root||!doc)throw new Error('hub_economy_context_missing');
+    root.replaceChildren();
+    if(user?.role!=='admin'||!workspace||typeof fetch!=='function')return Promise.resolve(false);
+    const panel=el(doc,'section','kmc-v13-hub-management'), heading=el(doc,'h3','','Finance & coûts');
+    const label=el(doc,'label','kmc-filter-field','Période économique');
+    const period=el(doc,'input','kmc-filter-control');period.type='month';period.value=new Date().toISOString().slice(0,7);label.append(period);
+    const status=el(doc,'p','kmc-v7-coverage');status.setAttribute('role','status');
+    const body=el(doc,'div','kmc-v13-two');panel.append(heading,label,status,body);root.append(panel);
+    let generation=0;
+    async function refresh(){
+      const token=++generation;body.replaceChildren();
+      status.textContent='Chargement des données économiques…';
+      try{
+        const model=await fetchV7V6Model(workspace,{fetch,requestedMarket:null},period.value+'-01');
+        if(token!==generation||root.isConnected===false)return false;
+        if(model.scope!=='GROUP')throw new Error('Périmètre économique incohérent');
+        body.append(createV13HubActivity(doc,model),createV13Refacturation(doc,model,{
+          allowedMarkets:adminContext?.access?.allowedMarkets||[],mountRefacturation
+        }));
+        status.textContent='';return true;
+      }catch(e){
+        if(token!==generation||root.isConnected===false)return false;
+        status.textContent='Données économiques non disponibles ou accès non autorisé.';return false;
+      }
+    }
+    period.addEventListener('change',()=>void refresh());
+    return refresh();
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
@@ -2567,6 +2599,7 @@
     createV13Overview,
     createV13HubActivity,
     createV13Refacturation,
+    mountV13HubManagement,
     fetchV7V6Model,
     createV7V6Session,
     v7Money,
