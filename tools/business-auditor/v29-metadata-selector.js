@@ -35,7 +35,34 @@ function domainForTable(table,category,declared=[]){
  const d=x.find(v=>map[v]);
  return d?map[d]:'unclassified';
 }
-function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics']}={}){
+// An explicitly recognized source migration is NOT a new executable recipe.
+const FINANCE_PATHS=['routes/orders/cancel.js','services/payment-paypal.js',
+ 'services/paypal-refund-authority.js','services/refund-service.js'];
+function financeAuthorityDrift(inv,paths,read){
+ if(!Array.isArray(paths)||typeof read!=='function'||!FINANCE_PATHS.every(p=>paths.includes(p)))return null;
+ const [cancel,facade,authority,writer]=FINANCE_PATHS.map(p=>String(read(p))
+  .replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/[^\n]*/gm,''));
+ // Require the precise live delegation and both real ledger writers.
+ const anchors=[
+  /\{\s*processRefund\s*\}\s*=\s*require\(['"]\.\.\/\.\.\/services\/refund-service['"]\)/.test(cancel),
+  /await\s+processRefund\s*\(/.test(cancel),
+  /return\s+require\(['"]\.\/paypal-refund-authority['"]\)\.refundPaypalOrder\(args\)/.test(facade),
+  /\{\s*recordExternalRefund\s*\}\s*=\s*require\(['"]\.\/refund-service['"]\)/.test(authority),
+  /await\s+recordExternalRefund\(client,\s*\{/.test(authority),
+  /await\s+reserveRefundIntent\s*\(/.test(authority),
+  /await\s+claimRefundIntent\s*\(/.test(authority),
+  /await\s+reconcileRefundIntent\s*\(/.test(authority),
+  /REFUND_NOT_PROVIDER_VERIFIED/.test(authority),
+  /async function processRefund\([\s\S]*?INSERT INTO refunds\b/.test(writer),
+  /async function recordExternalRefund\([\s\S]*?INSERT INTO refunds\b/.test(writer)
+ ];
+ const writes=(inv.writes||[]).filter(w=>w.file===FINANCE_PATHS[3]&&w.table==='refunds'&&
+  w.action==='INSERT INTO'&&w.physicalTableDeclared===true&&w.binding==='DIRECT_QUERY_ARGUMENT');
+ if(!anchors.every(Boolean)||writes.length<2)return null;
+ return {sourcePaths:[...FINANCE_PATHS],sourceHashes:[cancel,facade,authority,writer].map(sha),
+  writerLines:writes.map(w=>w.line),table:'refunds',runtimeReachabilityProven:false};
+}
+function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'],staticOnly=false,paths,read}={}){
  if(!Number.isInteger(maxCases)||maxCases<1||maxCases>4||
   !Array.isArray(domains)||!domains.length||domains.some(x=>!['finance','logistics'].includes(x))||
   new Set(domains).size!==domains.length)error('invalid physical budget/domain filter');
@@ -48,6 +75,10 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  const parcel=inv.writes.filter(x=>x.table==='parcel_items'&&
   x.file==='services/auto-parcel.js'&&x.physicalTableDeclared===true&&
   x.binding==='DIRECT_QUERY_ARGUMENT');
+ const drift=domains.includes('finance')&&!refund?financeAuthorityDrift(inv,paths,read):null;
+ if(drift&&!staticOnly)error('Finance durable authority requires reviewed recalibration before execution');
+ const blocked=drift?[{domain:'finance',status:'RECALIBRATION_REQUIRED',ids:['FIN-REFUND-BA','FIN-REFUND-AB'],
+  reason:'DURABLE_PAYPAL_AUTHORITY_SOURCE_MIGRATION',ownerEvidence:drift}]:[];
  const all=[
   {domain:'finance',source:refund,ids:['FIN-REFUND-BA','FIN-REFUND-AB'],
    match:'SAME_TABLE_PAIR_FROM_V22_OWNER_GRAPH',
@@ -62,10 +93,9 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
  // Fail closed when a previously grounded recipe stops matching the actual
  // writer/source, rather than silently trusting old recipe IDs.
  const eligible=all.filter(x=>domains.includes(x.domain));
- if(eligible.some(x=>!x.source))
-  error('calibrated owner writer no longer present: '+
-   eligible.filter(x=>!x.source).map(x=>x.domain).join(','));
- const recipes=eligible.flatMap(x=>x.ids.map(id=>{
+ const missing=eligible.filter(x=>!x.source&&!blocked.some(b=>b.domain===x.domain));
+ if(missing.length)error('calibrated owner writer no longer present: '+missing.map(x=>x.domain).join(','));
+ const recipes=eligible.filter(x=>x.source).flatMap(x=>x.ids.map(id=>{
   const c=REGISTRY.find(r=>r.id===id);
   if(!c||c.domain!==x.domain)error('registered independent oracle missing '+id);
   return {id,domain:c.domain,mode:c.mode,fixture:c.fixture,expect:c.expect,
@@ -78,15 +108,15 @@ function scenarioEvidence(inv,ranking,{maxCases=4,domains=['finance','logistics'
   negatives=recipes.filter(r=>r.expect==='BUSINESS_VIOLATION');
  const selected=[...positives,...negatives].slice(0,maxCases);
  const seal=sha(stable({sourceRankingHash:ranking.rankHash,
-  selected:selected.map(r=>({id:r.id,evidence:r.ownerEvidence,expected:r.expect}))}));
+  selected:selected.map(r=>({id:r.id,evidence:r.ownerEvidence,expected:r.expect})),blocked}));
  return {contract:'komerce-owner-grounded-calibrated-recipe-selection/v29',
   mode:'SOURCE_DISCOVERED_OWNER_ANCHORED_RECIPES',
   rankHash:ranking.rankHash,hash:seal,considered:recipes.length,
-  budget:maxCases,selected,unselected:recipes.filter(x=>!selected.some(y=>y.id===x.id)),
+  budget:maxCases,selected,blocked,unselected:recipes.filter(x=>!selected.some(y=>y.id===x.id)),
   limits:'Only exact independently reviewed financial/logistics adapters are executable. No arbitrary writer pair is safe to run without fixture and oracle.'};
 }
 function prepare({paths,read,inventory,rules=RULES,maxCases=4,
- domains=['finance','logistics'],sha:commit}){
+ domains=['finance','logistics'],sha:commit,staticOnly=false}){
  if(!Array.isArray(paths)||typeof read!=='function'||
   !/^[a-f0-9]{40}$/.test(commit||''))error('incomplete source provenance');
  const inv=inventory||buildWriterInventory(ROOT,{paths});
@@ -127,7 +157,7 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
    physicalStatus:'NO_TWO_WRITER_PAIR_OR_CALIBRATED_ADAPTER',
    hypothesis:'SINGLE_TABLE_SOURCE_REVIEW_NOT_CONFIRMED_BUG'}))
   .sort((a,b)=>b.sqlOccurrences-a.sqlOccurrences||a.table.localeCompare(b.table));
- const calibration=scenarioEvidence(inv,priority,{maxCases,domains});
+ const calibration=scenarioEvidence(inv,priority,{maxCases,domains,staticOnly,paths:sources,read});
  const qualifiedPhysicalCases=new Set(calibration.selected.map(x=>x.id));
  const evidence={
   contract:'komerce-metadata-driven-selection/v29',sha:commit,
@@ -145,9 +175,11 @@ function prepare({paths,read,inventory,rules=RULES,maxCases=4,
    singleWriterOrUnpairedTables:solo.length,
    priorityUnexecutable:eligiblePairs.length,
    physicalCalibrationsRunnable:qualifiedPhysicalCases.size,
+   physicalCalibrationsBlocked:calibration.blocked.length,
    requiresNewAdapterForFullCoverage:true,
    domainsWithoutPhysicalAdapters:[
-    'sourcing','pricing','catalogue','orders','inventory','authorization'
+    'sourcing','pricing','catalogue','orders','inventory','authorization',
+    ...calibration.blocked.map(x=>x.domain)
    ]
   },
   bounds:'All pair/rule ranking is source-only before DB. Runtime/HTTP ownership unproven.',
@@ -165,6 +197,6 @@ function fromRepo(options={}){
  const cp=require('node:child_process');
  const commit=cp.execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  return prepare({paths,read,inventory:inv,sha:commit,
-  maxCases:options.maxCases||4,domains:options.domains||['finance','logistics']});
+  maxCases:options.maxCases||4,domains:options.domains||['finance','logistics'],staticOnly:options.mode==='quick'});
 }
-module.exports={domainForTable,scenarioEvidence,prepare,fromRepo};
+module.exports={domainForTable,scenarioEvidence,prepare,fromRepo,financeAuthorityDrift};

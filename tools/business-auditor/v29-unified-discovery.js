@@ -19,7 +19,8 @@ function humanDigest(r){
   '- Candidats détectés : '+d.summary.totalWriterPairs+
    ' ; classes d’équivalence : '+d.summary.equivalenceClasses,
   '- Tables à examiner hors paires : '+d.summary.singleWriterOrUnpairedTables,
-  '- Nombre de scénarios réellement exécutables : '+d.calibration.selected.length,
+  '- Nombre de scénarios éligibles à une recette revue : '+d.calibration.selected.length,
+  ...(d.calibration.blocked||[]).map(x=>'- '+x.domain+' : '+x.status+' — '+x.reason+' ; aucune preuve physique'),
   '- Autres candidats : NON EXÉCUTÉS — ADAPTATEUR ET ORACLE À DÉVELOPPER',
   '','### File de revue des paires les plus prioritaires','',
   '| Rang | Table | Domaine | Score heuristique | Statut |','|---:|---|---|---:|---|',
@@ -37,14 +38,24 @@ function humanDigest(r){
  ];
  return lines.join('\n')+'\n';
 }
-function validateDiscovery(d,sha){
+function validateDiscovery(d,sha,{staticOnly=false}={}){
+ const blocked=d?.calibration?.blocked||[];
+ const isRecognizedDrift=x=>x?.domain==='finance'&&x.status==='RECALIBRATION_REQUIRED'&&
+  x.reason==='DURABLE_PAYPAL_AUTHORITY_SOURCE_MIGRATION'&&x.ids?.join('|')==='FIN-REFUND-BA|FIN-REFUND-AB'&&
+  x.ownerEvidence?.runtimeReachabilityProven===false&&x.ownerEvidence.table==='refunds'&&
+  x.ownerEvidence.sourcePaths?.join('|')==='routes/orders/cancel.js|services/payment-paypal.js|services/paypal-refund-authority.js|services/refund-service.js'&&
+  x.ownerEvidence.sourceHashes?.length===4&&x.ownerEvidence.sourceHashes.every(h=>/^[a-f0-9]{64}$/.test(h))&&
+  x.ownerEvidence.writerLines?.length>=2;
+ if(!Array.isArray(blocked)||blocked.length>1||blocked.some(x=>!staticOnly||!isRecognizedDrift(x))||
+  (blocked.length&&d.calibration.selected?.some(x=>x.domain==='finance')))
+  throw Error('V29_SELECTION_TOOL_ERROR: invalid or non-static deferred calibration');
  if(d?.contract!=='komerce-metadata-driven-selection/v29'||d.sha!==sha||
   !/^[a-f0-9]{64}$/.test(d.selectionHash||'')||
   d.pairs?.equivalenceClasses<1||
   d.pairs?.reviewQueue?.length!==d.pairs.equivalenceClasses||
   d.inventory?.summary?.candidateWrites<1||
   d.rules?.count!==7||
-  !Array.isArray(d.calibration?.selected)||d.calibration.selected.length<1||
+  !Array.isArray(d.calibration?.selected)||(d.calibration.selected.length<1&&!blocked.length)||
   d.calibration.selected.length>4||
   !/^[a-f0-9]{64}$/.test(d.calibration.hash||'')||
   d.calibration.selected.some(x=>!x.ownerEvidence)||
@@ -57,9 +68,9 @@ async function run(argv=process.argv.slice(2),env=process.env,deps={}){
  const usesData=['data','full','physical'].includes(options.mode);
  if(usesData)assertLocalTestTarget(env); // reject Railway/production before scan
  const source=await (deps.sourceScan||fromRepo)({
-  maxCases:options.maxCases,domains:options.domains});
+  maxCases:options.maxCases,domains:options.domains,mode:options.mode});
  const expectedSha=deps.sha||source.sha;
- validateDiscovery(source,expectedSha);
+ validateDiscovery(source,expectedSha,{staticOnly:options.mode==='quick'});
  const v28Deps={...deps,sha:expectedSha,
   freeze:({maxCases,domains})=>{
    if(source.calibration.budget!==maxCases||
