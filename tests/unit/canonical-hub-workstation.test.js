@@ -634,7 +634,10 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('Écart de réception');
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
- expect(root.querySelector('[data-hub-po-anomaly-history]').open).toBe(true);
+ const history=root.querySelector('[data-hub-po-anomaly-history]');
+ expect(history.open).toBe(true);
+ history.toggle(true);
+ expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/anomalies'),expect.anything());
  expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(0);
  expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
  const steps=root.querySelectorAll('[data-hub-phase]');

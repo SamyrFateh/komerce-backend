@@ -164,7 +164,7 @@ router.post('/po/:po_id/anomalies/:incident_id/resolve', ...groupedGuard, async 
     }
     const incident = await lineAnomaly.resolvePoAnomaly({
       poId: req.params.po_id, incidentId: req.params.incident_id, actorId: req.user.id,
-      reference: req.body?.reference,
+      reference: req.body?.reference, action: req.body?.action,
     });
     res.json({ incident });
   } catch (err) { groupedError(err, res, next); }
