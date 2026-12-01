@@ -66,6 +66,9 @@
     host.dataset.v7Centers='';
     const state=actions.centerState||{centerId:null,familyId:null,postId:null};
     const centers=Array.isArray(model?.centers)?model.centers:[];
+    const analytical=Array.isArray(model?.analyticalCenters)?model.analyticalCenters:null;
+    const canonicalCodes=new Set((analytical||[]).map(c=>c.code));
+    const legacyCenters=analytical?centers.filter(c=>!canonicalCodes.has(c.code)):[];
     const families=Array.isArray(model?.families)?model.families:[];
     const posts=Array.isArray(model?.posts)?model.posts:[];
     const resources=Array.isArray(model?.resources)?model.resources:[];
@@ -106,7 +109,7 @@
       const center=centers.find(c=>c.id===state.centerId);
       const heading=el(doc,'div','kmc-v7-heading');
       heading.append(el(doc,'h3','',center?center.label:'Centres de coûts'),
-        el(doc,'p','',model?.scope==='GROUP'?'Centres groupe · '+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
+        el(doc,'p','',model?.scope==='GROUP'?(model.referenceScope==='CENTRAL_ONLY'?'Références centrales · consolidation des centres à rapprocher · ':'Centres groupe · ')+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
       host.append(heading,metrics(center?center.budgetSummary:model?.budgetSummary,center?center.commitmentSummary:model?.commitmentSummary,center?center.structureEvidence:model?.structureEvidence,center?center.recordedBalance:model?.recordedBalance));
       if(!center){
@@ -119,16 +122,28 @@
           }));
         }
         const grid=el(doc,'div','kmc-v7-center-grid');
-        for(const c of state.onlyOverBudget?overBudget:centers){
+        function cardFor(c,target){
           const card=el(doc,'article','kmc-v7-center-card');
-          card.append(el(doc,'h4','',c.label),el(doc,'p','',c.is_active?'Centre actif':'Centre à configurer'),
+          card.append(el(doc,'h4','',c.label),el(doc,'p','',c.id?(c.is_active?'Centre actif':'Centre à configurer'):'Référence non initialisée'),
             metric('Charges constatées',structureText(c.structureEvidence)),metric('Budget enregistré (EUR)',budgetText(c.budgetSummary)),metric('Engagements ouverts (EUR)',commitmentTotal(c.commitmentSummary)),
             metric('Disponible',balanceText(c.recordedBalance)),el(doc,'p','kmc-v7-coverage',c.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart sur faits enregistrés':'Couverture économique non rapprochée'));
-          card.append(button('Consulter',()=>{state.centerId=c.id;state.familyId=null;state.postId=null;render();}));
-          grid.append(card);
+          if(c.id)card.append(button('Consulter',()=>{state.centerId=c.id;state.familyId=null;state.postId=null;render();}));
+          target.append(card);
         }
-        if(!centers.length)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
+        const visible=state.onlyOverBudget?overBudget:centers;
+        const canonicalCards=analytical
+          ? (state.onlyOverBudget?visible.filter(c=>canonicalCodes.has(c.code)):analytical.map(d=>centers.find(c=>c.code===d.code)||d))
+          :visible;
+        for(const c of canonicalCards)cardFor(c,grid);
+        if(!canonicalCards.length&&!analytical)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
         host.append(grid);
+        if(legacyCenters.length){
+          const legacy=el(doc,'details','kmc-v7-commitment'), legacyGrid=el(doc,'div','kmc-v7-center-grid');
+          legacy.append(el(doc,'summary','','À qualifier · anciennes références ('+legacyCenters.length+')'),
+            el(doc,'p','kmc-v7-coverage','Références historiques conservées. Aucun rattachement analytique automatique sans preuve au niveau du poste.'));
+          for(const c of visible.filter(c=>!canonicalCodes.has(c.code)))cardFor(c,legacyGrid);
+          legacy.append(legacyGrid);host.append(legacy);
+        }
         if(canCost(model,'reference')&&(typeof actions.initializeReferences==='function'||typeof actions.configureReference==='function')){
           const config=el(doc,'details','kmc-v7-commitment');
           config.append(el(doc,'summary','','Configurer les centres'));
