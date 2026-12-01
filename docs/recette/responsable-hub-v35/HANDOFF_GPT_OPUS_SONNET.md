@@ -65,3 +65,30 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - En-tête 6 étapes : variante compacte du composant canonique hub-phase-header.js (pastille + libellé, étape courante en accent léger), utilisée par Relais et Transitaire.
 - Relais et Transitaire : plein poste par défaut avec « Réafficher la navigation » (composant hub-focus-toggle.js, même classe de corps que le poste Hub) ; plus de marge blanche à gauche.
 - Transitaire : la carte « Uniquement les expéditions confiées à ce partenaire » liste les expéditions de la lecture existante (international) ; la chaîne réelle n'affiche plus son tableau pour ce rôle, ses gestes (Confirmer le transit, etc.) restent. Captures relais-app.png et transitaire-app.png régénérées.
+
+
+## Phase E — fidélité V42 lot 2, écrans intérieurs (GPT, 01/12/2026)
+
+**État : travail partiel, NON VALIDÉ, brouillon.** Le handoff de main lu au départ (blob `d49dca205c0c61d89b3dbc0188eb05d8ebcd6af9`) s'arrêtait à la phase D ; aucune phase E de Sonnet disponible dans cette version. Réconcilier avec son travail avant toute fusion.
+- Référence immuable : `komerce-hub-kanban-unique-v42.html`, blob `af5814127006ee0bac0a12788836c7af689771a7`.
+- Staging Railway : dernier déploiement SUCCESS `3d0ee598-3d87-4126-ba0f-ed500776a4e5`, commit `0228385d9c5314b4dea0dd6988b682e58be26365` (#5375). Les déploiements documentation suivants sont SKIPPED. Pas de nouveau déploiement ni mutation staging.
+- Corrections de forme limitées dans operations-workspace.js : identités de réception internes (UUID et SUPPLIER_PACKAGE), état brut dans le contrôle qualité, libellé de rail dans l'atelier et le départ, valeur d'expédition absente. Les références métier restent affichées. Aucun endpoint, payload, garde, migration, writer ou mock modifié.
+
+### Matrice initiale des écarts
+
+(a) forme ; (b) règle serveur existante mais mal projetée ; (c) règle serveur absente démontrée, arbitrage obligatoire. Une zone non auditée reste NOT_PROVEN et ne doit pas être classée (c) par défaut. Les captures des écrans intérieurs doivent provenir du candidat et du mock à 1440×900 ; aucune capture de la phase D ni fixture ne constitue une preuve de staging pour ce lot.
+
+| Écran / rôle | Constat statique | Classe / état | Capture app / mock et test de forme |
+|---|---|---|---|
+| Dossier PO : engagement, achat, confirmation, paiement / Direction, Agent consultation | Autorités C1-C6 décrites en phase C ; comparaison intégrale des conditions et du rendu non faite | NOT_PROVEN | À réaliser |
+| Réception et contrôle / Agent Hub, Direction consultation | operations-workspace.js : renderReceiptQuality expose receipt.reference et receipt.state ; receptionMessage expose la référence interne lors du rejeu | (a) correction proposée dans le brouillon | Captures et test écran à faire ; test unitaire des libellés ajouté, non exécuté |
+| Étiquetage / Agent Hub | renderArticleLabelActions utilise les liens canoniques ; comparaison des états et gestes non faite | NOT_PROVEN | À réaliser |
+| Bilan et récapitulatif PO / Direction, Agent | Mock recap : Articles / Commandes / Destinations ; parité des projections et navigation à vérifier | NOT_PROVEN | À réaliser |
+| Atelier multi-KOMBOX / Agent, Direction consultation | mountBoxActions : codes de rail bruts dans sélecteur ; mock packing : liste KOMBOX, compteurs, destination et scanner ; parité complète non démontrée | (a) correction libellé proposée ; reste NOT_PROVEN | Captures et test écran à faire ; test unitaire rail ajouté, non exécuté |
+| Constitution du départ / Agent, Direction consultation | mountDepartureActions : codes de rail bruts et expédition absente « — » ; mock shipping : départ, sélection, compteurs, manifestes, gestes | (a) correction libellé et valeur manquante proposée ; reste NOT_PROVEN | Captures et test écran à faire |
+| Exceptions et historique PO / Direction, Agent selon droits | Mock exceptionBoard, exceptionPage ; autorités des transitions à retrouver avant tout classement (b)/(c) | NOT_PROVEN | À réaliser |
+| Gestion et 7 onglets / Direction | Phase D : lien Gestion vers ?branch=direction ; contenu de chacun des sept onglets à comparer ; aucune extension de droits | NOT_PROVEN | À réaliser pour chaque onglet |
+| Relais : réception/tri et remise client | Phase D tableaux uniquement ; états intérieurs, scans et remises à comparer | NOT_PROVEN | À réaliser |
+| Transitaire : expédition confiée et attestations | Phase D tableau uniquement ; états intérieurs et gestes partenaire à comparer | NOT_PROVEN | À réaliser |
+
+**Portes de sortie :** captures app/maquette par écran et rôle autorisé, tests de forme Chromium ciblés par écran, preuve des gardes existantes, matrice complète avec arbitrages (c), CI requise verte, revue propriétaire. Aucun merge ou déploiement avant autorisation. Ne pas rejouer des prévols complets localement pour ce seul delta UI ; respecter CI et protections. Les tests unitaires des libellés ne remplacent pas la recette de forme.
