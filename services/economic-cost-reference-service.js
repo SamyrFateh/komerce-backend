@@ -73,12 +73,12 @@ async function createPost(actor,raw,{preparationOnly=false}={}){
 // V13 analytical nomenclature. Responsibility and market remain independent
 // dimensions. Legacy references are not relabelled, deleted or reassigned.
 const ANALYTICAL_TEMPLATE=Object.freeze([
-  {code:'PUR',label:'Achats de marchandises',families:[['MARCHANDISES','Marchandises'],['SOURCING','Sourcing'],['COLLECTE','Collecte fournisseur']]},
-  {code:'LOG',label:'Logistique',families:[['PERSONNEL','Personnel logistique'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables et emballage'],['TRANSPORT','Transport et fret'],['DOUANE','Douane'],['RECEPTION','Réception et livraison locale']]},
-  {code:'MKT',label:'Marketing et acquisition',families:[['PERSONNEL','Personnel marketing'],['CAMPAGNES','Campagnes'],['PRESTATIONS','Prestations et outils']]},
-  {code:'SAL',label:'Commercialisation et encaissement',families:[['PAIEMENTS','Paiements'],['COMMISSIONS','Commissions'],['COMMANDES','Traitement des commandes']]},
-  {code:'SAV',label:'Service après-vente',families:[['RETOURS','Retours'],['INCIDENTS','Litiges et incidents'],['PERTES','Pertes documentées']]},
-  {code:'STR',label:'Structure et fonctionnement',families:[['DIRECTION','Direction'],['ADMINISTRATION','Administration'],['INFORMATIQUE','Informatique'],['LOCAUX','Locaux communs']]}
+  {code:'PUR',label:'Achats de marchandises',families:[['ACHATS_FOURNISSEURS','Achats fournisseurs'],['SOURCING','Sourcing']]},
+  {code:'LOG',label:'Logistique',families:[['HUB','Hub'],['TRANSPORT_DOUANE','Transport et douane'],['RELAIS','Relais']]},
+  {code:'MKT',label:'Marketing et acquisition',families:[['CAMPAGNES','Campagnes'],['RESSOURCES','Ressources']]},
+  {code:'SAL',label:'Commercialisation et encaissement',families:[['PAIEMENTS','Paiements'],['COMMANDES','Commandes']]},
+  {code:'SAV',label:'Service après-vente',families:[['INCIDENTS','Incidents'],['SUPPORT','Support']]},
+  {code:'STR',label:'Structure et fonctionnement',families:[['ADMINISTRATION','Administration'],['INFORMATIQUE','Informatique'],['LOCAUX_COMMUNS','Locaux communs']]}
 ]);
 // Existing complete V7 markets retain their preparation readiness until their
 // references are migrated. This compatibility does not activate a market.

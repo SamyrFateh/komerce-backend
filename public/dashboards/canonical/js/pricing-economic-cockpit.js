@@ -823,7 +823,7 @@
         if(model.scope==='GROUP'&&model.hubActivity){
           const nav=el(doc,'div','kmc-v13-activity-links');
           for(const [key,label] of [['shipments','Expéditions'],['hub','Activité du Hub']]){
-            const b=el(doc,'button','kmc-v7-family',label);b.type='button';b.setAttribute('aria-pressed',String(activityMode===key));b.addEventListener('click',()=>{activityMode=key;render();});nav.append(b);
+            const b=el(doc,'button','kmc-v7-family',label);b.type='button';b.setAttribute('aria-pressed',String(activityMode===key));b.addEventListener('click',()=>{activityMode=key;actions?.onHubActivityChange?.(key==='hub');render();});nav.append(b);
           }
           content.append(nav);
         }
@@ -860,6 +860,7 @@
     let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
+    let showHubActivity=options.initialHubActivity===true;
     async function refresh(periodStart=initialPeriod){
       if(disposed)return false;
       const request=++generation;
@@ -884,7 +885,7 @@
         const actions={centerState,
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
-          initialHubActivity:options.initialHubActivity===true,
+          initialHubActivity:showHubActivity,onHubActivityChange:value=>{showHubActivity=value;},
           loadObservedCost: context.requestedMarket ? () => workspace.jsonRequest(context.fetch,
             '/api/admin/costing/products/margin-steering?market_code='+encodeURIComponent(context.requestedMarket)+'&since_days=90') : null,
           ...(context.requestedMarket && options.user?.role==='admin' ? {
@@ -2564,6 +2565,8 @@
     createV6Profitability,
     createV7V6Tabs,
     createV13Overview,
+    createV13HubActivity,
+    createV13Refacturation,
     fetchV7V6Model,
     createV7V6Session,
     v7Money,

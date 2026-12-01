@@ -379,3 +379,11 @@ test('Hub activity subview uses server evidence and is absent on a market scope'
  const market=createV7V6Tabs(doc,{...activityModel,scope:'MARKET',hubActivity:data},'activity');
  expect(find(market,'Activité du Hub')).toBeUndefined();expect(texts(market)).not.toContain('Personnel Hub');
 });
+
+test('Hub projection component exported for reuse by the V42 Gestion host',()=>{
+ const {createV13HubActivity,createV13Refacturation}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+ expect(typeof createV13Refacturation).toBe('function');
+ const view=createV13HubActivity(doc,{scope:'MARKET',hubActivity:{posts:[{label:'Foreign Hub'}]}});
+ expect(texts(view)).not.toContain('Foreign Hub');
+ expect(texts(view)).toContain('Données Hub non disponibles.');
+});
