@@ -328,12 +328,14 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
     expect((await post(fx.managerA,fx.marketB.code)).status).toBe(403);
     expect((await post(fx.managerA,null)).status).toBe(403);
     const first=await post(fx.managerA,fx.marketA.code);
-    expect(first.status).toBe(200);expect(first.body).toEqual({centers:3,families:9});
+    expect(first.status).toBe(200);expect(first.body).toEqual({centers:6,families:22});
     expect((await post(fx.managerA,fx.marketA.code)).body).toEqual({centers:0,families:0});
     const model=(await get(fx.central,fx.marketA.code)).body;
-    const ids=model.centers.filter(c=>['RELAIS_LOCAL','TRANSPORT_DOUANE','SERVICES_MARCHE'].includes(c.code)).map(c=>c.id);
-    expect(ids).toHaveLength(3);expect(model.posts.filter(p=>ids.includes(p.center_id))).toEqual([]);
-    expect((await post(fx.central,null)).body).toEqual({centers:2,families:7});
+    const ids=model.centers.filter(c=>['PUR','LOG','MKT','SAL','SAV','STR'].includes(c.code)).map(c=>c.id);
+    expect(ids).toHaveLength(6);expect(model.posts.filter(p=>ids.includes(p.center_id))).toEqual([]);
+    expect(model.centers.map(c=>c.id)).toContain(a.center);
+    expect((await post(fx.central,null)).body).toEqual({centers:6,families:22});
+    expect((await post(fx.central,null)).body).toEqual({centers:0,families:0});
   });
   test('reference hierarchy extensions and responsible are scoped and audited',async()=>{
     const post=(actor,code,body)=>request(app).post(endpoint(code)+'/references').set('Authorization',actor.token).send(body);
