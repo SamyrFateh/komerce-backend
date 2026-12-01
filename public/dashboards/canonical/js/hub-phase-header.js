@@ -32,7 +32,7 @@
   ]);
 
   /** Une phase active est marquée ; les précédentes sont terminées (gris), les suivantes à venir. Lecture seule, aucun clic. */
-  function render(doc, { active = null, compact = false } = {}) {
+  function render(doc, { active = null, compact = false, previousDone = true } = {}) {
     const index = PHASES.findIndex((phase) => phase.key === active);
     const host = doc.createElement('nav');
     host.className = 'kmc-hub-journey kmc-hub-phase-header' + (compact ? ' is-compact' : '');
@@ -42,10 +42,11 @@
     list.className = 'kmc-hub-journey-steps';
     PHASES.forEach((phase, i) => {
       const step = doc.createElement('div');
-      const state = index < 0 ? 'upcoming' : i < index ? 'done' : i === index ? 'current' : 'upcoming';
+      const state = index < 0 ? 'upcoming' : i < index ? (previousDone ? 'done' : 'unknown') : i === index ? 'current' : 'upcoming';
       step.className = 'kmc-hub-journey-step' + (state === 'done' ? ' is-done' : state === 'current' ? ' is-current' : '');
       step.setAttribute('data-hub-phase', phase.key);
       step.setAttribute('data-state', state);
+      if (state === 'unknown') step.setAttribute('aria-label', phase.label + ' · Non projeté');
       if (state === 'current') step.setAttribute('aria-current', 'step');
       if (compact) {
         const dot = doc.createElement('span');
@@ -66,11 +67,12 @@
   function markup(options) {
     const index = PHASES.findIndex((phase) => phase.key === (options && options.active));
     const compact = Boolean(options && options.compact);
+    const previousDone = !options || options.previousDone !== false;
     const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const steps = PHASES.map((phase, i) => {
-      const state = index < 0 ? 'upcoming' : i < index ? 'done' : i === index ? 'current' : 'upcoming';
+      const state = index < 0 ? 'upcoming' : i < index ? (previousDone ? 'done' : 'unknown') : i === index ? 'current' : 'upcoming';
       const cls = 'kmc-hub-journey-step' + (state === 'done' ? ' is-done' : state === 'current' ? ' is-current' : '');
-      return `<div class="${cls}" data-hub-phase="${phase.key}" data-state="${state}"${state === 'current' ? ' aria-current="step"' : ''}>${compact ? '<span class="kmc-hub-journey-dot" aria-hidden="true"></span>' : ''}<strong>${esc(phase.label)}</strong></div>`;
+      return `<div class="${cls}" data-hub-phase="${phase.key}" data-state="${state}"${state === 'current' ? ' aria-current="step"' : state === 'unknown' ? ` aria-label="${esc(phase.label)} · Non projeté"` : ''}>${compact ? '<span class="kmc-hub-journey-dot" aria-hidden="true"></span>' : ''}<strong>${esc(phase.label)}</strong></div>`;
     }).join('');
     return `<nav class="kmc-hub-journey kmc-hub-phase-header${compact ? ' is-compact' : ''}" aria-label="Parcours de la commande au relais" data-hub-phase-header><div class="kmc-hub-journey-steps">${steps}</div></nav>`;
   }

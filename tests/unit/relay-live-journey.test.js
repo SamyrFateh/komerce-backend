@@ -216,3 +216,28 @@ test('V4 fidèle : un seul marché (shell), deux gestes distincts et boutons can
  expect(exact).toContain('Ouverture du manifeste uniquement');
  expect(html('?market=KM&box=BOX-999',data)).toContain('COMBOX introuvable');
 });
+
+
+test('V42 Relais : pas de réception fictive avant arrivée, écart et quantité reçue explicités',()=>{
+ const h=html('?view=v4&market=KM',{orders:[],shipments:{shipments:[
+  {reference:'SHIP-EN-TRANSIT',receivable:false,transport_mode:'sea',boxes:[{reference:'BOX-WAIT',orders:[{reference:'KWAIT01',items:[{product:'Lampe',expected:8,received:null,received_gap:null}]}]}]},
+  {reference:'SHIP-ARRIVE',receivable:true,transport_mode:'air',boxes:[{reference:'BOX-GAP',orders:[{reference:'KGAP001',items:[{product:'Coque',expected:5,received:3,received_gap:2}]}]}]}
+ ]}});
+ expect(h).toContain('<dt>KOMBOX à réceptionner</dt><dd>1</dd>');
+ expect(h).toContain('<dt>Articles à contrôler</dt><dd>2</dd>');
+ expect(h).toContain('3 reçu(s) · Écart 2');
+ expect(h).toContain('5 attendu(s)');
+ expect(h).toContain('SHIP-EN-TRANSIT · Maritime');
+ expect(h).toContain('SHIP-ARRIVE · Aérien');
+ expect(h).not.toContain('data-workspace-action=');
+});
+
+
+test('V42 Relais : la consultation des articles et la recherche restent dans Remise client',()=>{
+ const data={orders:[ORDER({id:'ready',reference:'KREADY1',payment_status:'paid',relay_ready_units:2})],shipments:{shipments:[]}};
+ const h=html('?view=v4&market=KM&tab=handover',data);
+ expect(h).toContain('tab=handover&amp;sel=ready');
+ expect(h).toContain('name="tab" value="handover"');
+ const selected=html('?view=v4&market=KM&tab=handover&sel=ready',{...data,detail:{order:{id:'ready'},items:[{produit:'Coque',quantity:2}]}});
+ expect(selected).toContain('class="kmc-relay-v4-content" open><summary>Articles de la commande');
+});

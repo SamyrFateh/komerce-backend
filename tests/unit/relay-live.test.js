@@ -35,7 +35,10 @@ test('Relais conserve le marché de navigation et verrouille les doubles soumiss
 test('Relais canonique : lecteur marché sans geste physique, signalement conditionné par capacité',()=>{
   expect(src).toContain("relayViewer?.role==='market_operator'");
   expect(src).toContain("includes('hub.supervise')");
-  expect(src).toContain('receivable&&!marketReader()');
+  // V42 additionally prevents reopening already received boxes; the market
+  // reader denial must still be part of the actual physical action condition.
+  expect(src).toContain('receivable&&!received&&!marketReader()?');
+  expect(src).toMatch(/const received=receiptComplete\(box\);/);
   expect(src).toContain('!handed&&!marketReader()');
   expect(src).toContain("!marketReader()||item.id!=='remises'");
 });

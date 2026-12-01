@@ -65,3 +65,75 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - En-tête 6 étapes : variante compacte du composant canonique hub-phase-header.js (pastille + libellé, étape courante en accent léger), utilisée par Relais et Transitaire.
 - Relais et Transitaire : plein poste par défaut avec « Réafficher la navigation » (composant hub-focus-toggle.js, même classe de corps que le poste Hub) ; plus de marge blanche à gauche.
 - Transitaire : la carte « Uniquement les expéditions confiées à ce partenaire » liste les expéditions de la lecture existante (international) ; la chaîne réelle n'affiche plus son tableau pour ce rôle, ses gestes (Confirmer le transit, etc.) restent. Captures relais-app.png et transitaire-app.png régénérées.
+
+
+## Phase E — fidélité V42 lot 2, écrans intérieurs (GPT, 01/12/2026)
+
+**État : travail partiel, NON VALIDÉ, brouillon.** Le handoff de main lu au départ (blob `d49dca205c0c61d89b3dbc0188eb05d8ebcd6af9`) s'arrêtait à la phase D ; aucune phase E de Sonnet disponible dans cette version. Réconcilier avec son travail avant toute fusion.
+- Référence immuable : `komerce-hub-kanban-unique-v42.html`, blob `af5814127006ee0bac0a12788836c7af689771a7`.
+- Staging Railway : dernier déploiement SUCCESS `3d0ee598-3d87-4126-ba0f-ed500776a4e5`, commit `0228385d9c5314b4dea0dd6988b682e58be26365` (#5375). Les déploiements documentation suivants sont SKIPPED. Pas de nouveau déploiement ni mutation staging.
+- Corrections de forme limitées dans operations-workspace.js : identités de réception internes (UUID et SUPPLIER_PACKAGE), état brut dans le contrôle qualité, libellé de rail dans l'atelier et le départ, valeur d'expédition absente. Les références métier restent affichées. Aucun endpoint, payload, garde, migration, writer ou mock modifié.
+
+### Matrice initiale des écarts
+
+(a) forme ; (b) règle serveur existante mais mal projetée ; (c) règle serveur absente démontrée, arbitrage obligatoire. Une zone non auditée reste NOT_PROVEN et ne doit pas être classée (c) par défaut. Les captures des écrans intérieurs doivent provenir du candidat et du mock à 1440×900 ; aucune capture de la phase D ni fixture ne constitue une preuve de staging pour ce lot.
+
+| Écran / rôle | Constat statique | Classe / état | Capture app / mock et test de forme |
+|---|---|---|---|
+| Dossier PO : engagement, achat, confirmation, paiement / Direction, Agent consultation | Rubriques achat, confirmation, règlement séparées ; action canonique signalement fournisseur rendue accessible aux habilités. Préconditions et preuves B4 inchangées | (a)/(b) partiellement corrigés ; NOT_PROVEN pour parité complète | Test unitaire ajouté ; captures/exécution à faire |
+| Réception et contrôle / Agent Hub, Direction consultation | Identités techniques masquées ; attendus mis en évidence, conformité/défaut/reliquat de la saisie par ligne et totaux réactifs. Scan, preuve et writer inchangés. | (a) partiellement corrigé | Tests libellés et Chromium densité étendus ; exécution et captures requises |
+| Étiquetage / Agent Hub | renderArticleLabelActions utilise les liens canoniques ; comparaison des états et gestes non faite | NOT_PROVEN | À réaliser |
+| Bilan et récapitulatif PO / Direction, Agent | Bouton Récapitulatif et panneau latéral ; Articles / Commandes / Destinations ; quantités réelles, références de réception lisibles ; destinations projetées depuis la ligne PO canonique, sans élargir le périmètre marché. Traçabilité agrégée et dernier fait connus ; historique complet, conformité par unité et bilan restent à vérifier | (a)/(b) partiellement corrigés ; reste NOT_PROVEN | Test Chromium ciblé ajouté ; test unitaire projection ajouté ; exécution et captures à faire |
+| Atelier multi-KOMBOX / Agent, Direction consultation | En-tête V42 et parcours compact canonique sans fausse preuve ; compteurs du périmètre, manifeste des placements connus, libération locale du poste, autofocus lors du choix, correction chargement paginé ; QR unitaire et gestes scanner restent à comparer | (a)/(b) partiellement corrigés ; NOT_PROVEN pour parité complète | Assertions Chromium ajoutées, exécution et captures à faire |
+| Constitution du départ / Agent, Direction consultation | En-tête V42 et parcours compact canonique ; libellés métier et compteurs distincts : sortie physique, rattachement, expéditions en préparation. Poids et version manifeste par KOMBOX non encore projetés dans ce poste | (a) partiellement corrigé ; reste NOT_PROVEN | Assertions Chromium ajoutées ; exécution et captures à faire |
+| Exceptions et historique PO / Direction, Agent selon droits | Bandeau des motifs réels dans le dossier. Historique dépend de physical_settled : absent de la projection et explicitement non déduit de reception_complete (test existant). Transitions du tableau d'exceptions à cartographier. | (a) partiellement corrigé ; autorité de bilan physique à retrouver avant arbitrage (c) ; reste NOT_PROVEN | Test écran complet et captures à faire |
+| Gestion / Direction | Lien dédié dans le même poste ; quatre rubriques réellement définies dans v21Tabs du HTML V42 (Activité, Achats & fournisseurs, Finance & coûts, Administration), avec sous-sections de registre, paiements, activité Hub, refacturation, réglages et journal. Lecture des deux modèles canoniques ; retour contexte marché/rubrique. ECO et réglages non projetés, dette de projection des montants dus/échéances/restes. | (a)/(b) partiellement corrigés ; reste NOT_PROVEN | Test Chromium des 4 rubriques ajouté ; exécution et captures réelles à faire |
+| Relais : réception/tri et remise client | Phase D tableaux uniquement ; états intérieurs, scans et remises à comparer | NOT_PROVEN | À réaliser |
+| Transitaire : expédition confiée et attestations | Phase D tableau uniquement ; états intérieurs et gestes partenaire à comparer | NOT_PROVEN | À réaliser |
+
+**Portes de sortie :** captures app/maquette par écran et rôle autorisé, tests de forme Chromium ciblés par écran, preuve des gardes existantes, matrice complète avec arbitrages (c), CI requise verte, revue propriétaire. Aucun merge ou déploiement avant autorisation. Ne pas rejouer des prévols complets localement pour ce seul delta UI ; respecter CI et protections. Les tests unitaires des libellés ne remplacent pas la recette de forme.
+
+
+### Phase E — reprise GPT, dossier PO / récapitulatif
+
+- Récapitulatif latéral ajouté au dossier canonique, avec fermeture et retour au dossier, choix Articles / Commandes / Destinations, quantités commandées/reçues/reliquat et traçabilité agrégée. Pas de writer ni appel de mutation ; aucune assimilation de reçu à conforme.
+- Lecture existante enrichie : `hub-procurement-dossier.js` lit le code relais de la commande et le rail demandé de l'article joint à la ligne exacte de PO ; `hub-global-board.js` projette ces deux champs en lecture centrale, sans étendre la liste blanche CANON-MARKET. Absence affichée « Non projeté ». Pas de migration ni nouvel endpoint.
+- En-tête PO : identité et fournisseur, métriques réception ; preuve de réception et carte groupée sans SUPPLIER_PACKAGE/UUID visibles ; état SUPERSEDED traduit en « Remplacée ». Les identités restent inchangées dans les routes et clés.
+- Tests ajoutés : scénario de forme Chromium dans `tests/e2e/hub-global-board.spec.js`, test de projection dans `tests/unit/hub-global-board.test.js`. Non exécutés dans cette reprise. Captures comparatives non réalisées.
+- Limites : panneau récapitulatif reproduit les vues et non encore une parité intégrale de la traçabilité unitaire/QR et de l'historique ; état conforme par article non déduit du reçu. Garder NOT_PROVEN pour ces éléments. Reste notamment la conformité des achats/paiement, contrôle/étiquetage, atelier, départ, exceptions, historique, Gestion, Relais et Transitaire.
+- Ne pas fusionner ni redéployer avant validation. La maquette V42 reste figée ; ECO reste séparé.
+
+
+### Phase E — suite achats, réception, ateliers
+
+- Achats : les actions déjà autorisées sont organisées en achat, confirmation fournisseur, règlement ; le filtre compact et le focus achat rendent l'incident fournisseur canonique accessible aux profils habilités. Ouverture sans POST. Le writer d'incident et les obligations B4 ne changent pas. Ne pas confondre signalement sans réduction de quantité avec confirmation partielle.
+- Réception : quantité attendue mise en évidence, choix lisibles, compteurs conformes/défauts/reliquat par ligne et couleur locale selon saisie. Les valeurs sont une saisie opérateur, non une preuve de réception avant enregistrement. Aucun SKU technique utilisé comme nom de produit de secours.
+- Atelier : contenu connu de la KOMBOX active par placement, rapprochement exact de la ligne PO, quantités et référence commande, PO si disponible. Compteurs de la destination chargée (pas de total global fictif en cas de pagination). Quitter le poste efface le scan local sans toucher au manifeste. Le rappel `renderCurrent` manquant du chargement paginé est raccordé au rendu existant.
+- Départ : compteurs de KOMBOX à sortir / à rattacher / expéditions en préparation distincts. Aucune sortie ni remise déduite d'une sélection. Tests ciblés enrichis dans hub-global-board.spec.js et hub-live-cockpit.test.js ; exécution réelle et captures app/mock non réalisées.
+- Limites : QR unitaires visibles, scan clavier avec résolution automatique, poids/version de manifeste dans les écrans, parité visuelle intégrale, exceptions, historique, Gestion, relais et transitaire restent à traiter. Maintenir NOT_PROVEN. Aucun nouveau writer, endpoint ou droit ; aucune mutation staging. PR unique #5378.
+
+
+### Phase E — compléments GPT : Gestion, en-têtes et contrôle de CI
+
+- PR unique #5378, sans fusion ni déploiement. Maquette inchangée (blob af581412). ECO #5280 hors scope.
+- En-têtes Atelier et Départ : compteurs de la charge projetée, primitive de parcours unique ; étapes antérieures non prouvées non marquées terminées. Aucun nouveau writer.
+- Gestion : même application, vue direction réservée admin, réutilise GET board?view=po et GET administration. Décisions et preuve de débit distinctes. Montant dû, échéance, reste à payer et activité économique/refacturation en attente de sources ; pas de moteur économique parallèle. Le HTML V42 sur main possède quatre boutons de rubrique v21Tabs, à distinguer du périmètre des sept onglets mentionné dans la consigne. Aucune invention de rubriques supplémentaires : la parité visuelle des sous-sections reste à prouver.
+- Bilan/archives : `physical_settled` absent du modèle lu, la réception complète ne suffit pas. Affichage « Non projeté » ; ne pas inventer une autorité de clôture. Les transitions d'exceptions restent à cartographier. Relais et Transitaire intérieurs, étiquetage et traçabilité unitaire non certifiés.
+- Contrôles effectués : compilation syntaxique JS des fichiers runtime et tests inspectés ; vérifications isolées avec DOM factice du parcours sans fausse preuve, ouverture de l'anomalie sans mutation, Gestion (navigation, registre, règlement, journal) PASS. Ce ne sont ni Jest officiel ni Chromium. Tests de forme ajoutés/étendus ; aucune capture réelle staging, aucun GO.
+- Versions assets V42 lot 2 mises à jour dans index.html et assertions associées. CI sur 057269f7 : UX2, UX3 et Catalogue Chromium verts ; Catalogue PG16 rouge sur assertion de version CSS partagée dans canonical-catalog-workspace-boundary.test.js (157/158 tests passés). Correction exacte de la version attendue, sans modifier la règle Catalogue ni affaiblir le test, commit e3e74db5. Autres contrôles Hub en cours au moment de lecture. Vérifier la CI du SHA final ; aucun nouveau prévol complet lancé manuellement.
+
+
+### Phase E — étiquetage et anomalies fournisseur (suite)
+
+- Étiquetage : projection de `issued_label_count` depuis `hub_scan_labels`, filtrée par allocation et marché ; les placements chargés d'une même allocation sont regroupés et le nombre de QR émis n'est pas multiplié par les placements. Commande, relais, rail et nombre de QR émis visibles. Impression et réimpression via routes protégées existantes. L'émission ne vaut pas preuve de collage, de contrôle ou de placement. Tests Chromium existants enrichis avant et après émission. QR unitaire affiché dans le dossier, preuve de collage individuelle et exhaustivité hors pagination restent NOT_PROVEN.
+- Anomalies : ajout d'une consultation à la demande dans le dossier PO central, sur GET `/api/purchasing/po/:po_id/anomalies` déjà protégé admin/agent_hub. Aucun accès ajouté aux profils marché, relais ou transitaire. Motif, date et état canonique lisibles, sans identifiant interne ni mutation. Test Chromium dédié ajouté. Ne pas assimiler open/investigating/resolved aux cinq transitions du mock : elles ne sont pas démontrées dans l'autorité existante. Tableau global des exceptions et historique complet à finir.
+- Aucun changement des writers, de la maquette ou de staging. Les nouveaux tests ne sont pas encore exécutés.
+
+
+### Phase E — Relais et Transitaire : écrans intérieurs
+
+- Transitaire : le scanner cherchait une ligne `tr` supprimée par le lot 1. Le raccordement utilise désormais les cartes `data-transit-shipment` du partenaire. Une référence non confiée est refusée localement ; une référence connue ouvre le dossier via GET existant, sans scan de custody ni transition implicite. Le scan QR physique KOMBOX reste celui du formulaire canonique.
+- Manifeste du partenaire : lignes KOMBOX et quantités connues issues de `hub_units`, preuves CARRIER_ACCEPTED/CARRIER_LOADED issues de `box_journey`, compteurs non projetés si preuve absente de la réponse. Ne pas déduire le chargement du seul état de l'expédition. Onglets douane et relais et coûts internes masqués dans ce poste (présentation uniquement ; aucune extension des droits serveur). Historique opérationnel traduit.
+- Relais : compteur réceptionnable restreint aux expéditions que le serveur déclare recevables ; quantités déjà reçues et écarts visibles par article, rail et expédition lisibles. La consultation d'articles, la recherche et l'effacement préservent l'onglet Remise client ; aucune nouvelle mutation. Le tri unitaire et la remise par scan restent à certifier dans le poste d'exécution canonique.
+- Tests ajoutés : scénario de lecture du manifeste et scan clavier d'une référence confiée dans hub-v42-direction-form.spec.js ; tests unitaires de séparation des preuves dans international-journey-panel.test.js et de projection/navigation Relais dans relay-live-journey.test.js. Captures comparatives et exécution réelle sur staging toujours NOT_PROVEN.
+- La maquette demeure inchangée. Aucun nouveau writer, endpoint, rôle, migration ou déploiement. PR unique #5378.
