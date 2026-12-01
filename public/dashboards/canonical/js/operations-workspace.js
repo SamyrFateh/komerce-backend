@@ -496,7 +496,7 @@
     head.className = 'kmc-workspace-receive-head';
     head.appendChild(text(doc, 'strong', '', (po.supplier && po.supplier.name) || 'Fournisseur non renseigné'));
     head.appendChild(text(doc, 'span', 'kmc-workspace-muted',
-      `PO ${String(po.purchase_order_id).slice(0, 8)} · ${po.supplier_order_ref || 'sans référence fournisseur'} · statut fournisseur : ${po.po_status} (information, pas une réception)`));
+      `${po.supplier_order_ref ? 'Référence fournisseur ' + po.supplier_order_ref : 'Sans référence fournisseur'}`));
     card.appendChild(head);
     // Douchette USB (mode clavier) : un scan reconnaît une référence, jamais un client.
     const scannerPanel = doc.createElement('div');
@@ -1049,13 +1049,13 @@
     });
       const labelSection=doc.createElement('section');
       labelSection.setAttribute('data-hub-label-printing','');
-      labelSection.appendChild(text(doc,'h3','', 'Étiquettes articles'));
+      labelSection.appendChild(text(doc,'h3','', context.compactPO?'Étiquetage & vérification':'Étiquettes articles'));
       labelSection.appendChild(text(doc,'p','kmc-workspace-note','Un QR par article reçu.'));
-      if(!labelRows.size) labelSection.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à étiqueter.'));
+      if(!labelRows.size) labelSection.appendChild(text(doc,'p','kmc-workspace-note',context.compactPO?'Les articles conformes apparaîtront ici après réception.':'Aucun article à étiqueter.'));
       for(const line of labelRows.values()){
         const row=doc.createElement('div');
         row.className='kmc-workspace-receive-footer';
-        row.appendChild(text(doc,'span','',String(line.product||'Article')+' · '+String(line.relais_code||'relais')+' · '+String(line.quantity)+' unité(s) à placer'));
+        row.appendChild(text(doc,'span','',String(line.product||'Article')+' · '+String(line.relais_code||'relais non renseigné')+' · '+String(line.quantity)+' unité(s) à placer'));
         const issue=makeActionButton(doc,'Préparer les étiquettes','issue-article-labels');
         issue.addEventListener('click',()=>runAction(context,issue,{
           url:endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/issue'),
@@ -1087,19 +1087,23 @@
     return (dossier.fillable || []).filter(row=>String(row.purchase_order_id || '')===String(poId));
   }
 
+  const RECEIPT_STATE_LABELS=Object.freeze({RECEIVED:'Reçu',IDENTIFIED:'Identifié',QUALITY_CHECKED:'Contrôle qualité attesté',LOCATED:'Localisé',ALLOCATED:'Affecté',PICKED:'Prélevé',PACKED:'En KOMBOX',DISPATCHED:'Expédié',QUARANTINED:'Mis en quarantaine'});
   function sourceQualityChecked(row){
     return ['QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED'].includes(row.source_state);
   }
   function renderReceiptQuality(doc,context,dossier,poId){
     const section=doc.createElement('section');
     section.setAttribute('data-hub-inline-quality','');
-    section.appendChild(text(doc,'h3','','Contrôle physique des réceptions'));
-    for(const receipt of (dossier.receipts||[]).filter(r=>(r.po_ids||[]).some(id=>String(id)===String(poId)))){
+    section.appendChild(text(doc,'h3','','Contrôle des colis reçus'));
+    // États techniques (remplacé, annulé) : jamais affichés, aucune action possible dessus.
+    const mine=(dossier.receipts||[]).filter(r=>(r.po_ids||[]).some(id=>String(id)===String(poId))&&r.state!=='SUPERSEDED');
+    if(!mine.length)section.appendChild(text(doc,'p','kmc-workspace-note','Aucun colis à contrôler.'));
+    for(const [index,receipt] of mine.entries()){
       const row=doc.createElement('div');
-      row.appendChild(text(doc,'strong','',receipt.reference+' · '+receipt.qty+' unité(s)'));
+      row.appendChild(text(doc,'strong','','Colis fournisseur'+(mine.length>1?' n° '+(index+1):'')+' · '+receipt.qty+' unité(s)'));
       const next={RECEIVED:'IDENTIFIED',IDENTIFIED:'QUALITY_CHECKED'}[receipt.state];
       if(!next){
-        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':receipt.state));section.appendChild(row);continue;
+        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':(RECEIPT_STATE_LABELS[receipt.state]||'En cours de traitement')));section.appendChild(row);continue;
       }
       if(!receipt.single_purchase_order){
         row.appendChild(text(doc,'p','kmc-workspace-note','Colis multi-PO : contrôle de tout le colis requis, pas de validation partielle depuis cette ligne.'));
@@ -1136,14 +1140,18 @@
   function renderQualityReceiptV3(doc,context,receipt){
     const card=doc.createElement('article');card.className='kmc-workspace-receive-card';
     card.setAttribute('data-hub-quality-v3','');card.setAttribute('data-receive-po',receipt.purchase_order_id);
-    card.appendChild(text(doc,'h3','','Réception et contrôle qualité'));
-    card.appendChild(text(doc,'p','kmc-workspace-note','Contrôler les articles reçus.'));
+    const partial=(receipt.lines||[]).some(l=>Number(l.remaining_quantity)>0);
+    const titleRow=doc.createElement('div');titleRow.className='kmc-workspace-receipt-head';
+    titleRow.appendChild(text(doc,'h2','','Réception & contrôle des articles'));
+    if(partial)titleRow.appendChild(text(doc,'span','kmc-workspace-badge','Arrivage partiel accepté'));
+    card.appendChild(titleRow);
+    card.appendChild(text(doc,'p','kmc-workspace-note','Indiquer les articles conformes et en défaut. Le nombre non reçu est calculé automatiquement.'));
     const rows=qualityReceiptRows(receipt.lines);
     if(!rows.length){card.appendChild(text(doc,'p','','Aucune quantité attendue.'));return card;}
     const fields=[];
     const table=doc.createElement('table');table.className='kmc-workspace-table kmc-quality-v3-table';
     const thead=doc.createElement('thead'),head=doc.createElement('tr');
-    for(const title of ['Article','Attendu','Reçu / confirmé','Conforme','Retour','Identification']){
+    for(const title of ['Article','Attendus','Reçus / confirmés','Conformes','En défaut','Identification']){
       const th=text(doc,'th','',title);th.setAttribute('scope','col');head.appendChild(th);
     }
     thead.appendChild(head);table.appendChild(thead);
@@ -1205,7 +1213,7 @@
         if(!Number.isSafeInteger(r)||!Number.isSafeInteger(b)||r<0||r>f.line.quantity||b<0||b>r||!o.quantity_confirmed||(r>b&&!o.evidence_code&&!o.evidence_ref))valid=false;
         if(Number.isSafeInteger(r)&&Number.isSafeInteger(b)){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
       }
-      totals.textContent=good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
+      totals.textContent=good+' conformes · '+bad+' en défaut · '+missing+' non reçus';
       button.disabled=sending||!valid;
     }
     button.addEventListener('click',async()=>{
@@ -1227,7 +1235,7 @@
     section.appendChild(text(doc,'h3','','Retours fournisseur'));
     for(const line of checks||[]){
       if(!Number(line.rejected_quantity))continue;
-      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||line.product_sku_id;
+      const name=(po.lines||[]).find(x=>String(x.product_sku_id)===String(line.product_sku_id))?.product||'Article';
       const row=doc.createElement('div');
       row.appendChild(text(doc,'strong','',name+' · '+line.to_return_quantity+' à retourner · '+line.returned_quantity+' retourné(s)'));
       const remaining=Number(line.to_return_quantity);
@@ -1244,7 +1252,7 @@
       }
       section.appendChild(row);
     }
-    if(section.children.length===1)section.appendChild(text(doc,'p','kmc-workspace-note','Aucun article refusé.'));
+    if(section.children.length===1){section.appendChild(text(doc,'p','kmc-workspace-note','Aucun article refusé.'));if(context.compactPO)section.hidden=true;}
     return section;
   }
 
@@ -1276,7 +1284,7 @@
           if(error.code!=='HUB_QUALITY_V3_DISABLED')throw error;
         }
         if(receipt)slot.appendChild(quality?.eligible?renderQualityReceiptV3(doc,context,receipt):createReceptionCard(doc,context,receipt));
-        else slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune quantité à recevoir.'));
+        else slot.appendChild(text(doc,'p','kmc-workspace-note',Number(po.totals&&po.totals.missing)>0?'Aucune quantité à contrôler pour le moment.':'Bilan physique soldé : toutes les quantités sont reçues ou régularisées.'));
         if(quality?.eligible)slot.appendChild(renderSupplierReturnsV3(doc,context,quality.checks,po));
         slot.appendChild(renderReceiptQuality(doc,context,dossier,poId));
         slot.appendChild(renderArticleLabelActions(doc,context,receptionLabelRows(dossier,poId).filter(sourceQualityChecked)));

@@ -577,7 +577,7 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await multi.getByRole('checkbox',{name:'Non conforme — à retourner : Article 2'}).check();
   await multi.getByRole('spinbutton',{name:'Quantité à retourner : Article 2'}).fill('1');
   await multi.getByRole('checkbox',{name:'Quantité confirmée : Article 2'}).check();
-  await expect(form.getByRole('status')).toContainText('33 à emballer · 1 à retourner');
+  await expect(form.getByRole('status')).toContainText('33 conformes · 1 en défaut');
   await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-v3-density-'+width+'x'+height+'.png',fullPage:false});
@@ -694,7 +694,9 @@ test('Engagement agent : attente seule et commandes à la demande',async({page})
  await expect(page.locator('[data-hub-engagement-waiting]')).toBeVisible();
  await expect(page.locator('[data-hlc-action="authorize-commitment"]')).toHaveCount(0);
  await expect(page.locator('[data-hlc-compact-purchase-lines]')).toHaveCount(0);
- // V42 : dossier PO à deux volets visibles en permanence (actions | commandes et preuves), sans bouton de repli.
+ // V42 lot 2 : le récapitulatif (commandes et preuves) s'ouvre à la demande en volet latéral.
+ await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
+ await page.locator('[data-hub-po-recap]').click();
  await expect(page.locator('.kmc-hub-po-context')).toBeVisible();
  await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
  await expect(page.locator('.kmc-hub-po-context').getByText('KM-100 · 2 attendus')).toBeVisible();

@@ -65,3 +65,22 @@ Livrables Sonnet : SHA intégré, liste des conflits/choix soumis ou validés, �
 - En-tête 6 étapes : variante compacte du composant canonique hub-phase-header.js (pastille + libellé, étape courante en accent léger), utilisée par Relais et Transitaire.
 - Relais et Transitaire : plein poste par défaut avec « Réafficher la navigation » (composant hub-focus-toggle.js, même classe de corps que le poste Hub) ; plus de marge blanche à gauche.
 - Transitaire : la carte « Uniquement les expéditions confiées à ce partenaire » liste les expéditions de la lecture existante (international) ; la chaîne réelle n'affiche plus son tableau pour ce rôle, ses gestes (Confirmer le transit, etc.) restent. Captures relais-app.png et transitaire-app.png régénérées.
+
+## Phase E — écrans intérieurs (PR brouillon ui/v42-fidelite-interieurs, ne pas fusionner avant validation Opus + propriétaire)
+- État : PAUSE demandée (réajustement confié à GPT). Seul l'écran 1 (dossier PO) est entamé, aucun autre écran commencé. CI complète non jouée.
+- Fait : dossier PO en-tête (Dossier fournisseur · marché, fournisseur), en-tête canonique de parcours (frise locale à 6 pastilles retirée), Point d'attention (écarts projetés), tuiles Commandés / Conformes / Encore attendus / À étiqueter, « Réception & contrôle des articles » + « Arrivage partiel accepté », « Étiquetage & vérification », bilan soldé, Direction en lecture seule (« Lecture seule »), Récapitulatif en volet latéral (Contenu du dossier, Décisions et preuves en lignes visibles), libellés métier (plus de UUID, SUPPLIER_PACKAGE-…, SUPERSEDED ; colis remplacés masqués). Fichiers : hub-workstation.js/.css, operations-workspace.js.
+- Tests : tests/e2e/hub-v42-po-dossier.spec.js (absence de motif UUID/enum, Agent, Direction, bilan), unitaires canonical-hub-workstation et canonical-operations-workspace, e2e hub-global-board.
+- Captures : fidelite-v42/dossier-po-{agent,direction}-{app,maquette}.png.
+- Non projeté : « À étiqueter » côté Direction ; vignette, relais et rail par ligne, date d'arrivage prévue.
+- Reste : phases engagement/achat/paiement Direction (directionAction), Atelier multi-KOMBOX, Constitution du départ, exception/Historique PO, Gestion (7 onglets), commentaires au format maquette (nombre de messages).
+
+| Écran | Rôle | Élément maquette | App | Cat. | Statut |
+|---|---|---|---|---|---|
+| Dossier PO | tous | Frise 6 phases | en-tête canonique | a | fait |
+| Dossier PO | tous | Point d'attention (motif) | écarts projetés | a | fait |
+| Dossier PO | tous | Point d'attention « Arrivage en retard » | pas de date d'arrivage prévue projetée | c | à arbitrer (lecture PO : date prévue) |
+| Dossier PO | Direction | Réception en lecture seule | tableau Lecture seule | a/b | fait (à confirmer : l'admin perd le geste de réception) |
+| Dossier PO | Direction | Consulter l'achat depuis la réception | absent | b | à faire |
+| Dossier PO | Agent | Vignette, relais, rail par ligne | non projetés | c | à arbitrer |
+| Dossier PO | Agent | Non reçus = attendus − conformes − défaut | case Non reçu + total | a | partiel (colonne Non reçus fusionnée dans Reçus/confirmés) |
+| Dossier PO | Direction | Achat : justificatifs, règlement, API | à auditer | ? | à faire |
