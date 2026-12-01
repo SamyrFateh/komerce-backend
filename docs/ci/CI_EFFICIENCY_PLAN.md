@@ -119,3 +119,7 @@ Coûts résiduels attendus (à justifier au dossier) : couverture intégrale sur
 5. Mesure C9 (from_scratch) et C8 (overlap Playwright) : mesurer sur un run migration/dashboard réel avant toute décision.
 
 Limites de l'audit : chiffres de runs d'un échantillon de 3 PR ; les causes de doublons `edited` sont inférées (le payload de l'événement n'est pas exposé par l'API, seul `ready_for_review` est confirmé par `issues/5379/events`) ; ~150 workflows `staging-*` non analysés.
+
+## 8. Mesures avant/après (runs réels de #5385)
+
+Run de référence 46645370566 (SHA 525a2bd0, CI seule) : 118 s mural, 220 s runner, 6 jobs exécutés, verdict unique `success` à 12:23:43.
