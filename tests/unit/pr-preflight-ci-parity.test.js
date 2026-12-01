@@ -141,7 +141,7 @@ test('coverage reuse remains a CI-only proof and does not remove the local full-
   const path = require('path');
   const workflow = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'pr-enforcement.yml'), 'utf8');
   expect(workflow).toMatch(/reuse_coverage/);
-  expect(workflow).toMatch(/Reuse prior green unit coverage proof/);
+  expect(workflow).toMatch(/Unit coverage gates/);
   expect(workflow).toMatch(/test:unit:coverage/);
 });
 
@@ -221,5 +221,5 @@ test('quick publication mode preserves structural gates and delegates broad suit
   expect(BOUTIQUE_SCRIPTS['check:fast']).toBe('npm run check:fast:static && npm run test:unit');
   expect(BOUTIQUE_SCRIPTS['check:fast:static']).not.toMatch(/npm run test:unit/);
   expect(WORKFLOW).toMatch(/npm run pr:preflight -- --base "\$PREFLIGHT_BASE"/);
-  expect(WORKFLOW).toMatch(/test "\$PREFLIGHT_RESULT" = "success"/);
+  expect(WORKFLOW).toMatch(/ci-verdict-guard\.js/);
 });

@@ -22,8 +22,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  delta:
+    name: Delta since last green proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.delta.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      # CI-EFFICIENCY L6: surface fingerprint vs last green run of this workflow
+      # (instead of the whole-PR-diff `paths` trigger). Any doubt => the job runs.
+      - id: delta
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          WORKFLOW_FILE: .github/workflows/international-journey-certification.yml
+        run: node scripts/ci-path-delta-guard.js
   pg16-and-unit:
+    needs: delta
+    if: needs.delta.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:

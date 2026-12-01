@@ -8,6 +8,7 @@ on:
       - '.github/workflows/p0-central-hub-supplier-postgres.yml'
 permissions:
   contents: read
+  statuses: read
 jobs:
   central-hub-postgres:
     runs-on: ubuntu-24.04
@@ -152,5 +153,9 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Re-run canonical full PR preflight after merge reconciliation
-        run: npm run pr:preflight
+      - name: Require canonical verdict proof for this SHA (no preflight replay)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-require-verdict.js

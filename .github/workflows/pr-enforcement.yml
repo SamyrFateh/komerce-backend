@@ -31,9 +31,12 @@ permissions:
   actions: read
   statuses: write
 
+# CI-EFFICIENCY L1: one group per certification coordinates (PR + head). A run is never
+# cancelled by a non-content event; a newer head cancels older heads' runs through the
+# dispatcher (scripts/ci-dispatch-plan.js), and a cancelled run never publishes a verdict.
 concurrency:
-  group: pr-enforcement-${{ inputs.pr_number || github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-enforcement-${{ inputs.pr_number || github.event.pull_request.number }}-${{ inputs.head_sha || github.event.pull_request.head.sha }}
+  cancel-in-progress: false
 
 jobs:
   changes:
@@ -79,6 +82,8 @@ jobs:
       reuse_governance: ${{ steps.gate_reuse.outputs.reuse_governance }}
       reuse_provider_contracts: ${{ steps.gate_reuse.outputs.reuse_provider_contracts }}
       reuse_coverage: ${{ steps.gate_reuse.outputs.reuse_coverage }}
+      reuse_preflight: ${{ steps.gate_reuse.outputs.reuse_preflight }}
+      reuse_preflight_head: ${{ steps.gate_reuse.outputs.reuse_preflight_head }}
       reuse_previous_head: ${{ steps.gate_reuse.outputs.reuse_previous_head }}
       reuse_backend_head: ${{ steps.gate_reuse.outputs.reuse_backend_head }}
       reuse_migrations_head: ${{ steps.gate_reuse.outputs.reuse_migrations_head }}
@@ -122,10 +127,11 @@ jobs:
           HEAD_SHA: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
           HEAD_REF: ${{ inputs.head_ref || github.event.pull_request.head.ref }}
           BASE_SHA: ${{ inputs.base_sha || github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
         shell: bash
         run: |
           set -u
-          for gate in backend migrations from_scratch dashboard boutique governance provider_contracts; do
+          for gate in backend migrations from_scratch dashboard boutique governance provider_contracts preflight; do
             echo "reuse_${gate}=false" >> "$GITHUB_OUTPUT"
             echo "reuse_${gate}_reason=no-prior-proof" >> "$GITHUB_OUTPUT"
           done
@@ -332,34 +338,6 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # A backend PR can touch Boutique source. The strict coverage gate
-      # measures real Jest coverage in each source workspace, not root-only.
-      # Installing the Boutique test runner prevents a false non-measurable veto.
-      - name: Install Boutique Jest for strict touched-tests measurement
-        if: needs.changes.outputs.boutique_js == 'true' && needs.changes.outputs.unit_repair_only != 'true'
-        run: npm --prefix public/boutique ci --ignore-scripts --no-audit --no-fund
-
-      # ── Touched-tests (ex pr-governance.yml) ─────────────────────────────────
-      # Vérifie que tout code touché a un signal test. --strict active la
-      # complétion au contact (couverture Jest). Nécessite npm ci, donc ici
-      # plutôt que dans le job changes.
-      - name: Touched-tests signal (strict)
-        if: (needs.changes.outputs.backend == 'true') && needs.changes.outputs.unit_repair_only != 'true'
-        # workflow_dispatch does not populate github.event.pull_request.body.
-        # Fetch the actual PR body from the trusted GitHub API so the existing
-        # tests-or-documented-justification rule can enforce its contract.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          PR_BASE_REF: ${{ inputs.base_ref }}
-        run: |
-          set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
-          [[ "$PR_BASE_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo 'Invalid PR_BASE_REF'; exit 2; }
-          pr_body="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
-          git fetch origin "$PR_BASE_REF" --depth=1
-          node scripts/touched-tests-gate.js --base "origin/$PR_BASE_REF" --strict --pr-body "$pr_body"
-
       - name: Npm audit gate
         if: (needs.changes.outputs.backend == 'true') && needs.changes.outputs.unit_repair_only != 'true'
         run: npm run audit:gate
@@ -400,15 +378,7 @@ jobs:
 
       - name: Related unit tests subsumed by full coverage
         if: (needs.changes.outputs.backend == 'true') && needs.changes.outputs.unit_repair_only != 'true' && needs.changes.outputs.backend_source == 'true' && needs.changes.outputs.reuse_coverage != 'true'
-        run: echo "Skipped targeted related tests because the immediately following full unit coverage run executes the same Jest unit scope as a strict superset."
-      - name: Unit test coverage threshold
-        if: (needs.changes.outputs.backend_source == 'true') && needs.changes.outputs.unit_repair_only != 'true' && needs.changes.outputs.reuse_coverage != 'true'
-        run: npm run test:unit:coverage
-
-      - name: Reuse prior green unit coverage proof
-        if: (needs.changes.outputs.backend_source == 'true') && needs.changes.outputs.unit_repair_only != 'true' && needs.changes.outputs.reuse_coverage == 'true'
-        run: echo "Unit coverage proof reused from prior green Backend gate; latest HEAD delta touches no instrumented backend source."
-
+        run: echo "Skipped targeted related tests because the parallel 'Unit coverage gates' job executes the same Jest unit scope as a strict superset (its green result is required by the verdict)."
       - name: Target only the repaired failing unit tests
         if: needs.changes.outputs.unit_repair_only == 'true'
         env:
@@ -430,6 +400,87 @@ jobs:
       - name: Golden CDR — parité
         if: needs.changes.outputs.golden == 'true'
         run: node tools/golden-cdr/golden-cdr.js verify
+
+      - name: Prove gates did not mutate the tree
+        run: git diff --exit-code
+
+  metadata:
+    name: Metadata gates (PR body tests justification)
+    needs: changes
+    # PR body/title can change without a commit: this gate reads them live and is never
+    # reused, which lets Backend proofs depend on code only (CI-EFFICIENCY L3).
+    # Never conditioned on scope, reuse, rebase or repair: it always runs and must be `success`
+    # (a skipped Metadata gate is a missing proof => the verdict fails closed). Its steps only
+    # do work when the PR touches backend files (touched-tests contract).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.changes.outputs.backend == 'true'
+        with:
+          ref: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Deepen git history for the PR-wide touched-tests diff
+        if: needs.changes.outputs.backend == 'true'
+        run: git fetch --unshallow origin || true
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.backend == 'true'
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+        if: needs.changes.outputs.backend == 'true'
+      # A backend PR can touch Boutique source. The strict coverage gate
+      # measures real Jest coverage in each source workspace, not root-only.
+      # Installing the Boutique test runner prevents a false non-measurable veto.
+      - name: Install Boutique Jest for strict touched-tests measurement
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.boutique_js == 'true'
+        run: npm --prefix public/boutique ci --ignore-scripts --no-audit --no-fund
+
+      # ── Touched-tests (ex pr-governance.yml) ─────────────────────────────────
+      # Vérifie que tout code touché a un signal test. --strict active la
+      # complétion au contact (couverture Jest). Nécessite npm ci, donc ici
+      # plutôt que dans le job changes.
+      - name: Touched-tests signal (strict)
+        if: needs.changes.outputs.backend == 'true'
+        # workflow_dispatch does not populate github.event.pull_request.body.
+        # Fetch the actual PR body from the trusted GitHub API so the existing
+        # tests-or-documented-justification rule can enforce its contract.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          PR_BASE_REF: ${{ inputs.base_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
+          [[ "$PR_BASE_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo 'Invalid PR_BASE_REF'; exit 2; }
+          pr_body="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
+          git fetch origin "$PR_BASE_REF" --depth=1
+          node scripts/touched-tests-gate.js --base "origin/$PR_BASE_REF" --strict --pr-body "$pr_body"
+      - name: Metadata gate evaluated
+        run: echo "metadata gate evaluated (backend scope=${{ needs.changes.outputs.backend }})"
+
+  unit_coverage:
+    name: Unit coverage gates
+    needs: changes
+    # Own job (CI-EFFICIENCY L4): its proof is independent of the Backend static gates.
+    if: needs.changes.outputs.rebase_no_impact != 'true' && needs.changes.outputs.backend_source == 'true' && needs.changes.outputs.unit_repair_only != 'true' && needs.changes.outputs.reuse_coverage != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Deepen git history (allegro-golden-preflight-contract baseline, incident #1594)
+        run: git fetch --unshallow origin || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Unit test coverage threshold
+        run: npm run test:unit:coverage
 
       - name: Prove gates did not mutate the tree
         run: git diff --exit-code
@@ -833,7 +884,9 @@ jobs:
   preflight:
     name: Reproduce canonical PR preflight on exact head
     needs: changes
-    if: needs.changes.result == 'success'
+    # Reused on an identical input fingerprint (tree + base + contract incl. lockfile); the PR body is
+    # covered by the always-run Metadata gate, so a body edit never replays it.
+    if: needs.changes.result == 'success' && needs.changes.outputs.reuse_preflight != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -865,7 +918,7 @@ jobs:
   verdict:
     name: Required verdict
     if: always()
-    needs: [changes, preflight, provider_contracts, backend, migrations, from_scratch, dashboard, boutique, governance]
+    needs: [changes, preflight, metadata, unit_coverage, provider_contracts, backend, migrations, from_scratch, dashboard, boutique, governance]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -899,49 +952,89 @@ jobs:
             exit 1
           fi
 
-      - name: Aggregate scoped results
+      # CI-EFFICIENCY L2: scripts/ci-verdict-guard.js decides. Stale head or cancelled run =>
+      # nothing is published (the dispatcher's `pending` stays: fail-closed). To relaunch a
+      # cancelled certification of the CURRENT head: gh workflow run pr-enforcement.yml
+      # --ref <head_ref> -f pr_number=.. -f head_sha=.. -f base_sha=.. -f head_ref=.. -f base_ref=..
+      # (or push / edit the PR). Skipped never counts as green unless a proof is reused.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.head_sha }}
+          sparse-checkout: scripts
+          fetch-depth: 1
+      - name: Decide verdict (freshness guard + proof aggregation)
         id: aggregate
         env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
-          BACKEND_RESULT: ${{ needs.backend.result }}
-          PROVIDER_CONTRACTS_RESULT: ${{ needs.provider_contracts.result }}
-          MIGRATIONS_RESULT: ${{ needs.migrations.result }}
-          FROM_SCRATCH_RESULT: ${{ needs.from_scratch.result }}
-          DASHBOARD_RESULT: ${{ needs.dashboard.result }}
-          BOUTIQUE_RESULT: ${{ needs.boutique.result }}
-          GOVERNANCE_RESULT: ${{ needs.governance.result }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          RUN_HEAD: ${{ inputs.head_sha }}
+          RES_changes: ${{ needs.changes.result }}
+          RES_preflight: ${{ needs.preflight.result }}
+          RES_metadata: ${{ needs.metadata.result }}
+          RES_unit_coverage: ${{ needs.unit_coverage.result }}
+          RES_provider_contracts: ${{ needs.provider_contracts.result }}
+          RES_backend: ${{ needs.backend.result }}
+          RES_migrations: ${{ needs.migrations.result }}
+          RES_from_scratch: ${{ needs.from_scratch.result }}
+          RES_dashboard: ${{ needs.dashboard.result }}
+          RES_boutique: ${{ needs.boutique.result }}
+          RES_governance: ${{ needs.governance.result }}
+          OUT_backend: ${{ needs.changes.outputs.backend }}
+          OUT_golden: ${{ needs.changes.outputs.golden }}
+          OUT_backend_source: ${{ needs.changes.outputs.backend_source }}
+          OUT_migrations: ${{ needs.changes.outputs.migrations }}
+          OUT_db_rebuild_required: ${{ needs.changes.outputs.db_rebuild_required }}
+          OUT_integration_required: ${{ needs.changes.outputs.integration_required }}
+          OUT_e2e_api_required: ${{ needs.changes.outputs.e2e_api_required }}
+          OUT_dashboard: ${{ needs.changes.outputs.dashboard }}
+          OUT_boutique: ${{ needs.changes.outputs.boutique }}
+          OUT_governance: ${{ needs.changes.outputs.governance }}
+          OUT_provider_proof_only: ${{ needs.changes.outputs.provider_proof_only }}
+          OUT_reuse_backend: ${{ needs.changes.outputs.reuse_backend }}
+          OUT_reuse_coverage: ${{ needs.changes.outputs.reuse_coverage }}
+          OUT_reuse_migrations: ${{ needs.changes.outputs.reuse_migrations }}
+          OUT_reuse_from_scratch: ${{ needs.changes.outputs.reuse_from_scratch }}
+          OUT_reuse_dashboard: ${{ needs.changes.outputs.reuse_dashboard }}
+          OUT_reuse_boutique: ${{ needs.changes.outputs.reuse_boutique }}
+          OUT_reuse_governance: ${{ needs.changes.outputs.reuse_governance }}
+          OUT_reuse_provider_contracts: ${{ needs.changes.outputs.reuse_provider_contracts }}
+          OUT_reuse_preflight: ${{ needs.changes.outputs.reuse_preflight }}
+          OUT_rebase_no_impact: ${{ needs.changes.outputs.rebase_no_impact }}
+          OUT_unit_repair_only: ${{ needs.changes.outputs.unit_repair_only }}
         run: |
-          echo "changes=$CHANGES_RESULT"
-          echo "preflight=$PREFLIGHT_RESULT"
-          echo "backend=$BACKEND_RESULT"
-          echo "provider_contracts=$PROVIDER_CONTRACTS_RESULT"
-          echo "migrations=$MIGRATIONS_RESULT"
-          echo "from_scratch=$FROM_SCRATCH_RESULT"
-          echo "dashboard=$DASHBOARD_RESULT"
-          echo "boutique=$BOUTIQUE_RESULT"
-          echo "governance=$GOVERNANCE_RESULT"
-          test "$CHANGES_RESULT" = "success"
-          test "$PREFLIGHT_RESULT" = "success"
-          for result in "$PROVIDER_CONTRACTS_RESULT" "$BACKEND_RESULT" "$MIGRATIONS_RESULT" "$FROM_SCRATCH_RESULT" "$DASHBOARD_RESULT" "$BOUTIQUE_RESULT" "$GOVERNANCE_RESULT"; do
-            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-              echo "Scoped enforcement failed: $result"
-              exit 1
-            fi
-          done
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo 'Invalid PR_NUMBER'; exit 2; }
+          CURRENT_HEAD="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .head.sha)"
+          export CURRENT_HEAD
+          VERDICT_INPUT="$(node -e '
+            const e=process.env, t=v=>v===true||v==="true";
+            const o=Object.fromEntries(Object.entries(e).filter(([k])=>k.startsWith("OUT_")).map(([k,v])=>[k.slice(4),v]));
+            const res=Object.fromEntries(Object.entries(e).filter(([k])=>k.startsWith("RES_")).map(([k,v])=>[k.slice(4),v]));
+            process.stdout.write(JSON.stringify({results:res,
+              scope:{backend:t(o.backend)||t(o.golden),unit_coverage:t(o.backend_source),migrations:t(o.migrations),
+                from_scratch:t(o.db_rebuild_required)||t(o.integration_required)||t(o.e2e_api_required),
+                dashboard:t(o.dashboard),boutique:t(o.boutique),governance:t(o.governance),
+                provider_contracts:t(o.provider_proof_only),metadata:t(o.backend)},
+              reuse:{backend:t(o.reuse_backend),unit_coverage:t(o.reuse_coverage),migrations:t(o.reuse_migrations),
+                from_scratch:t(o.reuse_from_scratch),dashboard:t(o.reuse_dashboard),boutique:t(o.reuse_boutique),
+                governance:t(o.reuse_governance),provider_contracts:t(o.reuse_provider_contracts),preflight:t(o.reuse_preflight)},
+              rebaseNoImpact:t(o.rebase_no_impact),unitRepairOnly:t(o.unit_repair_only)}))')"
+          export VERDICT_INPUT
+          node scripts/ci-verdict-guard.js
 
       - name: Publish trusted Required verdict status
-        if: always()
+        # Only a fresh, non-cancelled run publishes; a stale run publishes nothing.
+        if: always() && steps.aggregate.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ inputs.head_sha }}
-          AGGREGATE_OUTCOME: ${{ steps.aggregate.outcome }}
+          AGGREGATE_STATE: ${{ steps.aggregate.outputs.state }}
         shell: bash
         run: |
           set -euo pipefail
           state=failure
           description='Trusted PR enforcement failed'
-          if [ "$AGGREGATE_OUTCOME" = 'success' ]; then
+          if [ "$AGGREGATE_STATE" = 'success' ]; then
             state=success
             description='Trusted PR enforcement passed'
           fi
