@@ -224,6 +224,20 @@ function summarizePurchaseOrders(market, payload) {
     const validBoxes=linkedBoxes.filter(b=>!['QUARANTINED','SUPERSEDED'].includes(b.state));
     const dispatched=validBoxes.filter(b=>b.state==='DISPATCHED');
     const handed=dispatched.filter(b=>shipmentLevel(b.shipment_stage)>=1);
+    const closed=validBoxes.filter(b=>['PACKED','DISPATCHED'].includes(b.state));
+    // Un lien est établi par l'allocation de la PO exacte, jamais par le seul order_id.
+    // Les lignes d'une autre PO dans la même KOMBOX ne sont pas incluses dans sa quantité.
+    const boxReferences=Array.isArray(payload.boxes)?validBoxes.filter(b=>b.reference).map(b=>({
+      reference:b.reference, state:b.state||null, quantity:qty([b]),
+      shipment_ref:b.shipment_ref||null, shipment_stage:b.shipment_stage||null,
+      relais_code:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.relais_code||null,
+      requested_transport_rail:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.requested_transport_rail||null,
+    })):null;
+    // fillable est paginé : un positif est une preuve de travail disponible ;
+    // une absence dans une page partielle n'est jamais un zéro.
+    const hasPackingSource=Array.isArray(payload.fillable)&&payload.fillable.some(row=>
+      String(row.purchase_order_id||'')===String(po.id)&&number(row.quantity)>0&&['QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED'].includes(row.source_state));
+    const packingSourceReady=hasPackingSource?true:Array.isArray(payload.fillable)&&payload.pagination?.fillable?.offset===0&&payload.pagination.fillable.has_more===false?false:null;
     result.push({
       id: po.id, reference: po.ref || po.id,
       market: market.code, supplier: po.supplier_name || null,
@@ -254,6 +268,8 @@ function summarizePurchaseOrders(market, payload) {
       // Réception complète ne signifie ni qualité validée, ni départ Hub.
       reception_complete: !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0,
       boxed_quantity:qty(validBoxes), dispatched_quantity:qty(dispatched), handed_quantity:qty(handed),
+      closed_box_quantity:Array.isArray(payload.boxes)?qty(closed):null,
+      packing_source_ready:packingSourceReady, box_references:boxReferences,
       box_count:validBoxes.length, shipment_count:new Set(validBoxes.map(b=>b.shipment_ref).filter(Boolean)).size,
     });
   }
@@ -279,7 +295,8 @@ function summarizeMarketPurchaseOrders(market, payload) {
     purchase_stage: row.purchase_stage, cancelled: row.cancelled,
     reception_complete: row.reception_complete,
     boxed_quantity: row.boxed_quantity, dispatched_quantity: row.dispatched_quantity,
-    handed_quantity: row.handed_quantity, box_count: row.box_count,
+    handed_quantity: row.handed_quantity, closed_box_quantity:row.closed_box_quantity,
+    packing_source_ready:row.packing_source_ready, box_count: row.box_count,
     shipment_count: row.shipment_count,
     market_scoped: true,
   }));

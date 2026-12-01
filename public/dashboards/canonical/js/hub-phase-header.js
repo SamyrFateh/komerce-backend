@@ -41,18 +41,20 @@
     const received = quantity(po.received);
     const boxed = quantity(po.boxed_quantity);
     const dispatched = quantity(po.dispatched_quantity);
+    const closed = quantity(po.closed_box_quantity);
     const handed = quantity(po.handed_quantity);
     const confirmed = Boolean(po.confirmed_at) || ['confirmed','partially_received','hub_received','received'].includes(po.purchase_stage) || po.purchase_step === 'received';
     const settled = po.physical_settled === true;
     const receptionStarted = settled || confirmed || received > 0;
     const allDispatched = settled && received > 0 && dispatched === received;
+    const allClosed = settled && received > 0 && closed === received;
     const allHanded = settled && received > 0 && handed === received;
     const states = {
       orders: linked > 0 ? 'done' : 'unknown',
       purchasing: confirmed ? 'done' : po.purchase_step || po.purchase_stage ? 'current' : 'unknown',
       hub_receipt: settled ? 'done' : receptionStarted ? 'current' : 'upcoming',
-      packing: allDispatched ? 'done' : boxed > 0 || dispatched > 0 ? 'current' : received > 0 ? 'unknown' : 'upcoming',
-      shipping: allHanded ? 'done' : dispatched > 0 || handed > 0 ? 'current' : boxed > 0 ? 'unknown' : 'upcoming',
+      packing: allClosed || allDispatched ? 'done' : boxed > 0 || dispatched > 0 || po.packing_source_ready === true ? 'current' : received > 0 ? 'unknown' : 'upcoming',
+      shipping: allHanded ? 'done' : closed > 0 || dispatched > 0 || handed > 0 ? 'current' : boxed > 0 ? 'unknown' : 'upcoming',
       relay_receipt: handed > 0 ? 'current' : 'upcoming',
     };
     // Le board PO actuel ne projette ni fermeture par unité ni attestation relais
@@ -63,6 +65,37 @@
       if (first) states[first.key] = 'warning';
     }
     return states;
+  }
+  const uniformStates = state => Object.fromEntries(PHASES.map(phase => [phase.key,state]));
+  const shipmentStages = ['hub_ready','handed_over','forwarder_received','in_transit','arrived','customs_released','local_delivery','relay_received'];
+  const departed = stage => shipmentStages.indexOf(stage) >= 1;
+  function projectShipmentList(shipments) {
+    if (!Array.isArray(shipments)) return uniformStates('unknown');
+    if (!shipments.length) return uniformStates('upcoming');
+    const allDeparted=shipments.every(s=>departed(s.stage));
+    const anyDeparted=shipments.some(s=>departed(s.stage));
+    const anyPrepared=shipments.some(s=>s.stage==='hub_ready');
+    return {...uniformStates('unknown'),packing:allDeparted?'done':'unknown',
+      shipping:allDeparted?'done':anyPrepared||anyDeparted?'current':'unknown',
+      // Le statut global ne remplace jamais l'attestation individuelle du relais.
+      relay_receipt:anyDeparted?'current':anyPrepared?'upcoming':'unknown'};
+  }
+  function projectRelayBoxes(rows) {
+    if (!Array.isArray(rows)) return uniformStates('unknown');
+    if (!rows.length) return uniformStates('upcoming');
+    const items = row => (row.box?.orders || []).flatMap(order=>order.items||[]);
+    const attested = item => quantity(item.expected)>0 && quantity(item.received)!==null && quantity(item.received_gap)!==null;
+    const complete = item => attested(item) && item.received_gap===0 && item.received===item.expected;
+    const allManifest = rows.every(row=>items(row).length>0 && items(row).every(i=>quantity(i.expected)>0));
+    const allReceived = allManifest && rows.every(row=>items(row).every(complete));
+    const gap = rows.some(row=>items(row).some(i=>attested(i)&&i.received_gap>0));
+    const someReceived = rows.some(row=>items(row).some(attested));
+    const allDeparted = rows.every(row=>departed(row.stage)||row.receivable===true||(items(row).length>0&&items(row).every(attested)));
+    const someDeparted = rows.some(row=>departed(row.stage)||row.receivable===true||items(row).some(attested));
+    return {orders:allManifest?'done':'unknown',purchasing:allManifest?'done':'unknown',
+      hub_receipt:allManifest?'done':'unknown',packing:allManifest?'done':'unknown',
+      shipping:allDeparted?'done':someDeparted?'current':'unknown',
+      relay_receipt:allReceived?'done':gap?'warning':someReceived||someDeparted?'current':'upcoming'};
   }
   function phaseStates(options = {}) {
     const index = PHASES.findIndex(phase => phase.key === options.active);
@@ -136,5 +169,5 @@
     return header;
   }
 
-  return Object.freeze({ PHASES, projectPurchaseOrder, render, markup, mount });
+  return Object.freeze({ PHASES, projectPurchaseOrder, projectShipmentList, projectRelayBoxes, render, markup, mount });
 });

@@ -407,3 +407,19 @@ test('V42 récapitulatif : destination et rail de la ligne PO, jamais d’une au
   expect(scoped.order_lines[0]).not.toHaveProperty('requested_transport_rail');
   expect(scoped.order_lines[0]).not.toHaveProperty('relais_code');
 });
+
+
+test('V42 : une KOMBOX peut appartenir à deux PO, seules leurs quantités propres sont projetées',()=>{
+ const mk=(id,ordered)=>({id,lines:[{order_id:'same-order',order_ref:'KAAAAAA',ordered,confirmed:ordered,received:ordered}]});
+ const payload={purchase_orders:[mk('p1',2),mk('p2',3)],boxes:[
+  {reference:'KM-AJ01-M-001',state:'PACKED',contents:[{purchase_order_id:'p1',qty:1,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'},{purchase_order_id:'p2',qty:3,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}]},
+  {reference:'KM-AJ01-M-002',state:'PICKED',contents:[{purchase_order_id:'p1',qty:1,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}]},
+ ],fillable:[{purchase_order_id:'p2',quantity:1,source_state:'QUALITY_CHECKED'}],pagination:{fillable:{offset:0,has_more:true}}};
+ const [a,b]=summarizePurchaseOrders({code:'KM'},payload);
+ expect(a.box_references.map(x=>[x.reference,x.quantity])).toEqual([['KM-AJ01-M-001',1],['KM-AJ01-M-002',1]]);
+ expect(b.box_references.map(x=>[x.reference,x.quantity])).toEqual([['KM-AJ01-M-001',3]]);
+ expect(a.closed_box_quantity).toBe(1);expect(b.closed_box_quantity).toBe(3);
+ expect(a.packing_source_ready).toBeNull();expect(b.packing_source_ready).toBe(true);
+ const scoped=require('../../services/hub-global-board').summarizeMarketPurchaseOrders({code:'KM'},payload);
+ expect(scoped[0]).not.toHaveProperty('box_references');
+});

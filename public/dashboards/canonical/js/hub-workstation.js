@@ -1060,6 +1060,18 @@
       for(const [label,value] of [['En KOMBOX',p.boxed_quantity],['Sortis du Hub',p.dispatched_quantity],['Remis au transitaire',p.handed_quantity]]){
         host.appendChild(make(doc,'p','',label+' · '+projected(value)));
       }
+      host.appendChild(make(doc,'h3','','KOMBOX associées'));
+      if(Array.isArray(p.box_references)){
+        if(!p.box_references.length)host.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Aucune KOMBOX associée.'));
+        for(const box of p.box_references){
+          const card=make(doc,'div','kmc-hub-po-v8-order');
+          card.append(make(doc,'strong','',projected(box.reference)),
+            make(doc,'p','kmc-hub-po-v8-muted',projected(box.relais_code)+' · '+railLabel(box.requested_transport_rail)),
+            make(doc,'p','',projected(box.quantity)+' article(s) de cette PO · '+receiptStateLabel(box.state)),
+            make(doc,'p','kmc-hub-po-v8-muted','Expédition : '+projected(box.shipment_ref)));
+          host.appendChild(card);
+        }
+      }else host.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Non projeté'));
       host.appendChild(make(doc,'h3','','Historique métier'));
       host.appendChild(make(doc,'p','kmc-hub-po-v8-muted',lastPOFact(p)||'Non projeté'));
     }

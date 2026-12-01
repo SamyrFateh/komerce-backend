@@ -424,7 +424,7 @@
   function v4Boxes(shipments,{includeReceived=false}={}){
     return (shipments||[]).flatMap(sh=>(sh.boxes||[]).filter(box=>includeReceived||
       (box.orders||[]).some(o=>(o.items||[]).some(i=>i.received==null||i.received_gap==null||Number(i.received_gap)>0))
-    ).map(box=>({shipment:sh.reference,receivable:sh.receivable===true,rail:sh.transport_mode,box})));
+    ).map(box=>({shipment:sh.reference,stage:sh.stage,receivable:sh.receivable===true,rail:sh.transport_mode,box})));
   }
   let relayScannerOn=false,relayMarketNow='';
   function renderV4(p,data){
@@ -481,7 +481,9 @@
       'Articles à contrôler':allBoxes.filter(b=>b.receivable&&!isReceived(b)).some(({box})=>itemsOf(box).some(i=>remainingToReceive(i)===null))?'Non projeté':allBoxes.filter(b=>b.receivable&&!isReceived(b)).reduce((n,{box})=>n+itemsOf(box).reduce((m,i)=>m+remainingToReceive(i),0),0),
       'Commandes alimentées':new Set(receivedBoxes.flatMap(({box})=>(box.orders||[]).map(o=>o.reference))).size,
     }:null;
-    const phase=global.KomerceHubPhaseHeader?global.KomerceHubPhaseHeader.markup({active:'relay_receipt',compact:true}):'';
+    const journey=global.KomerceHubPhaseHeader;
+    const scopedBoxes=Array.isArray(data?.shipments?.shipments)?(scan||search?boxes:allBoxes):null;
+    const phase=journey?journey.markup({states:journey.projectRelayBoxes(scopedBoxes),compact:true}):'';
     const scanner=market&&global.KomerceHubPhoneScanner?global.KomerceHubPhoneScanner.html({enabled:relayScannerOn,caption:'Scanner une KOMBOX arrivée, puis ses articles pour le tri.',
       last:scan?(boxes.length?{ok:true,message:'KOMBOX '+scan+' ouverte'}:{ok:false,message:'KOMBOX '+scan+' introuvable dans les manifestes chargés.'}):null,accepted:scan&&boxes.length?1:0}):'';
     const tabs=`<nav class="kmc-relay-v42-tabs" aria-label="Postes du relais"><a class="${tab==='receive'?'is-active':''}" href="${esc(v4Url(market,{tab:'receive'}))}" data-cockpit-nav data-relay-v42-tab="receive">Réception &amp; tri</a>`

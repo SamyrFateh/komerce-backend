@@ -3152,7 +3152,7 @@
     // V42 : un seul en-tête de parcours à six étapes (primitive partagée), phase selon le poste ouvert.
     if(globalThis.KomerceHubPhaseHeader&&!context.decisionOnly&&!context.focusOnly&&(context.mode==='execution'||context.mode==='relay-execution')){
       const active=context.mode==='relay-execution'?'relay_receipt':context.view==='labels'?'packing':'hub_receipt';
-      rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc,{active}));
+      rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc,{active,compact:true,previousDone:false}));
     }
     if(context.decisionOnly){
       header.querySelector('.kmc-workspace-kicker').textContent='DIRECTION HUB · DÉCISIONS';
