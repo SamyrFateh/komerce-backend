@@ -123,3 +123,5 @@ Limites de l'audit : chiffres de runs d'un échantillon de 3 PR ; les causes de 
 ## 8. Mesures avant/après (runs réels de #5385)
 
 Run de référence 46645370566 (SHA 525a2bd0, CI seule) : 118 s mural, 220 s runner, 6 jobs exécutés, verdict unique `success` à 12:23:43.
+
+Sonde rafale (sera revert).
