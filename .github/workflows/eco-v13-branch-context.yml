@@ -8,6 +8,9 @@ on:
       - 'public/dashboards/canonical/js/pricing-economic-cockpit.js'
       - 'tests/unit/pricing-economic-cockpit.test.js'
       - 'tests/e2e/pricing-atelier-mock.spec.js'
+      - 'services/economic-cost-reference-service.js'
+      - 'tests/unit/market-control-plane-service.test.js'
+      - 'tests/integration/economic-cost-center-api-postgres.test.js'
 permissions:
   contents: read
 concurrency:
@@ -30,4 +33,6 @@ jobs:
         run: |
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
           node --check tests/e2e/pricing-atelier-mock.spec.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js
+          node --check services/economic-cost-reference-service.js
+          node --check tests/integration/economic-cost-center-api-postgres.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js
