@@ -74,7 +74,8 @@ const HUB_LINES_SQL = `
     JOIN economic_structure_cost_events e ON e.id = a.source_event_id
    WHERE a.market_id = $1 AND EXISTS (
       SELECT 1 FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
-      WHERE p.structure_charge_id=e.charge_id AND c.market_id IS NULL AND c.code = 'HUB_CENTRAL'
+      WHERE p.structure_charge_id=e.charge_id AND c.market_id IS NULL AND (c.code = 'HUB_CENTRAL' OR
+        (c.code = 'LOG' AND EXISTS (SELECT 1 FROM economic_cost_families f WHERE f.id=p.family_id AND f.center_id=c.id AND f.code='HUB')))
    )
      AND a.event_kind = 'ATTRIBUTION'
      AND e.economic_from >= $2::timestamptz AND e.economic_to <= $3::timestamptz
@@ -93,7 +94,8 @@ const HUB_CROSS_PERIOD_SQL = `
        AND e.economic_from < $3::timestamptz AND e.economic_to > $2::timestamptz
        AND EXISTS (
          SELECT 1 FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
-          WHERE p.structure_charge_id=e.charge_id AND c.market_id IS NULL AND c.code='HUB_CENTRAL'
+          WHERE p.structure_charge_id=e.charge_id AND c.market_id IS NULL AND (c.code = 'HUB_CENTRAL' OR
+        (c.code = 'LOG' AND EXISTS (SELECT 1 FROM economic_cost_families f WHERE f.id=p.family_id AND f.center_id=c.id AND f.code='HUB')))
        )
   ), active AS (
     SELECT a.id,a.source_event_id,a.market_id,a.amount_kmf

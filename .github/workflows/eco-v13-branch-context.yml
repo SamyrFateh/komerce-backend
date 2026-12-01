@@ -10,6 +10,7 @@ on:
       - 'tests/e2e/pricing-atelier-mock.spec.js'
       - 'services/economic-cost-reference-service.js'
       - 'services/economic-cost-center-read-model.js'
+      - 'services/market-delegation-cost-statement-service.js'
       - 'public/dashboards/canonical/js/market-readonly-views.js'
       - 'public/dashboards/canonical/js/app.js'
       - 'public/dashboards/canonical/js/hub-workstation.js'
@@ -24,11 +25,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   targeted:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -48,4 +50,44 @@ jobs:
           node --check tests/e2e/pricing-atelier-mock.spec.js
           node --check services/economic-cost-reference-service.js
           node --check tests/integration/economic-cost-center-api-postgres.test.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-hub-workstation.test.js tests/unit/operations-workspace.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-hub-workstation.test.js tests/unit/operations-workspace.test.js tests/unit/market-delegation-cost-statement.test.js
+
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted dashboard Chromium contracts (simulated API)
+        run: npx playwright test tests/e2e/pricing-atelier-mock.spec.js tests/e2e/pricing-atelier-views.spec.js tests/e2e/market-readonly-views.spec.js --workers=2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eco-v13-chromium-evidence
+          path: .playwright-output/
+          if-no-files-found: warn
+  quick-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Existing quick preflight
+        run: npm run pr:preflight -- --quick
