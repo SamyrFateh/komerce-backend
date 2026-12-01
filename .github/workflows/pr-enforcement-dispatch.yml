@@ -4,9 +4,10 @@ on:
   pull_request_target:
     branches:
       - main
-    # Drafts are certified on opened/synchronize already. Ready-for-review
-    # changes no input to the certification; do not cancel the active proof.
-    # edited remains required: title/body/base can change governance or scope.
+    # Drafts are certified on opened/synchronize already. Ready-for-review changes no
+    # input to the certification; it must not cancel or replay the active proof.
+    # edited remains required: title/body/base can change governance or scope
+    # (scripts/ci-dispatch-plan.js ignores edits that touch none of them).
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -15,9 +16,10 @@ permissions:
   pull-requests: read
   statuses: write
 
+# Queue, never cancel: a dispatcher cancelled between `pending` and `dispatch` would lose an event.
 concurrency:
   group: pr-enforcement-dispatch-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   dispatch:
@@ -26,7 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Dispatch certification on exact internal PR branch
+      # pull_request_target checks out the trusted base branch: the planner is never PR-controlled.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci-dispatch-plan.js
+          fetch-depth: 1
+      - name: Plan and dispatch certification on exact internal PR branch
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -35,35 +42,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          pending_payload="$(node -e "process.stdout.write(JSON.stringify({state:'pending',context:'Required verdict',description:'Trusted PR enforcement in progress'}))")"
-          curl -fsSL -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            "https://api.github.com/repos/$REPOSITORY/statuses/$HEAD_SHA" \
-            -d "$pending_payload"
-
-          node - <<'NODE' > /tmp/dispatch.json
-          const payload = {
-            ref: process.env.HEAD_REF,
-            inputs: {
-              pr_number: String(process.env.PR_NUMBER),
-              head_sha: String(process.env.HEAD_SHA),
-              base_sha: String(process.env.BASE_SHA),
-              head_ref: String(process.env.HEAD_REF),
-              base_ref: String(process.env.BASE_REF),
-            },
-          };
-          process.stdout.write(JSON.stringify(payload));
-          NODE
-
-          curl -fsSL -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            "https://api.github.com/repos/$REPOSITORY/actions/workflows/pr-enforcement.yml/dispatches" \
-            --data-binary @/tmp/dispatch.json
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_CHANGES: ${{ toJSON(github.event.changes) }}
+        run: node scripts/ci-dispatch-plan.js

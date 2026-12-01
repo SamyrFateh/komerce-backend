@@ -24,12 +24,14 @@ describe('PR enforcement trusted dispatch', () => {
     expect(enforcement).toContain('workflow_dispatch:');
     expect(dispatcher).toContain('pull_request_target:');
     expect(dispatcher).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-    expect(dispatcher).toContain('/actions/workflows/pr-enforcement.yml/dispatches');
+    expect(dispatcher).toContain('scripts/ci-dispatch-plan.js');
     expect(dispatcher).toContain('actions: write');
     expect(dispatcher).toContain('statuses: write');
-    expect(dispatcher).toContain("state:'pending'");
-    expect(dispatcher).toContain("context:'Required verdict'");
-    expect(dispatcher).toContain('/statuses/$HEAD_SHA');
+    expect(dispatcher).toContain('cancel-in-progress: false');
+    const plan = fs.readFileSync(path.join(ROOT, 'scripts/ci-dispatch-plan.js'), 'utf8');
+    expect(plan).toContain("context: 'Required verdict'");
+    expect(plan).toContain('/actions/workflows/pr-enforcement.yml/dispatches');
+    expect(plan).not.toMatch(/graphql/i);
   });
 
   test('workflow dispatch certifies the exact supplied PR head and branch', () => {
@@ -39,6 +41,10 @@ describe('PR enforcement trusted dispatch', () => {
     expect(enforcement).toContain('event=workflow_dispatch&branch=$BRANCH_ENCODED');
     expect(enforcement).toContain("context:'Required verdict'");
     expect(enforcement).toContain('/statuses/$HEAD_SHA');
+  });
+
+  test('same-head runs are never cancelled by the workflow concurrency group', () => {
+    expect(enforcement).toMatch(/group: pr-enforcement-\$\{\{ inputs\.pr_number[^\n]*head_sha[^\n]*\}\}\n  cancel-in-progress: false/);
   });
 });
 

@@ -178,7 +178,7 @@ describe('CI coverage proof reuse', () => {
       scope:{ backend:true, backendSource:false },
     });
     expect(result.reuseCoverage).toBe(false);
-    expect(result.coverageReason).toBe('previous-backend-not-green');
+    expect(result.coverageReason).toBe('previous-coverage-not-green');
   });
 });
 
@@ -291,7 +291,8 @@ describe('CI exact HEAD repeated dispatch, no artificial proof',()=>{
   expect(r.reuse.dashboard).toBe(true);
   expect(r.reuse.from_scratch).toBe(true);
   expect(r.reuse.migrations).toBe(true);
-  expect(r.reuse.backend).toBe(false);
+  // Backend no longer reads PR metadata (touched-tests moved to the metadata gate).
+  expect(r.reuse.backend).toBe(true);
   expect(r.reuse.governance).toBe(false);
   expect(r.reuseCoverage).toBe(true);
   expect(r.proofRuns.dashboard).toBe(17);

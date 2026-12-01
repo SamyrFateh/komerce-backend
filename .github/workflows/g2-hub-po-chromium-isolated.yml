@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  statuses: read
 
 concurrency:
   group: g2-hub-po-ephemeral-chromium
@@ -53,11 +54,13 @@ jobs:
       - name: Repeat journey repaint and PO selection on the PR head
         if: github.event_name == 'pull_request'
         run: npx playwright test --config=playwright.g2-hub-po-isolated.config.js --grep 'centre de la carte|repeindre pendant' --repeat-each=20
-      - name: UX2 — ensure origin/main and execute required PR preflight
+      - name: UX2 — require the canonical verdict proof (no preflight replay)
         if: github.event_name == 'pull_request' && github.head_ref == 'fix/g6-ergonomie-ux2-hub-po-history'
-        run: |
-          git fetch origin main:refs/remotes/origin/main
-          npm run pr:preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-require-verdict.js
       - name: UX2 — verify before/after synthetic screenshots
         if: github.event_name == 'pull_request' && github.head_ref == 'fix/g6-ergonomie-ux2-hub-po-history'
         run: test -s test-artifacts/ux2/ux2-apres.png && test -s test-artifacts/ux2/ux2-historique-ouvert.png

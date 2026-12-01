@@ -18,6 +18,7 @@
 const fs = require('fs');
 const cp = require('child_process');
 const { classifyDiff } = require('./pr-enforcement-scope');
+const fingerprint = require('./ci-input-fingerprint');
 
 const JOBS = Object.freeze({
   backend: 'Backend gates',
@@ -27,7 +28,11 @@ const JOBS = Object.freeze({
   boutique: 'Boutique source gates',
   governance: 'Governance and feature-first gates',
   provider_contracts: 'Isolated provider contract proof gates',
+  // Reusable only on identical input fingerprint (tree + base + PR body).
+  preflight: 'Reproduce canonical PR preflight on exact head',
 });
+// Coverage is its own job: its proof no longer depends on the Backend conclusion.
+const COVERAGE_JOB = 'Unit coverage gates';
 
 function git(args) {
   const r = cp.spawnSync('git', args, { encoding: 'utf8' });
@@ -45,6 +50,15 @@ function normalizeJobs(payload) {
     name: String(job?.name || ''),
     conclusion: String(job?.conclusion || ''),
   }));
+}
+
+// Coverage proof: a green dedicated job, or (legacy runs / job skipped because
+// it was itself reused) a green Backend job. A failed or cancelled coverage job
+// is never a proof.
+function previousCoverageGreen(jobs) {
+  const cov = jobs.find(job => job.name === COVERAGE_JOB);
+  if (cov && cov.conclusion && cov.conclusion !== 'skipped') return cov.conclusion === 'success';
+  return previousJobGreen(jobs, 'backend');
 }
 
 function previousJobGreen(jobs, key) {
@@ -96,14 +110,14 @@ function computeReuse({
     return { reuse, reasons, reuseCoverage, coverageReason, reason: 'current-base-not-contained-in-previous-head' };
   }
 
-  const impact = gateImpact(scope);
+  const impact = { ...gateImpact(scope), preflight: true };
 
   // Coverage is a sub-proof of Backend. It may be reused more narrowly than the
   // entire Backend gate: test/tooling-only deltas still rerun touched-tests,
   // quality, contracts and related tests, but cannot lower coverage because no
   // instrumented backend source changed.
-  if (!previousJobGreen(jobs, 'backend')) {
-    coverageReason = 'previous-backend-not-green';
+  if (!previousCoverageGreen(jobs)) {
+    coverageReason = 'previous-coverage-not-green';
   } else if (!baseContained && baseSync.compatible?.backend !== true) {
     coverageReason = 'base-sync-proof-scope-changed';
   } else if (scope.backendSource) {
@@ -142,7 +156,7 @@ function computeReuse({
 
 // A skipped job is not a proof, but does not erase the last executed proof.
 // Scan newest to oldest; never cross a newer actual failure to reuse older green.
-function computeHistoryReuse({ currentHead, currentBase, candidates }) {
+function computeHistoryReuse({ currentHead, currentBase, candidates, currentFingerprints = null }) {
   const keys=Object.keys(JOBS);
   const reuse=Object.fromEntries(keys.map(k=>[k,false]));
   const reasons=Object.fromEntries(keys.map(k=>[k,'no-executed-proof']));
@@ -167,7 +181,10 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
     for(const key of keys){
       if(resolved.has(key))continue;
       const job=candidate.jobs.find(j=>j.name===JOBS[key]);
-      if(!job||job.conclusion==='skipped')continue;
+      const covJob=key==='backend'?candidate.jobs.find(j=>j.name===COVERAGE_JOB):null;
+      const backendRan=job&&job.conclusion!=='skipped';
+      const covRan=covJob&&covJob.conclusion&&covJob.conclusion!=='skipped';
+      if(!backendRan&&!covRan)continue;
       resolved.add(key);
       const dbToolChanged=key==='from_scratch'&&files.some(f=>[
         'scripts/integration-impact-scope.js','scripts/run-integration-tests.js',
@@ -175,11 +192,24 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
         'scripts/ci-migrate.js','scripts/recette/staging-reset-classification.js',
         'jest.config.js',
       ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
-      const metadataSensitive = sameHead && (key==='backend'||key==='governance');
+      // Backend no longer reads PR metadata (touched-tests moved to the metadata
+      // gate). Governance/Debt Zero and the preflight read PR comments/body live.
+      const metadataSensitive = sameHead && (key==='governance'||key==='preflight');
       const unverifiedCoordinates = sameHead && !exactCoordinates;
       const invalidated=proofContractChanged||dbToolChanged||metadataSensitive||unverifiedCoordinates;
       reuse[key]=!invalidated&&result.reuse[key];
       reasons[key]=unverifiedCoordinates?'same-head-base-not-proven':metadataSensitive?'same-head-metadata-recheck':invalidated?'proof-contract-changed':result.reasons[key];
+      // Input fingerprint: identical inputs + green job => valid proof (sound by
+      // construction, even if the delta classifier saw a touched/reverted file);
+      // different inputs => never reused. Missing fingerprints keep the delta rule.
+      const fpJobGreen=job&&job.conclusion==='success';
+      if(currentFingerprints&&candidate.fingerprints){
+        const cmp=fingerprint.compareGate(candidate.fingerprints,currentFingerprints,key);
+        if(!cmp.equal){reuse[key]=false;reasons[key]=cmp.reason;}
+        else if(fpJobGreen&&!metadataSensitive&&!unverifiedCoordinates&&!dbToolChanged){
+          reuse[key]=true;reasons[key]=cmp.reason;
+        }
+      }
       if(reuse[key]){
         proofHeads[key]=candidate.previousHead;
         proofRuns[key]=candidate.runId;
@@ -187,6 +217,11 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
       if(key==='backend'){
         reuseCoverage=!proofContractChanged&&!unverifiedCoordinates&&result.reuseCoverage;
         coverageReason=unverifiedCoordinates?'same-head-base-not-proven':proofContractChanged?'proof-contract-changed':result.coverageReason;
+        if(currentFingerprints&&candidate.fingerprints){
+          const cmp=fingerprint.compareGate(candidate.fingerprints,currentFingerprints,'coverage');
+          if(!cmp.equal){reuseCoverage=false;coverageReason=cmp.reason;}
+          else if(previousCoverageGreen(candidate.jobs)&&!unverifiedCoordinates){reuseCoverage=true;coverageReason=cmp.reason;}
+        }
         if(reuseCoverage){proofHeads.coverage=candidate.previousHead;proofRuns.coverage=candidate.runId;}
       }
     }
@@ -308,8 +343,15 @@ function collectHistory(runsPath,currentHead,currentBase){
         e2eImpact:require('./e2e-impact-scope').computeImpact,
       })};
     }
+    // Input fingerprints printed by the candidate's scope job (absent => delta rule only).
+    let fingerprints=null;
+    {
+      const scopeJob=data.jobs.find(j=>j.name==='Detect PR scope'&&j.conclusion==='success');
+      if(Number.isSafeInteger(scopeJob?.id))
+        fingerprints=fingerprint.parseLog(fetchActionsJsonOrLog(api+'/jobs/'+scopeJob.id+'/logs',token));
+    }
     candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
-      scope,ancestor:true,baseContained,baseSync,provenBase});
+      scope,ancestor:true,baseContained,baseSync,provenBase,fingerprints});
     const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
     if(required.every(key=>seen.has(JOBS[key])))break;
   }
@@ -349,7 +391,10 @@ function main(argv = process.argv.slice(2)) {
     if (!currentHead || !currentBase) throw new Error('missing-sha');
     if (runsPath) {
       const candidates=collectHistory(runsPath,currentHead,currentBase);
-      result={...computeHistoryReuse({currentHead,currentBase,candidates}),current_head:currentHead,current_base:currentBase,candidates:candidates.map(c=>({head:c.previousHead,run:c.runId,base_sync:c.baseSync}))};
+      const currentFingerprints=fingerprint.fingerprintsFromRef(currentHead,
+        {base:currentBase,bodySha:process.env.PR_BODY_SHA||''});
+      process.stdout.write(fingerprint.formatLine(currentFingerprints)+'\n');
+      result={...computeHistoryReuse({currentHead,currentBase,candidates,currentFingerprints}),current_head:currentHead,current_base:currentBase,candidates:candidates.map(c=>({head:c.previousHead,run:c.runId,base_sync:c.baseSync}))};
       appendOutput(output,result);
       process.stdout.write(JSON.stringify(result,null,2)+'\n');
       return;
@@ -395,6 +440,8 @@ if (require.main === module) main();
 
 module.exports = {
   JOBS,
+  COVERAGE_JOB,
+  previousCoverageGreen,
   normalizeJobs,
   previousJobGreen,
   gateImpact,
