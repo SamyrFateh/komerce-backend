@@ -1842,6 +1842,23 @@
 
   // Same physical controls in the canonical workshop and the Kanban. The
   // compact view passes an explicit destination/rail selection, not a client.
+  // Protected print image only. No issuance or custody transition on display.
+  async function renderWorkshopBoxQr(doc,context,box,host){
+    try{
+      const href=endpointFor(context.marketCode,'labels/boxes/'+encodeURIComponent(box.unit_id)+'/print?format=thermal');
+      const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const template=doc.createElement('template');template.innerHTML=await response.text();
+      const tickets=Array.from(template.content.querySelectorAll('section.ticket'));
+      const ticket=tickets[0],alias=ticket?.querySelector('.alias')?.textContent.trim();
+      const src=ticket?.querySelector('img.qr')?.getAttribute('src');
+      if(tickets.length!==1||!/^[A-HJ-NP-Z2-9]{8}$/.test(alias||'')||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src||''))throw Error('QR incohérent');
+      const image=doc.createElement('img');image.src=src;image.alt='QR KOMBOX '+box.reference;image.width=144;image.height=144;
+      image.style.display='block';
+      host.replaceChildren(image,text(doc,'strong','',alias),text(doc,'p','kmc-workspace-note','Scanner cette étiquette pour activer la KOMBOX.'));
+    }catch(error){host.textContent='QR KOMBOX indisponible · utiliser l’impression existante.';}
+  }
+
   function buildBoxPreparation(doc,context,d,{compact=false,selectedGroup=null,departureOnly=false}={}) {
     const field=(placeholder,label)=>{
       const input=doc.createElement('input');
@@ -2316,6 +2333,17 @@
         slot.appendChild(metrics);
       }
       slot.appendChild(createBar);
+      const availablePanel=doc.createElement('section');availablePanel.setAttribute('data-hub-workshop-available','');
+      if(marketWide){
+        availablePanel.appendChild(text(doc,'h3','','Articles à placer'));
+        const byAllocation=new Map();
+        for(const line of fillable){const key=String(line.allocation_id),prior=byAllocation.get(key);if(prior)prior.quantity+=Number(line.quantity||0);else byAllocation.set(key,{...line,quantity:Number(line.quantity||0)});}
+        for(const line of byAllocation.values()){
+          const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
+          row.append(text(doc,'strong','',line.product||'Article · Non projeté'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));availablePanel.appendChild(row);
+        }
+        if(!byAllocation.size)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article disponible.'));
+      }
       if(marketWide&&boxes.length){
         // One row per COMBOX; build physical action controls only for the chosen unit.
         // Do not infer a destination for an empty box: the first canonical placement determines it.
@@ -2368,6 +2396,7 @@
           const release=makeActionButton(doc,'Quitter cette KOMBOX','release-compact-box');
           release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];context.hubWithdrawalBoxId=null;selectedBoxId=null;showSelected();});
           actionPanel.appendChild(release);
+          const qr=text(doc,'div','kmc-workspace-note','Chargement du QR KOMBOX…');qr.setAttribute('data-hub-workshop-box-qr','');actionPanel.appendChild(qr);void renderWorkshopBoxQr(doc,context,current,qr);
           actionPanel.appendChild(composeCell(current));
         }
         for(const box of boxes){
@@ -2386,7 +2415,12 @@
         details.appendChild(text(doc,'summary','',box.reference+' · '+(BOX_STATE_LABELS[box.state]||box.state)+' · '+(box.contents||[]).reduce((n,r)=>n+Number(r.qty||0),0)+' article(s)'));
         details.appendChild(composeCell(box));list.appendChild(details);
       }
-      slot.appendChild(list);
+      if(marketWide){
+        const workbench=doc.createElement('div');workbench.setAttribute('data-hub-workshop-bench','');
+        workbench.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start';
+        list.style.minWidth='0';availablePanel.style.cssText='min-width:0;border:1px solid var(--kmc-line,#dce4e9);border-radius:8px;padding:10px';
+        workbench.append(list,availablePanel);slot.appendChild(workbench);
+      }else slot.appendChild(list);
       if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
       // V42 : les articles disponibles restent lisibles avant le choix ou le scan
       // d'une KOMBOX. Même projection filtrée que le geste canonique de placement.
