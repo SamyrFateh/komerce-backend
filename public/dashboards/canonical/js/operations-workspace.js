@@ -1910,6 +1910,7 @@
         };
         method.addEventListener('change',syncMethod);
         const fill=()=>{
+          if(resolvingArticle)return;
           if(!readyBoxCode(boxScan.value.trim())){
             setFeedback(context.root,'Scannez la référence ou le QR de cette COMBOX.','critical'); return;
           }
@@ -1937,22 +1938,29 @@
         };
         add.disabled=!options.length;
         const boxCamera=mobileScanControls(boxScan,'Caméra QR COMBOX');
-        const itemCamera=mobileScanControls(code,'Caméra QR article',async raw=>{
-          if(!/^KQ1_[A-F0-9]{32}$/i.test(raw)&&!/^[A-HJ-NP-Z2-9]{8}$/i.test(raw))return;
+        let resolvingArticle=false;
+        const resolveScannedArticle=async raw=>{
+          if(resolvingArticle)return;
+          if(!/^KQ1_[A-F0-9]{32}$/i.test(raw)&&!/^[A-HJ-NP-Z2-9]{8}$/i.test(raw)){setFeedback(context.root,'Code QR ou alias article non reconnu.','critical');return;}
+          resolvingArticle=true;add.disabled=true;
           try{
             const resolved=await jsonRequest(context.fetch,endpointFor(context.marketCode,
               'labels/resolve')+'?'+new URLSearchParams({code:raw}));
             if(resolved.label?.target_type!=='ARTICLE')throw new Error('Ce QR ne correspond pas à un article');
-            const index=options.findIndex(line=>String(line.allocation_id)===String(resolved.label.allocation_id));
-            if(index<0)throw new Error('Cet article ne figure pas parmi les quantités disponibles');
-            item.value=String(index);method.value='SCAN';syncMethod();code.value=raw;
+            if(code.value.trim()!==raw||!cell.isConnected)return;
+            const candidates=options.map((line,index)=>({line,index})).filter(({line})=>String(line.allocation_id)===String(resolved.label.allocation_id));
+            if(!candidates.length)throw new Error('Cet article ne figure pas parmi les quantités disponibles');
+            if(candidates.length!==1)throw new Error('Plusieurs réceptions sources : choisissez la ligne et utilisez la validation explicite.');
+            item.value=String(candidates[0].index);method.value='SCAN';syncMethod();qty.value='1';code.value=raw;
             setFeedback(context.root,'Article reconnu · vérifiez la COMBOX puis validez le placement.','success');
           }catch(error){
-            code.value='';setFeedback(context.root,'QR non autorisé ou non disponible : '+String(error.message||'contrôle requis'),'critical');
-          }
-        });
+            if(code.value.trim()===raw&&cell.isConnected)setFeedback(context.root,'QR non autorisé ou non disponible : '+String(error.message||'contrôle requis'),'critical');
+          }finally{resolvingArticle=false;add.disabled=!options.length;}
+        };
+        const itemCamera=mobileScanControls(code,'Caméra QR article',resolveScannedArticle);
         [boxScan,boxCamera,item,method,code,itemCamera,proof,qty,add].forEach(node=>cell.appendChild(node));
-        code.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();fill();}});
+        boxScan.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(readyBoxCode(boxScan.value.trim()))code.focus?.();}});
+        code.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(method.value==='MANUAL')fill();else void resolveScannedArticle(code.value.trim());}});
         proof.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();fill();}});
         add.addEventListener('click',fill);
         // V42 (C9) : retrait d'un article d'une COMBOX ouverte (REPACK inverse, même moteur côté serveur), scan COMBOX puis article ou preuve manuelle.
