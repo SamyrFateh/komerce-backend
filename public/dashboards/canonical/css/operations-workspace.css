@@ -2168,6 +2168,15 @@ body.kmc-shell-v4 .kmc-operations-workspace[data-workspace-mode="execution"] > .
 [data-hub-quality-v3] input[type="text"] { flex:1; width:100%; min-width:0; padding:5px; box-sizing:border-box; }
 [data-hub-quality-v3] .kmc-quality-v3-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:8px; }
 [data-hub-quality-v3] .kmc-quality-v3-footer p { margin:0; }
+[data-hub-quality-v3] .kmc-quality-v3-expected { font-size:20px; font-variant-numeric:tabular-nums; }
+[data-hub-quality-v3] .kmc-quality-v3-line-summary { display:block; font-size:12px; margin-top:5px; color:var(--muted,#536579); }
+[data-hub-quality-v3] tr[data-hub-quality-tone="gap"] td:first-child { border-inline-start:3px solid var(--warning,#b97716); }
+[data-hub-quality-v3] tr[data-hub-quality-tone="defect"] td:first-child,
+[data-hub-quality-v3] tr[data-hub-quality-tone="invalid"] td:first-child { border-inline-start:3px solid var(--danger,#b33b3b); }
+[data-hub-quality-v3] tr[data-hub-quality-tone="normal"] td:first-child { border-inline-start:3px solid var(--success,#23834a); }
+[data-hub-quality-v3] .kmc-quality-v3-inline { flex-wrap:wrap; }
+[data-hub-quality-v3] .kmc-quality-v3-check { font-size:12px; }
+
 
 /* UX-HUB-DENSITY-01 — ateliers ouverts depuis le Kanban, pas le parcours historique. */
 .kmc-hub-po-v8-actions .kmc-workshop-destination {margin:0 0 8px;font-size:13px;font-weight:650;}
