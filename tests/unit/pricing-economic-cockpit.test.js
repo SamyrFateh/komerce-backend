@@ -405,3 +405,13 @@ test('Gestion Hub adapter consumes the same scoped GET, rejects non-admin and ne
  expect(texts(root)).toContain('Current Hub');expect(texts(root)).not.toContain('Stale Hub');
  expect(pending[1].args[1]).toBe('/pricing/cost-centers?periodStart=2026-03-01');
 });
+
+test('group center cards display consolidated amounts, keep edits central and show unclassified scope',()=>{
+ const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters:[{code:'LOG',label:'Logistique'}],centers:[{id:'central',code:'LOG',label:'Logistique',budgetSummary:{totalEur:'100.00'}}],consolidatedReferences:{centers:[{code:'LOG',label:'Logistique',budgetSummary:{totalEur:'300.00'},sourceScopes:['CENTRAL','KM']}],totals:{budgetSummary:{totalEur:'300.00'}},unclassified:{structureEvidence:{unmapped:2}}}};
+ const host=createV7CostCenters(doc,model);
+ expect(texts(host)).toContain('300,00 EUR');
+ expect(texts(host)).toContain('Périmètres sources : CENTRAL, KM');
+ expect(texts(host)).toContain('À qualifier · groupe');
+ find(host,'Consulter référence centrale').click();
+ expect(texts(host)).toContain('100,00 EUR');expect(texts(host)).not.toContain('300,00 EUR');
+});

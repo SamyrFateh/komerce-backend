@@ -69,6 +69,7 @@
     const analytical=Array.isArray(model?.analyticalCenters)?model.analyticalCenters:null;
     const canonicalCodes=new Set((analytical||[]).map(c=>c.code));
     const legacyCenters=analytical?centers.filter(c=>!canonicalCodes.has(c.code)):[];
+    const consolidated=model?.scope==='GROUP'?model.consolidatedReferences:null;
     const families=Array.isArray(model?.families)?model.families:[];
     const posts=Array.isArray(model?.posts)?model.posts:[];
     const resources=Array.isArray(model?.resources)?model.resources:[];
@@ -109,11 +110,12 @@
       const center=centers.find(c=>c.id===state.centerId);
       const heading=el(doc,'div','kmc-v7-heading');
       heading.append(el(doc,'h3','',center?center.label:'Centres de coûts'),
-        el(doc,'p','',model?.scope==='GROUP'?(model.referenceScope==='CENTRAL_ONLY'?'Références centrales · consolidation des centres à rapprocher · ':'Centres groupe · ')+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
+        el(doc,'p','',model?.scope==='GROUP'?(model.referenceScope==='CENTRAL_ONLY'?(consolidated&&!center?'Groupe · références consolidées, couverture partielle · ':'Références centrales · consolidation des centres à rapprocher · '):'Centres groupe · ')+(model.periodStart||''):('Marché '+(model?.marketCode||'')+' · '+(model?.periodStart||''))));
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
-      host.append(heading,metrics(center?center.budgetSummary:model?.budgetSummary,center?center.commitmentSummary:model?.commitmentSummary,center?center.structureEvidence:model?.structureEvidence,center?center.recordedBalance:model?.recordedBalance));
+      const total=!center&&consolidated?consolidated.totals:model;
+      host.append(heading,metrics(center?center.budgetSummary:total?.budgetSummary,center?center.commitmentSummary:total?.commitmentSummary,center?center.structureEvidence:total?.structureEvidence,center?center.recordedBalance:total?.recordedBalance));
       if(!center){
-        const overBudget=centers.filter(c=>c.recordedBalance?.status==='RECORDED_OVER_BUDGET');
+        const overBudget=(consolidated?consolidated.centers:centers).filter(c=>c.recordedBalance?.status==='RECORDED_OVER_BUDGET');
         if(!overBudget.length)state.onlyOverBudget=false;
         if(overBudget.length){
           host.append(button(state.onlyOverBudget?'Tous les centres':'Centres en écart',()=>{
@@ -127,16 +129,23 @@
           card.append(el(doc,'h4','',c.label),el(doc,'p','',c.id?(c.is_active?'Centre actif':'Centre à configurer'):'Référence non initialisée'),
             metric('Charges constatées',structureText(c.structureEvidence)),metric('Budget enregistré (EUR)',budgetText(c.budgetSummary)),metric('Engagements ouverts (EUR)',commitmentTotal(c.commitmentSummary)),
             metric('Disponible',balanceText(c.recordedBalance)),el(doc,'p','kmc-v7-coverage',c.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart sur faits enregistrés':'Couverture économique non rapprochée'));
-          if(c.id)card.append(button('Consulter',()=>{state.centerId=c.id;state.familyId=null;state.postId=null;render();}));
+          if(c.id)card.append(button(consolidated&&canonicalCodes.has(c.code)?'Consulter référence centrale':'Consulter',()=>{state.centerId=c.id;state.familyId=null;state.postId=null;render();}));
+          if(c.sourceScopes)card.append(el(doc,'p','kmc-v7-coverage','Périmètres sources : '+(c.sourceScopes.join(', ')||'Aucun poste')));
           target.append(card);
         }
         const visible=state.onlyOverBudget?overBudget:centers;
-        const canonicalCards=analytical
+        const canonicalCards=consolidated
+          ? (state.onlyOverBudget?overBudget:consolidated.centers).map(d=>({...centers.find(c=>c.code===d.code),...d}))
+          : analytical
           ? (state.onlyOverBudget?visible.filter(c=>canonicalCodes.has(c.code)):analytical.map(d=>centers.find(c=>c.code===d.code)||d))
           :visible;
         for(const c of canonicalCards)cardFor(c,grid);
         if(!canonicalCards.length&&!analytical)grid.append(el(doc,'p','kmc-v7-empty','Aucun centre enregistré dans ce périmètre.'));
         host.append(grid);
+        if(consolidated){
+          const u=consolidated.unclassified;
+          host.append(el(doc,'h4','','À qualifier · groupe'),metrics(u?.budgetSummary,u?.commitmentSummary,u?.structureEvidence,u?.recordedBalance),el(doc,'p','kmc-v7-coverage','Références historiques et faits non rattachés ; aucune reclassification automatique. Charges non rapprochées : '+(u?.structureEvidence?.unmapped??'Non disponible')));
+        }
         if(legacyCenters.length){
           const legacy=el(doc,'details','kmc-v7-commitment'), legacyGrid=el(doc,'div','kmc-v7-center-grid');
           legacy.append(el(doc,'summary','','À qualifier · anciennes références ('+legacyCenters.length+')'),

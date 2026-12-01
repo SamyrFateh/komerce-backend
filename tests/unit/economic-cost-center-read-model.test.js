@@ -19,7 +19,9 @@ function projection(postRows=[],commitmentRows=[],structureRows=[],market=false)
   if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
   else mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok([{currency:'XAF'}]));
   // FX rate unavailable on the synthetic read, then COMMIT.
-  mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
+  if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
 }
 test('reject unauthenticated and implicit scope',async()=>{
   await expect(readCostCenters(null,{marketCode:null,periodStart:month})).rejects.toMatchObject({status:401});
@@ -282,4 +284,16 @@ test('Hub activity selects explicitly owned posts only, no generic LOG, service 
  expect(projector).toHaveBeenCalledWith(structureEvents.slice(0,2));
  expect(result.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
  expect(result.budgetSummary.totalEur).toBeNull();
+});
+
+test('group reference rollup counts external events once and separates unmapped sources',async()=>{
+ const {projectConsolidatedReferences}=require('../../services/economic-cost-center-read-model');
+ const posts=[{id:'p1',center_code:'LOG',market_code:'KM',budget_eur:'100.00'},{id:'p2',center_code:'LOG',market_code:null,budget_eur:'200.00'},{id:'old',center_code:'HUB_CENTRAL',budget_eur:'20.00'}];
+ const events=[{post_id:'p1',whole_period:true,amount_kmf:'100.00'},{post_id:'p2',whole_period:true,amount_kmf:'200.00'},{post_id:'old',whole_period:true,amount_kmf:'30.00'},{post_id:null,whole_period:true,amount_kmf:'40.00'}];
+ const x=await projectConsolidatedReferences(posts,[],events,async e=>structureEvidenceSummary(e));
+ expect(x.centers).toHaveLength(6);
+ expect(x.centers.find(c=>c.code==='LOG')).toMatchObject({budgetSummary:{totalEur:'300.00'},structureEvidence:{amountKmf:'300.00'},postCount:2,sourceScopes:['CENTRAL','KM']});
+ expect(x.unclassified.structureEvidence).toMatchObject({amountKmf:'30.00',unmapped:1});
+ expect(x.totals.structureEvidence).toMatchObject({amountKmf:'330.00',unmapped:1});
+ expect(x.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
 });
