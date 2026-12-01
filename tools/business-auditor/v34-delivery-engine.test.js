@@ -150,6 +150,10 @@ test('durable Finance drift is visible in quick mode and blocks legacy physical 
  assert.doesNotThrow(()=>validateDiscovery(report,sha,{staticOnly:true}));
  assert.throws(()=>validateDiscovery(report,sha),/non-static deferred calibration/);
  assert.throws(()=>validateDiscovery({...report,calibration:{...finance,blocked:[]}},sha,{staticOnly:true}),/missing source-derived evidence/);
- const base=baseline('/tmp/mock');base.sourceDiscovery.calibration=q;
+ const source=baseline('/tmp/mock');
+ source.sourceDiscovery.calibration=q;
+ const base=assemble({...source,mode:'quick',physical:null,data:{status:'NOT_RUN',rules:[]},
+  coverage:source.coverage.map(c=>({...c,physicalCaseIds:[],status:'NOT_PHYSICALLY_COVERED'}))},{},false);
+ assert.equal(base.summary.physicalCasesTotal,0);
  assert.match(digest(base),/finance : RECALIBRATION_REQUIRED.*NOT_PHYSICALLY_COVERED/);
 });
