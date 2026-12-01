@@ -613,6 +613,8 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(table.locator('tbody tr')).toHaveCount(30);
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
   await expect(page.locator('[data-hub-workshop-destination]')).toHaveText('M01 · Maritime (rail demandé)');
+  await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30À placer');
+  await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30Ouvertes');
   await expect(page.getByLabel('Relais puis rail demandé')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-box-action]');
   await expect(panel).toBeHidden();
@@ -623,6 +625,12 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toBeVisible();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-001')).toHaveCount(0);
   await expect(panel.getByRole('button',{name:'Placer l’article dans la COMBOX'})).toHaveCount(1);
+  await expect(panel.locator('[data-hub-box-manifest]')).toContainText('Aucun article placé.');
+  await panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002').fill('KOM-BOX-002');
+  await panel.getByRole('button',{name:'Quitter cette KOMBOX'}).click();
+  await expect(panel).toBeHidden();
+  await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
+  await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toHaveValue('');
   const geometry=await table.evaluate(el=>{
     const rows=[...el.querySelectorAll('tbody tr')],viewport=el.parentElement;
     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,
@@ -652,6 +660,8 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   const table=page.locator('[data-hub-compact-departure-table]');
   await expect(table.locator('tbody tr')).toHaveCount(30);
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
+  await expect(page.locator('[data-hub-departure-metrics]')).toContainText('28À sortir du Hub');
+  await expect(page.locator('[data-hub-departure-metrics]')).toContainText('2À rattacher');
   await expect(page.getByLabel('Relais de destination')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-departure-action]');
   await table.getByRole('button',{name:'Scanner KOM-BOX-001'}).click();
