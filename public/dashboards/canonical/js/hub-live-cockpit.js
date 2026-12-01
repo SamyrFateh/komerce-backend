@@ -304,26 +304,33 @@
         waiting.appendChild(el(doc,'strong','',label));rootEl.appendChild(waiting);state.form=null;return rootEl;
       }
       const list = el(doc, 'div', 'hlc-actions');
-      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:ctx.decisionOnly==='buy'?['submit-po','record-sent','confirm-po','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','authorize-payment','download-commitment-pdf']);
+      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:ctx.decisionOnly==='buy'?['submit-po','record-sent','confirm-po','report-anomaly','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','report-anomaly','authorize-payment','download-commitment-pdf']);
       // Le paiement est une décision distincte, jamais proposée sur un brouillon
       // (même si l'engagement vient d'être approuvé). Les droits et les autres
       // prérequis restent ceux du moteur canonique.
       const actions = actionsFor().filter(a => allowed.has(a.key) &&
         (ctx.decisionOnly!=='buy'||viewer?.can_authorize_commitment===true) &&
+        (a.key!=='report-anomaly'||!ctx.compactPO||viewer?.can_authorize_commitment===true) &&
         (a.key !== 'authorize-payment' || po.status !== 'draft'));
       if(ctx.compactPO===true&&!ctx.decisionOnly){
-        const decisionKeys=new Set(['authorize-commitment','authorize-payment','download-commitment-pdf']);
-        const operational=actions.filter(a=>!decisionKeys.has(a.key));
-        const decisions=actions.filter(a=>decisionKeys.has(a.key));
-        if(operational.length){
-          list.appendChild(el(doc,'h4','','Action d’achat'));
-          for(const a of operational)appendAction(list,a);
-        }
-        if(decisions.length){
+        // V42 : distinguer achat, confirmation fournisseur et paiement.
+        // On réutilise les actions filtrées et leur autorité serveur.
+        const groups=[
+          ['purchase','Achat fournisseur',['authorize-commitment','submit-po','record-sent','download-commitment-pdf']],
+          ['confirmation','Confirmation fournisseur',['confirm-po','report-anomaly']],
+          ['payment','Règlement fournisseur',['authorize-payment']],
+        ];
+        for(const [key,title,keys] of groups){
+          const items=actions.filter(a=>keys.includes(a.key));
+          if(!items.length)continue;
           const section=el(doc,'section','hlc-compact-direction-actions');
           section.setAttribute('data-hlc-compact-direction-actions','');
-          section.appendChild(el(doc,'h4','','Décisions & documents · Direction'));
-          for(const a of decisions)appendAction(section,a);
+          section.setAttribute('data-hlc-v42-purchase-section',key);
+          section.appendChild(el(doc,'h4','',title));
+          for(const a of items){
+            const label=a.key==='confirm-po'?'Confirmer':a.key==='report-anomaly'?'Signaler une anomalie':a.label;
+            appendAction(section,{...a,label});
+          }
           list.appendChild(section);
         }
       }else for (const a of actions) appendAction(list,a);
@@ -723,7 +730,7 @@
         form.appendChild(el(doc, 'p', 'hlc-zone-hint', compact?'Confirmation intégrale par défaut. Indiquez uniquement les quantités non confirmées.':'Quantités confirmées par le fournisseur (déclaratif, pas une réception). Le reliquat éventuel redevient un besoin ouvert.'));
         const gaps=compact?el(doc,'details','hlc-confirm-gaps'):null;
         if(gaps){
-          gaps.appendChild(el(doc,'summary','','Signaler un écart fournisseur'));
+          gaps.appendChild(el(doc,'summary','','Quantités non confirmées (confirmation partielle)'));
           form.appendChild(gaps);
         }
         const tally=compact?el(doc,'p','hlc-meta',''):null;
