@@ -1,0 +1,22 @@
+name: ECO V13 — carte-first continuité des sources
+on:
+  push:
+    branches: ['feat/5280-eco-v13-source-continuity']
+    paths: ['.github/workflows/eco-v13-source-context.yml']
+permissions:
+  contents: read
+jobs:
+  context:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 88400ceaeb1b25bb2066ca44169a33f462aad719
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm run agent:context -- --pack service --feature economic-engine
+      - run: npm run arch:impact -- economic-engine
