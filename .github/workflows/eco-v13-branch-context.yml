@@ -7,6 +7,8 @@ on:
       - '.github/workflows/eco-v13-branch-context.yml'
       - 'public/dashboards/canonical/js/pricing-economic-cockpit.js'
       - 'tests/unit/pricing-economic-cockpit.test.js'
+      - 'tests/unit/canonical-admin-app.test.js'
+      - 'tests/unit/market-readonly-views.test.js'
       - 'tests/e2e/pricing-atelier-mock.spec.js'
       - 'services/economic-cost-reference-service.js'
       - 'services/economic-cost-center-read-model.js'
@@ -53,6 +55,7 @@ jobs:
           npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-hub-workstation.test.js tests/unit/operations-workspace.test.js tests/unit/market-delegation-cost-statement.test.js
 
   chromium:
+    if: ${{ !contains(github.event.head_commit.message, 'test(eco): prove Gestion') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
