@@ -26876,7 +26876,7 @@
         "entry": "GET /api/markets/:code/client-requests",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26884,7 +26884,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26892,7 +26892,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/messages",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26900,7 +26900,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26908,7 +26908,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/close",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/close",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26916,7 +26916,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/reopen",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/reopen",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26924,7 +26924,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/hub-share",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26932,7 +26932,7 @@
         "entry": "DELETE /api/markets/:code/client-requests/:ref/hub-share",
         "method": "DELETE",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26940,32 +26940,32 @@
         "entry": "GET /api/hub/client-requests",
         "method": "GET",
         "path": "/api/hub/client-requests",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "POST /api/hub/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/hub/client-requests/{id}/messages",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
@@ -49737,6 +49737,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/unit/purchasing-line-anomaly.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/supplier-source-resolution-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -57393,26 +57397,6 @@
         "msg": "entrée contract.exposes non parseable (attendu \"METHOD /path\")"
       },
       {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests/{id}",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests/{id}/attachments/{id}",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}/attachments/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / POST /api/hub/client-requests/{id}/messages",
-        "msg": "contract.exposes déclare \"POST /api/hub/client-requests/{id}/messages\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
         "type": "EXPOSED-ROUTE-UNRESOLVED",
         "ref": "infrastructure / GET /*.html",
         "msg": "\"GET /*.html\" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
@@ -57457,8 +57441,8 @@
       "signals": 6,
       "debt": 6,
       "expectedTopology": 46,
-      "generatorLimitations": 16,
-      "classifiedCandidates": 68
+      "generatorLimitations": 12,
+      "classifiedCandidates": 64
     }
   }
 }
