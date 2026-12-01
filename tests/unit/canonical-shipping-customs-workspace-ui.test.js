@@ -95,5 +95,7 @@ test('le workspace capture avant le remplacement DOM et restaure après le rendu
 
 test('V42 : le poste Transitaire monte l\'en-tête unique de parcours (phase Expédition) via la primitive partagée', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../public/dashboards/canonical/js/shipping-customs-workspace.js'), 'utf8');
-  expect(src).toContain("KomerceHubPhaseHeader.render(doc, { active: 'shipping', compact: transit })");
+  expect(src).toContain("const journeyHeader=globalThis.KomerceHubPhaseHeader");
+  expect(src).toContain("journeyHeader.render(doc,{states:journeyHeader.projectShipmentList(shipments),compact:true})");
+  expect(src).toContain("payload.internationalError||!Array.isArray(payload.international)?null");
 });

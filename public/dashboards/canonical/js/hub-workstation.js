@@ -1463,12 +1463,16 @@
           const lines=Array.isArray(p.order_lines)?p.order_lines:[];
           if(lines.length){
             const table=make(doc,'table','kmc-hub-po-receipt-table'),head=make(doc,'thead',''),hr=make(doc,'tr',''),body=make(doc,'tbody','');
-            for(const label of ['Article','Commandés','Reçus','Conformes','En défaut','Non reçus'])hr.appendChild(make(doc,'th','',label));
+            table.setAttribute('role','table');head.setAttribute('role','rowgroup');body.setAttribute('role','rowgroup');hr.setAttribute('role','row');
+            for(const label of ['Article','Commandés','Reçus','Conformes','En défaut','Non reçus']){
+              const th=make(doc,'th','',label);th.setAttribute('scope','col');th.setAttribute('role','columnheader');hr.appendChild(th);
+            }
             head.appendChild(hr);table.append(head,body);
             for(const line of lines){
-              const row=make(doc,'tr',Number(line.missing)>0?'is-gap':'');
+              const row=make(doc,'tr',Number(line.missing)>0?'is-gap':'');row.setAttribute('role','row');
               const article=make(doc,'td','');article.append(make(doc,'strong','',line.product||'Article · Non projeté'),make(doc,'small','kmc-hub-po-v8-muted','Commande '+projected(line.order_ref)));
               row.append(article,make(doc,'td','',projected(line.ordered)),make(doc,'td','',projected(line.received)),make(doc,'td','',projected(line.conforming)),make(doc,'td','',projected(line.anomaly)),make(doc,'td','',projected(line.missing)));
+              for(const cell of row.children)cell.setAttribute('role','cell');
               body.appendChild(row);
             }
             receipt.appendChild(table);
