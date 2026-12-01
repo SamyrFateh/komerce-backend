@@ -1090,7 +1090,7 @@
         top.appendChild(heading);
         if(user?.role==='admin'){
           const manage=make(doc,'a','kmc-hub-po-v8-manage','Gestion');
-          manage.setAttribute('href',HUB_PATH+'?branch=direction');manage.setAttribute('data-hub-v8-manage','');top.appendChild(manage);
+          manage.setAttribute('href',HUB_PATH+'?branch=direction&view=management');manage.setAttribute('data-hub-v8-manage','');top.appendChild(manage);
         }
         visualControls=make(doc,'div','kmc-hub-po-v8-board-controls');
         const toolbar=make(doc,'div','kmc-hub-po-v8-toolbar');
@@ -1901,6 +1901,82 @@
     }
   }
 
+  // V42 Gestion : rubriques du mock, données issues des deux lecteurs existants.
+  async function renderV42Management(host,{document:doc,fetch:fetchFn,user,location}={}){
+    if(user?.role!=='admin')throw Error('Accès Gestion Hub réservé');
+    const tabs=[['activity','Activité'],['purchases','Achats & fournisseurs'],['finance','Finance & coûts'],['settings','Administration']];
+    const params=new URLSearchParams(safe(location?.search));
+    const state=host._v42Management||(host._v42Management={tab:tabs.some(([key])=>key===params.get('managementTab'))?params.get('managementTab'):'activity',market:params.get('managementMarket')||'ALL'});
+    const [br,ar]=await Promise.allSettled([requestJSON(fetchFn,'/api/hub/board?view=po'),requestJSON(fetchFn,'/api/hub/administration')]);
+    if(host.isConnected===false)return null;
+    const board=br.status==='fulfilled'&&br.value.scope==='HUB_GLOBAL'&&Array.isArray(br.value.purchase_orders)?br.value:null;
+    const admin=ar.status==='fulfilled'&&ar.value.scope==='HUB_ADMINISTRATION_GLOBAL'&&Array.isArray(ar.value.purchase_orders)?ar.value:null;
+    const markets=[...new Set([...(board?.markets||[]),...(admin?.markets||[])])].filter(m=>/^[A-Z]{2}$/.test(m)).sort();
+    if(state.market!=='ALL'&&!markets.includes(state.market))state.market='ALL';
+    const pos=(board?.purchase_orders||[]).filter(p=>!p.cancelled),adminRows=admin?.purchase_orders||[];
+    const ref=p=>{const value=safe(p.reference).trim();return !value||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)?'Non projeté':value;};
+    const money=(amount,currency)=>Number.isFinite(amount)&&currency?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(amount)+' '+currency:'Non projeté';
+    const link=(label,href)=>{const a=make(doc,'a','kmc-hub-app-branch',label);a.setAttribute('href',href);return a;};
+    const matchMarket=market=>state.market==='ALL'||safe(market).split(' · ').includes(state.market);
+    const section=(title,key)=>{const node=make(doc,'section','kmc-hub-po-v8-summary');node.setAttribute('data-hub-management-section',key);node.appendChild(make(doc,'h3','',title));return node;};
+    const table=(headers,rows,empty)=>{
+      const viewport=make(doc,'div','kmc-hub-board-scroll'),t=make(doc,'table','kmc-hub-board kmc-hub-admin-table');
+      const head=make(doc,'thead'),h=make(doc,'tr');headers.forEach(label=>h.appendChild(make(doc,'th','',label)));head.appendChild(h);t.appendChild(head);
+      const body=make(doc,'tbody');
+      for(const row of rows){const tr=make(doc,'tr');for(const value of row){const cell=make(doc,'td','');if(value&&typeof value==='object')cell.appendChild(value);else cell.textContent=projected(value);tr.appendChild(cell);}body.appendChild(tr);}
+      if(!rows.length){const tr=make(doc,'tr'),td=make(doc,'td','',empty);td.colSpan=headers.length;tr.appendChild(td);body.appendChild(tr);}
+      t.appendChild(body);viewport.appendChild(t);return viewport;
+    };
+    const frame=make(doc,'section','kmc-hub-po-visual kmc-hub-v42-management');frame.setAttribute('data-hub-v42-management','');
+    const top=make(doc,'div','kmc-hub-po-v8-topline'),identity=make(doc,'div','kmc-hub-po-v8-heading');
+    identity.append(make(doc,'h2','','Gestion du Hub'),make(doc,'p','kmc-hub-po-v8-muted','Pilotage et consultation · Les actions restent dans les Opérations.'));
+    top.append(identity,link('Opérations',HUB_PATH+'?branch=operations'));frame.appendChild(top);
+    const market=make(doc,'select','kmc-hub-app-search');market.setAttribute('aria-label','Marché de gestion');
+    for(const code of ['ALL',...markets]){const opt=make(doc,'option','',code==='ALL'?'Tous les marchés':code);opt.value=code;market.appendChild(opt);}
+    market.value=state.market;frame.appendChild(market);
+    const nav=make(doc,'nav','kmc-hub-admin-tabs');nav.setAttribute('aria-label','Rubriques de gestion');
+    const body=make(doc,'div','kmc-hub-management-content'),buttons=[];
+    for(const [key,label] of tabs){const btn=make(doc,'button','kmc-hub-admin-tab',label);btn.type='button';btn.setAttribute('data-hub-management-tab',key);btn.addEventListener('click',()=>{state.tab=key;paint();});nav.appendChild(btn);buttons.push([key,btn]);}
+    frame.append(nav,body);host.replaceChildren(frame);
+    const sumKnown=(rows,key)=>rows.every(row=>Number.isSafeInteger(row[key])&&row[key]>=0)?rows.reduce((n,row)=>n+row[key],0):null;
+    const poRefFor=p=>[...new Set(pos.filter(row=>row.id===p.id).map(ref))].join(' · ')||'Non projeté';
+    function paint(){
+      buttons.forEach(([key,btn])=>{btn.setAttribute('aria-pressed',String(state.tab===key));btn.classList.toggle('is-active',state.tab===key);});
+      body.replaceChildren();
+      if(state.tab==='activity'){
+        const panel=section('Activité par marché','activity');
+        panel.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Situation instantanée · sans consolidation périodique.'));
+        const rows=(state.market==='ALL'?markets:[state.market]).map(code=>{
+          const p=pos.filter(row=>row.market===code),work=Array.isArray(board?.logistics_work)?board.logistics_work.filter(row=>row.market===code):null;
+          return [code,board?p.filter(row=>!row.sent_at).length:null,board?p.filter(row=>row.sent_at&&!row.confirmed_at).length:null,board?sumKnown(p,'missing'):null,work?sumKnown(work,'boxes_in_progress'):null,null,board?p.filter(row=>row.anomalies>0||(row.exceptions||[]).length>0).length:null];
+        });
+        panel.appendChild(table(['Marché','PO à transmettre','Confirmations attendues','Articles attendus','COMBOX en cours (flux projetés)','Expéditions parties','PO avec écart'],rows,board?'Aucun marché':'Non projeté'));
+        body.appendChild(panel);
+        const history=section('Historique opérationnel','operational-history');history.append(make(doc,'p','kmc-hub-po-v8-muted','Exceptions et PO soldées : consultation dans les Opérations.'),link('Retour aux Opérations',HUB_PATH+'?branch=operations'));body.appendChild(history);
+      }else if(state.tab==='purchases'){
+        const panel=section('Registre des PO','purchase-register');
+        panel.appendChild(table(['PO / marché','Fournisseur','Mode','Confirmation','Règlement','Dossier'],pos.filter(p=>matchMarket(p.market)).map(p=>[
+          ref(p)+' · '+p.market,p.supplier,p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':null,p.confirmed_at?'Confirmée':p.sent_at?'En attente':p.purchase_step==='draft'?'À transmettre':null,adminRows.find(a=>a.id===p.id)?.payment_evidence,
+          link('Consulter',HUB_PATH+'?branch=operations&market='+encodeURIComponent(p.market)+'&sel='+encodeURIComponent('po:'+p.id)+'&from=management&managementTab='+encodeURIComponent(state.tab)+'&managementMarket='+encodeURIComponent(state.market))
+        ]),board?'Aucune PO dans ce périmètre':'Non projeté'));body.appendChild(panel);
+      }else if(state.tab==='finance'){
+        const panel=section('Suivi des règlements fournisseurs','supplier-payment');
+        panel.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Autorisation et preuve de débit distinctes. Finance reste l’autorité du montant dû et du règlement effectif.'));
+        panel.appendChild(table(['PO / marché','Montant autorisé','Montant dû','Échéance','Reste à payer','État du débit'],adminRows.filter(p=>matchMarket(p.market)).map(p=>[poRefFor(p)+' · '+p.market,state.market==='ALL'||!p.multi_market_legacy?money(p.payment_decision?.amount,p.payment_decision?.currency):null,null,null,null,p.payment_evidence]),admin?'Aucun règlement fournisseur projeté':'Non projeté'));
+        panel.appendChild(link('Preuves de règlement',HUB_PATH+'?branch=administrative'));body.appendChild(panel);
+        for(const [title,key,description] of [['Activité du Hub','hub-economics','Charges réelles et centres de coûts : raccordement ECO V13.'],['Refacturation marchés','market-rebilling','Factures internes EUR / XAF : raccordement ECO V13.']]){
+          const node=section(title,key);node.append(make(doc,'p','kmc-hub-po-v8-muted',description),make(doc,'p','','Non projeté'));body.appendChild(node);
+        }
+      }else{
+        const settings=section('Réglages','settings');settings.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Organisation fournisseurs : Non projeté'));body.appendChild(settings);
+        const journal=section('Journal des décisions','decision-journal');
+        const decisions=adminRows.filter(p=>matchMarket(p.market)).flatMap(p=>['commitment_decision','payment_decision'].filter(key=>p[key]).map(key=>{const d=p[key];return [poRefFor(p),p.market,key==='commitment_decision'?'Engagement':'Autorisation de règlement',d.decided_by_name,d.decided_at&&Number.isFinite(Date.parse(d.decided_at))?new Date(d.decided_at).toLocaleString('fr-FR'):null,d.proof_ref];}));
+        journal.appendChild(table(['PO','Marché','Décision','Auteur','Date','Justificatif'],decisions,admin?'Aucune décision projetée':'Non projeté'));body.appendChild(journal);
+      }
+    }
+    market.addEventListener('change',()=>{state.market=market.value;paint();});paint();return {board,admin};
+  }
+
   function mount(options = {}) {
     const {root, user, document:doc, location, history, fetch:fetchFn,
       renderAdministrative, renderOperations, renderRequests} = options;
@@ -1986,6 +2062,7 @@
     root.appendChild(layout);
     // Ancien lien direct conservé pour les preuves historiques, jamais un troisième onglet.
     const legacyAdministration=branch==='direction'&&requested==='administrative';
+    const v42Management=role==='admin'&&branch==='direction'&&!legacyAdministration&&params.get('view')==='management';
     const adminHost=legacyAdministration?make(doc,'div','kmc-hub-direction-administration'):null;
     const directorHost=make(doc,'div','kmc-hub-direction-decisions');
     if(branch==='direction'){
@@ -1997,14 +2074,14 @@
     }
     const reloadCases=()=>Promise.resolve(
       branch === 'direction'
-        ? (legacyAdministration?renderAdministrative(adminHost):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
+        ? (legacyAdministration?renderAdministrative(adminHost):v42Management?renderV42Management(directorHost,{document:doc,fetch:fetchFn,user,location}):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
         :branch==='requests'?renderRequests(host):renderOperations(host)
     );
     const selected=reloadCases();
     const directorLoad=branch==='direction' ? selected : Promise.resolve(null);
     // Direction = vue read-only. SSE inter-instances + relecture de secours
     // restent strictement séparés des writers Achats/Opérations.
-    const liveSync = branch==='direction' && !legacyAdministration && global.KomerceDashboardFreshness?.watch
+    const liveSync = branch==='direction' && !legacyAdministration && !v42Management && global.KomerceDashboardFreshness?.watch
       ? global.KomerceDashboardFreshness.watch({root:host, refresh:reloadCases, pollMs:60000})
       : null;
     selected.catch?.(()=>{});
@@ -2024,6 +2101,6 @@
   }
 
   global.KomerceCanonicalHubWorkstation = Object.freeze({
-    mount, renderGlobalBoard, renderAdministrationBoard, renderDirectorQueue, parseBranch, href, BRANCHES, PO_STAGE,
+    mount, renderGlobalBoard, renderAdministrationBoard, renderDirectorQueue, renderV42Management, parseBranch, href, BRANCHES, PO_STAGE,
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
