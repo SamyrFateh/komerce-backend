@@ -1,4 +1,4 @@
-name: ECO V13 — initialisation référentiel staging et contrôle API PG
+name: ECO V13 — preuve du refus attendu DJ et contrôle référentiel en lecture seule
 on:
   push:
     branches: ['recette/eco-v13-initialisation-88400cea']
@@ -42,60 +42,59 @@ jobs:
           node scripts/recette/staging-chromium-deployment-preflight.js
           node -e 'const p=require("./test-results/staging-chromium/deployment-preflight.json");if(p.status!=="DEPLOY_SHA_MATCHED"||p.observed_sha!=="88400ceaeb1b25bb2066ca44169a33f462aad719")process.exit(1)'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Canonical reference initialization, no financial facts
+      - name: Verify DJ preparation prerequisites and refusal, no reference writes
         run: |
           node <<'NODE'
           const fs=require('fs'),assert=require('node:assert/strict');
           const {request}=require('playwright');
           const db=require('./db');
           const {confirmTarget}=require('./scripts/recette/target-guard');
-          const base='https://komerce-backend-production.up.railway.app';
-          const sha='88400ceaeb1b25bb2066ca44169a33f462aad719';
+          const base=process.env.STAGING_BASE_URL,sha=process.env.E2E_EXPECTED_DEPLOY_SHA;
           const root='/api/admin/workspaces/pricing';
-          const centers=['PUR','LOG','MKT','SAL','SAV','STR'];
-          const expectedFamilies={PUR:['ACHATS_FOURNISSEURS','SOURCING'],LOG:['HUB','TRANSPORT_DOUANE','RELAIS'],MKT:['CAMPAGNES','RESSOURCES'],SAL:['PAIEMENTS','COMMANDES'],SAV:['INCIDENTS','SUPPORT'],STR:['ADMINISTRATION','INFORMATIQUE','LOCAUX_COMMUNS']};
-          const report={run_id:process.env.GITHUB_RUN_ID,sha,scope:'REFERENCE_ONLY',status:'BLOCKED',scopes:[],financial_writes:0,limitations:['Only reference center/family initialization; no posts, budgets, commitments, actuals, activation or economic certification.']};
           const dir='test-results/eco-v13-reference';fs.mkdirSync(dir,{recursive:true});
+          const report={run_id:process.env.GITHUB_RUN_ID,sha,scope:'DJ_REFUSAL_AND_REFERENCE_READBACK_ONLY',previous_initialization_run:'46620056308',status:'NOT_PROVEN',reference_writes:0,financial_writes:0,scopes:[]};
           const save=()=>fs.writeFileSync(dir+'/report.json',JSON.stringify(report,null,2));
-          async function pin(){const r=await fetch(base+'/health/version',{redirect:'error',signal:AbortSignal.timeout(15000)});assert.equal(r.status,200,'VERSION_HTTP');assert.equal((await r.json()).commit,sha,'SHA_DRIFT');const t=await confirmTarget({db});assert.ok(t.confirmed);if(report.fingerprint)assert.equal(t.fingerprint,report.fingerprint,'DB_DRIFT');report.fingerprint=t.fingerprint;}
-          async function snapshot(id){
-            const r=await db.query('SELECT c.id,c.code,c.label,c.is_active,f.id AS family_id,f.code AS family_code FROM economic_cost_centers c LEFT JOIN economic_cost_families f ON f.center_id=c.id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY c.code,f.code',[id]);
-            const p=await db.query('SELECT p.id,p.code,p.family_id,p.structure_charge_id FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY p.id',[id]);
-            return {rows:r.rows,posts:p.rows};
+          async function pin(){
+            const r=await fetch(base+'/health/version',{redirect:'error',signal:AbortSignal.timeout(15000)});
+            assert.equal(r.status,200);assert.equal((await r.json()).commit,sha);
+            const t=await confirmTarget({db});assert.ok(t.confirmed);
+            if(report.fingerprint)assert.equal(t.fingerprint,report.fingerprint);
+            report.fingerprint=t.fingerprint;
           }
-          function compact(s){return {centers:[...new Set(s.rows.map(r=>r.code))],canonical:s.rows.filter(r=>centers.includes(r.code)).map(r=>({center:r.code,family:r.family_code})),postCount:s.posts.length};}
-          function verify(s){for(const [c,fs] of Object.entries(expectedFamilies)){assert.equal(new Set(s.rows.filter(r=>r.code===c).map(r=>r.id)).size,1,'CENTER_'+c);for(const f of fs)assert.equal(s.rows.filter(r=>r.code===c&&r.family_code===f).length,1,'FAMILY_'+c+'_'+f);}}
           (async()=>{let ctx;try{
-            assert.equal(process.env.KOMERCE_ENV,'staging');assert.equal(process.env.STAGING_BASE_URL,base);assert.equal((await db.query('SHOW default_transaction_read_only')).rows[0].default_transaction_read_only,'on');
-            await pin();save();
+            assert.equal(process.env.KOMERCE_ENV,'staging');
+            assert.equal((await db.query('SHOW default_transaction_read_only')).rows[0].default_transaction_read_only,'on');
+            await pin();
             ctx=await request.newContext({baseURL:base,maxRedirects:0,extraHTTPHeaders:{Origin:base}});
-            const login=await ctx.post('/api/auth/login',{data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD}});assert.equal(login.status(),200,'LOGIN');
-            const me=await ctx.get('/api/auth/me');assert.equal(me.status(),200);assert.equal((await me.json()).role,'admin','ACTOR');
-            const markets=(await db.query("SELECT id,code,is_active,lifecycle_status FROM markets WHERE code IN ('KM','CM','CG','DJ','YT') ORDER BY code")).rows;
-            for(const scope of [{id:null,code:'GROUP',is_active:true},...markets]){
+            assert.equal((await ctx.post('/api/auth/login',{data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD}})).status(),200);
+            const me=await ctx.get('/api/auth/me');assert.equal(me.status(),200);assert.equal((await me.json()).role,'admin');
+            const markets=(await db.query("SELECT id,code,is_active,lifecycle_status FROM markets WHERE code IN ('KM','CM','CG','DJ','YT')")).rows;
+            assert.equal(markets.length,5,'MISSING_MARKET');
+            const dj=markets.find(m=>m.code==='DJ');
+            assert.equal(dj.lifecycle_status,'PROVISIONING');assert.equal(dj.is_active,false);
+            const eligible=(await db.query("SELECT EXISTS (SELECT 1 FROM market_operating_assignments a JOIN assignment_memberships am ON am.assignment_id=a.id AND am.status='ACTIVE' AND am.is_operating_lead WHERE a.market_id=$1 AND a.status='ACTIVE' AND a.central_referent_user_id IS NOT NULL) AS eligible",[dj.id])).rows[0].eligible;
+            assert.equal(eligible,false,'DJ_NOW_ELIGIBLE_REQUIRES_INIT_NOT_SKIP');
+            const denied=await ctx.get(root+'/market/DJ/cost-centers?periodStart=2026-12-01');
+            assert.equal(denied.status(),404);
+            assert.equal((await denied.json()).code,'market_not_found');
+            report.dj={lifecycle:dj.lifecycle_status,active:dj.is_active,preparationPrerequisiteMet:eligible,http:404,status:'PASS_EXPECTED_REFUSAL',initialization:'NOT_PERFORMED'};
+            const expected={PUR:['ACHATS_FOURNISSEURS','SOURCING'],LOG:['HUB','TRANSPORT_DOUANE','RELAIS'],MKT:['CAMPAGNES','RESSOURCES'],SAL:['PAIEMENTS','COMMANDES'],SAV:['INCIDENTS','SUPPORT'],STR:['ADMINISTRATION','INFORMATIQUE','LOCAUX_COMMUNS']};
+            for(const scope of [{id:null,code:'GROUP'},...markets.filter(m=>m.code!=='DJ')]){
               const x={scope:scope.code,lifecycle:scope.lifecycle_status||'GROUP',status:'NOT_PROVEN'};report.scopes.push(x);save();
-              const path=root+(scope.id?'/market/'+scope.code:'')+'/cost-centers';
-              if(scope.id&&!scope.is_active&&scope.lifecycle_status!=='PROVISIONING'){x.status='SKIPPED_INACTIVE';continue;}
-              const beforeApi=await ctx.get(path+'?periodStart=2026-12-01');x.beforeHttp=beforeApi.status();
-              if(!beforeApi.ok()){x.status='BLOCKED_SCOPE';continue;}
-              const beforeModel=await beforeApi.json();
-              if(!beforeModel.costCapabilities?.reference){x.status='BLOCKED_AUTHORITY';continue;}
-              const before=await snapshot(scope.id);x.before=compact(before);
-              await pin();
-              const first=await ctx.post(path+'/initialize',{data:{}});x.initHttp=first.status();if(!first.ok()){const err=await first.json().catch(()=>({}));x.refusalCode=String(err.code||err.error||'HTTP_'+first.status()).slice(0,120);save();}assert.equal(first.status(),200,'INIT_'+scope.code);x.created=await first.json();save();
-              const after=await snapshot(scope.id);verify(after);
-              for(const row of before.rows)assert.ok(after.rows.some(r=>JSON.stringify(r)===JSON.stringify(row)),'EXISTING_REFERENCE_CHANGED');
-              assert.deepEqual(after.posts,before.posts,'POSTS_CHANGED');
-              await pin();
-              const replay=await ctx.post(path+'/initialize',{data:{}});assert.equal(replay.status(),200,'REPLAY_'+scope.code);x.replay=await replay.json();assert.equal(x.replay.centers,0);assert.equal(x.replay.families,0);
-              assert.deepEqual(await snapshot(scope.id),after,'REPLAY_CHANGED_REFERENCES');
-              const api=await ctx.get(path+'?periodStart=2026-12-01');assert.equal(api.status(),200,'READBACK_'+scope.code);const model=await api.json();
-              x.after=compact(after);x.apiCenters=(model.centers||[]).map(c=>c.code);x.apiDefinitionCodes=(model.analyticalCenters||[]).map(c=>c.code);
-              assert.ok(centers.every(c=>x.apiCenters.includes(c)),'API_MISSING_CENTER');assert.ok(centers.every(c=>x.apiDefinitionCodes.includes(c)),'API_MISSING_DEFINITION');
-              x.status='PASS_REFERENCE_ONLY';save();
+              const rows=(await db.query('SELECT c.id,c.code,f.code AS family_code FROM economic_cost_centers c LEFT JOIN economic_cost_families f ON f.center_id=c.id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid',[scope.id])).rows;
+              for(const [code,families] of Object.entries(expected)){
+                assert.equal(new Set(rows.filter(r=>r.code===code).map(r=>r.id)).size,1,'CENTER_'+scope.code+'_'+code);
+                for(const f of families)assert.equal(rows.filter(r=>r.code===code&&r.family_code===f).length,1,'FAMILY_'+scope.code+'_'+f);
+              }
+              const path=root+(scope.id?'/market/'+scope.code:'')+'/cost-centers?periodStart=2026-12-01';
+              const res=await ctx.get(path);assert.equal(res.status(),200);
+              const model=await res.json();assert.ok(Object.keys(expected).every(c=>model.centers.some(row=>row.code===c)));
+              assert.ok(Object.keys(expected).every(c=>model.analyticalCenters.some(row=>row.code===c)));
+              x.status='PASS_REFERENCE_READBACK';x.centers=6;x.families=14;x.posts=(model.posts||[]).length;
             }
-            await pin();report.status=report.scopes.every(s=>['PASS_REFERENCE_ONLY','SKIPPED_INACTIVE'].includes(s.status))?'PASS_REFERENCE_ONLY':'PARTIAL';save();console.log(JSON.stringify(report));if(report.status!=='PASS_REFERENCE_ONLY')process.exitCode=1;
-          }catch(e){report.status='BLOCKED_OR_FAILED';report.errorCode=String(e.code||e.message).slice(0,100);save();console.log(JSON.stringify(report));process.exitCode=1;}finally{if(ctx)await ctx.dispose();await db.pool.end();}})();
+            assert.equal(markets.find(m=>m.code==='YT').lifecycle_status,'SUSPENDED');
+            await pin();report.status='PASS_REFERENCE_READBACK_AND_EXPECTED_DJ_REFUSAL';save();console.log(JSON.stringify(report));
+          }catch(e){report.status='FAIL';report.errorCode=String(e.code||e.message).slice(0,100);save();console.log(JSON.stringify(report));process.exitCode=1;}finally{if(ctx)await ctx.dispose();await db.pool.end();}})();
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
