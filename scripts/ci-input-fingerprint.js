@@ -19,7 +19,7 @@ const crypto = require('crypto');
 const scope = require('./pr-enforcement-scope');
 
 // Bump to invalidate every previously produced proof.
-const CONTRACT_VERSION = 'ci-proof-contract/1';
+const CONTRACT_VERSION = 'ci-proof-contract/2';
 
 const CONTRACT_FILE = f =>
   /^(?:package(?:-lock)?\.json|jest[^/]*\.js|playwright[^/]*\.js)$/.test(f)
