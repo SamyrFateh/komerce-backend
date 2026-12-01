@@ -27,7 +27,7 @@
 | `hero.css` | 994 | base.css |
 | `hero-cart-proxy.css` | 22 | components.css |
 | `hero-ultra-mobile.css` | 98 | base.css |
-| `identity.css` | 347 | components.css |
+| `identity.css` | 346 | components.css |
 | `interactions.css` | 445 | components.css |
 | `komerce.css` | 330 | components.css |
 | `layout.css` | 1249 | base.css |
@@ -70,8 +70,8 @@ Cascade réelle des bundles livrés :
 ```
  1. /boutique/css/dist/base.css?v=268
  2. /boutique/css/dist/critical-home.css?v=5
- 3. /boutique/css/dist/components.css?v=683
- 4. /boutique/css/dist/components.css?v=683
+ 3. /boutique/css/dist/components.css?v=682
+ 4. /boutique/css/dist/components.css?v=682
  5. /boutique/css/dist/desktop.css?v=157
 ```
 
