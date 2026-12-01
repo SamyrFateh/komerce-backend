@@ -20,7 +20,9 @@ const base = [
   ['scripts/ci-gate-reuse.js', 'a2'], ['governance/coverage-thresholds.json', 'a3'],
 ].map(([path, blob]) => ({ path, blob }));
 const touch = (paths, entries = base) => entries.map(e => (paths.includes(e.path) ? { ...e, blob: e.blob + 'x' } : e));
-const F = (entries, o) => fp.computeFingerprints(entries, o);
+// Unit-test sources: one test reads a dashboards JS file, none reads CSS/boutique/docs.
+const TEXTS = { 'tests/unit/orders.test.js': "const s=require('../../services/orders'); fs.readFileSync('public/dashboards/canonical/js/hub.js','utf8')" };
+const F = (entries, o) => fp.computeFingerprints(entries, { readText: p => (p in TEXTS ? TEXTS[p] : ''), ...o });
 const changed = (a, b) => Object.keys(a.gates).filter(g => a.gates[g] !== b.gates[g]);
 
 describe('fingerprints: invalidation per dependency', () => {
@@ -28,7 +30,8 @@ describe('fingerprints: invalidation per dependency', () => {
   test('CSS-only change does not touch Backend, coverage, migrations or DB proofs', () => {
     const c = changed(ref, F(touch(['public/dashboards/canonical/css/hub.css'])));
     expect(c).toEqual(expect.arrayContaining(['dashboard', 'governance', 'preflight']));
-    for (const g of ['backend', 'coverage', 'migrations', 'from_scratch', 'provider_contracts']) expect(c).not.toContain(g);
+    // from_scratch: E2E API serves public/, so it is an input (the job only runs when the impact analysis requires it).
+    for (const g of ['backend', 'coverage', 'migrations', 'provider_contracts']) expect(c).not.toContain(g);
   });
   test('backend source change invalidates backend, coverage, DB proof, governance, preflight', () => {
     const c = changed(ref, F(touch(['services/orders.js'])));
@@ -50,13 +53,31 @@ describe('fingerprints: invalidation per dependency', () => {
     const old = { ...ref, v: 'ci-proof-contract/0' };
     expect(fp.compareGate(old, ref, 'backend')).toEqual({ equal: false, reason: 'proof-contract-version-changed' });
   });
+  test('negative: a dashboards JS file read by unit tests invalidates the Backend and coverage proofs', () => {
+    const c = changed(ref, F(touch(['public/dashboards/canonical/js/hub.js'])));
+    expect(c).toEqual(expect.arrayContaining(['backend', 'coverage', 'dashboard']));
+  });
+  test('positive: boutique CSS read by no unit test leaves Backend/coverage untouched', () => {
+    const c = changed(ref, F(touch(['public/boutique/css/boutique-desktop.css'])));
+    expect(c).toContain('boutique');
+    expect(c).not.toContain('backend');
+    expect(c).not.toContain('coverage');
+  });
+  test('a directory read by a unit test makes its whole subtree an input; an unreadable test => whole tree', () => {
+    const texts = { 'tests/unit/orders.test.js': "fs.readdirSync(path.join(ROOT,'public','boutique'))" };
+    const G = e => fp.computeFingerprints(e, { readText: p => texts[p] || '' });
+    expect(changed(G(base), G(touch(['public/boutique/css/boutique-desktop.css'])))).toContain('backend');
+    const blind = e => fp.computeFingerprints(e, { readText: () => null });
+    expect(changed(blind(base), blind(touch(['docs/NOTES.md'])))).toContain('backend');
+    expect(changed(fp.computeFingerprints(base), fp.computeFingerprints(touch(['docs/NOTES.md'])))).toContain('coverage');
+  });
   test('shared component invalidates all of its consumers (dashboard, boutique) but not backend', () => {
     const c = changed(ref, F(touch(['public/js/shared-widget.js'])));
     expect(c).toEqual(expect.arrayContaining(['dashboard', 'boutique', 'governance']));
     expect(c).not.toContain('backend');
   });
-  test('doc-only change or new base replays only the preflight; a PR body change replays nothing', () => {
-    expect(changed(ref, F(touch(['docs/NOTES.md'])))).toEqual(['preflight']);
+  test('doc-only change replays governance + preflight only; a new base replays only the preflight; a PR body change replays nothing', () => {
+    expect(changed(ref, F(touch(['docs/NOTES.md']))).sort()).toEqual(['governance', 'preflight']);
     expect(changed(F(base, { bodySha: 'x' }), F(base, { bodySha: 'y' }))).toEqual([]);
     expect(changed(F(base, { base: H }), F(base, { base: H2 }))).toEqual(['preflight']);
   });
@@ -139,6 +160,7 @@ describe('proof reuse engine with fingerprints', () => {
     expect(run(cand(ref), ref).reuse.preflight).toBe(true);
     expect(run(cand(ref), F(base, { bodySha: 'edited' })).reuse.preflight).toBe(true);
     expect(run(cand(ref), F(touch(['docs/NOTES.md']))).reuse.preflight).toBe(false);
+    expect(run(cand(ref), F(touch(['docs/NOTES.md']))).reuse.backend).toBe(true);
     expect(run(cand(ref), F(base, { base: H2 })).reuse.preflight).toBe(false);
     expect(run(cand(ref), F(touch(['package-lock.json']))).reuse.preflight).toBe(false);
     const noFp = run(cand(null), ref);
@@ -243,5 +265,27 @@ describe('path-delta guard (replaces whole-PR-diff paths trigger)', () => {
       expect(guard.parsePaths(t)).not.toBeNull();
       expect(t).toMatch(/needs: delta/);
     }
+  });
+});
+
+describe('anti-hole guard on the real repository', () => {
+  const cp = require('child_process'), fs = require('fs');
+  test('every tracked file referenced by a unit test is an input of the Backend and coverage gates', () => {
+    const tracked = cp.spawnSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 1e9 }).stdout.split('\n').filter(Boolean);
+    const entries = tracked.map(path => ({ path, blob: 'x' }));
+    const unit = fp.unitReadable(entries, p => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } });
+    const tests = tracked.filter(fp.UNIT_TEST).slice(0, 400);
+    const set = new Set(tracked);
+    const holes = [];
+    for (const t of tests) {
+      const src = fs.readFileSync(t, 'utf8');
+      // Independent naive extraction: any quoted repo-relative path to an existing file.
+      for (const m of src.matchAll(/['"`]((?:\.\.\/)*(?:public|docs|scripts|governance|migrations|config|bootstrap|\.github|tools|features|capabilities)\/[\w./-]+\.[a-z]{1,5})['"`]/g)) {
+        const f = m[1].replace(/^(\.\.\/)+/, '');
+        if (set.has(f) && !unit(f)) holes.push(t + ' -> ' + f);
+      }
+    }
+    expect(holes).toEqual([]);
+    expect(unit('public/dashboards/canonical/js/hub-workstation.js')).toBe(true);
   });
 });
