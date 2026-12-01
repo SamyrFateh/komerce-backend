@@ -594,6 +594,16 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(single).toHaveAttribute('data-hub-quality-tone','gap');
   await expect(single.locator('[data-hub-quality-line-summary]')).toHaveText('0 conformes · 0 défaut(s) · 1 reliquat');
   await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
+  const received=multi.getByRole('spinbutton',{name:'Quantité reçue : Article 2'});
+  await received.fill('6');
+  await expect(multi).toHaveAttribute('data-hub-quality-tone','invalid');
+  await expect(multi.locator('[data-hub-quality-line-summary]')).toHaveText('Quantités à vérifier');
+  await expect(form.getByRole('status')).toHaveText('Quantités à vérifier · 1 ligne(s) invalide(s). Totaux indisponibles.');
+  await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
+  await received.fill('');
+  await expect(form.getByRole('status')).toContainText('Totaux indisponibles');
+  await received.fill('5');
+  await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
   await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-v3-density-'+width+'x'+height+'.png',fullPage:false});

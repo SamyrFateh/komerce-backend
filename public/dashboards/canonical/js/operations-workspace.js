@@ -1223,7 +1223,7 @@
     });
     function sync(){
       const observations=collect();
-      let valid=true,good=0,bad=0,missing=0;
+      let valid=true,good=0,bad=0,missing=0,invalidLines=0;
       for(const [i,o] of observations.entries()){
         const f=fields[i],r=o.received_quantity,b=o.rejected_quantity;
         f.rejected.wrap.hidden=!f.bad.input.checked;
@@ -1232,9 +1232,11 @@
         const countValid=Number.isSafeInteger(r)&&Number.isSafeInteger(b)&&r>=0&&r<=f.line.quantity&&b>=0&&b<=r;
         f.row.setAttribute('data-hub-quality-tone',!countValid?'invalid':b>0?'defect':r<f.line.quantity?'gap':'normal');
         f.lineSummary.textContent=countValid?(r-b)+' conformes · '+b+' défaut(s) · '+(f.line.quantity-r)+' reliquat':'Quantités à vérifier';
-        if(Number.isSafeInteger(r)&&Number.isSafeInteger(b)){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
+        if(countValid){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
+        else invalidLines++;
       }
-      totals.textContent=good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
+      // Ne jamais présenter un total partiel ou négatif comme un bilan de réception.
+      totals.textContent=invalidLines?'Quantités à vérifier · '+invalidLines+' ligne(s) invalide(s). Totaux indisponibles.':good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
       button.disabled=sending||!valid;
     }
     button.addEventListener('click',async()=>{
