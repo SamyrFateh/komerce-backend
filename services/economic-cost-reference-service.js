@@ -87,6 +87,11 @@ const LEGACY_MARKET_TEMPLATE=Object.freeze([
   {code:'TRANSPORT_DOUANE',label:'Transport et douane',families:[['TRANSPORT','Transport'],['DOUANE','Douane'],['LIVRAISON','Livraison locale']]},
   {code:'SERVICES_MARCHE',label:'Services du marché',families:[['SERVICES','Services'],['ADMINISTRATION','Administration']]}
 ]);
+// Read-only nomenclature for the scoped cockpit. Absence of a reference
+// must remain distinguishable from a registered center with no costs.
+function analyticalCenterDefinitions(){
+  return ANALYTICAL_TEMPLATE.map(({code,label})=>({code,label}));
+}
 function missingTemplateReferences(rows,template){
   const missing=[];
   for(const definition of template){
@@ -216,4 +221,4 @@ async function listResponsibleCandidates(client,marketId){
   if(marketId===null)return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN pricing_global_access_grants g ON g.user_id=u.id WHERE u.role='admin' AND g.revoked_at IS NULL ORDER BY label,u.id")).rows;
   return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN assignment_memberships am ON am.user_id=u.id AND am.status='ACTIVE' JOIN market_operating_assignments a ON a.id=am.assignment_id AND a.status='ACTIVE' WHERE a.market_id=$1 AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['pricing.read','pricing.cost_component.update']::text[]) AS required(capability) WHERE NOT EXISTS (SELECT 1 FROM membership_capabilities mc WHERE mc.membership_id=am.id AND mc.capability=required.capability AND mc.revoked_at IS NULL) OR NOT EXISTS (SELECT 1 FROM assignment_capability_ceiling acc WHERE acc.assignment_id=a.id AND acc.capability=required.capability AND acc.revoked_at IS NULL)) ORDER BY label,u.id",[marketId])).rows;
 }
-module.exports={createPost,parsePost,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
+module.exports={createPost,parsePost,analyticalCenterDefinitions,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
