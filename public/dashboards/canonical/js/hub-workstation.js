@@ -974,17 +974,30 @@
       host.appendChild(segments);
       const content=make(doc,'div','kmc-hub-po-recap-content');content.setAttribute('data-hub-po-recap-content','');
       const lines=Array.isArray(p.order_lines)?p.order_lines:[];
+      const destinationLabel=line=>projected(line.relais_code)+' · '+({SEA_STANDARD:'Maritime',AIR_EXPRESS:'Aérien'}[line.requested_transport_rail]||'Non projeté');
       const lineCard=(line,includeOrder)=>{
+
         const card=make(doc,'div','kmc-hub-po-v8-order');
         card.appendChild(make(doc,'strong','',line.product||'Non projeté'));
         if(includeOrder)card.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Commande · '+projected(line.order_ref)));
+        card.appendChild(make(doc,'p','kmc-hub-po-v8-muted',destinationLabel(line)));
         card.appendChild(make(doc,'p','',projected(line.received)+' reçus / '+projected(line.ordered)+' commandés · Reliquat '+projected(line.missing)));
         return card;
       };
       if(entry.recapMode==='dest'){
-        // La projection PO ne porte pas la destination par ligne. Ne jamais
-        // déduire le relais ou le rail des autres PO ou du marché.
-        content.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Destinations par article : Non projeté'));
+        // Groupement des seules lignes de cette PO ; aucune déduction à
+        // partir du marché, d'une autre PO ou d'un article similaire.
+        const groups=new Map();
+        for(const line of lines){
+          const key=destinationLabel(line);
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(line);
+        }
+        for(const [label,group] of groups){
+          const card=make(doc,'section','kmc-hub-po-v8-order');card.appendChild(make(doc,'h4','',label));
+          for(const line of group)card.appendChild(lineCard(line,true));
+          content.appendChild(card);
+        }
       }else if(entry.recapMode==='orders'){
         for(const ref of p.order_references||[]){
           const card=make(doc,'section','kmc-hub-po-v8-order');
