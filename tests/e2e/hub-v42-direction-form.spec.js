@@ -194,7 +194,7 @@ test('Transitaire V42 : vue partenaire, plein poste, en-tête compact, une seule
   await expect(page.locator('body')).toHaveClass(/kmc-hub-agent-focus/);
   await expect(page.locator('.kmc-hub-phase-header.is-compact [data-hub-phase]')).toHaveCount(6);
   await expect(page.locator('[data-transit-v42-card]')).toContainText('Uniquement les expéditions confiées à ce partenaire.');
-  await expect(page.locator('[data-transit-shipment="EXP-KM-12"]')).toContainText('2 KOM-BOX');
+  await expect(page.locator('[data-transit-shipment="EXP-KM-12"]')).toContainText('2 KOMBOX');
   await expect(page.locator('[data-transit-v42-card]')).not.toContainText('Aucune expédition confiée.');
   // Une seule liste : la chaîne réelle ne répète pas le tableau des mêmes expéditions.
   await expect(page.locator('.kmc-journey-table-wrap')).toHaveCount(0);
