@@ -1996,10 +1996,15 @@
           const close=makeActionButton(doc,'Fermer la COMBOX','close-box');
           const weight=field('Poids de la COMBOX (kg)','Poids positif de la COMBOX '+box.reference+' en kilogrammes');
           weight.setAttribute('data-hub-box-weight','');weight.setAttribute('inputmode','decimal');
+          const physicalControl=doc.createElement('input');physicalControl.type='checkbox';
+          physicalControl.setAttribute('data-hub-box-physical-control','');
+          const physicalLabel=doc.createElement('label');
+          physicalLabel.append(physicalControl,doc.createTextNode(' Contenu physique contrôlé'));
           close.addEventListener('click',()=>{
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant fermeture.','critical');return;}
             const weightKg=Number(String(weight.value||'').replace(',','.'));
             if(!Number.isFinite(weightKg)||weightKg<=0){setFeedback(context.root,'Indiquez un poids positif avant fermeture.','critical');return;}
+            if(!physicalControl.checked){setFeedback(context.root,'Confirmez le contrôle du contenu physique avant fermeture.','critical');return;}
             runAction(context,close,{
               url:endpointFor(context.marketCode,'boxes/'+encodeURIComponent(box.unit_id)+'/close'),
               body:{box_reference_scan:boxScan.value.trim(),weight_kg:weightKg},
@@ -2007,7 +2012,7 @@
               successMessage:box.reference+' fermée et prête pour la suite.',
             }).catch(()=>{});
           });
-          cell.append(weight,close);
+          cell.append(physicalLabel,weight,close);
         }
       }
       }
@@ -2153,7 +2158,24 @@
       }
       slot.appendChild(list);
       if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
-      if(!fillable.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
+      // V42 : les articles disponibles restent lisibles avant le choix ou le scan
+      // d'une KOMBOX. Même projection filtrée que le geste canonique de placement.
+      const availablePanel=doc.createElement('section');
+      availablePanel.className='kmc-hub-box-manifest';
+      availablePanel.setAttribute('data-hub-available-articles','');
+      availablePanel.appendChild(text(doc,'h4','','Articles à placer'));
+      const availableLines=fillable.filter(line=>Number(line.quantity)>0);
+      availablePanel.appendChild(text(doc,'p','kmc-workspace-note',availableLines.reduce((sum,line)=>sum+Number(line.quantity),0)+' article(s) disponible(s)'+(dossier.pagination?.fillable?.has_more?' · liste partielle, charger la suite':''));
+      for(const line of availableLines){
+        const po=(dossier.purchase_orders||[]).find(p=>String(p.id)===String(line.purchase_order_id));
+        const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
+        row.append(text(doc,'strong','',line.product||'Article · Non projeté'),
+          text(doc,'span','',String(line.quantity)+' disponible(s)'),
+          text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(po?.ref||'PO non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+        availablePanel.appendChild(row);
+      }
+      if(!availableLines.length)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
+      slot.appendChild(availablePanel);
     }
     context.renderCurrent=paint;
     context.reload=async()=>{

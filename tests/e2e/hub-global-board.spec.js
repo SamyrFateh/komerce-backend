@@ -466,6 +466,10 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   expect(closed).toBe(false);
   await closeBox.getByLabel('Poids positif de la COMBOX KOM-BOX-TEST en kilogrammes').fill('1,5');
   await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
+  await expect(cell.getByText('Confirmez le contrôle du contenu physique avant fermeture.')).toBeVisible();
+  expect(closed).toBe(false);
+  await closeBox.getByLabel('Contenu physique contrôlé').check();
+  await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
   await expect(cell.getByText('KOM-BOX-TEST fermée et prête pour la suite.')).toBeVisible();
   expect(closedBodies).toEqual([{box_reference_scan:'KOM-BOX-TEST',weight_kg:1.5}]);
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
@@ -624,6 +628,10 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(page.locator('[data-hub-workshop-destination]')).toHaveText('M01 · Maritime (rail demandé)');
   await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30À placer');
   await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30Ouvertes');
+  const available=page.locator('[data-hub-available-articles]');
+  await expect(available.getByRole('heading',{name:'Articles à placer'})).toBeVisible();
+  await expect(available).toContainText('Chargeur');
+  await expect(available).toContainText('30 disponible(s)');
   await expect(page.getByLabel('Relais puis rail demandé')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-box-action]');
   await expect(panel).toBeHidden();
