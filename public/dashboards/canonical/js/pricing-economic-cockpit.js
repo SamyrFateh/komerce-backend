@@ -677,21 +677,56 @@
   }
 
   // Exclusive three-tab contract: one server snapshot for all views.
-  function createV7V6Tabs(doc, model, initial='centers', onTabChange,actions){
+  // V13 overview is a read-only projection of the same scoped period response.
+  // Never synthesize a complete result, currency conversion or coverage here.
+  function createV13Overview(doc,model,navigate){
+    const host=el(doc,'section','kmc-v7-centers kmc-v13-overview');
+    const data=model?.profitability;
+    const result=data?.groupPeriodResult||data?.marketPeriodResult;
+    const display=result?.display;
+    const money=key=>display?.currency?v7Money(display[key],display.currency):'Non disponible';
+    const value=v=>v==null?'Non disponible':String(v).replace('.',',');
+    const metric=(label,amount)=>{const n=el(doc,'div','kmc-v7-metric');n.append(el(doc,'span','',label),el(doc,'strong','',amount));return n;};
+    const link=(label,key)=>{const b=el(doc,'button','kmc-v7-action',label);b.type='button';b.addEventListener('click',()=>navigate?.(key));return b;};
+    const status=result?.status==='CLOSED'?'Période validée par la Direction':result?.status==='REOPENED'?'Rapprochement rouvert':result?.status==='PROVISIONAL'?'Résultat provisoire sur faits documentés':'Résultat à rapprocher';
+    host.append(el(doc,'h3','','Situation économique'),el(doc,'p','kmc-v7-coverage',(model?.periodStart||'Période non disponible')+' · '+(model?.scope==='GROUP'?'Groupe · EUR':('Marché '+(model?.marketCode||'')))+' · '+status));
+    const kpis=el(doc,'div','kmc-v7-kpis');
+    for(const [label,key] of [['Ventes reconnues','netSales'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat économique','result']])kpis.append(metric(label,money(key)));
+    host.append(kpis);
+    const grid=el(doc,'div','kmc-v7-center-grid'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
+    formation.append(el(doc,'h4','','Comment se forme le résultat ?'));
+    for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']])formation.append(metric(label,money(key)));
+    formation.append(link('Comprendre le résultat','profit'));
+    coverage.append(el(doc,'h4','','Couverture des charges fixes'),
+      metric('Couverture','Non disponible'),metric('Charges restant à rapprocher','À rapprocher'),
+      metric('Capacité normale','Non établie'),
+      el(doc,'p','kmc-v7-coverage','Couverture et rapprochements détaillés dans les vues économiques. Aucun montant manquant assimilé à zéro.'),
+      link('Consulter les rapprochements','activity'));
+    grid.append(formation,coverage);host.append(grid);
+    const a=model?.activity;
+    const activity=el(doc,'div','kmc-v7-kpis');
+    activity.append(metric('Expéditions réceptionnées',value(a?.physicalClosedCount)),metric('Poids transporté',a?.measuredWeightSubtotalKg==null?'Non disponible':value(a.measuredWeightSubtotalKg)+' kg · mesuré'),metric('Articles réceptionnés',value(a?.receivedArticles)),metric('Coefficient rendu relais',a?.purchaseTransportObservation?.coefficient==null?'Non disponible':value(a.purchaseTransportObservation.coefficient)+' · partiel'));
+    host.append(el(doc,'h4','','Activité de la période'),activity,link('Consulter les centres de coûts','centers'));
+    return host;
+  }
+
+  function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
     const shell=el(doc,'section','kmc-v7v6-tabs'),nav=el(doc,'nav','kmc-v7-families'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
-    const defs=[['centers','Centres de coûts'],['activity','Activité'],['profit','Rentabilité']];
-    let active=defs.some(d=>d[0]===initial)?initial:'centers';
+    const defs=[['overview','Vue d’ensemble'],['centers','Centres de coûts'],['activity','Activité économique'],['profit','Rentabilité']];
+    let active=defs.some(d=>d[0]===initial)?initial:'overview';
     const tabs=[];
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
-      if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
+      if(active==='overview')content.append(createV13Overview(doc,model,select));
+      else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity')content.append(createV6Activity(doc,model));
       else content.append(createV6Profitability(doc,model,actions));
     }
+    function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
     for(const [key,label] of defs){
-      const btn=el(doc,'button','kmc-v7-family',label);btn.type='button';btn.addEventListener('click',()=>{active=key;render();if(typeof onTabChange==='function')onTabChange(key);});tabs.push([key,btn]);nav.append(btn);
+      const btn=el(doc,'button','kmc-v7-family',label);btn.type='button';btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
     shell.append(nav,content);render();return shell;
   }
@@ -713,7 +748,7 @@
     status.setAttribute('role','status');
     const content=el(doc,'div','kmc-v7v6-session-content');
     host.append(status,content);
-    let generation=0, active='centers', disposed=false, currentModel=null;
+    let generation=0, active='overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
     async function refresh(periodStart=initialPeriod){
@@ -2416,6 +2451,7 @@
     createHubEconomyLinks,
     createV6Profitability,
     createV7V6Tabs,
+    createV13Overview,
     fetchV7V6Model,
     createV7V6Session,
     v7Money,
