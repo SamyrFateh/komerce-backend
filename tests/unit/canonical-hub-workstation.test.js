@@ -630,7 +630,7 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
  const exception=root.querySelector('[data-hub-po-v8-card="other"]');
  expect(exception).not.toBeNull();
- expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('À traiter');
+ expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('Écart de réception');
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
  expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(0);
