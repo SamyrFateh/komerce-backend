@@ -29,13 +29,18 @@ jobs:
           npm run arch:impact -- tests/staging-canonical/hub-director-readonly.spec.js
           npm run agent:context -- --pack ui --files public/dashboards/canonical/js/operations-workspace.js
           npm run arch:impact -- public/dashboards/canonical/js/operations-workspace.js
+          npm run agent:context -- --pack service --files services/hub-procurement-dossier.js services/international-shipment-journey.js
+          npm run arch:impact -- services/hub-procurement-dossier.js
+          npm run arch:impact -- services/international-shipment-journey.js
       - name: Check targeted syntax
         run: |
           node --check tests/staging-canonical/hub-director-readonly.spec.js
           node --check public/dashboards/canonical/js/operations-workspace.js
+          node --check services/hub-procurement-dossier.js
+          node --check services/international-shipment-journey.js
       - name: Targeted workspace unit tests on implementation changes
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
-        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js tests/unit/hub-procurement-dossier-sim-scope.test.js tests/unit/international-shipment-journey.test.js
       - name: Install Chromium for targeted workshop proofs
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
         run: npx playwright install --with-deps chromium
