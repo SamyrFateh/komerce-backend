@@ -754,3 +754,26 @@ test('V42 lot 2 : récapitulatif PO latéral, trois vues et aucune mutation',asy
   await expect(page.locator('[data-hub-po-recap-open]')).toBeVisible();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
 });
+
+
+test('V42 : historique anomalie fournisseur lu depuis le dossier exact sans mutation',async({page})=>{
+  const poId='10000000-0000-4000-8000-000000000001';
+  const board={...BOARD,purchase_orders:[{id:poId,reference:'PO-EXCEPTION',market:'KM',order_count:1,
+    order_references:['KM-100'],ordered:2,expected:2,received:0,missing:2,purchase_step:'sent'}]};
+  const calls=await mount(page,'agent_hub','',board,true);
+  let reads=0;
+  await page.route(ORIGIN+'/api/purchasing/po/'+poId+'/anomalies',route=>{
+    reads++;return route.fulfill({json:{anomalies:[{id:'10000000-0000-4000-8000-000000000099',title:'Anomalie fournisseur',description:'Retard annoncé',status:'investigating',created_at:'2026-11-29T10:00:00Z'}]}});
+  });
+  await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+  const panel=page.locator('[data-hub-po-anomaly-history]');
+  await expect(panel).toBeVisible();
+  expect(reads).toBe(0);
+  await panel.getByText('Anomalies fournisseur · historique',{exact:true}).click();
+  await expect(panel.getByText('Retard annoncé')).toBeVisible();
+  await expect(panel.getByText('En cours de traitement')).toBeVisible();
+  await expect(panel).not.toContainText('investigating');
+  await expect(panel).not.toContainText('10000000-0000-4000-8000-000000000099');
+  expect(reads).toBe(1);
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
