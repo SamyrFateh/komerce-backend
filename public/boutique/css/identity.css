@@ -343,3 +343,4 @@ body.k-id-scroll-lock { overflow: hidden; }
   0%, 80%, 100% { transform: scale(.65); opacity: .4; }
   40%           { transform: scale(1);   opacity: 1;  }
 }
+/* CI-EFFICIENCY probe burst */
