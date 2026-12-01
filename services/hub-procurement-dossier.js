@@ -783,6 +783,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     SELECT p.allocation_id, u.id AS from_unit_id, u.reference AS from_unit_ref, a.purchase_order_id, a.order_id, o.reference AS order_ref,
            o.relais_id, rl.short_code AS relais_code,
            a.order_item_id, a.product_sku_id, pr.name AS product_name, p.quantity, oi.requested_transport_rail, u.state AS source_state,
+           (SELECT COUNT(*)::int FROM hub_scan_labels l WHERE l.target_type='ARTICLE'
+              AND l.allocation_id=a.id AND l.market_id=a.market_id) AS issued_label_count,
            COUNT(*) OVER() AS total_count
       FROM hub_physical_unit_placements p
       JOIN hub_physical_units u ON u.id = p.physical_unit_id AND u.unit_type <> 'MARKET_PARCEL'
@@ -802,6 +804,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     relais_id: r.relais_id, relais_code: r.relais_code,
     order_item_id: r.order_item_id, product_sku_id: r.product_sku_id,
     product: r.product_name || null, quantity: Number(r.quantity),
+    issued_label_count:r.issued_label_count==null?null:Number(r.issued_label_count),
     requested_transport_rail: r.requested_transport_rail || null, source_state: r.source_state || null,
   }));
 
