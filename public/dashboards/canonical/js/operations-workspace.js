@@ -1011,6 +1011,12 @@
     });
   }
 
+  function withdrawalAllocationIndex(rows,label) {
+    if(label?.target_type!=='ARTICLE'||!label.allocation_id)return -1;
+    const matches=rows.map((row,index)=>({row,index})).filter(({row})=>String(row.allocation_id)===String(label.allocation_id));
+    return matches.length===1?matches[0].index:-1;
+  }
+
   function boxCloseValidation(weight,physicalChecked) {
     const weightKg=Number(String(weight||'').replace(',','.'));
     if(!Number.isFinite(weightKg)||weightKg<=0)return {error:'Indiquez un poids positif avant fermeture.'};
@@ -1928,6 +1934,8 @@
         /^KQ1_[A-F0-9]{32}$/i.test(String(value||''))||
         /^[A-HJ-NP-Z2-9]{8}$/i.test(String(value||''));
       if (BOX_MUTABLE.has(box.state)) {
+        const boxKey=String(box.unit_id);
+        let withdrawing=compact&&context.hubWithdrawalBoxId===boxKey&&(box.contents||[]).length>0;
         const boxScan=field('Scanner la COMBOX','Scanner la référence de la COMBOX '+box.reference);
         boxScan.setAttribute('data-hub-box-scan','');
         context.hubVerifiedBoxes=context.hubVerifiedBoxes||{};
@@ -1959,7 +1967,7 @@
         };
         method.addEventListener('change',syncMethod);
         const fill=()=>{
-          if(resolvingArticle)return;
+          if(resolvingArticle||withdrawing)return;
           if(!readyBoxCode(boxScan.value.trim())){
             setFeedback(context.root,'Scannez la référence ou le QR de cette COMBOX.','critical'); return;
           }
@@ -2022,9 +2030,27 @@
           const removeCode=field('Scanner l’article à retirer','Code de l’article à retirer de '+box.reference);
           const removeProof=field('Preuve manuelle si le scan est impossible (6 caractères minimum)','Preuve du retrait manuel de '+box.reference);
           const removeBtn=makeActionButton(doc,'Retirer l’article de la COMBOX','unfill-box');
+          let resolvingRemoval=false;
+          const resolveRemoval=async raw=>{
+            if(resolvingRemoval||!withdrawing||!readyBoxCode(boxScan.value.trim()))return;
+            resolvingRemoval=true;removeBtn.disabled=true;
+            try{
+              const response=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code:raw}));
+              if(!cell.isConnected||removeCode.value.trim()!==raw||!withdrawing)return;
+              const index=withdrawalAllocationIndex(removable,response.label);
+              if(index<0)throw Error('Article absent ou allocation ambiguë dans cette KOMBOX');
+              removeSel.value=String(index);
+              setFeedback(context.root,'Article reconnu · confirmez le retrait.','success');
+            }catch(error){if(cell.isConnected&&withdrawing)setFeedback(context.root,'QR de retrait refusé : '+String(error.message||'contrôle requis'),'critical');}
+            finally{resolvingRemoval=false;removeBtn.disabled=!removable.length;}
+          };
+          removeCode.addEventListener('keydown',event=>{
+            if(event.key==='Enter'){event.preventDefault();if(!removeProof.value.trim())void resolveRemoval(removeCode.value.trim());}
+          });
           removeBtn.setAttribute('data-hub-box-unfill','');
           removeBtn.disabled=!removable.length;
           removeBtn.addEventListener('click',()=>{
+            if(resolvingRemoval||(compact&&!withdrawing))return;
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant de retirer un article.','critical');return;}
             const target=removable[Number(removeSel.value)]; if(!target)return;
             const manualProof=String(removeProof.value||'').trim();
@@ -2039,7 +2065,34 @@
               runningMessage:'Retrait de l’article…',successMessage:'Article retiré de '+box.reference+' et remis à placer.',
             }).catch(()=>{});
           });
-          [removeSel,removeCode,removeProof,removeBtn].forEach(node=>cell.appendChild(node));
+          if(compact){
+            const mode=makeActionButton(doc,'Retirer des articles','withdraw-mode');
+            mode.setAttribute('data-hub-withdraw-mode','');
+            const modeState=text(doc,'strong','','');
+            modeState.setAttribute('role','status');
+            const removalPanel=doc.createElement('div');
+            removalPanel.setAttribute('data-hub-withdraw-panel','');
+            removalPanel.append(removeSel,removeCode,removeProof,removeBtn);
+            const addControls=[item,method,code,itemCamera,proof,qty,add];
+            const syncWithdrawal=()=>{
+              mode.textContent=withdrawing?'Terminer le retrait':'Retirer des articles';
+              mode.setAttribute('aria-pressed',String(withdrawing));
+              modeState.textContent=withdrawing?'MODE RETRAIT ACTIF':'Mode ajout actif';
+              removalPanel.hidden=!withdrawing;
+              for(const control of addControls)control.hidden=withdrawing;
+              if(!withdrawing)syncMethod();
+            };
+            mode.addEventListener('click',()=>{
+              if(!removable.length||resolvingRemoval||resolvingArticle)return;
+              withdrawing=!withdrawing;
+              context.hubWithdrawalBoxId=withdrawing?boxKey:null;
+              removeCode.value='';removeProof.value='';code.value='';
+              syncWithdrawal();
+              if(withdrawing)removeCode.focus?.();else code.focus?.();
+            });
+            mode.disabled=!removable.length;
+            cell.append(modeState,mode,removalPanel);syncWithdrawal();
+          }else [removeSel,removeCode,removeProof,removeBtn].forEach(node=>cell.appendChild(node));
         }
         if((box.contents||[]).length){
           const close=makeActionButton(doc,'Fermer la COMBOX','close-box');
@@ -2050,6 +2103,7 @@
           const physicalLabel=doc.createElement('label');
           physicalLabel.append(physicalControl,doc.createTextNode(' Contenu physique contrôlé'));
           close.addEventListener('click',()=>{
+            if(withdrawing){setFeedback(context.root,'Terminez le retrait avant de fermer la KOMBOX.','critical');return;}
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant fermeture.','critical');return;}
             const validated=boxCloseValidation(weight.value,physicalControl.checked);
             if(validated.error){setFeedback(context.root,validated.error,'critical');return;}
@@ -2140,7 +2194,7 @@
       for(const g of groups)selection.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:g.relayCode+' · '+requestedRailLabel(g.rail)}));
       if(!groups.some(g=>g.key===selectedKey))selectedKey=groups[0].key;
       selection.value=selectedKey;
-      selection.addEventListener('change',()=>{selectedKey=selection.value;selectedBoxId=null;paint();});
+      selection.addEventListener('change',()=>{selectedKey=selection.value;selectedBoxId=null;context.hubWithdrawalBoxId=null;paint();});
       const group=groups.find(g=>g.key===selectedKey);
       if(marketWide&&groupKey!==undefined){
         const destination=text(doc,'p','kmc-workshop-destination',workshopDestinationLabel(group));
@@ -2185,7 +2239,7 @@
           if(!current)return;
           actionPanel.appendChild(text(doc,'h3','',current.reference+' · '+(BOX_STATE_LABELS[current.state]||current.state)));
           const release=makeActionButton(doc,'Quitter cette KOMBOX','release-compact-box');
-          release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];selectedBoxId=null;showSelected();});
+          release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];context.hubWithdrawalBoxId=null;selectedBoxId=null;showSelected();});
           actionPanel.appendChild(release);
           actionPanel.appendChild(composeCell(current));
         }
@@ -2195,7 +2249,7 @@
           for(const value of [box.reference,BOX_STATE_LABELS[box.state]||box.state,String(quantity)])row.appendChild(text(doc,'td','',value));
           const cell=doc.createElement('td'),button=makeActionButton(doc,box.state==='PACKED'?'Étiqueter':'Préparer','open-compact-box');
           button.setAttribute('aria-label',(box.state==='PACKED'?'Étiqueter ':'Préparer ')+box.reference);
-          button.addEventListener('click',()=>{if(pending)return;if(selectedBoxId===id)return;selectedBoxId=id;showSelected();actionPanel.querySelector('[data-hub-box-scan]')?.focus?.();});
+          button.addEventListener('click',()=>{if(pending)return;if(selectedBoxId===id)return;context.hubWithdrawalBoxId=null;selectedBoxId=id;showSelected();actionPanel.querySelector('[data-hub-box-scan]')?.focus?.();});
           cell.appendChild(button);row.appendChild(cell);body.appendChild(row);buttons.push([id,button,row]);
         }
         const tableViewport=doc.createElement('div');tableViewport.className='kmc-hub-workshop-table-viewport';
@@ -4290,6 +4344,7 @@
     packingBoxMatches,
     sourceQualityChecked,
     boxCloseValidation,
+    withdrawalAllocationIndex,
     readIssuedQrTickets,
     receptionLabelRows,
     receptionOrdersForMarket,

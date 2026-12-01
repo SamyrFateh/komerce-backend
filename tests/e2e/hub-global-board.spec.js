@@ -457,6 +457,13 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
   const closeBox=cell.locator('[data-hub-inline-box="'+boxId+'"]');
   await closeBox.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
+  const withdrawMode=closeBox.locator('[data-hub-withdraw-mode]');
+  await withdrawMode.click();
+  await expect(closeBox.getByText('MODE RETRAIT ACTIF',{exact:true})).toBeVisible();
+  await expect(closeBox.locator('[data-hub-withdraw-panel]')).toBeVisible();
+  await expect(closeBox.getByRole('button',{name:'Placer l’article dans la COMBOX'})).toBeHidden();
+  await withdrawMode.click();
+  await expect(closeBox.locator('[data-hub-withdraw-panel]')).toBeHidden();
   // V35 : le poids est obligatoire à la fermeture. Sans poids (ou nul), l'écran refuse et n'envoie rien.
   await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
   await expect(cell.getByText('Indiquez un poids positif avant fermeture.')).toBeVisible();

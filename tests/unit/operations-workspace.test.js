@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261201-v42-physical-fidelity');
+    expect(html).toContain('operations-workspace.js?v=261202-v42-box-withdraw');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
@@ -370,4 +370,13 @@ describe('V42 — contrôle de fermeture et étiquettes QR émises',()=>{
     expect(()=>workspace.readIssuedQrTickets([ticket(src,'<script>')])).toThrow('Étiquette QR non conforme');
     expect(workspace.readIssuedQrTickets([])).toEqual([]);
   });
+});
+
+test('V42 retrait : sélection uniquement par allocation unique, aucune interprétation du code client',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  const rows=[{allocation_id:'a'},{allocation_id:'b'}];
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'ARTICLE',allocation_id:'b'})).toBe(1);
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'ARTICLE',allocation_id:'c'})).toBe(-1);
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'COMBOX',allocation_id:'a'})).toBe(-1);
+  expect(workspace.withdrawalAllocationIndex([...rows,{allocation_id:'b'}],{target_type:'ARTICLE',allocation_id:'b'})).toBe(-1);
 });
