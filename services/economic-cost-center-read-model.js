@@ -28,7 +28,7 @@ const {LEGACY_UNJUSTIFIED_SOURCE,expectedTypes}=require('./cost-allocation/cost-
 const {hasPricingGlobalAuthority} = require('../middleware/require-pricing-global-authority');
 const {resolveAuthorization} = require('./market-delegation-service');
 const costAuthority=require('./economic-cost-write-authority');
-const {listResponsibleCandidates,analyticalCenterDefinitions}=require('./economic-cost-reference-service');
+const {listResponsibleCandidates,analyticalCenterDefinitions,allocationReference}=require('./economic-cost-reference-service');
 function error(code,status,message){return Object.assign(new Error(message),{code,status});}
 function validate(raw){
   if(!raw || !Object.prototype.hasOwnProperty.call(raw,'marketCode') ||
@@ -588,6 +588,7 @@ function projectGroupPeriodResult(recognition, structure, reviewedRisk) {
     variableCostKmf:eurString(variableCosts),
     actualRiskKmf:eurString(risk),
     contributionKmf:eurString(contribution),
+    fixedCoveragePercent:fixed>0n?eurString(roundHalfEven(contribution*100n,fixed,2)):null,
     structureKmf:eurString(fixed),
     resultKmf:eurString(contribution-fixed),
   };
@@ -876,7 +877,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       }));
       return {scope:'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,
         costCapabilities,preparationOnly:true,readOnly:!costCapabilities.reference&&!costCapabilities.budget,
-        analyticalCenters:analyticalCenterDefinitions(),referenceScope:'MARKET',
+        analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:'MARKET',
         centers:centers.map(c=>({...c,budgetSummary:budgetSummary(references.filter(p=>p.center_id===c.id))})),families,resources,responsibleCandidates,posts:references,
         recordedBalance:null,budgetSummary:budgetSummary(references),commitmentSummary:null,structureEvidence:null,
         activity:null,profitability:null,activityCurrencyProjection:null,actualCoverage:'NOT_RECONCILED',available:null};
@@ -940,7 +941,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const activityCurrencyProjection=await projectActivityCurrency(client,displayCurrency,activity,profitability);
     const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
     return {scope:input.marketCode===null?'GROUP':'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,costCapabilities,...(preparationOnly?{preparationOnly:true}:{}),readOnly:!Object.values(costCapabilities).some(Boolean),
-      analyticalCenters:analyticalCenterDefinitions(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
+      analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
       centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
 module.exports={projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};

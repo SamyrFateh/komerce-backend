@@ -718,8 +718,9 @@
       const line=el(doc,'div','kmc-v13-result-line'+(key==='result'?' is-total':''));line.append(el(doc,'span','',label),el(doc,'strong','',money(key)));formation.append(line);
     }
     formation.append(link('Comprendre le résultat','profit'));
+    const coveragePercent=result?.fixedCoveragePercent;
     coverage.append(el(doc,'h4','','Couverture des charges fixes'),
-      metric('Couverture','Non disponible'),metric('Charges restant à rapprocher','À rapprocher'),
+      metric('Couverture',coveragePercent==null?'Non calculable':value(coveragePercent)+' %'),metric('Charges restant à rapprocher','À rapprocher'),
       metric('Capacité normale','Non établie'),
       el(doc,'p','kmc-v7-coverage','Couverture et rapprochements détaillés dans les vues économiques. Aucun montant manquant assimilé à zéro.'),
       link('Consulter les rapprochements','activity'));
@@ -754,10 +755,44 @@
     return host;
   }
 
+  function createV13Rules(doc,model,navigate){
+    const host=el(doc,'section','kmc-v7-centers kmc-v13-rules');
+    const reference=model?.allocationReference;
+    const centers=model?.analyticalCenters||[];
+    let active=centers.some(c=>c.code==='LOG')?'LOG':centers[0]?.code;
+    const header=el(doc,'div','kmc-v13-rule-head');
+    const copy=el(doc,'div','');
+    copy.append(el(doc,'p','kmc-v7-coverage','Paramétrage central · lecture seule'),el(doc,'h3','','Règles d’imputation'),
+      el(doc,'p','kmc-v7-coverage',reference?.version?reference.version+' · '+reference.rules.length+' postes · 6 centres · mêmes règles pour tous les marchés':'Référentiel non disponible'));
+    const back=el(doc,'button','kmc-v7-action','← Centres de coûts');back.type='button';back.addEventListener('click',()=>navigate('centers'));header.append(copy,back);
+    host.append(header,el(doc,'p','kmc-v13-rule-hint','Affecter directement → répartir si la mesure le justifie → conserver en période sinon. Aucune clé locale arbitraire.'));
+    const tabs=el(doc,'div','kmc-v13-rule-nav'),body=el(doc,'div','kmc-v13-rule-body');host.append(tabs,body);
+    const labels={HYBRID:'Selon contrat / preuve',DIRECT:'Affectation directe',CONSUMPTION:'Consommation mesurée',CAPACITY:'Capacité normale',PERIOD:'Charge de période'};
+    const fallback={HYBRID:'Conserver en période ; part directement attribuable à rapprocher',PERIOD:'Conserver dans la période et le périmètre source',CAPACITY:'Charge intégrale de période ; sous-activité non isolée tant que la capacité est inconnue'};
+    function render(){
+      tabs.replaceChildren();body.replaceChildren();
+      for(const c of centers){const b=el(doc,'button','kmc-v7-family',c.code+' · '+c.label);b.type='button';b.setAttribute('aria-pressed',String(c.code===active));b.addEventListener('click',()=>{active=c.code;render();});tabs.append(b);}
+      if(!reference){body.append(el(doc,'p','kmc-v7-coverage','Règles non disponibles.'));return;}
+      body.append(el(doc,'h4','',centers.find(c=>c.code===active)?.label||'Centre'));
+      const table=el(doc,'table','kmc-v13-rule-table'),thead=el(doc,'thead',''),head=el(doc,'tr','');
+      for(const label of ['Famille / poste','Nature contractuelle','Objet / règle','Mesure attendue','Si mesure indisponible'])head.append(el(doc,'th','',label));
+      thead.append(head);table.append(thead);
+      const tbody=el(doc,'tbody','');
+      for(const rule of reference.rules.filter(r=>r.centerCode===active)){
+        const tr=el(doc,'tr',''),post=el(doc,'td',''),object=el(doc,'td','');
+        post.append(el(doc,'strong','',rule.post),el(doc,'p','kmc-v7-coverage',rule.family));
+        object.append(el(doc,'span','kmc-v13-rule-pill',labels[rule.mode]||'À qualifier'),el(doc,'p','',rule.target),el(doc,'p','kmc-v7-coverage',rule.basis));
+        tr.append(post,el(doc,'td','','Selon contrat et horizon'),object,el(doc,'td','',rule.source),el(doc,'td','',fallback[rule.mode]||'Conserver le montant source ; part non justifiée à rapprocher'));tbody.append(tr);
+      }
+      table.append(tbody);body.append(table,el(doc,'p','kmc-v7-coverage','Référence métier V13 consultable ; ne vaut pas preuve de politique active ni d’imputation exécutée. Les politiques réelles restent sous autorité serveur et versionnées.'));
+    }
+    render();return host;
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
-    const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés']];
+    const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés'],['rules','Règles d’imputation',model.scope==='GROUP'?'Paramétrage central · lecture seule':'Référentiel commun · lecture seule']];
     let active=defs.some(d=>d[0]===initial)?initial:'overview';
     const tabs=[];
     function render(){
@@ -773,11 +808,12 @@
         content.append(createV6Activity(doc,model));
       }
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
-      else content.append(createV13Refacturation(doc,model,actions));
+      else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
+      else content.append(createV13Rules(doc,model,select));
     }
     function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
     for(const [key,label,description] of defs){
-      const btn=el(doc,'button','kmc-v13-nav-button',label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
+      const btn=el(doc,'button','kmc-v13-nav-button'+(key==='rules'?' kmc-v13-nav-extra':''),label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
     shell.append(nav,content);render();return shell;
   }

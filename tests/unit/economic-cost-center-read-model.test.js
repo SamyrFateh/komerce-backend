@@ -250,3 +250,13 @@ test('activity FX projects only allowed facts, preserving zero/unknown and exclu
  client.query.mockResolvedValue({rows:[]});
  expect(await projectActivityCurrency(client,'EUR',activity,profitability)).toMatchObject({fxStatus:'FX_UNAVAILABLE',amounts:{}});
 });
+
+test('V13 allocation reference covers all 26 posts without a policy activation or invented amounts',()=>{
+ const {allocationReference}=require('../../services/economic-cost-reference-service');
+ const ref=allocationReference();
+ expect(ref.status).toBe('REFERENCE_ONLY');expect(ref.rules).toHaveLength(26);
+ expect(new Set(ref.rules.map(r=>r.centerCode))).toEqual(new Set(['PUR','LOG','MKT','SAL','SAV','STR']));
+ expect(ref.rules.find(r=>r.post==='Étiquettes et emballages')).toMatchObject({mode:'CONSUMPTION',target:'Expédition'});
+ expect(ref.rules.every(r=>!('amount' in r)&&!('rate' in r))).toBe(true);
+ ref.rules[0].mode='BROKEN';expect(allocationReference().rules[0].mode).toBe('DIRECT');
+});

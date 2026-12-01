@@ -86,7 +86,7 @@ test('V6 activity renders server amounts and missing totals explicitly',()=>{
   const view=createV6Activity(doc,activityModel);expect(texts(view)).toContain('S1 · Maritime');expect(texts(view)).toContain('Financier à rapprocher');expect(texts(view)).toContain('1\u202f131 KMF');expect(texts(view)).toContain('Coût complet de période');expect(texts(view)).toContain('Non disponible');expect(texts(view)).toContain('13,1 KMF');
 });
 test('V13 overview and existing tabs share a single payload, without making partial coefficient decisional',()=>{
-  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='nav').flatMap(n=>n.children).map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);find(view,'Activité').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
+  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='nav').flatMap(n=>n.children).map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);find(view,'Activité').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
 });
 test('API model request uses canonical scope and rejects stale/wrong scope',async()=>{
   const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn().mockResolvedValue(activityModel)};const options={requestedMarket:'CM',fetch:jest.fn()};
@@ -185,7 +185,7 @@ test('exclusive V7/V6 mount replaces legacy DOM without invoking old mount, for 
     await workspace.mount({root,document:doc,requestedMarket,fetch:jest.fn()});
     expect(root.children).toHaveLength(1);
     expect(root.children[0].dataset.pricingEconomicCockpit).toBe('');
-    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);
+    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
     expect(all(root).some(x=>x.tag==='legacy')).toBe(false);
   }
   expect(original).not.toHaveBeenCalled();
@@ -358,4 +358,14 @@ test('V13 invoices reuse the canonical consumer with the selected scope and mont
   select.value='KM';select.change();
   await Promise.resolve();
   expect(mountRefacturation).toHaveBeenCalledWith(expect.anything(),'KM','2026-01-01');
+});
+
+test('central V13 rules are a scoped read-only reference, never active allocation claims',()=>{
+  const model={...activityModel,analyticalCenters:[{code:'LOG',label:'Logistique'}],allocationReference:{version:'V13',status:'REFERENCE_ONLY',rules:[{centerCode:'LOG',family:'Hub',post:'Personnel Hub',mode:'CAPACITY',target:'Hub / période',basis:'Capacité normale',source:'Mesure'}]}};
+  const view=createV7V6Tabs(doc,model,'rules');
+  expect(texts(view)).toContain('Personnel Hub');
+  expect(texts(view)).toContain('Charge intégrale de période ; sous-activité non isolée tant que la capacité est inconnue');
+  expect(texts(view).some(s=>s.includes('ne vaut pas preuve de politique active'))).toBe(true);
+  expect(find(view,'Valider')).toBeUndefined();
+  find(view,'← Centres de coûts').click();expect(texts(view)).toContain('Centres de coûts');
 });

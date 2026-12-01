@@ -144,7 +144,7 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
   test('trois onglets exclusifs, centres par défaut et aucun ancien cockpit',async({page})=>{
     const posts=[];
     await mount(page,{search:'?market=KM',posts});
-    expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);
+    expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
     await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('[data-v7-centers]')).toBeVisible();
     await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);
