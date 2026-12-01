@@ -53,3 +53,13 @@ test('variante compacte : même composant, pastille par étape, aucun bloc plein
   expect(nav.className).toContain('is-compact');
   expect(nav.children[0].children[0].children[0].className).toBe('kmc-hub-journey-dot');
 });
+
+
+test('V42 atelier : les phases précédentes non projetées ne sont pas déclarées terminées',()=>{
+  const nav=header.render(fakeDoc(),{active:'packing',compact:true,previousDone:false});
+  expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(['unknown','unknown','unknown','current','upcoming','upcoming']);
+  expect(nav.children[0].children[0].attrs['aria-label']).toBe('Commandes clients · Non projeté');
+  const html=header.markup({active:'shipping',compact:true,previousDone:false});
+  expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non projeté"');
+  expect(html).not.toContain('data-state="done"');
+});
