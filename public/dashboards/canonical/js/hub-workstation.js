@@ -280,7 +280,7 @@
   // H4 #3998 : la directrice voit les tâches de TOUS les marchés sur /admin/hub.
   // Une seule file de supervision, intégrée aux branches existantes. Cette vue
   // ne déclenche aucune action métier : l'API serveur reste la seule vérité.
-  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user } = {}) {
+  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user, renderEconomy } = {}) {
     if (!['admin', 'agent_hub'].includes(user && user.role) || !doc || typeof fetchFn !== 'function') return null;
     const existing=host.querySelector?.('[data-hub-director-todo]') || null;
     const panel=make(doc,'details','hlc-director');
@@ -386,6 +386,22 @@
       proofs.setAttribute('href',HUB_PATH+'?branch=administrative');
       proofs.setAttribute('data-hub-v3-proofs','');
       gestion.append(filters,list,proofs);
+      // ECO owns both views; this host only mounts the authorized shared reader.
+      if(user.role==='admin'&&typeof renderEconomy==='function'){
+        const economy=make(doc,'details','kmc-hub-v42-economy');
+        economy.setAttribute('data-hub-v42-economy','');
+        economy.append(make(doc,'summary','kmc-hub-admin-tab','Finance & coûts'));
+        const economicHost=make(doc,'div','kmc-hub-v42-economy-content');economy.append(economicHost);
+        let loaded=false;
+        economy.addEventListener('toggle',async()=>{
+          host._directionEconomyOpen=economy.open;
+          if(!economy.open||loaded)return;
+          loaded=true;
+          try{await renderEconomy(economicHost);}catch(e){loaded=false;economicHost.replaceChildren(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));}
+        });
+        gestion.append(economy);
+        if(host._directionEconomyOpen)economy.open=true;
+      }
       const opened=host._directionOpened||(host._directionOpened=new Set());
       for(const d of dossiers){
         const dossier=make(doc,'details','hlc-director-group');
@@ -1937,7 +1953,7 @@
   }
 
   // V42 Gestion : rubriques du mock, données issues des deux lecteurs existants.
-  async function renderV42Management(host,{document:doc,fetch:fetchFn,user,location}={}){
+  async function renderV42Management(host,{document:doc,fetch:fetchFn,user,location,renderEconomy}={}){
     if(user?.role!=='admin')throw Error('Accès Gestion Hub réservé');
     const tabs=[['activity','Activité'],['purchases','Achats & fournisseurs'],['finance','Finance & coûts'],['settings','Administration']];
     const params=new URLSearchParams(safe(location?.search));
@@ -1999,9 +2015,18 @@
         panel.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Autorisation et preuve de débit distinctes. Finance reste l’autorité du montant dû et du règlement effectif.'));
         panel.appendChild(table(['PO / marché','Montant autorisé','Montant dû','Échéance','Reste à payer','État du débit'],adminRows.filter(p=>matchMarket(p.market)).map(p=>[poRefFor(p)+' · '+p.market,state.market==='ALL'||!p.multi_market_legacy?money(p.payment_decision?.amount,p.payment_decision?.currency):null,null,null,null,p.payment_evidence]),admin?'Aucun règlement fournisseur projeté':'Non projeté'));
         panel.appendChild(link('Preuves de règlement',HUB_PATH+'?branch=administrative'));body.appendChild(panel);
-        for(const [title,key,description] of [['Activité du Hub','hub-economics','Charges réelles et centres de coûts : raccordement ECO V13.'],['Refacturation marchés','market-rebilling','Factures internes EUR / XAF : raccordement ECO V13.']]){
-          const node=section(title,key);node.append(make(doc,'p','kmc-hub-po-v8-muted',description),make(doc,'p','','Non projeté'));body.appendChild(node);
-        }
+        // ECO V13 owns the economic projections; Gestion Hub is a read-only consumer.
+        const economics=section('Activité du Hub · Refacturation marchés','hub-economics');
+        economics.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Périmètre et période économiques pilotés dans la vue ECO ci-dessous.'));
+        if(typeof renderEconomy==='function'){
+          const economicHost=make(doc,'div','kmc-hub-v42-economy-content');
+          economicHost.setAttribute('data-hub-v42-economy','');
+          economics.appendChild(economicHost);
+          Promise.resolve().then(()=>renderEconomy(economicHost)).catch(()=>{
+            economicHost.replaceChildren(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));
+          });
+        }else economics.appendChild(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));
+        body.appendChild(economics);
       }else{
         const settings=section('Réglages','settings');settings.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Organisation fournisseurs : Non projeté'));body.appendChild(settings);
         const journal=section('Journal des décisions','decision-journal');
@@ -2014,7 +2039,7 @@
 
   function mount(options = {}) {
     const {root, user, document:doc, location, history, fetch:fetchFn,
-      renderAdministrative, renderOperations, renderRequests} = options;
+      renderAdministrative, renderOperations, renderRequests, renderEconomy} = options;
     if (!root || !doc || !user) throw new Error('hub_workstation_context_missing');
     if (typeof renderAdministrative !== 'function' || typeof renderOperations !== 'function')
       throw new Error('hub_workstation_renderers_missing');
@@ -2110,7 +2135,7 @@
     }
     const reloadCases=()=>Promise.resolve(
       branch === 'direction'
-        ? (legacyAdministration?renderAdministrative(adminHost):v42Management?renderV42Management(directorHost,{document:doc,fetch:fetchFn,user,location}):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
+        ? (legacyAdministration?renderAdministrative(adminHost):v42Management?renderV42Management(directorHost,{document:doc,fetch:fetchFn,user,location,renderEconomy}):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user,renderEconomy}))
         :branch==='requests'?renderRequests(host):renderOperations(host)
     );
     const selected=reloadCases();

@@ -1295,3 +1295,37 @@
 .kmc-v6-chart { display:grid; gap:8px; min-width:0; }
 .kmc-v6-chart svg { width:100%; height:auto; max-height:280px; }
 .kmc-v6-profitability .kmc-v7-kpis { min-width:0; }
+
+/* ECO V13 — scoped visual contract from docs/recette/eco-v13, not a second theme. */
+.kmc-v13-workspace { --eco-ink:#193448; --eco-muted:#60768a; --eco-line:#dce5eb; --eco-teal:#127b75; color:var(--eco-ink); display:grid; grid-template-columns:235px minmax(0,1fr); gap:22px; align-items:start; }
+.kmc-v13-nav { display:grid; gap:5px; background:#fff; border:1px solid var(--eco-line); border-radius:10px; padding:9px; position:sticky; top:16px; }
+.kmc-v13-nav-button { font:inherit; font-weight:650; color:var(--eco-ink); background:transparent; border:0; border-radius:6px; padding:12px; text-align:left; width:100%; min-width:0; white-space:normal; cursor:pointer; }
+.kmc-v13-nav-button small { display:block; font-size:11px; color:var(--eco-muted); font-weight:400; margin-top:2px; }
+.kmc-v13-nav-button[aria-pressed=true] { background:#e5f2ef; color:#116b63; box-shadow:inset 3px 0 var(--eco-teal); }
+.kmc-v13-workspace .kmc-v7v6-content { min-width:0; }
+.kmc-v13-workspace .kmc-v7-centers { background:#fff; border:1px solid var(--eco-line); border-radius:9px; padding:20px; min-width:0; }
+.kmc-v13-overview-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:12px 0; }
+.kmc-v13-kpi { display:block; text-align:left; background:#fff; color:var(--eco-ink); padding:15px; min-width:0; border:1px solid var(--eco-line); border-radius:9px; white-space:normal; cursor:pointer; }
+.kmc-v13-kpi strong { display:block; font-size:clamp(18px,1.65vw,27px); margin:7px 0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.kmc-v13-kpi small { display:block; font-size:12px; color:var(--eco-muted); font-weight:400; }
+.kmc-v13-kpi:hover { border-color:var(--eco-teal); }
+.kmc-v13-kpi:last-child { border-top:3px solid var(--eco-teal); }
+.kmc-v13-two { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
+.kmc-v13-result-line { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--eco-line); font-variant-numeric:tabular-nums; }
+.kmc-v13-result-line strong { overflow-wrap:anywhere; text-align:right; }
+.kmc-v13-result-line.is-total { font-size:18px; border:0; padding-top:12px; }
+.kmc-v13-workspace .kmc-v7-center-grid { gap:12px; }
+.kmc-v13-workspace .kmc-v7-center-card,.kmc-v13-workspace .kmc-v6-panel,.kmc-v13-workspace .kmc-v7-metric { border-color:var(--eco-line); border-radius:9px; }
+.kmc-v13-workspace .kmc-v7-kpis .kmc-v7-metric strong { font-size:clamp(18px,1.65vw,27px); letter-spacing:-.03em; }
+@media(max-width:1050px){.kmc-v13-workspace{grid-template-columns:190px minmax(0,1fr);gap:12px}.kmc-v13-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.kmc-v13-workspace{display:block}.kmc-v13-nav{position:static;margin-bottom:12px;display:flex;flex-wrap:wrap}.kmc-v13-nav-button{width:auto}.kmc-v13-nav-button small{display:none}.kmc-v13-two{grid-template-columns:1fr}}
+
+.kmc-v13-nav-extra{margin-top:12px;border-top:1px solid var(--eco-line);border-radius:0 0 6px 6px}
+.kmc-v13-rule-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kmc-v13-rule-hint{border-left:3px solid var(--eco-teal);padding:8px 12px;background:#eff6f5;margin:10px 0;font-size:13px}
+.kmc-v13-rule-nav{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}
+.kmc-v13-rule-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.kmc-v13-rule-table th,.kmc-v13-rule-table td{padding:10px 9px;border-bottom:1px solid var(--eco-line);white-space:normal;overflow-wrap:anywhere;vertical-align:top;text-align:left;line-height:1.55}
+.kmc-v13-rule-table th{color:var(--eco-muted);background:#f6f8fa;font-size:12px}
+.kmc-v13-rule-table th:nth-child(1){width:20%}.kmc-v13-rule-table th:nth-child(2){width:15%}.kmc-v13-rule-table th:nth-child(3){width:24%}.kmc-v13-rule-table th:nth-child(4){width:19%}.kmc-v13-rule-table th:nth-child(5){width:22%}
+.kmc-v13-rule-pill{display:inline-block;background:#e6f3f0;color:#17675e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}

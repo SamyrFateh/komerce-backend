@@ -66,7 +66,7 @@ async function mount(page, ctx) {
     if (eco) {
       marketCalls.economicReads.push(eco[1] || 'GROUP');
       if (eco[1]) marketCalls.push(url.pathname);
-      return json({marketCode:eco[1]||null,periodStart:url.searchParams.get('periodStart'),centers:[],families:[],posts:[],costCapabilities:{reference:false}});
+      return json({scope:eco[1]?'MARKET':'GROUP',marketCode:eco[1]||null,periodStart:url.searchParams.get('periodStart'),centers:[],families:[],posts:[],costCapabilities:{reference:false}});
     }
     if (MARKET_API.test(url.pathname)) {
       marketCalls.push(url.pathname);
@@ -90,7 +90,7 @@ test.describe('L1 — surfaces à shell marché (5)', () => {
       await go(page, target);
       await expect(page.locator('.kmc-admin-market-select')).toHaveValue('');
       if (label === 'Prix & économie') {
-        await expect(page.locator('[data-v7-centers]')).toBeVisible();
+        await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
         await expect(page.locator('[data-market-prompt]')).toHaveCount(0);
         await expect(page.locator('.kmc-admin-market-select option').first()).toContainText('EUR');
         expect(calls.economicReads).toContain('GROUP');
@@ -162,24 +162,24 @@ test.describe('L1 — surfaces à shell marché (5)', () => {
   }
 });
 
-test('Pricing : groupe → KM → groupe utilise le même V7/V6, sans écriture ni repli implicite', async ({page}) => {
+test('Pricing : groupe → KM → groupe utilise le même V13, sans écriture ni repli implicite', async ({page}) => {
   const calls=await mount(page,GLOBAL_CTX);
   await go(page,'/admin/workspaces/pricing');
-  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
   await expect.poll(()=>calls.economicReads.at(-1)).toBe('GROUP');
   const select=page.locator('.kmc-admin-market-select');
   await select.selectOption('KM');
   await expect.poll(()=>calls.economicReads.at(-1)).toBe('KM');
-  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
   await select.selectOption('');
   await expect.poll(()=>calls.economicReads.at(-1)).toBe('GROUP');
-  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
   expect(calls.writes).toEqual([]);
 });
 test('Pricing : opérateur mono-marché ne charge jamais le groupe',async ({page})=>{
   const calls=await mount(page,MONO_CTX);
   await go(page,'/admin/workspaces/pricing');
-  await expect(page.locator('[data-v7-centers]')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
   expect(calls.economicReads).toEqual(['CM']);
   expect(calls.writes).toEqual([]);
 });

@@ -731,6 +731,12 @@
         document: global.document, fetch: global.fetch.bind(global), user,
       }),
       renderRequests: global.KomerceClientRequests ? host=>global.KomerceClientRequests.mount({root:host,hub:true}) : undefined,
+      renderEconomy: user?.role==='admin'&&global.KomercePricingEconomicCockpit?.mountV13HubManagement
+        ? host=>global.KomercePricingEconomicCockpit.mountV13HubManagement({root:host,document:global.document,user,adminContext,
+          fetch:global.fetch.bind(global),workspace:global.KomerceCanonicalPricingWorkspace,
+          mountRefacturation:global.KomerceMarketReadonlyViews?.mount
+            ? (root,marketCode,periodStart)=>global.KomerceMarketReadonlyViews.mount({root,marketCode,periodStart,viewKeys:['cost-statement'],readOnly:true}) : null})
+        : undefined,
     });
     return result;
   }
@@ -819,7 +825,6 @@
         'canonical_pricing_workspace_module_missing', host, user, adminContext, requestedMarket),
       [
         { key: 'local-prices', api: global.KomerceMarketLocalPrices },
-        { key: 'cost-statement', api: global.KomerceMarketReadonlyViews, options: { viewKeys: ['cost-statement'] } },
       ]);
   }
 

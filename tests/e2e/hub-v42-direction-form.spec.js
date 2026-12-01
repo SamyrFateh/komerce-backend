@@ -225,6 +225,15 @@ test('V42 Gestion : rubriques du mock, données canoniques et aucune mutation', 
     purchase_orders:[{id:'p1',market:'CM',payment_evidence:'Débit constaté',
       payment_decision:{amount:28,currency:'EUR',decided_by_name:'Responsable Hub',decided_at:'2026-11-29T10:00:00Z',proof_ref:'REG-0143'}}],
   }}));
+  const economicReads=[], writes=[];
+  page.on('request',req=>{if(!['GET','HEAD','OPTIONS'].includes(req.method()))writes.push(req.url());});
+  await page.route(ORIGIN+'/api/admin/workspaces/pricing/cost-centers?**',route=>{
+    const periodStart=new URL(route.request().url()).searchParams.get('periodStart');
+    economicReads.push(periodStart);
+    return route.fulfill({json:{scope:'GROUP',marketCode:null,periodStart,centers:[],families:[],posts:[],hubActivity:{
+      budgetSummary:{totalEur:120},commitmentSummary:{totalEur:30},structureEvidence:{amountEur:45},recordedBalance:{recordedAvailableEur:45},posts:[{label:'Poste Hub de test',centerCode:'LOG',structureEvidence:{amountEur:45}}]
+    }}});
+  });
   await page.locator('[data-hub-v8-manage]').click();
   const management=page.locator('[data-hub-v42-management]');
   await expect(management).toBeVisible();
@@ -240,8 +249,15 @@ test('V42 Gestion : rubriques du mock, données canoniques et aucune mutation', 
   await page.screenshot({path:'test-results/hub-v42-gestion-purchases.png'});
   await management.getByRole('button',{name:'Finance & coûts'}).click();
   await expect(management.locator('[data-hub-management-section="supplier-payment"]')).toContainText('Débit constaté');
-  await expect(management.locator('[data-hub-management-section="hub-economics"]')).toContainText('Non projeté');
-  await expect(management.locator('[data-hub-management-section="market-rebilling"]')).toContainText('Non projeté');
+  const economics=management.locator('[data-hub-v42-economy]');
+  await expect(economics.getByRole('heading',{name:'Activité du Hub',exact:true})).toBeVisible();
+  await expect(economics.locator('.kmc-v13-hub-activity')).toContainText('Poste Hub de test');
+  await expect(economics.locator('.kmc-v13-hub-activity')).toContainText('Budget enregistré');
+  await expect(economics.getByRole('heading',{name:'Refacturation marchés',exact:true})).toBeVisible();
+  await expect(economics.getByRole('combobox',{name:'Marché de refacturation'})).toBeVisible();
+  expect(economicReads).toHaveLength(1);
+  expect(economicReads[0]).toMatch(/^\d{4}-\d{2}-01$/);
+  expect(writes).toEqual([]);
   await page.screenshot({path:'test-results/hub-v42-gestion-finance.png'});
   await management.getByRole('button',{name:'Administration'}).click();
   await expect(management.locator('[data-hub-management-section="settings"]')).toBeVisible();
