@@ -19,7 +19,9 @@ function projection(postRows=[],commitmentRows=[],structureRows=[],market=false)
   if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
   else mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok([{currency:'XAF'}]));
   // FX rate unavailable on the synthetic read, then COMMIT.
-  mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
+  if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
 }
 test('reject unauthenticated and implicit scope',async()=>{
   await expect(readCostCenters(null,{marketCode:null,periodStart:month})).rejects.toMatchObject({status:401});
@@ -249,4 +251,49 @@ test('activity FX projects only allowed facts, preserving zero/unknown and exclu
  expect(activity.purchaseKmf).toBe('491.96775');
  client.query.mockResolvedValue({rows:[]});
  expect(await projectActivityCurrency(client,'EUR',activity,profitability)).toMatchObject({fxStatus:'FX_UNAVAILABLE',amounts:{}});
+});
+
+test('V13 allocation reference covers all 26 posts without a policy activation or invented amounts',()=>{
+ const {allocationReference}=require('../../services/economic-cost-reference-service');
+ const ref=allocationReference();
+ expect(ref.status).toBe('REFERENCE_ONLY');expect(ref.rules).toHaveLength(26);
+ expect(new Set(ref.rules.map(r=>r.centerCode))).toEqual(new Set(['PUR','LOG','MKT','SAL','SAV','STR']));
+ expect(ref.rules.find(r=>r.post==='Étiquettes et emballages')).toMatchObject({mode:'CONSUMPTION',target:'Expédition'});
+ expect(ref.rules.every(r=>!('amount' in r)&&!('rate' in r))).toBe(true);
+ ref.rules[0].mode='BROKEN';expect(allocationReference().rules[0].mode).toBe('DIRECT');
+});
+
+test('fixed-cost coverage is derived separately from closure evidence; zero or absent denominator is unknown',()=>{
+ const {fixedCoveragePercent}=require('../../services/economic-cost-center-read-model');
+ expect(fixedCoveragePercent({contributionKmf:'534.72',structureKmf:'200.12'})).toBe('267.20');
+ expect(fixedCoveragePercent({contributionKmf:'-10.00',structureKmf:'100.00'})).toBe('-10.00');
+ expect(fixedCoveragePercent({contributionKmf:'0.00',structureKmf:'100.00'})).toBe('0.00');
+ expect(fixedCoveragePercent({contributionKmf:'100.00',structureKmf:'0.00'})).toBeNull();
+ expect(fixedCoveragePercent({})).toBeNull();
+});
+
+test('Hub activity selects explicitly owned posts only, no generic LOG, service or unmapped expenses',async()=>{
+ const {projectHubActivity}=require('../../services/economic-cost-center-read-model');
+ const centers=[{id:'h',code:'HUB_CENTRAL'},{id:'l',code:'LOG'},{id:'s',code:'STR'}];
+ const families=[{id:'hf',center_id:'l',code:'HUB'},{id:'lf',center_id:'l',code:'TRANSPORT'}];
+ const posts=[{id:'a',center_id:'h',label:'Legacy Hub'},{id:'b',center_id:'l',family_id:'hf',label:'Hub V13'},{id:'c',center_id:'l',family_id:'lf'},{id:'d',center_id:'s'}];
+ const structureEvents=[{post_id:'a'},{post_id:'b'},{post_id:'c'},{post_id:'d'},{post_id:null}];
+ const projector=jest.fn(async()=>({amountEur:'30.00'}));
+ const result=await projectHubActivity({centers,families,posts,structureEvents},projector);
+ expect(result.posts.map(p=>p.id)).toEqual(['a','b']);
+ expect(projector).toHaveBeenCalledWith(structureEvents.slice(0,2));
+ expect(result.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
+ expect(result.budgetSummary.totalEur).toBeNull();
+});
+
+test('group reference rollup counts external events once and separates unmapped sources',async()=>{
+ const {projectConsolidatedReferences}=require('../../services/economic-cost-center-read-model');
+ const posts=[{id:'p1',center_code:'LOG',market_code:'KM',budget_eur:'100.00'},{id:'p2',center_code:'LOG',market_code:null,budget_eur:'200.00'},{id:'old',center_code:'HUB_CENTRAL',budget_eur:'20.00'}];
+ const events=[{post_id:'p1',whole_period:true,amount_kmf:'100.00'},{post_id:'p2',whole_period:true,amount_kmf:'200.00'},{post_id:'old',whole_period:true,amount_kmf:'30.00'},{post_id:null,whole_period:true,amount_kmf:'40.00'}];
+ const x=await projectConsolidatedReferences(posts,[],events,async e=>structureEvidenceSummary(e));
+ expect(x.centers).toHaveLength(6);
+ expect(x.centers.find(c=>c.code==='LOG')).toMatchObject({budgetSummary:{totalEur:'300.00'},structureEvidence:{amountKmf:'300.00'},postCount:2,sourceScopes:['CENTRAL','KM']});
+ expect(x.unclassified.structureEvidence).toMatchObject({amountKmf:'30.00',unmapped:1});
+ expect(x.totals.structureEvidence).toMatchObject({amountKmf:'330.00',unmapped:1});
+ expect(x.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
 });

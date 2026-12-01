@@ -53,6 +53,15 @@
     if (textContent !== undefined) node.textContent = safe(textContent);
     return node;
   };
+  // V42 : aucune référence de réception générée ne devient un libellé métier.
+  const receiptDisplayRef=reference=>{
+    const value=safe(reference).trim();
+    if(!value)return 'Non projeté';
+    if(/^SUPPLIER_PACKAGE-/i.test(value)||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))return 'Réception fournisseur';
+    return value;
+  };
+  const receiptStateLabel=state=>({RECEIVED:'Reçue',IDENTIFIED:'Identifiée',QUALITY_CHECKED:'Contrôlée',LOCATED:'Localisée',ALLOCATED:'Affectée',PICKED:'Prélevée',PACKED:'Fermée',DISPATCHED:'Expédiée',QUARANTINED:'En quarantaine',SUPERSEDED:'Remplacée'})[state]||'Non projeté';
+  const projected=value=>value==null||value===''?'Non projeté':safe(value);
   // Une seule paire d'écouteurs par tableau : les rafraîchissements n'empilent pas
   // des handlers document (ouvertures/clics extérieurs) devenus obsolètes.
   const boardDisposers = new WeakMap();
@@ -271,7 +280,7 @@
   // H4 #3998 : la directrice voit les tâches de TOUS les marchés sur /admin/hub.
   // Une seule file de supervision, intégrée aux branches existantes. Cette vue
   // ne déclenche aucune action métier : l'API serveur reste la seule vérité.
-  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user } = {}) {
+  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user, renderEconomy } = {}) {
     if (!['admin', 'agent_hub'].includes(user && user.role) || !doc || typeof fetchFn !== 'function') return null;
     const existing=host.querySelector?.('[data-hub-director-todo]') || null;
     const panel=make(doc,'details','hlc-director');
@@ -377,6 +386,22 @@
       proofs.setAttribute('href',HUB_PATH+'?branch=administrative');
       proofs.setAttribute('data-hub-v3-proofs','');
       gestion.append(filters,list,proofs);
+      // ECO owns both views; this host only mounts the authorized shared reader.
+      if(user.role==='admin'&&typeof renderEconomy==='function'){
+        const economy=make(doc,'details','kmc-hub-v42-economy');
+        economy.setAttribute('data-hub-v42-economy','');
+        economy.append(make(doc,'summary','kmc-hub-admin-tab','Finance & coûts'));
+        const economicHost=make(doc,'div','kmc-hub-v42-economy-content');economy.append(economicHost);
+        let loaded=false;
+        economy.addEventListener('toggle',async()=>{
+          host._directionEconomyOpen=economy.open;
+          if(!economy.open||loaded)return;
+          loaded=true;
+          try{await renderEconomy(economicHost);}catch(e){loaded=false;economicHost.replaceChildren(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));}
+        });
+        gestion.append(economy);
+        if(host._directionEconomyOpen)economy.open=true;
+      }
       const opened=host._directionOpened||(host._directionOpened=new Set());
       for(const d of dossiers){
         const dossier=make(doc,'details','hlc-director-group');
@@ -743,7 +768,7 @@
     // Poste PO opérationnel par défaut ; ancienne lecture accessible en secours.
     // Les ateliers canoniques restent les seuls writers. Aucun état métier local.
     const visualPO = (canOperate || marketReadOnly) && new URLSearchParams(safe(location?.search)).get('ux')!=='legacy';
-    let visualHost, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null;
+    let visualScannerPanel=null, visualScannerDock=null, visualScannerHost=null, visualHost, visualFoot, visualTitle, visualTabs, visualBoard, visualPanels, visualChrome, visualControls, visualMarketSelect, visualConnectionNotice, visualActive=null,visualMarket='ALL',visualView='board',visualMarkets=[],visualWork=null,visualOrders=null,visualRelay=null;
     // Ne jamais exposer la table historique pendant la première lecture PO.
     // Exécuté synchroniquement avant toute attente réseau ou paint.
     const visualLoading=visualPO?make(doc,'section','kmc-hub-po-loading'):null;
@@ -817,8 +842,17 @@
         if(panel.open)void load();
       }};
     }
-    // V42 : colonnes Achats, Réception Hub, COMBOX, Expédition, Réception Relais (l'engagement fait partie des Achats).
-    const workLanes=[{label:'Achats',stages:[0,1,2,3]},{label:'Réception Hub',stages:[4]},{label:'COMBOX',kind:'boxes'},{label:'Expédition',kind:'departure'},{label:'Réception Relais',kind:'relay'}];
+    // V42 : six colonnes de la maquette. Le sous-titre dit qui agit (Actions) et qui consulte (Consultation).
+    const isDirection=user?.role!=='agent_hub';
+    const workLanes=[
+      {key:'orders',label:'Commandes clients',kind:'orders'},
+      {key:'purchasing',label:'Achats',stages:[0,1,2,3],role:isDirection?'Responsable Hub · Actions':'Responsable Hub · Consultation'},
+      {key:'hub_receipt',label:'Réception Hub',stages:[4],role:isDirection?'Agents Hub · Consultation':'Agents Hub · Actions'},
+      {key:'packing',label:'Emballage',kind:'boxes',role:isDirection?'Agents Hub · Consultation':'Agents Hub · Actions'},
+      {key:'shipping',label:'Expédition',kind:'departure',role:isDirection?'Agents Hub · Consultation':'Agents Hub · Actions'},
+      {key:'relay_receipt',label:'Réception Relais',kind:'relay',role:'Agents Relais · Consultation'},
+    ];
+    const railLabel=rail=>rail==='SEA_STANDARD'?'M – Maritime':rail==='AIR_EXPRESS'?'A – Aérien express':'À affecter';
     const visualStage=p=>{
       if(p.physical_settled===true)return 5;
       if(p.reception_complete)return 4;
@@ -830,7 +864,7 @@
       return marketReadOnly ? ({draft:0,issued_not_sent:2,sent:3})[p.purchase_stage]??-1 : -1;
     };
     // Le scan d'entrée identifie uniquement le dossier, sans mutation métier.
-    const displayPORef=p=>safe(p.reference).startsWith(p.market+'-')?safe(p.reference):p.market+'-'+safe(p.reference);
+    const displayPORef=p=>{const ref=safe(p.reference).trim();return !ref||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ref)?p.market+' · PO non projetée':ref.startsWith(p.market+'-')?ref:p.market+'-'+ref;};
     const poHealth=p=>p.anomalies>0||(p.exceptions||[]).length>0||visualStage(p)<0?'issue':'unknown';
     const healthLabel=p=>poHealth(p)==='issue'?'Souci à traiter':'Délai non qualifié';
     const receiptDate=p=>{const dates=(p.receipt_evidence||[]).map(r=>r.received_at).filter(d=>d&&Number.isFinite(Date.parse(d))).sort((a,b)=>Date.parse(b)-Date.parse(a));return dates[0]?new Date(dates[0]).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):null;};
@@ -856,7 +890,7 @@
         if(marketReadOnly && (data.audience!=='MARKET_SCOPED' ||
           data.purchase_orders.some(p=>p.market_scoped!==true)))throw Error('Projection marché invalide');
         if(root.isConnected===false)return null;
-        const signature=JSON.stringify([data.purchase_orders,data.markets||[],data.logistics_work??null]);
+        const signature=JSON.stringify([data.purchase_orders,data.markets||[],data.logistics_work??null,data.customer_orders_pending??null,data.relay_reception??null]);
         if(background&&signature===visualSignature&&!headerCount.hasAttribute('data-hub-v8-stale')&&!root.hasAttribute('data-hub-v8-access-denied'))return data;
         // Ne pas remplacer les actions pendant une saisie ou une mutation.
         const active=visualOpen.get(visualActive);
@@ -864,6 +898,8 @@
         poRows=data.purchase_orders;
         visualMarkets=Array.isArray(data.markets)?data.markets:[];
         visualWork=Array.isArray(data.logistics_work)?data.logistics_work:null;
+        visualOrders=Array.isArray(data.customer_orders_pending)?data.customer_orders_pending:null;
+        visualRelay=Array.isArray(data.relay_reception)?data.relay_reception:null;
         renderVisualPO();
         if(background&&active?.handle&&!active.loading&&!active.handle.busy?.()){
           await active.handle.reload?.();
@@ -876,7 +912,7 @@
         if(marketReadOnly){
           // Un refus ou une projection inattendue ne doit jamais laisser
           // consultable le dernier dossier d'un droit révoqué.
-          poRows=[];rows=[];visualMarkets=[];visualWork=null;visualSignature=null;
+          poRows=[];rows=[];visualMarkets=[];visualWork=null;visualOrders=null;visualRelay=null;visualSignature=null;
           for(const entry of visualOpen.values())entry.panel.remove();
           visualOpen.clear();visualActive=null;
           if(visualHost)visualHost.hidden=true;
@@ -905,7 +941,24 @@
       visualSelect(id);
     };
     function renderLogistics(entry){
-      entry.summary.replaceChildren(make(doc,'h2','',entry.po.reference));
+      const title=entry.kind==='boxes'?'Atelier multi-KOMBOX':'Constitution du départ';
+      const identity=make(doc,'div','');
+      identity.append(make(doc,'small','kmc-hub-po-v8-muted','Hub / '+(entry.kind==='boxes'?'Emballage':'Expédition')),make(doc,'h2','',title),make(doc,'p','kmc-hub-po-v8-muted',entry.po.reference));
+      const header=make(doc,'div','kmc-hub-po-v8-dossier-head');header.appendChild(identity);
+      entry.summary.replaceChildren(header);
+      const facts=entry.kind==='boxes'
+        ? [['Articles à placer','to_pack'],['COMBOX en cours','boxes_in_progress'],['COMBOX à sortir','boxes_to_dispatch']]
+        : [['COMBOX à sortir','boxes_to_dispatch'],['À rattacher','boxes_to_attach'],['À remettre','boxes_to_handover']];
+      const work=Array.isArray(visualWork)?visualWork.filter(w=>w.market===entry.market&&(entry.groupKey===undefined||w.group_key===entry.groupKey)&&(entry.railFilter===undefined||w.rail===entry.railFilter)):null;
+      const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.setAttribute('data-hub-logistics-summary','');
+      for(const [label,key] of facts){
+        const value=work&&work.length&&work.every(w=>Number.isSafeInteger(w[key])&&w[key]>=0)?work.reduce((n,w)=>n+w[key],0):null;
+        const metric=make(doc,'div','kmc-hub-po-v8-metric');
+        metric.append(make(doc,'small','',label),make(doc,'strong','',projected(value)));metrics.appendChild(metric);
+      }
+      entry.summary.appendChild(metrics);
+      const journey=global.KomerceHubPhaseHeader;
+      if(journey)entry.summary.appendChild(journey.render(doc,{active:entry.kind==='boxes'?'packing':'shipping',compact:true,previousDone:false}));
       if(marketReadOnly){
         const work=(visualWork||[]).find(w=>w.market===entry.market && w.group_key===entry.groupKey);
         entry.actions.replaceChildren(make(doc,'h3','','Suivi logistique · Lecture seule'));
@@ -932,6 +985,124 @@
         .finally(()=>{entry.loading=false;});
     }
     const poTabKey=p=>'po:'+p.market+':'+p.id;
+    // Récapitulatif V42 : consultation de la PO déjà projetée, sans fetch ni writer.
+    function paintRecap(entry){
+      const p=entry.po, host=entry.recapBody;
+      if(!host)return;
+      host.replaceChildren();
+      const stats=make(doc,'div','kmc-hub-po-v8-metrics');
+      for(const [label,value] of [['Commandés',p.ordered],['Reçus',p.received],['Reliquat',p.missing]]){
+        const metric=make(doc,'div','kmc-hub-po-v8-metric');
+        metric.append(make(doc,'small','',label),make(doc,'strong','',projected(value)));stats.appendChild(metric);
+      }
+      host.appendChild(stats);
+      host.appendChild(make(doc,'h3','','Contenu du dossier'));
+      const segments=make(doc,'div','kmc-hub-po-recap-segments');segments.setAttribute('role','group');segments.setAttribute('aria-label','Vue du récapitulatif');
+      for(const [key,label] of [['articles','Articles'],['orders','Commandes'],['dest','Destinations']]){
+        const button=make(doc,'button','kmc-hub-app-branch',label);button.type='button';
+        button.setAttribute('data-hub-po-recap-mode',key);button.setAttribute('aria-pressed',String(entry.recapMode===key));
+        button.addEventListener('click',()=>{entry.recapMode=key;paintRecap(entry);entry.recapBody.querySelector('[data-hub-po-recap-mode="'+key+'"]')?.focus?.();});
+        segments.appendChild(button);
+      }
+      host.appendChild(segments);
+      const content=make(doc,'div','kmc-hub-po-recap-content');content.setAttribute('data-hub-po-recap-content','');
+      const lines=Array.isArray(p.order_lines)?p.order_lines:[];
+      const destinationLabel=line=>projected(line.relais_code)+' · '+({SEA_STANDARD:'Maritime',AIR_EXPRESS:'Aérien'}[line.requested_transport_rail]||'Non projeté');
+      const lineCard=(line,includeOrder)=>{
+
+        const card=make(doc,'div','kmc-hub-po-v8-order');
+        card.appendChild(make(doc,'strong','',line.product||'Non projeté'));
+        if(includeOrder)card.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Commande · '+projected(line.order_ref)));
+        card.appendChild(make(doc,'p','kmc-hub-po-v8-muted',destinationLabel(line)));
+        card.appendChild(make(doc,'p','',projected(line.received)+' reçus / '+projected(line.ordered)+' commandés · Reliquat '+projected(line.missing)));
+        return card;
+      };
+      if(entry.recapMode==='dest'){
+        // Groupement des seules lignes de cette PO ; aucune déduction à
+        // partir du marché, d'une autre PO ou d'un article similaire.
+        const groups=new Map();
+        for(const line of lines){
+          const key=destinationLabel(line);
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(line);
+        }
+        for(const [label,group] of groups){
+          const card=make(doc,'section','kmc-hub-po-v8-order');card.appendChild(make(doc,'h4','',label));
+          for(const line of group)card.appendChild(lineCard(line,true));
+          content.appendChild(card);
+        }
+      }else if(entry.recapMode==='orders'){
+        for(const ref of p.order_references||[]){
+          const card=make(doc,'section','kmc-hub-po-v8-order');
+          card.appendChild(make(doc,'h4','',ref));
+          const linked=lines.filter(line=>line.order_ref===ref);
+          for(const line of linked)card.appendChild(lineCard(line,false));
+          if(!linked.length)card.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Articles : Non projeté'));
+          content.appendChild(card);
+        }
+      }else for(const line of lines)content.appendChild(lineCard(line,true));
+      if(!content.children.length)content.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Non projeté'));
+      host.appendChild(content);
+      host.appendChild(make(doc,'h3','','Décisions et preuves'));
+      if(p.market_scoped!==true){
+        for(const [label,value] of [['Envoi fournisseur',p.sent_at],['Confirmation fournisseur',p.confirmed_at]]){
+          host.appendChild(make(doc,'p','',label+' · '+projected(value)));
+        }
+        for(const receipt of p.receipt_evidence||[])host.appendChild(make(doc,'p','',receiptDisplayRef(receipt.reference)+' · '+receiptStateLabel(receipt.state)+' · '+projected(receipt.received_at)));
+      }else host.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Non projeté'));
+      host.appendChild(make(doc,'h3','','Traçabilité physique'));
+      for(const [label,value] of [['En KOMBOX',p.boxed_quantity],['Sortis du Hub',p.dispatched_quantity],['Remis au transitaire',p.handed_quantity]]){
+        host.appendChild(make(doc,'p','',label+' · '+projected(value)));
+      }
+      host.appendChild(make(doc,'h3','','Historique métier'));
+      host.appendChild(make(doc,'p','kmc-hub-po-v8-muted',lastPOFact(p)||'Non projeté'));
+    }
+    function createRecap(entry){
+      const dialog=make(doc,'dialog','kmc-hub-po-recap');
+      dialog.setAttribute('aria-label','Récapitulatif du dossier PO');
+      dialog.setAttribute('data-hub-po-recap','');
+      const head=make(doc,'div','kmc-hub-po-recap-head');
+      const identity=make(doc,'div','');
+      const close=make(doc,'button','kmc-hub-app-branch','Fermer');close.type='button';
+      close.addEventListener('click',()=>dialog.close());
+      dialog.addEventListener('close',()=>entry.recapTrigger?.focus?.());
+      head.append(identity,close);dialog.appendChild(head);
+      entry.recapIdentity=identity;entry.recapBody=make(doc,'div','kmc-hub-po-recap-body');
+      dialog.appendChild(entry.recapBody);
+      entry.panel.appendChild(dialog);entry.recap=dialog;entry.recapMode='articles';
+      return dialog;
+    }
+    // Lire les incidents fournisseurs depuis l'autorité canonique C3, à la demande.
+    // Les statuts génériques d'incident ne sont pas assimilés aux cinq états du mock.
+    function createPOAnomalies(p){
+      const section=make(doc,'details','kmc-hub-po-v8-proofs');
+      section.setAttribute('data-hub-po-anomaly-history','');
+      section.appendChild(make(doc,'summary','','Anomalies fournisseur · historique'));
+      const content=make(doc,'div','');content.setAttribute('aria-live','polite');section.appendChild(content);
+      let sequence=0;
+      const load=async()=>{
+        const serial=++sequence;
+        content.replaceChildren(make(doc,'p','','Chargement…'));
+        try{
+          const data=await requestJSON(fetchFn,'/api/purchasing/po/'+encodeURIComponent(p.id)+'/anomalies');
+          if(serial!==sequence||!section.open)return;
+          if(!Array.isArray(data.anomalies))throw Error('Projection incidents indisponible');
+          content.replaceChildren();
+          const states={open:'Ouverte',investigating:'En cours de traitement',resolved:'Résolue',closed:'Clôturée'};
+          for(const incident of data.anomalies){
+            const card=make(doc,'div','kmc-hub-po-v8-order');
+            card.append(make(doc,'strong','',incident.title||'Anomalie fournisseur'),
+              make(doc,'p','',projected(incident.description)),
+              make(doc,'small','kmc-hub-po-v8-muted',states[incident.status]||'État : Non projeté'),
+              make(doc,'p','kmc-hub-po-v8-muted','Signalée le '+(incident.created_at&&Number.isFinite(Date.parse(incident.created_at))?new Date(incident.created_at).toLocaleString('fr-FR'):'Non projeté')));
+            content.appendChild(card);
+          }
+          if(!data.anomalies.length)content.appendChild(make(doc,'p','','Aucune anomalie fournisseur enregistrée.'));
+        }catch(error){if(serial===sequence&&section.open)content.replaceChildren(make(doc,'p','','Historique des anomalies : Non projeté'));}
+      };
+      section.addEventListener('toggle',()=>{if(section.open)void load();else{sequence++;content.replaceChildren();}});
+      return section;
+    }
     function createVisualEntry(p,decision=null){
           const key=poTabKey(p);
           if(!visualOpen.has(key)){
@@ -945,6 +1116,7 @@
             if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(main,contextPanel);} // V42 : dossier PO à deux volets visibles (actions | commandes et preuves)
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
+            if(canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id)))main.appendChild(createPOAnomalies(p));
             panel.append(summary,content);visualPanels.appendChild(panel);
             visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:true,handle:null,mode:null,loading:false});
           }
@@ -960,18 +1132,44 @@
         visualPanels=make(doc,'div','kmc-hub-po-v8-panels');
         visualChrome=make(doc,'section','kmc-hub-po-v8-chrome');
         const top=make(doc,'div','kmc-hub-po-v8-topline');
+        // V42 : titre du poste, bouton Gestion, onglet unique Opérations, puis filtres et accès Exceptions / Historique.
         const heading=make(doc,'div','kmc-hub-po-v8-heading');
-        heading.append(make(doc,'h2','','Hub'));
+        heading.append(make(doc,'h2','kmc-hub-po-v8-title',user?.role==='admin'?'Direction Hub · Tous les marchés':marketReadOnly?'Hub · Mes marchés':'Hub · Tous les marchés'));
         top.appendChild(heading);
-        visualControls=make(doc,'div','kmc-hub-po-v8-board-controls');top.appendChild(visualControls);
+        if(user?.role==='admin'){
+          const manage=make(doc,'a','kmc-hub-po-v8-manage','Gestion');
+          manage.setAttribute('href',HUB_PATH+'?branch=direction&view=management');manage.setAttribute('data-hub-v8-manage','');top.appendChild(manage);
+        }
+        visualControls=make(doc,'div','kmc-hub-po-v8-board-controls');
         const toolbar=make(doc,'div','kmc-hub-po-v8-toolbar');
         visualMarketSelect=make(doc,'select','');visualMarketSelect.setAttribute('aria-label','Filtrer les PO par marché');visualMarketSelect.setAttribute('data-hub-v8-market','');
         visualMarketSelect.addEventListener('change',()=>{visualMarket=visualMarketSelect.value;renderVisualPO();});
-        search.remove();search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);toolbar.append(visualMarketSelect,search);
-        search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();const code=safe(search.value).trim().toUpperCase();if(!code)return;const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));if(matches.length===1)visualSelect(createVisualEntry(matches[0]));});
-        visualChrome.append(top,toolbar,headerCount);
+        search.remove();search.placeholder='Rechercher une PO, commande, QR…';search.setAttribute('aria-label',search.placeholder);toolbar.append(visualMarketSelect,search);
+        // Identification d'un dossier par code exact : même chemin pour la recherche, « Ouvrir » et le scanner téléphone.
+        const openByCode=raw=>{
+          const code=safe(raw).trim().toUpperCase();if(!code)return null;
+          const matches=(poRows||[]).filter(p=>!p.cancelled&&(visualMarket==='ALL'||p.market===visualMarket)&&(displayPORef(p).toUpperCase()===code||safe(p.reference).toUpperCase()===code));
+          if(matches.length===1){visualSelect(createVisualEntry(matches[0]));return {ok:true,message:'PO '+displayPORef(matches[0])+' ouverte'};}
+          return {ok:false,message:matches.length>1?'Plusieurs PO correspondent à '+code+'.':'Aucune PO ne correspond à '+code+'.'};
+        };
+        search.addEventListener('keydown',event=>{if(event.key!=='Enter')return;event.preventDefault();openByCode(search.value);});
+        const openCode=make(doc,'button','kmc-hub-po-v8-open','Ouvrir');openCode.type='button';openCode.setAttribute('data-hub-v8-open','');
+        openCode.addEventListener('click',()=>search.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown',{key:'Enter',cancelable:true})));
+        toolbar.append(openCode,visualControls);
+        if(user?.role==='agent_hub'&&global.KomerceHubPhoneScanner){
+          // Scanner téléphone : composant partagé, même identification que la recherche, aucune mutation métier.
+          const scannerHost=make(doc,'div','kmc-hub-scanner-host');
+          scannerHost.innerHTML=global.KomerceHubPhoneScanner.html({caption:'Scanner une PO, une référence de commande ou une KOMBOX ouverte.'});
+          global.KomerceHubPhoneScanner.attach(scannerHost,{onScan:code=>openByCode(code)});
+          visualScannerPanel=scannerHost.querySelector('[data-hub-scanner]');visualScannerDock=scannerHost.querySelector('[data-hub-scanner-dock]');
+          // Le panneau et le bouton flottant partagent le même conteneur d'écoute.
+          visualScannerPanel.parentNode.className='kmc-hub-scanner-host';visualScannerHost=scannerHost;
+        }
+        visualTitle=top;
+        visualChrome.append(toolbar,headerCount);
         visualConnectionNotice=make(doc,'p','kmc-hub-connection-notice','Connexion interrompue · données potentiellement périmées. Reconnexion automatique.');visualConnectionNotice.setAttribute('role','status');visualConnectionNotice.hidden=true;
-        visualHost.append(visualConnectionNotice,visualTabs,visualChrome,visualBoard,visualPanels);
+        visualFoot=make(doc,'p','kmc-hub-po-v8-footnote','Les PO avancent indépendamment. Les ateliers d’emballage et d’expédition regroupent les articles par marché, relais et rail, quelle que soit leur PO.');
+        visualHost.append(visualConnectionNotice,visualTitle,visualTabs,...(visualScannerHost?[visualScannerHost]:[]),visualChrome,visualBoard,visualFoot,visualPanels);
         root.insertBefore(visualHost,scroll);
       }
       scroll.hidden=true;visualHost.hidden=false;
@@ -996,18 +1194,19 @@
       visualMarketSelect.value=visualMarket;
       const exceptionPOs=filtered.filter(p=>p.anomalies>0||(p.exceptions||[]).length||visualStage(p)<0);
       const archived=filtered.filter(p=>p.physical_settled===true);
-      headerCount.textContent=visualView==='board'?'Opérations · '+filtered.filter(p=>visualStage(p)>=0&&visualStage(p)<5).length+' PO actives':visualView==='exceptions'?'Exceptions · '+exceptionPOs.length+' PO':'Historique · '+archived.length+' PO soldée(s)';
+      headerCount.textContent=visualView==='exceptions'?'Exceptions · '+exceptionPOs.length+' PO':visualView==='archive'?'Historique · '+archived.length+' PO soldée(s)':'';
+      headerCount.hidden=visualView==='board'&&!headerCount.hasAttribute('data-hub-v8-stale');
       visualChrome.hidden=Boolean(visualActive);
+      if(visualScannerPanel)visualScannerPanel.hidden=Boolean(visualActive);
       visualControls.replaceChildren();
-      for(const [view,label] of [['board','Kanban'],['exceptions','Exceptions'+(exceptionPOs.length?' ('+exceptionPOs.length+')':'')],['archive','Historique PO soldées']]){
-        if(view==='board'&&visualView==='board')continue;
+      for(const [view,label] of [['exceptions','Exceptions ('+exceptionPOs.length+')'],['archive','Historique PO']]){
         const button=make(doc,'button','kmc-hub-app-branch',label);button.type='button';button.setAttribute('data-hub-v8-view',view);button.setAttribute('aria-pressed',String(visualView===view));
-        button.addEventListener('click',()=>{visualView=view;renderVisualPO();});visualControls.appendChild(button);
+        button.addEventListener('click',()=>{visualView=visualView===view?'board':view;renderVisualPO();});visualControls.appendChild(button);
       }
       visualTabs.replaceChildren();
-      visualTabs.hidden=visualOpen.size===0;
-      const back=make(doc,'button','kmc-hub-app-branch',visualView==='exceptions'?'Retour Exceptions':visualView==='archive'?'Retour Historique':'Accueil');
-      back.setAttribute('data-hub-v8-return','');
+      visualTabs.hidden=false;
+      const back=make(doc,'button','kmc-hub-app-branch',visualView==='exceptions'?'Retour Exceptions':visualView==='archive'?'Retour Historique':'Opérations');
+      back.setAttribute('data-hub-v8-return','');back.classList.add('kmc-hub-po-v8-tab-ops');
       back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));visualTabs.appendChild(back);
       for(const [id,entry] of visualOpen){
         const tabReference=entry.kind?entry.po.reference:displayPORef(entry.po);
@@ -1021,21 +1220,33 @@
         tabGroup.appendChild(close);visualTabs.appendChild(tabGroup);
       }
       if(visualActive){
-        if(visualOpen.get(visualActive)?.decision){
+        if(initialParams.get('from')==='management'&&user?.role==='admin'){
+          const back=make(doc,'a','kmc-hub-app-branch','Retour à la gestion');
+          back.setAttribute('href',HUB_PATH+'?branch=direction&view=management&managementTab='+encodeURIComponent(initialParams.get('managementTab')||'activity')+'&managementMarket='+encodeURIComponent(initialParams.get('managementMarket')||'ALL'));visualTabs.appendChild(back);
+        }else if(visualOpen.get(visualActive)?.decision){
           const backDirection=make(doc,'a','kmc-hub-app-branch','Retour Direction Hub');backDirection.setAttribute('href',HUB_PATH+'?branch=direction');visualTabs.appendChild(backDirection);
         }
 
       }
-      visualBoard.hidden=Boolean(visualActive);
+      visualBoard.hidden=Boolean(visualActive);visualFoot.hidden=Boolean(visualActive)||visualView!=='board';
       visualBoard.className='kmc-hub-po-v8-board'+(visualView==='board'?'':' is-list');
       visualBoard.replaceChildren();
-      function ticket(p,stage){
-        const card=make(doc,'button','kmc-hub-po-v8-card');
-        card.type='button';card.setAttribute('data-hub-po-v8-card',p.id);
-        const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception / contrôle / QR':'Étape à vérifier';
-        const identity=make(doc,'div','kmc-hub-po-card-identity');identity.append(make(doc,'strong','',displayPORef(p)));
-        const health=make(doc,'span','kmc-hub-po-health is-'+poHealth(p));health.setAttribute('aria-label',healthLabel(p));health.title=healthLabel(p);identity.appendChild(health);card.appendChild(identity);
+      // Ton par bordure gauche : vert (normal) ou ambre (attention). Aucune pastille de santé.
+      const tone=p=>poHealth(p)==='issue'?'attention':'normal';
+      function ticket(p,stage,lane){
+        const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-'+tone(p));
+        card.type='button';card.setAttribute('data-hub-po-v8-card',p.id);card.setAttribute('data-hub-tone',tone(p));
+        const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception en cours':'Étape à vérifier';
+        card.appendChild(make(doc,'strong','kmc-hub-po-card-ref',displayPORef(p)));
         card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
+        if(lane==='purchasing'||visualView!=='board'){
+          card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier||'Fournisseur non renseigné'));
+          const mode=p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':'Mode non projeté';
+          // Montant projeté par le serveur (somme des lignes, devise de la PO) ; sinon « non projeté », jamais reconstitué.
+          let money='Montant non projeté';
+          if(p.amount&&Number.isFinite(Number(p.amount.value))){try{money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:p.amount.currency}).format(p.amount.value);}catch(_){money=p.amount.value+' '+p.amount.currency;}}
+          card.appendChild(make(doc,'small','kmc-hub-po-card-amount',money+' · '+mode));
+        }else if(lane==='hub_receipt'&&p.supplier)card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier));
         if(visualView==='exceptions'){
           const state=make(doc,'strong','kmc-hub-po-exception-status',stage<0?'Étape à vérifier':'À traiter');
           state.setAttribute('data-hub-po-exception-status','');card.appendChild(state);
@@ -1049,83 +1260,140 @@
         });return card;
       }
       if(visualView==='board'){
+        const availableMarkets=markets.filter(m=>visualMarket==='ALL'||m===visualMarket);
+        const groupsFor=work=>(visualWork||[]).filter(w=>availableMarkets.includes(w.market)
+          &&(work.kind==='boxes'?w.to_pack+w.boxes_in_progress>0:w.boxes_to_dispatch+w.boxes_to_attach+w.boxes_to_handover>0)
+          &&(!term||[w.market,w.relay_code].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
+        const notProjected=lane=>{const n=make(doc,'p','kmc-hub-po-v8-empty kmc-hub-not-projected','Non projeté');n.setAttribute('data-hub-not-projected',lane);return n;};
         for(const [i,work] of workLanes.entries()){
           const lane=make(doc,'section','kmc-hub-po-v8-lane');
-          lane.setAttribute('data-hub-v8-lane',String(i));
+          lane.setAttribute('data-hub-v8-lane',String(i));lane.setAttribute('data-hub-lane',work.key);
           const title=make(doc,'h3','kmc-hub-po-v8-lanehead');
           title.appendChild(make(doc,'span','',work.label));
-          if(user?.role==='agent_hub'&&i<1)title.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Pour information'));
-          lane.appendChild(title);
-          if(work.kind==='relay'){
-            // La réception relais appartient au poste Relais : accès direct, aucune quantité reconstituée ici.
-            const link=make(doc,'a','kmc-hub-po-v8-card','Ouvrir Relais live');
-            link.href='/admin/relais-live';link.setAttribute('data-hub-relay-reception','');
-            lane.append(link,make(doc,'p','kmc-hub-po-v8-muted','Attestation par article et par COMBOX, faite par le relais'));
-          }else if(work.kind){
-            // Accès direct aux ateliers : aucune quantité inventée sur le Kanban.
-            const available=markets.filter(m=>visualMarket==='ALL'||m===visualMarket);
-            const rails=[['SEA_STANDARD','Maritime'],['AIR_EXPRESS','Aérien'],[null,'À affecter']];
-            for(const [rail,label] of rails){
-              const group=make(doc,'div','kmc-hub-po-v8-log-group');
-              group.appendChild(make(doc,'strong','',label));
-              if(visualWork!==null){
-                const tasks=visualWork.filter(w=>available.includes(w.market)&&(rail===undefined||w.rail===rail)
-                  &&(work.kind==='boxes'?w.to_pack+w.boxes_in_progress>0:w.boxes_to_dispatch+w.boxes_to_attach+w.boxes_to_handover>0)
-                  &&(!term||[w.market,w.relay_code].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
-                for(const task of tasks){
-                  const card=make(doc,'button','kmc-hub-po-v8-card');
-                  card.type='button';card.setAttribute('data-hub-workshop',work.kind);
-                  card.append(make(doc,'strong','',task.market+' · '+task.relay_code));
-                  card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',work.kind==='boxes'?'À préparer':'À expédier'));
-                  card.addEventListener('click',()=>openLogistics(task.market,work.kind,rail,task));
-                  group.appendChild(card);
-                }
-                if(!tasks.length)group.appendChild(make(doc,'p','kmc-hub-po-v8-empty','Aucune tâche dans ce périmètre'));
-              }else{
-                // Compatibilité pendant déploiement : accès sans compteur, jamais faux zéro.
-                group.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Charge non disponible'));
-                for(const market of (marketReadOnly?[]:available)){
-                  const card=make(doc,'button','kmc-hub-po-v8-card');
-                  card.type='button';card.setAttribute('data-hub-workshop',work.kind);
-                  card.append(make(doc,'strong','',market),make(doc,'small','kmc-hub-po-v8-muted','Ouvrir l’atelier'));
-                  card.addEventListener('click',()=>openLogistics(market,work.kind,rail));
-                  group.appendChild(card);
-                }
+          const body=[];let count=null;
+          if(work.kind==='orders'){
+            // Commandes dont des articles attendent leur rattachement à une PO (lignes d'achat sans PO).
+            if(visualOrders===null)body.push(notProjected('orders'));
+            else{
+              const rowsO=visualOrders.filter(o=>(visualMarket==='ALL'||o.market===visualMarket)&&(!term||[o.order_ref,o.market].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
+              for(const o of rowsO){
+                const card=make(doc,'div','kmc-hub-po-v8-card kmc-hub-tone-normal');card.setAttribute('data-hub-customer-order',o.order_ref);
+                const head=make(doc,'div','kmc-hub-po-card-row');head.append(make(doc,'strong','',o.order_ref),make(doc,'span','kmc-hub-po-v8-muted',o.market));
+                card.append(head,make(doc,'small','kmc-hub-po-v8-muted',o.articles+' article(s) à rattacher'));
+                body.push(card);
               }
-              lane.appendChild(group);
+              count=rowsO.length;
+            }
+          }else if(work.kind==='relay'){
+            // Expéditions arrivées ou en attente de réception par le relais (lecture seule, l'attestation reste au poste Relais).
+            if(visualRelay===null)body.push(notProjected('relay_receipt'));
+            else{
+              const rowsR=visualRelay.filter(r=>(visualMarket==='ALL'||r.market===visualMarket)&&(!term||[r.market,r.relay_code,r.shipment_ref].some(v=>safe(v).toLocaleLowerCase('fr').includes(term))));
+              for(const r of rowsR){
+                const card=make(doc,'div','kmc-hub-po-v8-card kmc-hub-tone-normal');card.setAttribute('data-hub-relay-shipment',r.shipment_ref);
+                card.append(make(doc,'strong','',r.market+' · '+r.relay_code),make(doc,'small','kmc-hub-po-v8-muted',r.shipment_ref),
+                  make(doc,'small','kmc-hub-po-v8-muted',r.boxes_waiting+' KOMBOX à réceptionner · '+r.boxes_received+' reçues'));
+                body.push(card);
+              }
+              count=rowsR.length;
+            }
+          }else if(work.kind){
+            if(visualWork===null){
+              // Compatibilité pendant déploiement : accès sans compteur, jamais faux zéro.
+              body.push(notProjected(work.key));
+              for(const market of (marketReadOnly?[]:availableMarkets)){
+                const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-normal');
+                card.type='button';card.setAttribute('data-hub-workshop',work.kind);
+                card.append(make(doc,'strong','',market),make(doc,'small','kmc-hub-po-v8-muted','Ouvrir l’atelier'));
+                card.addEventListener('click',()=>openLogistics(market,work.kind));
+                body.push(card);
+              }
+            }else{
+              const tasks=groupsFor(work);
+              if(work.kind==='boxes'&&tasks.length){
+                const open=tasks.reduce((n,w)=>n+w.boxes_in_progress,0),toPlace=tasks.reduce((n,w)=>n+w.to_pack,0);
+                const multi=make(doc,user?.role==='agent_hub'&&!marketReadOnly?'button':'div','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-multi-kombox');
+                multi.setAttribute('data-hub-multi-kombox','');
+                if(multi.tagName==='BUTTON'||multi.type==='button'){
+                  multi.type='button';
+                  // L'atelier canonique est lu par marché : un onglet par marché concerné, le premier est affiché.
+                  multi.addEventListener('click',()=>{const marketsOpen=[...new Set(tasks.map(w=>w.market))].sort();for(const m of marketsOpen.slice().reverse())openLogistics(m,'boxes');});
+                }
+                multi.append(make(doc,'strong','','Atelier multi-KOMBOX'),make(doc,'small','kmc-hub-po-v8-muted',open+' ouvertes · '+toPlace+' articles à placer'));
+                body.push(multi);
+              }
+              for(const task of tasks){
+                const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-normal');
+                card.type='button';card.setAttribute('data-hub-workshop',work.kind);
+                card.append(make(doc,'strong','',task.market+' · '+task.relay_code+' · '+railLabel(task.rail)));
+                card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',work.kind==='boxes'
+                  ?task.to_pack+' articles à placer · '+task.boxes_in_progress+' en cours'
+                  :task.boxes_to_dispatch+' à sortir · '+task.boxes_to_attach+' à rattacher · '+task.boxes_to_handover+' à remettre'));
+                card.addEventListener('click',()=>openLogistics(task.market,work.kind,task.rail,task));
+                body.push(card);
+              }
+              count=tasks.length+(work.kind==='boxes'&&tasks.length?1:0);
             }
           }else{
             const list=filtered.filter(p=>work.stages.includes(visualStage(p)));
-            title.appendChild(make(doc,'span','kmc-hub-po-v8-count',String(list.length)));
-            for(const p of list)lane.appendChild(ticket(p,visualStage(p)));
-            if(!list.length)lane.appendChild(make(doc,'p','kmc-hub-po-v8-empty','Aucun dossier'));
+            if(work.key==='hub_receipt'){
+              // Arrivage groupé : une même réception (LIV-…) couvrant plusieurs PO du Hub.
+              const byReceipt=new Map();
+              for(const p of list)for(const r of p.receipt_evidence||[]){if(!r.reference)continue;if(!byReceipt.has(r.reference))byReceipt.set(r.reference,new Map());byReceipt.get(r.reference).set(p.id+':'+p.market,p);}
+              const grouped=new Map([...byReceipt].filter(([,m])=>m.size>1));
+              const inGroup=new Set([...grouped.values()].flatMap(m=>[...m.keys()]));
+              for(const [reference,members] of grouped){
+                const pos=[...members.values()];
+                const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-arrival-group');
+                card.type='button';card.setAttribute('data-hub-arrival-group',reference);
+                const expected=pos.reduce((n,p)=>n+Number(p.missing>0?p.missing:p.expected),0);
+                card.append(make(doc,'strong','',receiptDisplayRef(reference)),
+                  make(doc,'small','kmc-hub-po-v8-muted',[...new Set(pos.map(p=>p.supplier).filter(Boolean))].join(', ')+' · '+pos.length+' PO / '+[...new Set(pos.map(p=>p.market))].join(' · ')),
+                  make(doc,'small','kmc-hub-po-v8-muted',expected+' articles attendus · Livraison groupée'));
+                card.addEventListener('click',()=>visualSelect(createVisualEntry(pos[0])));
+                body.push(card);
+              }
+              for(const p of list)if(!inGroup.has(p.id+':'+p.market))body.push(ticket(p,visualStage(p),work.key));
+              count=grouped.size+list.filter(p=>!inGroup.has(p.id+':'+p.market)).length;
+            }else{
+              for(const p of list)body.push(ticket(p,visualStage(p),work.key));
+              count=list.length;
+            }
           }
+          if(count!==null)title.appendChild(make(doc,'span','kmc-hub-po-v8-count',String(count)));
+          lane.appendChild(title);
+          if(work.role){const role=make(doc,'p','kmc-hub-po-v8-lane-role',work.role);role.setAttribute('data-hub-lane-role','');lane.appendChild(role);}
+          for(const node of body)lane.appendChild(node);
+          if(count===0&&!body.length)lane.appendChild(make(doc,'p','kmc-hub-po-v8-empty','Aucun dossier actif'));
           visualBoard.appendChild(lane);
         }
       }else{
         const list=visualView==='exceptions'?exceptionPOs:archived;
-        for(const p of list)visualBoard.appendChild(ticket(p,visualStage(p)));
-        if(!list.length)visualBoard.appendChild(make(doc,'p','kmc-hub-po-v8-empty',visualView==='archive'?'Aucun bilan physique soldé attesté par le moteur.':'Aucune exception PO dans ce périmètre.'));
+        for(const p of list)visualBoard.appendChild(ticket(p,visualStage(p),'list'));
+        if(!list.length)visualBoard.appendChild(make(doc,'p','kmc-hub-po-v8-empty',visualView==='archive'?(filtered.some(p=>p.physical_settled==null)?'Bilan physique soldé : Non projeté':'Aucun bilan physique soldé attesté par le moteur.'):'Aucune exception PO dans ce périmètre.'));
       }
       for(const [id,entry] of visualOpen){
         entry.panel.hidden=visualActive!==id;
         if(entry.kind){renderLogistics(entry);continue;}
         const p=all.find(row=>row.id===entry.po.id&&row.market===entry.po.market);
         entry.summary.replaceChildren();
-        if(!p){entry.summary.appendChild(make(doc,'p','','PO indisponible ou annulée.'));entry.actions.hidden=true;continue;}
+        if(!p){if(entry.recap?.open)entry.recap.close();entry.summary.appendChild(make(doc,'p','','PO indisponible ou annulée.'));entry.actions.hidden=true;continue;}
         entry.po=p;entry.actions.hidden=false;
         const stage=visualStage(p);
         entry.notes?.sync(stage);
         const dossierHead=make(doc,'div','kmc-hub-po-v8-dossier-head');
-        const identity=make(doc,'div','');identity.append(make(doc,'h2','',displayPORef(p)));if(entry.decision)identity.append(make(doc,'strong','',p.supplier||'Fournisseur non renseigné'));
+        const identity=make(doc,'div','');identity.append(make(doc,'small','kmc-hub-po-v8-muted','Dossier fournisseur · '+p.market),make(doc,'h2','',displayPORef(p)));if(p.market_scoped!==true)identity.append(make(doc,'small','kmc-hub-po-v8-muted',p.supplier||'Non projeté'));
         dossierHead.appendChild(identity);
         const dossierTools=make(doc,'div','kmc-hub-po-dossier-tools');
         if(poHealth(p)==='issue'){const health=make(doc,'span','kmc-hub-po-dossier-health',healthLabel(p));health.setAttribute('data-hub-health',poHealth(p));dossierTools.appendChild(health);}
+        const recapTrigger=make(doc,'button','kmc-hub-app-branch','Récapitulatif');recapTrigger.type='button';recapTrigger.setAttribute('data-hub-po-recap-open','');recapTrigger.setAttribute('aria-haspopup','dialog');entry.recapTrigger=recapTrigger;
+        recapTrigger.addEventListener('click',()=>{const dialog=entry.recap||createRecap(entry);entry.recapIdentity.replaceChildren(make(doc,'small','kmc-hub-po-v8-muted','Consultation · '+p.market),make(doc,'h2','',displayPORef(entry.po)));paintRecap(entry);if(!dialog.open)dialog.showModal();});dossierTools.appendChild(recapTrigger);
+        if(entry.recap?.open)paintRecap(entry);
         if(entry.contextPanel)entry.contextPanel.hidden=false;
         dossierHead.appendChild(dossierTools);entry.summary.appendChild(dossierHead);
-        const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.hidden=!entry.decision;
-        for(const [label,value] of (stage<4?[['Attendus',p.ordered]]:[['Reçus',p.received],...(p.missing>0?[['Reliquat',p.missing]]:[])])){
-          const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',String(value)));metrics.appendChild(metric);
+        const metrics=make(doc,'div','kmc-hub-po-v8-metrics');metrics.hidden=!entry.decision&&stage<4;
+        for(const [label,value] of (stage<4?[['Commandés',p.ordered]]:[['Commandés',p.ordered],['Reçus',p.received],['Reliquat',p.missing]])){
+          const metric=make(doc,'div','kmc-hub-po-v8-metric');metric.append(make(doc,'small','',label),make(doc,'strong','',projected(value)));metrics.appendChild(metric);
         }entry.summary.appendChild(metrics);
         const progress=make(doc,'div','kmc-hub-po-v8-progress');
         progress.setAttribute('role','group');progress.setAttribute('aria-label','Progression de la PO');
@@ -1142,6 +1410,15 @@
           progress.appendChild(item);
         });
         entry.summary.appendChild(progress);
+        if(poHealth(p)==='issue'){
+          const attention=make(doc,'aside','kmc-hub-po-attention');attention.setAttribute('aria-label','Point d’attention du dossier');attention.setAttribute('data-hub-po-attention','');
+          attention.appendChild(make(doc,'h3','','Point d’attention'));
+          for(const exception of p.exceptions||[])attention.appendChild(make(doc,'p','',projected(exception.reason)));
+          if(p.anomalies>0)attention.appendChild(make(doc,'p','',p.anomalies+' article(s) avec un écart constaté'));
+          if(stage<0)attention.appendChild(make(doc,'p','','Étape non déterminée par le serveur'));
+          const lastFact=lastPOFact(p);if(lastFact)attention.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Dernier fait PO : '+lastFact));
+          entry.summary.appendChild(attention);
+        }
         if(p.reception_complete&&stage!==5)entry.summary.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Réception complète · contrôle qualité, QR et bilan à vérifier.'));
         const previousOpen=new Set(entry.openOrders||[]);
         const orders=entry.orders;orders.replaceChildren();
@@ -1165,7 +1442,7 @@
         const proofs=entry.proofs;proofs.replaceChildren(make(doc,'h3','','Décisions, preuves & historique'));
         // V42 (C4) : mode d'achat dérivé des données existantes (trigger_mode, sent_at), jamais saisi ni inventé.
         const purchaseMode=p.trigger_mode==='auto'?'Automatique (exécution API)':p.trigger_mode==='manual'?(p.sent_at?'Manuel · envoi fournisseur enregistré':'Manuel · aucun envoi fournisseur enregistré'):null;
-        for(const [label,proof] of [['Mode d’achat',purchaseMode],['Envoi fournisseur',p.sent_at?[p.sent_channel,p.sent_at].filter(Boolean).join(' · '):null],['Confirmation fournisseur',p.confirmed_at],...(p.receipt_evidence||[]).map(r=>['Réception · '+r.reference,[r.state,r.received_at].filter(Boolean).join(' · ')])]){
+        for(const [label,proof] of [['Mode d’achat',purchaseMode],['Envoi fournisseur',p.sent_at?[p.sent_channel,p.sent_at].filter(Boolean).join(' · '):null],['Confirmation fournisseur',p.confirmed_at],...(p.receipt_evidence||[]).map(r=>['Réception · '+receiptDisplayRef(r.reference),[receiptStateLabel(r.state),r.received_at].filter(Boolean).join(' · ')])]){
           if(!proof)continue;const disclosure=make(doc,'details');disclosure.append(make(doc,'summary','',label),make(doc,'p','',proof));proofs.appendChild(disclosure);
         }
         if(proofs.children.length===1)proofs.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Aucune preuve de ces étapes disponible.'));
@@ -1382,7 +1659,7 @@
         refresh.disabled=true;
         try{
           await visualRefresh();
-          poMode=true;search.hidden=false;search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';
+          poMode=true;search.hidden=false;search.placeholder='Rechercher une PO, commande, QR…';search.setAttribute('aria-label',search.placeholder);headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';
           const entry=visualOpen.get(visualActive);
           if(entry?.handle && !entry.loading && !entry.handle.busy?.())await entry.handle.reload?.();
         }catch(error){headerCount.textContent=error.message;}
@@ -1390,7 +1667,7 @@
       });
       header.appendChild(refresh);
       // Ouverture directe sur le Kanban PO depuis le menu normal.
-      try{await visualRefresh();poMode=true;headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';search.placeholder='Scanner ou rechercher une PO…';search.setAttribute('aria-label',search.placeholder);renderVisualPO();
+      try{await visualRefresh();poMode=true;headerTitle.textContent=marketReadOnly?'PO · Mes marchés autorisés':'PO fournisseurs · Tous les marchés';search.placeholder='Rechercher une PO, commande, QR…';search.setAttribute('aria-label',search.placeholder);renderVisualPO();
       }catch(error){visualLoading?.remove();if(visualHost)visualHost.hidden=true;scroll.hidden=true;header.hidden=false;search.hidden=true;headerTitle.textContent='Hub indisponible';header.appendChild(headerCount);headerCount.textContent='Vue PO indisponible : '+error.message;}
       // Même signal inter-instances que la Direction, mais relecture ciblée
       // du Kanban : aucun remontage du poste ni perte des onglets ouverts.
@@ -1675,9 +1952,94 @@
     }
   }
 
+  // V42 Gestion : rubriques du mock, données issues des deux lecteurs existants.
+  async function renderV42Management(host,{document:doc,fetch:fetchFn,user,location,renderEconomy}={}){
+    if(user?.role!=='admin')throw Error('Accès Gestion Hub réservé');
+    const tabs=[['activity','Activité'],['purchases','Achats & fournisseurs'],['finance','Finance & coûts'],['settings','Administration']];
+    const params=new URLSearchParams(safe(location?.search));
+    const state=host._v42Management||(host._v42Management={tab:tabs.some(([key])=>key===params.get('managementTab'))?params.get('managementTab'):'activity',market:params.get('managementMarket')||'ALL'});
+    const [br,ar]=await Promise.allSettled([requestJSON(fetchFn,'/api/hub/board?view=po'),requestJSON(fetchFn,'/api/hub/administration')]);
+    if(host.isConnected===false)return null;
+    const board=br.status==='fulfilled'&&br.value.scope==='HUB_GLOBAL'&&Array.isArray(br.value.purchase_orders)?br.value:null;
+    const admin=ar.status==='fulfilled'&&ar.value.scope==='HUB_ADMINISTRATION_GLOBAL'&&Array.isArray(ar.value.purchase_orders)?ar.value:null;
+    const markets=[...new Set([...(board?.markets||[]),...(admin?.markets||[])])].filter(m=>/^[A-Z]{2}$/.test(m)).sort();
+    if(state.market!=='ALL'&&!markets.includes(state.market))state.market='ALL';
+    const pos=(board?.purchase_orders||[]).filter(p=>!p.cancelled),adminRows=admin?.purchase_orders||[];
+    const ref=p=>{const value=safe(p.reference).trim();return !value||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)?'Non projeté':value;};
+    const money=(amount,currency)=>Number.isFinite(amount)&&currency?new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(amount)+' '+currency:'Non projeté';
+    const link=(label,href)=>{const a=make(doc,'a','kmc-hub-app-branch',label);a.setAttribute('href',href);return a;};
+    const matchMarket=market=>state.market==='ALL'||safe(market).split(' · ').includes(state.market);
+    const section=(title,key)=>{const node=make(doc,'section','kmc-hub-po-v8-summary');node.setAttribute('data-hub-management-section',key);node.appendChild(make(doc,'h3','',title));return node;};
+    const table=(headers,rows,empty)=>{
+      const viewport=make(doc,'div','kmc-hub-board-scroll'),t=make(doc,'table','kmc-hub-board kmc-hub-admin-table');
+      const head=make(doc,'thead'),h=make(doc,'tr');headers.forEach(label=>h.appendChild(make(doc,'th','',label)));head.appendChild(h);t.appendChild(head);
+      const body=make(doc,'tbody');
+      for(const row of rows){const tr=make(doc,'tr');for(const value of row){const cell=make(doc,'td','');if(value&&typeof value==='object')cell.appendChild(value);else cell.textContent=projected(value);tr.appendChild(cell);}body.appendChild(tr);}
+      if(!rows.length){const tr=make(doc,'tr'),td=make(doc,'td','',empty);td.colSpan=headers.length;tr.appendChild(td);body.appendChild(tr);}
+      t.appendChild(body);viewport.appendChild(t);return viewport;
+    };
+    const frame=make(doc,'section','kmc-hub-po-visual kmc-hub-v42-management');frame.setAttribute('data-hub-v42-management','');
+    const top=make(doc,'div','kmc-hub-po-v8-topline'),identity=make(doc,'div','kmc-hub-po-v8-heading');
+    identity.append(make(doc,'h2','','Gestion du Hub'),make(doc,'p','kmc-hub-po-v8-muted','Pilotage et consultation · Les actions restent dans les Opérations.'));
+    top.append(identity,link('Opérations',HUB_PATH+'?branch=operations'));frame.appendChild(top);
+    const market=make(doc,'select','kmc-hub-app-search');market.setAttribute('aria-label','Marché de gestion');
+    for(const code of ['ALL',...markets]){const opt=make(doc,'option','',code==='ALL'?'Tous les marchés':code);opt.value=code;market.appendChild(opt);}
+    market.value=state.market;frame.appendChild(market);
+    const nav=make(doc,'nav','kmc-hub-admin-tabs');nav.setAttribute('aria-label','Rubriques de gestion');
+    const body=make(doc,'div','kmc-hub-management-content'),buttons=[];
+    for(const [key,label] of tabs){const btn=make(doc,'button','kmc-hub-admin-tab',label);btn.type='button';btn.setAttribute('data-hub-management-tab',key);btn.addEventListener('click',()=>{state.tab=key;paint();});nav.appendChild(btn);buttons.push([key,btn]);}
+    frame.append(nav,body);host.replaceChildren(frame);
+    const sumKnown=(rows,key)=>rows.every(row=>Number.isSafeInteger(row[key])&&row[key]>=0)?rows.reduce((n,row)=>n+row[key],0):null;
+    const poRefFor=p=>[...new Set(pos.filter(row=>row.id===p.id).map(ref))].join(' · ')||'Non projeté';
+    function paint(){
+      buttons.forEach(([key,btn])=>{btn.setAttribute('aria-pressed',String(state.tab===key));btn.classList.toggle('is-active',state.tab===key);});
+      body.replaceChildren();
+      if(state.tab==='activity'){
+        const panel=section('Activité par marché','activity');
+        panel.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Situation instantanée · sans consolidation périodique.'));
+        const rows=(state.market==='ALL'?markets:[state.market]).map(code=>{
+          const p=pos.filter(row=>row.market===code),work=Array.isArray(board?.logistics_work)?board.logistics_work.filter(row=>row.market===code):null;
+          return [code,board?p.filter(row=>!row.sent_at).length:null,board?p.filter(row=>row.sent_at&&!row.confirmed_at).length:null,board?sumKnown(p,'missing'):null,work?sumKnown(work,'boxes_in_progress'):null,null,board?p.filter(row=>row.anomalies>0||(row.exceptions||[]).length>0).length:null];
+        });
+        panel.appendChild(table(['Marché','PO à transmettre','Confirmations attendues','Articles attendus','COMBOX en cours (flux projetés)','Expéditions parties','PO avec écart'],rows,board?'Aucun marché':'Non projeté'));
+        body.appendChild(panel);
+        const history=section('Historique opérationnel','operational-history');history.append(make(doc,'p','kmc-hub-po-v8-muted','Exceptions et PO soldées : consultation dans les Opérations.'),link('Retour aux Opérations',HUB_PATH+'?branch=operations'));body.appendChild(history);
+      }else if(state.tab==='purchases'){
+        const panel=section('Registre des PO','purchase-register');
+        panel.appendChild(table(['PO / marché','Fournisseur','Mode','Confirmation','Règlement','Dossier'],pos.filter(p=>matchMarket(p.market)).map(p=>[
+          ref(p)+' · '+p.market,p.supplier,p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':null,p.confirmed_at?'Confirmée':p.sent_at?'En attente':p.purchase_step==='draft'?'À transmettre':null,adminRows.find(a=>a.id===p.id)?.payment_evidence,
+          link('Consulter',HUB_PATH+'?branch=operations&market='+encodeURIComponent(p.market)+'&sel='+encodeURIComponent('po:'+p.id)+'&from=management&managementTab='+encodeURIComponent(state.tab)+'&managementMarket='+encodeURIComponent(state.market))
+        ]),board?'Aucune PO dans ce périmètre':'Non projeté'));body.appendChild(panel);
+      }else if(state.tab==='finance'){
+        const panel=section('Suivi des règlements fournisseurs','supplier-payment');
+        panel.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Autorisation et preuve de débit distinctes. Finance reste l’autorité du montant dû et du règlement effectif.'));
+        panel.appendChild(table(['PO / marché','Montant autorisé','Montant dû','Échéance','Reste à payer','État du débit'],adminRows.filter(p=>matchMarket(p.market)).map(p=>[poRefFor(p)+' · '+p.market,state.market==='ALL'||!p.multi_market_legacy?money(p.payment_decision?.amount,p.payment_decision?.currency):null,null,null,null,p.payment_evidence]),admin?'Aucun règlement fournisseur projeté':'Non projeté'));
+        panel.appendChild(link('Preuves de règlement',HUB_PATH+'?branch=administrative'));body.appendChild(panel);
+        // ECO V13 owns the economic projections; Gestion Hub is a read-only consumer.
+        const economics=section('Activité du Hub · Refacturation marchés','hub-economics');
+        economics.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Périmètre et période économiques pilotés dans la vue ECO ci-dessous.'));
+        if(typeof renderEconomy==='function'){
+          const economicHost=make(doc,'div','kmc-hub-v42-economy-content');
+          economicHost.setAttribute('data-hub-v42-economy','');
+          economics.appendChild(economicHost);
+          Promise.resolve().then(()=>renderEconomy(economicHost)).catch(()=>{
+            economicHost.replaceChildren(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));
+          });
+        }else economics.appendChild(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));
+        body.appendChild(economics);
+      }else{
+        const settings=section('Réglages','settings');settings.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Organisation fournisseurs : Non projeté'));body.appendChild(settings);
+        const journal=section('Journal des décisions','decision-journal');
+        const decisions=adminRows.filter(p=>matchMarket(p.market)).flatMap(p=>['commitment_decision','payment_decision'].filter(key=>p[key]).map(key=>{const d=p[key];return [poRefFor(p),p.market,key==='commitment_decision'?'Engagement':'Autorisation de règlement',d.decided_by_name,d.decided_at&&Number.isFinite(Date.parse(d.decided_at))?new Date(d.decided_at).toLocaleString('fr-FR'):null,d.proof_ref];}));
+        journal.appendChild(table(['PO','Marché','Décision','Auteur','Date','Justificatif'],decisions,admin?'Aucune décision projetée':'Non projeté'));body.appendChild(journal);
+      }
+    }
+    market.addEventListener('change',()=>{state.market=market.value;paint();});paint();return {board,admin};
+  }
+
   function mount(options = {}) {
     const {root, user, document:doc, location, history, fetch:fetchFn,
-      renderAdministrative, renderOperations, renderRequests} = options;
+      renderAdministrative, renderOperations, renderRequests, renderEconomy} = options;
     if (!root || !doc || !user) throw new Error('hub_workstation_context_missing');
     if (typeof renderAdministrative !== 'function' || typeof renderOperations !== 'function')
       throw new Error('hub_workstation_renderers_missing');
@@ -1695,6 +2057,7 @@
     const requested=parseBranch(safe(location?.search));
     const requestsAllowed=administrativeAllowed&&typeof renderRequests==='function';
     const branch=requestsAllowed&&params.has('client_request_ref')?'requests':requested==='requests'?(requestsAllowed?'requests':'operations'):(requested==='administrative'||requested==='direction')?(administrativeAllowed?'direction':'operations'):requested;
+    const v42Management=role==='admin'&&branch==='direction'&&requested!=='administrative'&&params.get('view')==='management';
     root.replaceChildren();
     root.className='kmc-hub-app';
     const header=make(doc,'header','kmc-hub-app-header');
@@ -1709,7 +2072,7 @@
     const focusToggle=make(doc,'button','kmc-hub-focus-toggle');
     focusToggle.type='button';
     focusToggle.setAttribute('data-hub-focus-toggle','');
-    let focusEnabled=role==='agent_hub' && branch==='operations';
+    let focusEnabled=((role==='agent_hub'||(role==='admin'&&params.get('ux')!=='legacy')) && branch==='operations')||v42Management;
     const applyFocus=() => {
       root.classList.toggle('is-focus-workspace',focusEnabled);
       doc.body?.classList?.toggle('kmc-hub-agent-focus',focusEnabled);
@@ -1724,7 +2087,11 @@
     });
     header.appendChild(focusToggle);
     applyFocus();
-    root.appendChild(header);
+    const v42Chrome=((role==='admin'||role==='agent_hub')&&branch==='operations'&&params.get('ux')!=='legacy')||v42Management;
+    if(v42Chrome)root.classList.add('is-v42-chrome');
+    if(!v42Chrome)root.appendChild(header);
+    // Postes Direction et Agent Hub : plein poste par défaut, navigation récupérable par un petit bouton discret (hors maquette).
+    else root.appendChild(focusToggle);
     const nav=make(doc,'nav','kmc-hub-app-branches');
     nav.setAttribute('aria-label','Postes de travail Hub');
     for(const id of ['operations','direction',...(requestsAllowed?['requests']:[])]){
@@ -1743,7 +2110,7 @@
       link.appendChild(copy);
       nav.appendChild(link);
     }
-    root.appendChild(nav);
+    if(!v42Chrome)root.appendChild(nav);
     const layout=make(doc,'div','kmc-hub-app-layout is-table');
     const content=make(doc,'section','kmc-hub-app-content');
     content.setAttribute('data-hub-active-branch',branch);
@@ -1756,6 +2123,7 @@
     root.appendChild(layout);
     // Ancien lien direct conservé pour les preuves historiques, jamais un troisième onglet.
     const legacyAdministration=branch==='direction'&&requested==='administrative';
+
     const adminHost=legacyAdministration?make(doc,'div','kmc-hub-direction-administration'):null;
     const directorHost=make(doc,'div','kmc-hub-direction-decisions');
     if(branch==='direction'){
@@ -1767,14 +2135,14 @@
     }
     const reloadCases=()=>Promise.resolve(
       branch === 'direction'
-        ? (legacyAdministration?renderAdministrative(adminHost):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
+        ? (legacyAdministration?renderAdministrative(adminHost):v42Management?renderV42Management(directorHost,{document:doc,fetch:fetchFn,user,location,renderEconomy}):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user,renderEconomy}))
         :branch==='requests'?renderRequests(host):renderOperations(host)
     );
     const selected=reloadCases();
     const directorLoad=branch==='direction' ? selected : Promise.resolve(null);
     // Direction = vue read-only. SSE inter-instances + relecture de secours
     // restent strictement séparés des writers Achats/Opérations.
-    const liveSync = branch==='direction' && !legacyAdministration && global.KomerceDashboardFreshness?.watch
+    const liveSync = branch==='direction' && !legacyAdministration && !v42Management && global.KomerceDashboardFreshness?.watch
       ? global.KomerceDashboardFreshness.watch({root:host, refresh:reloadCases, pollMs:60000})
       : null;
     selected.catch?.(()=>{});
@@ -1794,6 +2162,6 @@
   }
 
   global.KomerceCanonicalHubWorkstation = Object.freeze({
-    mount, renderGlobalBoard, renderAdministrationBoard, renderDirectorQueue, parseBranch, href, BRANCHES, PO_STAGE,
+    mount, renderGlobalBoard, renderAdministrationBoard, renderDirectorQueue, renderV42Management, parseBranch, href, BRANCHES, PO_STAGE,
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

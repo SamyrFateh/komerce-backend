@@ -14054,6 +14054,34 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-phone-scanner.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-phone-scanner.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-phone-scanner.test.js",
+        "resolvedPath": "tests/unit/hub-phone-scanner.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-focus-toggle.test.js",
+        "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "tests/unit/hub-phase-header.test.js",
         "resolvedPath": "tests/unit/hub-phase-header.test.js",
         "status": "resolved-on-disk-no-header"
@@ -52595,7 +52623,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2461
+        "filesObserved": 2465
       },
       "boutique": {
         "filesObserved": 221,

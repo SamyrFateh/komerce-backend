@@ -104,6 +104,7 @@ async function mount(page, { caps = {}, access = null, posts = [], search = '', 
   await page.goto(`${ORIGIN}/admin/workspaces/pricing${search}`);
   if (!/market=KM/.test(search)) await page.locator('select').first().selectOption({ label: 'KM · Comores' });
   await expect(page.locator(readySelector)).toBeVisible();
+  if(readySelector==='.kmc-v7v6-tabs')await page.getByRole('navigation',{name:'Atelier économique',exact:true}).getByRole('button',{name:'Centres de coûts',exact:true}).click();
 }
 
 const shot = async (page, name, viewport) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${viewport}.png`), fullPage: true }); };
@@ -143,7 +144,7 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
   test('trois onglets exclusifs, centres par défaut et aucun ancien cockpit',async({page})=>{
     const posts=[];
     await mount(page,{search:'?market=KM',posts});
-    await expect(nav(page).getByRole('button')).toHaveText(['Centres de coûts','Activité','Rentabilité']);
+    expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
     await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('[data-v7-centers]')).toBeVisible();
     await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);
@@ -323,3 +324,29 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
 
 
 });
+
+// Desktop evidence of the V13 layout and navigation, using explicit simulated data only.
+for(const width of [1280,1440,1920]){
+ test('V13 six tabs and rules · desktop '+width,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});
+  const analyticalCenters=[['PUR','Achats de marchandises'],['LOG','Logistique'],['MKT','Marketing et acquisition'],['SAL','Commercialisation et encaissement'],['SAV','Service après-vente'],['STR','Structure et fonctionnement']].map(([code,label])=>({code,label}));
+  const model=v7Fixture({analyticalCenters,centers:[{...v7Fixture().centers[0],code:'LOG',label:'Logistique'}],allocationReference:{version:'V13',status:'REFERENCE_ONLY',rules:[{centerCode:'LOG',family:'Hub',post:'Personnel Hub',mode:'CAPACITY',target:'Hub / période',basis:'Capacité normale',source:'Données de capacité'}]}});
+  await mount(page,{search:'?market=KM',costModel:model});
+  await expect(page.locator('.kmc-v7-center-card')).toHaveCount(6);
+  await noOverflow(page);
+  await testInfo.attach('centres-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+  await tab(page,'Vue d’ensemble');
+  await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
+  expect(await page.locator('.kmc-v13-nav').evaluate(n=>Math.round(n.getBoundingClientRect().width))).toBe(235);
+  await noOverflow(page);
+  await testInfo.attach('overview-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+  await tab(page,'Règles d’imputation');
+  await expect(page.getByText('Personnel Hub',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Règles d’imputation'})).toBeVisible();
+  await noOverflow(page);
+  await testInfo.attach('rules-'+width,{body:await page.screenshot({fullPage:true}),contentType:'image/png'});
+  await tab(page,'Refacturation marchés');
+  await expect(page.getByRole('heading',{name:'Refacturation marchés',exact:true})).toBeVisible();
+  await noOverflow(page);
+ });
+}

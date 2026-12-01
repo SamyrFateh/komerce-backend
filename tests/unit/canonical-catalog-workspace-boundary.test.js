@@ -197,7 +197,7 @@ test('Catalogue charge les assets business-truth versionnés', () => {
   expect(index).toContain('/dashboards/canonical/js/catalog-control-tower.js?v=260929-2');
   expect(index).toContain('/dashboards/canonical/css/catalog-control-tower.css?v=261108-quality-freeze-1');
   expect(index).toContain('/dashboards/canonical/js/catalog-workspace.js?v=261128-v54-execution-4');
-  expect(index).toContain('/dashboards/canonical/css/operations-workspace.css?v=261126-hub-workshops-c1');
+  expect(index).toContain('/dashboards/canonical/css/operations-workspace.css?v=261201-v42-lot2');
 });
 
 test('Vue Catalogue ne duplique plus le pipeline Import', () => {

@@ -27,3 +27,10 @@ test('V4 : palette claire du mock, boutons identiques et absence de débordement
  expect(css).toContain('.kmc-relay-v4-button.is-primary{background:#1765ad');
  expect(css).toMatch(/\.kmc-relay-v4-board\{[^}]*min-width:0/);
 });
+
+test('V42 Relais : onglets, indicateurs et carte KOMBOX confiées, sans !important',()=>{
+ const css=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/css/relay-workboard.css'),'utf8');
+ const v42=css.slice(css.indexOf('/* Phase D / V42'));
+ for(const rule of ['.kmc-relay-v42-tabs','.kmc-relay-v42-head','.kmc-relay-v42-kpis','.kmc-relay-v42-card','.kmc-relay-v4-board.is-two'])expect(v42).toContain(rule);
+ expect(v42).not.toContain('!important');
+});

@@ -13,8 +13,8 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   const source = fs.readFileSync(path.join(CANONICAL, 'js', 'pricing-economic-cockpit.js'), 'utf8');
   const css = fs.readFileSync(path.join(CANONICAL, 'css', 'pricing-economic-cockpit.css'), 'utf8');
 
-  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261127-observed-cost-3');
-  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261122-equilibrium-mobile-1');
+  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261201-eco-v13-2');
+  expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261201-eco-v13-2');
   expect(source).toContain('Charges structurelles à couvrir');
   expect(source).toContain('Coûts variables');
   expect(source).toContain('Charges fixes directes');
@@ -44,7 +44,9 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   // Le nouveau cockpit ne charge plus le workspace historique, même détaché.
   expect(source).toContain('workspace.mount=options=>enhance(rootObject,workspace,options)');
   expect(source).toContain('workspace.__economicV7V6Installed=true');
-  expect(source).toContain('createV7V6Session(doc,workspace,options,selected)');
+  expect(source).toContain('createV7V6Session(doc,workspace,{...options,initialTab:');
+  expect(css).toContain('grid-template-columns:235px minmax(0,1fr)');
+  expect(source).toContain('createV13Refacturation');
   for(const file of ['pricing-workspace-decision.js','pricing-product-focus.js']){
     const wrapper=fs.readFileSync(path.join(CANONICAL,'js',file),'utf8');
     expect(wrapper).toContain('if (workspace?.__economicV7V6Installed) return false;');
@@ -159,7 +161,7 @@ test('trois colonnes : un libellé, la dernière valeur, une action ou un état 
   expect(css).toContain('grid-column: auto;');
   expect(css).toContain('overflow-x: auto;');
   expect(index).toContain('pricing-atelier-views.css?v=261031-fixed-label-1');
-  expect(index).toContain('pricing-economic-cockpit.js?v=261127-observed-cost-3');
+  expect(index).toContain('pricing-economic-cockpit.js?v=261201-eco-v13-2');
 });
 
 test('ajustements : enregistrement automatique (prix à la validation, coûts par champ), jamais à la frappe ni vide', () => {

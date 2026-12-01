@@ -205,6 +205,24 @@ test('economic template readiness uses exact center/family pairs, not total coun
   await expect(getCostReferenceReadiness(db,id)).resolves.toEqual({ready:false,missing:['Transport et douane — Livraison locale']});
 });
 
+test('V13 readiness requires all six analytical centers and each of their exact families',async()=>{
+  const {getCostReferenceReadiness}=require('../../services/economic-cost-reference-service');
+  const id='11111111-1111-4111-8111-111111111111';
+  const expected={
+    PUR:['ACHATS_FOURNISSEURS','SOURCING'],
+    LOG:['HUB','TRANSPORT_DOUANE','RELAIS'],
+    MKT:['CAMPAGNES','RESSOURCES'],
+    SAL:['PAIEMENTS','COMMANDES'],
+    SAV:['INCIDENTS','SUPPORT'],
+    STR:['ADMINISTRATION','INFORMATIQUE','LOCAUX_COMMUNS']
+  };
+  const rows=Object.entries(expected).flatMap(([center_code,families])=>families.map(family_code=>({center_code,family_code})));
+  const db={query:jest.fn().mockResolvedValue({rows})};
+  await expect(getCostReferenceReadiness(db,id)).resolves.toEqual({ready:true,missing:[]});
+  db.query.mockResolvedValue({rows:rows.map(row=>row.center_code==='SAV'&&row.family_code==='SUPPORT'?{...row,family_code:'OTHER'}:row)});
+  await expect(getCostReferenceReadiness(db,id)).resolves.toEqual({ready:false,missing:['Service après-vente — Support']});
+});
+
 test('initialized first opening requires routable relay, positive prepared price and canonical references without freight proof',()=>{
   const s=healthy();
   s.market.lifecycle_status='PROVISIONING';s.market.is_active=false;

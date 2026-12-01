@@ -35,3 +35,31 @@ test('sans phase connue : tout est à venir ; le montage remplace l\'en-tête ex
   expect(root.children).toHaveLength(1);
   expect(root.children[0].children[0].children[4].attrs['data-state']).toBe('current');
 });
+
+test('markup() : même en-tête en balisage pour les postes en HTML (Relais), étape active marquée', () => {
+  const html = header.markup({ active: 'relay_receipt' });
+  expect((html.match(/data-hub-phase="/g) || [])).toHaveLength(6);
+  expect(html).toContain('data-hub-phase="relay_receipt" data-state="current" aria-current="step"');
+  expect(html).toContain('data-hub-phase="shipping" data-state="done"');
+  expect(header.markup({})).not.toContain('aria-current');
+});
+
+test('variante compacte : même composant, pastille par étape, aucun bloc plein', () => {
+  const html = header.markup({ active: 'shipping', compact: true });
+  expect(html).toContain('kmc-hub-phase-header is-compact');
+  expect((html.match(/kmc-hub-journey-dot/g) || [])).toHaveLength(6);
+  expect(header.markup({ active: 'shipping' })).not.toContain('is-compact');
+  const nav = header.render(fakeDoc(), { active: 'shipping', compact: true });
+  expect(nav.className).toContain('is-compact');
+  expect(nav.children[0].children[0].children[0].className).toBe('kmc-hub-journey-dot');
+});
+
+
+test('V42 atelier : les phases précédentes non projetées ne sont pas déclarées terminées',()=>{
+  const nav=header.render(fakeDoc(),{active:'packing',compact:true,previousDone:false});
+  expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(['unknown','unknown','unknown','current','upcoming','upcoming']);
+  expect(nav.children[0].children[0].attrs['aria-label']).toBe('Commandes clients · Non projeté');
+  const html=header.markup({active:'shipping',compact:true,previousDone:false});
+  expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non projeté"');
+  expect(html).not.toContain('data-state="done"');
+});

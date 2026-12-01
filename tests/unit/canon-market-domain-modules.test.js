@@ -42,3 +42,14 @@ test('config marché : projection limitée au marché choisi et lecture seule', 
   expect(global.fetch.mock.calls.some(([url]) => url.endsWith('/CM/config'))).toBe(true);
   expect(global.fetch.mock.calls.every(([url, opts]) => !url.includes('/CG/') && opts.method === 'GET')).toBe(true);
 });
+
+test('V13 cost statement uses the selected monthly bounds and refuses another market', async () => {
+  const {global,api}=createModule('market-readonly-views','KomerceMarketReadonlyViews');
+  const root=el('div');
+  await api.mount({root,marketCode:'CM',viewKeys:['cost-statement'],periodStart:'2026-12-01'});
+  expect(global.fetch.mock.calls.some(([url])=>url.includes('/CM/cost-statement?from=2026-12-01&to=2027-01-01'))).toBe(true);
+  expect(global.fetch.mock.calls.every(([url,opts])=>!url.includes('/CG/') && opts.method==='GET')).toBe(true);
+  global.fetch.mockClear();
+  await api.mount({root:el('div'),marketCode:'CG',viewKeys:['cost-statement'],periodStart:'2026-12-01'});
+  expect(global.fetch.mock.calls.every(([url])=>url.endsWith('/context'))).toBe(true);
+});

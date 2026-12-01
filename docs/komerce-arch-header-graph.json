@@ -21583,7 +21583,8 @@
         "active market identifiers and canonical hub procurement dossiers"
       ],
       "outputs": [
-        "cross-market read-only board without supplier/financial/identity details"
+        "cross-market read-only board without identity details (PO amount central only",
+        "read-only)"
       ],
       "depends": [
         "db.js",
