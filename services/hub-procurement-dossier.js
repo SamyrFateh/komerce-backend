@@ -655,6 +655,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
            s.name AS supplier_name, po.procurement_hub_ref, po.created_at, po.updated_at, po.ordered_at,
            pl.id AS line_id, pl.order_item_id, oi.order_id, o.reference AS order_ref, NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, p.name AS product_name,
            pl.product_sku_id, pl.quantity AS ordered, vp.effective_quantity AS effective, vp.received_quantity AS received,
+           (SELECT rl.short_code FROM relais rl WHERE rl.id=o.relais_id AND rl.market_id=o.market_id) AS relais_code,
+           oi.requested_transport_rail,
            po.trigger_mode, po.confirmed_at, po.market_id AS po_market_id,
            pl.supplier_unit_price, pl.supplier_currency,
            pl.confirmed_unit_price, pl.confirmed_currency, o.created_at AS order_created_at
@@ -698,6 +700,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     pos.get(r.po_id).lines.push({
       line_id: r.line_id, order_id: r.order_id, order_ref: r.order_ref, order_item_id: r.order_item_id,
       product: r.product_name, product_sku_id: r.product_sku_id,
+      relais_code:r.relais_code??null, requested_transport_rail:r.requested_transport_rail??null,
       ordered: Number(r.ordered), confirmed: effective, received, missing: Math.max(effective - received, 0),
       anomaly: anomalyByLine.get(r.line_id) || 0,
       order_created_at: r.order_created_at || null,
