@@ -2165,7 +2165,7 @@
       availablePanel.setAttribute('data-hub-available-articles','');
       availablePanel.appendChild(text(doc,'h4','','Articles à placer'));
       const availableLines=fillable.filter(line=>Number(line.quantity)>0);
-      availablePanel.appendChild(text(doc,'p','kmc-workspace-note',availableLines.reduce((sum,line)=>sum+Number(line.quantity),0)+' article(s) disponible(s)'+(dossier.pagination?.fillable?.has_more?' · liste partielle, charger la suite':''));
+      availablePanel.appendChild(text(doc,'p','kmc-workspace-note',availableLines.reduce((sum,line)=>sum+Number(line.quantity),0)+' article(s) disponible(s)'+(dossier.pagination?.fillable?.has_more?' · liste partielle, charger la suite':'')));
       for(const line of availableLines){
         const po=(dossier.purchase_orders||[]).find(p=>String(p.id)===String(line.purchase_order_id));
         const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
