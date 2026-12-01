@@ -55,9 +55,9 @@ describe('fingerprints: invalidation per dependency', () => {
     expect(c).toEqual(expect.arrayContaining(['dashboard', 'boutique', 'governance']));
     expect(c).not.toContain('backend');
   });
-  test('doc-only change replays only the preflight (docs lint); PR body change replays only the preflight', () => {
+  test('doc-only change or new base replays only the preflight; a PR body change replays nothing', () => {
     expect(changed(ref, F(touch(['docs/NOTES.md'])))).toEqual(['preflight']);
-    expect(changed(F(base, { bodySha: 'x' }), F(base, { bodySha: 'y' }))).toEqual(['preflight']);
+    expect(changed(F(base, { bodySha: 'x' }), F(base, { bodySha: 'y' }))).toEqual([]);
     expect(changed(F(base, { base: H }), F(base, { base: H2 }))).toEqual(['preflight']);
   });
   test('missing or ambiguous fingerprints never match', () => {
@@ -107,23 +107,26 @@ describe('proof reuse engine with fingerprints', () => {
     const d = cand(ref); d.jobs = [...jobs, { name: COVERAGE_JOB, conclusion: 'failure' }];
     expect(run(d, ref).reuseCoverage).toBe(false);
   });
-  test('same HEAD: metadata-reading gates (governance, preflight) are rechecked, Backend is reused', () => {
+  test('same HEAD: governance is rechecked (Debt Zero), Backend and the preflight are reused', () => {
     const r = computeHistoryReuse({ currentHead: H, currentBase: B, currentFingerprints: ref, candidates: [cand(ref)] });
     expect(r.reuse.backend).toBe(true);
     expect(r.reuse.governance).toBe(false);
-    expect(r.reuse.preflight).toBe(false);
+    expect(r.reuse.preflight).toBe(true); // same head+base+contract: no replay (body is the Metadata gate)
   });
-  test('repeated dispatch of a certified head cannot reach an older head proof for governance/preflight', () => {
+  test('repeated dispatch of a certified head cannot reach an older head proof for governance', () => {
     const skipped = { ...cand(ref), jobs: jobs.map(j => (j.name === JOBS.governance || j.name === JOBS.preflight ? { ...j, conclusion: 'skipped' } : j)) };
     const older = { ...cand(ref), previousHead: 'd'.repeat(40), runId: 3 };
     const r = computeHistoryReuse({ currentHead: H, currentBase: B, currentFingerprints: ref, candidates: [skipped, older] });
     expect(r.reuse.governance).toBe(false);
-    expect(r.reuse.preflight).toBe(false);
+    expect(r.reuse.preflight).toBe(true);
     expect(r.reuse.backend).toBe(true);
   });
-  test('preflight is reusable only on an identical fingerprint (different head, same tree/base/body)', () => {
+  test('preflight: body-only edit => no replay (positive); changed content, base or lockfile => replay (negative)', () => {
     expect(run(cand(ref), ref).reuse.preflight).toBe(true);
-    expect(run(cand(ref), F(base, { bodySha: 'edited' })).reuse.preflight).toBe(false);
+    expect(run(cand(ref), F(base, { bodySha: 'edited' })).reuse.preflight).toBe(true);
+    expect(run(cand(ref), F(touch(['docs/NOTES.md']))).reuse.preflight).toBe(false);
+    expect(run(cand(ref), F(base, { base: H2 })).reuse.preflight).toBe(false);
+    expect(run(cand(ref), F(touch(['package-lock.json']))).reuse.preflight).toBe(false);
     const noFp = run(cand(null), ref);
     expect(noFp.reuse.preflight).toBe(false);
   });

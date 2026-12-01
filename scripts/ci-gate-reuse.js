@@ -28,7 +28,7 @@ const JOBS = Object.freeze({
   boutique: 'Boutique source gates',
   governance: 'Governance and feature-first gates',
   provider_contracts: 'Isolated provider contract proof gates',
-  // Reusable only on identical input fingerprint (tree + base + PR body).
+  // Reusable only on identical input fingerprint (tree + base + contract).
   preflight: 'Reproduce canonical PR preflight on exact head',
 });
 // Coverage is its own job: its proof no longer depends on the Backend conclusion.
@@ -195,9 +195,10 @@ function computeHistoryReuse({ currentHead, currentBase, candidates, currentFing
       ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
       // Backend no longer reads PR metadata (touched-tests moved to the metadata
       // gate). Governance/Debt Zero and the preflight read PR comments/body live.
-      // A repeated dispatch of an already-certified head (any candidate) must not reach an older
-      // head's proof through the candidate chain either (measured anomaly, run 46646297660).
-      const metadataSensitive = headRepeated && (key==='governance'||key==='preflight');
+      // Governance re-reads Debt Zero approvals live: a repeated dispatch of an already-certified head
+      // (any candidate) must not reach an older head's proof through the chain (run 46646297660).
+      // The preflight is NOT metadata-sensitive: its body-dependent check is the Metadata gate.
+      const metadataSensitive = headRepeated && key==='governance';
       const unverifiedCoordinates = sameHead && !exactCoordinates;
       const invalidated=proofContractChanged||dbToolChanged||metadataSensitive||unverifiedCoordinates;
       reuse[key]=!invalidated&&result.reuse[key];
@@ -395,7 +396,7 @@ function main(argv = process.argv.slice(2)) {
     if (runsPath) {
       const candidates=collectHistory(runsPath,currentHead,currentBase);
       const currentFingerprints=fingerprint.fingerprintsFromRef(currentHead,
-        {base:currentBase,bodySha:process.env.PR_BODY_SHA||''});
+        {base:currentBase});
       process.stdout.write(fingerprint.formatLine(currentFingerprints)+'\n');
       result={...computeHistoryReuse({currentHead,currentBase,candidates,currentFingerprints}),current_head:currentHead,current_base:currentBase,candidates:candidates.map(c=>({head:c.previousHead,run:c.runId,base_sync:c.baseSync}))};
       appendOutput(output,result);

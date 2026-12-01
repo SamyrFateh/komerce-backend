@@ -131,9 +131,6 @@ jobs:
         shell: bash
         run: |
           set -u
-          # Fingerprint input: the preflight reads the PR body (touched-tests justification).
-          PR_BODY_SHA="$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' 2>/dev/null | sha256sum | cut -d' ' -f1)"
-          export PR_BODY_SHA
           for gate in backend migrations from_scratch dashboard boutique governance provider_contracts preflight; do
             echo "reuse_${gate}=false" >> "$GITHUB_OUTPUT"
             echo "reuse_${gate}_reason=no-prior-proof" >> "$GITHUB_OUTPUT"
@@ -879,7 +876,8 @@ jobs:
   preflight:
     name: Reproduce canonical PR preflight on exact head
     needs: changes
-    # Reused only on an identical input fingerprint (tree + base + PR body), never on the same head.
+    # Reused on an identical input fingerprint (tree + base + contract incl. lockfile); the PR body is
+    # covered by the always-run Metadata gate, so a body edit never replays it.
     if: needs.changes.result == 'success' && needs.changes.outputs.reuse_preflight != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

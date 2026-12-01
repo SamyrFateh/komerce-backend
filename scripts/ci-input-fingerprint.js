@@ -43,7 +43,8 @@ const SURFACES = Object.freeze({
   governance: f => scope.isGovernanceFile(f) || scope.isDashboardFile(f) || scope.isBoutiqueRelevant(f)
     || SHARED_COMPONENT(f),
   provider_contracts: f => scope.isProviderProofOnlyFile(f),
-  // Canonical preflight: whole tree + base + PR body (it reads the body).
+  // Canonical preflight: whole tree + base + contract (lockfile included). The PR body is NOT an
+  // input: its only body-dependent check (touched-tests justification) is the always-run Metadata gate.
   preflight: () => true,
 });
 
@@ -65,12 +66,12 @@ function hashEntries(entries) {
 }
 
 /** entries: [{path, blob}]. Pure. */
-function computeFingerprints(entries, { base = '', bodySha = '' } = {}) {
+function computeFingerprints(entries, { base = '' } = {}) {
   const contract = entries.filter(e => CONTRACT_FILE(e.path));
   const gates = {};
   for (const [gate, surface] of Object.entries(SURFACES)) {
     const own = entries.filter(e => !CONTRACT_FILE(e.path) && surface(e.path));
-    const extra = gate === 'preflight' ? '\nbase=' + base + '\nbody=' + bodySha : '';
+    const extra = gate === 'preflight' ? '\nbase=' + base : '';
     gates[gate] = crypto.createHash('sha256')
       .update(CONTRACT_VERSION + '\n' + hashEntries([...own, ...contract]) + extra).digest('hex');
   }
@@ -106,8 +107,7 @@ function compareGate(previous, current, gate) {
 if (require.main === module) {
   const argv = process.argv.slice(2);
   const get = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : ''; };
-  const body = process.env.PR_BODY_SHA || '';
-  process.stdout.write(formatLine(fingerprintsFromRef(get('--ref') || 'HEAD', { base: get('--base'), bodySha: body })) + '\n');
+  process.stdout.write(formatLine(fingerprintsFromRef(get('--ref') || 'HEAD', { base: get('--base') })) + '\n');
 }
 
 module.exports = {
