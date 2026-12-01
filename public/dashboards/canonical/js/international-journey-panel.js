@@ -277,7 +277,9 @@
     }
     if(!TABS.some(t=>t[0]===ctx.journeyTab))ctx.journeyTab='transport';
     const tabs=put(section,doc.createElement('div'));tabs.className='kmc-journey-tabs';
-    for(const [key,label] of TABS){
+    const carrier=ctx.user?.role==='agent_transitaire';
+    if(carrier)ctx.journeyTab='transport';
+    for(const [key,label] of (carrier?TABS.filter(t=>t[0]==='transport'):TABS)){
       const b=put(tabs,text(doc,'button','kmc-journey-tab'+(ctx.journeyTab===key?' is-active':''),label));
       b.type='button';b.setAttribute('aria-pressed',String(ctx.journeyTab===key));
       b.addEventListener('click',()=>{ctx.journeyTab=key;ctx.reload();});
@@ -347,7 +349,7 @@
       } else put(nextBox,text(doc,'small','kmc-journey-next-wait',
         'Action réservée à l’acteur habilité : suivi disponible en lecture seule.'));
     }
-    if(ctx.user?.role==='agent_transitaire'){
+    if(carrier){
       const manifest=put(dossier,doc.createElement('section'));manifest.className='kmc-journey-carrier-manifest';
       manifest.setAttribute('data-carrier-v42-manifest','');
       put(manifest,text(doc,'h3','','KOMBOX confiées · manifeste'));
@@ -359,8 +361,9 @@
         const journey=Array.isArray(detail.box_journey?.boxes)?detail.box_journey.boxes:null;
         const findProofs=box=>journey?.find(b=>String(b.unit_id)===String(box.unit_id))?.proofs;
         const has=(box,event)=>Array.isArray(findProofs(box))&&findProofs(box).some(p=>p.event_type===event);
+        const proofsKnown=Boolean(journey&&boxes.every(box=>Array.isArray(findProofs(box))));
         const summary=put(manifest,doc.createElement('div'));summary.className='kmc-journey-facts';
-        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',journey?boxes.filter(b=>has(b,'CARRIER_ACCEPTED')).length:'Non projeté'],['Chargées',journey?boxes.filter(b=>has(b,'CARRIER_LOADED')).length:'Non projeté']]){
+        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',proofsKnown?boxes.filter(b=>has(b,'CARRIER_ACCEPTED')).length:'Non projeté'],['Chargées',proofsKnown?boxes.filter(b=>has(b,'CARRIER_LOADED')).length:'Non projeté']]){
           const metric=put(summary,doc.createElement('div'));
           put(metric,text(doc,'span','kmc-journey-label',label));put(metric,text(doc,'strong','',value));
         }
@@ -394,7 +397,7 @@
       ['Dépenses documentées de l’expédition',money(s.documented_total_kmf)],
       ['Clôture économique',s.financial_closed_at?'Clôturée le '+date(s.financial_closed_at):'Non clôturée'],
     ];
-    for(const [name,value] of facts){
+    for(const [name,value] of (carrier?facts.slice(0,5):facts)){
       const item=put(snapshot,doc.createElement('div'));
       put(item,text(doc,'span','kmc-journey-label',name));
       put(item,text(doc,'strong','',value));
@@ -407,8 +410,7 @@
         :status==='partial'
           ?'Montants documentés à ce jour, certains postes peuvent encore être inconnus.'
           :'Dépenses encore à rapprocher. Un coût inconnu ne signifie jamais zéro.';
-    const alert=put(dossier,text(doc,'p','kmc-journey-cost-alert',message));
-    alert.setAttribute('role','status');
+    if(!carrier){const alert=put(dossier,text(doc,'p','kmc-journey-cost-alert',message));alert.setAttribute('role','status');}
     const ref=encodeURIComponent(s.reference);
     if(actorCan(ctx,['admin'])&&s.customs_reference){
       const action=put(dossier,text(doc,'button','kmc-workspace-action','Actualiser les coûts constatés de l’expédition'));
@@ -506,10 +508,12 @@
     if(detail){
       const extra=put(dossier,doc.createElement('details'));extra.className='kmc-journey-task';
       extra.setAttribute('data-journey-task',JSON.stringify([ctx.marketCode,ctx.journeyTab,s.reference,'history']));
-      put(extra,text(doc,'summary','','Preuves et historique · '+(detail.events?.length||0)+' événement(s)'));
-      for(const e of detail.events||[])
-        put(extra,text(doc,'p','kmc-journey-history',date(e.occurred_at)+' · '+e.event_type+' · '+(e.proof_ref||'Événement sans preuve de remise')));
-      for(const c of detail.charges||[])
+      const history=carrier?(detail.events||[]).filter(e=>['opened','stage_changed','tracking_updated'].includes(e.event_type)):(detail.events||[]);
+      put(extra,text(doc,'summary','','Preuves et historique · '+history.length+' événement(s)'));
+      const eventLabel=e=>e.event_type==='stage_changed'?(STAGE_LABEL[e.to_stage]||'Étape non projetée'):e.event_type==='opened'?'Expédition ouverte':e.event_type==='tracking_updated'?'Suivi actualisé':e.event_type==='freight_recorded'?'Facture fret enregistrée':e.event_type==='customs_linked'?'Dossier douane lié':e.event_type==='customs_amount_confirmed'?'Droits de douane attestés':'Événement métier';
+      for(const e of history)
+        put(extra,text(doc,'p','kmc-journey-history',date(e.occurred_at)+' · '+eventLabel(e)+' · '+(e.proof_ref||'Événement sans preuve de remise')));
+      for(const c of (carrier?[]:detail.charges||[]))
         put(extra,text(doc,'p','kmc-journey-history',c.fee_type+' · '+money(c.amount_kmf)+' · '+c.proof_ref));
     }
     return section;
