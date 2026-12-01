@@ -279,8 +279,11 @@ button.hlc-chip.is-link { width: fit-content; flex: 0 0 auto; cursor: pointer; b
 /* C3 — les actions opérationnelles et les décisions restent distinctes. */
 .hlc-compact-purchase-table th:first-child {width:75%;}
 .hlc-compact-purchase-table td:last-child {text-align:right;}
-.hlc-compact-direction-actions {border-top:1px solid var(--hlc-line);padding-top:6px;min-width:0;}
-.hlc-compact-direction-actions h4,.hlc-actions > h4 {margin:4px 0;font-size:13px;}
+.hlc-compact-direction-actions {border:1px solid var(--hlc-line);border-radius:12px;padding:16px;min-width:0;}
+.hlc-purchase-section-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--hlc-line);padding-bottom:10px;margin-bottom:12px;}
+.hlc-purchase-section-head h4 {font-size:17px;margin:0;}
+.hlc-purchase-section-status {border:1px solid var(--hlc-line);border-radius:999px;padding:3px 8px;font-size:12px;}
+.hlc-actions > h4 {margin:4px 0;font-size:13px;}
 .hlc-form.hlc-form-compact-purchase {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px 12px;}
 .hlc-form-compact-purchase > :not(.hlc-field):not(.hlc-btn) {grid-column:1/-1;}
 .hlc-form-compact-purchase .hlc-field {min-width:0;}

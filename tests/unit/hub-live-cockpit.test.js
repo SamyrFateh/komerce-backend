@@ -285,7 +285,8 @@ describe('Mode Achat compact du Kanban', () => {
     expect(actions.map(n=>n.attrs['data-hlc-action'])).toEqual(['confirm-po','report-anomaly']);
     expect(actions.map(n=>n.textContent)).toEqual(['Confirmer','Signaler une anomalie']);
     actions[1].click();
-    expect(nodes(host,n=>n.attrs['data-hlc-form']==='anomaly')).toHaveLength(1);
+    const refreshedSection=nodes(host,n=>n.attrs['data-hlc-v42-purchase-section']==='confirmation')[0];
+    expect(nodes(refreshedSection,n=>n.attrs['data-hlc-form']==='anomaly')).toHaveLength(1);
     expect(act).not.toHaveBeenCalled();
     const focused=mount({role:'admin',can_authorize_commitment:true},false,true,fixture,'buy');
     expect(nodes(focused.host,n=>n.attrs['data-hlc-action']==='report-anomaly')).toHaveLength(1);
