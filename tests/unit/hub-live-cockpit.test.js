@@ -269,6 +269,12 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
     expect(act).not.toHaveBeenCalled();
   });
+  test.each([['validation','À soumettre'],['engaged','Envoi à attester']])('état achat %s dans le dossier compact',(key,label)=>{
+    const fixture={...po,step:{key},authorizations:{commitment:{}}};
+    const {host}=mount({role:'admin',can_authorize_commitment:true},false,true,fixture);
+    const section=nodes(host,n=>n.attrs['data-hlc-v42-purchase-section']==='purchase')[0];
+    expect(nodes(section,n=>n.textContent===label)).toHaveLength(1);
+  });
   test('Direction achats : seule la soumission active avec grant',()=>{
     const fixture={...po,step:{key:'validation'},authorizations:{commitment:{}}};
     const allowed=mount({role:'agent_hub',can_authorize_commitment:true},false,true,fixture,'buy');

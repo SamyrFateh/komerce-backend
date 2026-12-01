@@ -1239,6 +1239,34 @@
               make(doc,'p','',projected(incident.description)),
               make(doc,'small','kmc-hub-po-v8-muted',states[incident.status]||'État : Non projeté'),
               make(doc,'p','kmc-hub-po-v8-muted','Signalée le '+(incident.created_at&&Number.isFinite(Date.parse(incident.created_at))?new Date(incident.created_at).toLocaleString('fr-FR'):'Non projeté')));
+            if(incident.resolution_reference){
+              card.appendChild(make(doc,'p','','Référence de régularisation · '+incident.resolution_reference));
+            }
+            if(data.can_resolve===true&&['open','investigating'].includes(incident.status)){
+              const form=make(doc,'form','kmc-hub-journal-form');
+              const label=make(doc,'label','','Référence de régularisation');
+              const input=make(doc,'input','');
+              input.required=true;input.maxLength=200;label.appendChild(input);
+              const submit=make(doc,'button','kmc-hub-journal-publish','Attester la régularisation');
+              submit.type='submit';
+              const feedback=make(doc,'p','');feedback.setAttribute('role','status');
+              form.append(label,submit,feedback);card.appendChild(form);
+              form.addEventListener('submit',async event=>{
+                event.preventDefault();
+                const reference=input.value.trim();
+                if(!reference||submit.disabled)return;
+                submit.disabled=true;
+                try{
+                  const response=await fetchFn('/api/purchasing/po/'+encodeURIComponent(p.id)+'/anomalies/'+encodeURIComponent(incident.id)+'/resolve',{
+                    method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference}),
+                  });
+                  const result=await response.json();
+                  if(!response.ok)throw Error(result.error||'Clôture refusée');
+                  await load();
+                }catch(error){feedback.textContent=error.message||'Clôture impossible';}
+                finally{submit.disabled=false;}
+              });
+            }
             content.appendChild(card);
           }
           if(!data.anomalies.length)content.appendChild(make(doc,'p','','Aucune anomalie fournisseur enregistrée.'));
@@ -1260,9 +1288,11 @@
             if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(main,contextPanel);} // V42 : dossier PO à deux volets visibles (actions | commandes et preuves)
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
-            if(canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id)))main.appendChild(createPOAnomalies(p));
+            const anomalyHistory=canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id))
+              ? createPOAnomalies(p) : null;
+            if(anomalyHistory)main.appendChild(anomalyHistory);
             panel.append(summary,content);visualPanels.appendChild(panel);
-            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:true,handle:null,mode:null,loading:false});
+            visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,anomalyHistory,contextOpen:true,handle:null,mode:null,loading:false});
           }
           return key;
     }
@@ -1412,7 +1442,10 @@
           marker.setAttribute('data-hub-po-exception-date','');card.appendChild(marker);
         }
         card.addEventListener('click',()=>{
-          visualSelect(createVisualEntry(p));
+          const key=createVisualEntry(p);
+          const history=visualOpen.get(key)?.anomalyHistory;
+          if(visualView==='exceptions'&&history)history.open=true;
+          visualSelect(key);
         });return card;
       }
       if(visualView==='board'){

@@ -279,6 +279,22 @@ async function acknowledgeAlertEngineIncident(executor, alertId, acknowledgedBy)
   return updated;
 }
 
+async function attestSupplierAnomalyResolution(executor, { poId, incidentId, actorId, reference }) {
+  const db = requireExecutor(executor);
+  const { rows } = await db.query(
+    `UPDATE incidents
+        SET status = 'resolved', resolution_type = 'manual_fix',
+            resolution = jsonb_build_object('type', 'supplier_manual_regularization', 'reference', $4::text),
+            resolved_by = $3, resolved_at = NOW(), updated_at = NOW()
+      WHERE id = $1 AND details->>'purchase_order_id' = $2
+        AND incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
+        AND resolver_domain = 'PURCHASING' AND resolution_class = 'UPSTREAM_TRUTH'
+        AND status IN ('open', 'investigating')
+      RETURNING id, status, resolved_at, resolved_by, resolution->>'reference' AS resolution_reference`,
+    [incidentId, poId, actorId, reference]);
+  return rows[0] || null;
+}
+
 async function resolveOpsIncident(executor, { incidentId, resolution }) {
   const db = requireExecutor(executor);
   const { rows } = await db.query(
@@ -557,6 +573,7 @@ module.exports = {
   createHubPhysicalReconciliationIncident,
   createAlertEngineIncidentIfNew,
   acknowledgeAlertEngineIncident,
+  attestSupplierAnomalyResolution,
   resolveOpsIncident,
   resolvePhysicalProofIncident,
   resolveUpstreamTruthIncident,

@@ -612,8 +612,9 @@ test('styles V8 limités au nouveau poste, masquage des panneaux et cartes compa
 test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non déduit de la réception',async()=>{
  const app=load(),root=el('main');
  const base={market:'KM',supplier:'Fournisseur',order_count:1,order_references:[],ordered:2,expected:2,received:0,missing:2,purchase_step:'sent'};
+ const exceptionId='11111111-1111-1111-1111-111111111111';
  const pos=[{...base,id:'active',reference:'PO-A'},{...base,id:'received',reference:'PO-R',reception_complete:true,received:2,missing:0},
-  {...base,id:'other',reference:'PO-CG',market:'CG',confirmed_at:'2026-11-25T12:00:00Z',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
+  {...base,id:exceptionId,reference:'PO-CG',market:'CG',confirmed_at:'2026-11-25T12:00:00Z',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CG','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
  expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
@@ -623,16 +624,17 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(2);
  expect(root.querySelector('[data-hub-v8-lane="3"]').querySelector('[data-hub-not-projected]')).not.toBeNull();
  const filter=root.querySelector('[data-hub-v8-market]');filter.value='KM';filter.change(filter);
- expect(root.querySelector('[data-hub-po-v8-card="other"]')).toBeNull();
+ expect(root.querySelector(`[data-hub-po-v8-card="${exceptionId}"]`)).toBeNull();
  expect(root.querySelector('[data-hub-po-v8-card="active"]')).not.toBeNull();
  filter.value='ALL';filter.change(filter);
  root.querySelector('[data-hub-v8-view="exceptions"]').click();
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
- const exception=root.querySelector('[data-hub-po-v8-card="other"]');
+ const exception=root.querySelector(`[data-hub-po-v8-card="${exceptionId}"]`);
  expect(exception).not.toBeNull();
  expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('Écart de réception');
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
+ expect(root.querySelector('[data-hub-po-anomaly-history]').open).toBe(true);
  expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(0);
  expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
  const steps=root.querySelectorAll('[data-hub-phase]');

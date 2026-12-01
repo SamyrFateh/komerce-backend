@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 122,
-    "total_routes": 855,
+    "total_routes": 859,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -7885,6 +7885,65 @@
                 "schema": {
                   "x-contract-status": "UNKNOWN",
                   "description": "Forme de réponse non couverte par un test. À compléter via des tests d'intégration."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/unfill": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/unfill",
+        "x-route-file": "routes/admin-operations-workspace.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "box_unit_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "destination_unit_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "destination_created": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "label_id": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
                 }
               }
             }
@@ -28479,7 +28538,7 @@
     "/api/markets/{code}/client-requests": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28518,7 +28577,7 @@
     "/api/markets/{code}/client-requests/{ref}": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests/{ref}",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28569,7 +28628,7 @@
     "/api/markets/{code}/client-requests/{ref}/messages": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/messages",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28620,7 +28679,7 @@
     "/api/markets/{code}/client-requests/{ref}/attachments/{id}": {
       "get": {
         "summary": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28686,7 +28745,7 @@
     "/api/hub/client-requests": {
       "get": {
         "summary": "GET /api/hub/client-requests",
-        "x-route-file": "routes/hub.js",
+        "x-route-file": "routes/client-requests.js",
         "responses": {
           "200": {
             "description": "Succès",
@@ -28715,7 +28774,7 @@
     "/api/hub/client-requests/{ref}": {
       "get": {
         "summary": "GET /api/hub/client-requests/{ref}",
-        "x-route-file": "routes/hub.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "ref",
@@ -28758,7 +28817,7 @@
     "/api/hub/client-requests/{ref}/messages": {
       "post": {
         "summary": "POST /api/hub/client-requests/{ref}/messages",
-        "x-route-file": "routes/hub.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "ref",
@@ -28801,7 +28860,7 @@
     "/api/hub/client-requests/{ref}/attachments/{id}": {
       "get": {
         "summary": "GET /api/hub/client-requests/{ref}/attachments/{id}",
-        "x-route-file": "routes/hub.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "ref",
@@ -28859,7 +28918,7 @@
     "/api/markets/{code}/client-requests/{ref}/close": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/close",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28906,7 +28965,7 @@
     "/api/markets/{code}/client-requests/{ref}/reopen": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/reopen",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -28953,7 +29012,7 @@
     "/api/markets/{code}/client-requests/{ref}/hub-share": {
       "post": {
         "summary": "POST /api/markets/{code}/client-requests/{ref}/hub-share",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -29002,7 +29061,7 @@
       },
       "delete": {
         "summary": "DELETE /api/markets/{code}/client-requests/{ref}/hub-share",
-        "x-route-file": "routes/market-local-stock.js",
+        "x-route-file": "routes/client-requests.js",
         "parameters": [
           {
             "name": "code",
@@ -33933,6 +33992,151 @@
                   "type": "object",
                   "properties": {
                     "note": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/purchasing/po/{po_id}/anomalies": {
+      "get": {
+        "summary": "GET /api/purchasing/po/{po_id}/anomalies",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "po_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "anomalies": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "can_resolve": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/purchasing/po/{po_id}/anomalies/{incident_id}/resolve": {
+      "post": {
+        "summary": "POST /api/purchasing/po/{po_id}/anomalies/{incident_id}/resolve",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "po_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "incident": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/purchasing/po/{po_id}/lines/{line_id}/anomaly": {
+      "post": {
+        "summary": "POST /api/purchasing/po/{po_id}/lines/{line_id}/anomaly",
+        "x-route-file": "routes/purchasing.js",
+        "parameters": [
+          {
+            "name": "po_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "incident": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "created": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "notification_simulated": {
                       "type": "string",
                       "x-observed": true
                     }
