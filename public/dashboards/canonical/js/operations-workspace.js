@@ -1135,7 +1135,8 @@
 
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
     const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
-    const labelRows=new Map(),scanTargets=new Map();
+    const labelRows=new Map();
+    const scanTargets=new Map();
     fillable.filter(line=>line.allocation_id&&Number(line.quantity)>0).forEach(line=>{
       const key=String(line.allocation_id);
       const old=labelRows.get(key);
