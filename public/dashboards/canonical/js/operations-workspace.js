@@ -1056,6 +1056,45 @@
     return {openLabelPrint,pdfLink};
   }
 
+  // Reuse the capability-gated print representation; only copy validated image
+  // data and text into newly created DOM nodes. Never insert the print document.
+  async function renderIssuedArticleUnits(doc,context,line,issued,host){
+    try{
+      const href=endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/print?format=thermal');
+      const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const template=doc.createElement('template');
+      template.innerHTML=await response.text();
+      const tickets=Array.from(template.content.querySelectorAll('section.ticket'));
+      const units=tickets.map(ticket=>({
+        alias:ticket.querySelector('.alias')?.textContent.trim(),
+        destination:ticket.querySelector('.destination')?.textContent.trim(),
+        src:ticket.querySelector('img.qr')?.getAttribute('src'),
+      }));
+      if(units.length!==issued||new Set(units.map(unit=>unit.alias)).size!==issued||
+        units.some(unit=>!unit.alias||!unit.destination||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(unit.src||'')))throw Error('Étiquettes incohérentes');
+      const table=doc.createElement('table');table.className='kmc-workspace-table';
+      const head=doc.createElement('thead'),titles=doc.createElement('tr');
+      for(const name of ['Article','Destination','Identifiant','État']){
+        const th=text(doc,'th','',name);th.setAttribute('scope','col');titles.appendChild(th);
+      }
+      head.appendChild(titles);table.appendChild(head);
+      const body=doc.createElement('tbody');
+      for(const unit of units){
+        const tr=doc.createElement('tr');tr.setAttribute('data-hub-article-unit',unit.alias);
+        const articleCell=text(doc,'td','',line.product||'Article · Non projeté');
+        const image=doc.createElement('img');image.src=unit.src;image.alt='QR '+unit.alias;image.width=144;image.height=144;
+        articleCell.appendChild(image);
+        tr.append(articleCell,text(doc,'td','',unit.destination),text(doc,'td','',unit.alias),
+          text(doc,'td','','Étiquette émise · vérification individuelle non projetée'));
+        body.appendChild(tr);
+      }
+      table.appendChild(body);host.replaceChildren(table);
+    }catch(error){
+      host.textContent='QR unitaires indisponibles · utiliser la réimpression ou actualiser le dossier.';
+    }
+  }
+
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
     const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
     const labelRows=new Map();
@@ -1094,6 +1133,11 @@
         print.setAttribute('data-hub-print-article','');
         print.addEventListener('click',event=>openLabelPrint(event,print.href));
         row.append(issue,print,pdfLink('articles',line.allocation_id,'a4'),pdfLink('articles',line.allocation_id,'thermal'));labelSection.appendChild(row);
+        if(!includeHistory&&issued>0){
+          const units=text(doc,'div','kmc-workspace-note','Chargement des QR unitaires…');
+          units.setAttribute('data-hub-article-units','');units.setAttribute('aria-live','polite');
+          labelSection.appendChild(units);void renderIssuedArticleUnits(doc,context,line,issued,units);
+        }
       }
 
     if(includeHistory){

@@ -366,6 +366,11 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/'+alloc+'/issue',route=>{
     issued=true;return route.fulfill({json:{count:1}});
   });
+  let printReads=0;
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/'+alloc+'/print?format=thermal',route=>{
+    printReads++;
+    return route.fulfill({contentType:'text/html',body:'<section class="ticket"><div class="destination">KM · M01</div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">TEST-UNIT-01</div></section>'});
+  });
   page.on('dialog',dialog=>dialog.accept());
   await page.locator('[data-hub-po-pilot-toggle]').click();
   const row=page.locator('[data-hub-pilot-po="'+poId+'"]');
@@ -395,6 +400,14 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   expect(issued).toBe(true);
   await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('1 QR émis pour cette allocation');
   await expect(cell.getByRole('link',{name:'Réimprimer les étiquettes'})).toBeVisible();
+  const unit=cell.locator('[data-hub-article-unit="TEST-UNIT-01"]');
+  await expect(unit).toBeVisible();
+  await expect(unit.getByRole('img',{name:'QR TEST-UNIT-01'})).toHaveAttribute('src',/^data:image\/png;base64,/);
+  await expect(unit).toContainText('KM · M01');
+  await expect(unit).toContainText('vérification individuelle non projetée');
+  expect(printReads).toBeGreaterThan(0);
+  expect(qualityWrites).toEqual(['IDENTIFIED','QUALITY_CHECKED']);
+  expect(writes).toHaveLength(1);
   await expect(cell.locator('[data-hub-pdf-article-a4]')).toHaveCount(1);
   await expect(page).toHaveURL(ORIGIN+'/admin/hub?ux=legacy');
 });
