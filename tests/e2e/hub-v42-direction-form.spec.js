@@ -210,3 +210,35 @@ test('Transitaire V42 : aucune expédition confiée', async ({ page }) => {
   await expect(page.locator('[data-transit-v42-card]')).toContainText('Aucune expédition confiée.');
   await expect(page.locator('[data-transit-shipment]')).toHaveCount(0);
 });
+
+
+test('V42 Gestion : rubriques du mock, données canoniques et aucune mutation', async ({page})=>{
+  await mount(page,'admin');
+  await page.route(ORIGIN+'/api/hub/administration',route=>route.fulfill({json:{
+    scope:'HUB_ADMINISTRATION_GLOBAL',markets:['KM','CM','CG'],
+    purchase_orders:[{id:'p1',market:'CM',payment_evidence:'Débit constaté',
+      payment_decision:{amount:28,currency:'EUR',decided_by_name:'Responsable Hub',decided_at:'2026-11-29T10:00:00Z',proof_ref:'REG-0143'}}],
+  }}));
+  await page.locator('[data-hub-v8-manage]').click();
+  const management=page.locator('[data-hub-v42-management]');
+  await expect(management).toBeVisible();
+  await expect(management.getByRole('navigation',{name:'Rubriques de gestion'}).getByRole('button')).toHaveText(['Activité','Achats & fournisseurs','Finance & coûts','Administration']);
+  await expect(management.locator('[data-hub-management-section="activity"]')).toBeVisible();
+  await expect(management.locator('[data-hub-management-section="operational-history"]')).toBeVisible();
+  await page.screenshot({path:'test-results/hub-v42-gestion-activity.png'});
+  await management.getByRole('combobox',{name:'Marché de gestion'}).selectOption('CM');
+  await management.getByRole('button',{name:'Achats & fournisseurs'}).click();
+  const register=management.locator('[data-hub-management-section="purchase-register"]');
+  await expect(register).toContainText('PO-0143');
+  await expect(register).not.toContainText('PO-027B');
+  await page.screenshot({path:'test-results/hub-v42-gestion-purchases.png'});
+  await management.getByRole('button',{name:'Finance & coûts'}).click();
+  await expect(management.locator('[data-hub-management-section="supplier-payment"]')).toContainText('Débit constaté');
+  await expect(management.locator('[data-hub-management-section="hub-economics"]')).toContainText('Non projeté');
+  await expect(management.locator('[data-hub-management-section="market-rebilling"]')).toContainText('Non projeté');
+  await page.screenshot({path:'test-results/hub-v42-gestion-finance.png'});
+  await management.getByRole('button',{name:'Administration'}).click();
+  await expect(management.locator('[data-hub-management-section="settings"]')).toBeVisible();
+  await expect(management.locator('[data-hub-management-section="decision-journal"]')).toContainText('REG-0143');
+  await page.screenshot({path:'test-results/hub-v42-gestion-settings.png'});
+});
