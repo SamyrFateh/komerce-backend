@@ -429,9 +429,24 @@
     return context.receiveRefs.get(purchaseOrderId);
   }
 
+  // V42 : les identités techniques restent dans les requêtes et la traçabilité.
+  function receiptDisplayReference(reference) {
+    const value=String(reference??'').trim();
+    if(!value)return 'Non projeté';
+    if(/^SUPPLIER_PACKAGE-/i.test(value)||/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))return 'Réception fournisseur';
+    return value;
+  }
+
+  function requestedRailLabel(rail) {
+    if(rail==='SEA_STANDARD')return 'Maritime';
+    if(rail==='AIR_EXPRESS')return 'Aérien';
+    if(rail===null)return 'À affecter';
+    return 'Non projeté';
+  }
+
   function receptionMessage(result) {
     if (result && result.idempotent_replay) {
-      return `Réception déjà traitée${result.unit && result.unit.reference ? ` (${result.unit.reference})` : ''} : aucune nouvelle mutation.`;
+      return `Réception déjà traitée${result.unit && result.unit.reference ? ` (${receiptDisplayReference(result.unit.reference)})` : ''} : aucune nouvelle mutation.`;
     }
     if (result && result.quarantined) {
       return `Colis mis en quarantaine (${result.reason_code || 'écart constaté'}) : un incident de réconciliation est ouvert, le stock n’est pas augmenté.`;
@@ -1096,10 +1111,10 @@
     section.appendChild(text(doc,'h3','','Contrôle physique des réceptions'));
     for(const receipt of (dossier.receipts||[]).filter(r=>(r.po_ids||[]).some(id=>String(id)===String(poId)))){
       const row=doc.createElement('div');
-      row.appendChild(text(doc,'strong','',receipt.reference+' · '+receipt.qty+' unité(s)'));
+      row.appendChild(text(doc,'strong','',receiptDisplayReference(receipt.reference)+' · '+receipt.qty+' unité(s)'));
       const next={RECEIVED:'IDENTIFIED',IDENTIFIED:'QUALITY_CHECKED'}[receipt.state];
       if(!next){
-        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':receipt.state));section.appendChild(row);continue;
+        row.appendChild(text(doc,'p','kmc-workspace-note',sourceQualityChecked({source_state:receipt.state})?'Contrôle qualité attesté':({SUPERSEDED:'Remplacée',QUARANTINED:'En quarantaine',PACKED:'Fermée',DISPATCHED:'Expédiée'})[receipt.state]||'Non projeté'));section.appendChild(row);continue;
       }
       if(!receipt.single_purchase_order){
         row.appendChild(text(doc,'p','kmc-workspace-note','Colis multi-PO : contrôle de tout le colis requis, pas de validation partielle depuis cette ligne.'));
@@ -2013,7 +2028,7 @@
     return !(box.contents||[]).length||(box.contents||[]).every(row=>matchesPackingGroup(row,group));
   }
   function workshopDestinationLabel(group){
-    const rail=group.rail==='SEA_STANDARD'?'Maritime':group.rail==='AIR_EXPRESS'?'Aérien':group.rail===null?'À affecter':String(group.rail);
+    const rail=requestedRailLabel(group.rail);
     return group.relayCode+' · '+rail+' (rail demandé)';
   }
   async function mountBoxActions(host,{document:doc,fetch:fetchFn,user,marketCode,poId,onChange,boxCreateKeys=new Map(),hubVerifiedBoxes={},marketWide=false,groupKey}={}){
@@ -2027,7 +2042,7 @@
       const groups=packingGroups(dossier,poId,{marketWide}).filter(g=>groupKey===undefined||g.key===groupKey);
       if(!groups.length){slot.appendChild(text(doc,'p','kmc-workspace-note',marketWide?'Aucun article reçu avec un relais identifié pour ce marché.':'Aucun article reçu avec un relais identifié pour cette PO.'));return;}
       const selection=doc.createElement('select');selection.setAttribute('aria-label','Relais puis rail demandé');
-      for(const g of groups)selection.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:g.relayCode+' · '+(g.rail||'Rail non affecté (UNASSIGNED)')}));
+      for(const g of groups)selection.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:g.relayCode+' · '+requestedRailLabel(g.rail)}));
       if(!groups.some(g=>g.key===selectedKey))selectedKey=groups[0].key;
       selection.value=selectedKey;
       selection.addEventListener('change',()=>{selectedKey=selection.value;selectedBoxId=null;paint();});
@@ -2135,7 +2150,7 @@
       if(railFilter!==undefined)slot.appendChild(text(doc,'h3','',railLabel+' · rail demandé'));
       if(!groups.length){slot.appendChild(text(doc,'p','kmc-workspace-note',railFilter!==undefined?'Aucune destination pour ce rail dans ce marché.':marketWide?'Aucune destination identifiée pour ce marché.':'Aucune destination identifiée pour cette PO.'));return;}
       const select=doc.createElement('select');select.setAttribute('aria-label',railFilter===undefined?'Relais puis rail de départ':'Relais de destination');
-      for(const g of groups)select.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:railFilter===undefined?g.relayCode+' · '+(g.rail||'Rail non affecté (UNASSIGNED)'):g.relayCode}));
+      for(const g of groups)select.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:railFilter===undefined?g.relayCode+' · '+requestedRailLabel(g.rail):g.relayCode}));
       if(!groups.some(g=>g.key===selectedGroupKey))selectedGroupKey=groups[0].key;
       select.value=selectedGroupKey;
       select.addEventListener('change',()=>{if(pending)return;selectedGroupKey=select.value;picked.clear();newReference='';attachRef='';selectedShipment=null;selectedDepartureBox=null;detail=null;paint();});
@@ -2173,7 +2188,7 @@
         for(const box of departureRows){
           const id=String(box.unit_id),row=doc.createElement('tr');row.setAttribute('data-hub-inline-departure-box',id);
           const status=box.state==='PACKED'?'Sortie à scanner':box.shipment_ref?'À remettre':'Sortie attestée';
-          for(const value of [box.reference,status,box.shipment_ref||'—'])row.appendChild(text(doc,'td','',value));
+          for(const value of [box.reference,status,box.shipment_ref||'Non projeté'])row.appendChild(text(doc,'td','',value));
           const cell=doc.createElement('td');
           if(box.state==='PACKED'){
             const button=makeActionButton(doc,'Scanner','open-compact-departure');button.setAttribute('aria-label','Scanner '+box.reference);
@@ -4129,6 +4144,8 @@
     departureShipmentRefs,
     packingGroups,
     workshopDestinationLabel,
+    receiptDisplayReference,
+    requestedRailLabel,
     matchesPackingGroup,
     packingBoxMatches,
     sourceQualityChecked,
