@@ -1056,6 +1056,37 @@
       entry.panel.appendChild(dialog);entry.recap=dialog;entry.recapMode='articles';
       return dialog;
     }
+    // Lire les incidents fournisseurs depuis l'autorité canonique C3, à la demande.
+    // Les statuts génériques d'incident ne sont pas assimilés aux cinq états du mock.
+    function createPOAnomalies(p){
+      const section=make(doc,'details','kmc-hub-po-v8-proofs');
+      section.setAttribute('data-hub-po-anomaly-history','');
+      section.appendChild(make(doc,'summary','','Anomalies fournisseur · historique'));
+      const content=make(doc,'div','');content.setAttribute('aria-live','polite');section.appendChild(content);
+      let sequence=0;
+      const load=async()=>{
+        const serial=++sequence;
+        content.replaceChildren(make(doc,'p','','Chargement…'));
+        try{
+          const data=await requestJSON(fetchFn,'/api/purchasing/po/'+encodeURIComponent(p.id)+'/anomalies');
+          if(serial!==sequence||!section.open)return;
+          if(!Array.isArray(data.anomalies))throw Error('Projection incidents indisponible');
+          content.replaceChildren();
+          const states={open:'Ouverte',investigating:'En cours de traitement',resolved:'Résolue',closed:'Clôturée'};
+          for(const incident of data.anomalies){
+            const card=make(doc,'div','kmc-hub-po-v8-order');
+            card.append(make(doc,'strong','',incident.title||'Anomalie fournisseur'),
+              make(doc,'p','',projected(incident.description)),
+              make(doc,'small','kmc-hub-po-v8-muted',states[incident.status]||'État : Non projeté'),
+              make(doc,'p','kmc-hub-po-v8-muted','Signalée le '+(incident.created_at&&Number.isFinite(Date.parse(incident.created_at))?new Date(incident.created_at).toLocaleString('fr-FR'):'Non projeté')));
+            content.appendChild(card);
+          }
+          if(!data.anomalies.length)content.appendChild(make(doc,'p','','Aucune anomalie fournisseur enregistrée.'));
+        }catch(error){if(serial===sequence&&section.open)content.replaceChildren(make(doc,'p','','Historique des anomalies : Non projeté'));}
+      };
+      section.addEventListener('toggle',()=>{if(section.open)void load();else{sequence++;content.replaceChildren();}});
+      return section;
+    }
     function createVisualEntry(p,decision=null){
           const key=poTabKey(p);
           if(!visualOpen.has(key)){
@@ -1069,6 +1100,7 @@
             if(decision){main.append(orders,actions);content.append(main,proofs);}else{contextPanel.append(orders,proofs);main.append(actions);content.append(main,contextPanel);} // V42 : dossier PO à deux volets visibles (actions | commandes et preuves)
             const notes=canOperate?createPONotes(p):null;
             if(notes)main.appendChild(notes.panel);
+            if(canOperate&&p.market_scoped!==true&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(p.id)))main.appendChild(createPOAnomalies(p));
             panel.append(summary,content);visualPanels.appendChild(panel);
             visualOpen.set(key,{decision,po:p,panel,summary,actions,orders,proofs,contextPanel,notes,contextOpen:true,handle:null,mode:null,loading:false});
           }
