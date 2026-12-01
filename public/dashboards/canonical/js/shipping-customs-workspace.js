@@ -686,7 +686,7 @@
     if (scanner) {
       const host = doc.createElement('div');
       host.className = 'kmc-hub-scanner-host';
-      host.innerHTML = scanner.html({ enabled: transitScannerOn, caption: 'Scanner une expédition ou une KOMBOX confiée.' });
+      host.innerHTML = scanner.html({ enabled: transitScannerOn, caption: 'Scanner la référence d’une expédition confiée pour ouvrir son dossier. Les QR KOMBOX sont contrôlés dans le dossier.' });
       wrap.appendChild(host);
       if (!rootNode.__kmcTransitScanner) {
         rootNode.__kmcTransitScanner = true;
@@ -694,7 +694,7 @@
         scanner.attach(rootNode, { onToggle: (on) => { transitScannerOn = on; }, onScan: (raw) => {
           const code = String(raw || '').trim().toUpperCase();
           if (!code) return null;
-          const row = [...rootNode.querySelectorAll('tr')].find((tr) => tr.cells && tr.cells[0] && String(tr.cells[0].textContent).trim().toUpperCase() === code);
+          const row = [...rootNode.querySelectorAll('[data-transit-shipment]')].find(node=>String(node.getAttribute('data-transit-shipment')||'').trim().toUpperCase()===code);
           const open = row && row.querySelector('button');
           if (!open) return { ok: false, message: 'Aucune expédition confiée ne correspond à ' + code + '.' };
           open.click();
@@ -739,9 +739,10 @@
         const row = text(doc, 'div', 'kmc-transit-v42-shipment', '');
         row.setAttribute('data-transit-shipment', sh.reference);
         row.appendChild(text(doc, 'strong', '', sh.reference));
-        row.appendChild(text(doc, 'span', 'kmc-workspace-note', [labels[sh.stage] || sh.stage, sh.forwarder_name || 'À désigner', (sh.hub_unit_count ?? 0) + ' KOM-BOX'].join(' · ')));
+        row.appendChild(text(doc, 'span', 'kmc-workspace-note', [labels[sh.stage] || 'Étape non projetée', sh.forwarder_name || 'Non projeté', sh.hub_unit_count==null?'Quantité KOMBOX : Non projeté':sh.hub_unit_count + ' KOMBOX'].join(' · ')));
         const open = text(doc, 'button', 'kmc-entity-360-action', context.journeyRef === sh.reference ? 'Ouvert' : 'Consulter');
         open.type = 'button';
+        open.setAttribute('aria-pressed',String(context.journeyRef===sh.reference));
         open.addEventListener('click', () => { context.journeyRef = sh.reference; context.reload(); });
         row.appendChild(open);
         note.appendChild(row);
