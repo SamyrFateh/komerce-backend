@@ -2237,3 +2237,12 @@ body.kmc-shell-v4 .kmc-operations-workspace[data-workspace-mode="execution"] > .
 .kmc-hub-box-manifest-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#dce4e9);overflow-wrap:anywhere}
 .kmc-hub-box-manifest-row strong{flex:1 1 140px}
 .kmc-hub-box-manifest-row small{color:var(--muted,#536579)}
+
+
+/* V42 : manifeste transitaire, dans le panneau canonique de chaîne internationale. */
+.kmc-journey-carrier-manifest{min-width:0;margin:12px 0;padding:14px;border:1px solid var(--line,#dce4e9);border-radius:8px;background:var(--surface,#fff)}
+.kmc-journey-carrier-manifest h3{margin:0 0 10px}
+.kmc-journey-carrier-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 0;border-top:1px solid var(--line,#dce4e9)}
+.kmc-journey-carrier-box>strong:first-child{flex:1 1 150px;overflow-wrap:anywhere}
+.kmc-journey-carrier-box>small{flex-basis:100%}
+.kmc-relay-v4-item>span>small{display:block;margin-top:3px}
