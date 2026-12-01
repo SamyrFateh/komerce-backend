@@ -25,7 +25,7 @@
  * c'est l'unité comptable de la plateforme, pas la devise locale du Market.
  */
 (function bootMarketReadonlyViews(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null, viewKeys = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, viewKeys = null, periodStart = null } = {}) {
 
   const mounting = new Set();
   const denied = new Set();
@@ -161,6 +161,11 @@
     };
     const from = addDate('Début inclus');
     const to = addDate('Fin exclue');
+    if(typeof periodStart==='string'&&/^\d{4}-(0[1-9]|1[0-2])-01$/.test(periodStart)){
+      from.value=periodStart;
+      const next=new Date(periodStart+'T00:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);to.value=next.toISOString().slice(0,10);
+      from.readOnly=true;to.readOnly=true;
+    }
     const submit = el('button', 'kmc-workspace-nav-link', 'Afficher le relevé');
     submit.type = 'submit';
     form.appendChild(submit);
@@ -263,8 +268,7 @@
       }
     }
 
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
+    async function loadStatement() {
       if (submit.disabled) return;
       submit.disabled = true;
       result.textContent = 'Chargement du relevé…';
@@ -278,7 +282,9 @@
       } finally {
         submit.disabled = false;
       }
-    });
+    }
+    form.addEventListener('submit',event=>{event.preventDefault();void loadStatement();});
+    if(periodStart&&from.value&&to.value)void loadStatement();
   }
 
   function renderCostStatement(section, data, marketCode, actorRole) {
@@ -372,7 +378,13 @@
       section.dataset.marketReadonly = view.key;
       section.appendChild(el('h2', 'kmc-section-title', view.title));
       try {
-        const data = await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/${view.path}`);
+        const endpoint=`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/${view.path}`;
+        let periodQuery='';
+        if(view.key==='cost-statement'&&typeof periodStart==='string'&&/^\d{4}-(0[1-9]|1[0-2])-01$/.test(periodStart)){
+          const next=new Date(periodStart+'T00:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);
+          periodQuery='?'+new URLSearchParams({from:periodStart,to:next.toISOString().slice(0,10)});
+        }
+        const data = await request(endpoint+periodQuery);
         view.render(section, data, marketCode, context.actor?.role);
       } catch (error) {
         if (error.status === 403) {
@@ -412,9 +424,9 @@
   }
 
   global.KomerceMarketReadonlyViews = Object.freeze({
-    mount: ({ root, marketCode = null, viewKeys = [] } = {}) => {
+    mount: ({ root, marketCode = null, viewKeys = [], periodStart = null } = {}) => {
       if (!root) throw new Error('market_readonly_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode, viewKeys }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, viewKeys, periodStart }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');

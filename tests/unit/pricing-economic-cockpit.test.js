@@ -86,7 +86,7 @@ test('V6 activity renders server amounts and missing totals explicitly',()=>{
   const view=createV6Activity(doc,activityModel);expect(texts(view)).toContain('S1 · Maritime');expect(texts(view)).toContain('Financier à rapprocher');expect(texts(view)).toContain('1\u202f131 KMF');expect(texts(view)).toContain('Coût complet de période');expect(texts(view)).toContain('Non disponible');expect(texts(view)).toContain('13,1 KMF');
 });
 test('V13 overview and existing tabs share a single payload, without making partial coefficient decisional',()=>{
-  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='nav').flatMap(n=>n.children).map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité économique','Rentabilité']);find(view,'Activité économique').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
+  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='nav').flatMap(n=>n.children).map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);find(view,'Activité').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
 });
 test('API model request uses canonical scope and rejects stale/wrong scope',async()=>{
   const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn().mockResolvedValue(activityModel)};const options={requestedMarket:'CM',fetch:jest.fn()};
@@ -151,7 +151,7 @@ test('shared economic session rejects stale period replies, preserves active tab
   const second=session.refresh('2026-02-01');
   pending[1].resolve({...activityModel,periodStart:'2026-02-01'});
   await expect(second).resolves.toBe(true);
-  find(session.element,'Activité économique').click();
+  find(session.element,'Activité').click();
   expect(texts(session.element)).toContain('S1 · Maritime');
   pending[0].resolve(activityModel);
   await expect(first).resolves.toBe(false);
@@ -170,7 +170,7 @@ test('shared economic session rejects stale period replies, preserves active tab
   session.dispose();
   pending[4].resolve({...activityModel,periodStart:'2026-05-01'});
   await expect(last).resolves.toBe(false);
-  expect(find(session.element,'Activité économique')).toBeUndefined();
+  expect(find(session.element,'Activité')).toBeUndefined();
 });
 
 test('exclusive V7/V6 mount replaces legacy DOM without invoking old mount, for group and market',async()=>{
@@ -185,7 +185,7 @@ test('exclusive V7/V6 mount replaces legacy DOM without invoking old mount, for 
     await workspace.mount({root,document:doc,requestedMarket,fetch:jest.fn()});
     expect(root.children).toHaveLength(1);
     expect(root.children[0].dataset.pricingEconomicCockpit).toBe('');
-    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité économique','Rentabilité']);
+    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);
     expect(all(root).some(x=>x.tag==='legacy')).toBe(false);
   }
   expect(original).not.toHaveBeenCalled();

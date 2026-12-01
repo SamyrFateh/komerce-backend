@@ -104,6 +104,7 @@ async function mount(page, { caps = {}, access = null, posts = [], search = '', 
   await page.goto(`${ORIGIN}/admin/workspaces/pricing${search}`);
   if (!/market=KM/.test(search)) await page.locator('select').first().selectOption({ label: 'KM · Comores' });
   await expect(page.locator(readySelector)).toBeVisible();
+  if(readySelector==='.kmc-v7v6-tabs')await page.getByRole('navigation',{name:'Atelier économique',exact:true}).getByRole('button',{name:'Centres de coûts',exact:true}).click();
 }
 
 const shot = async (page, name, viewport) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${viewport}.png`), fullPage: true }); };
@@ -143,7 +144,7 @@ test.describe('Atelier économique V7/V6 — desktop 1440',()=>{
   test('trois onglets exclusifs, centres par défaut et aucun ancien cockpit',async({page})=>{
     const posts=[];
     await mount(page,{search:'?market=KM',posts});
-    await expect(nav(page).getByRole('button')).toHaveText(['Centres de coûts','Activité','Rentabilité']);
+    expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);
     await expect(nav(page).getByRole('button',{name:'Centres de coûts'})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('[data-v7-centers]')).toBeVisible();
     await expect(page.locator('[data-atelier-nav], .kmc-economic-family-grid')).toHaveCount(0);

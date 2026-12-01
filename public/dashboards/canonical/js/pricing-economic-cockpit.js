@@ -705,12 +705,18 @@
     const link=(label,key)=>{const b=el(doc,'button','kmc-v7-action',label);b.type='button';b.addEventListener('click',()=>navigate?.(key));return b;};
     const status=result?.status==='CLOSED'?'Période validée par la Direction':result?.status==='REOPENED'?'Rapprochement rouvert':result?.status==='PROVISIONAL'?'Résultat provisoire sur faits documentés':'Résultat à rapprocher';
     host.append(el(doc,'h3','','Situation économique'),el(doc,'p','kmc-v7-coverage',(model?.periodStart||'Période non disponible')+' · '+(model?.scope==='GROUP'?'Groupe · EUR':('Marché '+(model?.marketCode||'')))+' · '+status));
-    const kpis=el(doc,'div','kmc-v7-kpis');
-    for(const [label,key] of [['Ventes reconnues','netSales'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat économique','result']])kpis.append(metric(label,money(key)));
+    const kpis=el(doc,'div','kmc-v13-overview-kpis');
+    for(const [label,key,hint] of [['Ventes reconnues','netSales','Quantités remises'],['Contribution','contribution','Ventes moins coûts variables'],['Charges fixes','structure','Charges de période'],['Résultat économique','result','Après charges fixes']]){
+      const button=el(doc,'button','kmc-v13-kpi');button.type='button';
+      button.append(el(doc,'small','',label),el(doc,'strong','',money(key)),el(doc,'small','',hint+' ›'));
+      button.addEventListener('click',()=>navigate?.('profit'));kpis.append(button);
+    }
     host.append(kpis);
-    const grid=el(doc,'div','kmc-v7-center-grid'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
+    const grid=el(doc,'div','kmc-v13-two'),formation=el(doc,'article','kmc-v6-panel'),coverage=el(doc,'article','kmc-v6-panel');
     formation.append(el(doc,'h4','','Comment se forme le résultat ?'));
-    for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']])formation.append(metric(label,money(key)));
+    for(const [label,key] of [['Ventes reconnues','netSales'],['Coûts variables','variableCost'],['Contribution','contribution'],['Charges fixes','structure'],['Résultat','result']]){
+      const line=el(doc,'div','kmc-v13-result-line'+(key==='result'?' is-total':''));line.append(el(doc,'span','',label),el(doc,'strong','',money(key)));formation.append(line);
+    }
     formation.append(link('Comprendre le résultat','profit'));
     coverage.append(el(doc,'h4','','Couverture des charges fixes'),
       metric('Couverture','Non disponible'),metric('Charges restant à rapprocher','À rapprocher'),
@@ -725,10 +731,33 @@
     return host;
   }
 
+  function createV13Refacturation(doc,model,actions={}){
+    const host=el(doc,'section','kmc-v7-centers kmc-v13-refacturation');
+    host.append(el(doc,'h3','','Refacturation marchés'),el(doc,'p','kmc-v7-coverage','Factures internes, quotes-parts et règlements distincts. Aucune nouvelle charge créée par cette vue.'));
+    const target=el(doc,'div','kmc-workspace');
+    const render=async market=>{
+      target.replaceChildren();
+      if(!market||!actions.mountRefacturation){target.append(el(doc,'p','kmc-v7-coverage','Sélectionnez un marché autorisé pour consulter le relevé.'));return;}
+      const isolated=el(doc,'div','kmc-workspace');target.append(isolated);
+      try{await actions.mountRefacturation(isolated,market,model.periodStart);
+        if(!isolated.children.length)isolated.append(el(doc,'p','kmc-v7-coverage','Relevé non disponible ou accès non autorisé.'));
+      }catch(e){isolated.replaceChildren(el(doc,'p','kmc-v7-coverage','Relevé indisponible.'));}
+    };
+    if(model.scope==='GROUP'){
+      const label=el(doc,'label','','Marché');
+      const select=el(doc,'select','kmc-filter-control');select.setAttribute('aria-label','Marché de refacturation');
+      const blank=el(doc,'option','','Choisir un marché');blank.value='';select.append(blank);
+      for(const market of actions.allowedMarkets||[]){const opt=el(doc,'option','',market);opt.value=market;select.append(opt);}
+      select.addEventListener('change',()=>render(select.value));label.append(select);host.append(label);
+    }
+    host.append(target);void render(model.marketCode);
+    return host;
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
-    const shell=el(doc,'section','kmc-v7v6-tabs'),nav=el(doc,'nav','kmc-v7-families'),content=el(doc,'div','kmc-v7v6-content');
+    const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
-    const defs=[['overview','Vue d’ensemble'],['centers','Centres de coûts'],['activity','Activité économique'],['profit','Rentabilité']];
+    const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés']];
     let active=defs.some(d=>d[0]===initial)?initial:'overview';
     const tabs=[];
     function render(){
@@ -737,11 +766,12 @@
       if(active==='overview')content.append(createV13Overview(doc,model,select));
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity')content.append(createV6Activity(doc,model));
-      else content.append(createV6Profitability(doc,model,actions));
+      else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
+      else content.append(createV13Refacturation(doc,model,actions));
     }
     function select(key){active=key;render();if(typeof onTabChange==='function')onTabChange(key);}
-    for(const [key,label] of defs){
-      const btn=el(doc,'button','kmc-v7-family',label);btn.type='button';btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
+    for(const [key,label,description] of defs){
+      const btn=el(doc,'button','kmc-v13-nav-button',label);btn.type='button';btn.setAttribute('aria-label',label);btn.append(el(doc,'small','',description));btn.addEventListener('click',()=>select(key));tabs.push([key,btn]);nav.append(btn);
     }
     shell.append(nav,content);render();return shell;
   }
@@ -788,6 +818,8 @@
           return result;
         };
         const actions={centerState,
+          allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
+          mountRefacturation:options.mountRefacturation,
           loadObservedCost: context.requestedMarket ? () => workspace.jsonRequest(context.fetch,
             '/api/admin/costing/products/margin-steering?market_code='+encodeURIComponent(context.requestedMarket)+'&since_days=90') : null,
           ...(context.requestedMarket && options.user?.role==='admin' ? {
@@ -2435,12 +2467,12 @@
     }
     period.value=selected;
     controls.append(period);header.append(copy,controls);
-    const session=createV7V6Session(doc,workspace,options,selected);
+    const session=createV7V6Session(doc,workspace,{...options,mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
+      ? (root,marketCode,periodStart)=>rootObject.KomerceMarketReadonlyViews.mount({root,marketCode,periodStart,viewKeys:['cost-statement']}) : null},selected);
     rootNode.__economicV7V6Session=session;
     period.addEventListener('change',()=>session.refresh(period.value));
     cockpit.append(header);
-    const hubLinks = createHubEconomyLinks(doc, options);
-    if (hubLinks) cockpit.append(hubLinks);
+    // Refacturation is mounted inside its own exclusive V13 view, not a second cockpit.
     cockpit.append(session.element);
     options.root.replaceChildren(cockpit);
     options.root.dataset.pricingMockContract = 'exclusive';

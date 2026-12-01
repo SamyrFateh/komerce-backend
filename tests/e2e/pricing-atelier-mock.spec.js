@@ -127,8 +127,8 @@ for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:19
     });
     test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
       await mount(page,{populated:true});
-      await expect(nav(page).getByRole('button')).toHaveText(['Vue d’ensemble','Centres de coûts','Activité économique','Rentabilité']);
-      await nav(page).getByRole('button',{name:'Activité économique',exact:true}).click();
+      expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés']);
+      await nav(page).getByRole('button',{name:'Activité',exact:true}).click();
       await expect(page.locator('.kmc-v6-activity')).toBeVisible();
       await expect(page.locator('[data-v7-centers]')).toHaveCount(0);
       await nav(page).getByRole('button',{name:'Rentabilité',exact:true}).click();

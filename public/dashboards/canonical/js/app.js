@@ -819,7 +819,6 @@
         'canonical_pricing_workspace_module_missing', host, user, adminContext, requestedMarket),
       [
         { key: 'local-prices', api: global.KomerceMarketLocalPrices },
-        { key: 'cost-statement', api: global.KomerceMarketReadonlyViews, options: { viewKeys: ['cost-statement'] } },
       ]);
   }
 
