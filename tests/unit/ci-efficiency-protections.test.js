@@ -113,6 +113,14 @@ describe('proof reuse engine with fingerprints', () => {
     expect(r.reuse.governance).toBe(false);
     expect(r.reuse.preflight).toBe(false);
   });
+  test('repeated dispatch of a certified head cannot reach an older head proof for governance/preflight', () => {
+    const skipped = { ...cand(ref), jobs: jobs.map(j => (j.name === JOBS.governance || j.name === JOBS.preflight ? { ...j, conclusion: 'skipped' } : j)) };
+    const older = { ...cand(ref), previousHead: 'd'.repeat(40), runId: 3 };
+    const r = computeHistoryReuse({ currentHead: H, currentBase: B, currentFingerprints: ref, candidates: [skipped, older] });
+    expect(r.reuse.governance).toBe(false);
+    expect(r.reuse.preflight).toBe(false);
+    expect(r.reuse.backend).toBe(true);
+  });
   test('preflight is reusable only on an identical fingerprint (different head, same tree/base/body)', () => {
     expect(run(cand(ref), ref).reuse.preflight).toBe(true);
     expect(run(cand(ref), F(base, { bodySha: 'edited' })).reuse.preflight).toBe(false);

@@ -162,6 +162,7 @@ function computeHistoryReuse({ currentHead, currentBase, candidates, currentFing
   const reasons=Object.fromEntries(keys.map(k=>[k,'no-executed-proof']));
   const proofHeads={}, proofRuns={}, resolved=new Set();
   let reuseCoverage=false, coverageReason='no-executed-proof';
+  const headRepeated=candidates.some(c=>c.previousHead===currentHead);
   for(const candidate of candidates){
     if(!candidate.ancestor||(!candidate.baseContained&&candidate.baseSync?.verified!==true))continue;
     const result=computeReuse({...candidate,currentHead,currentBase});
@@ -194,7 +195,9 @@ function computeHistoryReuse({ currentHead, currentBase, candidates, currentFing
       ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
       // Backend no longer reads PR metadata (touched-tests moved to the metadata
       // gate). Governance/Debt Zero and the preflight read PR comments/body live.
-      const metadataSensitive = sameHead && (key==='governance'||key==='preflight');
+      // A repeated dispatch of an already-certified head (any candidate) must not reach an older
+      // head's proof through the candidate chain either (measured anomaly, run 46646297660).
+      const metadataSensitive = headRepeated && (key==='governance'||key==='preflight');
       const unverifiedCoordinates = sameHead && !exactCoordinates;
       const invalidated=proofContractChanged||dbToolChanged||metadataSensitive||unverifiedCoordinates;
       reuse[key]=!invalidated&&result.reuse[key];
