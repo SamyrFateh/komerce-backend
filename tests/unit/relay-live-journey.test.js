@@ -216,3 +216,18 @@ test('V4 fidèle : un seul marché (shell), deux gestes distincts et boutons can
  expect(exact).toContain('Ouverture du manifeste uniquement');
  expect(html('?market=KM&box=BOX-999',data)).toContain('COMBOX introuvable');
 });
+
+
+test('V42 Relais : pas de réception fictive avant arrivée, écart et quantité reçue explicités',()=>{
+ const h=html('?view=v4&market=KM',{orders:[],shipments:{shipments:[
+  {reference:'SHIP-EN-TRANSIT',receivable:false,transport_mode:'sea',boxes:[{reference:'BOX-WAIT',orders:[{reference:'KWAIT01',items:[{product:'Lampe',expected:8,received:null,received_gap:null}]}]}]},
+  {reference:'SHIP-ARRIVE',receivable:true,transport_mode:'air',boxes:[{reference:'BOX-GAP',orders:[{reference:'KGAP001',items:[{product:'Coque',expected:5,received:3,received_gap:2}]}]}]}
+ ]}});
+ expect(h).toContain('<dt>KOMBOX à réceptionner</dt><dd>1</dd>');
+ expect(h).toContain('<dt>Articles à contrôler</dt><dd>2</dd>');
+ expect(h).toContain('3 reçu(s) · Écart 2');
+ expect(h).toContain('5 attendu(s)');
+ expect(h).toContain('SHIP-EN-TRANSIT · Maritime');
+ expect(h).toContain('SHIP-ARRIVE · Aérien');
+ expect(h).not.toContain('data-workspace-action=');
+});
