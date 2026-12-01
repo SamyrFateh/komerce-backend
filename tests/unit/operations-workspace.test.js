@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261201-v42-label-scan');
+    expect(html).toContain('operations-workspace.js?v=261201-v42-workshop-scan');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-buy-panels');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');

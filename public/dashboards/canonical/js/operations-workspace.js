@@ -1292,7 +1292,7 @@
       ok.input.addEventListener('change',()=>{bad.input.checked=!ok.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=ok.input.checked?'0':received.input.value;change();});
       bad.input.addEventListener('change',()=>{ok.input.checked=!bad.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=bad.input.checked?received.input.value:'0';change();});
       missing.input.addEventListener('change',()=>{ok.input.checked=!missing.input.checked;bad.input.checked=false;received.input.value=missing.input.checked?'0':'1';rejected.input.value='0';change();});
-      received.input.addEventListener('input',()=>{confirmed.input.checked=false;if(Number(rejected.input.value)>Number(received.input.value))rejected.input.value=received.input.value;bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked&&Number(received.input.value)>0;change();});
+      received.input.addEventListener('input',()=>{confirmed.input.checked=false;if(received.input.value!==''&&Number.isSafeInteger(Number(received.input.value))&&Number(received.input.value)>=0&&Number(received.input.value)<=line.quantity&&Number(rejected.input.value)>Number(received.input.value))rejected.input.value=received.input.value;bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked&&Number(received.input.value)>0;change();});
       rejected.input.addEventListener('input',()=>{bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked;change();});
       confirmed.input.addEventListener('change',change);
       manual.input.addEventListener('change',()=>{if(manual.input.checked)scan.value='';change();});
@@ -1987,6 +1987,7 @@
         [['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']]
           .forEach(([value,label])=>method.appendChild(Object.assign(doc.createElement('option'),{value,textContent:label})));
         const code=field('Scanner le code article','Code physique de l’article à placer dans '+box.reference);
+        code.setAttribute('data-hub-workshop-item-scan','');
         const proof=field('Référence de preuve manuelle (6 caractères minimum)','Preuve du constat manuel pour '+box.reference);
         proof.hidden=true;
         const qty=doc.createElement('input');qty.type='number';qty.min='1';qty.step='1';qty.value='1';
@@ -2211,6 +2212,33 @@
         const actionPanel=doc.createElement('section');actionPanel.className='kmc-hub-workshop-action';
         actionPanel.setAttribute('data-hub-compact-box-action','');
         const buttons=[];
+        const boxScan=doc.createElement('input');boxScan.type='text';boxScan.autocomplete='off';boxScan.maxLength=128;
+        boxScan.placeholder='Scanner une KOMBOX';boxScan.setAttribute('aria-label','Scanner une KOMBOX de cet atelier');
+        const activate=makeActionButton(doc,'Identifier / activer','activate-workshop-box');
+        let identifying=false;
+        async function identify(){
+          if(pending||identifying)return;
+          const raw=boxScan.value.trim();if(!raw)return;
+          identifying=true;activate.disabled=true;
+          try{
+            let target=boxes.find(box=>box.reference===raw);
+            if(!target){
+              const data=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code:raw}));
+              if(data.label?.target_type!=='COMBOX')throw Error('Ce QR ne correspond pas à une KOMBOX');
+              target=boxes.find(box=>String(box.unit_id)===String(data.label.physical_unit_id));
+            }
+            if(!target||target.state==='PACKED')throw Error('KOMBOX ouverte hors du flux courant ou indisponible');
+            if(!boxScan.isConnected||boxScan.value.trim()!==raw)return;
+            if(selectedBoxId&&selectedBoxId!==String(target.unit_id))delete hubVerifiedBoxes[selectedBoxId];
+            selectedBoxId=String(target.unit_id);hubVerifiedBoxes[selectedBoxId]=raw;showSelected();
+            boxScan.value='';actionPanel.querySelector('[data-hub-workshop-item-scan]')?.focus?.();
+            setFeedback(context.root,'KOMBOX active : '+target.reference,'success');
+          }catch(error){if(boxScan.isConnected)setFeedback(context.root,'KOMBOX refusée : '+String(error.message||'contrôle impossible'),'critical');}
+          finally{identifying=false;activate.disabled=false;}
+        }
+        activate.addEventListener('click',()=>void identify());
+        boxScan.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void identify();}});
+        const scanBar=doc.createElement('div');scanBar.className='kmc-workspace-receive-footer';scanBar.append(boxScan,activate);
         function showSelected(){
           const current=boxes.find(b=>String(b.unit_id)===selectedBoxId);
           for(const [id,button,row] of buttons){const active=id===selectedBoxId;button.setAttribute('aria-pressed',String(active));row.classList.toggle('is-selected',active);}
@@ -2233,7 +2261,7 @@
           cell.appendChild(button);row.appendChild(cell);body.appendChild(row);buttons.push([id,button,row]);
         }
         const tableViewport=doc.createElement('div');tableViewport.className='kmc-hub-workshop-table-viewport';
-        tableViewport.appendChild(table);list.append(tableViewport,actionPanel);showSelected();
+        tableViewport.appendChild(table);list.append(scanBar,tableViewport,actionPanel);showSelected();
       }else for(const box of boxes){
         const details=doc.createElement('details');details.setAttribute('data-hub-inline-box',box.unit_id);
         details.appendChild(text(doc,'summary','',box.reference+' · '+(BOX_STATE_LABELS[box.state]||box.state)+' · '+(box.contents||[]).reduce((n,r)=>n+Number(r.qty||0),0)+' article(s)'));
