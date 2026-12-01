@@ -1172,7 +1172,10 @@
         tabGroup.appendChild(close);visualTabs.appendChild(tabGroup);
       }
       if(visualActive){
-        if(visualOpen.get(visualActive)?.decision){
+        if(initialParams.get('from')==='management'&&user?.role==='admin'){
+          const back=make(doc,'a','kmc-hub-app-branch','Retour à la gestion');
+          back.setAttribute('href',HUB_PATH+'?branch=direction&view=management&managementTab='+encodeURIComponent(initialParams.get('managementTab')||'activity')+'&managementMarket='+encodeURIComponent(initialParams.get('managementMarket')||'ALL'));visualTabs.appendChild(back);
+        }else if(visualOpen.get(visualActive)?.decision){
           const backDirection=make(doc,'a','kmc-hub-app-branch','Retour Direction Hub');backDirection.setAttribute('href',HUB_PATH+'?branch=direction');visualTabs.appendChild(backDirection);
         }
 
@@ -1997,6 +2000,7 @@
     const requested=parseBranch(safe(location?.search));
     const requestsAllowed=administrativeAllowed&&typeof renderRequests==='function';
     const branch=requestsAllowed&&params.has('client_request_ref')?'requests':requested==='requests'?(requestsAllowed?'requests':'operations'):(requested==='administrative'||requested==='direction')?(administrativeAllowed?'direction':'operations'):requested;
+    const v42Management=role==='admin'&&branch==='direction'&&requested!=='administrative'&&params.get('view')==='management';
     root.replaceChildren();
     root.className='kmc-hub-app';
     const header=make(doc,'header','kmc-hub-app-header');
@@ -2011,7 +2015,7 @@
     const focusToggle=make(doc,'button','kmc-hub-focus-toggle');
     focusToggle.type='button';
     focusToggle.setAttribute('data-hub-focus-toggle','');
-    let focusEnabled=(role==='agent_hub'||(role==='admin'&&params.get('ux')!=='legacy')) && branch==='operations';
+    let focusEnabled=((role==='agent_hub'||(role==='admin'&&params.get('ux')!=='legacy')) && branch==='operations')||v42Management;
     const applyFocus=() => {
       root.classList.toggle('is-focus-workspace',focusEnabled);
       doc.body?.classList?.toggle('kmc-hub-agent-focus',focusEnabled);
@@ -2026,7 +2030,7 @@
     });
     header.appendChild(focusToggle);
     applyFocus();
-    const v42Chrome=(role==='admin'||role==='agent_hub')&&branch==='operations'&&params.get('ux')!=='legacy';
+    const v42Chrome=((role==='admin'||role==='agent_hub')&&branch==='operations'&&params.get('ux')!=='legacy')||v42Management;
     if(v42Chrome)root.classList.add('is-v42-chrome');
     if(!v42Chrome)root.appendChild(header);
     // Postes Direction et Agent Hub : plein poste par défaut, navigation récupérable par un petit bouton discret (hors maquette).
@@ -2062,7 +2066,7 @@
     root.appendChild(layout);
     // Ancien lien direct conservé pour les preuves historiques, jamais un troisième onglet.
     const legacyAdministration=branch==='direction'&&requested==='administrative';
-    const v42Management=role==='admin'&&branch==='direction'&&!legacyAdministration&&params.get('view')==='management';
+
     const adminHost=legacyAdministration?make(doc,'div','kmc-hub-direction-administration'):null;
     const directorHost=make(doc,'div','kmc-hub-direction-decisions');
     if(branch==='direction'){
