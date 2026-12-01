@@ -777,7 +777,7 @@ test('V42 : historique anomalie fournisseur lu depuis le dossier exact sans muta
   expect(reads).toBe(0);
   await panel.getByText('Anomalies fournisseur · historique',{exact:true}).click();
   await expect(panel.getByText('Retard annoncé')).toBeVisible();
-  await expect(panel.getByText('En cours de traitement')).toBeVisible();
+  await expect(panel.getByText('En traitement',{exact:true})).toBeVisible();
   await expect(panel).not.toContainText('investigating');
   await expect(panel).not.toContainText('10000000-0000-4000-8000-000000000099');
   expect(reads).toBe(1);

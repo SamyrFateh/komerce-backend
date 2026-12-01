@@ -1232,39 +1232,60 @@
           if(serial!==sequence||!section.open)return;
           if(!Array.isArray(data.anomalies))throw Error('Projection incidents indisponible');
           content.replaceChildren();
-          const states={open:'Ouverte',investigating:'En cours de traitement',resolved:'Résolue',dismissed:'Classée sans suite',closed:'Clôturée'};
+          const states={todo:'À traiter',working:'En traitement',supplier:'Attente fournisseur',
+            reintegrate:'À réintégrer',resolved:'Clôturée',dismissed:'Classée sans suite',closed:'Clôturée'};
           for(const incident of data.anomalies){
+            const active=['open','investigating'].includes(incident.status);
+            const stage=active?(incident.workflow_stage||(incident.status==='open'?'todo':'working')):incident.status;
             const card=make(doc,'div','kmc-hub-po-v8-order');
             card.append(make(doc,'strong','',incident.title||'Anomalie fournisseur'),
               make(doc,'p','',projected(incident.description)),
-              make(doc,'small','kmc-hub-po-v8-muted',states[incident.status]||'État : Non projeté'),
+              make(doc,'small','kmc-hub-po-v8-muted',states[stage]||'État : Non projeté'),
               make(doc,'p','kmc-hub-po-v8-muted','Signalée le '+(incident.created_at&&Number.isFinite(Date.parse(incident.created_at))?new Date(incident.created_at).toLocaleString('fr-FR'):'Non projeté')));
             if(incident.resolution_reference){
               card.appendChild(make(doc,'p','','Référence de régularisation · '+incident.resolution_reference));
             }
-            if(data.can_resolve===true&&['open','investigating'].includes(incident.status)){
+            for(const event of incident.workflow_history||[]){
+              const date=event.at&&Number.isFinite(Date.parse(event.at))?new Date(event.at).toLocaleString('fr-FR'):'';
+              card.appendChild(make(doc,'p','kmc-hub-po-v8-muted',
+                [states[event.stage],event.reference,date].filter(Boolean).join(' · ')));
+            }
+            if(stage==='reintegrate'){
+              card.appendChild(make(doc,'p','','Réceptionner et contrôler le remplacement dans la réception de cette PO.'));
+            }
+            if(data.can_resolve===true&&active){
               const form=make(doc,'form','kmc-hub-journal-form');
-              const label=make(doc,'label','','Référence de régularisation');
+              const label=make(doc,'label','',stage==='reintegrate'?'Référence du contrôle de réception':'Référence de décision');
               const input=make(doc,'input','');
               input.required=true;input.maxLength=200;label.appendChild(input);
-              const submit=make(doc,'button','kmc-hub-journal-publish','Attester la régularisation');
-              submit.type='submit';
+              const progression={
+                todo:['take_charge','Prendre en charge'],
+                working:['await_supplier','Attendre le fournisseur'],
+                supplier:['confirm_replacement','Remplacement confirmé'],
+              }[stage];
+              const availableActions=stage==='reintegrate'?[['close_replacement','Clôturer après réintégration']]:[progression,['resolve','Attester la régularisation']].filter(Boolean);
+              const buttons=availableActions.map(([action,text])=>{
+                const button=make(doc,'button','kmc-hub-journal-publish',text);
+                button.type='submit';button.value=action;
+                return button;
+              });
               const feedback=make(doc,'p','');feedback.setAttribute('role','status');
-              form.append(label,submit,feedback);card.appendChild(form);
+              form.append(label,...buttons,feedback);card.appendChild(form);
               form.addEventListener('submit',async event=>{
                 event.preventDefault();
                 const reference=input.value.trim();
-                if(!reference||submit.disabled)return;
-                submit.disabled=true;
+                const action=event.submitter?.value;
+                if(!reference||!action||buttons.some(button=>button.disabled))return;
+                buttons.forEach(button=>{button.disabled=true;});
                 try{
                   const response=await fetchFn('/api/purchasing/po/'+encodeURIComponent(p.id)+'/anomalies/'+encodeURIComponent(incident.id)+'/resolve',{
-                    method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference}),
+                    method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference,action}),
                   });
                   const result=await response.json();
-                  if(!response.ok)throw Error(result.error||'Clôture refusée');
+                  if(!response.ok)throw Error(result.error||'Action refusée');
                   await load();
-                }catch(error){feedback.textContent=error.message||'Clôture impossible';}
-                finally{submit.disabled=false;}
+                }catch(error){feedback.textContent=error.message||'Action impossible';}
+                finally{buttons.forEach(button=>{button.disabled=false;});}
               });
             }
             content.appendChild(card);

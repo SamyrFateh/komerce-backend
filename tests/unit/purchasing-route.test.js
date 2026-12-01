@@ -710,11 +710,11 @@ describe('G6-CLEANUP : annulation PO réservée à admin',()=>{
   });
 });
 
-test('la clôture d’une anomalie exige la délégation Responsable Hub', async () => {
+test('la transition d’une anomalie exige la délégation Responsable Hub', async () => {
   db.query.mockResolvedValueOnce({ rows: [] });
   const result = await request(app)
     .post('/api/purchasing/po/11111111-1111-1111-1111-111111111111/anomalies/22222222-2222-2222-2222-222222222222/resolve')
-    .send({ reference: 'REG-42' });
+    .send({ reference: 'REG-42', action: 'confirm_replacement' });
   expect(result.status).toBe(403);
   expect(result.body.code).toBe('ANOMALY_RESOLUTION_FORBIDDEN');
   expect(db.query).toHaveBeenCalledTimes(1);
