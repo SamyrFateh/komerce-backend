@@ -783,3 +783,51 @@ test('V42 : historique anomalie fournisseur lu depuis le dossier exact sans muta
   expect(reads).toBe(1);
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
 });
+
+
+test('V42 : dossier réception Direction, parcours compact et faits non inventés',async({page})=>{
+  const id='10000000-0000-4000-8000-000000000001';
+  const board={...BOARD,purchase_orders:[{id,reference:'PO-V42-RECEPTION',market:'KM',supplier:'Fournisseur test',order_count:1,
+    order_references:['KM-100'],ordered:3,expected:3,received:1,missing:2,purchase_step:'received',purchase_stage:'partially_received',
+    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2}],
+    boxed_quantity:0,dispatched_quantity:0,handed_quantity:0}]};
+  const calls=await mount(page,'admin','',board,true);
+  await page.locator('[data-hub-po-v8-card="'+id+'"]').click();
+  const panel=page.locator('.kmc-hub-po-v8-panel:visible');
+  const nav=panel.locator('[data-hub-phase-header]');
+  await expect(nav).toHaveCount(1);await expect(nav).toHaveClass(/is-compact/);
+  await expect(nav.locator('[data-hub-phase] strong')).toHaveText(['Commandes clients','Achats','Réception Hub','Emballage','Expédition','Réception relais']);
+  await expect(nav.locator('[data-hub-phase="hub_receipt"]')).toHaveAttribute('data-state','current');
+  await expect(nav.locator('[data-hub-phase="packing"]')).toHaveAttribute('data-state','unknown');
+  await expect(panel.locator('.kmc-hub-po-step')).toHaveCount(0);
+  expect((await nav.boundingBox()).height).toBeLessThanOrEqual(33);
+  await expect(panel.locator('[data-hub-po-head-metrics]')).toContainText('Reliquat');
+  await expect(panel.getByRole('heading',{name:'Réception & contrôle des articles'})).toBeVisible();
+  await expect(panel.getByRole('columnheader',{name:'Conformes'})).toBeVisible();
+  await expect(panel.locator('[data-hub-po-labels]')).toContainText('Non projeté');
+  await expect(panel.locator('.kmc-hub-po-context')).toBeHidden();
+  await panel.locator('[data-hub-po-recap-open]').click();
+  await expect(page.getByRole('dialog',{name:'Récapitulatif du dossier PO'})).toBeVisible();
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
+
+test('V42 : une commande ouvre son dossier en lecture seule et un arrivage ouvre toutes ses PO',async({page})=>{
+ const board={...BOARD,customer_orders_pending:[{market:'KM',order_ref:'KABCDEF',articles:1,detail:{ordered:3,in_po:2,free:1,items:[{product:'Lampe',ordered:3,in_po:2,free:1,to_source:0,po_references:['PO-GROUP-A']}]}}],
+ purchase_orders:['A','B'].map((suffix,i)=>({id:'po-group-'+suffix,reference:'PO-GROUP-'+suffix,market:'KM',supplier:'Fournisseur test',order_count:1,order_references:[i?'KZZZZZZ':'KABCDEF'],ordered:2,expected:2,received:1,missing:1,purchase_step:'received',receipt_evidence:[{reference:'LIV-GROUP-1',state:'RECEIVED'}],order_lines:[]}))};
+ const calls=await mount(page,'admin','',board,true);
+ await page.locator('[data-hub-customer-order="KABCDEF"]').click();
+ const panel=page.locator('.kmc-hub-po-v8-panel:visible');
+ await expect(panel.getByRole('heading',{name:'Commande KABCDEF'})).toBeVisible();
+ await expect(panel.locator('[data-hub-phase-header].is-compact')).toHaveCount(1);
+ await expect(panel.locator('[data-hub-customer-dossier]')).toContainText('Lampe');
+ await expect(panel.locator('[data-hub-customer-dossier]')).toContainText('KM-PO-GROUP-A');
+ await expect(panel.getByText('Attestation, montant et mode : Non projeté')).toBeVisible();
+ await page.locator('[data-hub-v8-return]').click();
+ await page.locator('[data-hub-arrival-group="LIV-GROUP-1"]').click();
+ await expect(panel.getByRole('heading',{name:'Arrivage LIV-GROUP-1'})).toBeVisible();
+ await expect(panel.locator('[data-hub-arrival-po]')).toHaveCount(2);
+ await expect(panel.locator('[data-hub-phase-header].is-compact')).toHaveCount(1);
+ await panel.locator('[data-hub-arrival-po="KM-PO-GROUP-B"]').click();
+ await expect(panel.getByRole('heading',{name:'KM-PO-GROUP-B'})).toBeVisible();
+ expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});

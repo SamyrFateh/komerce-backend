@@ -724,7 +724,12 @@
     rootNode.replaceChildren();
     const transit = Boolean(context.user && context.user.role === 'agent_transitaire');
     rootNode.appendChild(transit ? createTransitHeader(rootNode, doc, payload, context) : createHeader(doc, payload, context));
-    if (globalThis.KomerceHubPhaseHeader) rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc, { active: 'shipping', compact: transit }));
+    const journeyHeader=globalThis.KomerceHubPhaseHeader;
+    if (journeyHeader) {
+      const shipments=payload.internationalError||!Array.isArray(payload.international)?null:
+        context.journeyRef?payload.international.filter(sh=>sh.reference===context.journeyRef):payload.international;
+      rootNode.appendChild(journeyHeader.render(doc,{states:journeyHeader.projectShipmentList(shipments),compact:true}));
+    }
     context.hideShipmentList = transit;
     if (transit) {
       const note = text(doc, 'section', 'kmc-transit-v42-card', '');
