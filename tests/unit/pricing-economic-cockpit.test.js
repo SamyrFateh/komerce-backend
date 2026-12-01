@@ -342,3 +342,20 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
  expect(all(grids[0]).filter(n=>n.tag==='button')).toHaveLength(1);
  find(grids[1],'Consulter').click();expect(texts(host)).toContain('Hub central');
  });
+
+test('V13 invoices reuse the canonical consumer with the selected scope and month',async()=>{
+  const mountRefacturation=jest.fn(async(root)=>root.append(node('statement')));
+  const scoped=createV7V6Tabs(doc,activityModel,'invoices',null,{mountRefacturation});
+  await Promise.resolve();
+  expect(mountRefacturation).toHaveBeenCalledTimes(1);
+  expect(mountRefacturation).toHaveBeenCalledWith(expect.anything(),'CM','2026-01-01');
+  expect(texts(scoped)).not.toContain('S1 · Maritime');
+  mountRefacturation.mockClear();
+  const group=createV7V6Tabs(doc,{...activityModel,scope:'GROUP',marketCode:null},'invoices',null,{mountRefacturation,allowedMarkets:['KM','CM']});
+  expect(mountRefacturation).not.toHaveBeenCalled();
+  const select=all(group).find(n=>n.tag==='select');
+  expect(select.children.map(n=>n.value)).toEqual(['','KM','CM']);
+  select.value='KM';select.change();
+  await Promise.resolve();
+  expect(mountRefacturation).toHaveBeenCalledWith(expect.anything(),'KM','2026-01-01');
+});

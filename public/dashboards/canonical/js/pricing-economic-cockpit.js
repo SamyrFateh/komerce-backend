@@ -765,7 +765,13 @@
       content.replaceChildren();
       if(active==='overview')content.append(createV13Overview(doc,model,select));
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
-      else if(active==='activity')content.append(createV6Activity(doc,model));
+      else if(active==='activity'){
+        if(model.scope==='GROUP'&&actions?.hubActivityHref){
+          const nav=el(doc,'div','kmc-v13-activity-links');
+          const a=el(doc,'a','kmc-v7-action','Activité du Hub');a.href=actions.hubActivityHref;nav.append(a);content.append(nav);
+        }
+        content.append(createV6Activity(doc,model));
+      }
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
       else content.append(createV13Refacturation(doc,model,actions));
     }
@@ -793,7 +799,7 @@
     status.setAttribute('role','status');
     const content=el(doc,'div','kmc-v7v6-session-content');
     host.append(status,content);
-    let generation=0, active='overview', disposed=false, currentModel=null;
+    let generation=0, active=options.initialTab==='invoices'?'invoices':'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
     async function refresh(periodStart=initialPeriod){
@@ -820,6 +826,7 @@
         const actions={centerState,
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
+          hubActivityHref:options.user?.role==='admin'?'/admin/hub':null,
           loadObservedCost: context.requestedMarket ? () => workspace.jsonRequest(context.fetch,
             '/api/admin/costing/products/margin-steering?market_code='+encodeURIComponent(context.requestedMarket)+'&since_days=90') : null,
           ...(context.requestedMarket && options.user?.role==='admin' ? {
@@ -2467,7 +2474,7 @@
     }
     period.value=selected;
     controls.append(period);header.append(copy,controls);
-    const session=createV7V6Session(doc,workspace,{...options,mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
+    const session=createV7V6Session(doc,workspace,{...options,initialTab:rootObject?.location?.hash==='#refacturation-marches'?'invoices':'overview',mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
       ? (root,marketCode,periodStart)=>rootObject.KomerceMarketReadonlyViews.mount({root,marketCode,periodStart,viewKeys:['cost-statement']}) : null},selected);
     rootNode.__economicV7V6Session=session;
     period.addEventListener('change',()=>session.refresh(period.value));
