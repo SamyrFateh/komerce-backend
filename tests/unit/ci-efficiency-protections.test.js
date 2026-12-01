@@ -121,6 +121,20 @@ describe('proof reuse engine with fingerprints', () => {
     expect(r.reuse.preflight).toBe(true);
     expect(r.reuse.backend).toBe(true);
   });
+  test('after a revert, an older green proof with IDENTICAL inputs is found past a newer candidate with different inputs', () => {
+    const newer = { ...cand({ ...ref, v: 'ci-proof-contract/9' }), previousHead: 'e'.repeat(40), runId: 9 };
+    const older = { ...cand(ref), previousHead: 'd'.repeat(40), runId: 3 };
+    const r = computeHistoryReuse({ currentHead: H2, currentBase: B, currentFingerprints: ref, candidates: [newer, older] });
+    expect(r.reuse.backend).toBe(true);
+    expect(r.proofRuns.backend).toBe(3);
+    expect(r.reuse.preflight).toBe(true);
+  });
+  test('a newer candidate with identical inputs that FAILED is never bypassed by an older green one', () => {
+    const failed = { ...cand(ref), previousHead: 'e'.repeat(40), runId: 9, jobs: jobs.map(j => (j.name === JOBS.backend ? { ...j, conclusion: 'failure' } : j)) };
+    const older = { ...cand(ref), previousHead: 'd'.repeat(40), runId: 3 };
+    const r = computeHistoryReuse({ currentHead: H2, currentBase: B, currentFingerprints: ref, candidates: [failed, older] });
+    expect(r.reuse.backend).toBe(false);
+  });
   test('preflight: body-only edit => no replay (positive); changed content, base or lockfile => replay (negative)', () => {
     expect(run(cand(ref), ref).reuse.preflight).toBe(true);
     expect(run(cand(ref), F(base, { bodySha: 'edited' })).reuse.preflight).toBe(true);

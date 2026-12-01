@@ -183,6 +183,17 @@ function computeHistoryReuse({ currentHead, currentBase, candidates, currentFing
       if(resolved.has(key))continue;
       const job=candidate.jobs.find(j=>j.name===JOBS[key]);
       const covJob=key==='backend'?candidate.jobs.find(j=>j.name===COVERAGE_JOB):null;
+      // Fingerprint scan: a candidate whose inputs differ says nothing about the current inputs;
+      // keep looking for the newest candidate with IDENTICAL inputs (its result, green or not, decides).
+      if(currentFingerprints&&candidate.fingerprints){
+        const gs=key==='backend'?['backend','coverage']:[key];
+        const cmps=gs.map(g=>fingerprint.compareGate(candidate.fingerprints,currentFingerprints,g));
+        if(!cmps.some(c=>c.equal)){
+          const ran=(job&&job.conclusion!=='skipped')||(covJob&&covJob.conclusion&&covJob.conclusion!=='skipped');
+          if(ran&&reasons[key]==='no-executed-proof')reasons[key]=cmps[0].reason;
+          continue;
+        }
+      }
       const backendRan=job&&job.conclusion!=='skipped';
       const covRan=covJob&&covJob.conclusion&&covJob.conclusion!=='skipped';
       if(!backendRan&&!covRan)continue;
@@ -310,6 +321,7 @@ function collectHistory(runsPath,currentHead,currentBase){
     r.event==='workflow_dispatch'&&r.head_branch===process.env.HEAD_REF&&
     /^[0-9a-f]{40}$/.test(r.head_sha||'')&&Number.isSafeInteger(r.id))
     .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id-a.id).slice(0,20);
+  const currentFp=fingerprint.fingerprintsFromRef(currentHead,{base:currentBase});
   for(const run of runs){
     const previousHead=run.head_sha;
     if(!isAncestor(previousHead,currentHead))continue;
@@ -356,7 +368,10 @@ function collectHistory(runsPath,currentHead,currentBase){
     }
     candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
       scope,ancestor:true,baseContained,baseSync,provenBase,fingerprints});
-    const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
+    // A job only completes the search if its inputs match the current ones (or no fingerprint exists).
+    const nameToGate=Object.fromEntries([...Object.entries(JOBS).map(([k,n])=>[n,k]),[COVERAGE_JOB,'coverage']]);
+    const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped'&&
+      (!c.fingerprints||fingerprint.compareGate(c.fingerprints,currentFp,nameToGate[j.name]||'preflight').equal)).map(j=>j.name)));
     if(required.every(key=>seen.has(JOBS[key])))break;
   }
   return candidates;
