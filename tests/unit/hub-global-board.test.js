@@ -391,3 +391,19 @@ describe('V42 projections Direction : montant PO, commandes à rattacher, récep
     expect(scoped).not.toHaveProperty('relay_reception');
   });
 });
+
+
+test('V42 récapitulatif : destination et rail de la ligne PO, jamais d’une autre ligne de la commande',()=>{
+  const base={order_id:'a',order_ref:'KAAAAAA',ordered:1,confirmed:1,received:0};
+  const payload={purchase_orders:[
+    {id:'p1',lines:[{...base,product:'Lampe',relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'},{...base,product:'Câble',relais_code:'AJ01',requested_transport_rail:'AIR_EXPRESS'},{...base,product:'Inconnu',relais_code:null,requested_transport_rail:null}]},
+    {id:'p2',lines:[{...base,product:'Autre PO',relais_code:'AUTRE',requested_transport_rail:'AIR_EXPRESS'}]},
+  ]};
+  const [po]=summarizePurchaseOrders({code:'KM'},payload);
+  expect(po.order_lines.map(l=>[l.product,l.relais_code,l.requested_transport_rail])).toEqual([
+    ['Lampe','AJ01','SEA_STANDARD'],['Câble','AJ01','AIR_EXPRESS'],['Inconnu',null,null],
+  ]);
+  const [scoped]=require('../../services/hub-global-board').summarizeMarketPurchaseOrders({code:'KM'},payload);
+  expect(scoped.order_lines[0]).not.toHaveProperty('requested_transport_rail');
+  expect(scoped.order_lines[0]).not.toHaveProperty('relais_code');
+});

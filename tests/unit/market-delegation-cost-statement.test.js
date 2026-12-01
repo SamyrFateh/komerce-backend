@@ -79,7 +79,9 @@ describe('relevé de coûts du marché (D7)', () => {
       marketCode: 'CM', actorUserId: 'u1', scope: 'hub', from: '2026-09-01', to: '2026-10-01',
     });
     expect(db.calls[0]).toMatchObject({ params: ['m-cm', '2026-09-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z'] });
-    expect(db.calls[0].sql).toContain("c.market_id IS NULL AND c.code = 'HUB_CENTRAL'");
+    expect(db.calls[0].sql).toContain("c.market_id IS NULL AND (c.code = 'HUB_CENTRAL' OR");
+    expect(db.calls[0].sql).toContain("c.code = 'LOG' AND EXISTS");
+    expect(db.calls[0].sql).toContain("f.code='HUB'");
     expect(db.calls[0].sql).toContain('reversal.reverses_id = a.id');
     expect(db.calls[0].sql).toContain('e.economic_from >= $2::timestamptz AND e.economic_to <= $3::timestamptz');
     expect(statement).toMatchObject({

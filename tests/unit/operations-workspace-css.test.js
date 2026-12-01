@@ -75,7 +75,9 @@ test('Hub UX : les ateliers visibles ne peuvent agrandir la grille desktop ou mo
 test('V3 desktop : tableau dense et barre de validation, styles limités à la réception V3',()=>{
  expect(css).toContain('[data-hub-quality-v3] .kmc-quality-v3-table');
  expect(css).toContain('table-layout:fixed');
- expect(css).toContain('padding:7px 6px');
+ // V42 receipt density was measured at 1280/1366/1920 in Chromium.
+ // Keep the compact padding assertion scoped to the actual receipt cells.
+ expect(css).toMatch(/\[data-hub-quality-v3\] \.kmc-quality-v3-table th,\s*\[data-hub-quality-v3\] \.kmc-quality-v3-table td\s*\{[^}]*padding:5px 4px;/);
  expect(css).toContain('[data-hub-quality-v3] .kmc-quality-v3-footer');
  expect(css).toContain('.kmc-quality-v3-qty[hidden] { display:none; }');
 });

@@ -107,7 +107,7 @@ test('réception fournisseur : route canonique, référence stable, aucune quant
   expect(SOURCE).toContain("'/api/scans/hub/receivable'");
   expect(SOURCE).toContain('receptionReferenceFor(context, po.purchase_order_id)');
   expect(SOURCE).toContain('Aucune quantité n’est préremplie');
-  expect(SOURCE).not.toContain('(information, pas une réception)');
+  expect(SOURCE).toContain('(information, pas une réception)');
   const mountSource=SOURCE.slice(SOURCE.indexOf('function createReceptionCard'),SOURCE.indexOf('function collect()',SOURCE.indexOf('function createReceptionCard')));
   expect(mountSource).not.toMatch(/input\.value\s*=/);
   expect(mountSource).toContain("fullReceipt.disabled=true");
@@ -349,7 +349,7 @@ test('réception V3 : le formulaire réel ne remplace le parcours existant que s
 
 test('V3 desktop : une seule ligne de tableau par SKU et contrôle visible en colonnes',()=>{
  const block=SOURCE.slice(SOURCE.indexOf('function renderQualityReceiptV3'),SOURCE.indexOf('function renderSupplierReturnsV3'));
- expect(block).toContain("['Article','Attendus','Reçus / confirmés','Conformes','En défaut','Identification']");
+ expect(block).toContain("['Article','Attendus','Reçu / reliquat','Conforme','Défaut / retour','Identification']");
  expect(block).toContain("const row=doc.createElement('tr');row.setAttribute('data-hub-quality-sku',line.sku)");
  expect(block).toContain('tbody.appendChild(row)');
  expect(block).toContain('receiveControls.append(received.wrap,confirmed.wrap)');

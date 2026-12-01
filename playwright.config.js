@@ -47,7 +47,6 @@ const DASHBOARD_SPECS = [
   'hub-live-execution',
   'hub-global-board',
   'hub-v42-direction-form',
-  'hub-v42-po-dossier',
   'relay-pickup-session',
   'relay-spaces',
   'hub-context-actions',

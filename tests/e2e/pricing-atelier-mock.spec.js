@@ -43,7 +43,11 @@ async function mount(page,{autoMarket=false,populated=false,posts=[],reads=[],co
   });
   await page.goto(`${ORIGIN}/admin/workspaces/pricing${autoMarket?'':'?market=KM'}`);
   await expect(page.locator('.kmc-v7v6-session')).toBeVisible();
-  if(costStatus===200&&!wrongScope)await expect(nav(page)).toBeVisible();
+  if(costStatus===200&&!wrongScope){
+    await expect(nav(page)).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Situation économique'})).toBeVisible();
+    await nav(page).getByRole('button',{name:'Centres de coûts',exact:true}).click();
+  }
 }
 for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:1920,height:1080}]){
   test.describe(`Atelier économique V7/V6 — desktop ${viewport.width}`,()=>{
@@ -123,7 +127,7 @@ for(const viewport of [{width:1280,height:800},{width:1440,height:900},{width:19
     });
     test('navigation exclusive sans anciennes familles ni doublon',async({page})=>{
       await mount(page,{populated:true});
-      await expect(nav(page).getByRole('button')).toHaveText(['Centres de coûts','Activité','Rentabilité']);
+      expect(await nav(page).getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
       await nav(page).getByRole('button',{name:'Activité',exact:true}).click();
       await expect(page.locator('.kmc-v6-activity')).toBeVisible();
       await expect(page.locator('[data-v7-centers]')).toHaveCount(0);

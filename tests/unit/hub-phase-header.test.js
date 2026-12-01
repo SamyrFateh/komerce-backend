@@ -53,3 +53,40 @@ test('variante compacte : même composant, pastille par étape, aucun bloc plein
   expect(nav.className).toContain('is-compact');
   expect(nav.children[0].children[0].children[0].className).toBe('kmc-hub-journey-dot');
 });
+
+
+test('V42 atelier : les phases précédentes non projetées ne sont pas déclarées terminées',()=>{
+  const nav=header.render(fakeDoc(),{active:'packing',compact:true,previousDone:false});
+  expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(['unknown','unknown','unknown','current','upcoming','upcoming']);
+  expect(nav.children[0].children[0].attrs['aria-label']).toBe('Commandes clients · Non projeté');
+  const html=header.markup({active:'shipping',compact:true,previousDone:false});
+  expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non projeté"');
+  expect(html).not.toContain('data-state="done"');
+});
+
+
+test('PO soldée physiquement, sans emballage attesté : aucune fausse clôture aval',()=>{
+  const states=header.projectPurchaseOrder({order_count:1,purchase_step:'received',physical_settled:true,received:2,boxed_quantity:0,dispatched_quantity:0,handed_quantity:0});
+  expect(states).toEqual({orders:'done',purchasing:'done',hub_receipt:'done',packing:'unknown',shipping:'upcoming',relay_receipt:'upcoming'});
+  const nav=header.render(fakeDoc(),{states,compact:true});
+  expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(Object.values(states));
+  expect(nav.children[0].children[0].children[0].textContent).toBe('✓');
+  expect(header.markup({states,compact:true})).not.toContain('aria-current');
+});
+test('PO partielle : réception et emballage simultanés, aucune clôture implicite',()=>{
+  const states=header.projectPurchaseOrder({order_count:2,purchase_stage:'confirmed',received:1,boxed_quantity:1,dispatched_quantity:0,handed_quantity:0});
+  expect(states.hub_receipt).toBe('current');
+  expect(states.packing).toBe('current');
+  expect(states.shipping).toBe('unknown');
+  const steps=header.render(fakeDoc(),{states,compact:true}).children[0].children;
+  expect(steps.filter(s=>s.attrs['aria-current']==='step')).toHaveLength(1);
+  expect(steps[3].children[0].textContent).toBe('4');
+});
+test('départ attesté ne signifie pas réception relais attestée',()=>{
+  const states=header.projectPurchaseOrder({order_count:1,purchase_step:'received',physical_settled:true,received:3,boxed_quantity:3,dispatched_quantity:3,handed_quantity:3});
+  expect(states.packing).toBe('done');expect(states.shipping).toBe('done');expect(states.relay_receipt).toBe('current');
+});
+test('projection absente ou annulée : aucun achèvement inventé',()=>{
+  expect(Object.values(header.projectPurchaseOrder({cancelled:true}))).toEqual(Array(6).fill('unknown'));
+  expect(Object.values(header.projectPurchaseOrder({}))).not.toContain('done');
+});

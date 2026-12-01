@@ -70,15 +70,280 @@ async function createPost(actor,raw,{preparationOnly=false}={}){
 }
 // Administrative skeleton only. Never seed budgets, expenses, volumes or
 // fabricated resource quantities. Existing definitions are not overwritten.
-const MARKET_TEMPLATE=Object.freeze([
+// V13 analytical nomenclature. Responsibility and market remain independent
+// dimensions. Legacy references are not relabelled, deleted or reassigned.
+const ANALYTICAL_TEMPLATE=Object.freeze([
+  {code:'PUR',label:'Achats de marchandises',families:[['ACHATS_FOURNISSEURS','Achats fournisseurs'],['SOURCING','Sourcing']]},
+  {code:'LOG',label:'Logistique',families:[['HUB','Hub'],['TRANSPORT_DOUANE','Transport et douane'],['RELAIS','Relais']]},
+  {code:'MKT',label:'Marketing et acquisition',families:[['CAMPAGNES','Campagnes'],['RESSOURCES','Ressources']]},
+  {code:'SAL',label:'Commercialisation et encaissement',families:[['PAIEMENTS','Paiements'],['COMMANDES','Commandes']]},
+  {code:'SAV',label:'Service après-vente',families:[['INCIDENTS','Incidents'],['SUPPORT','Support']]},
+  {code:'STR',label:'Structure et fonctionnement',families:[['ADMINISTRATION','Administration'],['INFORMATIQUE','Informatique'],['LOCAUX_COMMUNS','Locaux communs']]}
+]);
+// Existing complete V7 markets retain their preparation readiness until their
+// references are migrated. This compatibility does not activate a market.
+const LEGACY_MARKET_TEMPLATE=Object.freeze([
   {code:'RELAIS_LOCAL',label:'Relais local',families:[['PERSONNEL','Personnel'],['LOCAUX','Locaux'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables']]},
   {code:'TRANSPORT_DOUANE',label:'Transport et douane',families:[['TRANSPORT','Transport'],['DOUANE','Douane'],['LIVRAISON','Livraison locale']]},
   {code:'SERVICES_MARCHE',label:'Services du marché',families:[['SERVICES','Services'],['ADMINISTRATION','Administration']]}
 ]);
-const GROUP_TEMPLATE=Object.freeze([
-  {code:'HUB_CENTRAL',label:'Hub central',families:[['PERSONNEL','Personnel'],['LOCAUX','Locaux'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables']]},
-  {code:'SERVICES_CENTRAUX',label:'Services centraux',families:[['PERSONNEL','Personnel'],['PLATEFORME','Plateforme'],['SERVICES','Services']]}
+// Read-only nomenclature for the scoped cockpit. Absence of a reference
+// must remain distinguishable from a registered center with no costs.
+// The approved V13 reference catalogue describes allocation doctrine, not
+// active per-source policy versions. No allocation or write is performed here.
+const V13_ALLOCATION_REFERENCE=Object.freeze([
+  {
+    "centerCode": "PUR",
+    "family": "Achats fournisseurs",
+    "post": "Marchandises",
+    "mode": "DIRECT",
+    "target": "Article",
+    "basis": "Quantité et prix net des remises réellement attribués",
+    "source": "Lignes PO et réception"
+  },
+  {
+    "centerCode": "PUR",
+    "family": "Achats fournisseurs",
+    "post": "Collecte fournisseur",
+    "mode": "DIRECT",
+    "target": "PO / expédition",
+    "basis": "PO directe ; collecte commune selon poids ou volume taxable documenté",
+    "source": "Facture et références PO"
+  },
+  {
+    "centerCode": "PUR",
+    "family": "Sourcing",
+    "post": "Prestations sourcing",
+    "mode": "HYBRID",
+    "target": "Marché / période",
+    "basis": "Achat identifiable si possible ; sinon marché bénéficiaire ou période centrale",
+    "source": "Contrat et facture"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Hub",
+    "post": "Personnel Hub",
+    "mode": "CAPACITY",
+    "target": "Hub / période",
+    "basis": "Fixe : capacité normale ; variable : activité ou prestation mesurée",
+    "source": "Activité Hub et données de capacité"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Hub",
+    "post": "Étiquettes et emballages",
+    "mode": "CONSUMPTION",
+    "target": "Expédition",
+    "basis": "Consommation mesurée et valorisée par ressource",
+    "source": "Quantités consommées et coût source"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Hub",
+    "post": "Équipements Hub",
+    "mode": "CAPACITY",
+    "target": "Hub / période",
+    "basis": "Amortissement si applicable ; usage ou capacité normale documentée",
+    "source": "Registre équipements et activité"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Transport et douane",
+    "post": "Fret",
+    "mode": "DIRECT",
+    "target": "Expédition / article",
+    "basis": "Facture par expédition ; poids ou volume taxable pour ventilation article",
+    "source": "Facture transport et poids taxable"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Transport et douane",
+    "post": "Douane",
+    "mode": "DIRECT",
+    "target": "Expédition / article",
+    "basis": "Droits attribuables et assiette douanière",
+    "source": "Déclaration et justificatif douane"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Transport et douane",
+    "post": "Transport local",
+    "mode": "DIRECT",
+    "target": "Expédition",
+    "basis": "Direct ; transport partagé selon poids ou volume taxable documenté",
+    "source": "Facture de livraison"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Relais",
+    "post": "Personnel relais",
+    "mode": "CAPACITY",
+    "target": "Relais / période",
+    "basis": "Fixe : capacité normale ; variable : activité ou prestation mesurée",
+    "source": "Activité relais et données de capacité"
+  },
+  {
+    "centerCode": "LOG",
+    "family": "Relais",
+    "post": "Locaux relais",
+    "mode": "CAPACITY",
+    "target": "Relais / période",
+    "basis": "Capacité normale documentée",
+    "source": "Bail et activité relais"
+  },
+  {
+    "centerCode": "MKT",
+    "family": "Campagnes",
+    "post": "Publicité",
+    "mode": "PERIOD",
+    "target": "Campagne / marché / période",
+    "basis": "Marché bénéficiaire ou ventilation documentée par campagne ; sinon groupe",
+    "source": "Campagne et facture"
+  },
+  {
+    "centerCode": "MKT",
+    "family": "Campagnes",
+    "post": "Prestations marketing",
+    "mode": "PERIOD",
+    "target": "Campagne / marché / période",
+    "basis": "Périmètre contractuel ; ventilation documentée sinon période centrale",
+    "source": "Contrat et facture"
+  },
+  {
+    "centerCode": "MKT",
+    "family": "Ressources",
+    "post": "Personnel marketing",
+    "mode": "PERIOD",
+    "target": "Marché / période",
+    "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+    "source": "Paie et affectation"
+  },
+  {
+    "centerCode": "MKT",
+    "family": "Ressources",
+    "post": "Outils marketing",
+    "mode": "PERIOD",
+    "target": "Marché / période",
+    "basis": "Usage ou périmètre contractuel ; sinon période",
+    "source": "Abonnement et facture"
+  },
+  {
+    "centerCode": "SAL",
+    "family": "Paiements",
+    "post": "Frais PSP",
+    "mode": "DIRECT",
+    "target": "Transaction",
+    "basis": "Frais réellement facturés par rail, y compris frais conservés au remboursement",
+    "source": "Journal PSP"
+  },
+  {
+    "centerCode": "SAL",
+    "family": "Paiements",
+    "post": "Commissions",
+    "mode": "DIRECT",
+    "target": "Transaction / commande",
+    "basis": "Commission réellement attribuée",
+    "source": "Journal et contrat"
+  },
+  {
+    "centerCode": "SAL",
+    "family": "Commandes",
+    "post": "Traitement commandes",
+    "mode": "HYBRID",
+    "target": "Marché / période",
+    "basis": "Fixe : période ; variable par commande : affectation directe",
+    "source": "Journal et données de période"
+  },
+  {
+    "centerCode": "SAV",
+    "family": "Incidents",
+    "post": "Pertes documentées",
+    "mode": "DIRECT",
+    "target": "Article / incident",
+    "basis": "Coût résiduel non déjà reconnu ; reprise stock si récupérable",
+    "source": "Incident et mouvements"
+  },
+  {
+    "centerCode": "SAV",
+    "family": "Incidents",
+    "post": "Frais de retour",
+    "mode": "DIRECT",
+    "target": "Commande / incident",
+    "basis": "Dépense directement liée au retour",
+    "source": "Dossier SAV et facture"
+  },
+  {
+    "centerCode": "SAV",
+    "family": "Support",
+    "post": "Personnel SAV",
+    "mode": "PERIOD",
+    "target": "Marché / période",
+    "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+    "source": "Paie et affectation"
+  },
+  {
+    "centerCode": "STR",
+    "family": "Administration",
+    "post": "Direction",
+    "mode": "PERIOD",
+    "target": "Groupe / période",
+    "basis": "Charge de période ; aucune ventilation expédition forcée",
+    "source": "Paie et justificatifs"
+  },
+  {
+    "centerCode": "STR",
+    "family": "Administration",
+    "post": "Services administratifs",
+    "mode": "PERIOD",
+    "target": "Groupe / période",
+    "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+    "source": "Facture et période"
+  },
+  {
+    "centerCode": "STR",
+    "family": "Informatique",
+    "post": "Plateforme",
+    "mode": "PERIOD",
+    "target": "Groupe / période",
+    "basis": "Abonnement fixe, consommation variable ; investissement distinct",
+    "source": "Facture et période"
+  },
+  {
+    "centerCode": "STR",
+    "family": "Informatique",
+    "post": "Abonnements",
+    "mode": "PERIOD",
+    "target": "Groupe / période",
+    "basis": "Période contractuelle couverte",
+    "source": "Contrat et facture"
+  },
+  {
+    "centerCode": "STR",
+    "family": "Locaux communs",
+    "post": "Loyer commun",
+    "mode": "PERIOD",
+    "target": "Groupe / période",
+    "basis": "Période couverte, sans clé expédition forcée",
+    "source": "Bail et justificatif"
+  }
 ]);
+function allocationReference(){
+  return {version:'V13 · 2026-11-30',status:'REFERENCE_ONLY',rules:V13_ALLOCATION_REFERENCE.map(rule=>({...rule}))};
+}
+function analyticalCenterDefinitions(){
+  return ANALYTICAL_TEMPLATE.map(({code,label})=>({code,label}));
+}
+function missingTemplateReferences(rows,template){
+  const missing=[];
+  for(const definition of template){
+    const families=rows.filter(row=>row.center_code===definition.code);
+    if(!families.length){missing.push(definition.label);continue;}
+    for(const [code,label] of definition.families){
+      if(!families.some(row=>row.family_code===code))missing.push(definition.label+' — '+label);
+    }
+  }
+  return missing;
+}
 // Same template as provisioning; no assumption based on row counts alone.
 async function getCostReferenceReadiness(client,marketId){
   if(!client?.query||!UUID.test(String(marketId)))throw invalid('Périmètre de préparation');
@@ -86,19 +351,15 @@ async function getCostReferenceReadiness(client,marketId){
     'SELECT c.code AS center_code,f.code AS family_code FROM economic_cost_centers c LEFT JOIN economic_cost_families f ON f.center_id=c.id WHERE c.market_id=$1::uuid',
     [marketId]
   );
-  const missing=[];
-  for(const definition of MARKET_TEMPLATE){
-    const families=rows.filter(row=>row.center_code===definition.code);
-    if(!families.length){missing.push(definition.label);continue;}
-    for(const [code,label] of definition.families){
-      if(!families.some(row=>row.family_code===code))missing.push(definition.label+' — '+label);
-    }
-  }
-  return {ready:missing.length===0,missing};
+  const canonicalMissing=missingTemplateReferences(rows,ANALYTICAL_TEMPLATE);
+  const legacyMissing=missingTemplateReferences(rows,LEGACY_MARKET_TEMPLATE);
+  if(!canonicalMissing.length||!legacyMissing.length)return {ready:true,missing:[]};
+  const hasCanonical=rows.some(row=>ANALYTICAL_TEMPLATE.some(c=>c.code===row.center_code));
+  return {ready:false,missing:hasCanonical?canonicalMissing:rows.length?legacyMissing:canonicalMissing};
 }
 async function provisionCostReferences(client,{marketId,actorId}){
   if(!client?.query||!actorId||(marketId!==null&&!UUID.test(String(marketId))))throw invalid('Périmètre de provisioning');
-  const template=marketId===null?GROUP_TEMPLATE:MARKET_TEMPLATE;
+  const template=ANALYTICAL_TEMPLATE;
   const created={centers:0,families:0};
   for(const definition of template){
     const insert=await client.query('INSERT INTO economic_cost_centers(market_id,code,label) VALUES($1,$2,$3) ON CONFLICT(market_id,code) DO NOTHING RETURNING id',[marketId,definition.code,definition.label]);
@@ -201,4 +462,4 @@ async function listResponsibleCandidates(client,marketId){
   if(marketId===null)return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN pricing_global_access_grants g ON g.user_id=u.id WHERE u.role='admin' AND g.revoked_at IS NULL ORDER BY label,u.id")).rows;
   return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN assignment_memberships am ON am.user_id=u.id AND am.status='ACTIVE' JOIN market_operating_assignments a ON a.id=am.assignment_id AND a.status='ACTIVE' WHERE a.market_id=$1 AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['pricing.read','pricing.cost_component.update']::text[]) AS required(capability) WHERE NOT EXISTS (SELECT 1 FROM membership_capabilities mc WHERE mc.membership_id=am.id AND mc.capability=required.capability AND mc.revoked_at IS NULL) OR NOT EXISTS (SELECT 1 FROM assignment_capability_ceiling acc WHERE acc.assignment_id=a.id AND acc.capability=required.capability AND acc.revoked_at IS NULL)) ORDER BY label,u.id",[marketId])).rows;
 }
-module.exports={createPost,parsePost,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
+module.exports={createPost,parsePost,analyticalCenterDefinitions,allocationReference,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};

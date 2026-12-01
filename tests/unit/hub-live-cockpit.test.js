@@ -35,7 +35,7 @@ describe('H4 #3998 — branchement global de la directrice dans le vrai poste Hu
     // La surface interne `host` conserve son propre cycle de rendu :
     // l'ancien contrat attendait le conteneur `content` et était obsolète.
     expect(central).toContain("branch === 'direction'");
-    expect(central).toContain('renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user})');
+    expect(central).toContain('renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user,renderEconomy})');
     expect(central).toContain("requestJSON(fetchFn,'/api/hub/director-todo')");
     expect(central).toContain("['admin', 'agent_hub'].includes(user && user.role)");
     expect(central).toContain('data-hub-director-list');
@@ -275,6 +275,22 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(allowed.host,n=>n.attrs['data-hlc-action']).map(n=>n.attrs['data-hlc-action'])).toEqual(['submit-po']);
     const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture,'buy');
     expect(nodes(denied.host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
+  });
+  test('V42 confirmation : le signalement canonique est accessible à la Direction, sans modification de quantité à l’ouverture',()=>{
+    const fixture={...po,status:'notified',step:{key:'sent'},sent_at:'2026-11-29T10:00:00Z',authorizations:{commitment:{}}};
+    const {host,act}=mount({role:'admin',can_authorize_commitment:true,can_authorize_payment:true},false,true,fixture);
+    const section=nodes(host,n=>n.attrs['data-hlc-v42-purchase-section']==='confirmation')[0];
+    expect(section).toBeDefined();
+    const actions=nodes(section,n=>n.attrs['data-hlc-action']);
+    expect(actions.map(n=>n.attrs['data-hlc-action'])).toEqual(['confirm-po','report-anomaly']);
+    expect(actions.map(n=>n.textContent)).toEqual(['Confirmer','Signaler une anomalie']);
+    actions[1].click();
+    expect(nodes(host,n=>n.attrs['data-hlc-form']==='anomaly')).toHaveLength(1);
+    expect(act).not.toHaveBeenCalled();
+    const focused=mount({role:'admin',can_authorize_commitment:true},false,true,fixture,'buy');
+    expect(nodes(focused.host,n=>n.attrs['data-hlc-action']==='report-anomaly')).toHaveLength(1);
+    const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture);
+    expect(nodes(denied.host,n=>n.attrs['data-hlc-action']==='report-anomaly')).toHaveLength(0);
   });
   test('ancien atelier hors poste compact : sans délégation, engagement désactivé et pas de formulaire',()=>{
     const {host,act}=mount({role:'agent_hub',can_authorize_commitment:false});

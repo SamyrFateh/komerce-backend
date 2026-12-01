@@ -58,6 +58,7 @@ const doc = { createElement: el,
 const load = () => {
   jest.resetModules();
   delete global.KomerceCanonicalHubWorkstation;
+  require('../../public/dashboards/canonical/js/hub-phase-header.js');
   require('../../public/dashboards/canonical/js/hub-workstation.js');
   return global.KomerceCanonicalHubWorkstation;
 };
@@ -624,9 +625,14 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('À traiter');
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
- // V42 lot 2 : plus de frise locale à six pastilles ; l'en-tête canonique de parcours la remplace.
  expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(0);
- expect(root.querySelector('[data-hub-po-recap]')).not.toBeNull();
+ expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
+ const steps=root.querySelectorAll('[data-hub-phase]');
+ expect(steps).toHaveLength(6);
+ expect(steps[0].children[0].textContent).toBe('✓');
+ expect(steps[2].getAttribute('data-state')).toBe('warning');
+ expect(steps[2].getAttribute('aria-current')).toBe('step');
+ expect(steps[3].getAttribute('data-state')).toBe('upcoming');
  root.querySelector('[data-hub-v8-return]').click();
  expect(root.querySelector('[data-hub-v8-view="exceptions"]').getAttribute('aria-pressed')).toBe('true');
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
@@ -795,4 +801,20 @@ test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli',
   expect(src).not.toContain("'kmc-hub-po-context-toggle'");
   expect(fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/css/hub-workstation.css'), 'utf8'))
     .toContain('.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}');
+});
+
+test('Gestion Direction Hub mounts shared ECO reader lazily and never for an agent',async()=>{
+ const app=load(),host=el('section'),fetch=jest.fn(async()=>({ok:true,json:async()=>({scope:'ALL_MARKETS',tasks:[],overdue_count:0})}));
+ const renderEconomy=jest.fn(async()=>true);
+ await app.renderDirectorQueue(host,{document:doc,fetch,user:{role:'admin'},renderEconomy});
+ expect(renderEconomy).not.toHaveBeenCalled();
+ host.querySelector('[data-hub-v3-view="gestion"]').click();
+ const finance=host.querySelector('[data-hub-v42-economy]');
+ expect(finance).toBeTruthy();await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ await finance.toggle(false);await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ const agent=el('section');await app.renderDirectorQueue(agent,{document:doc,fetch,user:{role:'agent_hub'},renderEconomy});
+ expect(agent.querySelector('[data-hub-v42-economy]')).toBeNull();
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
 });

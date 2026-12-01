@@ -349,7 +349,7 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[{id:poId},{id:otherId}],cockpit:{viewer:{role:'agent_hub'}},
     receipts:received?[{id:'30000000-0000-4000-8000-000000000001',reference:'KOM-RCV-1',state:qualityState,po_ids:[poId],qty:received,single_purchase_order:true}]:[],
-    fillable:[...(received?[{allocation_id:alloc,purchase_order_id:poId,order_id:'one',quantity:received,product:'Article reçu',relais_code:'M01',source_state:qualityState}]:[]),
+    fillable:[...(received?[{allocation_id:alloc,purchase_order_id:poId,order_id:'one',quantity:received,product:'Article reçu',relais_code:'M01',source_state:qualityState,issued_label_count:issued?1:0}]:[]),
       {allocation_id:'20000000-0000-4000-8000-000000000002',purchase_order_id:otherId,order_id:'one',quantity:1,product:'Article autre PO'}],
   }}));
   await page.route(ORIGIN+'/api/scans/hub/receivable',route=>route.fulfill({json:{purchase_orders:[
@@ -389,9 +389,12 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await cell.getByRole('button',{name:'Confirmer le contrôle qualité'}).click();
   await expect(cell.getByRole('button',{name:'Préparer les étiquettes'})).toBeVisible();
   expect(qualityWrites).toEqual(['IDENTIFIED','QUALITY_CHECKED']);
+  await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('Aucun QR émis');
   await cell.getByRole('button',{name:'Préparer les étiquettes'}).click();
   await expect(cell.getByText('1 QR article(s) disponibles à imprimer.')).toBeVisible();
   expect(issued).toBe(true);
+  await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('1 QR émis pour cette allocation');
+  await expect(cell.getByRole('link',{name:'Réimprimer les étiquettes'})).toBeVisible();
   await expect(cell.locator('[data-hub-pdf-article-a4]')).toHaveCount(1);
   await expect(page).toHaveURL(ORIGIN+'/admin/hub?ux=legacy');
 });
@@ -429,12 +432,18 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   const po=page.locator('[data-hub-pilot-po="'+poId+'"]');
   await po.getByText('Préparation COMBOX',{exact:true}).click();
   const cell=po.locator('[data-hub-inline-combox]');
-  await cell.getByLabel('Relais puis rail demandé').selectOption({label:'M01 · SEA_STANDARD'});
+  await cell.getByLabel('Relais puis rail demandé').selectOption({label:'M01 · Maritime'});
   let box=cell.locator('[data-hub-inline-box="'+boxId+'"]');
   await box.locator('summary').click();
   const options=box.getByLabel('Article réceptionné à placer dans KOM-BOX-TEST');
   await expect(options.locator('option')).toHaveCount(2);
   for(const excluded of ['Article aérien','Autre relais','Non contrôlé'])await expect(options.locator('option').filter({hasText:excluded})).toHaveCount(0);
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/resolve?code=ABCD2345',route=>route.fulfill({json:{label:{target_type:'ARTICLE',allocation_id:'b'}}}));
+  const articleScan=box.getByLabel('Code physique de l’article à placer dans KOM-BOX-TEST');
+  await articleScan.fill('ABCD2345');
+  await articleScan.press('Enter');
+  await expect(options).toHaveValue('1');
+  expect(writes).toHaveLength(0);
   await options.selectOption({label:'Article PO 2 · M01 · 1 disponible(s) · RCV-b'});
   await box.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
   await box.getByLabel('Mode de preuve du scan article dans KOM-BOX-TEST').selectOption('MANUAL');
@@ -577,7 +586,14 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await multi.getByRole('checkbox',{name:'Non conforme — à retourner : Article 2'}).check();
   await multi.getByRole('spinbutton',{name:'Quantité à retourner : Article 2'}).fill('1');
   await multi.getByRole('checkbox',{name:'Quantité confirmée : Article 2'}).check();
-  await expect(form.getByRole('status')).toContainText('33 conformes · 1 en défaut');
+  await expect(form.getByRole('status')).toContainText('33 à emballer · 1 à retourner');
+  await expect(multi).toHaveAttribute('data-hub-quality-tone','defect');
+  await expect(multi.locator('[data-hub-quality-line-summary]')).toHaveText('4 conformes · 1 défaut(s) · 0 reliquat');
+  const single=form.locator('[data-hub-quality-sku="sku-2"]');
+  await single.getByRole('checkbox',{name:'Non reçu : Article 3'}).check();
+  await expect(single).toHaveAttribute('data-hub-quality-tone','gap');
+  await expect(single.locator('[data-hub-quality-line-summary]')).toHaveText('0 conformes · 0 défaut(s) · 1 reliquat');
+  await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
   await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-v3-density-'+width+'x'+height+'.png',fullPage:false});
@@ -606,6 +622,8 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(table.locator('tbody tr')).toHaveCount(30);
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
   await expect(page.locator('[data-hub-workshop-destination]')).toHaveText('M01 · Maritime (rail demandé)');
+  await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30À placer');
+  await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30Ouvertes');
   await expect(page.getByLabel('Relais puis rail demandé')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-box-action]');
   await expect(panel).toBeHidden();
@@ -616,6 +634,12 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toBeVisible();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-001')).toHaveCount(0);
   await expect(panel.getByRole('button',{name:'Placer l’article dans la COMBOX'})).toHaveCount(1);
+  await expect(panel.locator('[data-hub-box-manifest]')).toContainText('Aucun article placé.');
+  await panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002').fill('KOM-BOX-002');
+  await panel.getByRole('button',{name:'Quitter cette KOMBOX'}).click();
+  await expect(panel).toBeHidden();
+  await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
+  await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toHaveValue('');
   const geometry=await table.evaluate(el=>{
     const rows=[...el.querySelectorAll('tbody tr')],viewport=el.parentElement;
     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,
@@ -645,6 +669,8 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   const table=page.locator('[data-hub-compact-departure-table]');
   await expect(table.locator('tbody tr')).toHaveCount(30);
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
+  await expect(page.locator('[data-hub-departure-metrics]')).toContainText('28À sortir du Hub');
+  await expect(page.locator('[data-hub-departure-metrics]')).toContainText('2À rattacher');
   await expect(page.getByLabel('Relais de destination')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-departure-action]');
   await table.getByRole('button',{name:'Scanner KOM-BOX-001'}).click();
@@ -694,13 +720,93 @@ test('Engagement agent : attente seule et commandes à la demande',async({page})
  await expect(page.locator('[data-hub-engagement-waiting]')).toBeVisible();
  await expect(page.locator('[data-hlc-action="authorize-commitment"]')).toHaveCount(0);
  await expect(page.locator('[data-hlc-compact-purchase-lines]')).toHaveCount(0);
- // V42 lot 2 : le récapitulatif (commandes et preuves) s'ouvre à la demande en volet latéral.
- await expect(page.locator('.kmc-hub-po-context')).toBeHidden();
- await page.locator('[data-hub-po-recap]').click();
+ // V42 : dossier PO à deux volets visibles en permanence (actions | commandes et preuves), sans bouton de repli.
  await expect(page.locator('.kmc-hub-po-context')).toBeVisible();
  await expect(page.getByRole('button',{name:'KM-PO-RECAP',exact:true})).toBeVisible();
  await expect(page.locator('.kmc-hub-po-context').getByText('KM-100 · 2 attendus')).toBeVisible();
  await expect(page.locator('.kmc-hub-po-context-toggle')).toHaveCount(0);
  await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
+
+
+test('V42 lot 2 : récapitulatif PO latéral, trois vues et aucune mutation',async({page})=>{
+  const poId='10000000-0000-4000-8000-000000000001';
+  const technicalReceipt='SUPPLIER_PACKAGE-123e4567-e89b-12d3-a456-426614174000';
+  const board={...BOARD,purchase_orders:[{
+    id:poId,reference:'PO-RECAP-V42',market:'KM',supplier:'Fournisseur test',order_count:1,
+    order_references:['KM-100'],ordered:3,expected:3,received:1,missing:2,
+    purchase_step:'received',receipt_evidence:[{reference:technicalReceipt,state:'SUPERSEDED',received_at:'2026-11-29T10:00:00Z'}],
+    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}],
+    boxed_quantity:0,dispatched_quantity:0,handed_quantity:0,
+  }]};
+  const calls=await mount(page,'agent_hub','',board,true);
+  await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+  await page.locator('[data-hub-po-recap-open]').click();
+  const recap=page.getByRole('dialog',{name:'Récapitulatif du dossier PO'});
+  await expect(recap).toBeVisible();
+  await expect(recap.getByText('Article test V42')).toBeVisible();
+  await expect(recap.getByText('1 reçus / 3 commandés · Reliquat 2')).toBeVisible();
+  await expect(recap.getByText('Réception fournisseur · Remplacée · 2026-11-29T10:00:00Z')).toBeVisible();
+  await expect(recap).not.toContainText(technicalReceipt);
+  await expect(recap).not.toContainText('SUPERSEDED');
+  await recap.getByRole('button',{name:'Commandes',exact:true}).click();
+  await expect(recap.getByRole('heading',{name:'KM-100'})).toBeVisible();
+  await recap.getByRole('button',{name:'Destinations',exact:true}).click();
+  await expect(recap.getByRole('heading',{name:'AJ01 · Maritime'})).toBeVisible();
+  await expect(recap.getByText('Article test V42')).toBeVisible();
+  await recap.getByRole('button',{name:'Fermer',exact:true}).click();
+  await expect(recap).toBeHidden();
+  await expect(page.locator('[data-hub-po-recap-open]')).toBeVisible();
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
+
+
+test('V42 : historique anomalie fournisseur lu depuis le dossier exact sans mutation',async({page})=>{
+  const poId='10000000-0000-4000-8000-000000000001';
+  const board={...BOARD,purchase_orders:[{id:poId,reference:'PO-EXCEPTION',market:'KM',order_count:1,
+    order_references:['KM-100'],ordered:2,expected:2,received:0,missing:2,purchase_step:'sent'}]};
+  const calls=await mount(page,'agent_hub','',board,true);
+  let reads=0;
+  await page.route(ORIGIN+'/api/purchasing/po/'+poId+'/anomalies',route=>{
+    reads++;return route.fulfill({json:{anomalies:[{id:'10000000-0000-4000-8000-000000000099',title:'Anomalie fournisseur',description:'Retard annoncé',status:'investigating',created_at:'2026-11-29T10:00:00Z'}]}});
+  });
+  await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+  const panel=page.locator('[data-hub-po-anomaly-history]');
+  await expect(panel).toBeVisible();
+  expect(reads).toBe(0);
+  await panel.getByText('Anomalies fournisseur · historique',{exact:true}).click();
+  await expect(panel.getByText('Retard annoncé')).toBeVisible();
+  await expect(panel.getByText('En cours de traitement')).toBeVisible();
+  await expect(panel).not.toContainText('investigating');
+  await expect(panel).not.toContainText('10000000-0000-4000-8000-000000000099');
+  expect(reads).toBe(1);
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
+
+
+test('V42 : dossier réception Direction, parcours compact et faits non inventés',async({page})=>{
+  const id='10000000-0000-4000-8000-000000000001';
+  const board={...BOARD,purchase_orders:[{id,reference:'PO-V42-RECEPTION',market:'KM',supplier:'Fournisseur test',order_count:1,
+    order_references:['KM-100'],ordered:3,expected:3,received:1,missing:2,purchase_step:'received',purchase_stage:'partially_received',
+    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2}],
+    boxed_quantity:0,dispatched_quantity:0,handed_quantity:0}]};
+  const calls=await mount(page,'admin','',board,true);
+  await page.locator('[data-hub-po-v8-card="'+id+'"]').click();
+  const panel=page.locator('.kmc-hub-po-v8-panel:visible');
+  const nav=panel.locator('[data-hub-phase-header]');
+  await expect(nav).toHaveCount(1);await expect(nav).toHaveClass(/is-compact/);
+  await expect(nav.locator('[data-hub-phase] strong')).toHaveText(['Commandes clients','Achats','Réception Hub','Emballage','Expédition','Réception relais']);
+  await expect(nav.locator('[data-hub-phase="hub_receipt"]')).toHaveAttribute('data-state','current');
+  await expect(nav.locator('[data-hub-phase="packing"]')).toHaveAttribute('data-state','unknown');
+  await expect(panel.locator('.kmc-hub-po-step')).toHaveCount(0);
+  expect((await nav.boundingBox()).height).toBeLessThanOrEqual(33);
+  await expect(panel.locator('[data-hub-po-head-metrics]')).toContainText('Reliquat');
+  await expect(panel.getByRole('heading',{name:'Réception & contrôle des articles'})).toBeVisible();
+  await expect(panel.getByRole('columnheader',{name:'Conformes'})).toBeVisible();
+  await expect(panel.locator('[data-hub-po-labels]')).toContainText('Non projeté');
+  await expect(panel.locator('.kmc-hub-po-context')).toBeHidden();
+  await panel.locator('[data-hub-po-recap-open]').click();
+  await expect(page.getByRole('dialog',{name:'Récapitulatif du dossier PO'})).toBeVisible();
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
 });
