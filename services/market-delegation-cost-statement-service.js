@@ -8,7 +8,7 @@
  * @outputs       relevé de coûts du marché : charges directes + charges mutualisées attribuées, en lecture seule
  * @depends       services/market-delegation-team-service.js, services/fx-authority.js
  * @used-by       routes/market-delegation-cost-statement.js
- * @db-read       economic_structure_cost_events, market_cost_attributions, markets, economic_cost_posts, economic_cost_centers, currency_parities, hub_internal_invoices
+ * @db-read       economic_structure_cost_events, market_cost_attributions, markets, economic_cost_posts, economic_cost_centers, economic_cost_families, currency_parities, hub_internal_invoices
  * @db-write      none
  * @db-txn        none
  * @doctrine      cost_statement_is_a_projection_never_a_new_truth, client_market_id_never_authority, hq_evidence_never_exposed_to_market
