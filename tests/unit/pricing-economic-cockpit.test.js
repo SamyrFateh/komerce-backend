@@ -329,3 +329,16 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
  const missing=createV13Overview(doc,{...model,profitability:{marketPeriodResult:{status:'NOT_RECONCILED',netSalesKmf:'999.99'}}});
  expect(texts(missing)).toContain('Non disponible');expect(texts(missing)).not.toContain('999,99 KMF');
  });
+
+ test('V13 separates six canonical center cards from unclassified legacy facts',()=>{
+ const analyticalCenters=[['PUR','Achats'],['LOG','Logistique'],['MKT','Marketing'],['SAL','Commercialisation'],['SAV','SAV'],['STR','Structure']].map(([code,label])=>({code,label}));
+ const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters,centers:[{id:'a',code:'LOG',label:'Logistique'},{id:'old',code:'HUB_CENTRAL',label:'Hub central'}]};
+ const host=createV7CostCenters(doc,model);
+ const grids=all(host).filter(n=>n.className==='kmc-v7-center-grid');
+ expect(grids[0].children).toHaveLength(6);expect(grids[1].children).toHaveLength(1);
+ expect(texts(host)).toContain('À qualifier · anciennes références (1)');
+ expect(texts(host).filter(t=>t==='Référence non initialisée')).toHaveLength(5);
+ expect(texts(host).some(t=>t.includes('consolidation des centres à rapprocher'))).toBe(true);
+ expect(all(grids[0]).filter(n=>n.tag==='button')).toHaveLength(1);
+ find(grids[1],'Consulter').click();expect(texts(host)).toContain('Hub central');
+ });
