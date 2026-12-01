@@ -1,0 +1,39 @@
+name: ECO V13 branch context (temporary)
+on:
+  push:
+    branches:
+      - feat/5280-eco-v13-hub-v42
+    paths:
+      - '.github/workflows/eco-v13-branch-context.yml'
+permissions:
+  contents: read
+concurrency:
+  group: eco-v13-branch-context
+  cancel-in-progress: false
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Canonical context and impact
+        shell: bash
+        run: |
+          set -euo pipefail
+          for feature in economic-engine settlement market-delegation; do
+            npm run agent:context -- --pack service --feature "$feature"
+            npm run agent:context -- --pack authz --feature "$feature"
+            npm run arch:impact -- "$feature"
+          done
+          npm run agent:context -- --pack ui --feature economic-engine
+          npm run agent:context -- --pack migration --feature economic-engine
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/pricing-economic-cockpit.js
+          npm run arch:impact -- public/dashboards/canonical/js/pricing-economic-cockpit.js
