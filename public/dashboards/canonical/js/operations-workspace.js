@@ -1059,18 +1059,28 @@
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
     const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
     const labelRows=new Map();
-    fillable.filter(line=>Number(line.quantity)>0).forEach(line=>{
-      if(!labelRows.has(String(line.allocation_id)))labelRows.set(String(line.allocation_id),line);
+    fillable.filter(line=>line.allocation_id&&Number(line.quantity)>0).forEach(line=>{
+      const key=String(line.allocation_id);
+      const old=labelRows.get(key);
+      if(!old)labelRows.set(key,{...line,quantity:Number(line.quantity)});
+      else old.quantity+=Number(line.quantity);
     });
       const labelSection=doc.createElement('section');
       labelSection.setAttribute('data-hub-label-printing','');
-      labelSection.appendChild(text(doc,'h3','', 'Étiquettes articles'));
-      labelSection.appendChild(text(doc,'p','kmc-workspace-note','Un QR par article reçu.'));
+      labelSection.appendChild(text(doc,'h3','', 'Étiquetage & vérification'));
+      labelSection.appendChild(text(doc,'p','kmc-workspace-note','Un QR par article reçu. L’émission d’un QR ne prouve ni son impression, ni son collage, ni sa vérification physique.'));
       if(!labelRows.size) labelSection.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à étiqueter.'));
       for(const line of labelRows.values()){
         const row=doc.createElement('div');
         row.className='kmc-workspace-receive-footer';
-        row.appendChild(text(doc,'span','',String(line.product||'Article')+' · '+String(line.relais_code||'relais')+' · '+String(line.quantity)+' unité(s) à placer'));
+        const details=doc.createElement('div');details.className='kmc-hub-label-row-details';
+        details.append(text(doc,'strong','',line.product||'Article · Non projeté'),
+          text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)),
+          text(doc,'span','',String(line.quantity)+' unité(s) à placer (quantités chargées)'));
+        const issued=Number.isSafeInteger(line.issued_label_count)&&line.issued_label_count>=0?line.issued_label_count:null;
+        const status=text(doc,'span','kmc-workspace-note',issued===null?'Émission QR : Non projeté':issued===0?'Aucun QR émis':issued+' QR émis pour cette allocation');
+        status.setAttribute('data-hub-article-label-status','');
+        details.appendChild(status);row.appendChild(details);
         const issue=makeActionButton(doc,'Préparer les étiquettes','issue-article-labels');
         issue.addEventListener('click',()=>runAction(context,issue,{
           url:endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/issue'),
@@ -1080,7 +1090,7 @@
         const print=doc.createElement('a');
         print.href=endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/print?format=thermal');
         print.target='_blank';print.rel='noopener';
-        print.textContent='Imprimer les étiquettes';
+        print.textContent=issued>0?'Réimprimer les étiquettes':'Imprimer les étiquettes';
         print.setAttribute('data-hub-print-article','');
         print.addEventListener('click',event=>openLabelPrint(event,print.href));
         row.append(issue,print,pdfLink('articles',line.allocation_id,'a4'),pdfLink('articles',line.allocation_id,'thermal'));labelSection.appendChild(row);
