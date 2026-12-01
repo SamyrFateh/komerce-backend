@@ -12,6 +12,7 @@ on:
       - 'services/economic-cost-center-read-model.js'
       - 'public/dashboards/canonical/js/market-readonly-views.js'
       - 'public/dashboards/canonical/js/app.js'
+      - 'public/dashboards/canonical/js/hub-workstation.js'
       - 'public/dashboards/canonical/css/pricing-economic-cockpit.css'
       - 'tests/e2e/pricing-atelier-views.spec.js'
       - 'tests/unit/market-control-plane-service.test.js'
@@ -47,4 +48,4 @@ jobs:
           node --check tests/e2e/pricing-atelier-mock.spec.js
           node --check services/economic-cost-reference-service.js
           node --check tests/integration/economic-cost-center-api-postgres.test.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-hub-workstation.test.js tests/unit/operations-workspace.test.js

@@ -271,7 +271,7 @@
   // H4 #3998 : la directrice voit les tâches de TOUS les marchés sur /admin/hub.
   // Une seule file de supervision, intégrée aux branches existantes. Cette vue
   // ne déclenche aucune action métier : l'API serveur reste la seule vérité.
-  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user } = {}) {
+  async function renderDirectorQueue(host, { document:doc, fetch:fetchFn, user, renderEconomy } = {}) {
     if (!['admin', 'agent_hub'].includes(user && user.role) || !doc || typeof fetchFn !== 'function') return null;
     const existing=host.querySelector?.('[data-hub-director-todo]') || null;
     const panel=make(doc,'details','hlc-director');
@@ -377,6 +377,22 @@
       proofs.setAttribute('href',HUB_PATH+'?branch=administrative');
       proofs.setAttribute('data-hub-v3-proofs','');
       gestion.append(filters,list,proofs);
+      // ECO owns both views; this host only mounts the authorized shared reader.
+      if(user.role==='admin'&&typeof renderEconomy==='function'){
+        const economy=make(doc,'details','kmc-hub-v42-economy');
+        economy.setAttribute('data-hub-v42-economy','');
+        economy.append(make(doc,'summary','kmc-hub-admin-tab','Finance & coûts'));
+        const economicHost=make(doc,'div','kmc-hub-v42-economy-content');economy.append(economicHost);
+        let loaded=false;
+        economy.addEventListener('toggle',async()=>{
+          host._directionEconomyOpen=economy.open;
+          if(!economy.open||loaded)return;
+          loaded=true;
+          try{await renderEconomy(economicHost);}catch(e){loaded=false;economicHost.replaceChildren(make(doc,'p','hlc-director-empty','Données économiques indisponibles.'));}
+        });
+        gestion.append(economy);
+        if(host._directionEconomyOpen)economy.open=true;
+      }
       const opened=host._directionOpened||(host._directionOpened=new Set());
       for(const d of dossiers){
         const dossier=make(doc,'details','hlc-director-group');
@@ -1778,7 +1794,7 @@
 
   function mount(options = {}) {
     const {root, user, document:doc, location, history, fetch:fetchFn,
-      renderAdministrative, renderOperations, renderRequests} = options;
+      renderAdministrative, renderOperations, renderRequests, renderEconomy} = options;
     if (!root || !doc || !user) throw new Error('hub_workstation_context_missing');
     if (typeof renderAdministrative !== 'function' || typeof renderOperations !== 'function')
       throw new Error('hub_workstation_renderers_missing');
@@ -1872,7 +1888,7 @@
     }
     const reloadCases=()=>Promise.resolve(
       branch === 'direction'
-        ? (legacyAdministration?renderAdministrative(adminHost):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user}))
+        ? (legacyAdministration?renderAdministrative(adminHost):renderDirectorQueue(directorHost,{document:doc,fetch:fetchFn,user,renderEconomy}))
         :branch==='requests'?renderRequests(host):renderOperations(host)
     );
     const selected=reloadCases();

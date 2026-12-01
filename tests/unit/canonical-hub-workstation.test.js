@@ -800,3 +800,19 @@ test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli',
   expect(fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/css/hub-workstation.css'), 'utf8'))
     .toContain('.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}');
 });
+
+test('Gestion Direction Hub mounts shared ECO reader lazily and never for an agent',async()=>{
+ const app=load(),host=el('section'),fetch=jest.fn(async()=>({ok:true,json:async()=>({scope:'ALL_MARKETS',tasks:[],overdue_count:0})}));
+ const renderEconomy=jest.fn(async()=>true);
+ await app.renderDirectorQueue(host,{document:doc,fetch,user:{role:'admin'},renderEconomy});
+ expect(renderEconomy).not.toHaveBeenCalled();
+ host.querySelector('[data-hub-v3-view="gestion"]').click();
+ const finance=host.querySelector('[data-hub-v42-economy]');
+ expect(finance).toBeTruthy();await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ await finance.toggle(false);await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ const agent=el('section');await app.renderDirectorQueue(agent,{document:doc,fetch,user:{role:'agent_hub'},renderEconomy});
+ expect(agent.querySelector('[data-hub-v42-economy]')).toBeNull();
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+});
