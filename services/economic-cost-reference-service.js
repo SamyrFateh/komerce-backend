@@ -70,15 +70,34 @@ async function createPost(actor,raw,{preparationOnly=false}={}){
 }
 // Administrative skeleton only. Never seed budgets, expenses, volumes or
 // fabricated resource quantities. Existing definitions are not overwritten.
-const MARKET_TEMPLATE=Object.freeze([
+// V13 analytical nomenclature. Responsibility and market remain independent
+// dimensions. Legacy references are not relabelled, deleted or reassigned.
+const ANALYTICAL_TEMPLATE=Object.freeze([
+  {code:'PUR',label:'Achats de marchandises',families:[['MARCHANDISES','Marchandises'],['SOURCING','Sourcing'],['COLLECTE','Collecte fournisseur']]},
+  {code:'LOG',label:'Logistique',families:[['PERSONNEL','Personnel logistique'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables et emballage'],['TRANSPORT','Transport et fret'],['DOUANE','Douane'],['RECEPTION','Réception et livraison locale']]},
+  {code:'MKT',label:'Marketing et acquisition',families:[['PERSONNEL','Personnel marketing'],['CAMPAGNES','Campagnes'],['PRESTATIONS','Prestations et outils']]},
+  {code:'SAL',label:'Commercialisation et encaissement',families:[['PAIEMENTS','Paiements'],['COMMISSIONS','Commissions'],['COMMANDES','Traitement des commandes']]},
+  {code:'SAV',label:'Service après-vente',families:[['RETOURS','Retours'],['INCIDENTS','Litiges et incidents'],['PERTES','Pertes documentées']]},
+  {code:'STR',label:'Structure et fonctionnement',families:[['DIRECTION','Direction'],['ADMINISTRATION','Administration'],['INFORMATIQUE','Informatique'],['LOCAUX','Locaux communs']]}
+]);
+// Existing complete V7 markets retain their preparation readiness until their
+// references are migrated. This compatibility does not activate a market.
+const LEGACY_MARKET_TEMPLATE=Object.freeze([
   {code:'RELAIS_LOCAL',label:'Relais local',families:[['PERSONNEL','Personnel'],['LOCAUX','Locaux'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables']]},
   {code:'TRANSPORT_DOUANE',label:'Transport et douane',families:[['TRANSPORT','Transport'],['DOUANE','Douane'],['LIVRAISON','Livraison locale']]},
   {code:'SERVICES_MARCHE',label:'Services du marché',families:[['SERVICES','Services'],['ADMINISTRATION','Administration']]}
 ]);
-const GROUP_TEMPLATE=Object.freeze([
-  {code:'HUB_CENTRAL',label:'Hub central',families:[['PERSONNEL','Personnel'],['LOCAUX','Locaux'],['EQUIPEMENTS','Équipements'],['CONSOMMABLES','Consommables']]},
-  {code:'SERVICES_CENTRAUX',label:'Services centraux',families:[['PERSONNEL','Personnel'],['PLATEFORME','Plateforme'],['SERVICES','Services']]}
-]);
+function missingTemplateReferences(rows,template){
+  const missing=[];
+  for(const definition of template){
+    const families=rows.filter(row=>row.center_code===definition.code);
+    if(!families.length){missing.push(definition.label);continue;}
+    for(const [code,label] of definition.families){
+      if(!families.some(row=>row.family_code===code))missing.push(definition.label+' — '+label);
+    }
+  }
+  return missing;
+}
 // Same template as provisioning; no assumption based on row counts alone.
 async function getCostReferenceReadiness(client,marketId){
   if(!client?.query||!UUID.test(String(marketId)))throw invalid('Périmètre de préparation');
@@ -86,19 +105,15 @@ async function getCostReferenceReadiness(client,marketId){
     'SELECT c.code AS center_code,f.code AS family_code FROM economic_cost_centers c LEFT JOIN economic_cost_families f ON f.center_id=c.id WHERE c.market_id=$1::uuid',
     [marketId]
   );
-  const missing=[];
-  for(const definition of MARKET_TEMPLATE){
-    const families=rows.filter(row=>row.center_code===definition.code);
-    if(!families.length){missing.push(definition.label);continue;}
-    for(const [code,label] of definition.families){
-      if(!families.some(row=>row.family_code===code))missing.push(definition.label+' — '+label);
-    }
-  }
-  return {ready:missing.length===0,missing};
+  const canonicalMissing=missingTemplateReferences(rows,ANALYTICAL_TEMPLATE);
+  const legacyMissing=missingTemplateReferences(rows,LEGACY_MARKET_TEMPLATE);
+  if(!canonicalMissing.length||!legacyMissing.length)return {ready:true,missing:[]};
+  const hasCanonical=rows.some(row=>ANALYTICAL_TEMPLATE.some(c=>c.code===row.center_code));
+  return {ready:false,missing:hasCanonical?canonicalMissing:rows.length?legacyMissing:canonicalMissing};
 }
 async function provisionCostReferences(client,{marketId,actorId}){
   if(!client?.query||!actorId||(marketId!==null&&!UUID.test(String(marketId))))throw invalid('Périmètre de provisioning');
-  const template=marketId===null?GROUP_TEMPLATE:MARKET_TEMPLATE;
+  const template=ANALYTICAL_TEMPLATE;
   const created={centers:0,families:0};
   for(const definition of template){
     const insert=await client.query('INSERT INTO economic_cost_centers(market_id,code,label) VALUES($1,$2,$3) ON CONFLICT(market_id,code) DO NOTHING RETURNING id',[marketId,definition.code,definition.label]);
