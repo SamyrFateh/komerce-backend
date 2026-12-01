@@ -93,3 +93,20 @@ describe('V42 C3 : anomalie fournisseur = incident canonique', () => {
     }
   });
 });
+
+test('régularisation manuelle : preuve requise et écriture bornée à l’incident de la PO', async () => {
+  const db = require('../../db');
+  db.query.mockReset();
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: '  ' }))
+    .rejects.toMatchObject({ status: 400, code: 'ANOMALY_REFERENCE_REQUIRED' });
+  expect(db.query).not.toHaveBeenCalled();
+  db.query.mockResolvedValueOnce({ rows: [{ id: ITEM, status: 'resolved' }] });
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: ' REG-42 ' }))
+    .resolves.toMatchObject({ status: 'resolved' });
+  expect(db.query).toHaveBeenCalledWith(
+    expect.stringContaining("details->>'purchase_order_id' = $2"),
+    [ITEM, PO, actor.id, 'REG-42']);
+  db.query.mockResolvedValueOnce({ rows: [] });
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: 'REG-42' }))
+    .rejects.toMatchObject({ status: 409, code: 'ANOMALY_NOT_ACTIVE' });
+});

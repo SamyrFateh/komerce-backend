@@ -13,6 +13,7 @@ const {
   seedIncident,
   createSupplierShortageIncident,
   createSupplierLineAnomalyIncident,
+  attestSupplierAnomalyResolution,
 } = require('../../services/incident-write-service');
 
 describe('incident-write-service — F2/F3', () => {
@@ -356,4 +357,15 @@ describe('V42 C3 — createSupplierLineAnomalyIncident', () => {
     await expect(createSupplierLineAnomalyIncident(executor, { ...base, orderItemId: null })).rejects.toThrow(TypeError);
     expect(executor.query).not.toHaveBeenCalled();
   });
+});
+
+test('attestation fournisseur : la clôture atomique reste bornée aux incidents actifs du bon type', async () => {
+  const executor = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+  await expect(attestSupplierAnomalyResolution(executor, {
+    poId: 'po', incidentId: 'incident', actorId: 'responsable', reference: 'REG-42',
+  })).resolves.toBeNull();
+  const [sql,args] = executor.query.mock.calls[0];
+  expect(sql).toContain("details->>'type' = 'supplier_line_anomaly'");
+  expect(sql).toContain("status IN ('open', 'investigating')");
+  expect(args).toEqual(['incident', 'po', 'responsable', 'REG-42']);
 });

@@ -151,7 +151,23 @@ router.post('/po/:po_id/stage-notes/:stage', ...groupedGuard, async (req,res,nex
 
 // V42 (C3) : anomalie fournisseur par ligne = incident canonique (aucune quantité, annulation ni remboursement automatique).
 router.get('/po/:po_id/anomalies', ...groupedGuard, async (req, res, next) => {
-  try { res.set('Cache-Control', 'private, no-store').json(await lineAnomaly.listPoAnomalies(req.params.po_id)); } catch (err) { groupedError(err, res, next); }
+  try {
+    const data = await lineAnomaly.listPoAnomalies(req.params.po_id);
+    const canResolve = await hubAuth.hasGrant(db, req.user.id, 'purchase_commitment');
+    res.set('Cache-Control', 'private, no-store').json({ ...data, can_resolve: canResolve });
+  } catch (err) { groupedError(err, res, next); }
+});
+router.post('/po/:po_id/anomalies/:incident_id/resolve', ...groupedGuard, async (req, res, next) => {
+  try {
+    if (!await hubAuth.hasGrant(db, req.user.id, 'purchase_commitment')) {
+      return res.status(403).json({ code: 'ANOMALY_RESOLUTION_FORBIDDEN', error: 'Décision réservée à la Responsable Hub' });
+    }
+    const incident = await lineAnomaly.resolvePoAnomaly({
+      poId: req.params.po_id, incidentId: req.params.incident_id, actorId: req.user.id,
+      reference: req.body?.reference,
+    });
+    res.json({ incident });
+  } catch (err) { groupedError(err, res, next); }
 });
 router.post('/po/:po_id/lines/:line_id/anomaly', ...groupedGuard, async (req, res, next) => {
   try {

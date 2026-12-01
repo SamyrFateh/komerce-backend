@@ -319,8 +319,10 @@
       if (!activeAction) state.form = null;
       if (ctx.compactPO === true && !ctx.decisionOnly) {
         const confirmed = Boolean(po.confirmed_at || po.status === 'confirmed');
+        const purchaseStatus = po.sent_at ? 'PO transmise'
+          : ({validation:'À soumettre', engaged:'Envoi à attester'})[po.step?.key] || 'À valider';
         const groups = [
-          ['purchase', 'Achats', po.sent_at ? 'PO transmise' : 'À valider',
+          ['purchase', 'Achats', purchaseStatus,
             ['authorize-commitment','submit-po','record-sent','download-commitment-pdf']],
           ['confirmation', 'Validation fournisseur / Suivi',
             confirmed ? 'Confirmée' : po.sent_at ? 'En attente fournisseur' : 'En attente d’achat',

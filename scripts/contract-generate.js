@@ -364,6 +364,10 @@ const KNOWN_RESPONSES = {
   '/api/hub/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   // Binary response specified in RESPONSE_OVERRIDES.
   '/api/purchasing/po/{po_id}/commitment-pdf': { get: { fields: [], source: 'route-read' } },
+  '/api/admin/workspaces/operations/market/{marketCode}/boxes/{unitId}/unfill': { post: { fields: ['box_unit_id','destination_unit_id','destination_created','label_id'], source: 'route-read' } },
+  '/api/purchasing/po/{po_id}/anomalies': { get: { fields: ['anomalies','can_resolve'], source: 'route-read' } },
+  '/api/purchasing/po/{po_id}/anomalies/{incident_id}/resolve': { post: { fields: ['incident'], source: 'route-read' } },
+  '/api/purchasing/po/{po_id}/lines/{line_id}/anomaly': { post: { fields: ['incident','created','notification_simulated'], source: 'route-read' } },
   '/api/purchasing/po/{po_id}/stage-notes/{stage}': { get: { fields: ['notes'], source: 'route-read' }, post: { fields: ['note'], source: 'route-read' } },
   '/api/admin/dashboard/reference/resolve': {
     get: { fields: ['query','found','ambiguous','matches'], source: 'test' }

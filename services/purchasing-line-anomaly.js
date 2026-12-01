@@ -18,7 +18,7 @@
 'use strict';
 
 const db = require('../db');
-const { createSupplierLineAnomalyIncident } = require('./incident-write-service');
+const { createSupplierLineAnomalyIncident, attestSupplierAnomalyResolution } = require('./incident-write-service');
 const { emitExceptional } = require('./client-notification-service');
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -81,7 +81,8 @@ async function reportLineAnomaly({ poId, lineId, actor, body = {} }) {
 async function listPoAnomalies(poId) {
   if (!UUID.test(String(poId))) fail(400, 'INVALID_INPUT', 'po_id invalide');
   const { rows } = await db.query(
-    `SELECT id, status, title, description, order_item_id, details->>'purchase_line_id' AS purchase_line_id, detected_by, created_at, due_at
+    `SELECT id, status, title, description, order_item_id, details->>'purchase_line_id' AS purchase_line_id, detected_by, created_at, due_at, resolved_at, resolved_by,
+            resolution->>'reference' AS resolution_reference
        FROM incidents
       WHERE incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
         AND details->>'purchase_order_id' = $1
@@ -89,4 +90,15 @@ async function listPoAnomalies(poId) {
   return { anomalies: rows };
 }
 
-module.exports = { reportLineAnomaly, listPoAnomalies };
+async function resolvePoAnomaly({ poId, incidentId, actorId, reference }) {
+  if (![poId, incidentId, actorId].every(value => UUID.test(String(value)))) {
+    fail(400, 'INVALID_INPUT', 'Identifiant invalide');
+  }
+  const proof = typeof reference === 'string' ? reference.trim() : '';
+  if (!proof || proof.length > 200) fail(400, 'ANOMALY_REFERENCE_REQUIRED', 'Référence obligatoire (200 caractères maximum)');
+  const incident = await attestSupplierAnomalyResolution(db, { poId, incidentId, actorId, reference: proof });
+  if (!incident) fail(409, 'ANOMALY_NOT_ACTIVE', 'Anomalie introuvable dans cette PO ou déjà clôturée');
+  return incident;
+}
+
+module.exports = { reportLineAnomaly, listPoAnomalies, resolvePoAnomaly };
