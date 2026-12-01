@@ -423,7 +423,7 @@
   const v4Url=(market,extra={})=>BASE+queryString({market,...extra,...simParams()});
   function v4Boxes(shipments,{includeReceived=false}={}){
     return (shipments||[]).flatMap(sh=>(sh.boxes||[]).filter(box=>includeReceived||
-      (box.orders||[]).some(o=>(o.items||[]).some(i=>i.received==null||Number(i.received_gap)>0))
+      (box.orders||[]).some(o=>(o.items||[]).some(i=>i.received==null||i.received_gap==null||Number(i.received_gap)>0))
     ).map(box=>({shipment:sh.reference,receivable:sh.receivable===true,rail:sh.transport_mode,box})));
   }
   let relayScannerOn=false,relayMarketNow='';
@@ -464,9 +464,9 @@
       return `<article class="kmc-relay-v4-card" data-relay-v4-order="${esc(o.id)}"><strong>${esc(o.reference)}</strong>
         <span class="kmc-relay-v4-quantity">${qty==null?'Quantité indisponible':num(qty)+' articles '+(handed?'remis':'disponibles')}</span>
         ${tag(handed?'Remise confirmée':'Prête au retrait',handed?'is-green':'is-blue')}
-        ${detail?`<details class="kmc-relay-v4-content"><summary>Articles de la commande</summary>
+        ${detail?`<details class="kmc-relay-v4-content" open><summary>Articles de la commande</summary>
           ${(detail.items||[]).map(i=>`<div class="kmc-relay-v4-item"><span>${esc(i.produit||i.produit_nom||'Article')}</span><b>${num(i.quantity)} commandé(s)</b></div>`).join('')}
-          </details>`:`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{sel:o.id,search:p.search||''}))}" data-cockpit-nav>Consulter les articles</a>`}
+          </details>`:`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{tab:'handover',sel:o.id,search:p.search||''}))}" data-cockpit-nav>Consulter les articles</a>`}
         ${!handed&&!marketReader()?`<a class="kmc-relay-v4-button is-primary" href="${esc(remisesUrl(market))}">Ouvrir le comptoir</a>`:''}</article>`;
     };
     const lane=(key,label,items,empty)=>`<section class="kmc-relay-v4-lane" data-relay-v4-lane="${key}"><h3>${label} <small>${items.length}</small></h3>${items.join('')||'<p class="kmc-relay-v4-muted">'+empty+'</p>'}</section>`;
@@ -499,10 +499,10 @@
         ${market?tabs:''}
         <div class="kmc-relay-v4-toolbar">
         <form method="get" action="${BASE}" role="search" class="kmc-relay-v4-search">
-          <input type="hidden" name="market" value="${esc(market)}">
+          <input type="hidden" name="market" value="${esc(market)}"><input type="hidden" name="tab" value="${tab}">
           <input aria-label="Rechercher COMBOX ou commande" type="search" name="search" maxlength="120" value="${esc(p.search||'')}" placeholder="Rechercher COMBOX ou commande…"><button class="kmc-relay-v4-button" type="submit">Rechercher</button></form>
         ${market?`<form method="get" action="${BASE}" class="kmc-relay-v4-scan"><input type="hidden" name="market" value="${esc(market)}"><input type="text" name="box" aria-label="Référence COMBOX à ouvrir" placeholder="Scanner ou saisir une COMBOX" maxlength="120" autocomplete="off" required><button class="kmc-relay-v4-button is-primary" type="submit">Ouvrir</button></form>`:''}
-        ${search||scan||p.sel?`<a class="kmc-relay-v4-button" href="${esc(v4Url(market))}" data-cockpit-nav>Effacer</a>`:''}
+        ${search||scan||p.sel?`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{tab}))}" data-cockpit-nav>Effacer</a>`:''}
         </div>
         ${!market?'<p>Sélectionnez un marché autorisé dans le sélecteur du back-office.</p>':`
           ${data?.shipmentsError?'<p role="alert">Arrivages indisponibles : aucune réception déduite.</p>':''}
