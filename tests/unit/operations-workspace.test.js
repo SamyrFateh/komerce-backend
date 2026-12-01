@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261202-v42-box-withdraw');
+    expect(html).toContain('operations-workspace.js?v=261202-v42-departure-summary');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
@@ -379,4 +379,12 @@ test('V42 retrait : sélection uniquement par allocation unique, aucune interpr�
   expect(workspace.withdrawalAllocationIndex(rows,{target_type:'ARTICLE',allocation_id:'c'})).toBe(-1);
   expect(workspace.withdrawalAllocationIndex(rows,{target_type:'COMBOX',allocation_id:'a'})).toBe(-1);
   expect(workspace.withdrawalAllocationIndex([...rows,{allocation_id:'b'}],{target_type:'ARTICLE',allocation_id:'b'})).toBe(-1);
+});
+
+test('V42 départ : quantités réelles, poids absent non inventé, deux formes de manifeste',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  expect(workspace.departureManifestTotals([{contents:[{qty:2},{qty:3}],gross_weight_kg:'1.5'},{contents:[{quantity:4}],weight_kg:2}])).toEqual({boxes:2,articles:9,weightKg:3.5});
+  expect(workspace.departureManifestTotals([{contents:[{qty:2}]},{contents:[{quantity:1}],weight_kg:2}])).toEqual({boxes:2,articles:3,weightKg:null});
+  expect(workspace.departureManifestTotals([{contents:[{}],weight_kg:2}])).toEqual({boxes:1,articles:null,weightKg:2});
+  expect(workspace.departureManifestTotals(null)).toEqual({boxes:null,articles:null,weightKg:null});
 });
