@@ -1368,3 +1368,11 @@
 .kmc-hub-po-receipt-table td small{display:block;margin-top:3px}
 .kmc-hub-po-receipt-table .is-gap td:first-child{border-inline-start:3px solid #d9a03c}
 .kmc-hub-po-notice{margin:0 0 12px;padding:10px 12px;border-radius:6px;background:#eef6ef;color:#2e6846;font-weight:650}
+
+/* V42 : dossiers transversaux, même grille et tables du poste PO. */
+.kmc-hub-v42-customer-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:12px;align-items:start}
+.kmc-hub-v42-customer-side{min-width:0}
+.kmc-hub-v42-customer-side .kmc-hub-po-v8-order-card{margin-bottom:12px}
+.kmc-hub-po-v42-arrival-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e5ebef}
+.kmc-hub-po-v42-arrival-row small{display:block}
+@media(max-width:800px){.kmc-hub-v42-customer-layout{grid-template-columns:1fr}.kmc-hub-po-v42-arrival-row{flex-wrap:wrap}}

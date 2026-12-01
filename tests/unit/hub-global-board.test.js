@@ -423,3 +423,12 @@ test('V42 : une KOMBOX peut appartenir à deux PO, seules leurs quantités propr
  const scoped=require('../../services/hub-global-board').summarizeMarketPurchaseOrders({code:'KM'},payload);
  expect(scoped[0]).not.toHaveProperty('box_references');
 });
+
+
+test('V42 commande : dossier des seuls articles import, références PO exactes, pas de données sensibles',()=>{
+ const data={needs:[{order_ref:'KABCDEF',order_id:'o1',order_item_id:'i1',quantity:1}],orders:[{id:'o1',reference:'KABCDEF',client_name:'Secret',payment_amount:123,items:[{id:'i1',product:'Lampe',ordered:3,covered:2,to_group:1,uncovered:0}],totals:{requested:3,covered:2,to_group:1}},{id:'other',reference:'KABCDEF',items:[{id:'i1',product:'Autre client'}]}],purchase_orders:[{id:'p1',ref:'PO-123',lines:[{order_id:'o1',order_item_id:'i1'}]},{id:'p2',ref:'PO-456',lines:[{order_id:'other',order_item_id:'i1'}]},{id:'p3',ref:'PO-789',status:'cancelled',lines:[{order_id:'o1',order_item_id:'i1'}]}]};
+ const [r]=summarizeCustomerNeeds({code:'KM'},data);
+ expect(r.detail).toEqual({items:[{product:'Lampe',ordered:3,in_po:2,free:1,to_source:0,po_references:['PO-123']}],ordered:3,in_po:2,free:1});
+ expect(JSON.stringify(r)).not.toMatch(/Secret|payment_amount|Autre client|PO-456|PO-789/);
+ expect(summarizeCustomerNeeds({code:'KM'},{...data,needs:[...data.needs,{order_ref:'KABCDEF',order_id:'other',quantity:1} ]})[0]).not.toHaveProperty('detail');
+});

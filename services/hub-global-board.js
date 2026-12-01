@@ -344,6 +344,32 @@ function summarizeCustomerNeeds(market, payload) {
     row.articles += number(n.quantity);
     byOrder.set(n.order_ref, row);
   }
+  // Dossier de consultation : données import déjà projetées par le cockpit.
+  // Aucun client, paiement, prix ou identifiant interne ajouté à cette lecture.
+  // La référence seule ne suffit pas à rattacher un autre dossier.
+  const quantityOrNull=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+  for(const row of byOrder.values()){
+    const needs=(payload.needs||[]).filter(n=>n.order_ref===row.order_ref);
+    const ids=new Set(needs.map(n=>n.order_id).filter(Boolean));
+    if(ids.size!==1||needs.some(n=>!n.order_id))continue;
+    const id=[...ids][0];
+    const order=(payload.orders||[]).find(o=>o.id===id&&o.reference===row.order_ref);
+    if(!order||!Array.isArray(order.items))continue;
+    const activePO=(payload.purchase_orders||[]).filter(p=>p.status!=='cancelled'&&p.stage!=='cancelled');
+    row.detail={
+      items:order.items.map(item=>({
+        product:item.product||null,
+        ordered:quantityOrNull(item.ordered),
+        in_po:quantityOrNull(item.covered),
+        free:quantityOrNull(item.to_group),
+        to_source:quantityOrNull(item.uncovered),
+        po_references:[...new Set(activePO.filter(p=>(p.lines||[]).some(l=>l.order_id===id&&l.order_item_id===item.id)).map(p=>p.ref).filter(ref=>typeof ref==='string'&&ref&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ref)))],
+      })),
+      ordered:quantityOrNull(order.totals?.requested),
+      in_po:quantityOrNull(order.totals?.covered),
+      free:quantityOrNull(order.totals?.to_group),
+    };
+  }
   return [...byOrder.values()].filter(r => r.articles > 0).sort((a, b) => a.order_ref.localeCompare(b.order_ref));
 }
 
