@@ -695,6 +695,18 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel).toBeHidden();
   await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toHaveValue('');
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/resolve?*',route=>{
+    const code=new URL(route.request().url()).searchParams.get('code');
+    return route.fulfill({json:{ok:true,label:{target_type:'COMBOX',physical_unit_id:code==='ABCD2345'?'box-2':'foreign'}}});
+  });
+  const workshopScan=page.getByRole('textbox',{name:'Scanner une KOMBOX de cet atelier'});
+  await workshopScan.fill('ABCD2346');await workshopScan.press('Enter');
+  await expect(page.getByText('KOMBOX refusée : KOMBOX ouverte hors du flux courant ou indisponible')).toBeVisible();
+  await workshopScan.fill('ABCD2345');await workshopScan.press('Enter');
+  await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-003')).toHaveValue('ABCD2345');
+  await expect(panel.locator('[data-hub-workshop-item-scan]')).toBeFocused();
+  await panel.getByRole('button',{name:'Quitter cette KOMBOX'}).click();
+  await expect(panel).toBeHidden();
   const geometry=await table.evaluate(el=>{
     const rows=[...el.querySelectorAll('tbody tr')],viewport=el.parentElement;
     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,
