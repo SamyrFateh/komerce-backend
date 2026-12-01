@@ -76,3 +76,59 @@ La voie habituelle GitHub Actions / issues `[staging-op]` a été identifiée. L
 - Run [46484713739](https://github.com/SamyrFateh/komerce-backend/actions/runs/46484713739) vert au SHA exact : Chromium synthétique et PG isolé, non preuve staging.
 
 Aucun de ces workflows n'a été lancé. Le connecteur GitHub disponible ne propose pas workflow_dispatch. Pour une recette via Actions sans merger ni redéployer, il faut un point d'entrée de recette autorisé, capable de pinner explicitement le SHA candidat (checkout et SHA déployé strictement égaux, garde conservée), limité aux gestes écran de simulation et aux captures. Les verdicts précédents restent inchangés.
+
+
+## Réalignement Hub–Relais V42 — 01/12/2026, 21 h 36 Paris
+
+Mandat propriétaire #5239 : **la maquette complète est la spécification de conformité, pas une inspiration**. Réaligner staging ET matrice sur elle, jamais les attendus sur les écarts du staging. Cette section actualise la cible de recette ; l'historique et ses preuves ci-dessus restent conservés.
+
+- Mock immuable : `komerce-hub-kanban-unique-v42.html`, blob `af5814127006ee0bac0a12788836c7af689771a7`.
+- Railway staging : déploiement SUCCESS `f75434db-a455-4551-b192-119cee6e7e1a`, main `178687b4e1c057de3e68cf7dde38f8cccc8456e3`, terminé 19:55:45 UTC. `/health/version` et identité PG à vérifier au début du run effectif.
+- Références : [cartographie V42](https://github.com/SamyrFateh/komerce-backend/blob/main/docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md), [C1–C9](https://github.com/SamyrFateh/komerce-backend/pull/5371#issuecomment-7286034473), [mandat de recette](https://github.com/SamyrFateh/komerce-backend/pull/5371#issuecomment-7292838166), [D1–D3](https://github.com/SamyrFateh/komerce-backend/issues/5239#issuecomment-7265031297), [impact G6](https://github.com/SamyrFateh/komerce-backend/issues/5239#issuecomment-7272654243).
+- Déploiements historiques : #5388 régularisation, #5390 remplacement, #5392 disposition Achats, #5394 variante Direction, #5393 ECO. Aucun de ces merges n'est une preuve de conformité visuelle. Ancien FAIL cartes à revérifier sur le nouveau SHA, pas de transfert automatique du verdict.
+- **NP = NOT_PROVEN sur la cible actuelle**. Pour chaque ligne : rôle, identifiants de simulation, SHA servi, geste, capture app/mock, oracle applicable et résultat indépendant. Si écart : classifier forme/projection/règle et corriger le runtime existant ; aucun changement d'attendu pour obtenir un vert. Les tests de CI restent séparés de la recette staging.
+
+| ID | Poste | Attendu à vérifier dans Chromium desktop | Verdict staging |
+|---|---|---|---|
+| V42-01 | Direction / Hub | Tableau unique six colonnes, en-tête canonique et cartes sobres ; motifs dans le dossier, pas de badges redondants | NP |
+| V42-02 | Tous postes | Onglets dossiers fixes, fermeture et retour au contexte ; consultation sans démontage du poste actif | NP |
+| V42-03 | Direction | Commandes clients : dossier et rattachement exact aux PO ; quantités et état issus des faits | NP |
+| V42-04 | Direction / Achats | Ouverture depuis Kanban ET Direction : contexte, commandes et preuves à gauche, actions à droite, dimensions et ordre conformes V42 | NP |
+| V42-05 | Direction | Engagement B4 : référence obligatoire, document facultatif, seuils et autorité serveur | NP |
+| V42-06 | Direction | Lancer achat automatique ; retour tableau, carte mise à jour et toujours visible | NP |
+| V42-07 | Direction | Achat manuel à distance et sur place, soumission et attestation d'envoi distinctes ; jamais d'envoi déduit | NP |
+| V42-08 | Direction | Confirmation fournisseur sans ressaisie des quantités ; saisies conditionnelles selon garde canonique | NP |
+| V42-09 | Direction / Finance | Autorisation de règlement, preuve du débit et paiement différé distincts du flux physique ; refus sans habilitation | NP |
+| V42-10 | Direction | Signalement anomalie ciblée ligne/article, incident canonique sans réduction ni annulation automatique ; notification simulée G6 seulement | NP |
+| V42-11 | Direction | Exceptions : motifs précis, traitement et régularisation avec référence, historique fournisseur, remplacement selon dernier arbitrage | NP |
+| V42-12 | Direction | Réouverture corrective selon arbitrage #5239 : motif, autorité de supervision, refus agent et conséquences irréversibles, conservation des preuves | NP |
+| V42-13 | Agent Hub | Réception PO nominale : quantités attendues, cases conforme/défaut/retour/reliquat, écarts par ligne et totaux réactifs | NP |
+| V42-14 | Agent Hub | Réception partielle : résultat persistant et écarts lisibles, sans simuler un reçu | NP |
+| V42-15 | Agent Hub | Arrivage groupé : sélectionner PO, enchaîner PO suivante ; afficher échec partiel sans écraser succès | NP |
+| V42-16 | Agent Hub | Contrôle, étiquetage article unitaire, QR, impression/réimpression et traçabilité sans assimilation à un placement | NP |
+| V42-17 | Direction / Agent | Bilan et récapitulatif PO : articles, commandes, destinations, quantités, historique et preuves physiques sans fausse clôture | NP |
+| V42-18 | Agent Hub | Atelier multi-KOMBOX : filtres marché/relais/rail, sélection et création KOMBOX, QR dès création, autofocus et poste libérable | NP |
+| V42-19 | Agent Hub | Scanner KOMBOX ouverte puis articles reçus disponibles de deux PO compatibles ; lecture PO A → KOMBOX et KOMBOX → PO A+B | NP |
+| V42-20 | Agent Hub | Répartir une PO dans deux KOMBOX ; retrouver les deux dans dossier et manifeste | NP |
+| V42-21 | Agent Hub | Retirer article par scan dans KOMBOX ouverte, replacer ailleurs ; refus sur KOMBOX fermée et expédiée | NP |
+| V42-22 | Agent Hub | Refuser article d'un autre marché/relais/rail, notamment aérien vers maritime ; garde serveur et message lisible | NP |
+| V42-23 | Agent Hub | Fermer KOMBOX : refuse vide/poids nul, accepte poids positif ; manifeste, étiquette et preuve ; secours manuel justifié | NP |
+| V42-24 | Agent Hub | Constitution du départ : sélectionner KOMBOX fermées, rail maritime/aérien, poids et manifeste ; sortie et rattachement distincts | NP |
+| V42-25 | Agent Hub / Transitaire | Passage de main, départ différé par KOMBOX, refus d'une expédition vide, statut reflète les attestations réelles | NP |
+| V42-26 | Transitaire | Interface partenaire étroite avec en-tête V42 même à vide, uniquement expéditions confiées ; refus scan hors périmètre | NP |
+| V42-27 | Transitaire | Scanner KOMBOX, attestations de prise en charge / chargement / arrivée selon faits et garde ; progression de chaque KOMBOX | NP |
+| V42-28 | Relais | Réception et tri : scan KOMBOX puis contrôle des articles, manifeste, quantités attendues/reçues/écarts, lettre de tri et FIFO | NP |
+| V42-29 | Relais | Réception additive : article réparti sur deux KOMBOX, arrivées décalées, écarts explicites ; aucun zéro implicite | NP |
+| V42-30 | Relais | Vue commandes alimentées et reliquats consultables, repère client stable malgré arrivée tardive ; aucun paiement au retrait | NP |
+| V42-31 | Relais | Remise client : QR/code ouvre session client × relais, scan articles, confirmation globale, refus hors scope et vieux QR | NP |
+| V42-32 | Relais / Client | Retrait partiel puis suite (2 puis 3) : historique et repère conservés, Mes retraits et attente explicite | NP |
+| V42-33 | Tous postes | En-tête six étapes : statut et compteurs issus des preuves, pas de progression fictive ; comparaison à V42 dans états vide/actif/terminé | NP |
+| V42-34 | Direction | Gestion : accès et navigation conformes aux quatre rubriques V42 ; activité Hub et refacturation via ECO unique (raccordement seulement) | NP |
+| V42-35 | Tous postes | Permissions et périmètre marché/relais/partenaire : positifs et négatifs, pas de nouveau droit implicite | NP |
+| V42-36 | Tous postes | Comparaison visuelle 1440×900 : occupation espace, proportions, boutons, zones de saisie, couleur, densité, scan et transitions ; aucune variante ajoutée sans arbitrage | NP |
+
+### Raccordement à la campagne G6
+
+Rejeu ciblé après fidélité V42 : M01 à M06, N09, N15, N16, N19, N20, N23, N24, N36 et V35-REF (mandat #5239). N27 non impacté selon arbitrage ; conserver sa preuve et les autres preuves antérieures, avec provenance, sans les requalifier en PASS sur un SHA non exécuté. Vérifier les séquences du registre `scripts/recette/canonical/stage-registry.js` et les scripts Chromium réellement utilisés ; corriger les gestes/sélecteurs obsolètes, jamais les oracles ou négatifs pour masquer un défaut. Campagne 46 complète distincte après convergence. Aucun reset, aucun PSP réel, aucun fournisseur réel. Un seul run staging à la fois, aucun merge pendant le run. Gardes propriétaire, SHA et PG intactes. Pas de nouveau prévol général pour une simple mise à jour documentaire.
+
+**État de cette reprise :** matrice de contrôle étendue (36 lignes), déploiement Railway identifié, zéro geste staging authentifié, zéro capture nouvelle, zéro PASS staging attribué. Ce document est une base de réalignement, pas une certification ni une affirmation que tous les écrans sont déjà correctement raccordés. Aucun changement de code produit, de maquette, de DB ou de déploiement dans cette reprise. Le périmètre ECO #5280 reste séparé.
