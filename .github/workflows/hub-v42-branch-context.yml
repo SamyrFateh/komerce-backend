@@ -1,0 +1,34 @@
+name: Hub V42 branch targeted context (temporary)
+on:
+  push:
+    branches:
+      - fix/5239-v42-hub-relais-convergence-main
+permissions:
+  contents: read
+concurrency:
+  group: hub-v42-branch-targeted
+  cancel-in-progress: false
+jobs:
+  context:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Canonical owner context and impact
+        run: |
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/hub-workstation.js tests/staging-canonical/hub-director-readonly.spec.js
+          npm run arch:impact -- public/dashboards/canonical/js/hub-workstation.js
+          npm run arch:impact -- tests/staging-canonical/hub-director-readonly.spec.js
+      - name: Check targeted syntax
+        run: node --check tests/staging-canonical/hub-director-readonly.spec.js
+      - name: Existing quick preflight on implementation changes only
+        if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
+        run: npm run pr:preflight -- --quick
