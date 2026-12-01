@@ -1591,6 +1591,7 @@
           // Reçu ne signifie ni conforme, ni étiquette imprimée ou vérifiée.
           const receipt=make(doc,'section','kmc-hub-po-receipt');receipt.setAttribute('data-hub-po-receipt','');
           receipt.appendChild(make(doc,'h2','','Réception & contrôle des articles'));
+          receipt.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Consultation · Lecture seule'));
           const lines=Array.isArray(p.order_lines)?p.order_lines:[];
           if(lines.length){
             const table=make(doc,'table','kmc-hub-po-receipt-table'),head=make(doc,'thead',''),hr=make(doc,'tr',''),body=make(doc,'tbody','');

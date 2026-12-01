@@ -466,8 +466,16 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
     expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
     expect(root.querySelector('[data-hub-po-pilot-toggle]')).toBeNull();
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
-    expect(walk(root,n=>n.textContent==='Suivi opérationnel · Lecture seule')).toHaveLength(1);
-    expect(walk(root,n=>n.textContent==='Article CM · 1 / 2 reçus · 1 attendus')).toHaveLength(1);
+    const receipt=root.querySelector('[data-hub-po-receipt]');
+    expect(receipt).not.toBeNull();
+    expect(walk(receipt,n=>n.textContent==='Consultation · Lecture seule')).toHaveLength(1);
+    expect(walk(receipt,n=>n.textContent==='Article CM')).toHaveLength(1);
+    const rows=walk(receipt,n=>n.tagName==='TR');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].children.slice(1).map(n=>n.textContent)).toEqual(['2','1','Non projeté','Non projeté','1']);
+    expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
+    expect(root.querySelector('[data-hub-phase-header]').className).toContain('is-compact');
+    for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
     walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Opérations')[0].click();
     root.querySelector('[data-hub-workshop="boxes"]').click();
     expect(walk(root,n=>n.textContent==='Suivi logistique · Lecture seule')).toHaveLength(1);
