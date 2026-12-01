@@ -1233,7 +1233,18 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-workspace-feedback:empty{display:none}
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-workspace-receive-footer{gap:8px;align-items:center}
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-workspace-receive-footer input:not([type=checkbox]):not([type=radio]){width:clamp(150px,24vw,340px);flex:0 1 auto}
-.kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-quality-v3-qty input{width:64px;max-width:100%}
+.kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-quality-v3-qty input{width:46px;max-width:100%}
+/* Le contrôle à six colonnes doit disposer de la largeur de travail prioritaire.
+   Conserver le volet commandes/preuves, sans imposer sa largeur aux autres dossiers. */
+@media(min-width:1051px) and (max-width:1500px){
+  .kmc-hub-po-visual .kmc-hub-po-v8-panel:not(.is-direction-decision) .kmc-hub-po-v8-content:has([data-hub-quality-v3]){grid-template-columns:minmax(0,2.4fr) minmax(240px,1fr)}
+}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table td:first-child>strong{display:block;line-height:1.25;overflow-wrap:anywhere}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table td:first-child{width:28%}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table th:first-child{width:28%}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table th:nth-child(2){width:8%}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table th:nth-child(3){width:17%}
+.kmc-hub-po-visual [data-hub-quality-v3] .kmc-quality-v3-table th:nth-child(5){width:14%}
 .kmc-hub-po-visual .kmc-hub-po-v8-actions .kmc-hub-workshop-table-viewport{max-height:min(32vh,300px);overflow:auto}
 .kmc-hub-po-visual [data-hub-po-notes]{padding:10px 14px;margin:8px 0}
 .kmc-hub-po-visual [data-hub-po-notes]>summary{cursor:pointer;font-size:13px;font-weight:650}
