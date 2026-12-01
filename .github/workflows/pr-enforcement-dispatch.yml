@@ -4,7 +4,10 @@ on:
   pull_request_target:
     branches:
       - main
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    # Drafts are certified on opened/synchronize already. Ready-for-review
+    # changes no input to the certification; do not cancel the active proof.
+    # edited remains required: title/body/base can change governance or scope.
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
   actions: write

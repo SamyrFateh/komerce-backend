@@ -41,3 +41,11 @@ describe('PR enforcement trusted dispatch', () => {
     expect(enforcement).toContain('/statuses/$HEAD_SHA');
   });
 });
+
+
+test('draft to ready does not dispatch a second heavy certification; real changes still dispatch', () => {
+  const types = dispatcher.match(/^\s+types:\s*\[([^\]]+)\]/m)[1].split(',').map(s=>s.trim());
+  expect(types).toEqual(['opened','edited','synchronize','reopened']);
+  expect(dispatcher).not.toContain('ready_for_review]');
+  expect(dispatcher).not.toMatch(/github\.event\.pull_request\.draft\s*==\s*false/);
+});

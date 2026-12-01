@@ -152,6 +152,10 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
     if(!candidate.ancestor||(!candidate.baseContained&&candidate.baseSync?.verified!==true))continue;
     const result=computeReuse({...candidate,currentHead,currentBase});
     const files=candidate.scope.changedFiles||[];
+    // Exact-HEAD reuse is limited to code-only gates. PR metadata is read
+    // live by the governance/preflight and backend touched-tests checks.
+    const sameHead = candidate.previousHead === currentHead;
+    const exactCoordinates = sameHead && candidate.provenBase === currentBase;
     // Changes to the proof engine, execution environment or CI gate itself
     // must not inherit results produced by a different contract.
     const proofContractChanged=files.some(f=>[
@@ -171,16 +175,18 @@ function computeHistoryReuse({ currentHead, currentBase, candidates }) {
         'scripts/ci-migrate.js','scripts/recette/staging-reset-classification.js',
         'jest.config.js',
       ].includes(f)||/^tests\/(?:helpers|fixtures|setup)\//.test(f));
-      const invalidated=proofContractChanged||dbToolChanged;
+      const metadataSensitive = sameHead && (key==='backend'||key==='governance');
+      const unverifiedCoordinates = sameHead && !exactCoordinates;
+      const invalidated=proofContractChanged||dbToolChanged||metadataSensitive||unverifiedCoordinates;
       reuse[key]=!invalidated&&result.reuse[key];
-      reasons[key]=invalidated?'proof-contract-changed':result.reasons[key];
+      reasons[key]=unverifiedCoordinates?'same-head-base-not-proven':metadataSensitive?'same-head-metadata-recheck':invalidated?'proof-contract-changed':result.reasons[key];
       if(reuse[key]){
         proofHeads[key]=candidate.previousHead;
         proofRuns[key]=candidate.runId;
       }
       if(key==='backend'){
-        reuseCoverage=!proofContractChanged&&result.reuseCoverage;
-        coverageReason=proofContractChanged?'proof-contract-changed':result.coverageReason;
+        reuseCoverage=!proofContractChanged&&!unverifiedCoordinates&&result.reuseCoverage;
+        coverageReason=unverifiedCoordinates?'same-head-base-not-proven':proofContractChanged?'proof-contract-changed':result.coverageReason;
         if(reuseCoverage){proofHeads.coverage=candidate.previousHead;proofRuns.coverage=candidate.runId;}
       }
     }
@@ -263,7 +269,7 @@ function collectHistory(runsPath,currentHead,currentBase){
   if(!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo||'')||!token)throw Error('missing-history-api-context');
   const runs=(payload.workflow_runs||[]).filter(r=>r.status==='completed'&&
     r.event==='workflow_dispatch'&&r.head_branch===process.env.HEAD_REF&&
-    /^[0-9a-f]{40}$/.test(r.head_sha||'')&&r.head_sha!==currentHead&&Number.isSafeInteger(r.id))
+    /^[0-9a-f]{40}$/.test(r.head_sha||'')&&Number.isSafeInteger(r.id))
     .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id-a.id).slice(0,20);
   for(const run of runs){
     const previousHead=run.head_sha;
@@ -276,7 +282,17 @@ function collectHistory(runsPath,currentHead,currentBase){
     let data;try{data=JSON.parse(response);}catch{break;}
     if(!Array.isArray(data.jobs)||data.total_count!==data.jobs.length)break;
     const scope=classifyDiff(previousHead,currentHead);
-    let baseSync=null;
+    let baseSync=null, provenBase=null;
+    if(previousHead===currentHead){
+      // A repeated dispatch may use a different main/base. A matching SHA
+      // alone is insufficient: require the executed scope job's coordinates.
+      const scopeJob=data.jobs.find(j=>j.name==='Detect PR scope'&&j.conclusion==='success');
+      if(!Number.isSafeInteger(scopeJob?.id))break;
+      const log=fetchActionsJsonOrLog(api+'/jobs/'+scopeJob.id+'/logs',token);
+      const coordinates=parseProofCoordinates(log,previousHead);
+      if(!coordinates||coordinates.base!==currentBase)break;
+      provenBase=coordinates.base;
+    }
     if(!baseContained) {
       if(!isAncestor(currentBase,currentHead))break;
       const scopeJob=data.jobs.find(j=>j.name==='Detect PR scope'&&j.conclusion==='success');
@@ -293,7 +309,7 @@ function collectHistory(runsPath,currentHead,currentBase){
       })};
     }
     candidates.push({previousHead,runId:run.id,jobs:normalizeJobs(data),
-      scope,ancestor:true,baseContained,baseSync});
+      scope,ancestor:true,baseContained,baseSync,provenBase});
     const seen=new Set(candidates.flatMap(c=>c.jobs.filter(j=>j.conclusion&&j.conclusion!=='skipped').map(j=>j.name)));
     if(required.every(key=>seen.has(JOBS[key])))break;
   }

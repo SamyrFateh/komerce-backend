@@ -273,3 +273,45 @@ describe('CI — proven forward main sync',()=>{
     expect(proofSelectionCovers({mode:'skip'},{mode:'full'},'suites')).toBe(false);
   });
 });
+
+
+describe('CI exact HEAD repeated dispatch, no artificial proof',()=>{
+ const head='a'.repeat(40),base='b'.repeat(40);
+ const green=normalizeJobs({jobs:[
+   {name:'Backend gates',conclusion:'success'},
+   {name:'Dashboard canonical gates',conclusion:'success'},
+   {name:'Governance and feature-first gates',conclusion:'success'},
+   {name:'From-scratch DB + integration + E2E API',conclusion:'success'},
+   {name:'Migration and schema gates',conclusion:'success'},
+ ]});
+ const candidate=(extra={})=>({previousHead:head,runId:17,jobs:green,scope:{changedFiles:[]},ancestor:true,baseContained:true,provenBase:base,...extra});
+ const check=c=>computeHistoryReuse({currentHead:head,currentBase:base,candidates:[c]});
+ test('same exact HEAD and base preserves code-only green gates, rechecks metadata-sensitive ones',()=>{
+  const r=check(candidate());
+  expect(r.reuse.dashboard).toBe(true);
+  expect(r.reuse.from_scratch).toBe(true);
+  expect(r.reuse.migrations).toBe(true);
+  expect(r.reuse.backend).toBe(false);
+  expect(r.reuse.governance).toBe(false);
+  expect(r.reuseCoverage).toBe(true);
+  expect(r.proofRuns.dashboard).toBe(17);
+ });
+ test('no same-HEAD proof when executed base is absent or different',()=>{
+  for(const provenBase of [null,'c'.repeat(40)]){
+   const r=check(candidate({provenBase}));
+   expect(Object.values(r.reuse).every(v=>v===false)).toBe(true);
+   expect(r.reuseCoverage).toBe(false);
+  }
+ });
+ test('cancelled or failed gate remains not reusable on identical code',()=>{
+  const r=check(candidate({jobs:normalizeJobs({jobs:[
+   {name:'Dashboard canonical gates',conclusion:'success'},
+   {name:'Backend gates',conclusion:'cancelled'},
+   {name:'Migration and schema gates',conclusion:'failure'},
+  ]})}));
+  expect(r.reuse.dashboard).toBe(true);
+  expect(r.reuse.backend).toBe(false);
+  expect(r.reuse.migrations).toBe(false);
+  expect(r.reuseCoverage).toBe(false);
+ });
+});
