@@ -259,7 +259,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
     expect(html).toContain('operations-workspace.js?v=261202-v42-placement-qr');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
-    expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
+    expect(html).toContain('hub-live-cockpit.js?v=261201-v42-buy-panels');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
     expect(html).not.toContain('operations-workspace.js?v=261113-director-h4');
     const hubVersion=html.match(/hub-workstation\.js\?v=([^"]+)"/)?.[1];
