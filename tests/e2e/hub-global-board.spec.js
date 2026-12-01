@@ -711,7 +711,7 @@ test('V42 lot 2 : récapitulatif PO latéral, trois vues et aucune mutation',asy
     id:poId,reference:'PO-RECAP-V42',market:'KM',supplier:'Fournisseur test',order_count:1,
     order_references:['KM-100'],ordered:3,expected:3,received:1,missing:2,
     purchase_step:'received',receipt_evidence:[{reference:technicalReceipt,state:'SUPERSEDED',received_at:'2026-11-29T10:00:00Z'}],
-    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2}],
+    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}],
     boxed_quantity:0,dispatched_quantity:0,handed_quantity:0,
   }]};
   const calls=await mount(page,'agent_hub','',board,true);
@@ -727,7 +727,8 @@ test('V42 lot 2 : récapitulatif PO latéral, trois vues et aucune mutation',asy
   await recap.getByRole('button',{name:'Commandes',exact:true}).click();
   await expect(recap.getByRole('heading',{name:'KM-100'})).toBeVisible();
   await recap.getByRole('button',{name:'Destinations',exact:true}).click();
-  await expect(recap.getByText('Destinations par article : Non projeté')).toBeVisible();
+  await expect(recap.getByRole('heading',{name:'AJ01 · Maritime'})).toBeVisible();
+  await expect(recap.getByText('Article test V42')).toBeVisible();
   await recap.getByRole('button',{name:'Fermer',exact:true}).click();
   await expect(recap).toBeHidden();
   await expect(page.locator('[data-hub-po-recap-open]')).toBeVisible();
