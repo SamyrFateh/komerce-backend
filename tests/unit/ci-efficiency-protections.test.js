@@ -222,6 +222,18 @@ describe('verdict guard', () => {
     expect(d({ results: { ...green, preflight: 'skipped' }, reuse: { preflight: true } }).state).toBe('success');
     expect(d({ results: { ...green, metadata: 'skipped' } }).state).toBe('failure');
   });
+  test('sync with main without impact: every gate skipped but Metadata evaluated => green; Metadata skipped => red', () => {
+    const allSkipped = { changes: 'success', preflight: 'skipped', metadata: 'success', unit_coverage: 'skipped', provider_contracts: 'skipped',
+      backend: 'skipped', migrations: 'skipped', from_scratch: 'skipped', dashboard: 'skipped', boutique: 'skipped', governance: 'skipped' };
+    expect(d({ results: allSkipped, rebaseNoImpact: true, reuse: { preflight: true } }).state).toBe('success');
+    expect(d({ results: { ...allSkipped, metadata: 'skipped' }, rebaseNoImpact: true, reuse: { preflight: true } }))
+      .toMatchObject({ state: 'failure', reason: 'metadata-gate-missing-or-failed' });
+  });
+  test('Metadata gate job is never conditioned on scope, reuse, rebase or repair', () => {
+    const wf = require('fs').readFileSync(require('path').join(__dirname, '../../.github/workflows/pr-enforcement.yml'), 'utf8');
+    const job = wf.slice(wf.indexOf('  metadata:\n'), wf.indexOf('  unit_coverage:\n'));
+    expect(job).not.toMatch(/^    if:/m);
+  });
   test('unknown head or failed job never succeeds', () => {
     expect(d({ currentHead: '' }).publish).toBe(false);
     expect(d({ results: { ...green, governance: 'failure' } }).state).toBe('failure');

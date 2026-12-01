@@ -409,26 +409,32 @@ jobs:
     needs: changes
     # PR body/title can change without a commit: this gate reads them live and is never
     # reused, which lets Backend proofs depend on code only (CI-EFFICIENCY L3).
-    if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.rebase_no_impact != 'true' && needs.changes.outputs.unit_repair_only != 'true'
+    # Never conditioned on scope, reuse, rebase or repair: it always runs and must be `success`
+    # (a skipped Metadata gate is a missing proof => the verdict fails closed). Its steps only
+    # do work when the PR touches backend files (touched-tests contract).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.backend == 'true'
         with:
           ref: ${{ inputs.head_sha || github.event.pull_request.head.sha }}
           fetch-depth: 1
       - name: Deepen git history for the PR-wide touched-tests diff
+        if: needs.changes.outputs.backend == 'true'
         run: git fetch --unshallow origin || true
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.backend == 'true'
         with:
           node-version: '20'
           cache: npm
       - run: npm ci
+        if: needs.changes.outputs.backend == 'true'
       # A backend PR can touch Boutique source. The strict coverage gate
       # measures real Jest coverage in each source workspace, not root-only.
       # Installing the Boutique test runner prevents a false non-measurable veto.
       - name: Install Boutique Jest for strict touched-tests measurement
-        if: needs.changes.outputs.boutique_js == 'true'
+        if: needs.changes.outputs.backend == 'true' && needs.changes.outputs.boutique_js == 'true'
         run: npm --prefix public/boutique ci --ignore-scripts --no-audit --no-fund
 
       # ── Touched-tests (ex pr-governance.yml) ─────────────────────────────────
@@ -436,6 +442,7 @@ jobs:
       # complétion au contact (couverture Jest). Nécessite npm ci, donc ici
       # plutôt que dans le job changes.
       - name: Touched-tests signal (strict)
+        if: needs.changes.outputs.backend == 'true'
         # workflow_dispatch does not populate github.event.pull_request.body.
         # Fetch the actual PR body from the trusted GitHub API so the existing
         # tests-or-documented-justification rule can enforce its contract.
@@ -450,7 +457,8 @@ jobs:
           pr_body="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')"
           git fetch origin "$PR_BASE_REF" --depth=1
           node scripts/touched-tests-gate.js --base "origin/$PR_BASE_REF" --strict --pr-body "$pr_body"
-
+      - name: Metadata gate evaluated
+        run: echo "metadata gate evaluated (backend scope=${{ needs.changes.outputs.backend }})"
 
   unit_coverage:
     name: Unit coverage gates

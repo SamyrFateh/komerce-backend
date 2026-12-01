@@ -29,9 +29,8 @@ function decideVerdict({ runHead, currentHead, results = {}, scope = {}, reuse =
   if (results.preflight !== 'success' && !(results.preflight === 'skipped' && reuse.preflight === true)) {
     return fail('preflight-missing-or-not-proven');
   }
-  if (results.metadata !== 'success' && !(results.metadata === 'skipped' && scope.metadata !== true)) {
-    return fail('metadata-gate-missing-or-failed');
-  }
+  // The Metadata gate reads the live PR body: never reusable, never scope-conditioned.
+  if (results.metadata !== 'success') return fail('metadata-gate-missing-or-failed');
   for (const gate of GATES.filter(g => g !== 'metadata')) {
     const r = results[gate];
     if (r === 'success') continue;
