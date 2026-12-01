@@ -173,6 +173,12 @@ async function mountTransit(page, shipments, writes) {
     }
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { role: 'agent_transitaire', id: 'f761a3ed-0000-4000-8000-000000000009', full_name: 'Atlas Transit' } });
     if (url.pathname.endsWith('/shipping-customs/market/KM/international')) return route.fulfill({ json: { shipments } });
+    if (url.pathname.endsWith('/shipping-customs/market/KM/international/EXP-KM-12')) return route.fulfill({ json: {
+      shipment: shipments.find(x=>x.reference==='EXP-KM-12'),
+      hub_units:[{unit_id:'box-a',reference:'BOX-A',contents:[{quantity:2}]},{unit_id:'box-b',reference:'BOX-B',contents:[{quantity:1}]}],
+      box_journey:{boxes:[{unit_id:'box-a',proofs:[{event_type:'CARRIER_ACCEPTED',occurred_at:'2026-11-30'}]},{unit_id:'box-b',proofs:[]}]},
+      events:[],charges:[],
+    } });
     if (url.pathname.endsWith('/shipping-customs/market/KM')) return route.fulfill({ json: { scope: { code: 'KM', name: 'Comores' }, summary: {}, queues: {} } });
     if (url.pathname === '/api/admin/dashboard/context') return route.fulfill({ json: { actor: { id: 'f761a3ed-0000-4000-8000-000000000009', role: 'agent_transitaire' }, access: { mode: 'global', allowedMarkets: ['KM'], defaultMarket: 'KM', capabilities: [] } } });
     return route.fulfill({ status: 404, body: '' });
@@ -194,7 +200,7 @@ test('Transitaire V42 : vue partenaire, plein poste, en-tête compact, une seule
   await expect(page.locator('body')).toHaveClass(/kmc-hub-agent-focus/);
   await expect(page.locator('.kmc-hub-phase-header.is-compact [data-hub-phase]')).toHaveCount(6);
   await expect(page.locator('[data-transit-v42-card]')).toContainText('Uniquement les expéditions confiées à ce partenaire.');
-  await expect(page.locator('[data-transit-shipment="EXP-KM-12"]')).toContainText('2 KOM-BOX');
+  await expect(page.locator('[data-transit-shipment="EXP-KM-12"]')).toContainText('2 KOMBOX');
   await expect(page.locator('[data-transit-v42-card]')).not.toContainText('Aucune expédition confiée.');
   // Une seule liste : la chaîne réelle ne répète pas le tableau des mêmes expéditions.
   await expect(page.locator('.kmc-journey-table-wrap')).toHaveCount(0);
@@ -209,4 +215,56 @@ test('Transitaire V42 : aucune expédition confiée', async ({ page }) => {
   await mountTransit(page, [], []);
   await expect(page.locator('[data-transit-v42-card]')).toContainText('Aucune expédition confiée.');
   await expect(page.locator('[data-transit-shipment]')).toHaveCount(0);
+});
+
+
+test('V42 Gestion : rubriques du mock, données canoniques et aucune mutation', async ({page})=>{
+  await mount(page,'admin');
+  await page.route(ORIGIN+'/api/hub/administration',route=>route.fulfill({json:{
+    scope:'HUB_ADMINISTRATION_GLOBAL',markets:['KM','CM','CG'],
+    purchase_orders:[{id:'p1',market:'CM',payment_evidence:'Débit constaté',
+      payment_decision:{amount:28,currency:'EUR',decided_by_name:'Responsable Hub',decided_at:'2026-11-29T10:00:00Z',proof_ref:'REG-0143'}}],
+  }}));
+  await page.locator('[data-hub-v8-manage]').click();
+  const management=page.locator('[data-hub-v42-management]');
+  await expect(management).toBeVisible();
+  await expect(management.getByRole('navigation',{name:'Rubriques de gestion'}).getByRole('button')).toHaveText(['Activité','Achats & fournisseurs','Finance & coûts','Administration']);
+  await expect(management.locator('[data-hub-management-section="activity"]')).toBeVisible();
+  await expect(management.locator('[data-hub-management-section="operational-history"]')).toBeVisible();
+  await page.screenshot({path:'test-results/hub-v42-gestion-activity.png'});
+  await management.getByRole('combobox',{name:'Marché de gestion'}).selectOption('CM');
+  await management.getByRole('button',{name:'Achats & fournisseurs'}).click();
+  const register=management.locator('[data-hub-management-section="purchase-register"]');
+  await expect(register).toContainText('PO-0143');
+  await expect(register).not.toContainText('PO-027B');
+  await page.screenshot({path:'test-results/hub-v42-gestion-purchases.png'});
+  await management.getByRole('button',{name:'Finance & coûts'}).click();
+  await expect(management.locator('[data-hub-management-section="supplier-payment"]')).toContainText('Débit constaté');
+  await expect(management.locator('[data-hub-management-section="hub-economics"]')).toContainText('Non projeté');
+  await expect(management.locator('[data-hub-management-section="market-rebilling"]')).toContainText('Non projeté');
+  await page.screenshot({path:'test-results/hub-v42-gestion-finance.png'});
+  await management.getByRole('button',{name:'Administration'}).click();
+  await expect(management.locator('[data-hub-management-section="settings"]')).toBeVisible();
+  await expect(management.locator('[data-hub-management-section="decision-journal"]')).toContainText('REG-0143');
+  await page.screenshot({path:'test-results/hub-v42-gestion-settings.png'});
+});
+
+
+test('Transitaire V42 : scan de la référence confiée ouvre le manifeste, sans POST',async({page})=>{
+  const writes=[];
+  await mountTransit(page,[{...SHIPMENT,stage:'handed_over',hub_draft:true}],writes);
+  const scanner=page.locator('[data-hub-scanner]');
+  await scanner.getByRole('button',{name:'Activer le scanner'}).click();
+  const input=scanner.getByLabel('Réception des scans du téléphone');
+  await input.fill('EXP-INCONNUE');
+  await input.press('Enter');
+  await expect(scanner.locator('[data-hub-scanner-status]')).toContainText('Aucune expédition confiée');
+  await input.fill('EXP-KM-12');
+  await input.press('Enter');
+  const manifest=page.locator('[data-carrier-v42-manifest]');
+  await expect(manifest).toBeVisible();
+  await expect(manifest.locator('[data-carrier-v42-box="BOX-A"]')).toContainText('Prise en charge attestée');
+  await expect(manifest.locator('[data-carrier-v42-box="BOX-B"]')).toContainText('Aucune prise en charge attestée');
+  await expect(page.locator('[data-transit-shipment="EXP-KM-12"] button')).toHaveAttribute('aria-pressed','true');
+  expect(writes).toEqual([]);
 });

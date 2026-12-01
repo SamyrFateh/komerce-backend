@@ -220,3 +220,24 @@ test('V42 Transitaire : hideShipmentList retire le tableau des expéditions, san
   expect(all(hidden,n=>n.tagName==='TABLE')).toHaveLength(0);
   expect(all(hidden,n=>n.className==='kmc-journey-title')).toHaveLength(1);
 });
+
+
+test('V42 Transitaire : preuve par KOMBOX, chargement distinct de prise en charge et aucun POST implicite',()=>{
+  const root=node('main');
+  const ctx={user:{role:'agent_transitaire'},journeyTab:'transport',journeyRef:'INT-KM-1',marketCode:'KM',hideShipmentList:true,reload:jest.fn(),fetch:jest.fn()};
+  const shipment={reference:'INT-KM-1',stage:'forwarder_received',hub_draft:true,freight_invoice_kmf:123456};
+  const detail={shipment,hub_units:[{unit_id:'a',reference:'BOX-A',contents:[{quantity:2}]},{unit_id:'b',reference:'BOX-B',contents:[{quantity:1}]}],
+    box_journey:{boxes:[{unit_id:'a',proofs:[{event_type:'CARRIER_ACCEPTED',occurred_at:'2026-11-30'}]},{unit_id:'b',proofs:[]}]},events:[],charges:[]};
+  panel.render({createElement:node},root,ctx,[shipment],detail);
+  const manifest=all(root,n=>n.attributes['data-carrier-v42-manifest']!==undefined)[0];
+  expect(manifest).toBeDefined();
+  const a=all(manifest,n=>n.attributes['data-carrier-v42-box']==='BOX-A')[0];
+  const b=all(manifest,n=>n.attributes['data-carrier-v42-box']==='BOX-B')[0];
+  expect(all(a,n=>n.textContent==='Prise en charge attestée')).toHaveLength(1);
+  expect(all(b,n=>n.textContent==='Aucune prise en charge attestée')).toHaveLength(1);
+  expect(all(manifest,n=>n.textContent==='Chargement attesté')).toHaveLength(0);
+  expect(all(root,n=>n.textContent==='Fret réel')).toHaveLength(0);
+  expect(all(root,n=>n.textContent==='Arrivée & douane')).toHaveLength(0);
+  expect(all(root,n=>n.textContent==='Vers les relais')).toHaveLength(0);
+  expect(ctx.fetch).not.toHaveBeenCalled();
+});
