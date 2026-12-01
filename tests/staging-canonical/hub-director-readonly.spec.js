@@ -104,8 +104,13 @@ test('Hub Director has two distinct grants; ordinary agent_hub has neither', asy
       expect(central.status()).toBe(403);
 
       await page.goto('/admin/hub?branch=administrative', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('[data-hub-active-branch="administrative"]'))
-        .toBeVisible({ timeout: 18000 });
+      // The historical administrative deep link is deliberately mapped to
+      // the canonical Direction branch, while retaining its administration panel.
+      const direction = page.locator('[data-hub-active-branch="direction"]');
+      await expect(direction).toBeVisible({ timeout: 18000 });
+      await expect(direction.locator('.kmc-hub-direction-administration')).toBeVisible();
+      await expect(direction.locator('[data-hub-admin-view="payments"]')).toBeVisible();
+      await expect(page.locator('[data-hub-branch="administrative"]')).toHaveCount(0);
       expect(blocked).toBe(0);
       expect(browserErrors).toBe(0);
       return {
