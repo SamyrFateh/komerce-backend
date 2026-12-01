@@ -369,7 +369,11 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   let printReads=0;
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/'+alloc+'/print?format=thermal',route=>{
     printReads++;
-    return route.fulfill({contentType:'text/html',body:'<section class="ticket"><div class="destination">KM · M01</div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">TEST-UNIT-01</div></section>'});
+    return route.fulfill({contentType:'text/html',body:'<section class="ticket"><div class="destination">KM · M01</div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'});
+  });
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/resolve?*',route=>{
+    const code=new URL(route.request().url()).searchParams.get('code');
+    return route.fulfill({json:{ok:true,label:{target_type:'ARTICLE',short_alias:'ABCD2345',allocation_id:alloc,purchase_order_id:code==='ABCD2345'?poId:otherId}}});
   });
   page.on('dialog',dialog=>dialog.accept());
   await page.locator('[data-hub-po-pilot-toggle]').click();
@@ -400,12 +404,19 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   expect(issued).toBe(true);
   await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('1 QR émis pour cette allocation');
   await expect(cell.getByRole('link',{name:'Réimprimer les étiquettes'})).toBeVisible();
-  const unit=cell.locator('[data-hub-article-unit="TEST-UNIT-01"]');
+  const unit=cell.locator('[data-hub-article-unit="ABCD2345"]');
   await expect(unit).toBeVisible();
-  await expect(unit.getByRole('img',{name:'QR TEST-UNIT-01'})).toHaveAttribute('src',/^data:image\/png;base64,/);
+  await expect(unit.getByRole('img',{name:'QR ABCD2345'})).toHaveAttribute('src',/^data:image\/png;base64,/);
   await expect(unit).toContainText('KM · M01');
   await expect(unit).toContainText('vérification individuelle non projetée');
   expect(printReads).toBeGreaterThan(0);
+  const scanner=cell.getByRole('textbox',{name:'Scanner QR article après collage'});
+  await scanner.fill('ABCD2346');await scanner.press('Enter');
+  await expect(cell.getByText('QR refusé : QR hors du dossier courant')).toBeVisible();
+  await expect(unit).toContainText('vérification individuelle non projetée');
+  await scanner.fill('ABCD2345');await scanner.press('Enter');
+  await expect(unit).toContainText('QR reconnu · contrôle non enregistré');
+  await expect(scanner).toHaveValue('');
   expect(qualityWrites).toEqual(['IDENTIFIED','QUALITY_CHECKED']);
   expect(writes).toHaveLength(1);
   await expect(cell.locator('[data-hub-pdf-article-a4]')).toHaveCount(1);

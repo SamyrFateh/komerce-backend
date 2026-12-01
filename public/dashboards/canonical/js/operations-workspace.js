@@ -1058,7 +1058,7 @@
 
   // Reuse the capability-gated print representation; only copy validated image
   // data and text into newly created DOM nodes. Never insert the print document.
-  async function renderIssuedArticleUnits(doc,context,line,issued,host){
+  async function renderIssuedArticleUnits(doc,context,line,issued,host,scanTargets){
     try{
       const href=endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/print?format=thermal');
       const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
@@ -1085,9 +1085,10 @@
         const articleCell=text(doc,'td','',line.product||'Article · Non projeté');
         const image=doc.createElement('img');image.src=unit.src;image.alt='QR '+unit.alias;image.width=144;image.height=144;
         articleCell.appendChild(image);
-        tr.append(articleCell,text(doc,'td','',unit.destination),text(doc,'td','',unit.alias),
-          text(doc,'td','','Étiquette émise · vérification individuelle non projetée'));
+        const status=text(doc,'td','','Étiquette émise · vérification individuelle non projetée');
+        tr.append(articleCell,text(doc,'td','',unit.destination),text(doc,'td','',unit.alias),status);
         body.appendChild(tr);
+        scanTargets.set(unit.alias,{line,status});
       }
       table.appendChild(body);host.replaceChildren(table);
     }catch(error){
@@ -1095,9 +1096,46 @@
     }
   }
 
+  // A resolution is a read, not a physical custody event. Never persist or
+  // promote it to a durable label verification or packing authorization here.
+  function renderArticleLabelScan(doc,context,targets){
+    const wrapper=doc.createElement('div');wrapper.className='kmc-workspace-receive-footer';
+    const input=doc.createElement('input');input.type='text';input.autocomplete='off';input.maxLength=128;
+    input.placeholder='Scanner le QR après collage';input.setAttribute('aria-label','Scanner QR article après collage');
+    const button=makeActionButton(doc,'Vérifier','resolve-article-label');
+    const feedback=text(doc,'p','kmc-workspace-note','Contrôle d’identité uniquement · preuve de collage non enregistrée.');
+    feedback.setAttribute('role','status');
+    let busy=false;
+    const verify=async()=>{
+      if(busy)return;
+      const code=input.value.trim().toUpperCase();
+      if(!code)return;
+      if(!/^KQ1_[A-F0-9]{32}$/.test(code)&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){
+        feedback.textContent='QR ou alias article invalide.';input.select?.();return;
+      }
+      busy=true;button.disabled=true;input.disabled=true;
+      try{
+        const result=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code}));
+        const label=result.label,target=targets.get(label?.short_alias);
+        if(label?.target_type!=='ARTICLE'||!target||!target.line.purchase_order_id||
+          String(label.allocation_id)!==String(target.line.allocation_id)||
+          String(label.purchase_order_id)!==String(target.line.purchase_order_id))throw Error('QR hors du dossier courant');
+        target.status.textContent='QR reconnu · contrôle non enregistré';
+        feedback.textContent='QR '+label.short_alias+' reconnu dans ce dossier. Preuve de collage non enregistrée.';
+        input.value='';
+      }catch(error){
+        feedback.textContent='QR refusé : '+String(error.message||'contrôle impossible');
+        input.select?.();
+      }finally{busy=false;button.disabled=false;input.disabled=false;input.focus?.();}
+    };
+    button.addEventListener('click',()=>void verify());
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void verify();}});
+    wrapper.append(input,button,feedback);return wrapper;
+  }
+
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
     const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
-    const labelRows=new Map();
+    const labelRows=new Map(),scanTargets=new Map();
     fillable.filter(line=>line.allocation_id&&Number(line.quantity)>0).forEach(line=>{
       const key=String(line.allocation_id);
       const old=labelRows.get(key);
@@ -1136,10 +1174,13 @@
         if(!includeHistory&&issued>0){
           const units=text(doc,'div','kmc-workspace-note','Chargement des QR unitaires…');
           units.setAttribute('data-hub-article-units','');units.setAttribute('aria-live','polite');
-          labelSection.appendChild(units);void renderIssuedArticleUnits(doc,context,line,issued,units);
+          labelSection.appendChild(units);void renderIssuedArticleUnits(doc,context,line,issued,units,scanTargets);
         }
       }
 
+    if(!includeHistory&&Array.from(labelRows.values()).some(line=>line.issued_label_count>0)){
+      labelSection.appendChild(renderArticleLabelScan(doc,context,scanTargets));
+    }
     if(includeHistory){
       const history=doc.createElement('button');history.type='button';
       history.setAttribute('data-hub-article-label-reprints','');
