@@ -578,6 +578,13 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await multi.getByRole('spinbutton',{name:'Quantité à retourner : Article 2'}).fill('1');
   await multi.getByRole('checkbox',{name:'Quantité confirmée : Article 2'}).check();
   await expect(form.getByRole('status')).toContainText('33 à emballer · 1 à retourner');
+  await expect(multi).toHaveAttribute('data-hub-quality-tone','defect');
+  await expect(multi.locator('[data-hub-quality-line-summary]')).toHaveText('4 conformes · 1 défaut(s) · 0 reliquat');
+  const single=form.locator('[data-hub-quality-sku="sku-2"]');
+  await single.getByRole('checkbox',{name:'Non reçu : Article 3'}).check();
+  await expect(single).toHaveAttribute('data-hub-quality-tone','gap');
+  await expect(single.locator('[data-hub-quality-line-summary]')).toHaveText('0 conformes · 0 défaut(s) · 1 reliquat');
+  await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
   await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-v3-density-'+width+'x'+height+'.png',fullPage:false});
