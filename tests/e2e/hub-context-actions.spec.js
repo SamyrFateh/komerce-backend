@@ -425,7 +425,7 @@ test.describe('Journal immuable par étape',()=>{
 
 test('Navigation Hub : Kanban et Direction sans bouton cockpit concurrent',async({page})=>{
   const {posts,reads}=await mount(page,{role:'admin',v8:true});
-  // V42 : le poste Opérations n'a ni second en-tête ni navigation ; « Gestion » mène à la Direction, qui porte la navigation.
+  // V42 : Opérations et Gestion partagent le même poste ; aucune navigation cockpit concurrente.
   await expect(page.locator('[data-hub-branch]')).toHaveCount(0);
   await expect(page.locator('[data-hub-v8-manage]')).toHaveText('Gestion');
   await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
@@ -437,18 +437,20 @@ test('Navigation Hub : Kanban et Direction sans bouton cockpit concurrent',async
   expect(reads.some(url=>url.startsWith('/api/hub/director-todo'))).toBe(false);
   await page.locator('[data-hub-v8-manage]').click();
   await expect(page).toHaveURL(/branch=direction/);
-  await expect(page.locator('[data-hub-branch]')).toHaveCount(3);
-  await expect(page.locator('[data-hub-branch="requests"]')).toBeVisible();
-  await expect(page.locator('[data-hub-director-todo]')).toBeVisible();
-  await expect(page.locator('[data-hub-v3-pilotage]')).toBeVisible();
-  await page.locator('[data-hub-v3-pilot-filter="decide"]').click();
-  await expect(page.locator('[data-hub-v3-gestion]')).toBeVisible();
-  const dossier=page.locator('[data-hub-v3-dossier]').filter({has:page.locator('[data-hub-director-task="AUTHORIZE_COMMITMENT"]')});
-  await expect(dossier).toHaveCount(1);
-  await dossier.locator('summary').click();
-  await expect(page.locator('[data-hub-director-task="AUTHORIZE_COMMITMENT"]')).toBeVisible();
+  const management=page.locator('[data-hub-v42-management]');
+  await expect(management).toBeVisible();
+  await expect(page.locator('[data-hub-branch]')).toHaveCount(0);
+  await expect(page.locator('[data-hub-director-todo]')).toHaveCount(0);
+  await expect(management.getByRole('navigation',{name:'Rubriques de gestion'}).getByRole('button')).toHaveText(['Activité','Achats & fournisseurs','Finance & coûts','Administration']);
+  await expect(management.locator('[data-hub-management-section="activity"]')).toBeVisible();
+  await management.getByRole('button',{name:'Achats & fournisseurs'}).click();
+  await expect(management.locator('[data-hub-management-section="purchase-register"]')).toContainText('PO-302');
+  await management.getByRole('button',{name:'Finance & coûts'}).click();
+  await expect(management.locator('[data-hub-management-section="supplier-payment"]')).toContainText('Aucune preuve de débit');
+  await management.getByRole('button',{name:'Administration'}).click();
+  await expect(management.locator('[data-hub-management-section="decision-journal"]')).toBeVisible();
   await expect(page.locator('[data-hub-global-order]')).toHaveCount(0);
-  await page.locator('[data-hub-branch="operations"]').click();
+  await management.getByRole('link',{name:'Opérations',exact:true}).click();
   await expect(page.locator('[data-hub-po-v8]')).toBeVisible();
   await expect(page.locator('[data-hub-global-order]')).toHaveCount(0);
   await expect(page.locator('[data-hub-director-todo]')).toHaveCount(0);
