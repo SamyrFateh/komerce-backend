@@ -299,13 +299,13 @@ test('reference configuration is secondary to the grid and uses shared canonical
   expect(view.children.indexOf(grid)).toBeLessThan(view.children.indexOf(config));
   expect(config.children[0].textContent).toBe('Configurer les centres');
   expect(config.open).toBeFalsy();
-  expect(find(config,'Initialiser les centres et familles')).toBeTruthy();
+  expect(find(config,'Initialiser les centres, familles et postes')).toBeTruthy();
   const fields=all(config).filter(n=>n.tag==='input');
   expect(fields.map(n=>n.name)).toEqual(['code','label','reason']);
   expect(fields.every(n=>n.className==='kmc-filter-control')).toBe(true);
   expect(all(config).filter(n=>n.tag==='label').every(n=>n.className==='kmc-filter-field')).toBe(true);
   const readOnly=createV7CostCenters(doc,{...model,central:false},actions);
-  expect(find(readOnly,'Initialiser les centres et familles')).toBeUndefined();
+  expect(find(readOnly,'Initialiser les centres, familles et postes')).toBeUndefined();
   find(view,'Consulter').click();
   const detailConfig=view.children.find(n=>n.tag==='details');
   expect(detailConfig.children[0].textContent).toBe('Configurer ce centre');
@@ -330,17 +330,18 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
  expect(texts(missing)).toContain('Non disponible');expect(texts(missing)).not.toContain('999,99 KMF');
  });
 
- test('V13 separates six canonical center cards from unclassified legacy facts',()=>{
+ test('V13 exposes only six canonical center cards, never a legacy center drill-down',()=>{
  const analyticalCenters=[['PUR','Achats'],['LOG','Logistique'],['MKT','Marketing'],['SAL','Commercialisation'],['SAV','SAV'],['STR','Structure']].map(([code,label])=>({code,label}));
  const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters,centers:[{id:'a',code:'LOG',label:'Logistique'},{id:'old',code:'HUB_CENTRAL',label:'Hub central'}]};
  const host=createV7CostCenters(doc,model);
  const grids=all(host).filter(n=>n.className==='kmc-v7-center-grid');
- expect(grids[0].children).toHaveLength(6);expect(grids[1].children).toHaveLength(1);
- expect(texts(host)).toContain('À qualifier · anciennes références (1)');
+ expect(grids).toHaveLength(1);expect(grids[0].children).toHaveLength(6);
+ expect(texts(host)).not.toContain('À qualifier · anciennes références (1)');
+ expect(texts(host)).not.toContain('Hub central');
  expect(texts(host).filter(t=>t==='Référence non initialisée')).toHaveLength(5);
  expect(texts(host).some(t=>t.includes('consolidation des centres à rapprocher'))).toBe(true);
  expect(all(grids[0]).filter(n=>n.tag==='button')).toHaveLength(1);
- find(grids[1],'Consulter').click();expect(texts(host)).toContain('Hub central');
+
  });
 
 test('V13 invoices reuse the canonical consumer with the selected scope and month',async()=>{
@@ -415,3 +416,19 @@ test('group center cards display consolidated amounts, keep edits central and sh
  find(host,'Consulter référence centrale').click();
  expect(texts(host)).toContain('100,00 EUR');expect(texts(host)).not.toContain('300,00 EUR');
 });
+
+ test('V13 source costs use the server currency projection on cards and post details, preserving missing amounts',()=>{
+ const freight={centerCode:'LOG',observedAmountKmf:'100.10',coveredShipments:1,totalShipments:2,coverage:'PARTIAL'};
+ const customs={centerCode:'LOG',observedAmountKmf:null,coveredShipments:0,totalShipments:2,coverage:'NO_OBSERVATIONS'};
+ const model={scope:'MARKET',marketCode:'CM',analyticalCenters:[{code:'LOG',label:'Logistique'}],centers:[{id:'a',code:'LOG',label:'Logistique'}],families:[{id:'f',center_id:'a',label:'Transport et douane'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Fret',sourceCostObservation:freight,acceptsStructureActual:false},{id:'q',center_id:'a',family_id:'f',label:'Douane',sourceCostObservation:customs,acceptsStructureActual:false}],sourceCostObservations:{FRET:freight,DOUANE:customs},activityCurrencyProjection:{currency:'XAF',fxStatus:'GOVERNED_KMF_PROJECTION',amounts:{'100.10':'133'}}};
+ const host=createV7CostCenters(doc,model);
+ expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
+ expect(texts(host)).toContain('Aucune observation documentée');
+ expect(texts(host)).not.toContain('100,1 KMF');
+ find(host,'Consulter').click();
+ find(host,'Fret').click();
+ expect(texts(host)).toContain('Coût source observé · réception relais');
+ expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
+ find(host,'Douane').click();
+ expect(texts(host)).toContain('Aucune observation documentée');
+ });
