@@ -1232,7 +1232,7 @@
           if(serial!==sequence||!section.open)return;
           if(!Array.isArray(data.anomalies))throw Error('Projection incidents indisponible');
           content.replaceChildren();
-          const states={open:'Ouverte',investigating:'En cours de traitement',resolved:'Résolue',closed:'Clôturée'};
+          const states={open:'Ouverte',investigating:'En cours de traitement',resolved:'Résolue',dismissed:'Classée sans suite',closed:'Clôturée'};
           for(const incident of data.anomalies){
             const card=make(doc,'div','kmc-hub-po-v8-order');
             card.append(make(doc,'strong','',incident.title||'Anomalie fournisseur'),
@@ -1385,7 +1385,7 @@
         const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception en cours':'Étape à vérifier';
         card.appendChild(make(doc,'strong','kmc-hub-po-card-ref',displayPORef(p)));
         card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
-        if(lane==='purchasing'||visualView!=='board'){
+        if(lane==='purchasing'||visualView==='archive'){
           card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier||'Fournisseur non renseigné'));
           const mode=p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':'Mode non projeté';
           // Montant projeté par le serveur (somme des lignes, devise de la PO) ; sinon « non projeté », jamais reconstitué.
@@ -1394,9 +1394,19 @@
           card.appendChild(make(doc,'small','kmc-hub-po-card-amount',money+' · '+mode));
         }else if(lane==='hub_receipt'&&p.supplier)card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier));
         if(visualView==='exceptions'){
-          const state=make(doc,'strong','kmc-hub-po-exception-status',stage<0?'Étape à vérifier':'À traiter');
-          state.setAttribute('data-hub-po-exception-status','');card.appendChild(state);
-          for(const e of p.exceptions||[])card.appendChild(make(doc,'small','',e.reason||e.kind));
+          const labels={
+            PO_ISSUED_NOT_SENT:'Envoi fournisseur à attester',
+            PO_SENT_UNCONFIRMED:'Confirmation fournisseur attendue',
+            PO_MISSING_QTY:'Écart de réception',
+          };
+          const signals=(p.exceptions||[]).map(e=>[labels[e.kind]||'Signal opérationnel',e.reason]);
+          if(!signals.length||stage<0)signals.push([stage<0?'Étape à vérifier':'Écart de réception',
+            p.anomalies>0?p.anomalies+' article(s) avec un écart constaté':null]);
+          for(const [label,reason] of signals){
+            const state=make(doc,'strong','kmc-hub-po-exception-status',label);
+            state.setAttribute('data-hub-po-exception-status','');card.appendChild(state);
+            if(reason)card.appendChild(make(doc,'small','',reason));
+          }
           const fact=lastPOFact(p);
           const marker=make(doc,'small','kmc-hub-po-v8-muted',fact?'Dernier fait attesté : '+fact:'Date du dernier fait non disponible');
           marker.setAttribute('data-hub-po-exception-date','');card.appendChild(marker);
