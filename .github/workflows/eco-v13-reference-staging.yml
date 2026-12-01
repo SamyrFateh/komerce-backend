@@ -68,7 +68,7 @@ jobs:
           (async()=>{let ctx;try{
             assert.equal(process.env.KOMERCE_ENV,'staging');assert.equal(process.env.STAGING_BASE_URL,base);assert.equal((await db.query('SHOW default_transaction_read_only')).rows[0].default_transaction_read_only,'on');
             await pin();save();
-            ctx=await request.newContext({baseURL:base,maxRedirects:0});
+            ctx=await request.newContext({baseURL:base,maxRedirects:0,extraHTTPHeaders:{Origin:base}});
             const login=await ctx.post('/api/auth/login',{data:{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD}});assert.equal(login.status(),200,'LOGIN');
             const me=await ctx.get('/api/auth/me');assert.equal(me.status(),200);assert.equal((await me.json()).role,'admin','ACTOR');
             const markets=(await db.query("SELECT id,code,is_active,lifecycle_status FROM markets WHERE code IN ('KM','CM','CG','DJ','YT') ORDER BY code")).rows;
@@ -82,7 +82,7 @@ jobs:
               if(!beforeModel.costCapabilities?.reference){x.status='BLOCKED_AUTHORITY';continue;}
               const before=await snapshot(scope.id);x.before=compact(before);
               await pin();
-              const first=await ctx.post(path+'/initialize',{data:{}});x.initHttp=first.status();assert.equal(first.status(),200,'INIT_'+scope.code);x.created=await first.json();save();
+              const first=await ctx.post(path+'/initialize',{data:{}});x.initHttp=first.status();if(!first.ok()){const err=await first.json().catch(()=>({}));x.refusalCode=String(err.code||err.error||'HTTP_'+first.status()).slice(0,120);save();}assert.equal(first.status(),200,'INIT_'+scope.code);x.created=await first.json();save();
               const after=await snapshot(scope.id);verify(after);
               for(const row of before.rows)assert.ok(after.rows.some(r=>JSON.stringify(r)===JSON.stringify(row)),'EXISTING_REFERENCE_CHANGED');
               assert.deepEqual(after.posts,before.posts,'POSTS_CHANGED');
