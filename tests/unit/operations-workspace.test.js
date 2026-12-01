@@ -332,3 +332,22 @@ test('V42 C9/pagination : retrait d\'un article et chargement explicite de la su
   expect(src).toContain('data-supply-fillable-more');
   expect(src).toContain('fillable_offset');
 });
+
+
+describe('V42 lot 2 — libellés de réception et de destination', () => {
+  const ui = require('../../public/dashboards/canonical/js/operations-workspace.js');
+  test('réception et contrôle : ne pas exposer une identité technique', () => {
+    expect(ui.receiptDisplayReference('SUPPLIER_PACKAGE-123e4567-e89b-12d3-a456-426614174000')).toBe('Réception fournisseur');
+    expect(ui.receiptDisplayReference('123e4567-e89b-12d3-a456-426614174000')).toBe('Réception fournisseur');
+    expect(ui.receiptDisplayReference('LIV-0142')).toBe('LIV-0142');
+    expect(ui.receiptDisplayReference(null)).toBe('Non projeté');
+  });
+  test('atelier multi-KOMBOX et constitution du départ : rails lisibles', () => {
+    expect(ui.requestedRailLabel('SEA_STANDARD')).toBe('Maritime');
+    expect(ui.requestedRailLabel('AIR_EXPRESS')).toBe('Aérien');
+    expect(ui.requestedRailLabel(null)).toBe('À affecter');
+    expect(ui.requestedRailLabel(undefined)).toBe('Non projeté');
+    expect(ui.requestedRailLabel('UNRECOGNIZED_INTERNAL')).toBe('Non projeté');
+    expect(ui.workshopDestinationLabel({ relayCode:'AJ01', rail:'SEA_STANDARD' })).toBe('AJ01 · Maritime (rail demandé)');
+  });
+});
