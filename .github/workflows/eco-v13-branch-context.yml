@@ -9,6 +9,9 @@ on:
       - 'tests/unit/pricing-economic-cockpit.test.js'
       - 'tests/e2e/pricing-atelier-mock.spec.js'
       - 'services/economic-cost-reference-service.js'
+      - 'services/economic-cost-center-read-model.js'
+      - 'public/dashboards/canonical/js/market-readonly-views.js'
+      - 'public/dashboards/canonical/js/app.js'
       - 'tests/unit/market-control-plane-service.test.js'
       - 'tests/integration/economic-cost-center-api-postgres.test.js'
 permissions:
@@ -29,10 +32,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Context for shared refacturation presentation
+        run: |
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/market-readonly-views.js public/dashboards/canonical/js/app.js
+          npm run arch:impact -- public/dashboards/canonical/js/market-readonly-views.js
+          npm run arch:impact -- public/dashboards/canonical/js/app.js
       - name: Syntax and targeted unit contracts
         run: |
           node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
           node --check tests/e2e/pricing-atelier-mock.spec.js
           node --check services/economic-cost-reference-service.js
           node --check tests/integration/economic-cost-center-api-postgres.test.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js
+          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js
