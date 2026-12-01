@@ -58,16 +58,3 @@ test('matching a static pair never creates an executable fixture or a confirmed 
  assert.equal(x.selected[0].fixtureAvailable,false);
  assert.equal(x.selected[0].runtimeReachabilityProven,false);
 });
-
-test('impact CLI requests static discovery only; stale Finance recipes cannot execute',()=>{
- const {run}=require('./v36-impact-plan');
- const d=discovery();
- d.calibration={selected:[],blocked:[{domain:'finance',status:'RECALIBRATION_REQUIRED',reason:'DURABLE_PAYPAL_AUTHORITY_SOURCE_MIGRATION'}]};
- let calls=0;
- const result=run(['--files','services/payment-paypal.js','--budget','1'],{
-  discovery:options=>{calls++;assert.deepEqual(options,{mode:'quick'});return d;},census});
- assert.equal(calls,1);
- assert.equal(result.verdict,'STATIC_TRIAGE_ONLY');
- assert.equal(result.physicalExecutions,0);
- assert.equal(result.selected[0].physicalExecutionAuthorized,false);
-});

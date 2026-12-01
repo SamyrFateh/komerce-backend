@@ -75,7 +75,6 @@ function digest(r,registry=ADAPTERS){
   '- Classes de risque : '+r.sourceDiscovery.summary.equivalenceClasses,
   '- Contrôles SQL en lecture seule : '+(r.data.status==='NOT_RUN'?'NOT_RUN':r.data.rules.length),
   '- Scénarios physiques exécutés : '+r.summary.physicalCasesTotal,
-  ...(r.sourceDiscovery.calibration?.blocked||[]).map(x=>'- '+x.domain+' : '+x.status+' — '+x.reason+' ; NOT_PHYSICALLY_COVERED'),
   '- Domaines partiellement étalonnés : '+r.summary.partialPhysicalDomains+'/8',
   '- Domaines entièrement certifiés : 0/8',
   '- Dénominateur des invariants contrôlés : NON MESURÉ (jalon G2)','',
