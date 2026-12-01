@@ -702,3 +702,34 @@ test('Engagement agent : attente seule et commandes à la demande',async({page})
  await expect(page.locator('[data-client-requests="hub"]')).toHaveCount(0);
  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
 });
+
+
+test('V42 lot 2 : récapitulatif PO latéral, trois vues et aucune mutation',async({page})=>{
+  const poId='10000000-0000-4000-8000-000000000001';
+  const technicalReceipt='SUPPLIER_PACKAGE-123e4567-e89b-12d3-a456-426614174000';
+  const board={...BOARD,purchase_orders:[{
+    id:poId,reference:'PO-RECAP-V42',market:'KM',supplier:'Fournisseur test',order_count:1,
+    order_references:['KM-100'],ordered:3,expected:3,received:1,missing:2,
+    purchase_step:'received',receipt_evidence:[{reference:technicalReceipt,state:'SUPERSEDED',received_at:'2026-11-29T10:00:00Z'}],
+    order_lines:[{order_ref:'KM-100',product:'Article test V42',ordered:3,expected:3,received:1,missing:2}],
+    boxed_quantity:0,dispatched_quantity:0,handed_quantity:0,
+  }]};
+  const calls=await mount(page,'agent_hub','',board,true);
+  await page.locator('[data-hub-po-v8-card="'+poId+'"]').click();
+  await page.locator('[data-hub-po-recap-open]').click();
+  const recap=page.getByRole('dialog',{name:'Récapitulatif du dossier PO'});
+  await expect(recap).toBeVisible();
+  await expect(recap.getByText('Article test V42')).toBeVisible();
+  await expect(recap.getByText('1 reçus / 3 commandés · Reliquat 2')).toBeVisible();
+  await expect(recap.getByText('Réception fournisseur · Remplacée · 2026-11-29T10:00:00Z')).toBeVisible();
+  await expect(recap).not.toContainText(technicalReceipt);
+  await expect(recap).not.toContainText('SUPERSEDED');
+  await recap.getByRole('button',{name:'Commandes',exact:true}).click();
+  await expect(recap.getByRole('heading',{name:'KM-100'})).toBeVisible();
+  await recap.getByRole('button',{name:'Destinations',exact:true}).click();
+  await expect(recap.getByText('Destinations par article : Non projeté')).toBeVisible();
+  await recap.getByRole('button',{name:'Fermer',exact:true}).click();
+  await expect(recap).toBeHidden();
+  await expect(page.locator('[data-hub-po-recap-open]')).toBeVisible();
+  expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
+});
