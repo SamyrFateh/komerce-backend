@@ -789,23 +789,45 @@
     render();return host;
   }
 
+  function createV13HubActivity(doc,model){
+    const host=el(doc,'section','kmc-v7-centers kmc-v13-hub-activity');
+    const data=model?.scope==='GROUP'?model.hubActivity:null;
+    host.append(el(doc,'h3','','Activité du Hub'),el(doc,'p','kmc-v7-coverage','Charges documentées sur les références Hub uniquement. Services centraux et charges non qualifiées exclus. Sous-total de structure, couverture économique partielle.'));
+    if(!data){host.append(el(doc,'p','kmc-v7-coverage','Données Hub non disponibles.'));return host;}
+    const metric=(label,amount)=>{const n=el(doc,'div','kmc-v7-metric');n.append(el(doc,'span','',label),el(doc,'strong','',v7Money(amount)));return n;};
+    const kpis=el(doc,'div','kmc-v7-kpis');
+    kpis.append(metric('Budget enregistré',data.budgetSummary?.totalEur),metric('Engagements ouverts',data.commitmentSummary?.totalEur),metric('Charges constatées · structure partielle',data.structureEvidence?.amountEur),metric('Disponible · sur faits enregistrés',data.recordedBalance?.recordedAvailableEur));
+    host.append(kpis);
+    const table=el(doc,'table','kmc-v13-rule-table'),thead=el(doc,'thead',''),head=el(doc,'tr','');
+    for(const label of ['Poste','Centre source','Réel EUR'])head.append(el(doc,'th','',label));
+    thead.append(head);table.append(thead);const body=el(doc,'tbody','');
+    for(const p of data.posts||[]){const tr=el(doc,'tr','');tr.append(el(doc,'td','',p.label),el(doc,'td','',p.centerCode||'À qualifier'),el(doc,'td','',v7Money(p.structureEvidence?.amountEur)));body.append(tr);}
+    table.append(body);host.append(table);
+    if(!data.posts?.length)host.append(el(doc,'p','kmc-v7-coverage','Aucun poste Hub explicitement identifié ; aucun zéro déduit.'));
+    return host;
+  }
+
   function createV7V6Tabs(doc, model, initial='overview', onTabChange,actions){
     const shell=el(doc,'section','kmc-v7v6-tabs kmc-v13-workspace'),nav=el(doc,'nav','kmc-v13-nav'),content=el(doc,'div','kmc-v7v6-content');
     nav.setAttribute('aria-label','Atelier économique');
     const defs=[['overview','Vue d’ensemble','Situation et alertes'],['centers','Centres de coûts','Budgets, engagements, dépenses'],['activity','Activité','Expéditions et rapprochements'],['profit','Rentabilité','Contribution et résultat'],['invoices','Refacturation marchés','Relations Hub / marchés'],['rules','Règles d’imputation',model.scope==='GROUP'?'Paramétrage central · lecture seule':'Référentiel commun · lecture seule']];
     let active=defs.some(d=>d[0]===initial)?initial:'overview';
     const tabs=[];
+    let activityMode=actions?.initialHubActivity&&model.scope==='GROUP'?'hub':'shipments';
     function render(){
       for(const [key,btn] of tabs)btn.setAttribute('aria-pressed',String(key===active));
       content.replaceChildren();
       if(active==='overview')content.append(createV13Overview(doc,model,select));
       else if(active==='centers')content.append(createV7CostCenters(doc,model,actions));
       else if(active==='activity'){
-        if(model.scope==='GROUP'&&actions?.hubActivityHref){
+        if(model.scope==='GROUP'&&model.hubActivity){
           const nav=el(doc,'div','kmc-v13-activity-links');
-          const a=el(doc,'a','kmc-v7-action','Activité du Hub');a.href=actions.hubActivityHref;nav.append(a);content.append(nav);
+          for(const [key,label] of [['shipments','Expéditions'],['hub','Activité du Hub']]){
+            const b=el(doc,'button','kmc-v7-family',label);b.type='button';b.setAttribute('aria-pressed',String(activityMode===key));b.addEventListener('click',()=>{activityMode=key;render();});nav.append(b);
+          }
+          content.append(nav);
         }
-        content.append(createV6Activity(doc,model));
+        content.append(activityMode==='hub'&&model.scope==='GROUP'&&model.hubActivity?createV13HubActivity(doc,model):createV6Activity(doc,model));
       }
       else if(active==='profit')content.append(createV6Profitability(doc,model,actions));
       else if(active==='invoices')content.append(createV13Refacturation(doc,model,actions));
@@ -835,7 +857,7 @@
     status.setAttribute('role','status');
     const content=el(doc,'div','kmc-v7v6-session-content');
     host.append(status,content);
-    let generation=0, active=options.initialTab==='invoices'?'invoices':'overview', disposed=false, currentModel=null;
+    let generation=0, active=['invoices','activity'].includes(options.initialTab)?options.initialTab:'overview', disposed=false, currentModel=null;
     const context={...options,requestedMarket:options.requestedMarket||null};
     const centerState={centerId:null,familyId:null,postId:null};
     async function refresh(periodStart=initialPeriod){
@@ -862,7 +884,7 @@
         const actions={centerState,
           allowedMarkets:options.user?.role==='admin'?(options.adminContext?.access?.allowedMarkets||[]):[],
           mountRefacturation:options.mountRefacturation,
-          hubActivityHref:options.user?.role==='admin'?'/admin/hub':null,
+          initialHubActivity:options.initialHubActivity===true,
           loadObservedCost: context.requestedMarket ? () => workspace.jsonRequest(context.fetch,
             '/api/admin/costing/products/margin-steering?market_code='+encodeURIComponent(context.requestedMarket)+'&since_days=90') : null,
           ...(context.requestedMarket && options.user?.role==='admin' ? {
@@ -2510,7 +2532,7 @@
     }
     period.value=selected;
     controls.append(period);header.append(copy,controls);
-    const session=createV7V6Session(doc,workspace,{...options,initialTab:rootObject?.location?.hash==='#refacturation-marches'?'invoices':'overview',mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
+    const session=createV7V6Session(doc,workspace,{...options,initialTab:rootObject?.location?.hash==='#refacturation-marches'?'invoices':rootObject?.location?.hash==='#activite-hub'?'activity':'overview',initialHubActivity:rootObject?.location?.hash==='#activite-hub',mountRefacturation:rootObject?.KomerceMarketReadonlyViews?.mount
       ? (root,marketCode,periodStart)=>rootObject.KomerceMarketReadonlyViews.mount({root,marketCode,periodStart,viewKeys:['cost-statement']}) : null},selected);
     rootNode.__economicV7V6Session=session;
     period.addEventListener('change',()=>session.refresh(period.value));

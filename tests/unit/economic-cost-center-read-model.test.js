@@ -269,3 +269,17 @@ test('fixed-cost coverage is derived separately from closure evidence; zero or a
  expect(fixedCoveragePercent({contributionKmf:'100.00',structureKmf:'0.00'})).toBeNull();
  expect(fixedCoveragePercent({})).toBeNull();
 });
+
+test('Hub activity selects explicitly owned posts only, no generic LOG, service or unmapped expenses',async()=>{
+ const {projectHubActivity}=require('../../services/economic-cost-center-read-model');
+ const centers=[{id:'h',code:'HUB_CENTRAL'},{id:'l',code:'LOG'},{id:'s',code:'STR'}];
+ const families=[{id:'hf',center_id:'l',code:'HUB'},{id:'lf',center_id:'l',code:'TRANSPORT'}];
+ const posts=[{id:'a',center_id:'h',label:'Legacy Hub'},{id:'b',center_id:'l',family_id:'hf',label:'Hub V13'},{id:'c',center_id:'l',family_id:'lf'},{id:'d',center_id:'s'}];
+ const structureEvents=[{post_id:'a'},{post_id:'b'},{post_id:'c'},{post_id:'d'},{post_id:null}];
+ const projector=jest.fn(async()=>({amountEur:'30.00'}));
+ const result=await projectHubActivity({centers,families,posts,structureEvents},projector);
+ expect(result.posts.map(p=>p.id)).toEqual(['a','b']);
+ expect(projector).toHaveBeenCalledWith(structureEvents.slice(0,2));
+ expect(result.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
+ expect(result.budgetSummary.totalEur).toBeNull();
+});

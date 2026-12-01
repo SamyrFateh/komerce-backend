@@ -369,3 +369,13 @@ test('central V13 rules are a scoped read-only reference, never active allocatio
   expect(find(view,'Valider')).toBeUndefined();
   find(view,'← Centres de coûts').click();expect(texts(view)).toContain('Centres de coûts');
 });
+
+test('Hub activity subview uses server evidence and is absent on a market scope',()=>{
+ const data={status:'PARTIAL_REFERENCE_EVIDENCE',structureEvidence:{amountEur:'30.00'},posts:[{id:'hub',label:'Personnel Hub',centerCode:'LOG',structureEvidence:{amountEur:'30.00'}}]};
+ const group=createV7V6Tabs(doc,{...activityModel,scope:'GROUP',hubActivity:data},'activity');
+ find(group,'Activité du Hub').click();
+ expect(texts(group)).toContain('Personnel Hub');expect(texts(group)).toContain('30,00 EUR');
+ find(group,'Expéditions').click();expect(texts(group)).not.toContain('Personnel Hub');
+ const market=createV7V6Tabs(doc,{...activityModel,scope:'MARKET',hubActivity:data},'activity');
+ expect(find(market,'Activité du Hub')).toBeUndefined();expect(texts(market)).not.toContain('Personnel Hub');
+});

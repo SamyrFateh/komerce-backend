@@ -854,6 +854,24 @@ async function readCostCenters(actor,raw,{preparationOnly=false}={}){
     return model;
   }catch(e){try{await client.query('ROLLBACK');}catch(_){}throw e;}finally{client.release();}
 }
+// The Hub is a responsibility, not an analytical cost center. Only explicit
+// Hub reference identities may enter this limited read projection. In particular
+// generic LOG, central structure and unmapped facts are not guessed to be Hub.
+async function projectHubActivity({centers,families,posts,structureEvents},projectStructure){
+  const legacyIds=new Set(centers.filter(c=>c.code==='HUB_CENTRAL').map(c=>c.id));
+  const logIds=new Set(centers.filter(c=>c.code==='LOG').map(c=>c.id));
+  const hubFamilyIds=new Set(families.filter(f=>logIds.has(f.center_id)&&f.code==='HUB').map(f=>f.id));
+  const selected=posts.filter(p=>legacyIds.has(p.center_id)||logIds.has(p.center_id)&&hubFamilyIds.has(p.family_id));
+  const ids=new Set(selected.map(p=>p.id));
+  const centerMap=new Map(centers.map(c=>[c.id,c]));
+  return {
+    status:'PARTIAL_REFERENCE_EVIDENCE',
+    budgetSummary:budgetSummary(selected),commitmentSummary:commitmentSummary(selected),
+    structureEvidence:await projectStructure(structureEvents.filter(e=>ids.has(e.post_id))),
+    recordedBalance:recordedBalanceSummary(selected),
+    posts:selected.map(p=>({id:p.id,label:p.label,centerCode:centerMap.get(p.center_id)?.code||null,structureEvidence:p.structureEvidence,recordedBalance:p.recordedBalance}))
+  };
+}
 async function readCostCentersSnapshot(actor,input,client,central,globalRead,{preparationOnly=false}={}){
     const marketId=await resolveScope(client,actor,input.marketCode,globalRead,{preparationOnly});
     const costCapabilities=await costAuthority.project(client,actor,input.marketCode,marketId,central,{preparationOnly});
@@ -922,6 +940,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     for(const p of model)p.recordedBalance=recordedPostBalance(p);
     const centerModels=await Promise.all(centers.map(async c=>({...c,budgetSummary:budgetSummary(model.filter(p=>p.center_id===c.id)),commitmentSummary:commitmentSummary(model.filter(p=>p.center_id===c.id)),structureEvidence:await projectStructure(structureEvents.filter(e=>e.center_id===c.id)),recordedBalance:recordedBalanceSummary(model.filter(p=>p.center_id===c.id))})));
     const structureEvidence=await projectStructure(structureEvents);
+    const hubActivity=marketId===null?await projectHubActivity({centers,families,posts:model,structureEvents},projectStructure):null;
     const history=await loadShipmentActivity(client,marketId,input.periodStart,{includeHistory:true});
     const activity=history?.activity??null,profitability=history?.profitability??null;
     const salesEvidence=await loadPeriodSalesEvidence(client,marketId,input.periodStart);
@@ -946,6 +965,6 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
     return {scope:input.marketCode===null?'GROUP':'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,costCapabilities,...(preparationOnly?{preparationOnly:true}:{}),readOnly:!Object.values(costCapabilities).some(Boolean),
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
-      centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
+      ...(marketId===null?{hubActivity}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
