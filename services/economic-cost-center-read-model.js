@@ -278,6 +278,30 @@ function shipmentActivity(rows,scopeCoverage='EXACT_MARKET_NON_SIMULATED'){
       coverage:!pairedCount?'NO_OBSERVATIONS':pairedCount===shipments.length?'COMPLETE_FOR_PURCHASE_TRANSPORT_ONLY':'PARTIAL',scope:'PURCHASE_PLUS_DOCUMENTED_TRANSPORT_ONLY',decisional:false},shipments};
 }
 // All series use the same receipt cohort and the same read snapshot.
+// The per-post observation is a read projection of the SAME canonical
+// receipt cohort as shipmentActivity. It is not a recognition event or a
+// new ledger entry; incomplete coverage never becomes an asserted zero.
+const SOURCE_COST_POSTS=Object.freeze({
+  MARCHANDISES:{center:'PUR',family:'ACHATS_FOURNISSEURS',field:'purchaseKmf'},
+  FRET:{center:'LOG',family:'TRANSPORT_DOUANE',field:'freightKmf'},
+  DOUANE:{center:'LOG',family:'TRANSPORT_DOUANE',field:'customsKmf'}
+});
+function projectSourceCostObservations(activity){
+  const shipments=Array.isArray(activity?.shipments)?activity.shipments:[];
+  return Object.fromEntries(Object.entries(SOURCE_COST_POSTS).map(([code,def])=>{
+    let total=0n,covered=0;
+    for(const shipment of shipments){
+      const amount=cents(shipment[def.field]);
+      if(amount===null||amount<0n)continue;
+      total+=amount;covered++;
+    }
+    return [code,{centerCode:def.center,familyCode:def.family,sourceField:def.field,
+      basis:'RELAY_RECEIPT_MONTH_UTC',scopeCoverage:activity?.scopeCoverage??null,
+      observedAmountKmf:covered?eurString(total):null,coveredShipments:covered,
+      totalShipments:shipments.length,coverage:!covered?'NO_OBSERVATIONS':covered===shipments.length?'COMPLETE_FOR_COHORT':'PARTIAL',
+      decisional:false}];
+  }));
+}
 function monthShift(month,offset){
   const d=new Date(month+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+offset);return d.toISOString().slice(0,10);
 }
@@ -769,13 +793,13 @@ async function marketPeriodDecision(client,marketId,periodStart,recognition){
 // Only these displayed monetary observations are projected. No conversion
 // of counts, weights, coefficients, proof IDs, budgets or frozen invoices.
 const ACTIVITY_MONEY_FIELDS=new Set([
-  'freightCustomsSubtotalKmf','purchaseKmf','freightCustomsKmf','costPerKgKmf',
+  'freightCustomsSubtotalKmf','purchaseKmf','freightCustomsKmf','costPerKgKmf','observedAmountKmf',
   'otherTransportKmf','documentedSubtotalKmf','fullEconomicCostKmf','minCostPerKgKmf','maxCostPerKgKmf',
   'observedNetSalesKmf','documentedHandoffSalesKmf','confirmedRefundKmf','documentedParcelVariableCostKmf',
   'transportKmf','revenueBasisKmf','variableCostsKmf','actualRiskKmf','contributionKmf',
   'structureKmf','resultKmf','remainingKmf','recognizedKmf','marketDirectKmf','groupSharedKmf'
 ]);
-async function projectActivityCurrency(client,currency,activity,profitability){
+async function projectActivityCurrency(client,currency,activity,profitability,sourceCostObservations){
   const values=new Set();
   function visit(node){
     if(!node||typeof node!=='object')return;
@@ -786,6 +810,7 @@ async function projectActivityCurrency(client,currency,activity,profitability){
     }
   }
   visit(activity);
+  visit(sourceCostObservations);
   // Only observations and diagnostics, not the result/closure payload.
   for(const key of ['salesEvidence','recognitionEvidence','ranges','periodDecisionEvidence','structureCoverage'])visit(profitability?.[key]);
   const source=[...values];
@@ -1016,11 +1041,23 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       displayCurrency=market?.currency||null;
       profitability.marketPeriodResult={...decision.result,fixedCoveragePercent:fixedCoveragePercent(decision.result),display:await periodResultDisplay(client,decision.result,displayCurrency)};
     }
-    const activityCurrencyProjection=await projectActivityCurrency(client,displayCurrency,activity,profitability);
+    const sourceCostObservations=projectSourceCostObservations(activity);
+    // Exact market reference only. Group uses the aggregate observation map
+    // directly, never adds it to the central reference or the structure journal.
+    if(marketId!==null){
+      for(const post of model){
+        const source=Object.hasOwn(SOURCE_COST_POSTS,post.code)?SOURCE_COST_POSTS[post.code]:null;
+        if(!source||post.acceptsStructureActual!==false)continue;
+        if(!centers.some(c=>c.id===post.center_id&&c.code===source.center))continue;
+        if(!families.some(f=>f.id===post.family_id&&f.center_id===post.center_id&&f.code===source.family))continue;
+        post.sourceCostObservation=sourceCostObservations[post.code];
+      }
+    }
+    const activityCurrencyProjection=await projectActivityCurrency(client,displayCurrency,activity,profitability,sourceCostObservations);
     const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
     const consolidatedReferences=marketId===null?await readConsolidatedReferences(client,input.periodStart,projectStructure):null;
     return {scope:input.marketCode===null?'GROUP':'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,costCapabilities,...(preparationOnly?{preparationOnly:true}:{}),readOnly:!Object.values(costCapabilities).some(Boolean),
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
-      ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
+      ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};

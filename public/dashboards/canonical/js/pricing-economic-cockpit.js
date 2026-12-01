@@ -94,6 +94,17 @@
       if(evidence?.amountEur!=null)return v7Money(evidence.amountEur,'EUR')+' · structure partielle';
       return evidence?.amountKmf!=null?v7Money(evidence.amountKmf,'KMF')+' · structure partielle (EUR indisponible)':'À rapprocher';
     }
+    function sourceCostText(observation){
+      if(!observation||observation.observedAmountKmf==null)return 'Aucune observation documentée';
+      return observationMoney(model,observation.observedAmountKmf)+' · '+observation.coveredShipments+'/'+observation.totalShipments+' expéditions';
+    }
+    function sourceCostMetrics(centerCode){
+      const row=el(doc,'div','kmc-v7-kpis');
+      const labels={MARCHANDISES:'Marchandises',FRET:'Fret',DOUANE:'Douane'};
+      const observations=Object.entries(model?.sourceCostObservations||{}).filter(([,o])=>o.centerCode===centerCode);
+      for(const [code,o] of observations)row.append(metric(labels[code]||code,sourceCostText(o)));
+      return observations.length?row:null;
+    }
     function balanceText(balance){return balance?.recordedAvailableEur!=null?v7Money(balance.recordedAvailableEur)+' · sur faits enregistrés':'Non calculable';}
     function metrics(summary,commitments,evidence,balance){
       const row=el(doc,'div','kmc-v7-kpis');
@@ -114,6 +125,10 @@
       if(center)heading.append(button('Tous les centres',()=>{state.centerId=null;state.familyId=null;state.postId=null;render();}));
       const total=!center&&consolidated?consolidated.totals:model;
       host.append(heading,metrics(center?center.budgetSummary:total?.budgetSummary,center?center.commitmentSummary:total?.commitmentSummary,center?center.structureEvidence:total?.structureEvidence,center?center.recordedBalance:total?.recordedBalance));
+      if(center){
+        const observed=sourceCostMetrics(center.code);
+        if(observed)host.append(el(doc,'p','kmc-v7-coverage','Coûts sources observés · cohorte réception relais · hors résultat reconnu'),observed);
+      }
       if(!center){
         const overBudget=(consolidated?consolidated.centers:centers).filter(c=>c.recordedBalance?.status==='RECORDED_OVER_BUDGET');
         if(!overBudget.length)state.onlyOverBudget=false;
@@ -129,6 +144,8 @@
           card.append(el(doc,'h4','',c.label),el(doc,'p','',c.id?(c.is_active?'Centre actif':'Centre à configurer'):'Référence non initialisée'),
             metric('Charges constatées',structureText(c.structureEvidence)),metric('Budget enregistré (EUR)',budgetText(c.budgetSummary)),metric('Engagements ouverts (EUR)',commitmentTotal(c.commitmentSummary)),
             metric('Disponible',balanceText(c.recordedBalance)),el(doc,'p','kmc-v7-coverage',c.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart sur faits enregistrés':'Couverture économique non rapprochée'));
+          const observed=sourceCostMetrics(c.code);
+          if(observed)card.append(el(doc,'p','kmc-v7-coverage','Coûts sources observés · réception relais'),observed);
           if(c.id)card.append(button(consolidated&&canonicalCodes.has(c.code)?'Consulter référence centrale':'Consulter',()=>{state.centerId=c.id;state.familyId=null;state.postId=null;render();}));
           if(c.sourceScopes)card.append(el(doc,'p','kmc-v7-coverage','Périmètres sources : '+(c.sourceScopes.join(', ')||'Aucun poste')));
           target.append(card);
@@ -200,7 +217,7 @@
         const tr=el(doc,'tr',''),cell=el(doc,'td','');
         cell.append(button(p.label,()=>{state.postId=p.id;render();},'kmc-v7-post-button'));
         tr.append(cell,el(doc,'td','',p.budget?v7Money(p.budget.native,p.budget.currency):'Non renseigné'),
-          el(doc,'td','',commitmentText(p)),el(doc,'td','',structureText(p.structureEvidence)),el(doc,'td','',p.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart enregistré':p.recordedBalance?.recordedAvailableEur!=null?balanceText(p.recordedBalance):'Non décisionnel'));
+          el(doc,'td','',commitmentText(p)),el(doc,'td','',p.sourceCostObservation?sourceCostText(p.sourceCostObservation):structureText(p.structureEvidence)),el(doc,'td','',p.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart enregistré':p.recordedBalance?.recordedAvailableEur!=null?balanceText(p.recordedBalance):'Non décisionnel'));
         body.append(tr);
       }
       table.append(body);host.append(table);
@@ -215,7 +232,7 @@
           metric('Périmètre',({DIRECT:'Direct',MUTUALIZED:'Mutualisé'})[post.allocation_perimeter]||'À qualifier'),
           metric('Clé d’imputation',post.allocation_basis||'Non renseignée'),
           metric('Budget',post.budget?v7Money(post.budget.native,post.budget.currency):'Non renseigné'),
-          metric('Engagements',commitmentText(post)),metric('Charges constatées',structureText(post.structureEvidence)),metric('Disponible',balanceText(post.recordedBalance)),
+          metric('Engagements',commitmentText(post)),metric(post.sourceCostObservation?'Coût source observé · réception relais':'Charges constatées',post.sourceCostObservation?sourceCostText(post.sourceCostObservation):structureText(post.structureEvidence)),metric('Disponible',balanceText(post.recordedBalance)),
           button('Fermer le détail',()=>{state.postId=null;render();}));
         if(canCost(model,'budget')&&typeof actions.reviseBudget==='function')detail.append(createV7BudgetForm(doc,model,post,actions));
         if((canCost(model,'commitment')||canCost(model,'actual'))&&typeof actions.openCommitment==='function'&&typeof actions.moveCommitment==='function')detail.append(createV7CommitmentForms(doc,model,post,actions));

@@ -4,7 +4,7 @@ const mockQuery=jest.fn(),mockRelease=jest.fn(),mockClient=jest.fn(),mockGrant=j
 jest.mock('../../db',()=>({getClient:(...a)=>mockClient(...a)}));
 jest.mock('../../middleware/require-pricing-global-authority',()=>({hasPricingGlobalAuthority:(...a)=>mockGrant(...a)}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:(...a)=>mockAuthz(...a)}));
-const {projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
+const {projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
 const client={query:mockQuery,release:mockRelease},actor={id:'actor',role:'admin'},month='2026-01-01';
 const ok=(rows=[])=>({rows});
 beforeEach(()=>{jest.resetAllMocks();mockClient.mockResolvedValue(client);mockGrant.mockResolvedValue(true);});
@@ -296,4 +296,19 @@ test('group reference rollup counts external events once and separates unmapped 
  expect(x.unclassified.structureEvidence).toMatchObject({amountKmf:'30.00',unmapped:1});
  expect(x.totals.structureEvidence).toMatchObject({amountKmf:'330.00',unmapped:1});
  expect(x.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
+});
+
+// V13 source observations reuse the documented receipt cohort, not sales recognition.
+test('V13 automatic post observations conserve each documented source independently',()=>{
+  const x=projectSourceCostObservations({scopeCoverage:'EXACT_MARKET_NON_SIMULATED',shipments:[{purchaseKmf:'1000.01',freightKmf:'100.10',customsKmf:'20.00'},{purchaseKmf:'2000.02',freightKmf:null,customsKmf:null},{purchaseKmf:null,freightKmf:'0.00',customsKmf:'5.00'}]});
+  expect(x.MARCHANDISES).toMatchObject({centerCode:'PUR',observedAmountKmf:'3000.03',coveredShipments:2,totalShipments:3,coverage:'PARTIAL',decisional:false});
+  expect(x.FRET).toMatchObject({centerCode:'LOG',observedAmountKmf:'100.10',coveredShipments:2,coverage:'PARTIAL'});
+  expect(x.DOUANE).toMatchObject({observedAmountKmf:'25.00',coveredShipments:2});
+});
+test('V13 source observations preserve missing and measured zero, never invent a charge',()=>{
+  const empty=projectSourceCostObservations({shipments:[]});
+  expect(empty.FRET).toMatchObject({observedAmountKmf:null,coverage:'NO_OBSERVATIONS'});
+  const x=projectSourceCostObservations({shipments:[{purchaseKmf:null,freightKmf:'0.00',customsKmf:null}]});
+  expect(x.FRET).toMatchObject({observedAmountKmf:'0.00',coverage:'COMPLETE_FOR_COHORT'});
+  expect(x.DOUANE).toMatchObject({observedAmountKmf:null,coverage:'NO_OBSERVATIONS'});
 });
