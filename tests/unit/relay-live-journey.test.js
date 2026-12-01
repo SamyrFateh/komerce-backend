@@ -231,3 +231,13 @@ test('V42 Relais : pas de réception fictive avant arrivée, écart et quantité
  expect(h).toContain('SHIP-ARRIVE · Aérien');
  expect(h).not.toContain('data-workspace-action=');
 });
+
+
+test('V42 Relais : la consultation des articles et la recherche restent dans Remise client',()=>{
+ const data={orders:[ORDER({id:'ready',reference:'KREADY1',payment_status:'paid',relay_ready_units:2})],shipments:{shipments:[]}};
+ const h=html('?view=v4&market=KM&tab=handover',data);
+ expect(h).toContain('tab=handover&amp;sel=ready');
+ expect(h).toContain('name="tab" value="handover"');
+ const selected=html('?view=v4&market=KM&tab=handover&sel=ready',{...data,detail:{order:{id:'ready'},items:[{produit:'Coque',quantity:2}]}});
+ expect(selected).toContain('class="kmc-relay-v4-content" open><summary>Articles de la commande');
+});
