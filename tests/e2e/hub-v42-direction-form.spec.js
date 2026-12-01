@@ -173,6 +173,12 @@ async function mountTransit(page, shipments, writes) {
     }
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { role: 'agent_transitaire', id: 'f761a3ed-0000-4000-8000-000000000009', full_name: 'Atlas Transit' } });
     if (url.pathname.endsWith('/shipping-customs/market/KM/international')) return route.fulfill({ json: { shipments } });
+    if (url.pathname.endsWith('/shipping-customs/market/KM/international/EXP-KM-12')) return route.fulfill({ json: {
+      shipment: shipments.find(x=>x.reference==='EXP-KM-12'),
+      hub_units:[{unit_id:'box-a',reference:'BOX-A',contents:[{quantity:2}]},{unit_id:'box-b',reference:'BOX-B',contents:[{quantity:1}]}],
+      box_journey:{boxes:[{unit_id:'box-a',proofs:[{event_type:'CARRIER_ACCEPTED',occurred_at:'2026-11-30'}]},{unit_id:'box-b',proofs:[]}]},
+      events:[],charges:[],
+    } });
     if (url.pathname.endsWith('/shipping-customs/market/KM')) return route.fulfill({ json: { scope: { code: 'KM', name: 'Comores' }, summary: {}, queues: {} } });
     if (url.pathname === '/api/admin/dashboard/context') return route.fulfill({ json: { actor: { id: 'f761a3ed-0000-4000-8000-000000000009', role: 'agent_transitaire' }, access: { mode: 'global', allowedMarkets: ['KM'], defaultMarket: 'KM', capabilities: [] } } });
     return route.fulfill({ status: 404, body: '' });
@@ -241,4 +247,24 @@ test('V42 Gestion : rubriques du mock, données canoniques et aucune mutation', 
   await expect(management.locator('[data-hub-management-section="settings"]')).toBeVisible();
   await expect(management.locator('[data-hub-management-section="decision-journal"]')).toContainText('REG-0143');
   await page.screenshot({path:'test-results/hub-v42-gestion-settings.png'});
+});
+
+
+test('Transitaire V42 : scan de la référence confiée ouvre le manifeste, sans POST',async({page})=>{
+  const writes=[];
+  await mountTransit(page,[{...SHIPMENT,stage:'handed_over',hub_draft:true}],writes);
+  const scanner=page.locator('[data-hub-scanner]');
+  await scanner.getByRole('button',{name:'Activer le scanner'}).click();
+  const input=scanner.getByLabel('Réception des scans du téléphone');
+  await input.fill('EXP-INCONNUE');
+  await input.press('Enter');
+  await expect(scanner.locator('[data-hub-scanner-status]')).toContainText('Aucune expédition confiée');
+  await input.fill('EXP-KM-12');
+  await input.press('Enter');
+  const manifest=page.locator('[data-carrier-v42-manifest]');
+  await expect(manifest).toBeVisible();
+  await expect(manifest.locator('[data-carrier-v42-box="BOX-A"]')).toContainText('Prise en charge attestée');
+  await expect(manifest.locator('[data-carrier-v42-box="BOX-B"]')).toContainText('Aucune prise en charge attestée');
+  await expect(page.locator('[data-transit-shipment="EXP-KM-12"] button')).toHaveAttribute('aria-pressed','true');
+  expect(writes).toEqual([]);
 });
