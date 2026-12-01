@@ -27,8 +27,15 @@ jobs:
           npm run agent:context -- --pack ui --files public/dashboards/canonical/js/hub-workstation.js tests/staging-canonical/hub-director-readonly.spec.js
           npm run arch:impact -- public/dashboards/canonical/js/hub-workstation.js
           npm run arch:impact -- tests/staging-canonical/hub-director-readonly.spec.js
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/operations-workspace.js
+          npm run arch:impact -- public/dashboards/canonical/js/operations-workspace.js
       - name: Check targeted syntax
-        run: node --check tests/staging-canonical/hub-director-readonly.spec.js
+        run: |
+          node --check tests/staging-canonical/hub-director-readonly.spec.js
+          node --check public/dashboards/canonical/js/operations-workspace.js
+      - name: Targeted workspace unit tests on implementation changes
+        if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
+        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js
       - name: Existing quick preflight on implementation changes only
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
         run: npm run pr:preflight -- --quick
