@@ -2226,3 +2226,14 @@ body.kmc-shell-v4 .kmc-operations-workspace[data-workspace-mode="execution"] > .
 .kmc-relay-box-product{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .kmc-relay-box-state,.kmc-relay-history-status,.kmc-relay-shipment-status{flex:0 0 auto;white-space:nowrap;margin-left:auto}
 .kmc-relay-box-error{color:#8f1d1d;font-weight:650;margin:0}
+
+/* V42 — atelier et départ : compteurs de la sélection courante et manifeste du poste actif. */
+.kmc-hub-workshop-metrics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.kmc-hub-workshop-metrics>div{flex:1 1 125px;min-width:0;border:1px solid var(--line,#dce4e9);border-radius:8px;background:var(--surface,#fff);padding:10px 12px}
+.kmc-hub-workshop-metrics strong{display:block;font-size:21px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kmc-hub-workshop-metrics span{display:block;font-size:12px;color:var(--muted,#536579);margin-top:4px}
+.kmc-hub-box-manifest{grid-column:1/-1;width:100%;min-width:0;border:1px solid var(--line,#dce4e9);border-radius:8px;padding:10px;box-sizing:border-box}
+.kmc-hub-box-manifest h4{margin:0 0 6px}
+.kmc-hub-box-manifest-row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line,#dce4e9);overflow-wrap:anywhere}
+.kmc-hub-box-manifest-row strong{flex:1 1 140px}
+.kmc-hub-box-manifest-row small{color:var(--muted,#536579)}
