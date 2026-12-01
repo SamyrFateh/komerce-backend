@@ -1376,3 +1376,14 @@
 .kmc-hub-po-v42-arrival-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e5ebef}
 .kmc-hub-po-v42-arrival-row small{display:block}
 @media(max-width:800px){.kmc-hub-v42-customer-layout{grid-template-columns:1fr}.kmc-hub-po-v42-arrival-row{flex-wrap:wrap}}
+
+
+.kmc-hub-po-visual .kmc-hub-po-v8-panel.is-v42-purchase-dossier .kmc-hub-po-v8-content {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 20px;
+}
+@media (max-width: 900px) {
+  .kmc-hub-po-visual .kmc-hub-po-v8-panel.is-v42-purchase-dossier .kmc-hub-po-v8-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
