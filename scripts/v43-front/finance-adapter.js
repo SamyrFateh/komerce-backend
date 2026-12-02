@@ -99,7 +99,7 @@
   /** Lecture d'un onglet à la demande (GET), uniquement ce que le rôle peut lire ; le résultat complète `data`. */
   async function loadTab(fetchJson, rs, tabName, now, { page = 1 } = {}) {
     if (!rs || rs.denied) return rs;
-    const tab = { 'Détail des rapprochements': 'Rapprochements', 'Détail de la refacturation': 'Factures internes Hub' }[tabName] || tabName;
+    const tab = { 'Détail PSP': 'PSP', 'Détail des rapprochements': 'Rapprochements', 'Détail de la refacturation': 'Factures internes Hub' }[tabName] || tabName;
     const code = encodeURIComponent(rs.market), data = { ...rs.data }, r = rs.rights;
     const j = v => optional(fetchJson, WS + code + '/journal/' + v);
     if (tab === 'Journal & pièces' && r.journal) { [data.summary, data.movements, data.documents] = await Promise.all([j('summary'), j('movements?limit=50'), j('documents')]); }

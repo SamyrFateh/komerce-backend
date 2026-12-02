@@ -32,7 +32,7 @@ const TRANSFORMS = [
   // Données : la maquette lisait des tables littérales ; l'environnement fournit les lectures serveur (affichage seul).
   ['T01-refunds-source', "body=panel('Demandes de remboursement',qtable(", "body=panel('Demandes de remboursement',E.refunds===null?E.notProjected('la lecture des demandes de remboursement n’est pas fournie par le serveur'):qtable(", 1],
   ['T02-supplier-payments', 'supplierPayments52()', 'E.supplierPayments()', 1],
-  ['T03-psp-columns', "simpleTable(['Capture','Devise','État'],[['PSP-001','EUR','Attesté · mock'],['PSP-002','EUR','À rapprocher']])", "E.pspBody(simpleTable,['Capture','Devise','État','Montant Komerce EUR','Montant PSP EUR','Date'])", 1],
+  ['T03-psp-columns', "simpleTable(['Capture','Devise','État'],[['PSP-001','EUR','Attesté · mock'],['PSP-002','EUR','À rapprocher']])", "E.pspBody(simpleTable,['Capture','Devise','État'])", 1],
   ['T04-reconciliation-state', "'Démonstration · pièces à rapprocher'", 'E.reconciliationState(tab)', 1],
   ['T25-tab-extras', '+statusFor(key)+', '+statusFor(key)+E.tabExtras(tab)+', 1],
   ['T05-billing-extension', 'Consulter la refacturation</button>`)', 'Consulter la refacturation</button>`+E.billing())', 1],

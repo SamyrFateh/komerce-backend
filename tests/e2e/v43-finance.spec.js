@@ -33,7 +33,7 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await tab(page, 'À valider'); await expect(page.locator('#main')).toContainText('PAY-1');
   await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Mouvements de garde'); await expect(page.locator('#main')).toContainText('DEP-1');
   await tab(page, 'Détail de la garde'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('Signaux de garde'); await expect(page.locator('#main')).toContainText('En retard');
-  await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
+  await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test'); await tab(page, 'Détail PSP'); await expect(page.locator('#main')).toContainText('Montant PSP EUR');
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant'); await tab(page, 'Détail des rapprochements'); await expect(page.locator('#main')).toContainText('Rapprochement du cash');
   await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('Consulter la refacturation'); await tab(page, 'Détail de la refacturation'); await expect(page.locator('#main')).toContainText('19');
   await tab(page, 'Clôtures & exports'); await expect(page.locator('#main section.panel', { hasText: 'Journal comptable' }).locator('[data-projection="non-projete"]')).toBeVisible();

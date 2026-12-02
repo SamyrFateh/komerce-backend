@@ -41,3 +41,5 @@ Finir Finance puis éliminer les écarts de méthode dans ECO et Relais sans sup
 ## État du dernier contrôle (Sonnet, 02/12, SHA 3ad8e06b5)
 **Extrait** exige une preuve générée (`public/dashboards/v43/<dest>/provenance.json`, contrôlée par le builder) ; `tests/unit/v43-provenance.test.js` prouve : hash de chaque statement repris de la référence gelée, transformations bornées (1 occurrence exacte chacune), module servi = manifeste, rendu de chacun des 7 onglets par le corps extrait, aucun titre de corps recopié dans les vues. La garde temporaire « hybride » de `cash` est remplacée par cette preuve ; `relay` et `eco` restent hybrides.
 Pixel Finance (fixtures issues du seed de la maquette, 1440x900, sans masque de contenu) : Synthèse 0,281 % ; Garde cash 10,252 % ; PSP 20,787 % ; Rapprochements 0,411 % ; Factures Hub 0,018 %. Résidus nommés dans `HANDOFF.md`. Aucun GO global.
+
+Matrice des gestes : 422 attendus = 355 + 67 gestes ECO (lot B2-bis).
