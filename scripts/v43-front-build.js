@@ -111,8 +111,8 @@ let ecoBody = ecoSrc.slice(ecoSrc.indexOf('<main>'), ecoSrc.indexOf('<script>', 
 for (const [from, to] of [['Données fictives · aucun accès au backend', 'Lecture serveur · ECO V13 · aucune valeur calculée ici']]) { if (!ecoBody.includes(from)) throw new Error('cible ECO introuvable : ' + from); ecoBody = ecoBody.split(from).join(to); }
 if (/Mode démonstration|Réinitialiser|fictives|<script|localStorage/.test(ecoBody)) throw new Error('prototype résiduel dans le corps ECO');
 const ecoPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Prix &amp; économie V43</title>'
-  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/eco/eco.css"></head><body>' + ecoBody
-  + '<script src="/dashboards/v43/eco/eco-adapter.js"></script><script src="/dashboards/v43/eco/eco-views.js"></script><script src="/dashboards/v43/eco/eco-boot.js"></script></body></html>\n';
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/eco/eco.css"></head><body>' + ecoBody + '<div id="other-actions"></div>'
+  + '<script src="/dashboards/v43/eco/eco-adapter.js"></script><script src="/dashboards/v43/eco/eco-reader.js"></script><script src="/dashboards/v43/eco/eco-reference.js"></script><script src="/dashboards/v43/eco/eco-views.js"></script><script src="/dashboards/v43/eco/eco-boot.js"></script></body></html>\n';
 
 const { extractComponents } = require('./lib/v43-reference-components');
 const components = extractComponents(js, ast);
@@ -163,25 +163,42 @@ if (/\son\w+="|localStorage/.test(financeReferenceJs)) throw new Error('finance-
 const financeBodies = /const options=\[([^\]]*)\]/.exec(finRef.code)[1].split(',').map(x => x.trim().slice(1, -1));
 const financeProvenance = JSON.stringify({ bodies: financeBodies, reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'cash', statements: finRef.manifest.statements, transforms: finRef.manifest.transforms, frame: { headingSha256: finFrame.headingSha256, contextSha256: finFrame.contextSha256, itemsSha256: finFrame.itemsSha256 }, generatedSha256: require('crypto').createHash('sha256').update(financeReferenceJs).digest('hex') }, null, 1) + '\n';
 
+// ---- Prix & économie : fonctions de RENDU du moteur ECO embarqué (statements repris par nom + transformations bornées) ; fonctions de CALCUL remplacées par les lecteurs E (adaptateur V13). ----
+const { extractEcoReference, extractEcoFrame, CALC_FUNCTIONS: ECO_CALC } = require('./lib/v43-eco-reference');
+const ecoJs = ecoSrc.slice(ecoSrc.indexOf('<script>', ecoSrc.indexOf('<main>')) + '<script>'.length, ecoSrc.lastIndexOf('</script>'));
+const ecoAst = parse(ecoJs, { sourceType: 'script' });
+const ecoRef = extractEcoReference(ecoJs, ecoAst);
+const ecoFrame = extractEcoFrame(ecoJs);
+const ecoReferenceJs = '/* Généré par scripts/v43-front-build.js depuis le moteur ECO embarqué de la référence gelée V43 R1 (rendu repris par nom, calcul remplacé par E : voir provenance.json). Ne pas éditer à la main. */\n'
+  + '(function(root){\'use strict\';\nroot.V43EcoReference=function(E){\n'
+  + 'const state=E.state,profile=E.profile,money=E.money,eur=E.eur,RULE_VERSION=E.ruleVersion,ruleDefs=E.ruleDefs;\n'
+  + ecoRef.code + '\n'
+  + 'return {scope:()=>(' + ecoFrame.scope + '),tabs:()=>(' + ecoFrame.tabs + '),extra:()=>(' + ecoFrame.extra + '),context:()=>(' + ecoFrame.context + '),root:()=>(' + ecoFrame.root + ')};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+if (/\son\w+="|localStorage/.test(ecoReferenceJs)) throw new Error('eco-reference : résidu');
+const ecoProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'eco', embedded: 'integratedEcoHtml',
+  embeddedEcoSha256: require('crypto').createHash('sha256').update(ecoSrc).digest('hex'), bodies: ['Vue d’ensemble', 'Centres de coûts', 'Activité', 'Rentabilité', 'Refacturation marchés', 'Activité du Hub', 'Règles d’imputation'],
+  statements: ecoRef.manifest.statements, transforms: ecoRef.manifest.transforms, calcFunctionsNotCarried: ECO_CALC,
+  frame: { scopeSha256: ecoFrame.scopeSha256, tabsSha256: ecoFrame.tabsSha256, extraSha256: ecoFrame.extraSha256, contextSha256: ecoFrame.contextSha256, rootSha256: ecoFrame.rootSha256 },
+  generatedSha256: require('crypto').createHash('sha256').update(ecoReferenceJs).digest('hex') }, null, 1) + '\n';
 const sha256 = x => require('crypto').createHash('sha256').update(x).digest('hex');
 const relayProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'relay', status: 'hybrid',
   engine: { embeddedHubSha256: sha256(Buffer.from(embedded[1], 'base64').toString('utf8')), strippedBodySha256: sha256(hub.body), strippedJsSha256: sha256(hub.js), hubRenderSha256: sha256(hubJs), hubCssSha256: sha256(hub.css) },
   consumption: { page: 'relay/index.html', scripts: ['/dashboards/v43/hub/hub-render.js', '/dashboards/v43/relay/relay-boot.js'], rendersWith: 'V43HubRender' },
   handWritten: ['relay-views.js : vues Réception & tri / Remise avec lectures V35 (KOMBOX, collectes) ; consultation de scan (lecture)'],
   note: 'Toute page sans lecture V35 est rendue par le moteur Hub embarqué ; les vues V35 sont écrites à la main (lectures seules) : statut hybride tant qu\'elles ne sont pas extraites.' }, null, 1) + '\n';
-const writes = { 'relay/provenance.json': relayProvenance, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'finance/index.html': financePage };
+const writes = { 'relay/provenance.json': relayProvenance, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const f of ['eco-adapter.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;
   const prov = row.provenance && writes[row.provenance];
   if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
   const m = JSON.parse(prov);
-  const moduleSrc = writes['finance/finance-reference.js'];
+  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'eco' ? 'eco-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
 for (const [rel, data] of Object.entries(writes)) {

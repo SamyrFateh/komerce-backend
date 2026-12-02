@@ -14,6 +14,7 @@ const { parse } = require('@babel/parser');
 const { serverKeys, extra } = require('../e2e/pixel-v42/contract');
 const adapter = require('../../scripts/v43-front/eco-adapter.js');
 const views = require('../../scripts/v43-front/eco-views.js');
+require('../../public/dashboards/v43/eco/eco-reference.js');
 const fx = require('../e2e/pixel-v43/app-eco-finance');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -85,7 +86,7 @@ describe('Prix & économie V43 : périmètre, refus, Non projeté', () => {
     const s = await adapter.load(async u => { if (u.includes('capabilities')) return caps('admin'); const e = new Error('x'); e.status = 403; throw e; }, { now: NOW });
     expect(s.unavailable).toBe(true); expect(s.result).toBeUndefined();
     const el = { querySelector: () => ({ innerHTML: '' }) }; const nodes = {}; el.querySelector = id => (nodes[id] = nodes[id] || { innerHTML: '' });
-    views.render(el, s, 'Vue d’ensemble');
+    views.render(el, s, 'Vue d’ensemble', {});
     expect(nodes['#root'].innerHTML).toContain('data-projection="non-projete"');
     expect(nodes['#root'].innerHTML).not.toMatch(/0,00|>0</);
   });
