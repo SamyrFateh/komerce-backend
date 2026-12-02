@@ -416,7 +416,7 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[{id:poId},{id:other}],cockpit:{viewer:{role:'agent_hub'}},
     fillable:[a,...(placed?[]:[b]),c,d,e],
-    boxes:[{unit_id:boxId,reference:'KOM-BOX-TEST',state:closed?'PACKED':'RECEIVED',contents:placed?[{...b,qty:1}]:[]}],
+    boxes:[{unit_id:boxId,reference:'KOM-BOX-TEST',state:closed?'PACKED':'RECEIVED',contents:placed?[{...b,qty:1,issued_label_count:1}]:[]}],
   }}));
   const writes=[];
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/boxes/'+boxId+'/fill',route=>{
@@ -457,6 +457,12 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
   const closeBox=cell.locator('[data-hub-inline-box="'+boxId+'"]');
   await closeBox.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
+  const preview=closeBox.locator('[data-hub-box-manifest] [data-hub-inline-qr]');
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/b/print?format=thermal&placement='+boxId,route=>route.fulfill({contentType:'text/html',body:'<section class="ticket"><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'}));
+  await preview.getByRole('button',{name:'Afficher les QR placés'}).click();
+  await expect(preview.getByRole('img',{name:'QR Komerce ABCD2345'})).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await preview.getByRole('button',{name:'Masquer les QR placés'}).click();
   const withdrawMode=closeBox.locator('[data-hub-withdraw-mode]');
   await withdrawMode.click();
   await expect(closeBox.getByText('MODE RETRAIT ACTIF',{exact:true})).toBeVisible();
