@@ -167,13 +167,57 @@ describe('routes/finance', () => {
   });
 
   describe('GET /stripe-proofs', () => {
-    test('renvoie une liste vide si aucune commande stripe payée ce mois', async () => {
+    test('page 2 : enrichit seulement la page SQL et conserve les totaux du mois', async () => {
+      const prevKey = process.env.STRIPE_SECRET_KEY;
+      process.env.STRIPE_SECRET_KEY = 'sk_test_123';
+      try {
+        mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '27', total_eur: '270.00' }] });
+        mockDbQuery.mockResolvedValueOnce({ rows: [
+          { reference: 'CMD-026', stripe_payment_id: 'pi_026', total_eur: '10.00', total_kmf: '4919.67' },
+          { reference: 'CMD-027', stripe_payment_id: 'pi_027', total_eur: '10.00', total_kmf: '4919.67' },
+        ] });
+        mockRetrieveIntent.mockResolvedValue({ status: 'succeeded', amount: 1000, created: 1700000000 });
+        mockGetRates.mockResolvedValueOnce(fxj({ eur_kmf: 492, aed_kmf: 138 }));
+        const res = await request(buildApp()).get('/api/finance/stripe-proofs').query({ month: 3, year: 2026, page: 2, limit: 25 });
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ count: 2, page: 2, limit: 25, total_count: 27, total_pages: 2, total_eur: 270, total_kmf: 132840 });
+        expect(mockDbQuery.mock.calls[1][0]).toMatch(/ORDER BY o\.created_at DESC, o\.id DESC/);
+        expect(mockDbQuery.mock.calls[1][1].slice(2)).toEqual([25, 25]);
+        expect(mockRetrieveIntent.mock.calls).toEqual([['pi_026'], ['pi_027']]);
+        expect(mockRetrievePM).not.toHaveBeenCalled();
+      } finally {
+        if (prevKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+        else process.env.STRIPE_SECRET_KEY = prevKey;
+      }
+    });
+
+    test('plafonne la taille à 50 et conserve les totaux même hors dernière page', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '51', total_eur: '510.00' }] });
       mockDbQuery.mockResolvedValueOnce({ rows: [] });
+      mockGetRates.mockResolvedValueOnce(fxj({ eur_kmf: 492, aed_kmf: 138 }));
+      const res = await request(buildApp()).get('/api/finance/stripe-proofs').query({ month: 3, year: 2026, page: 3, limit: 5000 });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ count: 0, page: 3, limit: 50, total_count: 51, total_pages: 2, total_eur: 510, transactions: [] });
+      expect(mockDbQuery.mock.calls[1][1].slice(2)).toEqual([50, 100]);
+      expect(mockRetrieveIntent).not.toHaveBeenCalled();
+    });
+
+    test.each([{ page: '0' }, { page: '2.5' }, { limit: '-1' }, { page: '1000001' }])('refuse la pagination invalide %j avant DB ou PSP', async (query) => {
+      const res = await request(buildApp()).get('/api/finance/stripe-proofs').query(query);
+      expect(res.status).toBe(400);
+      expect(mockDbQuery).not.toHaveBeenCalled();
+      expect(mockRetrieveIntent).not.toHaveBeenCalled();
+    });
+
+    test('renvoie une liste vide si aucune commande stripe payée ce mois', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '0', total_eur: '0' }] });
 
       const res = await request(buildApp()).get('/api/finance/stripe-proofs').query({ month: 3, year: 2026 });
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ month: 3, year: 2026, count: 0, transactions: [] });
+      expect(res.body).toEqual({ month: 3, year: 2026, count: 0, total_eur: 0, total_kmf: 0, page: 1, limit: 25, total_count: 0, total_pages: 0, transactions: [] });
+      expect(mockDbQuery).toHaveBeenCalledTimes(1);
+      expect(mockRetrieveIntent).not.toHaveBeenCalled();
       expect(mockGetRates).not.toHaveBeenCalled();
     });
 
@@ -181,6 +225,7 @@ describe('routes/finance', () => {
       const prevKey = process.env.STRIPE_SECRET_KEY;
       process.env.STRIPE_SECRET_KEY = 'sk_test_123';
 
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '1', total_eur: '49.90' }] });
       mockDbQuery.mockResolvedValueOnce({
         rows: [{
           reference: 'CMD-010', stripe_payment_id: 'pi_123', total_eur: '49.90', total_kmf: 24550,
@@ -202,6 +247,9 @@ describe('routes/finance', () => {
       expect(res.body.transactions[0].stripe_last4).toBe('4242');
       expect(res.body.transactions[0].stripe_dashboard_url).toBe('https://dashboard.stripe.com/payments/pi_123');
       expect(res.body.total_eur).toBeCloseTo(49.9);
+      expect(res.body).toMatchObject({ page: 1, limit: 25, total_count: 1, total_pages: 1 });
+      expect(mockDbQuery.mock.calls[1][0]).toMatch(/LIMIT \$3 OFFSET \$4/);
+      expect(mockDbQuery.mock.calls[1][1].slice(2)).toEqual([25, 0]);
 
       process.env.STRIPE_SECRET_KEY = prevKey;
     });
@@ -210,6 +258,7 @@ describe('routes/finance', () => {
       const prevKey = process.env.STRIPE_SECRET_KEY;
       process.env.STRIPE_SECRET_KEY = 'sk_test_123';
 
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '1', total_eur: '10.00' }] });
       mockDbQuery.mockResolvedValueOnce({
         rows: [{
           reference: 'CMD-011', stripe_payment_id: 'pi_bad', total_eur: '10.00', total_kmf: 4920,
@@ -231,6 +280,7 @@ describe('routes/finance', () => {
       const prevKey = process.env.STRIPE_SECRET_KEY;
       delete process.env.STRIPE_SECRET_KEY;
 
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '1', total_eur: '10.00' }] });
       mockDbQuery.mockResolvedValueOnce({
         rows: [{
           reference: 'CMD-012', stripe_payment_id: 'pi_999', total_eur: '10.00', total_kmf: 4920,
