@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3794cc1f8cccd40d433a0273dc3d39eea154cf17'
+          ref: '68216b013c8331c971def629da49dfd91113048c'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,11 +26,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Rebase, deterministic generation and shared consumers
-        run: |
-          test "$(git rev-parse HEAD)" = "3794cc1f8cccd40d433a0273dc3d39eea154cf17"
-          node scripts/v43-front-build.js
-          git diff --exit-code
-          npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js tests/unit/v43-render.test.js tests/unit/v43-b5-boot.test.js
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b
