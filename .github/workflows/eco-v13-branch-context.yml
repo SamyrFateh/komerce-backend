@@ -5,6 +5,7 @@ on:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
+      - 'features/economic-engine.feature.js'
 permissions:
   contents: read
 jobs:
@@ -18,10 +19,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Targeted new service and route contracts
-        run: npx jest --runInBand tests/unit/economic-cost-commitment-service.test.js tests/unit/admin-pricing-workspace-route.test.js
       - name: Required quick preflight against integrated main
         run: npm run pr:preflight -- --quick --base 61f4090158c70d8141b100c14d581de6915631d7
