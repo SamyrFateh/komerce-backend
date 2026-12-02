@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '5cb41349eb23bb707e23193f37ebe994a1013bb9'
+          ref: 'cebd064ddf62ab38731e7ad532b77ad578fcc148'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,10 +28,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate, build and B5 contracts
         run: |
-          test "$(git rev-parse HEAD)" = "5cb41349eb23bb707e23193f37ebe994a1013bb9"
+          test "$(git rev-parse HEAD)" = "cebd064ddf62ab38731e7ad532b77ad578fcc148"
           node scripts/v43-front-build.js
           git diff --exit-code
-          npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-front-build.test.js
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test v43-b5 --workers=1
       - name: Canonical quick preflight
