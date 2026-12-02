@@ -38,11 +38,16 @@ jobs:
           npm run arch:impact -- routes/admin-operations-workspace.js
           npm run agent:context -- --pack ui --files public/dashboards/canonical/js/international-journey-panel.js
           npm run arch:impact -- public/dashboards/canonical/js/international-journey-panel.js
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/relay-spaces.js public/dashboards/canonical/js/relay-pickup-session.js
+          npm run arch:impact -- public/dashboards/canonical/js/relay-spaces.js
+          npm run arch:impact -- public/dashboards/canonical/js/relay-pickup-session.js
       - name: Check targeted syntax
         run: |
           node --check tests/staging-canonical/hub-director-readonly.spec.js
           node --check public/dashboards/canonical/js/operations-workspace.js
           node --check public/dashboards/canonical/js/international-journey-panel.js
+          node --check public/dashboards/canonical/js/relay-spaces.js
+          node --check public/dashboards/canonical/js/relay-pickup-session.js
           node --check services/hub-procurement-dossier.js
           node --check services/international-shipment-journey.js
           node --check services/hub-opaque-labels.js
