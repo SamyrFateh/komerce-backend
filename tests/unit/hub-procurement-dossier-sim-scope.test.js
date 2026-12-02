@@ -82,3 +82,17 @@ describe('dossier Hub - V42 pagination explicite des quantités à mettre en KOM
     expect(d.pagination.fillable.has_more).toBe(false);
   });
 });
+
+test('V42 — dossier Hub : poids physique unique par KOMBOX, absence conservée', async () => {
+  const boxRow={unit_id:id(7),reference:'B7',state:'PACKED',gross_weight_kg:'1.375',quantity:1,allocation_id:id(11)};
+  const q={query:jest.fn(async(sql)=>{
+    if(sql.includes('sh.reference AS shipment_ref, sh.stage AS shipment_stage'))return {rows:[boxRow,{...boxRow,allocation_id:id(12)},{...boxRow,unit_id:id(8),reference:'B8',gross_weight_kg:null}]};
+    if(sql.includes('NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = u.id)'))return {rows:[{unit_id:id(9),reference:'B9',state:'RECEIVED',total_count:1,gross_weight_kg:null}]};
+    return {rows:[]};
+  })};
+  const d=await getDossier({marketId:id(1)},q);
+  expect(d.boxes.find(b=>b.reference==='B7')).toMatchObject({gross_weight_kg:1.375,contents:[expect.any(Object),expect.any(Object)]});
+  expect(d.boxes.find(b=>b.reference==='B8').gross_weight_kg).toBeNull();
+  expect(d.boxes.find(b=>b.reference==='B9').gross_weight_kg).toBeNull();
+  expect(q.query.mock.calls.filter(([sql])=>sql.includes('u.gross_weight_kg')).length).toBe(2);
+});

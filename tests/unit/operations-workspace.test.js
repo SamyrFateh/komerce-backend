@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261201-v42-physical-fidelity');
+    expect(html).toContain('operations-workspace.js?v=261202-v42-placement-qr');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
@@ -350,4 +350,70 @@ describe('V42 lot 2 — libellés de réception et de destination', () => {
     expect(ui.requestedRailLabel('UNRECOGNIZED_INTERNAL')).toBe('Non projeté');
     expect(ui.workshopDestinationLabel({ relayCode:'AJ01', rail:'SEA_STANDARD' })).toBe('AJ01 · Maritime (rail demandé)');
   });
+});
+
+describe('V42 — contrôle de fermeture et étiquettes QR émises',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  test.each(['','0','-1','abc','Infinity'])('refuse le poids %s même après contrôle',weight=>{
+    expect(workspace.boxCloseValidation(weight,true).error).toMatch(/poids positif/);
+  });
+  test('un poids positif ne remplace jamais le contrôle physique',()=>{
+    expect(workspace.boxCloseValidation('1,5',false).error).toMatch(/contrôle du contenu/);
+    expect(workspace.boxCloseValidation('1,5',true)).toEqual({weightKg:1.5});
+  });
+  const ticket=(src,alias)=>({querySelector:selector=>selector==='img.qr'?{getAttribute:()=>src}:{textContent:alias}});
+  test('ne conserve que les PNG émis et leur alias',()=>{
+    const src='data:image/png;base64,QUJD';
+    expect(workspace.readIssuedQrTickets([ticket(src,'ABCD2345')])).toEqual([{src,alias:'ABCD2345'}]);
+    for(const bad of ['https://example.test/qr.png','data:image/svg+xml;base64,QUJD','javascript:alert(1)'])
+      expect(()=>workspace.readIssuedQrTickets([ticket(bad,'ABCD2345')])).toThrow('Étiquette QR non conforme');
+    expect(()=>workspace.readIssuedQrTickets([ticket(src,'<script>')])).toThrow('Étiquette QR non conforme');
+    expect(workspace.readIssuedQrTickets([])).toEqual([]);
+  });
+});
+
+test('V42 retrait : sélection uniquement par allocation unique, aucune interprétation du code client',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  const rows=[{allocation_id:'a'},{allocation_id:'b'}];
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'ARTICLE',allocation_id:'b'})).toBe(1);
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'ARTICLE',allocation_id:'c'})).toBe(-1);
+  expect(workspace.withdrawalAllocationIndex(rows,{target_type:'COMBOX',allocation_id:'a'})).toBe(-1);
+  expect(workspace.withdrawalAllocationIndex([...rows,{allocation_id:'b'}],{target_type:'ARTICLE',allocation_id:'b'})).toBe(-1);
+});
+
+test('V42 départ : quantités réelles, poids absent non inventé, deux formes de manifeste',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  expect(workspace.departureManifestTotals([{contents:[{qty:2},{qty:3}],gross_weight_kg:'1.5'},{contents:[{quantity:4}],weight_kg:2}])).toEqual({boxes:2,articles:9,weightKg:3.5});
+  expect(workspace.departureManifestTotals([{contents:[{qty:2}]},{contents:[{quantity:1}],weight_kg:2}])).toEqual({boxes:2,articles:3,weightKg:null});
+  expect(workspace.departureManifestTotals([{contents:[{}],weight_kg:2}])).toEqual({boxes:1,articles:null,weightKg:2});
+  expect(workspace.departureManifestTotals(null)).toEqual({boxes:null,articles:null,weightKg:null});
+});
+
+test('V42 Transitaire : version du manifeste mise à jour',()=>{expect(fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/index.html'),'utf8')).toContain('international-journey-panel.js?v=261202-v42-carrier-manifest');});
+
+test('V42 relais : une ligne répartie entre deux KOMBOX ne peut avancer que sur sa boîte physique',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  const first={boxUnitId:'b1',item:{order_item_id:'i1'}};
+  const second={boxUnitId:'b2',item:{order_item_id:'i1'}};
+  const label={target_type:'ARTICLE',label_id:'l1',order_item_id:'i1',box_unit_id:'b2'};
+  expect(workspace.relayScanTarget([first,second],label)).toBe(second);
+  expect(workspace.relayScanTarget([first,second],label,'b1')).toBeNull();
+  expect(workspace.relayScanTarget([first,second],label,'b2')).toBe(second);
+  for(const extra of [{box_unit_id:null},{box_unit_id:'b3'},{order_item_id:'other'},{target_type:'COMBOX'},{label_id:null}])
+    expect(workspace.relayScanTarget([first,second],{...label,...extra})).toBeNull();
+  expect(workspace.relayScanTarget([second,second],label)).toBeNull();
+});
+
+test('V42 non-réception : exception distincte du formulaire de contrôle physique',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/operations-workspace.js'),'utf8');
+  expect(source).toContain("loss.setAttribute('data-relay-loss-details','')");
+  expect(source).toContain("lossProof.setAttribute('data-relay-loss-proof','')");
+  expect(source).toContain("proof_ref: lossProof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true");
+});
+
+test('V42 manifeste : QR disponibles et placés passent par le filtre de placement',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/operations-workspace.js'),'utf8');
+ expect(source).toContain("qrPreview('articles',c.allocation_id,box.unit_id)");
+ expect(source).toContain("qrPreview('articles',line.allocation_id,'available')");
+ expect(source).toContain("'&placement='+encodeURIComponent(placement)");
 });

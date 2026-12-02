@@ -391,7 +391,7 @@ async function detail(market,reference,database=db){
   const [events,charges,hubRows,snapshot]=await Promise.all([
     database.query('SELECT event_type,from_stage,to_stage,proof_ref,occurred_at,actor_id,notes FROM international_shipment_events WHERE shipment_id=$1 ORDER BY occurred_at,id',[s.id]),
     database.query('SELECT fee_type,kind,amount_kmf,proof_ref,recorded_at,notes FROM international_shipment_charges WHERE shipment_id=$1 ORDER BY recorded_at,id',[s.id]),
-    database.query(`SELECT u.id AS unit_id,u.reference,u.state,h.attached_at,a.purchase_order_id,a.purchase_line_id,a.product_sku_id,o.reference AS order_ref,p.quantity
+    database.query(`SELECT u.id AS unit_id,u.reference,u.state,u.gross_weight_kg,h.attached_at,a.purchase_order_id,a.purchase_line_id,a.product_sku_id,o.reference AS order_ref,p.quantity
       FROM international_shipment_hub_units h JOIN hub_physical_units u ON u.id=h.physical_unit_id
       LEFT JOIN hub_box_effective_placements p ON p.box_unit_id=u.id
       LEFT JOIN hub_purchase_allocations a ON a.id=p.allocation_id LEFT JOIN orders o ON o.id=a.order_id
@@ -400,7 +400,7 @@ async function detail(market,reference,database=db){
   ]);
   const boxes=new Map();
   for(const r of hubRows.rows){
-    if(!boxes.has(r.unit_id))boxes.set(r.unit_id,{unit_id:r.unit_id,reference:r.reference,state:r.state,attached_at:r.attached_at,contents:[]});
+    if(!boxes.has(r.unit_id))boxes.set(r.unit_id,{unit_id:r.unit_id,reference:r.reference,state:r.state,gross_weight_kg:r.gross_weight_kg==null?null:Number(r.gross_weight_kg),attached_at:r.attached_at,contents:[]});
     if(r.order_ref)boxes.get(r.unit_id).contents.push({order_ref:r.order_ref,purchase_order_id:r.purchase_order_id,purchase_line_id:r.purchase_line_id,product_sku_id:r.product_sku_id,quantity:Number(r.quantity)});
   }
   const box_journey=await loadBoxJourney(database,s);

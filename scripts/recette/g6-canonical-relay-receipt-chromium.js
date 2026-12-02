@@ -18,7 +18,7 @@ const {confirmTarget}=require('./target-guard');
 const {readback,runtime}=require('./g6-hub-shipment-chromium');
 const {checkM06UnitScanLineage}=require('./canonical/m06-unit-scan-custody');
 const {hasExpectedRelayOrderRows}=require('./canonical/relay-order-projection-guard');
-const {articleCodesForShipment,planScans,scanArticlesOnCard,sameBody}=require('./canonical/relay-receipt-scan');
+const {articleCodesForShipment,planScans,scanBoxOnCard,scanArticlesOnCard,sameBody}=require('./canonical/relay-receipt-scan');
 const sameSet=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const {login}=require('./g6-canonical-forwarder-chromium');
 const {openRelayLive}=require('./canonical/relay-live-navigation');
@@ -190,6 +190,7 @@ async function main(){
   // V35 : un geste de scan par article de la KOMBOX (M06 : 3 unités sur une ligne) ; les quantités sont dérivées côté serveur.
   const plan=planScans(await articleCodesForShipment(db,ID,before.orders[0].relais_id));
   check(plan.codes.length===SC.units&&sameSet(plan.lines.map(l=>l.order_item_id),ITEMS),'G6_RELAY_RECEIPT_UI_TOTAL_INVALID');
+  await scanBoxOnCard(actor.page,card,plan.box,{humanFill,humanPress});
   await scanArticlesOnCard(card,plan.codes,{humanFill,humanPress});
   await humanFill(null,card.locator('input[data-relay-proof]'),PROOF);
   let count=0;const url=BASE+RECEIPT_PATH;

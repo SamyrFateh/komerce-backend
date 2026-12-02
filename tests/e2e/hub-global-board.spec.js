@@ -416,7 +416,7 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[{id:poId},{id:other}],cockpit:{viewer:{role:'agent_hub'}},
     fillable:[a,...(placed?[]:[b]),c,d,e],
-    boxes:[{unit_id:boxId,reference:'KOM-BOX-TEST',state:closed?'PACKED':'RECEIVED',contents:placed?[{...b,qty:1}]:[]}],
+    boxes:[{unit_id:boxId,reference:'KOM-BOX-TEST',state:closed?'PACKED':'RECEIVED',contents:placed?[{...b,qty:1,issued_label_count:1}]:[]}],
   }}));
   const writes=[];
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/boxes/'+boxId+'/fill',route=>{
@@ -457,6 +457,19 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await cell.locator('[data-hub-inline-box="'+boxId+'"] summary').click();
   const closeBox=cell.locator('[data-hub-inline-box="'+boxId+'"]');
   await closeBox.getByLabel('Scanner la référence de la COMBOX KOM-BOX-TEST').fill('KOM-BOX-TEST');
+  const preview=closeBox.locator('[data-hub-box-manifest] [data-hub-inline-qr]');
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/b/print?format=thermal&placement='+boxId,route=>route.fulfill({contentType:'text/html',body:'<section class="ticket"><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'}));
+  await preview.getByRole('button',{name:'Afficher les QR placés'}).click();
+  await expect(preview.getByRole('img',{name:'QR Komerce ABCD2345'})).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await preview.getByRole('button',{name:'Masquer les QR placés'}).click();
+  const withdrawMode=closeBox.locator('[data-hub-withdraw-mode]');
+  await withdrawMode.click();
+  await expect(closeBox.getByText('MODE RETRAIT ACTIF',{exact:true})).toBeVisible();
+  await expect(closeBox.locator('[data-hub-withdraw-panel]')).toBeVisible();
+  await expect(closeBox.getByRole('button',{name:'Placer l’article dans la COMBOX'})).toBeHidden();
+  await withdrawMode.click();
+  await expect(closeBox.locator('[data-hub-withdraw-panel]')).toBeHidden();
   // V35 : le poids est obligatoire à la fermeture. Sans poids (ou nul), l'écran refuse et n'envoie rien.
   await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
   await expect(cell.getByText('Indiquez un poids positif avant fermeture.')).toBeVisible();
@@ -465,6 +478,10 @@ test('pilote PO : préparation COMBOX partagée, filtrée par relais, rail et co
   await expect(cell.getByText('Indiquez un poids positif avant fermeture.')).toBeVisible();
   expect(closed).toBe(false);
   await closeBox.getByLabel('Poids positif de la COMBOX KOM-BOX-TEST en kilogrammes').fill('1,5');
+  await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
+  await expect(cell.getByText('Confirmez le contrôle du contenu physique avant fermeture.')).toBeVisible();
+  expect(closed).toBe(false);
+  await closeBox.getByLabel('Contenu physique contrôlé').check();
   await cell.getByRole('button',{name:'Fermer la COMBOX'}).click();
   await expect(cell.getByText('KOM-BOX-TEST fermée et prête pour la suite.')).toBeVisible();
   expect(closedBodies).toEqual([{box_reference_scan:'KOM-BOX-TEST',weight_kg:1.5}]);
@@ -624,6 +641,10 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(page.locator('[data-hub-workshop-destination]')).toHaveText('M01 · Maritime (rail demandé)');
   await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30À placer');
   await expect(page.locator('[data-hub-packing-metrics]')).toContainText('30Ouvertes');
+  const available=page.locator('[data-hub-available-articles]');
+  await expect(available.getByRole('heading',{name:'Articles à placer'})).toBeVisible();
+  await expect(available).toContainText('Chargeur');
+  await expect(available).toContainText('30 disponible(s)');
   await expect(page.getByLabel('Relais puis rail demandé')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-box-action]');
   await expect(panel).toBeHidden();
@@ -671,14 +692,17 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(table.getByText('KOM-BOX-AIR')).toHaveCount(0);
   await expect(page.locator('[data-hub-departure-metrics]')).toContainText('28À sortir du Hub');
   await expect(page.locator('[data-hub-departure-metrics]')).toContainText('2À rattacher');
+  await expect(table.locator('[data-hub-departure-box-totals]').first()).toHaveText('1 article(s) · Poids : Non projeté');
   await expect(page.getByLabel('Relais de destination')).toHaveCount(0);
   const panel=page.locator('[data-hub-compact-departure-action]');
   await table.getByRole('button',{name:'Scanner KOM-BOX-001'}).click();
-  await expect(panel.locator('[data-hub-final-box-scan]')).toHaveCount(1);
+  await expect(panel.locator('[data-hub-final-box-scan]')).toBeFocused();
+  await expect(panel.locator('[data-hub-inline-qr]')).toHaveCount(1);
   await table.getByRole('button',{name:'Scanner KOM-BOX-002'}).click();
   await expect(panel.getByRole('heading',{name:'KOM-BOX-002 · Sortie Hub'})).toBeVisible();
   await expect(panel.locator('[data-hub-final-box-scan]')).toHaveCount(1);
   await table.getByLabel('Inclure KOM-BOX-029').check();
+  await expect(page.locator('[data-hub-departure-selected-summary]')).toContainText('1 KOMBOX sélectionnée(s) · 1 article(s) · Poids : Non projeté');
   await expect(page.getByRole('button',{name:'Ouvrir le dossier d’expédition'})).toBeDisabled();
   await page.getByLabel('Référence de la nouvelle expédition').fill('INT-TEST');
   await expect(page.getByRole('button',{name:'Ouvrir le dossier d’expédition'})).toBeEnabled();
