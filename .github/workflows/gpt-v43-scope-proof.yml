@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '7631b98855eb75da4c5080132c9eeb7d13933a68'
+          ref: '5cb41349eb23bb707e23193f37ebe994a1013bb9'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,7 +28,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate, build and B5 contracts
         run: |
-          test "$(git rev-parse HEAD)" = "7631b98855eb75da4c5080132c9eeb7d13933a68"
+          test "$(git rev-parse HEAD)" = "5cb41349eb23bb707e23193f37ebe994a1013bb9"
           node scripts/v43-front-build.js
           git diff --exit-code
           npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-front-build.test.js
@@ -36,3 +36,14 @@ jobs:
       - run: npx playwright test v43-b5 --workers=1
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base a373729285d3827ed1f08eeee8fd0c9dc1e100a5
+      - name: B5 final pixel measurements
+        if: success()
+        env:
+          PIXEL_V43: '1'
+        run: npx playwright test v43-b5 --grep 'pixel B5/' --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b5-first-slice-pixel
+          path: docs/recette/v43-r1/pixel/b5--*
+          retention-days: 7
