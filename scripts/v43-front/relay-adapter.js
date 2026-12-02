@@ -5,6 +5,9 @@
  * Convention de contrat : lectures serveur via variables `$` (voir tests/unit/v43-relay-adapter-contract.test.js).
  * Lectures : session/capabilities ; GET /api/relay/orders, /api/relay/orders/:id, /api/relay/incidents, /api/relay/dashboard ;
  * GET /api/cash/collections, /api/cash/deposits ; GET /api/market-delegation/markets/:code/cash-custody (finance.read ; refus = Non projeté).
+ * Lectures V35 (lot B1.3-bis) sous /api/admin/workspaces/operations/market/:code : GET '' (files relais), /relay-shipments (expéditions > KOMBOX > commandes > articles),
+ * /relay-shipments/:ref/bags/:bag, /relay/labels/resolve?code=, /relay/boxes/scan?code= (lectures pures, agent relais seul pour les deux scans).
+ * Aucune session de retrait (client-session/*) n'expose d'état en lecture : « Non projeté ».
  */
 (function (root) {
   'use strict';
@@ -22,7 +25,7 @@
   }
 
   /** Fonction pure : (capacités, commandes, détails par id, incidents, tableau de bord, encaissements, dépôts, garde) -> état. */
-  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody }) {
+  function build({ caps: $caps, orders: $orders, details = {}, incidents: $inc, dashboard: $dash, collections: $col, deposits: $dep, custody, workspaces, shipments }) {
     if (!$caps || !ROLES.includes($caps.role) || !Array.isArray($caps.destinations) || !$caps.destinations.includes('relay')) return { denied: true, role: $caps ? $caps.role : null };
     if ($caps.role === 'agent_relais' && !$caps.relay) return { denied: true, role: $caps.role, reason: 'relay_unassigned' };
     const product = {}, names = {}, rows = [];
@@ -53,6 +56,21 @@
       destinations: ($g.destinations || []).map($x => ({ label: $x.label, kind: $x.kind, currency: $x.currency, status: $x.status })),
       recipients: ($g.recipients || []).map($r => ({ name: $r.full_name, role: $r.role, limit: $r.holding_limit_kmf })),
       limits: { holding: $g.limits && $g.limits.max_holding_kmf, days: $g.limits && $g.limits.market_max_days } };
+    // Lectures V35 : une entrée par marché lu ; null = refusée, hors marché ou indisponible (« Non projeté », jamais zéro) ; absente = non lue.
+    const kombox = { read: !!shipments, markets: {} };
+    for (const [code, $p] of Object.entries(shipments || {})) kombox.markets[code] = !$p || !$p.market || $p.market.code !== code ? null : { shipments: ($p.shipments || []).map($sh => ({
+      reference: $sh.reference, stage: $sh.stage, forwarder: $sh.forwarder_name || null, mode: $sh.transport_mode || null, receivable: $sh.receivable === true,
+      boxes: ($sh.boxes || []).map($bx => ({ ref: $bx.reference, state: $bx.state, orders: ($bx.orders || []).map($od => ({ ref: $od.reference, items: ($od.items || []).map($it => ({
+        product: $it.product, ordered: $it.ordered, expected: $it.expected, shipped: $it.shipped, missing: $it.missing, received: $it.received == null ? null : $it.received,
+        gap: $it.received_gap == null ? null : $it.received_gap, incident: !!$it.incident_id, handed: $it.handed })) })) })) })) };
+    const workspace = { read: !!workspaces, markets: {} };
+    for (const [code, $w] of Object.entries(workspaces || {})) {
+      const mine = $k => $caps.role !== 'agent_relais' || $k.relais_name === $caps.relay.name;
+      workspace.markets[code] = !$w || !$w.scope || $w.scope.code !== code || !$w.summary || !$w.queues || !$w.queues.relay ? null : {
+        toReceive: $w.summary.relay_to_receive, toCollect: $w.summary.relay_to_collect,
+        parcels: ($w.queues.relay.to_collect || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })),
+        incoming: ($w.queues.relay.to_receive || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })) };
+    }
     const kpi = $dash && $dash.kpi;
     const cashLabel = kpi ? (kpi.montant_cash_par_devise || []).map($c => `${new Intl.NumberFormat('fr-FR').format($c.amount)} ${$c.currency}`).join(' + ')
       + (kpi.cash_sans_montant_local ? `${(kpi.montant_cash_par_devise || []).length ? ' + ' : ''}${kpi.cash_sans_montant_local} sans montant local` : '') || '0' : null;
@@ -63,7 +81,7 @@
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],
       _context: { consultation: CONSULT[$caps.role] !== false, market: 'KM' },
       _relay: { orders: rows, names, label, currency: currencies.size === 1 ? [...currencies][0] : null, cashLabel, cashCount: kpi ? kpi.cash_a_encaisser : null,
-        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, relaisId: $caps.relay ? $caps.relay.relais_id : null } };
+        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, marketCodes: marketCodes($caps, scoped), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
@@ -79,8 +97,40 @@
     const [incidents, dashboard, collections, deposits] = await Promise.all(['/api/relay/incidents', '/api/relay/dashboard', '/api/cash/collections', '/api/cash/deposits'].map(optional));
     const custody = {};
     for (const code of (caps.markets || []).map($m => $m.market_code)) custody[code] = await optional('/api/market-delegation/markets/' + encodeURIComponent(code) + '/cash-custody');
-    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody });
+    const base = '/api/admin/workspaces/operations/market/';
+    const codes = marketCodes(caps, (orders.orders || []).filter($o => inScope(caps, $o)));
+    const workspaces = {}, shipments = {};
+    for (const code of codes) {
+      workspaces[code] = await optional(base + encodeURIComponent(code));
+      shipments[code] = await optional(base + encodeURIComponent(code) + '/relay-shipments');
+    }
+    return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments });
   }
-  const api = { build, load, inScope, ROLES, CONSULT };
+
+  /** Marchés à lire : l'agent relais n'a que ceux de ses commandes (le serveur refuse tout autre marché) ; admin / market_operator : leurs marchés autorisés. */
+  function marketCodes(caps, scoped) {
+    return caps.role === 'agent_relais' ? [...new Set(scoped.map($o => $o.market_code).filter(Boolean))] : [...new Set((caps.markets || []).map($m => $m.market_code))];
+  }
+  const OPS = '/api/admin/workspaces/operations/market/';
+  /** Scans en lecture pure : KOMBOX (contenu attendu), étiquette article, sac d'une expédition. Rôle, affectation et marché vérifiés avant tout appel. */
+  async function lookup(fetchJson, rs, kind, { market, code, shipment } = {}) {
+    const agent = !!rs && rs.role === 'agent_relais' && !!rs.relaisId;
+    const admin = !!rs && rs.role === 'admin';
+    const allowed = kind === 'bag' ? agent || admin : agent;
+    const mk = String(market || '');
+    if (!allowed || !mk || !String(code || '').trim()) return { denied: true };
+    if (!(rs.marketCodes || []).includes(mk)) return { denied: true, reason: 'market' };
+    const q = encodeURIComponent(String(code).trim());
+    try {
+      if (kind === 'box') { const $ex = await fetchJson(OPS + encodeURIComponent(mk) + '/relay/boxes/scan?code=' + q);
+        return { kind, shipment: $ex.shipment_reference, stage: $ex.stage, box: $ex.box_reference, items: ($ex.items || []).map($ti => ({ product: $ti.product, expected: $ti.expected_in_box, repere: $ti.repere || null, attested: $ti.attested === true, received: $ti.received == null ? null : $ti.received })) }; }
+      if (kind === 'label') { const $lr = await fetchJson(OPS + encodeURIComponent(mk) + '/relay/labels/resolve?code=' + q); const $lb = $lr && $lr.label;
+        return $lb ? { kind, type: $lb.target_type, alias: $lb.short_alias || null, unit: $lb.unit_number == null ? null : $lb.unit_number, box: $lb.box_reference || null, inBox: !!$lb.box_unit_id } : { unavailable: true }; }
+      if (kind === 'bag') { const $bg = await fetchJson(OPS + encodeURIComponent(mk) + '/relay-shipments/' + encodeURIComponent(String(shipment || '')) + '/bags/' + q);
+        return { kind, bag: $bg.bag_reference, box: $bg.box_reference, order: $bg.order_reference, parcel: $bg.parcel_reference, shipment: $bg.shipment_reference, stage: $bg.stage, contents: ($bg.contents || []).map($ct => ({ product: $ct.product_name, quantity: $ct.quantity })) }; }
+    } catch (e) { if (e && [400, 401, 403, 404].includes(e.status)) return { unavailable: true, status: e.status }; throw e; }
+    return { denied: true };
+  }
+  const api = { build, load, lookup, marketCodes, inScope, ROLES, CONSULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

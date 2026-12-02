@@ -27,10 +27,16 @@ function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [] }
   const pending = orders.filter(o => o.payment_mode === 'cash_relais' && o.payment_status !== 'paid');
   const dashboard = { kpi: { cash_a_encaisser: pending.length, montant_cash_par_devise: pending.length ? [{ currency: 'KMF', amount: pending.reduce((n, o) => n + o.total_kmf, 0) }] : [], cash_sans_montant_local: 0 }, alertes: [] };
   const collections = { collections: orders.filter(o => o.payment_mode === 'cash_relais' && o.payment_status === 'paid').map((o, i) => ({ id: 'aaaa' + String(i).padStart(4, '0') + '-0000-4000-8000-000000000000', order_reference: o.reference, amount_kmf: o.total_kmf, confirmed_at: '2026-11-29T10:00:00Z', agent_name: 'Agent relais' })) };
-  return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] } };
+  // Lectures V35 : expéditions > KOMBOX > commandes > articles (clés du sérialiseur relay-shipment-receipt) et files du relais (operations-workspace).
+  const shipments = { market: { id: 'm-' + market, code: market }, shipments: [{ reference: 'EXP-TEST-1', stage: 'local_delivery', forwarder_name: 'Transitaire test', transport_mode: 'air', receivable: true,
+    boxes: [{ unit_id: 'u-1', reference: 'KB-TEST-1', state: 'ARRIVED', bags: [], orders: orders.map((o, i) => ({ order_id: o.id, reference: o.reference, items: rows[i].items.map((x, k) => ({
+      order_item_id: 'i-' + i + '-' + k, product: x.name, ordered: x.qty + 1, expected: x.qty, shipped: x.qty, missing: 1, received: k ? x.qty : null, received_gap: k ? 0 : null, incident_id: null, handed: o.relay_handed_units ? 1 : 0 })) })) }] }] };
+  const workspace = { scope: { code: market, name: 'Marché', currency: 'KMF' }, summary: { relay_to_receive: 1, relay_to_collect: orders.filter(o => o.relay_ready_units).length }, queues: { relay: { to_receive: [],
+    to_collect: orders.filter(o => o.relay_ready_units).map(o => ({ reference: 'P-' + o.reference, order_ref: o.reference, status: 'available', item_count: o.relay_ready_units, relais_name: relayName })) } } };
+  return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
 
-async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null }) {
+async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null }) {
   const memberships = role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null;
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url());
@@ -44,6 +50,15 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     if (u.pathname === '/api/relay/dashboard') return r.fulfill({ json: api.dashboard });
     if (u.pathname === '/api/cash/collections') return r.fulfill({ json: api.collections });
     if (u.pathname === '/api/cash/deposits') return r.fulfill({ json: api.deposits });
+    if (u.pathname.startsWith('/api/admin/workspaces/operations/market/')) {
+      const rest = u.pathname.split('/api/admin/workspaces/operations/market/')[1].split('/'), code = rest[0], sub = rest.slice(1).join('/');
+      if (role === 'agent_hub' || (ops && ops.deny)) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
+      if (code !== api.workspace.scope.code) return r.fulfill({ status: 403, json: { code: 'relay_actor_market_mismatch' } });
+      if (sub === '') return r.fulfill({ json: api.workspace });
+      if (sub === 'relay-shipments') return r.fulfill({ json: api.shipments });
+      if (sub === 'relay/boxes/scan') return u.searchParams.get('code') === 'KB-TEST-1' ? r.fulfill({ json: { ok: true, shipment_reference: 'EXP-TEST-1', stage: 'local_delivery', box_reference: 'KB-TEST-1', items: [{ order_item_id: 'i-0-0', product: 'Article test', expected_in_box: 2, repere: null, attested: false, received: null }] } }) : r.fulfill({ status: 404, json: { code: 'HUB_LABEL_NOT_FOUND' } });
+      return r.fulfill({ status: 404, body: '' });
+    }
     if (/\/cash-custody$/.test(u.pathname)) return custody ? r.fulfill({ json: custody }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });

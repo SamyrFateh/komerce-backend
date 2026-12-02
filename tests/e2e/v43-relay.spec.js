@@ -25,15 +25,17 @@ test.beforeAll(async ({ browser }) => {
 });
 const tab = (page, label) => page.locator('#app .v43-nav button', { hasText: new RegExp('^' + label) }).click();
 
-test('agent relais affecté : commandes du relais, aucune écriture, tri et remise « Non projeté »', async ({ page }) => {
+test('agent relais affecté : commandes du relais, tri et remise lus, aucune écriture', async ({ page }) => {
   const writes = [];
   await mountRelay(page, { api: apiFromRows(rows), writes });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await expect(page.locator('#app')).toContainText('Client KM-021');
   await expect(page.locator('#app')).toContainText('POSTE RELAIS · Relais AJ01');
   await tab(page, 'Réception & tri');
-  await expect(page.locator('#app [data-projection="non-projete"]')).toBeVisible();
+  await expect(page.locator('#app')).toContainText('KB-TEST-1');
+  await expect(page.locator('#app')).toContainText('Non attesté');
   await tab(page, 'Remise client');
+  await expect(page.locator('#app')).toContainText('Sessions de retrait');
   await expect(page.locator('#app [data-projection="non-projete"]')).toBeVisible();
   await tab(page, 'Caisse');
   await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
@@ -95,17 +97,44 @@ test('garde cash du marché : habilités et destinations finales lus (finance.re
   await expect(page.locator('#app')).toContainText('Banque KM');
   await expect(page.locator('#app')).not.toContainText('SECRET-123');
 });
+test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
+  const writes = [], reads = [];
+  await mountRelay(page, { api: apiFromRows(rows), writes, reads, ops: { deny: true } });
+  await tab(page, 'Réception & tri');
+  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
+  await tab(page, 'Remise client');
+  await expect(page.locator('#app')).toContainText('Colis du marché KM : Non projeté');
+  expect(writes).toEqual([]);
+});
+test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non projeté', async ({ page }) => {
+  const writes = [], reads = [];
+  await mountRelay(page, { api: apiFromRows(rows), writes, reads });
+  await tab(page, 'Réception & tri');
+  await page.locator('#v43LookupCode').fill('KB-TEST-1'); await page.locator('[data-do="v43-lookup"]').click();
+  await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
+  await expect(page.locator('#v43LookupOut')).toContainText('Non attesté');
+  await page.locator('#v43LookupCode').fill('INCONNU'); await page.locator('[data-do="v43-lookup"]').click();
+  await expect(page.locator('#v43LookupOut')).toContainText('Non projeté');
+  expect(reads.filter(r => r.includes('/relay/boxes/scan')).length).toBe(2);
+  expect(writes).toEqual([]);
+});
+test('admin : expéditions lues, pas de consultation de scan (agent relais seul)', async ({ page }) => {
+  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows) });
+  await tab(page, 'Réception & tri');
+  await expect(page.locator('#app')).toContainText('KB-TEST-1');
+  await expect(page.locator('#v43LookupCard')).toHaveCount(0);
+});
 test('refus : relais non affecté — aucune lecture des commandes', async ({ page }) => {
   const reads = [];
   await mountRelay(page, { api: apiFromRows(rows), relay: null, reads });
   await expect(page.locator('#app')).toContainText('Poste non disponible');
-  expect(reads.filter(r => r.startsWith('/api/relay') || r.startsWith('/api/cash'))).toEqual([]);
+  expect(reads.filter(r => r.startsWith('/api/relay') || r.startsWith('/api/cash') || r.startsWith('/api/admin'))).toEqual([]);
 });
 test('refus : rôle non habilité (agent Hub) — aucune lecture du relais', async ({ page }) => {
   const reads = [];
   await mountRelay(page, { role: 'agent_hub', api: apiFromRows(rows), reads });
   await expect(page.locator('#app')).toContainText('Poste non disponible');
-  expect(reads.filter(r => r.startsWith('/api/relay') || r.startsWith('/api/cash'))).toEqual([]);
+  expect(reads.filter(r => r.startsWith('/api/relay') || r.startsWith('/api/cash') || r.startsWith('/api/admin'))).toEqual([]);
 });
 test('refus : autre relais ou autre marché — lignes hors périmètre jamais affichées', async ({ page }) => {
   const other = { id: 'ffffffff-0000-4000-8000-000000000001', reference: 'X9OTHER', status: 'available', market_code: 'CM', payment_mode: 'cash_relais', payment_status: 'pending',
@@ -124,7 +153,7 @@ const results = [];
 const shoot = p => p.evaluate(() => { const rs = [...document.querySelector('#app').children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
   const x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top)); return { x: x + scrollX, y: y + scrollY, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y }; })
   .then(clip => p.screenshot({ fullPage: true, clip }));
-for (const [id, label] of [['relais/accueil', 'Accueil & information'], ['relais/encaissements', 'Encaissements'], ['relais/caisse', 'Caisse'], ['relais/historique', 'Historique']]) {
+for (const [id, label] of [['relais/accueil', 'Accueil & information'], ['relais/encaissements', 'Encaissements'], ['relais/caisse', 'Caisse'], ['relais/historique', 'Historique'], ['relais/tri', 'Réception & tri'], ['relais/remise', 'Remise client']]) {
   test('parité pixel ' + id + ' (module V43)', async ({ browser }) => {
     test.skip(!process.env.PIXEL_V43, 'parité pixel V43 : PIXEL_V43=1');
     const c1 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });

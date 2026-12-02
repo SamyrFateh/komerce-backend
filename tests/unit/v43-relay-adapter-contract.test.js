@@ -50,7 +50,16 @@ const capsKeys = serverKeys('services/session-capabilities-service.js', ['getSes
 const selectCols = text => new Set(((/SELECT\s+([\s\S]*?)\s+FROM/.exec(text) || [])[1] || '').split(',').map(c => c.trim().split(/\s+/).pop().replace(/^\w+\./, '')).filter(Boolean));
 const custodyKeys = union(selectCols(fnText('services/cash-custody-service.js', 'listDestinations')), serverKeys('services/cash-custody-service.js', ['listRecipients', 'snapshot', 'centralLimits']), sqlKeys(fnText('services/cash-custody-service.js', 'listDestinations')), sqlKeys(fnText('services/cash-custody-service.js', 'listRecipients')));
 
-const VARS = { $caps: capsKeys, $o: ordersKeys, $d: detailKeys, $i: union(detailKeys, incidentKeys), $dash: dashKeys, $col: new Set(['collections', 'total', 'page', 'pages']), $orders: serverKeys(queries, ['getOrders']), $inc: serverKeys(queries, ['getRelayOperationalIncidents']), $c: union(collectionKeys, dashKeys), $dep: new Set(['deposits', 'total', 'page', 'pages']), $x: union(depositKeys, custodyKeys), $g: custodyKeys, $m: capsKeys, $r: custodyKeys };
+const RSR = 'services/relay-shipment-receipt.js';
+const SHIP = union(serverKeys(RSR, ['listRelayShipments']), sqlKeys(fnText(RSR, 'listRelayShipments')), sqlKeys(fnText(RSR, 'loadExpected')));
+const EXP = union(serverKeys(RSR, ['readBoxExpectation']), sqlKeys(fnText(RSR, 'readBoxExpectation')));
+const BAG = union(sqlKeys(fnText('services/hub-bag-box-service.js', 'getBagAtRelay')), new Set(['contents']));
+const WS = union(serverKeys('services/operations-workspace.js', ['buildWorkspace', 'buildQueues', 'buildSummary', 'publicMarket']), sqlKeys(fnText('services/operations-workspace.js', 'queryParcels')));
+const VARS = { $caps: capsKeys, $o: ordersKeys, $d: detailKeys, $i: union(detailKeys, incidentKeys), $dash: dashKeys, $col: new Set(['collections', 'total', 'page', 'pages']), $orders: serverKeys(queries, ['getOrders']), $inc: serverKeys(queries, ['getRelayOperationalIncidents']), $c: union(collectionKeys, dashKeys), $dep: new Set(['deposits', 'total', 'page', 'pages']), $x: union(depositKeys, custodyKeys), $g: custodyKeys, $m: capsKeys, $r: custodyKeys,
+  // Lectures V35 (lot B1.3-bis) : sérialiseurs réels de relay-shipment-receipt, hub-bag-box-service, hub-opaque-labels, operations-workspace.
+  $p: SHIP, $sh: SHIP, $bx: SHIP, $od: SHIP, $it: SHIP, $w: WS, $k: sqlKeys(fnText('services/operations-workspace.js', 'queryParcels')),
+  $ex: EXP, $ti: EXP, $lr: new Set(['ok', 'label']), $lb: union(serverKeys('services/hub-opaque-labels.js', ['resolveLabel']), new Set(['box_unit_id'])),
+  $bg: BAG, $ct: new Set(['product_name', 'quantity', 'order_item_id', 'product_sku_id']) };
 
 describe('contrat de l\'adaptateur relais V43', () => {
   const reads = readsByVariable();
@@ -123,5 +132,68 @@ describe('adaptateur relais : session = autorité, lectures seules, Non projeté
     expect(calls.every(u => u.startsWith('/api/'))).toBe(true);
     expect(s._relay.custody).toEqual({ KM: null });
     expect(s._relay.orders[0].facts.total).toBe(2);
+  });
+});
+
+describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, Non projeté', () => {
+  const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A' }, markets: [], destinations: ['relay'], ...over });
+  const order = (o = {}) => ({ id: 'o1', reference: 'K1', status: 'available', market_code: 'KM', payment_mode: 'cash_relais', payment_status: 'pending', a_encaisser: { amount: 1, currency: 'KMF', available: true },
+    client_nom: 'A', client_phone: '+269 1', relais_nom: 'Relais A', relay_ready_units: 2, relay_handed_units: 1, incidents_ouverts: 0, ...o });
+  const item = { order_item_id: 'i1', product: 'Robe', ordered: 3, expected: 2, shipped: 2, missing: 1, received: null, received_gap: null, incident_id: null, handed: 0 };
+  const ships = { market: { id: 'm', code: 'KM' }, shipments: [{ reference: 'EXP-1', stage: 'local_delivery', forwarder_name: 'F', transport_mode: 'air', receivable: true,
+    boxes: [{ unit_id: 'u', reference: 'KB-1', state: 'x', bags: [], orders: [{ order_id: 'o', reference: 'K1', items: [item, { ...item, received: 1, received_gap: 1 }] }] }] }] };
+  const ws = { scope: { code: 'KM', name: 'Km', currency: 'KMF' }, summary: { relay_to_receive: 2, relay_to_collect: 1 }, queues: { relay: { to_collect: [{ reference: 'P1', order_ref: 'K1', status: 'available', item_count: 2, relais_name: 'Relais A' }, { reference: 'P2', order_ref: 'Z', status: 'available', item_count: 1, relais_name: 'Relais B' }], to_receive: [] } } };
+  const build = (c, o = {}) => adapter.build({ caps: c, orders: { orders: [order()] }, workspaces: { KM: ws }, shipments: { KM: ships }, ...o });
+  test('champs lus : attendu, reçu, écart (null = non attesté), reliquat, remis ; aucun zéro inventé', () => {
+    const it = build(caps('agent_relais'))._relay.kombox.markets.KM.shipments[0].boxes[0].orders[0].items;
+    expect(it[0]).toMatchObject({ expected: 2, received: null, gap: null, missing: 1, handed: 0 });
+    expect(it[1]).toMatchObject({ received: 1, gap: 1 });
+  });
+  test('autre marché : réponse d\'un autre marché ou lecture refusée = null (Non projeté) ; non lue = read false', () => {
+    const s = build(caps('agent_relais'), { shipments: { KM: { ...ships, market: { code: 'CM' } }, CG: null }, workspaces: { KM: { ...ws, scope: { code: 'CM' } } } });
+    expect(s._relay.kombox.markets).toEqual({ KM: null, CG: null }); expect(s._relay.workspace.markets.KM).toBeNull();
+    expect(build(caps('agent_relais'), { shipments: undefined, workspaces: undefined })._relay.kombox.read).toBe(false);
+  });
+  test('file du relais : colis d\'un autre relais écartés ; mêmes marchés que ses commandes seulement', () => {
+    const s = build(caps('agent_relais'));
+    expect(s._relay.workspace.markets.KM.parcels.map(p => p.ref)).toEqual(['P1']);
+    expect(adapter.marketCodes(caps('agent_relais', { markets: [{ market_code: 'ZZ' }] }), [order(), order({ market_code: 'CG' })])).toEqual(['KM', 'CG']);
+  });
+  test('refus : relais non affecté et rôle non habilité ne lisent rien', async () => {
+    const calls = [];
+    const f = c => async u => { calls.push(u); if (u.includes('capabilities')) return c; return {}; };
+    expect((await adapter.load(f(caps('agent_relais', { relay: null })))).denied).toBe(true);
+    expect((await adapter.load(f(caps('agent_hub', { destinations: ['hub'] })))).denied).toBe(true);
+    expect(calls.every(u => u.includes('capabilities'))).toBe(true);
+  });
+  test('load : lectures V35 en GET sous operations/market/:code, marché de l\'agent = marché de ses commandes', async () => {
+    const calls = [];
+    await adapter.load(async u => { calls.push(u); if (u.includes('capabilities')) return caps('agent_relais'); if (u.startsWith('/api/relay/orders?')) return { orders: [order(), order({ reference: 'K9', market_code: 'CM', relais_nom: 'Relais B' })] }; if (u.startsWith('/api/relay/orders/')) return { items: [] }; return {}; });
+    const ops = calls.filter(u => u.startsWith('/api/admin/workspaces/operations/'));
+    expect(ops).toEqual(['/api/admin/workspaces/operations/market/KM', '/api/admin/workspaces/operations/market/KM/relay-shipments']);
+  });
+  test('scans : agent relais seul (KOMBOX, étiquette), sac = agent ou admin ; autre marché / rôle refusés sans appel', async () => {
+    const calls = []; const f = async u => { calls.push(u); if (u.includes('boxes/scan')) return { shipment_reference: 'EXP-1', stage: 's', box_reference: 'KB-1', items: [{ order_item_id: 'i', product: 'Robe', expected_in_box: 2, repere: null, attested: false, received: null }] };
+      if (u.includes('labels/resolve')) return { ok: true, label: { target_type: 'ARTICLE', short_alias: 'A1', unit_number: 1, box_reference: 'KB-1', box_unit_id: 'u' } };
+      return { bag_reference: 'S1', box_reference: 'KB-1', order_reference: 'K1', parcel_reference: 'P1', shipment_reference: 'EXP-1', stage: 's', contents: [{ product_name: 'Robe', quantity: 1 }] }; };
+    const agent = { role: 'agent_relais', relaisId: 'r1', marketCodes: ['KM'] };
+    expect((await adapter.lookup(f, agent, 'box', { market: 'KM', code: 'KB' })).items[0]).toMatchObject({ expected: 2, attested: false, received: null });
+    expect((await adapter.lookup(f, agent, 'label', { market: 'KM', code: 'X' })).inBox).toBe(true);
+    expect((await adapter.lookup(f, agent, 'bag', { market: 'KM', code: 'S1', shipment: 'EXP-1' })).contents).toEqual([{ product: 'Robe', quantity: 1 }]);
+    const n = calls.length;
+    expect(await adapter.lookup(f, agent, 'box', { market: 'CM', code: 'KB' })).toMatchObject({ denied: true });
+    expect(await adapter.lookup(f, { ...agent, relaisId: null }, 'box', { market: 'KM', code: 'KB' })).toMatchObject({ denied: true });
+    expect(await adapter.lookup(f, { role: 'admin', marketCodes: ['KM'] }, 'box', { market: 'KM', code: 'KB' })).toMatchObject({ denied: true });
+    expect(await adapter.lookup(f, { role: 'agent_hub', marketCodes: ['KM'] }, 'bag', { market: 'KM', code: 'S', shipment: 'E' })).toMatchObject({ denied: true });
+    expect(calls.length).toBe(n);
+    expect(await adapter.lookup(async () => { const e = new Error('x'); e.status = 404; throw e; }, agent, 'box', { market: 'KM', code: 'Q' })).toEqual({ unavailable: true, status: 404 });
+  });
+  test('frontière serveur : le relais vient de la session (jamais de la requête), scans en GET sans écriture, aucune lecture d\'état de session de retrait', () => {
+    const route = src('routes/admin-operations-workspace.js');
+    expect(route).toContain("req.user && req.user.role === 'agent_relais' ? req.user.relais_id || null : null");
+    for (const p of ['relay/labels/resolve', 'relay/boxes/scan', 'relay-shipments', 'relay-shipments/:reference/bags/:bagRef']) expect(route).toMatch(new RegExp("router\\.get\\(\\s*'/market/:marketCode/" + p.replace(/[/:]/g, m => '\\' + m) + "'"));
+    for (const fn of ['readBoxExpectation', 'listRelayShipments', 'readArticleBoxAssociation']) expect(fnText(RSR, fn)).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
+    const pickup = src('routes/pickup-secret.js');
+    expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays']);
   });
 });

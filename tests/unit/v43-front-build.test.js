@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-boot.js'];
+const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));

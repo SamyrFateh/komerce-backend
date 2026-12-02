@@ -105,6 +105,36 @@
     1394,
     441
    ]
+  },
+  {
+   "id": "relais/tri",
+   "statut": "mesuré",
+   "diffPixels": 1265790,
+   "totalPixels": 1901416,
+   "pct": 66.571,
+   "sizeMaquette": [
+    1394,
+    539
+   ],
+   "sizeApp": [
+    1394,
+    1364
+   ]
+  },
+  {
+   "id": "relais/remise",
+   "statut": "mesuré",
+   "diffPixels": 863295,
+   "totalPixels": 1413516,
+   "pct": 61.074,
+   "sizeMaquette": [
+    1394,
+    465
+   ],
+   "sizeApp": [
+    1394,
+    1014
+   ]
   }
  ]
 }

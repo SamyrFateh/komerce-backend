@@ -563,6 +563,7 @@ module.exports = {
       'dashboards/v43/hub/hub-boot.js',
       'dashboards/v43/relay/index.html',
       'dashboards/v43/relay/relay-adapter.js',
+      'dashboards/v43/relay/relay-views.js',
       'dashboards/v43/relay/relay-boot.js',
       'dashboards/canonical/js/dashboard-freshness.js',
       'dashboards/canonical/css/dashboard-freshness.css',

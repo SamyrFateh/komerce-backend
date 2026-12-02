@@ -11,6 +11,17 @@
   try {
     const state = await window.V43RelayAdapter.load(fetchJson);
     if (state.denied) { denied(); return; }
+    // Consultation d'un scan (lecture pure) : capturée avant le moteur de la maquette, aucune écriture, résultat affiché sans être conservé.
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest && ev.target.closest('[data-do="v43-lookup"]');
+      if (!b) return;
+      ev.stopImmediatePropagation(); ev.preventDefault();
+      const val = id => (document.getElementById(id) || {}).value || '';
+      const out = document.getElementById('v43LookupOut');
+      let r;
+      try { r = await window.V43RelayAdapter.lookup(fetchJson, state._relay, val('v43LookupKind'), { market: val('v43LookupMarket'), code: val('v43LookupCode'), shipment: val('v43LookupShip') }); } catch (e) { r = { unavailable: true }; }
+      if (out) out.innerHTML = window.V43RelayViews.lookupOut(r);
+    }, true);
     window.V43HubRender(state);
     window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {

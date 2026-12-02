@@ -1,0 +1,58 @@
+/**
+ * Vues du Comptoir Relais V43 pour Réception & tri et Remise client : LECTURES SEULES, depuis INIT._relay (relay-adapter.js).
+ * Aucun calcul métier : quantités, écarts et reliquats sont ceux du serveur ; une donnée absente s'affiche « Non projeté », jamais 0.
+ */
+(function (root) {
+  'use strict';
+  const NP = 'Non projeté';
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const v = n => (n == null ? NP : E(n));
+  const note = t => '<section class="card" data-projection="non-projete"><h2>' + NP + '</h2><p class="muted">' + E(t) + '</p></section>';
+  const SESSION = 'Sessions de retrait client : aucune lecture d’état de session n’existe (client-session/* = écritures, lot C). ' + NP + '.';
+
+  function lookupForm(R) {
+    if (!R.canScan) return '';
+    return '<section class="card" id="v43LookupCard"><h2>Consulter un scan (lecture)</h2><p class="muted">Aucun état n’est modifié : le serveur indique le contenu attendu, sans attester la réception.</p>'
+      + '<div class="row"><select id="v43LookupKind" aria-label="Type de scan"><option value="box">KOMBOX</option><option value="label">Étiquette article</option><option value="bag">Sac d’une expédition</option></select>'
+      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><input id="v43LookupShip" placeholder="Expédition (sac)" autocomplete="off">'
+      + '<select id="v43LookupMarket" aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
+      + '<button class="btn" data-do="v43-lookup">Consulter</button></div><div id="v43LookupOut" aria-live="polite"></div></section>';
+  }
+  function lookupOut(r) {
+    if (!r || r.denied) return '<div class="notice" data-projection="non-projete">Consultation refusée pour ce rôle, cette affectation ou ce marché.</div>';
+    if (r.unavailable) return '<div class="notice" data-projection="non-projete">Code inconnu ou hors de ce relais : ' + NP + '.</div>';
+    if (r.kind === 'box') return '<h3>KOMBOX ' + v(r.box) + ' · expédition ' + v(r.shipment) + '</h3>' + (r.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Repère : ' + (i.repere == null ? NP : E(i.repere)) + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.attested ? 'Reçu ' + v(i.received) : 'Non attesté') + '</strong></div>').join('') || '<div class="empty">Aucun article attendu dans cette KOMBOX pour ce relais.</div>');
+    if (r.kind === 'label') return '<div class="list-row"><div class="grow"><b>Étiquette ' + v(r.type) + '</b><div class="muted">Repère ' + v(r.alias) + ' · unité ' + v(r.unit) + '</div></div><strong>' + (r.inBox ? 'Dans la KOMBOX ' + v(r.box) : 'Non rangée') + '</strong></div>';
+    if (r.kind === 'bag') return '<h3>Sac ' + v(r.bag) + ' · KOMBOX ' + v(r.box) + '</h3><p class="muted">Commande ' + v(r.order) + ' · colis ' + v(r.parcel) + ' · expédition ' + v(r.shipment) + ' (' + v(r.stage) + ')</p>' + (r.contents.map(c => '<div class="list-row"><div class="grow"><b>' + v(c.product) + '</b></div><strong>' + v(c.quantity) + '</strong></div>').join('') || '');
+    return '';
+  }
+
+  function tri(R, h) {
+    const head = h.v43Nav() + h.v43Head('Réception & tri', 'Réception KOMBOX par expédition, écarts et contrôle par article (lecture seule)');
+    const K = R.kombox;
+    if (!K || !K.read) return head + note('Lectures V35 des expéditions du relais non disponibles : aucune valeur affichée plutôt qu’un zéro.') + lookupForm(R);
+    const parts = Object.entries(K.markets).map(([code, m]) => {
+      if (!m) return '<section class="card" data-projection="non-projete"><h2>Marché ' + E(code) + '</h2><p class="muted">Expéditions : ' + NP + ' (lecture refusée ou indisponible pour ce rôle ou cette affectation).</p></section>';
+      const boxes = m.shipments.flatMap(s => s.boxes), orders = new Set(boxes.flatMap(b => b.orders.map(o => o.ref)));
+      const sum = '<section class="card"><div class="eyebrow">POSTE RELAIS · ' + E(R.label || NP) + ' · ' + E(code) + '</div><h1 class="title">Réception et tri</h1><div class="dispatch-summary"><div><small>Expéditions</small><strong>' + m.shipments.length + '</strong></div><div><small>KOMBOX confiées</small><strong>' + boxes.length + '</strong></div><div><small>Commandes alimentées</small><strong>' + orders.size + '</strong></div></div></section>';
+      const ships = m.shipments.map(s => '<section class="card"><div class="row"><h2>Expédition ' + E(s.reference) + '</h2><span class="grow"></span>' + h.stateTag(s.receivable ? 'À réceptionner' : String(s.stage), s.receivable ? 'amber' : '') + '</div><p class="muted">' + E(s.forwarder || NP) + ' · ' + E(s.mode || NP) + '</p>'
+        + (s.boxes.map(b => '<h3>KOMBOX ' + E(b.ref) + ' <small class="muted">' + E(b.state) + '</small></h3>' + b.orders.map(o => '<div class="muted">Commande ' + E(o.ref) + '</div>' + o.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Commandé ' + v(i.ordered) + ' · expédié ' + v(i.shipped) + ' · reliquat ' + v(i.missing) + ' · remis ' + v(i.handed) + (i.incident ? ' · incident ouvert' : '') + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.received == null ? 'Non attesté' : 'Reçu ' + E(i.received) + ' · écart ' + v(i.gap)) + '</strong></div>').join('')).join('')).join('') || '<div class="empty">Aucune KOMBOX confiée à ce relais dans cette expédition.</div>') + '</section>').join('');
+      return sum + (ships || '<section class="card"><div class="empty">Aucune expédition à afficher pour ce relais.</div></section>');
+    });
+    return head + (parts.join('') || note('Aucun marché lisible pour ce rôle.')) + '<section class="card" data-projection="non-projete"><h2>Tri par unité</h2><p class="muted">Le contrôle est lu par article (attestation de réception). Le tri par unité physique : ' + NP + '.</p></section>' + lookupForm(R);
+  }
+
+  function pickup(R, h) {
+    const head = h.v43Nav() + h.v43Head('Remise client', 'Unités prêtes et remises par commande · retraits partiels (lecture seule)');
+    const rows = (R.orders || []);
+    const byRef = {};
+    for (const m of Object.values((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) for (const b of s.boxes) for (const o of b.orders) (byRef[o.ref] = byRef[o.ref] || []).push(...o.items);
+    const list = rows.map(o => '<div class="list-row"><div class="grow"><b>' + E(o.ref) + '</b><div class="muted">' + E((R.names && R.names[o.client]) || 'Client') + (byRef[o.ref] ? ' · ' + byRef[o.ref].map(i => E(i.product) + ' remis ' + v(i.handed) + (i.received == null ? ' (réception non attestée)' : ' / reçu ' + E(i.received))).join(' ; ') : '') + '</div></div><strong>Prêtes ' + v(o.facts.ready) + ' · remises ' + v(o.facts.handed) + '</strong></div>').join('');
+    const parts = Object.entries((R.workspace && R.workspace.markets) || {}).map(([code, w]) => !w ? '<div class="notice" data-projection="non-projete">Colis du marché ' + E(code) + ' : ' + NP + '.</div>'
+      : '<div class="muted">Marché ' + E(code) + ' · colis à remettre ' + v(w.toCollect) + ' · à réceptionner ' + v(w.toReceive) + '</div>' + (w.parcels.map(p => '<div class="list-row"><div class="grow"><b>' + E(p.ref) + '</b><div class="muted">Commande ' + E(p.order) + '</div></div><strong>' + v(p.items) + ' article(s)</strong></div>').join('') || '<div class="empty">Aucun colis disponible à remettre.</div>')).join('');
+    return head + '<section class="card"><h2>Commandes du relais</h2>' + (list || '<div class="empty">Aucune commande.</div>') + '</section><section class="card"><h2>Colis disponibles</h2>' + (parts || '<div class="notice" data-projection="non-projete">' + NP + '.</div>') + '</section><section class="card" data-projection="non-projete"><h2>Sessions de retrait</h2><p class="muted">' + E(SESSION) + '</p></section>';
+  }
+
+  const api = { tri, pickup, lookupOut, page: (tab, R, h) => (tab === 'tri' ? tri : pickup)(R || {}, h) };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -98,14 +98,14 @@ const hubPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><met
 
 // ---- Comptoir Relais : même rendu (module embarqué), adaptateur de lectures dédié ; page et amorçage propres, rien de dupliqué côté rendu. ----
 const relayPage = hubPage.replace('<title>Komerce — Hub V43</title>', '<title>Komerce — Comptoir Relais V43</title>')
-  .replace('<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<script src="/dashboards/v43/relay/relay-adapter.js"></script>')
+  .replace('<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<script src="/dashboards/v43/relay/relay-views.js"></script><script src="/dashboards/v43/relay/relay-adapter.js"></script>')
   .replace('<script src="/dashboards/v43/hub/hub-boot.js"></script>', '<script src="/dashboards/v43/relay/relay-boot.js"></script>');
 if (relayPage.includes('hub-adapter') || relayPage.includes('hub-boot')) throw new Error('page relais : scripts du Hub résiduels');
 
 const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const f of ['relay-adapter.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['relay-adapter.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
