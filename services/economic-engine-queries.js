@@ -243,7 +243,8 @@ function computeModel(charges, inputs) {
   };
 }
 
-async function redistribute(triggerEvent) {
+// Read projection only: HTTP GET consumers must never reach the snapshot writer.
+async function readEconomicModel() {
   const [chargesResult, config] = await Promise.all([
     db.query('SELECT * FROM charges WHERE is_active = TRUE'),
     economicConfig.loadFinanceConfig(),
@@ -265,7 +266,26 @@ async function redistribute(triggerEvent) {
   const driftAlerts = await checkSOVDrift();
   alerts = alerts.concat(driftAlerts);
   const status = determineStatus(alerts);
+  return { charges, model, alerts, status };
+}
 
+function projectEconomicResult({ model, alerts, status }) {
+  return {
+    status,
+    totalCostPerOrder: model.totalCostPerOrder,
+    breakEven: model.breakEven,
+    safetyRatio: model.safetyRatio,
+    marginPressure: model.marginPressure,
+    netProfit: model.netProfit,
+    weightedMargin: model.weightedMargin,
+    monthlyBreakevenOrders: model.monthlyBreakevenOrders,
+    alerts,
+  };
+}
+
+async function redistribute(triggerEvent) {
+  const projection = await readEconomicModel();
+  const { charges, model, status } = projection;
   let shouldInsertSnapshot = true;
   try {
     const lastSnap = await db.query('SELECT created_at FROM economic_snapshots ORDER BY created_at DESC LIMIT 1');
@@ -294,27 +314,16 @@ async function redistribute(triggerEvent) {
     );
   }
 
-  return {
-    status,
-    totalCostPerOrder: model.totalCostPerOrder,
-    breakEven: model.breakEven,
-    safetyRatio: model.safetyRatio,
-    marginPressure: model.marginPressure,
-    netProfit: model.netProfit,
-    weightedMargin: model.weightedMargin,
-    monthlyBreakevenOrders: model.monthlyBreakevenOrders,
-    alerts,
-  };
+  return projectEconomicResult(projection);
 }
 
 // ─── Executive Summary ────────────────────────────────────────────────
 
 async function buildExecutiveSummary() {
-  const result = await redistribute('executive_view');
+  const projection = await readEconomicModel();
+  const result = projectEconomicResult(projection);
   const statusInfo = STATUS_MAP[result.status] || STATUS_MAP.stable;
-
-  const chargesResult = await db.query('SELECT * FROM charges WHERE is_active = TRUE');
-  const charges = chargesResult.rows;
+  const { charges } = projection;
 
   const byFamily = {};
   let totalPerOrder = 0;
@@ -408,10 +417,7 @@ async function getCharges() {
 }
 
 async function getCoherence() {
-  const result = await redistribute('coherence_check');
-  const driftAlerts = await checkSOVDrift();
-  const allAlerts = result.alerts.concat(driftAlerts);
-  const status = determineStatus(allAlerts);
+  const { alerts: allAlerts, status } = await readEconomicModel();
   const statusInfo = STATUS_MAP[status] || STATUS_MAP.stable;
   return { status, status_label: statusInfo.label, alerts: allAlerts, checked_at: new Date().toISOString() };
 }
