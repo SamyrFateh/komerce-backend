@@ -102,10 +102,29 @@ const relayPage = hubPage.replace('<title>Komerce — Hub V43</title>', '<title>
   .replace('<script src="/dashboards/v43/hub/hub-boot.js"></script>', '<script src="/dashboards/v43/relay/relay-boot.js"></script>');
 if (relayPage.includes('hub-adapter') || relayPage.includes('hub-boot')) throw new Error('page relais : scripts du Hub résiduels');
 
-const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage };
+// ---- Prix & économie (ECO V13) : feuilles de style et squelette de la référence ECO V13 embarquée (décodés), rendu et lectures propres à V43 : aucun calcul. ----
+const ecoEmbedded = /const integratedEcoHtml="([A-Za-z0-9+/=]+)"/.exec(html);
+if (!ecoEmbedded) throw new Error('module ECO V13 embarqué introuvable dans la référence');
+const ecoSrc = Buffer.from(ecoEmbedded[1], 'base64').toString('utf8');
+const ecoCss = [...ecoSrc.slice(0, ecoSrc.indexOf('<main>')).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+let ecoBody = ecoSrc.slice(ecoSrc.indexOf('<main>'), ecoSrc.indexOf('<script>', ecoSrc.indexOf('<main>')));
+for (const [from, to] of [['Données fictives · aucun accès au backend', 'Lecture serveur · ECO V13 · aucune valeur calculée ici']]) { if (!ecoBody.includes(from)) throw new Error('cible ECO introuvable : ' + from); ecoBody = ecoBody.split(from).join(to); }
+if (/Mode démonstration|Réinitialiser|fictives|<script|localStorage/.test(ecoBody)) throw new Error('prototype résiduel dans le corps ECO');
+const ecoPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Prix &amp; économie V43</title>'
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/eco/eco.css"></head><body>' + ecoBody
+  + '<script src="/dashboards/v43/eco/eco-adapter.js"></script><script src="/dashboards/v43/eco/eco-views.js"></script><script src="/dashboards/v43/eco/eco-boot.js"></script></body></html>\n';
+
+// ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
+const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main>'
+  + '<script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+
+const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['eco-adapter.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });

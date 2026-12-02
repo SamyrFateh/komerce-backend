@@ -61,23 +61,19 @@ function options(){
   $('market').value=market;$('market').hidden=codes.length<2;
   $('market-label').hidden=codes.length>=2;$('market-label').textContent=codes.length===1?'Marché '+codes[0]:codes.length>1?'':S.marketsAvailable?'Aucun marché affecté':'Périmètre · Non projeté';
 }
-function showHub(){
+const MODULES={hub:['Hub','/dashboards/v43/hub/index.html'],relay:['Comptoir Relais','/dashboards/v43/relay/index.html'],eco:['Prix & économie','/dashboards/v43/eco/index.html'],cash:['Finance & comptabilité','/dashboards/v43/finance/index.html']};
+const frames={};
+function showModule(kind){
   $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
-  if(!hubFrame){hubFrame=document.createElement('iframe');hubFrame.title='Hub';hubFrame.className='integrated-frame';hubFrame.src='/dashboards/v43/hub/index.html';$('integrated-host').append(hubFrame);}
-  if(relayFrame)relayFrame.hidden=true;hubFrame.hidden=false;sendHubMarket();
-}
-let relayFrame=null;
-function showRelay(){
-  $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
-  if(!relayFrame){relayFrame=document.createElement('iframe');relayFrame.title='Comptoir Relais';relayFrame.className='integrated-frame';relayFrame.src='/dashboards/v43/relay/index.html';$('integrated-host').append(relayFrame);}
-  if(hubFrame)hubFrame.hidden=true;relayFrame.hidden=false;
+  if(!frames[kind]){const f=document.createElement('iframe');f.title=MODULES[kind][0];f.className='integrated-frame';f.src=MODULES[kind][1];frames[kind]=f;$('integrated-host').append(f);if(kind==='hub')hubFrame=f;}
+  for(const [k,f] of Object.entries(frames))f.hidden=k!==kind;
+  if(kind==='hub')sendHubMarket();
 }
 function render(){
   options();
   $('period').value=period;$('period').hidden=!['pilot','commerce','cash'].includes(page);
   $('exception-shortcut').hidden=!rights[role].includes('action');$('exception-shortcut').textContent='Alertes & exceptions · Non projeté';
-  if(page==='hub'){showHub();}
-  else if(page==='relay'){showRelay();}
+  if(MODULES[page]&&S.destinations.includes(page)){showModule(page);}
   else{
     stage.hidden=true;$('main').hidden=false;
     $('main').innerHTML=navReturn()+`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`

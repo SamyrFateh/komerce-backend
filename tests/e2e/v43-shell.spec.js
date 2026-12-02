@@ -52,17 +52,29 @@ test('navigation entre 3 destinations puis retour avec contexte conservé (march
   await page.selectOption('#period', '90 jours');
   await domains(page).filter({ hasText: 'Gestion' }).click();
   await expect(dests(page)).toHaveText(['Prix & économie', 'Finance & comptabilité', 'Marchés & responsables']);
-  await dests(page).filter({ hasText: 'Finance & comptabilité' }).click();
-  await expect(page.locator('#main h1')).toHaveText('Finance & comptabilité');
+  await dests(page).filter({ hasText: 'Marchés & responsables' }).click();
+  await expect(page.locator('#main h1')).toHaveText('Marchés & responsables');
   await expect(page.locator('#main .pill').first()).toHaveText('Marché KM');
   await domains(page).filter({ hasText: 'Dossiers' }).click();
   await expect(page.locator('#main h1')).toHaveText('Commandes');
-  await expect(page.locator('#main .nav-return')).toContainText('Retour à Finance & comptabilité');
+  await expect(page.locator('#main .nav-return')).toContainText('Retour à Marchés & responsables');
   await page.locator('#main .nav-return .back').click();
-  await expect(page.locator('#main h1')).toHaveText('Finance & comptabilité');
+  await expect(page.locator('#main h1')).toHaveText('Marchés & responsables');
   await expect(page.locator('#market')).toHaveValue('KM');
   await expect(page.locator('#period')).toHaveValue('90 jours');
-  await expect(dests(page).filter({ hasText: 'Finance & comptabilité' })).toHaveAttribute('aria-current', 'page');
+  await expect(dests(page).filter({ hasText: 'Marchés & responsables' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('Prix & économie et Finance : modules hébergés en iframe same-origin, le shell masque sa zone principale', async ({ page }) => {
+  await mount(page, { me: 'admin' });
+  await domains(page).filter({ hasText: 'Gestion' }).click();
+  await dests(page).filter({ hasText: 'Prix & économie' }).click();
+  await expect(page.locator('iframe.integrated-frame[title="Prix & économie"]')).toHaveAttribute('src', '/dashboards/v43/eco/index.html');
+  await expect(page.locator('#main')).toBeHidden();
+  await domains(page).filter({ hasText: 'Gestion' }).click();
+  await dests(page).filter({ hasText: 'Finance & comptabilité' }).click();
+  await expect(page.locator('iframe.integrated-frame[title="Finance & comptabilité"]')).toHaveAttribute('src', '/dashboards/v43/finance/index.html');
+  await expect(page.locator('iframe.integrated-frame[title="Prix & économie"]')).toBeHidden();
 });
 
 test('Hub : iframe same-origin, tableau PO rendu par l\'adaptateur V42 depuis l\'API simulée', async ({ page }) => {

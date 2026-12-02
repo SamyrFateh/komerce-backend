@@ -20,14 +20,15 @@
 /**
  * Règles d'accès aux destinations du back-office V43 : miroir des gardes des lectures existantes (une destination n'est offerte que si la
  * lecture qu'elle consomme l'autoriserait). Hub : routes/hub.js hubRead ; Relais : routes/relay-dashboard.js relayRead ; Caisse relais :
- * routes/cash.js requireRelaisOrAdmin. Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
+ * routes/cash.js requireRelaisOrAdmin ; Finance : routes/admin-finance-accounting-workspace.js requireFinanceRead ; Prix & économie : routes/admin-pricing-workspace.js requirePricingReadCapability('pricing.read'). Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
  */
 const DESTINATION_RULES = Object.freeze({
   hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
-  cash: { roles: ['admin', 'agent_relais'] },
+  cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
+  eco: { roles: ['admin'], delegated: 'pricing.read' },
 });
-const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients', 'eco',
+const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients',
   'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
 const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
   'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);

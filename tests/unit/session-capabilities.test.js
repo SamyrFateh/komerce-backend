@@ -81,6 +81,15 @@ test('responsable marché sans operations.read : aucune destination', async () =
   setDb({ role: 'market_operator', memberships: [{ market_code: 'CG', capability: 'catalog.read' }] });
   expect((await get()).status).toBe(403);
 });
+test('Prix & économie et Finance : ouverts par la capacité déléguée du marché, jamais par le rôle seul ; relais = caisse, pas ECO', () => {
+  const m = caps => [{ market_code: 'CM', capabilities: caps }];
+  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read']) })).toEqual(['eco']);
+  expect(destinationsFor({ role: 'market_operator', markets: m(['finance.read']) })).toEqual(['cash']);
+  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read', 'finance.read']) })).toEqual(['eco', 'cash']);
+  expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('eco');
+  expect(destinationsFor({ role: 'agent_hub', markets: [] })).toEqual(['hub']);
+  expect(destinationsFor({ role: 'admin', markets: [] })).toEqual(expect.arrayContaining(['eco', 'cash']));
+});
 test('fonction pure : refus inter-rôles', () => {
   expect(destinationsFor({ role: 'agent_hub', markets: [] })).not.toContain('relay');
   expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('hub');
@@ -91,5 +100,7 @@ test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lecture
   expect(src('routes/hub.js')).toMatch(/requireRole\(\['admin', 'agent_hub', 'market_operator'\]\)/);
   expect(src('routes/relay-dashboard.js')).toMatch(/const relayRead = \[[\s\S]*?\['admin', 'agent_relais', 'market_operator'\]/);
   expect(src('routes/cash.js')).toMatch(/requireRelaisOrAdmin/);
+  expect(src('routes/admin-pricing-workspace.js')).toMatch(/requirePricingReadCapability\('pricing\.read'\), async/);
+  expect(src('routes/admin-finance-accounting-workspace.js')).toMatch(/requireMarketDelegatedCapability\('finance\.read'/);
   expect(src('routes/market-delegation-session.js')).not.toMatch(/router\.(post|put|patch|delete)/);
 });

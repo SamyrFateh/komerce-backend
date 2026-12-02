@@ -1,0 +1,86 @@
+/**
+ * @e2e v43-finance.spec.js
+ * @feature dashboard
+ * @brief Finance & comptabilité V43 (/dashboards/v43/finance/) : lectures seules (workspace accounting, journal, règlements, refacturation, PSP) ; refus par rôle
+ * (agent relais : journal/PSP/règlements « Non projeté » ; rôle non habilité : accès refusé ; marché hors délégation sans appel) ; aucune écriture, aucun calcul.
+ * Parité pixel contre la page Finance de la référence gelée : PIXEL_V43=1.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const { mount } = require('./pixel-v43/app-eco-finance');
+const { compare } = require('./pixel-v42/diff');
+
+const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
+const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const FROZEN = '2026-11-30T09:00:00.000Z';
+const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}';
+test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+test.setTimeout(90000);
+const tab = (page, label) => page.locator('.tabs button', { hasText: label }).click();
+
+test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
+  const writes = [], reads = [];
+  await mount(page, 'finance', { role: 'admin', writes, reads });
+  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await tab(page, 'Journal & pièces'); await expect(page.locator('#main')).toContainText('Encaissement client'); await expect(page.locator('#main')).toContainText('REC-1');
+  await tab(page, 'À valider'); await expect(page.locator('#main')).toContainText('PAY-1');
+  await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('En retard');
+  await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
+  await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant');
+  await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('150');
+  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
+  expect(writes).toEqual([]);
+});
+test('agent relais : cash de son marché ; journal, règlements, PSP et refacturation « Non projeté », sans appel', async ({ page }) => {
+  const reads = [];
+  await mount(page, 'finance', { role: 'agent_relais', reads, relay: { relais_id: 'r1', name: 'Relais AJ01', market_code: 'KM' } });
+  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  for (const t of ['Journal & pièces', 'À valider', 'PSP', 'Factures internes Hub']) { await tab(page, t); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible(); }
+  expect(reads.filter(u => !u.includes('capabilities'))).toEqual(['/api/admin/workspaces/accounting/market/KM']);
+});
+test('responsable marché : marché portant finance.read seul ; marché hors délégation absent du sélecteur', async ({ page }) => {
+  await mount(page, 'finance', { role: 'market_operator', markets: ['CM', 'KM'], memberships: [{ market_code: 'CM', capabilities: ['finance.read'] }, { market_code: 'KM', capabilities: ['operations.read'] }] });
+  await expect(page.locator('#market option')).toHaveCount(1);
+  await expect(page.locator('#market')).toHaveValue('CM');
+});
+test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
+  const reads = [];
+  await mount(page, 'finance', { role: 'agent_hub', reads });
+  await expect(page.locator('[data-v43-denied]')).toBeVisible();
+  expect(reads.filter(u => !u.includes('capabilities'))).toEqual([]);
+});
+test('lecture refusée : « Non projeté », jamais de valeur ni de conformité', async ({ page }) => {
+  await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/workspaces/accounting/' } });
+  await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
+  await tab(page, 'Rapprochements'); await expect(page.locator('#main')).not.toContainText('Concordant');
+});
+
+const results = [];
+const shoot = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; }, sel).then(clip => p.screenshot({ fullPage: true, clip }));
+for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures internes Hub']) {
+  test('parité pixel finance/' + t, async ({ browser }) => {
+    test.skip(!process.env.PIXEL_V43, 'parité pixel V43 : PIXEL_V43=1');
+    const c1 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const pm = await c1.newPage(), pa = await c2.newPage();
+      await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
+      await pm.evaluate(() => { role = 'finance'; market = 'KM'; page = 'cash'; tab = ''; render(); });
+      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin' });
+      await pa.locator('.tabs button').first().waitFor();
+      await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
+      for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
+      const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'finance--' + t.replace(/[^\w]+/g, '-') + '.diff.png'));
+      results.push({ id: 'finance/' + t, statut: 'mesuré', ...r });
+    } finally { await c1.close(); await c2.close(); }
+  });
+}
+test.afterAll(() => {
+  if (!process.env.PIXEL_V43 || !results.length) return;
+  fs.mkdirSync(OUT, { recursive: true });
+  const file = path.join(OUT, 'parite.json'); let prev = { resultats: [] };
+  try { prev = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { /* premier relevé */ }
+  const ids = new Set(results.map(r => r.id));
+  fs.writeFileSync(file, JSON.stringify({ ...prev, resultats: prev.resultats.filter(r => !ids.has(r.id)).concat(results) }, null, 2));
+});
