@@ -750,6 +750,7 @@ module.exports = {
       'tests/unit/canonical-purchasing-workspace-boundary.test.js',
       'tests/unit/canonical-hub-workstation.test.js',
       'tests/unit/v42-adapter-contract.test.js',
+      'tests/unit/v42-front-build.test.js',
       'tests/unit/hub-context-actions-authorizations.test.js',
       'tests/e2e/context-return-links.spec.js',
       'tests/e2e/import-runtime-cockpit.spec.js',

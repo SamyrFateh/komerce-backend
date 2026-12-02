@@ -22,6 +22,10 @@ afterEach(() => {
 });
 
 describe('Canonical Client Router V4.2 — no flash + tabs fonctionnels', () => {
+  test('pilote V42 : /admin/hub-v42 est routable sans reload (route elle-même gardée par HUB_V42_FRONT côté serveur)', () => {
+    expect(read('public/dashboards/canonical/js/canonical-client-router-v4.js')).toContain("'/admin/hub-v42'");
+  });
+
   test('toutes les routes admin portées par les tabs V4 sont routables sans reload document', () => {
     const policy = read('public/dashboards/canonical/js/navigation-policy-v4.js');
     const hrefs = [...policy.matchAll(/href:\s*'([^']+)'/g)].map(match => match[1]);

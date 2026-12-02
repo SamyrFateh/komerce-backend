@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const SRC = path.join(__dirname, '..', 'docs', 'recette', 'responsable-hub-v35', 'komerce-hub-kanban-unique-v42.html');
-const OUT = path.join(__dirname, '..', 'public', 'dashboards', 'v42');
+const OUT = process.env.V42_OUT || path.join(__dirname, '..', 'public', 'dashboards', 'v42');
 const html = fs.readFileSync(SRC, 'utf8');
 
 const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
