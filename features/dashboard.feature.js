@@ -548,6 +548,7 @@ module.exports = {
       'dashboards/canonical/css/dashboard-freshness.css',
       'dashboards/canonical/js/hub-context-actions.js',
       'dashboards/canonical/css/hub-workstation.css',
+      'dashboards/canonical/css/hub-v42-tokens.css',
       'dashboards/canonical/css/hub-agent-workspace-focus.css',
       'dashboards/canonical/js/hub-live-cockpit.js',
       'dashboards/canonical/css/hub-live-cockpit.css',

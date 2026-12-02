@@ -1,0 +1,461 @@
+{
+ "viewport": "1440x900@1",
+ "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
+ "resultats": [
+  {
+   "id": "direction/tableau",
+   "statut": "mesuré",
+   "diffPixels": 828815,
+   "totalPixels": 1236960,
+   "pct": 67.004,
+   "sizeMaquette": [
+    1440,
+    792
+   ],
+   "sizeApp": [
+    1422,
+    859
+   ]
+  },
+  {
+   "id": "direction/po-engagement",
+   "statut": "mesuré",
+   "diffPixels": 828135,
+   "totalPixels": 1141920,
+   "pct": 72.521,
+   "sizeMaquette": [
+    1440,
+    793
+   ],
+   "sizeApp": [
+    1422,
+    649
+   ]
+  },
+  {
+   "id": "direction/po-confirmation",
+   "statut": "mesuré",
+   "diffPixels": 621200,
+   "totalPixels": 934560,
+   "pct": 66.47,
+   "sizeMaquette": [
+    1440,
+    629
+   ],
+   "sizeApp": [
+    1422,
+    649
+   ]
+  },
+  {
+   "id": "direction/po-reception-km0142",
+   "statut": "mesuré",
+   "diffPixels": 1680348,
+   "totalPixels": 1836000,
+   "pct": 91.522,
+   "sizeMaquette": [
+    1440,
+    1275
+   ],
+   "sizeApp": [
+    1422,
+    602
+   ]
+  },
+  {
+   "id": "direction/po-reception-km0090",
+   "statut": "mesuré",
+   "diffPixels": 1512840,
+   "totalPixels": 1684800,
+   "pct": 89.793,
+   "sizeMaquette": [
+    1440,
+    1170
+   ],
+   "sizeApp": [
+    1422,
+    602
+   ]
+  },
+  {
+   "id": "direction/po-reception-cm0088",
+   "statut": "mesuré",
+   "diffPixels": 1512896,
+   "totalPixels": 1684800,
+   "pct": 89.797,
+   "sizeMaquette": [
+    1440,
+    1170
+   ],
+   "sizeApp": [
+    1422,
+    602
+   ]
+  },
+  {
+   "id": "direction/po-reception-km0091",
+   "statut": "mesuré",
+   "diffPixels": 2497917,
+   "totalPixels": 2669760,
+   "pct": 93.563,
+   "sizeMaquette": [
+    1440,
+    1854
+   ],
+   "sizeApp": [
+    1422,
+    602
+   ]
+  },
+  {
+   "id": "direction/arrivage-groupe",
+   "statut": "mesuré",
+   "diffPixels": 1179281,
+   "totalPixels": 1486080,
+   "pct": 79.355,
+   "sizeMaquette": [
+    1440,
+    1032
+   ],
+   "sizeApp": [
+    1422,
+    576
+   ]
+  },
+  {
+   "id": "direction/atelier-multi-kombox",
+   "statut": "état app non atteint",
+   "raison": "navigation sans effet : le rendu est identique au tableau"
+  },
+  {
+   "id": "direction/constitution-depart",
+   "statut": "mesuré",
+   "diffPixels": 1864972,
+   "totalPixels": 2026080,
+   "pct": 92.048,
+   "sizeMaquette": [
+    1440,
+    1407
+   ],
+   "sizeApp": [
+    1422,
+    404
+   ]
+  },
+  {
+   "id": "direction/exceptions",
+   "statut": "mesuré",
+   "diffPixels": 698525,
+   "totalPixels": 701280,
+   "pct": 99.607,
+   "sizeMaquette": [
+    1440,
+    487
+   ],
+   "sizeApp": [
+    1422,
+    268
+   ]
+  },
+  {
+   "id": "direction/historique-po",
+   "statut": "mesuré",
+   "diffPixels": 565913,
+   "totalPixels": 590400,
+   "pct": 95.852,
+   "sizeMaquette": [
+    1440,
+    410
+   ],
+   "sizeApp": [
+    1422,
+    268
+   ]
+  },
+  {
+   "id": "agent/tableau",
+   "statut": "mesuré",
+   "diffPixels": 961195,
+   "totalPixels": 1480320,
+   "pct": 64.932,
+   "sizeMaquette": [
+    1440,
+    1028
+   ],
+   "sizeApp": [
+    1422,
+    1017
+   ]
+  },
+  {
+   "id": "agent/po-engagement",
+   "statut": "mesuré",
+   "diffPixels": 732034,
+   "totalPixels": 983520,
+   "pct": 74.43,
+   "sizeMaquette": [
+    1440,
+    683
+   ],
+   "sizeApp": [
+    1422,
+    644
+   ]
+  },
+  {
+   "id": "agent/po-confirmation",
+   "statut": "mesuré",
+   "diffPixels": 731684,
+   "totalPixels": 983520,
+   "pct": 74.394,
+   "sizeMaquette": [
+    1440,
+    683
+   ],
+   "sizeApp": [
+    1422,
+    644
+   ]
+  },
+  {
+   "id": "agent/po-reception-km0142",
+   "statut": "mesuré",
+   "diffPixels": 2112667,
+   "totalPixels": 2167200,
+   "pct": 97.484,
+   "sizeMaquette": [
+    1440,
+    1505
+   ],
+   "sizeApp": [
+    1422,
+    452
+   ]
+  },
+  {
+   "id": "agent/po-reception-km0090",
+   "statut": "mesuré",
+   "diffPixels": 1823831,
+   "totalPixels": 1910880,
+   "pct": 95.445,
+   "sizeMaquette": [
+    1440,
+    1327
+   ],
+   "sizeApp": [
+    1422,
+    452
+   ]
+  },
+  {
+   "id": "agent/po-reception-cm0088",
+   "statut": "mesuré",
+   "diffPixels": 1823843,
+   "totalPixels": 1910880,
+   "pct": 95.445,
+   "sizeMaquette": [
+    1440,
+    1327
+   ],
+   "sizeApp": [
+    1422,
+    452
+   ]
+  },
+  {
+   "id": "agent/po-reception-km0091",
+   "statut": "mesuré",
+   "diffPixels": 2808843,
+   "totalPixels": 2895840,
+   "pct": 96.996,
+   "sizeMaquette": [
+    1440,
+    2011
+   ],
+   "sizeApp": [
+    1422,
+    452
+   ]
+  },
+  {
+   "id": "agent/arrivage-groupe",
+   "statut": "mesuré",
+   "diffPixels": 1388771,
+   "totalPixels": 1658880,
+   "pct": 83.717,
+   "sizeMaquette": [
+    1440,
+    1152
+   ],
+   "sizeApp": [
+    1422,
+    571
+   ]
+  },
+  {
+   "id": "agent/atelier-multi-kombox",
+   "statut": "mesuré",
+   "diffPixels": 2111266,
+   "totalPixels": 2210400,
+   "pct": 95.515,
+   "sizeMaquette": [
+    1440,
+    1535
+   ],
+   "sizeApp": [
+    1422,
+    399
+   ]
+  },
+  {
+   "id": "agent/constitution-depart",
+   "statut": "mesuré",
+   "diffPixels": 2108297,
+   "totalPixels": 2210400,
+   "pct": 95.381,
+   "sizeMaquette": [
+    1440,
+    1535
+   ],
+   "sizeApp": [
+    1422,
+    399
+   ]
+  },
+  {
+   "id": "agent/exceptions",
+   "statut": "mesuré",
+   "diffPixels": 794272,
+   "totalPixels": 842400,
+   "pct": 94.287,
+   "sizeMaquette": [
+    1440,
+    585
+   ],
+   "sizeApp": [
+    1422,
+    426
+   ]
+  },
+  {
+   "id": "agent/historique-po",
+   "statut": "mesuré",
+   "diffPixels": 612266,
+   "totalPixels": 731520,
+   "pct": 83.698,
+   "sizeMaquette": [
+    1440,
+    508
+   ],
+   "sizeApp": [
+    1422,
+    426
+   ]
+  },
+  {
+   "id": "direction/gestion",
+   "statut": "mesuré",
+   "diffPixels": 744691,
+   "totalPixels": 1026720,
+   "pct": 72.531,
+   "sizeMaquette": [
+    1440,
+    713
+   ],
+   "sizeApp": [
+    1422,
+    622
+   ]
+  },
+  {
+   "id": "agent/scanner-actif",
+   "statut": "mesuré",
+   "diffPixels": 969803,
+   "totalPixels": 1480320,
+   "pct": 65.513,
+   "sizeMaquette": [
+    1440,
+    1028
+   ],
+   "sizeApp": [
+    1422,
+    1017
+   ]
+  },
+  {
+   "id": "relais/reception-tri",
+   "statut": "mesuré",
+   "diffPixels": 735346,
+   "totalPixels": 976320,
+   "pct": 75.318,
+   "sizeMaquette": [
+    1440,
+    595
+   ],
+   "sizeApp": [
+    1344,
+    678
+   ]
+  },
+  {
+   "id": "relais/remise-client",
+   "statut": "mesuré",
+   "diffPixels": 1129057,
+   "totalPixels": 1285920,
+   "pct": 87.801,
+   "sizeMaquette": [
+    1440,
+    521
+   ],
+   "sizeApp": [
+    1344,
+    893
+   ]
+  },
+  {
+   "id": "relais/scanner-actif",
+   "statut": "mesuré",
+   "diffPixels": 745851,
+   "totalPixels": 976320,
+   "pct": 76.394,
+   "sizeMaquette": [
+    1440,
+    595
+   ],
+   "sizeApp": [
+    1344,
+    678
+   ]
+  },
+  {
+   "id": "transitaire/tableau",
+   "statut": "mesuré",
+   "diffPixels": 479002,
+   "totalPixels": 679296,
+   "pct": 70.514,
+   "sizeMaquette": [
+    760,
+    488
+   ],
+   "sizeApp": [
+    1392,
+    272
+   ]
+  },
+  {
+   "id": "transitaire/scanner-actif",
+   "statut": "mesuré",
+   "diffPixels": 510892,
+   "totalPixels": 750288,
+   "pct": 68.093,
+   "sizeMaquette": [
+    760,
+    539
+   ],
+   "sizeApp": [
+    1392,
+    272
+   ]
+  }
+ ]
+}

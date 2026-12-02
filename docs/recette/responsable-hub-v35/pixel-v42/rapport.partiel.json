@@ -1,0 +1,21 @@
+{
+ "viewport": "1440x900@1",
+ "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
+ "resultats": [
+  {
+   "id": "direction/tableau",
+   "statut": "mesuré",
+   "diffPixels": 828815,
+   "totalPixels": 1236960,
+   "pct": 67.004,
+   "sizeMaquette": [
+    1440,
+    792
+   ],
+   "sizeApp": [
+    1422,
+    859
+   ]
+  }
+ ]
+}
