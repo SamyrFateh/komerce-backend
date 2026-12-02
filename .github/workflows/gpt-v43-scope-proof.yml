@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'e21773532a3b6519a83c7e1570f94f2ddc5c4112'
+          ref: '44b634fc188e7a1f320d3c0c5c381f2390d7c00f'
           fetch-depth: 0
           fetch-tags: false
           persist-credentials: false
@@ -26,9 +26,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Regenerate canonical security artifacts
+      - name: Canonical quick preflight
         run: |
-          test "$(git rev-parse HEAD)" = "e21773532a3b6519a83c7e1570f94f2ddc5c4112"
-          npm run security:360
-          git diff --no-color -- docs/SECURITY_360.json docs/SECURITY_360.md
-          git status --short
+          test "$(git rev-parse HEAD)" = "44b634fc188e7a1f320d3c0c5c381f2390d7c00f"
+          npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
