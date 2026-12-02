@@ -10,7 +10,7 @@
 - Candidat : `/admin/v43(/*)` + `/dashboards/v43/*`, 404 sans `V43_FRONT=1`. `/dashboards/v43/` ajouté à `SAME_ORIGIN_FRAMEABLE_PREFIXES` (seul élargissement). Routes opérationnelles et V42 inchangées. Aucun fichier Canonical modifié (pas de `?v=` à bumper).
 - Pages hors Hub : en-tête, tableau de bord de navigation, retour avec contexte, puis « Non projeté » (jamais zéro).
 ## Preuves (local, Chromium, API simulée)
-- `npx jest tests/unit/v43-front-build.test.js tests/unit/bootstrap-html-routes.test.js tests/unit/bootstrap-security.test.js tests/unit/v42-front-build.test.js` : verts (empreinte, build x2 identique, commité = sortie, garde anti-résidus, 6 domaines/20 destinations, adaptateur, boot, 404/interrupteur, CSP).
+- `npx jest tests/unit/v43-*.test.js tests/unit/bootstrap-html-routes.test.js tests/unit/bootstrap-security.test.js tests/unit/v42-front-build.test.js` : verts (empreinte, build x2 identique, commité = sortie, garde anti-résidus, 6 domaines/20 destinations, adaptateur, boot, 404/interrupteur, CSP).
 - `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell` : 5 verts (admin, 3 destinations + retour contexte, Hub iframe, client refusé, agent Hub).
 - Parité : `PIXEL_V43=1 NODE_PATH=... npx playwright test v43-shell-pixel` -> `pixel/parite.json` : shell 0 % d'écart (zones de session masquées), Hub direction/tableau 4,243 % (identique au pilote V42).
 - `MATRICE_PREUVE.md` : 355 gestes extraits par `scripts/v43-matrix-extract.js` (verdict « à inventorier »).
