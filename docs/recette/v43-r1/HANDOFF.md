@@ -11,7 +11,7 @@
 - Le modèle de garde de la maquette (kcModel, soldes calculés dans le front) est remplacé par les lectures serveur.
 - Tests : `v43-relay-adapter-contract.test.js` (champ à champ), `v43-relay.spec.js` (refus, gestes de lecture, garde, parité `PIXEL_V43=1`).
 ## Reste
-- MATRICE : voir section « Lectures raccordées — lot B1.3 ». Lot C : writers (encaissement à la commande, remise, dépôt/garde) ; ECO puis Finance ensuite.
+- MATRICE : +19 lignes « lecture raccordée » (12 gestes de lecture relais + 7 lectures), SHA de preuve `3a58dbac6` ; total 32. Lot C : writers (encaissement à la commande, remise, dépôt/garde) ; ECO puis Finance ensuite.
 ## Outils
 - Build : `node scripts/v43-front-build.js` ; unit : `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e : `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub v43-relay` ; pixel : `PIXEL_V43=1` idem.
 ## Écarts à arbitrer
