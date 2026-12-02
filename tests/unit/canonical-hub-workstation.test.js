@@ -839,3 +839,23 @@ test('Gestion Direction Hub mounts shared ECO reader lazily and never for an age
  expect(agent.querySelector('[data-hub-v42-economy]')).toBeNull();
  expect(renderEconomy).toHaveBeenCalledTimes(1);
 });
+
+test('V42 : libellés de carte de la maquette et PO isolées avant les arrivages groupés',async()=>{
+ const app=load(),root=el('main');
+ const base={market:'KM',supplier:'Fournisseur',order_count:1,order_references:[],ordered:4,expected:4,received:0,missing:4};
+ const ev=[{reference:'LIV-1',received_at:'2026-11-29T10:00:00Z'}];
+ const pos=[{...base,id:'d',reference:'PO-D',purchase_step:'draft'},{...base,id:'s',reference:'PO-S',purchase_step:'sent'},
+  {...base,id:'w',reference:'PO-W',purchase_step:'received'},{...base,id:'p',reference:'PO-P',purchase_step:'received',received:1,receipt_evidence:[{reference:'LIV-2',received_at:'2026-11-29T10:00:00Z'}]},
+  {...base,id:'g1',reference:'PO-G1',purchase_step:'received',receipt_evidence:ev},{...base,id:'g2',reference:'PO-G2',market:'CM',purchase_step:'received',receipt_evidence:ev}];
+ const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CM','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
+ await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
+ const all=n=>(n.textContent||'')+' '+(n.children||[]).map(all).join(' ');
+ const text=id=>all(root.querySelector(`[data-hub-po-v8-card="${id}"]`));
+ expect(text('d')).toContain('PO à transmettre');
+ expect(text('s')).toContain('Confirmation fournisseur attendue');
+ expect(text('w')).toContain('Arrivage attendu');
+ expect(text('p')).toContain('1 / 4 reçus');
+ const lane=root.querySelector('[data-hub-v8-lane="2"]'),kids=lane.children;
+ const idx=n=>kids.indexOf(n);
+ expect(idx(lane.querySelector('[data-hub-arrival-group="LIV-1"]'))).toBeGreaterThan(idx(lane.querySelector('[data-hub-po-v8-card="p"]')));
+});

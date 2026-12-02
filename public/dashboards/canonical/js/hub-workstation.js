@@ -1436,7 +1436,7 @@
         const recv=Number(p.received),exp=Number(p.expected);
         const status=stage===0?'PO à transmettre':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur attendue':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?(recv>0&&exp>0?recv+' / '+exp+' reçus':'Arrivage attendu'):'Étape à vérifier';
         card.appendChild(make(doc,'strong','kmc-hub-po-card-ref',displayPORef(p)));
-        card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
+        card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',status));
         if(lane==='purchasing'||visualView==='archive'){
           card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier||'Fournisseur non renseigné'));
           const mode=p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':'Mode non projeté';

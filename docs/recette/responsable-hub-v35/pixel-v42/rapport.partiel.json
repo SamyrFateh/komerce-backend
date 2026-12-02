@@ -3,7 +3,7 @@
  "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
  "resultats": [
   {
-   "id": "agent/tableau",
+   "id": "direction/tableau",
    "statut": "mesuré",
    "etat": "départ",
    "geometrie": [
@@ -20,8 +20,8 @@
      "i": 0,
      "texte": "Opérations",
      "prop": "y",
-     "maquette": 57,
-     "app": 53
+     "maquette": 62,
+     "app": 58
     },
     {
      "role": "onglet",
@@ -96,92 +96,12 @@
      "app": "rgb(23, 98, 167) 0px 3px 0px 0px inset"
     },
     {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "y",
-     "maquette": 354,
-     "app": 278
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "y",
-     "maquette": 354,
-     "app": 278
-    },
-    {
-     "role": "colonne",
-     "i": 0,
-     "texte": "Commandes clients\n4\nK8V4",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "y",
-     "maquette": 406,
-     "app": 330
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
      "role": "colonne-titre",
      "i": 0,
      "texte": "Commandes clients\n4",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
     },
     {
      "role": "colonne-titre",
@@ -195,25 +115,9 @@
      "role": "colonne-titre",
      "i": 2,
      "texte": "Réception Hub\n2",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
     },
     {
      "role": "colonne-titre",
@@ -227,14 +131,6 @@
      "role": "colonne-titre",
      "i": 4,
      "texte": "Expédition\n0",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
@@ -243,65 +139,9 @@
      "role": "colonne-titre",
      "i": 5,
      "texte": "Réception Relais\n0",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Consul",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Actions",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Actions",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Actions",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "y",
-     "maquette": 454,
-     "app": 378
     },
     {
      "role": "carte",
@@ -315,25 +155,9 @@
      "role": "carte",
      "i": 1,
      "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "y",
-     "maquette": 523,
-     "app": 447
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "y",
-     "maquette": 591,
-     "app": 515
     },
     {
      "role": "carte",
@@ -347,25 +171,9 @@
      "role": "carte",
      "i": 3,
      "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "y",
-     "maquette": 659,
-     "app": 584
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "y",
-     "maquette": 480,
-     "app": 404
     },
     {
      "role": "carte",
@@ -379,14 +187,6 @@
      "role": "carte",
      "i": 5,
      "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "y",
-     "maquette": 589,
-     "app": 513
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
@@ -395,25 +195,9 @@
      "role": "carte",
      "i": 6,
      "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "y",
-     "maquette": 713,
-     "app": 637
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "y",
-     "maquette": 822,
-     "app": 746
     },
     {
      "role": "carte",
@@ -443,14 +227,6 @@
      "role": "carte",
      "i": 8,
      "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "y",
-     "maquette": 480,
-     "app": 404
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
      "prop": "backgroundColor",
      "maquette": "rgb(255, 248, 233)",
      "app": "rgb(240, 248, 242)"
@@ -475,25 +251,9 @@
      "role": "carte",
      "i": 9,
      "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "y",
-     "maquette": 570,
-     "app": 494
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "y",
-     "maquette": 480,
-     "app": 404
     },
     {
      "role": "carte",
@@ -507,223 +267,9 @@
      "role": "carte",
      "i": 11,
      "texte": "CM · YA01 · A – Aérien e",
-     "prop": "y",
-     "maquette": 550,
-     "app": 474
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "4px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "y",
-     "maquette": 480,
-     "app": 404
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "y",
-     "maquette": 480,
-     "app": 404
-    },
-    {
-     "role": "bouton",
-     "prop": "nombre",
-     "maquette": 5,
-     "app": 4
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "x",
-     "maquette": 156,
-     "app": 181
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "y",
-     "maquette": 170,
-     "app": 130
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "w",
-     "maquette": 150,
-     "app": 158
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "fontFamily",
-     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
-     "app": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "700"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "7px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "0px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Activer le scanner",
-     "prop": "paddingLeft",
-     "maquette": "12px",
-     "app": "16px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "x",
-     "maquette": 1166,
-     "app": 444
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "y",
-     "maquette": 126,
-     "app": 278
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "w",
-     "maquette": 128,
-     "app": 69
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "h",
-     "maquette": 128,
-     "app": 38
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "fontSize",
-     "maquette": "12px",
-     "app": "14px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "lineHeight",
-     "maquette": "17.4px",
-     "app": "20.3px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "borderTopColor",
-     "maquette": "rgb(212, 224, 232)",
-     "app": "rgb(201, 213, 223)"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "paddingTop",
-     "maquette": "0px",
-     "app": "8px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "",
-     "prop": "paddingLeft",
-     "maquette": "0px",
-     "app": "12px"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "x",
-     "maquette": 444,
-     "app": 1141
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "y",
-     "maquette": 354,
-     "app": 278
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "w",
-     "maquette": 69,
-     "app": 125
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "x",
-     "maquette": 1141,
-     "app": 1274
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "y",
-     "maquette": 354,
-     "app": 278
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "w",
-     "maquette": 125,
-     "app": 120
     },
     {
      "role": "h2",
@@ -735,25 +281,9 @@
      "role": "h3",
      "i": 0,
      "texte": "Commandes clients\n4",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
     },
     {
      "role": "h3",
@@ -767,25 +297,9 @@
      "role": "h3",
      "i": 2,
      "texte": "Réception Hub\n2",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
     },
     {
      "role": "h3",
@@ -799,25 +313,9 @@
      "role": "h3",
      "i": 4,
      "texte": "Expédition\n0",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
      "prop": "rowGap",
      "maquette": "normal",
      "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "y",
-     "maquette": 417,
-     "app": 341
     },
     {
      "role": "h3",
@@ -828,16 +326,16 @@
      "app": "0px"
     }
    ],
-   "diffPixels": 644717,
-   "totalPixels": 1377272,
-   "pct": 46.811,
+   "diffPixels": 47272,
+   "totalPixels": 1048288,
+   "pct": 4.509,
    "sizeMaquette": [
     1394,
-    988
+    752
    ],
    "sizeApp": [
     1394,
-    912
+    752
    ]
   }
  ]
