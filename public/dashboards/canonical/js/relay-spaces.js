@@ -105,6 +105,21 @@
     });
   }
 
+  function knownQuantity(value) {
+    return value!=null&&value!==''&&Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):null;
+  }
+  function boxExpectationSummary(items) {
+    const expected=items.map(i=>knownQuantity(i.expected_in_box));
+    const received=items.map(i=>i.attested===true?knownQuantity(i.received):null);
+    const sumKnown=values=>values.some(v=>v===null)?null:values.reduce((sum,v)=>sum+v,0);
+    const pending=expected.filter((_,index)=>items[index].attested===false);
+    const missing=expected.map((n,index)=>items[index].attested===true?
+      (n===null||received[index]===null?null:Math.max(0,n-received[index])):0);
+    return {expected:sumKnown(expected),received:sumKnown(received),
+      pending:items.some(i=>typeof i.attested!=='boolean')?null:sumKnown(pending),
+      missing:sumKnown(missing),attestedLines:items.filter(i=>i.attested===true).length};
+  }
+
   // Réception & tri : scan d'une KOMBOX = LECTURE. Contenu attendu et repère s'affichent AVANT tout scan article.
   function mountBoxReader(host, ctx) {
     const doc = ctx.document || host.ownerDocument;
@@ -121,35 +136,59 @@
     const result = el(doc, 'div', 'kmc-relay-box-result');
     result.setAttribute('data-relay-box-result', '');
     result.setAttribute('role', 'status');
-    section.append(el(doc, 'h3', 'kmc-relay-box-reader-title', 'Scanner la KOMBOX'), input, result);
+    section.append(el(doc, 'h3', 'kmc-relay-box-reader-title', 'Scanner la KOMBOX'),
+      el(doc,'p','kmc-workspace-muted','Ouvrir le manifeste attendu avant tout contrôle des articles.'), input, result);
     host.appendChild(section);
 
+    let readVersion=0;
     async function read() {
       const code = String(input.value || '').trim();
       if (!code) return;
+      const version=++readVersion;
       input.value = '';
       result.replaceChildren();
+      result.removeAttribute('data-tone');
+      result.setAttribute('aria-busy','true');
       try {
         const out = await ctx.jsonRequest(ctx.fetch, ctx.endpoint('relay/boxes/scan?code=' + encodeURIComponent(code)));
+        if(version!==readVersion)return;
         const head = el(doc, 'strong', 'kmc-relay-box-head', 'KOMBOX ' + (out.box_reference || '—') + ' · expédition ' + (out.shipment_reference || '—'));
         result.appendChild(head);
         const items = out.items || [];
         if (!items.length) { result.appendChild(el(doc, 'p', 'kmc-workspace-empty', 'Aucun contenu attendu pour votre relais dans cette KOMBOX.')); return; }
+        const metrics=boxExpectationSummary(items);
+        const summary=el(doc,'div','kmc-hub-workshop-metrics');
+        summary.setAttribute('data-relay-box-summary','');
+        for(const [label,value] of [['Articles attendus',metrics.expected],['À contrôler',metrics.pending],['Réception attestée',metrics.received],['Manquants attestés',metrics.missing]]){
+          const metric=el(doc,'div');
+          metric.append(el(doc,'strong','',value===null?'Non projeté':String(value)),el(doc,'span','',label));
+          summary.appendChild(metric);
+        }
+        result.appendChild(summary);
+        const title=el(doc,'h4','','Tri physique · '+(out.box_reference||'KOMBOX'));
+        result.appendChild(title);
         const list = el(doc, 'ul', 'kmc-relay-box-items');
         items.forEach(i => {
           const li = el(doc, 'li', 'kmc-relay-box-item');
           li.setAttribute('data-relay-box-item', String(i.order_item_id));
           const repere = el(doc, 'span', 'kmc-relay-repere', i.repere || '—');
           repere.setAttribute('data-relay-repere', '');
+          const expected=knownQuantity(i.expected_in_box),received=knownQuantity(i.received);
+          const state=i.attested===true?(received===null?'Réception attestée · quantité non projetée':
+            expected!==null&&received<expected?'Réception attestée avec écart · '+received+' / '+expected:
+            'Réception attestée · '+received+' reçu(s)'):i.attested===false?'À contrôler':'État non projeté';
           li.append(repere, el(doc, 'span', 'kmc-relay-box-product', String(i.product || 'Article')),
-            el(doc, 'b', 'kmc-relay-box-qty', '× ' + Number(i.expected_in_box || 0)),
-            el(doc, 'span', 'kmc-relay-box-state', i.attested ? 'Réception attestée' : 'À contrôler'));
+            el(doc, 'b', 'kmc-relay-box-qty', expected===null?'Quantité non projetée':'× '+expected),
+            el(doc, 'span', 'kmc-relay-box-state', state));
           list.appendChild(li);
         });
         result.appendChild(list);
       } catch (error) {
+        if(version!==readVersion)return;
         result.appendChild(el(doc, 'p', 'kmc-relay-box-error', BOX_ERRORS[error.code] || error.message || 'KOMBOX refusée.'));
         result.setAttribute('data-tone', 'critical');
+      } finally {
+        if(version===readVersion)result.removeAttribute('aria-busy');
       }
     }
     input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); read(); } });
@@ -168,5 +207,5 @@
     return apply;
   }
 
-  return { SPACES, SEARCHABLE, pendingRows, renderPending, renderHistory, mountBoxReader, bindSearch };
+  return { SPACES, SEARCHABLE, pendingRows, renderPending, renderHistory, boxExpectationSummary, mountBoxReader, bindSearch };
 });
