@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'a92f1fc070a4a63b6d03eccc73ab5eacc2ca6db3'
+          ref: '3e7d8c2ebaae38ea37af0ae93b288437649adf2d'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,11 +31,16 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify frozen source
         run: |
-          test "$(git rev-parse HEAD)" = "a92f1fc070a4a63b6d03eccc73ab5eacc2ca6db3"
+          test "$(git rev-parse HEAD)" = "3e7d8c2ebaae38ea37af0ae93b288437649adf2d"
           echo '0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98  docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html' | sha256sum --check
+      - name: Verify build and focused Finance contract
+        run: |
+          node scripts/v43-front-build.js
+          git diff --exit-code
+          npx jest --runInBand --no-coverage tests/unit/v43-finance-adapter-contract.test.js tests/unit/v43-finance-boot.test.js
       - run: npx playwright install --with-deps chromium
       - name: Finance pixel measurement only
-        run: npx playwright test v43-finance --grep 'parité pixel finance/' --workers=1
+        run: npx playwright test v43-finance --workers=1
       - name: Print measured results
         if: always()
         run: |
