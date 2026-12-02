@@ -25,6 +25,14 @@ jobs:
       - name: Regenerate official contract and report exact changed operations
         env:
           NODE_ENV: test
+          DATABASE_URL: postgresql://komerce:komerce@127.0.0.1:5432/komerce_test
+          META_WA_APP_SECRET: ci-test-meta-secret
+          ADMIN_PASSWORD: ci-test-admin-password
+          QR_SECRET: ci-test-qr-secret
+          AUTHKEY_API_KEY: ci-test-authkey
+          PAYPAL_CLIENT_ID: ci-test-paypal-client
+          PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
+          PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
           JWT_SECRET: ci-test-jwt-secret
           STRIPE_SECRET_KEY: sk_test_ci_placeholder
           STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
