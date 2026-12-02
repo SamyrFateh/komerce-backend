@@ -33,6 +33,8 @@ const {
   isAllowedOrigin,
   buildCorsOptions,
   buildHelmetOptions,
+  buildFrameableHelmetOptions,
+  isSameOriginFrameable,
   applySecurity,
 } = require('../../bootstrap/security');
 
@@ -234,19 +236,43 @@ describe('bootstrap/security', () => {
 
   describe('applySecurity — câblage sur l’app Express', () => {
     test('monte helmet() PUIS cors() dans cet ordre, avec les bonnes options', () => {
+      const strictMw = jest.fn(); const frameableMw = jest.fn();
+      mockHelmetFactory.mockReset();
+      mockHelmetFactory.mockReturnValueOnce(strictMw).mockReturnValueOnce(frameableMw);
       const app = { use: jest.fn() };
       applySecurity(app);
 
-      expect(mockHelmetFactory).toHaveBeenCalledTimes(1);
+      expect(mockHelmetFactory).toHaveBeenCalledTimes(2);
       expect(mockHelmetFactory.mock.calls[0][0]).toEqual(buildHelmetOptions());
+      expect(mockHelmetFactory.mock.calls[1][0]).toEqual(buildFrameableHelmetOptions());
 
       expect(mockCorsFactory).toHaveBeenCalledTimes(1);
       const corsCallArg = mockCorsFactory.mock.calls[0][0];
       expect(corsCallArg.credentials).toBe(true);
       expect(typeof corsCallArg.origin).toBe('function');
 
-      expect(app.use).toHaveBeenNthCalledWith(1, mockHelmetMiddleware);
+      const dispatch = app.use.mock.calls[0][0];
+      expect(typeof dispatch).toBe('function');
       expect(app.use).toHaveBeenNthCalledWith(2, mockCorsMiddleware);
+
+      const next = jest.fn();
+      dispatch({ path: '/admin/hub' }, {}, next);
+      expect(strictMw).toHaveBeenCalledTimes(1);
+      expect(frameableMw).not.toHaveBeenCalled();
+      dispatch({ path: '/dashboards/v42/index.html' }, {}, next);
+      expect(frameableMw).toHaveBeenCalledTimes(1);
+    });
+
+    test('frame-ancestors : self uniquement sous /dashboards/v42/, none partout ailleurs', () => {
+      expect(buildFrameableHelmetOptions().contentSecurityPolicy.directives.frameAncestors).toEqual(["'self'"]);
+      expect(buildHelmetOptions().contentSecurityPolicy.directives.frameAncestors).toEqual(["'none'"]);
+      expect(isSameOriginFrameable('/dashboards/v42/index.html')).toBe(true);
+      for (const p of ['/dashboards/v42', '/dashboards/canonical/index.html', '/admin/hub-v42', '/dashboards/v42x/a', '', undefined]) {
+        expect(isSameOriginFrameable(p)).toBe(false);
+      }
+      const { frameAncestors, ...rest } = buildFrameableHelmetOptions().contentSecurityPolicy.directives;
+      const { frameAncestors: _f, ...strictRest } = buildHelmetOptions().contentSecurityPolicy.directives;
+      expect(rest).toEqual(strictRest);
     });
   });
 });
