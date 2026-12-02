@@ -68,7 +68,7 @@ const RELAY_SHIPMENTS = {
   }],
 };
 
-async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = '', counter = false } = {}) {
+async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = '', counter = false, agent = false } = {}) {
   page.on('dialog', (dialog) => dialog.accept());
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -83,10 +83,15 @@ async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = ''
       await new Promise((resolve) => setTimeout(resolve, 150));
       return json({ ok: true, result: { receipts: [{ incident_id: 'inc-1' }] } });
     }
-    if (url.pathname === '/api/auth/me') return json(FX.auth_me);
-    if (url.pathname === '/api/admin/dashboard/context') return json(FX.context);
+    if (url.pathname === '/api/auth/me') return json(agent?{...FX.auth_me,role:'agent_relais',relais_id:'relay-1'}:FX.auth_me);
+    if (url.pathname === '/api/admin/dashboard/context') return json(agent?{...FX.context,actor:{...FX.context.actor,role:'agent_relais'}}:FX.context);
     if (url.pathname === API) return json(WORKSPACE);
     if (url.pathname === `${API}/relay-shipments`) return json(shipments);
+    if (url.pathname === `${API}/relay/boxes/scan`) {
+      const box=shipments.shipments[0].boxes.find(b=>b.reference===url.searchParams.get('code'));
+      if(!box)return json({code:'RELAY_BOX_NOT_FOUND'},404);
+      return json({shipment_reference:shipments.shipments[0].reference,stage:'local_delivery',box_reference:box.reference,items:box.orders.flatMap(o=>o.items.map(i=>({order_item_id:i.order_item_id,expected_in_box:i.expected,attested:i.received!==null,received:i.received})))});
+    }
     if (url.pathname === `${API}/relay/labels/resolve`) {
       const code = url.searchParams.get('code');
       if (/^KQ1_A\d$/.test(code)) return json({ ok: true, label: { target_type:'ARTICLE',label_id:code,order_item_id:ITEM_A,box_unit_id:'box-1' } });
@@ -451,5 +456,27 @@ test('V42 : deux KOMBOX même ligne, compteur par placement et doublon QR/alias 
   await scan.fill('ALIAS_B1');await scan.press('Enter');
   await expect(page.locator('[data-workspace-feedback]')).toContainText('déjà scannée');
   await expect(first).toHaveText('0 / 2 scanné(s)');
+  expect(posts).toEqual([]);
+});
+
+test('V42 agent relais : scan boîte obligatoire, changement protégé et article hors boîte refusé',async({page})=>{
+  const posts=[],shipments=JSON.parse(JSON.stringify(RELAY_SHIPMENTS));
+  const shipment=shipments.shipments[0];
+  shipment.boxes.push({unit_id:'box-2',reference:'BOX-KM-2',state:'DISPATCHED',orders:[{order_id:'o1',reference:'K-ORDER-1',items:[{...shipment.boxes[0].orders[0].items[0],expected:1}]}]});
+  await mount(page,posts,{shipments,agent:true});
+  const box=page.locator('[data-relay-box-scan]'),article=page.locator('[data-relay-scan]');
+  await expect(article).toBeHidden();
+  await box.fill('BOX-KM-2');await box.press('Enter');
+  await expect(page.locator('[data-relay-active-box]')).toHaveText('Contrôle physique · BOX-KM-2');
+  await expect(article).toBeFocused();
+  await article.fill('KQ1_A1');await article.press('Enter');
+  await expect(page.locator('[data-workspace-feedback]')).toContainText('n’appartient pas');
+  await article.fill('KQ1_B1');await article.press('Enter');
+  await expect(page.locator('[data-relay-box="BOX-KM-2"] [data-relay-received]')).toHaveText('1 / 1 scanné(s)');
+  await box.fill('BOX-KM-1');await box.press('Enter');
+  await expect(page.locator('[data-workspace-feedback]')).toContainText('Terminez ou annulez');
+  await expect(page.locator('[data-relay-active-box]')).toHaveText('Contrôle physique · BOX-KM-2');
+  await page.getByRole('button',{name:'Annuler le contrôle en cours'}).click();
+  await expect(article).toBeHidden();
   expect(posts).toEqual([]);
 });

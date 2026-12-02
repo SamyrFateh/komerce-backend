@@ -89,3 +89,20 @@ test('deux scans rapprochés : seule la dernière KOMBOX reste affichée et le r
   await scan.fill('NEW');await scan.press('Enter');
   await expect(result).not.toHaveAttribute('data-tone','critical');
 });
+
+test('le lecteur transmet uniquement la dernière lecture et respecte un contrôle en cours',async({page})=>{
+  await page.setContent('<main id="host"></main>');
+  await page.addScriptTag({path:MODULE});
+  await page.evaluate(()=>{
+    window.reads=[];window.locked=false;
+    KomerceRelaySpaces.mountBoxReader(document.getElementById('host'),{document,fetch:()=>{},
+      jsonRequest:async()=>({box_reference:'BOX-A',items:[{order_item_id:'a',expected_in_box:1,attested:false}]}),
+      endpoint:s=>s,beforeRead:()=>!window.locked,onRead:out=>window.reads.push(out.box_reference)});
+  });
+  const input=page.locator('[data-relay-box-scan]');
+  await input.fill('BOX-A');await input.press('Enter');
+  await expect.poll(()=>page.evaluate(()=>window.reads)).toEqual(['BOX-A']);
+  await page.evaluate(()=>{window.locked=true;});
+  await input.fill('BOX-B');await input.press('Enter');
+  expect(await page.evaluate(()=>window.reads)).toEqual(['BOX-A']);
+});

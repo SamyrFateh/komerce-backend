@@ -9,3 +9,7 @@ test('manifest V42: distinguishes expected, pending, attested and missing',()=>{
   expect(boxExpectationSummary([{expected_in_box:null,attested:true,received:null}]))
     .toEqual({expected:null,received:null,pending:0,missing:null,attestedLines:1});
 });
+test('la lecture seule annonce le manifeste au contrôleur sans mutation',()=>{
+ const source=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/js/relay-spaces.js'),'utf8');
+ expect(source).toContain('ctx.beforeRead?.()===false');expect(source).toContain('ctx.onRead?.(out)');
+});

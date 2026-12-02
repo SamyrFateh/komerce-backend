@@ -144,6 +144,7 @@
     async function read() {
       const code = String(input.value || '').trim();
       if (!code) return;
+      if(ctx.beforeRead?.()===false){input.value='';return;}
       const version=++readVersion;
       input.value = '';
       result.replaceChildren();
@@ -183,6 +184,7 @@
           list.appendChild(li);
         });
         result.appendChild(list);
+        ctx.onRead?.(out);
       } catch (error) {
         if(version!==readVersion)return;
         result.appendChild(el(doc, 'p', 'kmc-relay-box-error', BOX_ERRORS[error.code] || error.message || 'KOMBOX refusée.'));

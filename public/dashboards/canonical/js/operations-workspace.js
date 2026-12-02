@@ -3800,8 +3800,9 @@
 
   // Relais live — contenu réellement expédié, déroulable Expédition → COMBOX → commandes → articles.
   // Le reçu n'est jamais prérempli : il n'existe que par attestation du relais, article par article.
-  function relayScanTarget(inputs,label) {
+  function relayScanTarget(inputs,label,activeBoxUnitId=null) {
     if(label?.target_type!=='ARTICLE'||!label.label_id||!label.box_unit_id||!label.order_item_id)return null;
+    if(activeBoxUnitId!==null&&String(label.box_unit_id)!==String(activeBoxUnitId))return null;
     const matches=inputs.filter(entry=>String(entry.boxUnitId)===String(label.box_unit_id)&&String(entry.item.order_item_id)===String(label.order_item_id));
     return matches.length===1?matches[0]:null;
   }
@@ -3810,9 +3811,30 @@
       'Choisissez une expédition à réceptionner. Les expéditions sans intervention sont dans les archives ci-dessous.');
     if(slot.parentElement)slot.parentElement.id='relay-execution-shipments';
     slot.setAttribute('data-relay-shipments', '');
-    if(globalThis.KomerceRelaySpaces&&context.user?.role==='agent_relais') {
+    const scanFirst=context.user?.role==='agent_relais'&&Boolean(globalThis.KomerceRelaySpaces);
+    let activeReceipt=null;
+    const receiptControllers=new Map();
+    if(scanFirst) {
       globalThis.KomerceRelaySpaces.mountBoxReader(slot,{document:doc,fetch:context.fetch,jsonRequest,
-        endpoint:suffix=>endpointFor(context.marketCode,suffix)});
+        endpoint:suffix=>endpointFor(context.marketCode,suffix),
+        beforeRead:()=>{
+          if(activeReceipt?.hasDraft()){
+            setFeedback(context.root,'Terminez ou annulez le contrôle de la KOMBOX active avant de changer de boîte.','critical');
+            return false;
+          }
+          activeReceipt?.deactivate();activeReceipt=null;return true;
+        },
+        onRead:out=>{
+          if(out.stage!=='local_delivery'||!out.box_reference){
+            setFeedback(context.root,'KOMBOX consultée · aucune réception autorisée à cette étape.','critical');return;
+          }
+          const controller=receiptControllers.get(String(out.shipment_reference));
+          if(!controller?.activate(out.box_reference)){
+            setFeedback(context.root,'Aucun article à contrôler dans cette KOMBOX.','critical');return;
+          }
+          activeReceipt=controller;
+        }
+      });
     }
     const data = context.relayShipments;
     if (!data) {
@@ -3879,10 +3901,12 @@
         detailHost=detailed;
       }
       const inputs = [];
+      const boxNodes=new Map();
       shipment.boxes.forEach(box => {
         const boxNode = doc.createElement('div');
         boxNode.className = 'kmc-relay-box';
         boxNode.setAttribute('data-relay-box', box.reference);
+        boxNodes.set(String(box.reference),boxNode);
         boxNode.appendChild(text(doc, 'h4', 'kmc-relay-box-title', 'COMBOX ' + box.reference));
         box.orders.forEach(order => {
           boxNode.appendChild(text(doc, 'div', 'kmc-workspace-muted', 'Commande ' + order.reference));
@@ -3932,6 +3956,7 @@
         form.noValidate = true;
         const scanned = [];
         const scannedLabelIds=new Set();
+        let activeBox=null,pendingScans=0,submitting=false;
         let scanChain = Promise.resolve();
         const scanLine = doc.createElement('div');
         scanLine.className = 'kmc-relay-receipt-scan';
@@ -3960,7 +3985,7 @@
           try {
             const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
             const row = data && data.label;
-            const target=relayScanTarget(inputs,row);
+            const target=relayScanTarget(inputs,row,scanFirst?activeBox?.unit_id??'':null);
             if(!target)throw new Error('Cette étiquette n’appartient pas à cette expédition ou à une KOMBOX à contrôler.');
             if(scannedLabelIds.has(String(row.label_id)))throw new Error('Étiquette déjà scannée.');
             if((target.item.scanCount||0)>=Number(target.item.expected))throw new Error('Plus d’article attendu pour cette ligne dans cette KOMBOX.');
@@ -3977,9 +4002,10 @@
         // Un lecteur enchaîne les scans plus vite que la résolution : traitement en file, dans l'ordre de lecture.
         const addScan = () => {
           const code = scanInput.value.trim();
-          if (!code) return scanChain;
+          if (!code||submitting||(scanFirst&&!activeBox)) return scanChain;
           scanInput.value = '';
-          scanChain = scanChain.then(() => processScan(code));
+          pendingScans++;
+          scanChain = scanChain.then(() => processScan(code)).finally(()=>{pendingScans--;});
           return scanChain;
         };
         scanAdd.addEventListener('click', () => { addScan(); });
@@ -3999,16 +4025,18 @@
         gap.type = 'button';
         form.appendChild(gap);
         gap.addEventListener('click', () => {
+          if(pendingScans||submitting||(scanFirst&&!activeBox))return;
           if (!scanned.length || !proof.value.trim()) {
             setFeedback(context.root, 'Clôture avec écart : scannez au moins un article de la KOMBOX et saisissez la preuve.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, gap, {
             url: receiveUrl,
             body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice(), close_with_gap: true },
             runningMessage: 'Clôture en cours…',
             successMessage: () => 'KOMBOX clôturée avec écart · écart enregistré en incident.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
         const wholeLabel = doc.createElement('label');
         const whole = doc.createElement('input');
@@ -4021,6 +4049,7 @@
         unreceived.type = 'button';
         form.appendChild(unreceived);
         unreceived.addEventListener('click', () => {
+          if(pendingScans||submitting)return;
           if (scanned.length || !proof.value.trim() || !whole.checked) {
             setFeedback(context.root, 'Non reçu : aucun article scanné, une preuve et la confirmation de toute l’expédition sont requis.', 'critical');
             return;
@@ -4034,18 +4063,49 @@
         });
         form.addEventListener('submit', event => {
           event.preventDefault();
+          if(pendingScans||submitting||(scanFirst&&!activeBox))return;
           if (!scanned.length || !proof.value.trim()) {
             setFeedback(context.root, 'Scannez les articles reçus et saisissez la preuve.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, submit, {
             url: endpointFor(context.marketCode, 'relay-shipments/' + encodeURIComponent(shipment.reference) + '/receive'),
             body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice() },
             runningMessage: 'Attestation en cours…',
             successMessage: result => (result.result && result.result.receipts || []).some(r => r.incident_id)
               ? 'Réception attestée · écart enregistré en incident.' : 'Réception attestée.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
+        if(scanFirst){
+          form.hidden=true;
+          const activeTitle=text(doc,'h4','','');
+          activeTitle.setAttribute('data-relay-active-box','');
+          form.prepend(activeTitle);
+          const reset=makeActionButton(doc,'Annuler le contrôle en cours','relay-reset-box-control');reset.type='button';
+          reset.addEventListener('click',()=>{
+            if(pendingScans||submitting)return;
+            if(scanned.length&&!doc.defaultView.confirm('Abandonner les scans non attestés de cette KOMBOX ?'))return;
+            for(const {item} of inputs)item.scanCount=0;
+            scanned.length=0;scannedLabelIds.clear();proof.value='';scanInput.value='';whole.checked=false;
+            renderScanned();
+            receiptControllers.get(String(shipment.reference))?.deactivate();activeReceipt=null;
+            slot.querySelector('[data-relay-box-scan]')?.focus?.();
+          });
+          form.appendChild(reset);
+          const controller={
+            hasDraft:()=>scanned.length>0||pendingScans>0||submitting,
+            deactivate:()=>{activeBox=null;form.hidden=true;for(const node of boxNodes.values())node.removeAttribute('data-relay-box-active');},
+            activate:reference=>{
+              const box=(shipment.boxes||[]).find(b=>String(b.reference)===String(reference));
+              if(!box?.unit_id||!inputs.some(i=>String(i.boxUnitId)===String(box.unit_id)))return false;
+              activeBox=box;card.open=true;form.hidden=false;activeTitle.textContent='Contrôle physique · '+box.reference;
+              for(const [ref,node] of boxNodes)if(ref===String(box.reference))node.setAttribute('data-relay-box-active','');else node.removeAttribute('data-relay-box-active');
+              scanInput.focus?.();return true;
+            },
+          };
+          receiptControllers.set(String(shipment.reference),controller);
+        }
         detailHost.appendChild(form);
       }
       (actionable?slot:archive).appendChild(card);
