@@ -1,4 +1,4 @@
-name: V43 Finance checkpoint proof (WIP only)
+name: V43 Finance pixel evidence (WIP only)
 on:
   push:
     branches:
@@ -11,39 +11,41 @@ concurrency:
   group: v43-finance-checkpoint-proof
   cancel-in-progress: false
 jobs:
-  targeted:
+  pixel:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 12
     env:
+      CI: 'true'
       NODE_ENV: test
       KOMERCE_DISABLE_CRONS: 'true'
-      CI: 'true'
+      PIXEL_V43: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'b2610e67a3afc472b4a2a4a9bff64badcbbb9124'
-          fetch-depth: 0
+          ref: 'a92f1fc070a4a63b6d03eccc73ab5eacc2ca6db3'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Exact candidate, context and impact
+      - name: Verify frozen source
         run: |
-          test "$(git rev-parse HEAD)" = "b2610e67a3afc472b4a2a4a9bff64badcbbb9124"
-          npm run agent:context -- --pack ui --feature dashboard
-          npm run arch:impact -- scripts/v43-front/finance-adapter.js
-          npm run arch:impact -- scripts/v43-front/finance-views.js
-      - name: Verify build and reference integrity
+          test "$(git rev-parse HEAD)" = "a92f1fc070a4a63b6d03eccc73ab5eacc2ca6db3"
+          echo '0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98  docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html' | sha256sum --check
+      - run: npx playwright install --with-deps chromium
+      - name: Finance pixel measurement only
+        run: npx playwright test v43-finance --grep 'parité pixel finance/' --workers=1
+      - name: Print measured results
+        if: always()
         run: |
-          node scripts/v43-front-build.js
-          git diff --exit-code
-      - name: Focused unit and contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-finance-adapter-contract.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-front-build.test.js
-      - name: Install Chromium only
-        run: npx playwright install --with-deps chromium
-      - name: Finance browser contract (fixtures only, not staging certification)
-        run: npx playwright test v43-finance --workers=1
-      - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick --base da93579ce371c7e9f3bac30e087243014c48afe5
+          node -e "const f=require('./docs/recette/v43-r1/pixel/parite.json'); console.log(JSON.stringify(f.resultats.filter(x=>x.id.startsWith('finance/')),null,2))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v43-finance-pixel-evidence
+          path: |
+            docs/recette/v43-r1/pixel/finance--*.diff.png
+            docs/recette/v43-r1/pixel/parite.json
+            .playwright-output/
+          retention-days: 7
