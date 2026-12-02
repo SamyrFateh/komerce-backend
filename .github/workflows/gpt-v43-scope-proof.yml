@@ -1,0 +1,38 @@
+name: GPT B5 scope proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-b5
+    paths:
+      - '.github/workflows/gpt-v43-scope-proof.yml'
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a373729285d3827ed1f08eeee8fd0c9dc1e100a5'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Carte-first and impact
+        run: |
+          test "$(git rev-parse HEAD)" = "a373729285d3827ed1f08eeee8fd0c9dc1e100a5"
+          npm run agent:context -- --pack ui --feature dashboard
+          npm run agent:context -- --pack service --feature documents
+          npm run agent:context -- --pack service --feature notifications
+          npm run agent:context -- --pack authz --feature market-delegation
+          npm run arch:impact -- dashboard
+          npm run arch:impact -- documents
+          npm run arch:impact -- notifications
+          npm run arch:impact -- market-delegation
