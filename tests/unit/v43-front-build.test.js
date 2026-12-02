@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
+const GENERATED = ['eco/eco-reference.js', 'eco/provenance.json', 'relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -63,7 +63,8 @@ describe('build V43 déterministe', () => {
     const { DESTINATION_ORDER } = require('../../services/session-capabilities-service');
     expect(Object.keys(coverage).sort()).toEqual([...DESTINATION_ORDER].sort());
     expect(coverage.hub.render).toBe('extracted');
-    for (const id of ['relay','eco']) expect(coverage[id].render).toBe('hybrid');
+    expect(coverage.relay.render).toBe('hybrid');
+    expect(coverage.eco.render).toBe('extracted'); // sur preuve générée : tests/unit/v43-provenance.test.js
     expect(coverage.cash.render).toBe('extracted'); // sur preuve générée : tests/unit/v43-provenance.test.js
     expect(Object.values(coverage).filter(x=>x.render==='pending')).toHaveLength(16);
   });

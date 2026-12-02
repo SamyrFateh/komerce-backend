@@ -66,7 +66,8 @@
   },
   "eco": {
     "lot": "B2",
-    "render": "hybrid",
+    "render": "extracted",
+    "provenance": "eco/provenance.json",
     "read": "connected_with_gaps"
   },
   "cash": {

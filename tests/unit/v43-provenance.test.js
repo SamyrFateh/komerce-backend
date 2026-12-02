@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { parse } = require('@babel/parser');
 const { extractFinanceReference, STATEMENTS } = require('../../scripts/lib/v43-finance-reference');
+const eco = require('../../scripts/lib/v43-eco-reference');
 
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
@@ -77,5 +78,62 @@ describe('Relais V43 : provenance du moteur et périmètre écrit à la main', (
     const cov = require('../../scripts/v43-front/reference-coverage.json');
     expect(rel.handWritten.length).toBeGreaterThan(0);
     expect(cov.relay.render).toBe('hybrid');
+  });
+});
+
+describe('ECO V43 : rendu extrait du moteur embarqué, calcul remplacé par l’adaptateur V13', () => {
+  const V43 = path.join(ROOT, 'public', 'dashboards', 'v43', 'eco');
+  const prov = JSON.parse(fs.readFileSync(path.join(V43, 'provenance.json'), 'utf8'));
+  const served = fs.readFileSync(path.join(V43, 'eco-reference.js'), 'utf8');
+  const embedded = Buffer.from(/const integratedEcoHtml="([A-Za-z0-9+/=]+)"/.exec(html)[1], 'base64').toString('utf8');
+  const ecoJs = embedded.slice(embedded.indexOf('<script>', embedded.indexOf('<main>')) + 8, embedded.lastIndexOf('</script>'));
+  const TABS = ['Vue d’ensemble', 'Centres de coûts', 'Activité', 'Rentabilité', 'Refacturation marchés', 'Activité du Hub', 'Règles d’imputation'];
+  test('provenance : référence gelée, hash de chaque statement du moteur embarqué, transformations bornées, module servi = module du manifeste', () => {
+    expect(prov.referenceSha256).toBe(sha(html));
+    expect(prov.embeddedEcoSha256).toBe(sha(embedded));
+    const regen = eco.extractEcoReference(ecoJs, parse(ecoJs, { sourceType: 'script' }));
+    expect(regen.manifest.statements).toEqual(prov.statements);
+    expect(prov.statements.map(x => x.selector)).toEqual(eco.STATEMENTS);
+    expect(regen.manifest.transforms).toEqual(prov.transforms);
+    expect(Object.values(prov.transforms).every(n => n >= 1)).toBe(true);
+    expect(sha(served)).toBe(prov.generatedSha256);
+    expect(prov.bodies).toEqual(TABS);
+    expect(require('../../scripts/v43-front/reference-coverage.json').eco).toMatchObject({ render: 'extracted', provenance: 'eco/provenance.json' });
+  });
+  test('AUCUNE fonction de calcul de la référence n’est appelée, ni même déclarée, dans le module servi', () => {
+    for (const f of eco.CALC_FUNCTIONS) {
+      expect(new RegExp('(?<![.\\w$])' + f + '\\(').test(served)).toBe(false);
+      expect(served).not.toMatch(new RegExp('function ' + f + '\\b|(const|let) ' + f + '\\s*='));
+    }
+    expect(served).not.toMatch(/data\.rows|data\.ships|655\.957|491\.96|localStorage|Math\.random|\son\w+="/);
+    expect(served).toContain('const state=E.state,profile=E.profile,money=E.money,eur=E.eur');
+    // les fonctions de calcul de la référence existent bien (le test n’est pas vide) et chacune est absente du module
+    const names = parse(ecoJs, { sourceType: 'script' }).program.body.filter(n => n.type === 'FunctionDeclaration').map(n => n.id.name);
+    for (const f of ['profit', 'allocationLedger', 'totals', 'splitCents', 'ratio', 'shipStats', 'shipmentRows', 'scopeRows', 'hubBillingBase', 'rangePeriods']) { expect(names).toContain(f); expect(eco.CALC_FUNCTIONS).toContain(f); }
+  });
+  test('chaque onglet est rendu par le module extrait, qui lit l’adaptateur par les lecteurs E (aucun corps écrit à la main)', () => {
+    require(path.join(V43, 'eco-reference.js'));
+    const real = globalThis.V43EcoReference, used = new Set(), bodies = [];
+    globalThis.V43EcoReference = E => { const p = new Proxy(E, { get: (t, k) => { used.add(String(k)); return t[k]; } }); const r = real(p); return { ...r, root: () => { bodies.push(E.state.tab); return '<!--corps:' + E.state.tab + '-->' + r.root(); } }; };
+    const views = require('../../scripts/v43-front/eco-views.js'), adapter = require('../../scripts/v43-front/eco-adapter.js'), fx = require('../e2e/pixel-v43/seed-eco');
+    const caps = { role: 'admin', destinations: ['eco'], markets: ['KM', 'CM', 'CG', 'DJ', 'YT'].map(m => ({ market_code: m })) };
+    const s = adapter.build({ caps, scope: 'GROUP', period: '2026-11-01', model: fx.costCenters('GROUP'), billing: { KM: adapter.statement(fx.hubInvoices('KM')) } });
+    const el = { querySelector: () => ({ innerHTML: '', value: '' }) };
+    const seen = {}; const out = {};
+    const el2 = { querySelector: id => (out[id] = out[id] || { innerHTML: '', value: '' }) };
+    for (const t of TABS) { views.render(el2, s, t, { ruleCenter: 'LOG' }); expect(out['#root'].innerHTML).toContain('<!--corps:' + t + '-->'); seen[t] = out['#root'].innerHTML.length; }
+    expect(bodies).toEqual(TABS);
+    for (const k of ['profit', 'totals', 'shipStats', 'shipments', 'rangeProfit', 'hubRows', 'allocation', 'barWidths']) expect(used.has(k)).toBe(true);
+    globalThis.V43EcoReference = real; void el;
+  });
+  test('un champ sans lecteur serveur s’affiche « Non projeté » ; aucun zéro ni « conforme » fabriqué', () => {
+    const reader = require('../../scripts/v43-front/eco-reader.js'), adapter = require('../../scripts/v43-front/eco-adapter.js'), fx = require('../e2e/pixel-v43/seed-eco');
+    const s = adapter.build({ caps: { role: 'admin', destinations: ['eco'], markets: [{ market_code: 'KM' }] }, scope: 'GROUP', period: '2026-11-01', model: fx.costCenters('GROUP') });
+    const E = reader.make(s, 'Vue d’ensemble', {});
+    for (const k of ['otherCharges', 'documentedEffort', 'centralShare', 'pending', 'hubAttributed', 'hubUnallocated']) expect(E[k]()).toBeNull();
+    expect(E.allocation()).toEqual({ imputed: null, pending: null, period: null });
+    expect(E.shipAllocation({ ref: 'x' })).toEqual({ allocated: null, lines: [], ledger: [] });
+    expect(E.totals()).toEqual({ budget: null, commit: null, actual: null, available: null });
+    expect(E.money(null)).toContain('Non projeté');
   });
 });
