@@ -2340,7 +2340,9 @@
         for(const line of fillable){const key=String(line.allocation_id),prior=byAllocation.get(key);if(prior)prior.quantity+=Number(line.quantity||0);else byAllocation.set(key,{...line,quantity:Number(line.quantity||0)});}
         for(const line of byAllocation.values()){
           const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
-          row.append(text(doc,'strong','',line.product||'Article · Non projeté'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));availablePanel.appendChild(row);
+          row.append(text(doc,'strong','',line.product||'Article · Non projeté'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+          if(Number(line.issued_label_count)>0&&line.allocation_id)row.appendChild(articleLabelLinks(doc,context).qrPreview('articles',line.allocation_id,'available'));
+          availablePanel.appendChild(row);
         }
         if(!byAllocation.size)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article disponible.'));
       }
@@ -2422,6 +2424,7 @@
         workbench.append(list,availablePanel);slot.appendChild(workbench);
       }else slot.appendChild(list);
       if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
+      if(!marketWide){
       // V42 : les articles disponibles restent lisibles avant le choix ou le scan
       // d'une KOMBOX. Même projection filtrée que le geste canonique de placement.
       const availablePanel=doc.createElement('section');
@@ -2443,6 +2446,7 @@
       }
       if(!availableLines.length)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
       slot.appendChild(availablePanel);
+      }
     }
     context.renderCurrent=paint;
     context.reload=async()=>{
