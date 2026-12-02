@@ -216,3 +216,20 @@ describe('Hub QR index: authorized market-only read after dispatch and collectio
     expect(q.query.mock.calls[0][1]).toEqual([UUID.market,100]);
   });
 });
+
+test('article placement print reads only the selected active placement, or available labels',async()=>{
+  const entry={id:'fixture-label'};
+  const q={query:jest.fn().mockResolvedValue({rows:[entry]})};
+  const common={targetId:UUID.allocation,marketId:UUID.market};
+  await expect(labels.listArticlePlacementLabels(q,{...common,placement:UUID.box})).resolves.toEqual([entry]);
+  const [sql,args]=q.query.mock.calls[0];
+  expect(args).toEqual([UUID.allocation,UUID.market,UUID.box]);
+  for(const clause of ['l.allocation_id=$1','l.market_id=$2','s.box_unit_id=$3','s.removed_at IS NULL','s.allocation_id=l.allocation_id','b.market_id=l.market_id'])expect(sql).toContain(clause);
+  await labels.listArticlePlacementLabels(q,{...common,placement:'available'});
+  expect(q.query.mock.calls[1][0]).toContain('NOT EXISTS');
+  expect(q.query.mock.calls[1][0]).toContain('s.removed_at IS NULL');
+  expect(q.query.mock.calls[1][1]).toEqual([UUID.allocation,UUID.market]);
+  q.query.mockResolvedValueOnce({rows:[]});
+  await expect(labels.listArticlePlacementLabels(q,{...common,placement:UUID.box})).rejects.toThrow('HUB_LABEL_NOT_ISSUED');
+  await expect(labels.listArticlePlacementLabels(q,{...common,placement:'invalid'})).rejects.toThrow('HUB_LABEL_ID_INVALID');
+});
