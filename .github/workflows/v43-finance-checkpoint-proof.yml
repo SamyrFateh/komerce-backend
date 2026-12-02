@@ -1,0 +1,49 @@
+name: V43 Finance checkpoint proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-finance-b2bis-4464e0e
+    paths:
+      - '.github/workflows/v43-finance-checkpoint-proof.yml'
+permissions:
+  contents: read
+concurrency:
+  group: v43-finance-checkpoint-proof
+  cancel-in-progress: false
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'da93579ce371c7e9f3bac30e087243014c48afe5'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact candidate, context and impact
+        run: |
+          test "$(git rev-parse HEAD)" = "da93579ce371c7e9f3bac30e087243014c48afe5"
+          npm run agent:context -- --pack ui --feature dashboard
+          npm run arch:impact -- scripts/v43-front/finance-adapter.js
+          npm run arch:impact -- scripts/v43-front/finance-boot.js
+      - name: Verify build and reference integrity
+        run: |
+          node scripts/v43-front-build.js
+          git diff --exit-code
+      - name: Focused unit and contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-finance-adapter-contract.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-front-build.test.js
+      - name: Install Chromium only
+        run: npx playwright install --with-deps chromium
+      - name: Finance browser contract (fixtures only, not staging certification)
+        run: npx playwright test v43-finance --workers=1
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
