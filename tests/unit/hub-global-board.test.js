@@ -454,4 +454,11 @@ describe('bilan physique soldé (physical_settled)', () => {
     expect(summarizePurchaseOrders(market, payload({ fillable: [{ purchase_order_id: 'p1', quantity: 1, source_state: 'LOCATED' }] }))[0].physical_settled).toBe(false);
     expect(summarizePurchaseOrders(market, payload({ pagination: { fillable: { offset: 0, has_more: true } } }))[0].physical_settled).toBe(null);
   });
+  test('agrégation SQL : article restant hors de la première page => non soldé ; soldé sinon', () => {
+    const page = { fillable: [], pagination: { fillable: { offset: 0, has_more: true } } };
+    const st = (o) => ({ purchase_order_id: 'p1', unplaced_qty: 0, boxed_qty: 2, unlabelled_allocations: 0, ...o });
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({ unplaced_qty: 1 })] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({ unlabelled_allocations: 1 })] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({})] }))[0].physical_settled).toBe(true);
+  });
 });

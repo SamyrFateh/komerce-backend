@@ -243,7 +243,13 @@ function summarizePurchaseOrders(market, payload) {
     const receptionComplete = !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0;
     const fillableComplete = Array.isArray(payload.fillable) && Array.isArray(payload.boxes) && payload.pagination?.fillable?.offset === 0 && payload.pagination.fillable.has_more === false;
     let physicalSettled = null;
+    const settlement = Array.isArray(payload.physical_settlement) ? payload.physical_settlement : null;
     if (!receptionComplete) physicalSettled = false;
+    else if (settlement) {
+      // Agrégation SQL du dossier : indépendante de la page `fillable`.
+      const s = settlement.find(r => String(r.purchase_order_id) === String(po.id)) || { unplaced_qty: 0, boxed_qty: 0, unlabelled_allocations: 0 };
+      physicalSettled = number(s.unplaced_qty) === 0 && number(s.unlabelled_allocations) === 0 && number(s.boxed_qty) >= received;
+    }
     else if (fillableComplete) {
       const unplaced = payload.fillable.some(row => String(row.purchase_order_id || '') === String(po.id) && number(row.quantity) > 0);
       const placedByAllocation = new Map(), labelsByAllocation = new Map();
