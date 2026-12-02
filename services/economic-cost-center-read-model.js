@@ -654,7 +654,7 @@ function projectPeriodExpenseEvidence({facts,reviewHash,sharedOutstanding,market
     const p=byPost[f.post_id]||(byPost[f.post_id]={variable:0n,fixed:0n,total:0n,facts:[]});
     p.variable+=a;p.fixed+=b;p.total+=total;
     p.facts.push({id:f.id,eventKind:f.event_kind,adjustsId:f.adjusts_event_id??null,
-      currency:f.currency,totalNative:f.total_native,evidenceRef:f.evidence_ref,
+      currency:f.currency,totalNative:f.total_native,evidenceRef:f.evidence_ref,remainingNative:f.remaining_native??null,
       fixedKmf:f.fixed_kmf,variableKmf:f.variable_kmf,totalKmf:f.total_kmf});
   }
   const hash=createHash('sha256').update(JSON.stringify(['V13_PERIOD_EXPENSE_REVIEW',marketId,periodStart,[...facts].sort((a,b)=>a.id.localeCompare(b.id))])).digest('hex');
@@ -1039,7 +1039,7 @@ async function readConsolidatedReferences(client,periodStart,projectStructure){
        FROM economic_cost_commitments k LEFT JOIN LATERAL (
          SELECT SUM(x.amount_native) AS used,BOOL_OR(EXISTS (
            SELECT 1 FROM economic_structure_cost_events e WHERE e.adjusts_event_id=x.structure_event_id
-         )) AS has_correction FROM economic_cost_commitment_movements x WHERE x.commitment_id=k.id
+         ) OR EXISTS(SELECT 1 FROM economic_period_expense_events e WHERE e.adjusts_event_id=x.period_expense_event_id)) AS has_correction FROM economic_cost_commitment_movements x WHERE x.commitment_id=k.id
        ) m ON true WHERE k.period_start=$1::date ORDER BY k.id`,[periodStart]);
   const {rows:events}=await client.query(
     `SELECT e.id,p.id AS post_id,e.amount_kmf::text AS amount_kmf,
@@ -1121,7 +1121,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
        LEFT JOIN LATERAL (
          SELECT SUM(x.amount_native) AS used,BOOL_OR(EXISTS (
            SELECT 1 FROM economic_structure_cost_events e WHERE e.adjusts_event_id=x.structure_event_id
-         )) AS has_correction FROM economic_cost_commitment_movements x WHERE x.commitment_id=k.id
+         ) OR EXISTS(SELECT 1 FROM economic_period_expense_events e WHERE e.adjusts_event_id=x.period_expense_event_id)) AS has_correction FROM economic_cost_commitment_movements x WHERE x.commitment_id=k.id
        ) m ON true
        WHERE c.market_id IS NOT DISTINCT FROM $1::uuid AND k.period_start=$2::date ORDER BY k.id`,[marketId,input.periodStart]);
     const {rows:structureEvents}=await client.query(
@@ -1158,6 +1158,17 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     for(const p of model)if(p.referenceSourceStatus==='PERIOD_RESIDUAL'){
       p.periodExpenseEvidence=profitability?.recognitionEvidence?.periodExpenseEvidence?.byPost?.[p.id]??null;
       p.acceptsPeriodActual=true;
+    }
+    const periodPosts=model.filter(p=>p.acceptsPeriodActual);
+    if(periodPosts.length){
+      const {rows:eligible}=await client.query(
+        `SELECT e.id,e.post_id,e.currency,e.evidence_ref,
+          (e.total_native-COALESCE((SELECT SUM(m.amount_native) FROM economic_cost_commitment_movements m WHERE m.period_expense_event_id=e.id),0))::text AS remaining_native
+          FROM economic_period_expense_events e WHERE e.post_id=ANY($1::uuid[]) AND e.period_start=$2::date
+          AND e.event_kind='ACCRUAL' AND NOT EXISTS(SELECT 1 FROM economic_period_expense_events corr WHERE corr.adjusts_event_id=e.id)
+          ORDER BY e.id`,[periodPosts.map(p=>p.id),input.periodStart]);
+      for(const p of periodPosts)p.eligiblePeriodFacts=eligible.filter(e=>e.post_id===p.id&&/^[0-9]+(?:\.[0-9]+)?$/.test(e.remaining_native)&&/[1-9]/.test(e.remaining_native))
+        .map(e=>({id:e.id,currency:e.currency,evidenceRef:e.evidence_ref,remainingNative:e.remaining_native}));
     }
     let displayCurrency=marketId===null?'EUR':null;
     if(marketId===null&&profitability){

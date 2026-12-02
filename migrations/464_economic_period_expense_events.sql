@@ -180,3 +180,47 @@ END;
 $$;
 CREATE TRIGGER trg_mixed_commitment_consumption BEFORE INSERT ON public.economic_cost_commitment_movements
 FOR EACH ROW EXECUTE FUNCTION public.guard_mixed_commitment_consumption();
+
+-- Extend the existing commitment journal (not a parallel commitment writer).
+ALTER TABLE public.economic_cost_commitment_movements
+  ADD COLUMN period_expense_event_id uuid REFERENCES public.economic_period_expense_events(id) ON DELETE RESTRICT;
+ALTER TABLE public.economic_cost_commitment_movements
+  DROP CONSTRAINT economic_cost_commitment_movements_kind_check,
+  DROP CONSTRAINT economic_cost_commitment_movements_check,
+  ADD CONSTRAINT economic_cost_commitment_movement_kind_v13 CHECK (kind IN ('RELEASE','CONSUME_STRUCTURE','CONSUME_PERIOD_EXPENSE')),
+  ADD CONSTRAINT economic_cost_commitment_movement_fact_v13 CHECK (
+    (kind='RELEASE' AND structure_event_id IS NULL AND period_expense_event_id IS NULL)
+    OR (kind='CONSUME_STRUCTURE' AND structure_event_id IS NOT NULL AND period_expense_event_id IS NULL)
+    OR (kind='CONSUME_PERIOD_EXPENSE' AND structure_event_id IS NULL AND period_expense_event_id IS NOT NULL));
+CREATE INDEX idx_economic_commitment_period_fact ON public.economic_cost_commitment_movements(period_expense_event_id);
+-- The old trigger continues to enforce commitment capacity for every kind.
+-- The new trigger checks whole-invoice capacity and scope under a fact lock.
+CREATE FUNCTION public.guard_period_commitment_fact() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  k public.economic_cost_commitments%ROWTYPE;
+  fact public.economic_period_expense_events%ROWTYPE;
+  owner_market uuid;
+  used numeric;
+BEGIN
+  IF NEW.kind<>'CONSUME_PERIOD_EXPENSE' THEN RETURN NEW; END IF;
+  IF current_setting('transaction_isolation')<>'read committed' THEN
+    RAISE EXCEPTION 'economic_commitment_isolation_unsupported' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO STRICT k FROM public.economic_cost_commitments WHERE id=NEW.commitment_id FOR UPDATE;
+  SELECT * INTO STRICT fact FROM public.economic_period_expense_events WHERE id=NEW.period_expense_event_id FOR UPDATE;
+  SELECT c.market_id INTO STRICT owner_market FROM public.economic_cost_posts p
+    JOIN public.economic_cost_centers c ON c.id=p.center_id WHERE p.id=k.post_id;
+  IF fact.post_id<>k.post_id OR fact.market_id IS DISTINCT FROM owner_market OR fact.period_start<>k.period_start
+    OR fact.currency<>k.currency OR fact.event_kind<>'ACCRUAL'
+    OR EXISTS(SELECT 1 FROM public.economic_period_expense_events e WHERE e.adjusts_event_id=fact.id) THEN
+    RAISE EXCEPTION 'economic_commitment_fact_mismatch_or_correction' USING ERRCODE='23514';
+  END IF;
+  SELECT COALESCE(SUM(amount_native),0) INTO used FROM public.economic_cost_commitment_movements WHERE period_expense_event_id=fact.id;
+  IF used+NEW.amount_native>fact.total_native THEN
+    RAISE EXCEPTION 'economic_commitment_fact_overallocation' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_period_commitment_fact BEFORE INSERT ON public.economic_cost_commitment_movements
+FOR EACH ROW EXECUTE FUNCTION public.guard_period_commitment_fact();

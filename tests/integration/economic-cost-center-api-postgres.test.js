@@ -691,9 +691,23 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
     await review(null);await review(fx.marketA.code);
     expect(await read()).toMatchObject({status:'REOPENED',periodVariableCostKmf:'40.00',resultKmf:'9096.66'});
     expect(await readMarket()).toMatchObject({status:'PROVISIONAL',resultKmf:'9156.66'});
+    const commitment=await request(app).post(endpoint(fx.marketA.code)+'/posts/'+post+'/commitments').set('Authorization',fx.central.token)
+      .send({periodStart:period,currency:'KMF',amountNative:'150',evidenceRef:tag+'-MIXED-COMMIT',requestKey:tag+'-MIXED-OPEN'});
+    expect(commitment.status).toBe(201);
+    const move=body=>request(app).post(endpoint(fx.marketA.code)+'/commitments/'+commitment.body.commitment.id+'/movements').set('Authorization',fx.central.token).send(body);
+    const movement={periodStart:period,kind:'CONSUME_PERIOD_EXPENSE',periodExpenseEventId:fact.id,amountNative:'100',evidenceRef:tag+'-MIXED-MATCH',requestKey:tag+'-MIXED-CONSUME'};
+    expect((await move({...movement,amountNative:'101',requestKey:tag+'-EXCESS'})).status).toBe(409);
+    expect((await move(movement)).status).toBe(201);
+    expect((await move(movement)).status).toBe(200);
+    expect((await move({...movement,amountNative:'1',requestKey:tag+'-DOUBLE'})).status).toBe(409);
+    const matched=(await get(fx.central,fx.marketA.code,period)).body.posts.find(p=>p.id===post);
+    expect(matched.commitments[0].remaining_native).toBe('50.0000');
+    expect(matched.eligiblePeriodFacts).toEqual([]);
     const reversed=await actual(fx.central,fx.marketA.code,{kind:'PERIOD_REVERSAL',periodStart:period,adjustsId:fact.id,evidenceRef:tag+'-V13-CREDIT'});
     expect(reversed.status).toBe(201);
     expect(reversed.body.fact).toMatchObject({total_kmf:'-100.00',fixed_kmf:'-60.00',variable_kmf:'-40.00',adjusts_event_id:fact.id});
+    const corrected=(await get(fx.central,fx.marketA.code,period)).body.posts.find(p=>p.id===post);
+    expect(corrected.commitments[0]).toMatchObject({requires_reconciliation:true,remaining_eur:null});
     expect(await read()).toMatchObject({status:'NOT_RECONCILED',reasons:expect.arrayContaining(['PERIOD_EXPENSE_REVIEW_INCOMPLETE'])});
     await review(null);await review(fx.marketA.code);
     expect(await read()).toMatchObject({status:'REOPENED',periodVariableCostKmf:'0.00',resultKmf:'9196.66'});

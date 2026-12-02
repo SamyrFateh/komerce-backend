@@ -307,7 +307,7 @@ async function openCostCommitment(req,res,next){
 async function recordCommitmentMovement(req,res,next){
   try{
     const b=req.body||{};
-    const result=await moveCommitment(req.user,{marketCode:req.workspaceMarket?.code||null,commitmentId:req.params.commitmentId,periodStart:b.periodStart,kind:b.kind,amountNative:b.amountNative,structureEventId:b.structureEventId,evidenceRef:b.evidenceRef,requestKey:b.requestKey});
+    const result=await moveCommitment(req.user,{marketCode:req.workspaceMarket?.code||null,commitmentId:req.params.commitmentId,periodStart:b.periodStart,kind:b.kind,amountNative:b.amountNative,structureEventId:b.structureEventId,periodExpenseEventId:b.periodExpenseEventId,evidenceRef:b.evidenceRef,requestKey:b.requestKey});
     res.set('Cache-Control','private, no-store');res.status(result.outcome==='created'?201:200).json(result);
   }catch(e){handleError(e,res,next);}
 }
