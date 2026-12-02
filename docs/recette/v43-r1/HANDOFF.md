@@ -1,7 +1,7 @@
 # HANDOFF V43-R1 (reprise à froid) — mis à jour à chaque push
 
 **Branche** `feat/v43-r1-raccordement-integral` (PR #5403, brouillon). **Référence gelée** `Komerce_V43_R1_centre_documents_notifications.html` SHA-256 `0b4779220cc97be7…` (jamais modifiée). Aucune bascule, aucune fusion.
-## État : lot A GO ; B1 Hub GO ; B1.3/B1.3-bis Relais GO. **B2 (ECO V13 + Finance) : lectures raccordées, à relire par Opus.**
+## État : lot A GO ; B1 Hub GO ; B1.3/B1.3-bis Relais GO. **B2 (ECO V13 + Finance) : lectures raccordées, SHA de preuve `523bed6a2`, matrice à jour, à relire par Opus.**
 ## Fait (B2)
 - Étape 0 : `relay.market_code` (lecture seule, `relais.market_id`) dans `session/capabilities` ; `relay-adapter` le lit (plus de déduction par les commandes). SHA `3c4c313fc`.
 - Ouverture par rôle (serveur, `DESTINATION_RULES`) : `eco` = admin ou `pricing.read` délégué ; `cash` = admin, agent relais ou `finance.read` délégué. Le shell héberge `eco` et `cash` en iframe (`showModule`).
