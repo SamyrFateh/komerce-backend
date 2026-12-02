@@ -30,8 +30,6 @@
       + (s.rights.central ? fluxRow('Transactions PSP', 'Captures et rapprochements', 'PSP') : '')
       + fluxRow('Règlements fournisseurs et remboursements', '', 'À valider')
       + (s.rights.central ? fluxRow('Factures internes Hub', 'Base analytique ECO, distincte du journal et du règlement', 'Factures internes Hub') : ''))
-      + '<div class="grid">' + kpi('Attendu', mon(x.expected), 'Cash relais de la période') + kpi('Encaissé', mon(x.collected)) + kpi('En garde', mon(x.held)) + kpi('Clôturé', mon(x.closed)) + '</div>'
-      + panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts contestés', x.disputed == null ? NP : esc(x.disputed)) + '</div>')
       + panel('Lecture économique', '<div class="line"><div class="grow"><div class="title">Prix &amp; économie</div><div class="muted">Résultat économique uniquement dans ECO : Finance lit les coûts, elle ne les recalcule pas.</div></div><span class="pill">Lecture seule</span></div>');
   }
   function journal(s) {
@@ -53,7 +51,10 @@
   }
   function garde(s) {
     const w = s.workspace; if (!w) return panel('Garde par relais et agent', np('lecture non fournie.'));
-    return panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
+    const x = w.summary;
+    return '<div class="grid">' + kpi('Attendu', mon(x.expected), 'Cash relais de la période') + kpi('Encaissé', mon(x.collected)) + kpi('En garde', mon(x.held)) + kpi('Clôturé', mon(x.closed)) + '</div>'
+      + panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts contestés', x.disputed == null ? NP : esc(x.disputed)) + '</div>')
+      + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
       + panel('Mouvements de garde', w.transfers.map(t => '<div class="line"><div class="grow"><b>' + esc(t.ref || '—') + ' · ' + esc(t.from || '—') + ' → ' + esc(t.to || t.destination || '—') + '</b><p class="muted">' + st(t.status) + (t.proof ? ' · Réception : ' + esc(t.proof) : '') + (t.refusal ? ' · ' + esc(t.refusal) : '') + '</p><p>Déclaré : ' + mon(t.amount) + (t.received ? ' · Reçu : ' + mon(t.received) : '') + (t.controlled ? ' · Contrôlé : ' + mon(t.controlled) : '') + (t.discrepancy ? ' · Écart : ' + mon(t.discrepancy) : '') + '</p></div></div>').join('') || '<p class="muted">Aucune remise déclarée.</p>')
       + panel('Attribution aux encaissements', np('la ventilation par commande et détenteur n’est pas fournie par le serveur.'))
       + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
