@@ -6011,6 +6011,55 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/ops/index.html",
+        "resolvedPath": "public/dashboards/v43/ops/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/ops-adapter.js",
+        "resolvedPath": "public/dashboards/v43/ops/ops-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/ops-reader.js",
+        "resolvedPath": "public/dashboards/v43/ops/ops-reader.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/ops-reference.js",
+        "resolvedPath": "public/dashboards/v43/ops/ops-reference.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/ops-views.js",
+        "resolvedPath": "public/dashboards/v43/ops/ops-views.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/ops-boot.js",
+        "resolvedPath": "public/dashboards/v43/ops/ops-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/ops/provenance.json",
+        "resolvedPath": "public/dashboards/v43/ops/provenance.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-components.js",
         "resolvedPath": "public/dashboards/v43/v43-components.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7376,6 +7425,13 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/unit/v43-ops-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v43-ops-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/unit/v43-eco-boot.test.js",
         "resolvedPath": "tests/unit/v43-eco-boot.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7406,6 +7462,13 @@
         "category": "tests",
         "declared": "tests/e2e/v43-finance.spec.js",
         "resolvedPath": "tests/e2e/v43-finance.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/e2e/v43-ops.spec.js",
+        "resolvedPath": "tests/e2e/v43-ops.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -53123,7 +53186,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2516
+        "filesObserved": 2523
       },
       "boutique": {
         "filesObserved": 221,
