@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 223,
+            "count": 232,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7921,6 +7921,51 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/eco/eco-adapter.js",
+                "resolvedPath": "public/dashboards/v43/eco/eco-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/eco-boot.js",
+                "resolvedPath": "public/dashboards/v43/eco/eco-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/eco-views.js",
+                "resolvedPath": "public/dashboards/v43/eco/eco-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/eco.css",
+                "resolvedPath": "public/dashboards/v43/eco/eco.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/index.html",
+                "resolvedPath": "public/dashboards/v43/eco/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/finance/finance-adapter.js",
+                "resolvedPath": "public/dashboards/v43/finance/finance-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/finance/finance-boot.js",
+                "resolvedPath": "public/dashboards/v43/finance/finance-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/finance/finance-views.js",
+                "resolvedPath": "public/dashboards/v43/finance/finance-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/finance/index.html",
+                "resolvedPath": "public/dashboards/v43/finance/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/hub/hub-adapter.js",
                 "resolvedPath": "public/dashboards/v43/hub/hub-adapter.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8483,7 +8528,7 @@
             ]
           },
           "tests": {
-            "count": 231,
+            "count": 238,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -8643,6 +8688,16 @@
               {
                 "declared": "tests/e2e/relais-live-cockpit.spec.js",
                 "resolvedPath": "tests/e2e/relais-live-cockpit.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-eco.spec.js",
+                "resolvedPath": "tests/e2e/v43-eco.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-finance.spec.js",
+                "resolvedPath": "tests/e2e/v43-finance.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9611,6 +9666,31 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v43-boot-harness.js",
+                "resolvedPath": "tests/unit/v43-boot-harness.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-eco-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v43-eco-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-eco-boot.test.js",
+                "resolvedPath": "tests/unit/v43-eco-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-finance-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v43-finance-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-finance-boot.test.js",
+                "resolvedPath": "tests/unit/v43-finance-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v43-front-build.test.js",
                 "resolvedPath": "tests/unit/v43-front-build.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9643,7 +9723,7 @@
             ]
           }
         },
-        "totalFiles": 535,
+        "totalFiles": 551,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

@@ -5892,6 +5892,69 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/eco/index.html",
+        "resolvedPath": "public/dashboards/v43/eco/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco.css",
+        "resolvedPath": "public/dashboards/v43/eco/eco.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco-adapter.js",
+        "resolvedPath": "public/dashboards/v43/eco/eco-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco-views.js",
+        "resolvedPath": "public/dashboards/v43/eco/eco-views.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco-boot.js",
+        "resolvedPath": "public/dashboards/v43/eco/eco-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/finance/index.html",
+        "resolvedPath": "public/dashboards/v43/finance/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/finance/finance-adapter.js",
+        "resolvedPath": "public/dashboards/v43/finance/finance-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/finance/finance-views.js",
+        "resolvedPath": "public/dashboards/v43/finance/finance-views.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/finance/finance-boot.js",
+        "resolvedPath": "public/dashboards/v43/finance/finance-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/dashboard-freshness.js",
         "resolvedPath": "public/dashboards/canonical/js/dashboard-freshness.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7231,6 +7294,55 @@
         "category": "tests",
         "declared": "tests/unit/v43-relay-adapter-contract.test.js",
         "resolvedPath": "tests/unit/v43-relay-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-eco-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v43-eco-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-finance-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v43-finance-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-eco-boot.test.js",
+        "resolvedPath": "tests/unit/v43-eco-boot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-finance-boot.test.js",
+        "resolvedPath": "tests/unit/v43-finance-boot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-boot-harness.js",
+        "resolvedPath": "tests/unit/v43-boot-harness.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/e2e/v43-eco.spec.js",
+        "resolvedPath": "tests/e2e/v43-eco.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/e2e/v43-finance.spec.js",
+        "resolvedPath": "tests/e2e/v43-finance.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52948,7 +53060,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2497
+        "filesObserved": 2510
       },
       "boutique": {
         "filesObserved": 221,

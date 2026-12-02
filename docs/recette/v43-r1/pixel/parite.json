@@ -212,21 +212,6 @@
       ]
     },
     {
-      "id": "eco/vue-ensemble",
-      "statut": "mesuré",
-      "diffPixels": 20852,
-      "totalPixels": 1208340,
-      "pct": 1.726,
-      "sizeMaquette": [
-        1370,
-        880
-      ],
-      "sizeApp": [
-        1370,
-        882
-      ]
-    },
-    {
       "id": "eco/centres",
       "statut": "mesuré",
       "diffPixels": 738209,
@@ -299,6 +284,21 @@
       "sizeApp": [
         1370,
         1250
+      ]
+    },
+    {
+      "id": "eco/vue-ensemble",
+      "statut": "mesuré",
+      "diffPixels": 20852,
+      "totalPixels": 1208340,
+      "pct": 1.726,
+      "sizeMaquette": [
+        1370,
+        880
+      ],
+      "sizeApp": [
+        1370,
+        882
       ]
     }
   ]
