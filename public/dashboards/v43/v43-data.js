@@ -1,34 +1,37 @@
 /**
- * Point d'injection des données du back-office V43 (window.KomerceV43Data). Aucune autorité côté front : le rôle vient de /api/auth/me,
- * les marchés affectés de l'API de délégation existante ; les droits d'affichage de la maquette ne servent que d'indice, le serveur
- * reste seul juge de chaque lecture (refus rendu tel quel). Pur et testable : build() ne lit rien.
- * Lectures consommées : GET /api/auth/me (id, full_name, role) ; GET /api/market-delegation/catalog/authorized-markets (market_codes).
- * tests/unit/v43-data-contract.test.js vérifie ces champs contre les routes serveur.
+ * Point d'injection des données du back-office V43 (window.KomerceV43Data). Aucune autorité côté front : destinations, marchés, capacités et
+ * affectation relais viennent de la projection serveur en lecture seule ; la maquette ne fournit AUCUNE table de droits.
+ * Lectures consommées : GET /api/auth/me (full_name) ; GET /api/market-delegation/session/capabilities
+ * (role, central, relay{relais_id,name}, markets[{market_code,capabilities}], destinations[]). 403/401 = accès refusé.
+ * tests/unit/v43-front-build.test.js vérifie ces champs contre la route et le service serveur. Pur et testable : build() ne lit rien.
  */
 (function (root) {
   'use strict';
-  // Rôle serveur -> clé de droits de la maquette. Tout autre rôle (client, inconnu) est refusé.
+  // Rôle serveur -> [clé de présentation de la maquette, libellé]. Présentation seule : aucun droit n'en découle.
   const ROLE_MAP = Object.freeze({
     admin: ['admin', 'Direction / admin'], market_operator: ['market', 'Responsable marché'], agent_hub: ['agent', 'Agent Hub'],
     agent_relais: ['relay', 'Agent relais'], agent_transitaire: ['transit', 'Transitaire'], finance: ['finance', 'Finance'],
   });
-  function build({ me, authorized, hint }) {
-    const mapped = me && ROLE_MAP[me.role];
-    const rights = mapped && hint && hint.rights[mapped[0]];
-    if (!mapped || !rights) return { denied: true, role: me && me.role };
-    const destinations = hint.destinations.filter(d => rights.includes(d));
-    const codes = authorized && Array.isArray(authorized.market_codes) ? [...new Set(authorized.market_codes)].sort() : [];
+  function build({ me, caps }) {
+    const mapped = caps && ROLE_MAP[caps.role];
+    if (!mapped || !Array.isArray(caps.destinations) || !caps.destinations.length) return { denied: true, role: caps ? caps.role : null };
+    const destinations = [...caps.destinations];
+    const markets = Array.isArray(caps.markets) ? caps.markets : [];
+    const codes = [...new Set(markets.map(m => m.market_code))].sort();
+    const name = me && me.full_name;
     return {
-      denied: false, role: mapped[0], serverRole: me.role, label: me.full_name ? me.full_name + ' · ' + mapped[1] : mapped[1],
-      rights: { [mapped[0]]: [...rights] }, destinations, page: destinations.includes(rights[0]) ? rights[0] : destinations[0],
-      marketCodes: codes, marketsAvailable: !!authorized, market: codes.length > 1 ? 'ALL' : codes[0] || 'ALL',
+      denied: false, role: mapped[0], serverRole: caps.role, label: name ? name + ' · ' + mapped[1] : mapped[1],
+      rights: { [mapped[0]]: destinations }, destinations, page: destinations[0],
+      marketCodes: codes, marketsAvailable: true, market: codes.length > 1 ? 'ALL' : codes[0] || 'ALL',
+      capabilities: Object.fromEntries(markets.map(m => [m.market_code, [...m.capabilities]])), relay: caps.relay || null, central: caps.central === true,
     };
   }
   async function load(fetchJson) {
-    const me = await fetchJson('/api/auth/me');
-    let authorized = null;
-    try { authorized = await fetchJson('/api/market-delegation/catalog/authorized-markets'); } catch (e) { authorized = null; }
-    return build({ me, authorized, hint: root.KomerceV43Destinations });
+    let caps;
+    try { caps = await fetchJson('/api/market-delegation/session/capabilities'); } catch (e) { if (e && (e.status === 401 || e.status === 403)) return { denied: true, role: null }; throw e; }
+    let me = null;
+    try { me = await fetchJson('/api/auth/me'); } catch (e) { me = null; }
+    return build({ me, caps });
   }
   const api = { build, load, ROLE_MAP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KomerceV43Data = api;

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-01T14:24:40.935Z",
+  "generatedAt": "2026-12-02T16:42:44.790Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 931,
-    "protected": 874,
+    "total": 932,
+    "protected": 875,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -4892,6 +4892,11 @@
     },
     {
       "key": "GET /api/market-delegation/markets/{marketCode}/team",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/session/capabilities",
       "level": "PROTECTED",
       "roles": []
     },

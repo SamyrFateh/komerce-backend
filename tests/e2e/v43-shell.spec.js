@@ -9,13 +9,14 @@
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { seedToApi } = require('./pixel-v42/api-fixture');
+const { capsResponse } = require('./v43-capabilities-fixture');
 const baseSeed = require('./pixel-v42/fixtures/maquette-seed.json');
 
 const V43 = path.join(__dirname, '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
 test.use({ viewport: { width: 1440, height: 900 } });
 
-async function mount(page, { me, authorized = { market_codes: ['CM', 'KM'] }, writes = [] }) {
+async function mount(page, { me, markets, relay, writes = [] }) {
   const api = seedToApi(baseSeed);
   await page.route(ORIGIN + '/**', async route => {
     const u = new URL(route.request().url());
@@ -23,7 +24,7 @@ async function mount(page, { me, authorized = { market_codes: ['CM', 'KM'] }, wr
     if (u.pathname === '/admin/v43' || u.pathname.startsWith('/admin/v43/')) return route.fulfill({ contentType: 'text/html', path: path.join(V43, 'index.html') });
     if (u.pathname.startsWith('/dashboards/v43/')) return route.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname === '/api/auth/me') return route.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me, full_name: 'Test Session' } });
-    if (u.pathname === '/api/market-delegation/catalog/authorized-markets') return authorized ? route.fulfill({ json: authorized }) : route.fulfill({ status: 503, body: '' });
+    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me, { markets, relay }); return route.fulfill({ status: c.status, json: c.json }); }
     if (u.pathname === '/api/hub/board') return route.fulfill({ json: api.board });
     if (u.pathname === '/api/hub/dossier') return route.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
     return route.fulfill({ status: 404, body: '' });
@@ -79,8 +80,8 @@ test('rôle non habilité (client) : accès refusé, aucune navigation', async (
   await expect(domains(page)).toHaveCount(0);
 });
 
-test('agent Hub : seulement ses destinations, périmètre non projeté si les marchés sont indisponibles', async ({ page }) => {
-  await mount(page, { me: 'agent_hub', authorized: null });
-  await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
-  await expect(page.locator('#market-label')).toHaveText('Périmètre · Non projeté');
+test('agent Hub : seulement les destinations autorisées par le serveur, sans marché affecté = « Aucun marché affecté »', async ({ page }) => {
+  await mount(page, { me: 'agent_hub', markets: [] });
+  await expect(domains(page)).toHaveText(['Opérations']);
+  await expect(page.locator('#market-label')).toHaveText('Aucun marché affecté');
 });

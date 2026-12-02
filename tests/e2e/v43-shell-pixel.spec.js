@@ -11,6 +11,7 @@ const { test } = require('@playwright/test');
 const { openMaquette } = require('./pixel-v42/maquette');
 const { compare } = require('./pixel-v42/diff');
 const { seedToApi } = require('./pixel-v42/api-fixture');
+const { capsResponse } = require('./v43-capabilities-fixture');
 const baseSeed = require('./pixel-v42/fixtures/maquette-seed.json');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -36,7 +37,7 @@ async function route(page, me, entry) {
     if (u.pathname === '/admin/v43') return r.fulfill({ contentType: 'text/html', path: path.join(V43, 'index.html') });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me } });
-    if (u.pathname === '/api/market-delegation/catalog/authorized-markets') return r.fulfill({ json: { market_codes: ['CM', 'KM'] } });
+    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me); return r.fulfill({ status: c.status, json: c.json }); }
     if (u.pathname === '/api/hub/board') return r.fulfill({ json: api.board });
     if (u.pathname === '/api/hub/dossier') return r.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
     return r.fulfill({ status: 404, body: '' });

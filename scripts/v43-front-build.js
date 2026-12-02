@@ -3,7 +3,7 @@
  * @brief Découpe déterministe de la référence V43 R1 gelée en front (public/dashboards/v43/) :
  *   v43-tokens.css (feuille « komerce-design-tokens »), v43.css (les 6 autres blocs <style>, ordre de cascade d'origine),
  *   v43-render.js (statements du script principal repris à l'identique, sélectionnés par nom ; seuls les gestionnaires inline sont
- *   réécrits en data-km-click, la CSP interdisant les attributs on*), v43-destinations.js (droits d'affichage de la maquette, évalués),
+ *   réécrits en data-km-click, la CSP interdisant les attributs on*), (la table de droits de la maquette n'est PLUS reprise : destinations et capacités viennent de GET /api/market-delegation/session/capabilities),
  *   index.html, et hub/ (copie octet pour octet du front Hub V42 : voir docs/recette/v43-r1/HANDOFF.md, écart Hub).
  * Aucune donnée de démonstration n'est reprise : seed, acteur fictif, reset, stockage local, succès simulés restent hors du front.
  * Idempotent : deux exécutions donnent des sorties identiques octet pour octet ; `V43_OUT` redirige la sortie (tests).
@@ -12,7 +12,6 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const { parse } = require('@babel/parser');
 
 const ROOT = path.join(__dirname, '..');
@@ -72,31 +71,14 @@ let kept = ast.program.body.filter(n => taken.has(n)).map(n => js.slice(n.start,
 kept = kept.split(' onclick="').join(' data-km-click="');
 if (/\son\w+="/.test(kept)) throw new Error('gestionnaire inline résiduel');
 
-// ---- Droits d'affichage de la maquette (rights), évalués en bac à sable, hors toute donnée ------------------------------------------
-let rightsCode = '';
-for (const n of ast.program.body) {
-  const s = js.slice(n.start, n.end);
-  if ((n.type === 'VariableDeclaration' && ['rights', 'pages'].includes(n.declarations[0].id.name)) || /^pages\./.test(s) || /^rights[.[]/.test(s)
-      || (n.type === 'ForOfStatement' && /rights\[/.test(s) && !/function|render/.test(s))) rightsCode += s + '\n';
-}
-const ctx = vm.createContext({});
-vm.runInContext(rightsCode + ';this.__R=JSON.stringify(rights)', ctx);
-const rights = JSON.parse(ctx.__R);
-if (!Array.isArray(rights.admin) || rights.admin.length < 20) throw new Error('droits maquette inattendus');
-const destinations = ['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders', 'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications'];
-for (const d of destinations) if (!rights.admin.includes(d)) throw new Error('destination absente des droits : ' + d);
-
 const prelude = fs.readFileSync(path.join(__dirname, 'v43-front', 'shell-prelude.js'), 'utf8');
 const epilogue = fs.readFileSync(path.join(__dirname, 'v43-front', 'shell-epilogue.js'), 'utf8');
 const render = '/* Généré par scripts/v43-front-build.js depuis la référence gelée V43 R1. Ne pas éditer à la main. */\n'
   + 'window.V43Render=function(INIT){\n' + prelude + '\n' + kept + '\n' + epilogue + '\n};\n';
 
-const destJs = '/* Généré par scripts/v43-front-build.js : droits d\'affichage de la maquette V43 R1 (indice, le serveur reste l\'autorité). */\n'
-  + 'window.KomerceV43Destinations=Object.freeze(' + JSON.stringify({ destinations, rights }) + ');\n';
-
 const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Back-office V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body>'
-  + shell + '<script src="/dashboards/v43/v43-destinations.js"></script><script src="/dashboards/v43/v43-data.js"></script>'
+  + shell + '<script src="/dashboards/v43/v43-data.js"></script>'
   + '<script src="/dashboards/v43/v43-render.js"></script><script src="/dashboards/v43/v43-boot.js"></script></body></html>\n';
 
 // ---- Hub : front V42 existant repris octet pour octet (aucune copie divergente), chemins réécrits vers /dashboards/v43/hub/ -------------
@@ -104,7 +86,7 @@ const hubFiles = { 'v42.css': 'v42.css', 'v42-render.js': 'v42-render.js', 'v42-
 const hubPage = fs.readFileSync(path.join(V42, 'index.html'), 'utf8').split('/dashboards/v42/').join('/dashboards/v43/hub/');
 if (hubPage.includes('/v42/')) throw new Error('chemin V42 résiduel dans le Hub');
 
-const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-destinations.js': destJs, 'index.html': page, 'hub/index.html': hubPage };
+const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage };
 for (const f of Object.keys(hubFiles)) writes['hub/' + f] = fs.readFileSync(path.join(V42, f));
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);

@@ -553,7 +553,6 @@ module.exports = {
       'dashboards/v43/v43-tokens.css',
       'dashboards/v43/v43.css',
       'dashboards/v43/v43-render.js',
-      'dashboards/v43/v43-destinations.js',
       'dashboards/v43/v43-data.js',
       'dashboards/v43/v43-boot.js',
       'dashboards/v43/hub/index.html',

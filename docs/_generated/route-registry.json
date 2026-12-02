@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T09:57:02.090Z",
+  "generatedAt": "2026-12-02T16:38:20.881Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 936,
+  "count": 937,
   "routes": [
     {
       "method": "GET",
@@ -6691,6 +6691,16 @@
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/team/invitations/:invitationId",
       "routeFile": "routes/market-delegation-team.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/market-delegation/session/capabilities",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/session/capabilities",
+      "routeFile": "routes/market-delegation-session.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

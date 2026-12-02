@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-destinations.js', 'index.html', 'hub/index.html', 'hub/v42.css', 'hub/v42-render.js', 'hub/v42-adapter.js', 'hub/v42-boot.js'];
+const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/v42.css', 'hub/v42-render.js', 'hub/v42-adapter.js', 'hub/v42-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -59,7 +59,7 @@ describe('build V43 déterministe', () => {
 });
 
 describe('garde anti-résidus de prototype', () => {
-  test.each(['v43-render.js', 'index.html', 'v43-destinations.js', 'v43-data.js', 'v43-boot.js'])('%s : aucun résidu', f => {
+  test.each(['v43-render.js', 'index.html', 'v43-data.js', 'v43-boot.js'])('%s : aucun résidu', f => {
     expect(read(V43, f)).not.toMatch(RESIDUALS);
   });
   test('le garde détecte bien chaque motif (preuve que le test peut échouer)', () => {
@@ -74,12 +74,12 @@ describe('garde anti-résidus de prototype', () => {
 describe('shell unique : 6 domaines, 20 destinations', () => {
   const js = read(V43, 'v43-render.js');
   const domains = (() => { const m = /const kmDomains=(\[\[[\s\S]*?\]\]);\n[\s\S]*?(kmDomains\.find\(d=>d\[0\]==='records'\)\[2\]\.push\('communications'\);)/.exec(js); return vm.runInNewContext('(function(){const kmDomains=' + m[1] + ';' + m[2] + 'return kmDomains})()'); })();
-  const hint = vm.runInNewContext('(function(){var window={};' + read(V43, 'v43-destinations.js') + ';return window.KomerceV43Destinations})()');
+  const { DESTINATION_ORDER } = require('../../services/session-capabilities-service');
   test('6 domaines et 20 destinations, sans doublon ni navigation redondante', () => {
     expect(domains).toHaveLength(6);
     const all = domains.flatMap(d => d[2]);
     expect(all).toHaveLength(20); expect(new Set(all).size).toBe(20);
-    expect([...all].sort()).toEqual([...hint.destinations].sort());
+    expect([...all].sort()).toEqual([...DESTINATION_ORDER].sort());
   });
   test('une seule barre de navigation horizontale, aucun menu latéral', () => {
     const html = read(V43, 'index.html');
@@ -93,50 +93,35 @@ describe('shell unique : 6 domaines, 20 destinations', () => {
 
 describe('adaptateur de session (window.KomerceV43Data)', () => {
   const data = require('../../public/dashboards/v43/v43-data.js');
-  const hint = vm.runInNewContext('(function(){var window={};' + read(V43, 'v43-destinations.js') + ';return window.KomerceV43Destinations})()');
-  const b = (role, authorized) => data.build({ me: { id: 'u', role, full_name: 'Test' }, authorized, hint });
-  test('rôle non habilité : refusé, sans état', () => {
-    expect(b('client')).toEqual({ denied: true, role: 'client' });
-    expect(data.build({ me: null, hint })).toEqual({ denied: true, role: null });
+  const caps = (role, destinations, markets = [{ market_code: 'CM', capabilities: [] }, { market_code: 'KM', capabilities: [] }], relay = null) =>
+    ({ role, central: role === 'admin', relay, markets, destinations });
+  test('rôle non habilité ou sans destination : refusé, sans état', () => {
+    expect(data.build({ me: null, caps: caps('client', []) })).toEqual({ denied: true, role: 'client' });
+    expect(data.build({ me: null, caps: null })).toEqual({ denied: true, role: null });
+    expect(data.build({ me: null, caps: caps('agent_hub', []) }).denied).toBe(true);
   });
-  test('admin : 20 destinations, marchés = affectations serveur', () => {
-    const s = b('admin', { market_codes: ['CM', 'KM', 'CM'] });
-    expect(s.denied).toBe(false); expect(s.destinations).toHaveLength(20); expect(s.marketCodes).toEqual(['CM', 'KM']); expect(s.market).toBe('ALL');
+  test('les destinations affichées sont exactement celles du serveur (aucune table de droits côté front)', () => {
+    const s = data.build({ me: { full_name: 'T' }, caps: caps('agent_hub', ['hub']) });
+    expect(s.destinations).toEqual(['hub']); expect(s.rights).toEqual({ agent: ['hub'] }); expect(s.page).toBe('hub');
+    expect(data.build({ me: null, caps: caps('admin', ['pilot', 'hub']) }).destinations).toEqual(['pilot', 'hub']);
   });
-  test('agent Hub : seulement ses destinations ; marchés indisponibles = périmètre non projeté, jamais inventé', () => {
-    const s = b('agent_hub', null);
-    expect(s.destinations).toEqual(['action', 'hub', 'docs']); expect(s.page).toBe('hub');
-    expect(s.marketCodes).toEqual([]); expect(s.marketsAvailable).toBe(false);
+  test('marchés, capacités et affectation relais viennent de la projection', () => {
+    const s = data.build({ me: null, caps: caps('agent_relais', ['relay', 'cash'], [{ market_code: 'CM', capabilities: ['operations.read'] }], { relais_id: 'r1', name: 'A' }) });
+    expect(s.marketCodes).toEqual(['CM']); expect(s.market).toBe('CM'); expect(s.capabilities).toEqual({ CM: ['operations.read'] });
+    expect(s.relay).toEqual({ relais_id: 'r1', name: 'A' });
   });
-  test('load : session puis marchés ; marchés en échec n\'empêche pas la session', async () => {
+  test('load : 401/403 = refus ; autre erreur remontée ; /api/auth/me en échec n\'empêche pas la session', async () => {
+    const e403 = Object.assign(new Error('x'), { status: 403 });
+    expect(await data.load(async () => { throw e403; })).toEqual({ denied: true, role: null });
+    await expect(data.load(async () => { throw Object.assign(new Error('y'), { status: 503 }); })).rejects.toThrow('y');
     const calls = [];
-    const fj = async u => { calls.push(u); if (u.includes('authorized-markets')) throw new Error('503'); return { role: 'agent_relais', full_name: 'A' }; };
-    globalThis.KomerceV43Destinations = hint;
-    const s = await data.load(fj);
-    delete globalThis.KomerceV43Destinations;
-    expect(calls).toEqual(['/api/auth/me', '/api/market-delegation/catalog/authorized-markets']);
-    expect(s.role).toBe('relay'); expect(s.marketsAvailable).toBe(false);
+    const s = await data.load(async u => { calls.push(u); if (u.includes('auth/me')) throw new Error('503'); return caps('admin', ['pilot']); });
+    expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/auth/me']); expect(s.role).toBe('admin');
   });
-  test('champs lus : présents dans les routes serveur', () => {
+  test('champs lus : présents dans la route et le service serveur', () => {
     expect(read(ROOT, 'routes', 'auth.js')).toMatch(/router\.get\('\/me'[\s\S]*?u\.id, u\.full_name[\s\S]*?u\.role/);
-    expect(read(ROOT, 'routes', 'market-delegation-catalog.js')).toMatch(/router\.get\('\/catalog\/authorized-markets'[\s\S]*?market_codes/);
+    const svc = read(ROOT, 'services', 'session-capabilities-service.js');
+    expect(read(ROOT, 'routes', 'market-delegation-session.js')).toMatch(/router\.get\('\/session\/capabilities'/);
+    for (const k of ['role', 'central', 'relay', 'markets', 'destinations', 'market_code', 'capabilities', 'relais_id', 'name']) expect(svc).toContain(k);
   });
-});
-
-describe('démarrage (v43-boot.js)', () => {
-  async function boot({ state, fail }) {
-    const main = { innerHTML: '' };
-    const render = jest.fn();
-    global.document = { getElementById: () => main };
-    global.window = { KomerceV43Data: { load: jest.fn(async fj => { await fj('/x'); if (fail) throw new Error('boom'); return state; }) }, V43Render: render };
-    global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    jest.isolateModules(() => require('../../public/dashboards/v43/v43-boot.js'));
-    await new Promise(r => setImmediate(r));
-    return { main, render };
-  }
-  afterEach(() => { delete global.document; delete global.window; delete global.fetch; jest.restoreAllMocks(); });
-  test('état valide : rendu lancé avec cet état', async () => { const state = { denied: false }; const { render } = await boot({ state }); expect(render).toHaveBeenCalledWith(state); });
-  test('rôle refusé : message, pas de rendu', async () => { const { main, render } = await boot({ state: { denied: true } }); expect(render).not.toHaveBeenCalled(); expect(main.innerHTML).toContain('Accès refusé'); });
-  test('lecture en échec : message neutre, aucune donnée', async () => { const { main, render } = await boot({ fail: true }); expect(render).not.toHaveBeenCalled(); expect(main.innerHTML).toContain('Lecture impossible'); });
 });

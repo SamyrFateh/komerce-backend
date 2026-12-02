@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 207,
+            "count": 218,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7921,6 +7921,61 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/hub/index.html",
+                "resolvedPath": "public/dashboards/v43/hub/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/v42-adapter.js",
+                "resolvedPath": "public/dashboards/v43/hub/v42-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/v42-boot.js",
+                "resolvedPath": "public/dashboards/v43/hub/v42-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/v42-render.js",
+                "resolvedPath": "public/dashboards/v43/hub/v42-render.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/v42.css",
+                "resolvedPath": "public/dashboards/v43/hub/v42.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/index.html",
+                "resolvedPath": "public/dashboards/v43/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-boot.js",
+                "resolvedPath": "public/dashboards/v43/v43-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-data.js",
+                "resolvedPath": "public/dashboards/v43/v43-data.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-render.js",
+                "resolvedPath": "public/dashboards/v43/v43-render.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-tokens.css",
+                "resolvedPath": "public/dashboards/v43/v43-tokens.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43.css",
+                "resolvedPath": "public/dashboards/v43/v43.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "hub/index.html",
                 "resolvedPath": "public/hub/index.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8403,7 +8458,7 @@
             ]
           },
           "tests": {
-            "count": 217,
+            "count": 223,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -8563,6 +8618,16 @@
               {
                 "declared": "tests/e2e/relais-live-cockpit.spec.js",
                 "resolvedPath": "tests/e2e/relais-live-cockpit.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-shell-pixel.spec.js",
+                "resolvedPath": "tests/e2e/v43-shell-pixel.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-shell.spec.js",
+                "resolvedPath": "tests/e2e/v43-shell.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9486,6 +9551,26 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v43-front-build.test.js",
+                "resolvedPath": "tests/unit/v43-front-build.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-hub-hosting-v42.test.js",
+                "resolvedPath": "tests/unit/v43-hub-hosting-v42.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-render.test.js",
+                "resolvedPath": "tests/unit/v43-render.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-tokens.test.js",
+                "resolvedPath": "tests/unit/v43-tokens.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/visual-freeze-v1.test.js",
                 "resolvedPath": "tests/unit/visual-freeze-v1.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9493,7 +9578,7 @@
             ]
           }
         },
-        "totalFiles": 505,
+        "totalFiles": 522,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -23956,7 +24041,7 @@
             ]
           },
           "routes": {
-            "count": 16,
+            "count": 17,
             "files": [
               {
                 "declared": "routes/client-requests.js",
@@ -24019,6 +24104,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "routes/market-delegation-session.js",
+                "resolvedPath": "routes/market-delegation-session.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "routes/market-delegation-settlement.js",
                 "resolvedPath": "routes/market-delegation-settlement.js",
                 "status": "resolved-in-technical-graph"
@@ -24041,7 +24131,7 @@
             ]
           },
           "services": {
-            "count": 20,
+            "count": 21,
             "files": [
               {
                 "declared": "services/capability-registry.js",
@@ -24142,11 +24232,16 @@
                 "declared": "services/market-scope-projector.js",
                 "resolvedPath": "services/market-scope-projector.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/session-capabilities-service.js",
+                "resolvedPath": "services/session-capabilities-service.js",
+                "status": "resolved-in-technical-graph"
               }
             ]
           },
           "tests": {
-            "count": 54,
+            "count": 55,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -24417,11 +24512,16 @@
                 "declared": "tests/unit/retired-mark-ordered-capability.test.js",
                 "resolvedPath": "tests/unit/retired-mark-ordered-capability.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/session-capabilities.test.js",
+                "resolvedPath": "tests/unit/session-capabilities.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           }
         },
-        "totalFiles": 119,
+        "totalFiles": 122,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

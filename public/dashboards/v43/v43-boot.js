@@ -4,7 +4,7 @@
   const main = document.getElementById('main');
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(url + ' -> ' + r.status);
+    if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
     return r.json();
   };
   try {

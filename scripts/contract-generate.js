@@ -1175,6 +1175,10 @@ const KNOWN_RESPONSES = {
   '/api/orders/{id}/cancel': {
     post: { fields: ['success','reference','status','refund','message'], source: 'route-read' }
   },
+  // GET /api/market-delegation/session/capabilities : routes/market-delegation-session.js (V43 R1) ; tests/unit/session-capabilities.test.js asserte ces champs.
+  '/api/market-delegation/session/capabilities': {
+    get: { fields: ['role','central','relay','markets','destinations'], source: 'test' }
+  },
   // GET /api/admin/costing/orders|products|relais : routes/admin-costing.js, top-level
   // de chaque res.json(...) lu directement dans le handler (pas de test) → 'route-read'.
   '/api/admin/costing/orders': {

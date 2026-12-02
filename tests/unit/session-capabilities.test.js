@@ -1,0 +1,89 @@
+'use strict';
+/** @test-kind unit @test-runner jest @test-requires none
+ * @brief Projection de capacités de session (V43 R1 lot B) : refus inter-rôles, inter-marchés, non authentifié ; lecture seule. */
+let mockAuthUser = { id: 'u1', role: 'admin' };
+jest.mock('../../db', () => ({ query: jest.fn() }));
+jest.mock('../../middleware/auth', () => ({
+  authenticate: (req, res, next) => { if (!mockAuthUser) return res.status(401).json({ error: 'Token manquant' }); req.user = mockAuthUser; next(); },
+}));
+const express = require('express');
+const request = require('supertest');
+const fs = require('fs');
+const path = require('path');
+const db = require('../../db');
+const { destinationsFor } = require('../../services/session-capabilities-service');
+const app = express();
+app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
+
+function setDb({ role, relais_id = null, central = [], memberships = [], relay = null }) {
+  db.query.mockImplementation(async sql => {
+    const s = String(sql);
+    if (s.includes('FROM users')) return { rows: [{ role, relais_id }] };
+    if (s.includes('FROM relais')) return { rows: relay ? [relay] : [] };
+    if (s.includes('FROM assignment_memberships')) return { rows: memberships };
+    return { rows: central.map(market_code => ({ market_code })) };
+  });
+}
+const get = () => request(app).get('/api/market-delegation/session/capabilities');
+beforeEach(() => { jest.resetAllMocks(); mockAuthUser = { id: 'u1', role: 'admin' }; });
+
+test('non authentifié : 401, aucune lecture', async () => {
+  mockAuthUser = null;
+  expect((await get()).status).toBe(401);
+  expect(db.query).not.toHaveBeenCalled();
+});
+test('rôle relu en base : un jeton admin dont la base dit client est refusé', async () => {
+  setDb({ role: 'client' });
+  const r = await get();
+  expect(r.status).toBe(403);
+  expect(r.body.code).toBe('NO_BACK_OFFICE_ACCESS');
+});
+test('transitaire : aucune destination Hub/Relais, même avec membership résiduelle', async () => {
+  setDb({ role: 'agent_transitaire', memberships: [{ market_code: 'CM', capability: 'operations.read' }] });
+  expect((await get()).status).toBe(403);
+});
+test('admin : 20 destinations, marchés affectés, en lecture seule', async () => {
+  setDb({ role: 'admin', central: ['CM', 'KM'] });
+  const r = await get();
+  expect(r.status).toBe(200);
+  expect(r.body.central).toBe(true);
+  expect(r.body.destinations).toHaveLength(20);
+  expect(r.body.markets.map(m => m.market_code)).toEqual(['CM', 'KM']);
+  expect(r.headers['cache-control']).toBe('private, no-store');
+  expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
+});
+test('agent Hub : Hub seul, jamais Relais ni Caisse', async () => {
+  setDb({ role: 'agent_hub' });
+  expect((await get()).body.destinations).toEqual(['hub']);
+});
+test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
+  setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true } });
+  const ok = await get();
+  expect(ok.body.destinations).toEqual(['relay', 'cash']);
+  expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A' });
+  setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
+  expect((await get()).body.relay).toBeNull();
+});
+test('refus inter-marchés : le responsable marché ne voit que les marchés où sa membership porte la capacité', async () => {
+  setDb({ role: 'market_operator', memberships: [{ market_code: 'CG', capability: 'catalog.read' }, { market_code: 'CM', capability: 'operations.read' }] });
+  const r = await get();
+  expect(r.body.markets).toEqual([
+    { market_code: 'CG', capabilities: ['catalog.read'] }, { market_code: 'CM', capabilities: ['operations.read'] }]);
+  expect(r.body.destinations).toEqual(['hub', 'relay']);
+});
+test('responsable marché sans operations.read : aucune destination', async () => {
+  setDb({ role: 'market_operator', memberships: [{ market_code: 'CG', capability: 'catalog.read' }] });
+  expect((await get()).status).toBe(403);
+});
+test('fonction pure : refus inter-rôles', () => {
+  expect(destinationsFor({ role: 'agent_hub', markets: [] })).not.toContain('relay');
+  expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('hub');
+  expect(destinationsFor({ role: 'finance', markets: [] })).toEqual([]);
+});
+test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lectures réelles', () => {
+  const src = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
+  expect(src('routes/hub.js')).toMatch(/requireRole\(\['admin', 'agent_hub', 'market_operator'\]\)/);
+  expect(src('routes/relay-dashboard.js')).toMatch(/const relayRead = \[[\s\S]*?\['admin', 'agent_relais', 'market_operator'\]/);
+  expect(src('routes/cash.js')).toMatch(/requireRelaisOrAdmin/);
+  expect(src('routes/market-delegation-session.js')).not.toMatch(/router\.(post|put|patch|delete)/);
+});

@@ -1,0 +1,100 @@
+/**
+ * @komerce-arch
+ * @role          session-capabilities-read-service
+ * @domain        market-delegation
+ * @layer         service
+ * @criticality   high
+ * @inputs        authenticated user id, persisted role
+ * @outputs       session_capability_projection
+ * @depends       none
+ * @used-by       routes/market-delegation-session.js
+ * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry
+ * @db-write      none
+ * @db-txn        none
+ * @doctrine      capability_is_the_authority_not_role, relay_id_is_server_boundary, read_only_projection, front_shows_only_what_server_allows
+ * @impact-areas  authorization, back-office-shell
+ * @version       2026-12
+ */
+'use strict';
+
+/**
+ * Règles d'accès aux destinations du back-office V43 : miroir des gardes des lectures existantes (une destination n'est offerte que si la
+ * lecture qu'elle consomme l'autoriserait). Hub : routes/hub.js hubRead ; Relais : routes/relay-dashboard.js relayRead ; Caisse relais :
+ * routes/cash.js requireRelaisOrAdmin. Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
+ */
+const DESTINATION_RULES = Object.freeze({
+  hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },
+  relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
+  cash: { roles: ['admin', 'agent_relais'] },
+});
+const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients', 'eco',
+  'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
+const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
+  'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
+
+/** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
+function destinationsFor({ role, markets }) {
+  if (role === 'agent_transitaire' || !role || role === 'client') return [];
+  const held = new Set(markets.flatMap(m => m.capabilities));
+  const out = new Set();
+  if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
+  for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
+    if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated))) out.add(dest);
+  }
+  return DESTINATION_ORDER.filter(d => out.has(d));
+}
+
+async function readCentralRole(db, userId) {
+  const { rows } = await db.query('SELECT role, relais_id FROM users WHERE id=$1::uuid LIMIT 1', [userId]);
+  return rows[0] || null;
+}
+
+async function readMembershipCapabilities(db, userId) {
+  const { rows } = await db.query(
+    `SELECT m.code AS market_code, mc.capability
+       FROM assignment_memberships am
+       JOIN market_operating_assignments a ON a.id = am.assignment_id AND a.status = 'ACTIVE'
+       JOIN markets m ON m.id = a.market_id AND m.lifecycle_status IN ('ACTIVE','SUSPENDED')
+       JOIN membership_capabilities mc ON mc.membership_id = am.id AND mc.revoked_at IS NULL
+       JOIN assignment_capability_ceiling acc ON acc.assignment_id = a.id AND acc.capability = mc.capability AND acc.revoked_at IS NULL
+       JOIN capability_registry cr ON cr.capability = acc.capability AND (m.lifecycle_status = 'ACTIVE' OR cr.effect = 'READ')
+      WHERE am.user_id = $1::uuid AND am.status = 'ACTIVE'
+      ORDER BY m.code, mc.capability`,
+    [userId]
+  );
+  const byMarket = new Map();
+  for (const r of rows) {
+    if (!byMarket.has(r.market_code)) byMarket.set(r.market_code, new Set());
+    byMarket.get(r.market_code).add(r.capability);
+  }
+  return [...byMarket].map(([market_code, caps]) => ({ market_code, capabilities: [...caps].sort() }));
+}
+
+/**
+ * Projection en lecture seule de la session : rôle persisté (relu en base, jamais le jeton seul), marchés et capacités déléguées,
+ * affectation relais, destinations autorisées. Aucun writer.
+ */
+async function getSessionCapabilities(db, { userId }) {
+  const user = await readCentralRole(db, userId);
+  if (!user) return null;
+  let markets;
+  if (user.role === 'admin') {
+    // Admin central : marchés activement affectés (même lecture que /catalog/authorized-markets), sans capacité déléguée.
+    const { rows: central } = await db.query(
+      `SELECT m.code AS market_code FROM markets m JOIN market_operating_assignments a ON a.market_id = m.id AND a.status = 'ACTIVE'
+        WHERE m.lifecycle_status IN ('ACTIVE','SUSPENDED') ORDER BY m.code`);
+    markets = [...new Set(central.map(r => r.market_code))].map(market_code => ({ market_code, capabilities: [] }));
+  } else {
+    markets = await readMembershipCapabilities(db, userId);
+  }
+  let relay = null;
+  if (user.relais_id) {
+    const { rows } = await db.query('SELECT id, name, is_active FROM relais WHERE id=$1::uuid LIMIT 1', [user.relais_id]);
+    if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name };
+  }
+  const role = user.role;
+  const destinations = destinationsFor({ role, markets });
+  return { role, central: role === 'admin', relay, markets, destinations };
+}
+
+module.exports = { getSessionCapabilities, destinationsFor, DESTINATION_RULES, DESTINATION_ORDER };
