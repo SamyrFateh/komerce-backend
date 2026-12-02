@@ -19,7 +19,7 @@ Référence immuable : HTML V43 R1 gelé. Une seule PR de convergence #5403. Le 
 | clients | B4 | pending | pending |
 | communications | B5 | pending | pending |
 | eco | B2 | hybrid | connected_with_gaps |
-| cash | B2-bis | hybrid | connected_with_gaps |
+| cash | B2-bis | extracted (preuve : `finance/provenance.json`) | connected_with_gaps |
 | markets | B5 | pending | pending |
 | users | B5 | pending | pending |
 | settings | B5 | pending | pending |
@@ -38,5 +38,6 @@ Référence immuable : HTML V43 R1 gelé. Une seule PR de convergence #5403. Le 
 ## Ordre
 Finir Finance puis éliminer les écarts de méthode dans ECO et Relais sans supprimer les acquis. B3, B4, B5 utilisent directement le générateur. Hub : conserver le moteur extrait, auditer les exceptions seulement. C couvre tous les gestes, D la certification Chromium sur staging et la bascule sur GO distinct. Aucune destination ni écran intérieur hors périmètre.
 
-## État du dernier contrôle
-Run 46970038708 : 59 unitaires et 12 Chromium (dont 5 mesures pixel) verts. Synthèse 16,986 %, Garde cash 67,096 %, PSP 34,958 %, Rapprochements 37,233 %, Factures Hub 37,474 %. Garde cash a régressé après ajout de contenus réels dans son onglet : à restructurer à partir de la référence, pas à masquer. Aucun GO visuel global.
+## État du dernier contrôle (Sonnet, 02/12, SHA 3ad8e06b5)
+**Extrait** exige une preuve générée (`public/dashboards/v43/<dest>/provenance.json`, contrôlée par le builder) ; `tests/unit/v43-provenance.test.js` prouve : hash de chaque statement repris de la référence gelée, transformations bornées (1 occurrence exacte chacune), module servi = manifeste, rendu de chacun des 7 onglets par le corps extrait, aucun titre de corps recopié dans les vues. La garde temporaire « hybride » de `cash` est remplacée par cette preuve ; `relay` et `eco` restent hybrides.
+Pixel Finance (fixtures issues du seed de la maquette, 1440x900, sans masque de contenu) : Synthèse 0,281 % ; Garde cash 10,252 % ; PSP 20,787 % ; Rapprochements 0,411 % ; Factures Hub 0,018 %. Résidus nommés dans `HANDOFF.md`. Aucun GO global.
