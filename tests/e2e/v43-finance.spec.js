@@ -33,6 +33,25 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await tab(page, 'Clôtures & exports'); await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });
+test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019onglet PSP en demande une seule page (mois courant), admin seul', async ({ page }) => {
+  const reads = [];
+  await mount(page, 'finance', { role: 'admin', reads });
+  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  const proofs = () => reads.filter(u => u.startsWith('/api/admin/finance/stripe-proofs'));
+  expect(proofs()).toEqual([]);
+  await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80');
+  await tab(page, 'Rapprochements'); await tab(page, 'PSP');
+  expect(proofs().length).toBeGreaterThanOrEqual(1);
+  expect(new Set(proofs()).size).toBe(1);
+  expect(proofs()[0]).toMatch(/^\/api\/admin\/finance\/stripe-proofs\?month=\d{1,2}&year=\d{4}$/);
+});
+test('PSP : un responsable marché n\u2019émet aucune lecture stripe-proofs', async ({ page }) => {
+  const reads = [];
+  await mount(page, 'finance', { role: 'market_operator', markets: ['CM'], memberships: [{ market_code: 'CM', capabilities: ['finance.read'] }], reads });
+  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await tab(page, 'PSP'); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
+  expect(reads.filter(u => u.includes('stripe-proofs'))).toEqual([]);
+});
 test('agent relais : cash de son marché ; journal, règlements, PSP et refacturation « Non projeté », sans appel', async ({ page }) => {
   const reads = [];
   await mount(page, 'finance', { role: 'agent_relais', reads, relay: { relais_id: 'r1', name: 'Relais AJ01', market_code: 'KM' } });

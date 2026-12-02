@@ -9,9 +9,11 @@
 - **Finance** `finance/` : `finance-adapter.js` lit `/api/admin/workspaces/accounting/market/:code` (+ `/journal/*`), `/api/admin/market-settlements/markets/:code/{settlements,hub-invoices}`, `/api/admin/finance/stripe-proofs` (PSP : noms/e-mails non projetés). Onglets lus à la demande. Agent relais : cash de son marché seul.
 - Tests : `tests/unit/v43-{eco,finance}-adapter-contract.test.js` (contrat AST champ à champ, refus, Non projeté), `tests/e2e/v43-{eco,finance}.spec.js` (+ `PIXEL_V43=1`), shell mis à jour.
 - Parité pixel (structurelle : la maquette rend ses données fictives) : ECO ensemble 46,4 % ; centres 57,4 % ; activité 63,6 % ; rentabilité 61,6 % ; règles 88,8 % ; Finance synthèse 64,0 % ; garde 61,9 % ; PSP 84,1 % ; rapprochements 64,7 % ; factures Hub 65,5 %.
+## B2-bis (en cours) : PSP prouvé (1 lecture stripe-proofs, admin, à l'onglet) ; matrice ECO = 67 gestes (script `V43_MATRIX_MERGE=1`) ; fixtures seed->contrat : voir ci-dessous
 ## Outils
 - Build `node scripts/v43-front-build.js` ; unit `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub v43-relay v43-eco v43-finance` (+ `PIXEL_V43=1`).
 ## Écarts à arbitrer
+0. Prix & économie : lecture V13 = `/api/admin/workspaces/pricing`, pas `/api/admin/economic` (choix validé par Opus ; le contrat reste inchangé).
 1. `/api/admin/economic/*` non utilisé : `GET /executive` appelle `redistribute()` (écriture) et c'est le moteur historique, pas ECO V13 ; la lecture V13 est le workspace pricing.
 2. Refacturation EUR/XAF : seule lecture = `market-settlements/hub-invoices` (finance centrale) ; pas de lecture marché délégué.
 3. `/api/cash/*` non rappelé : le workspace accounting sert les mêmes collections/dépôts par marché. PSP = stripe-proofs (toutes places, appel PSP serveur par commande).
