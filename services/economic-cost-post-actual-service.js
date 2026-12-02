@@ -148,7 +148,7 @@ function samePeriodFact(f,x,marketId,actor){
   return f.post_id===x.postId&&(f.market_id??null)===marketId&&String(f.period_start).slice(0,10)===x.periodStart&&String(f.recorded_by)===String(actor.id);
 }
 async function findPeriodEvidence(client,evidenceRef){
-  const {rows:[fact]}=await client.query('SELECT *,period_start::text AS period_start FROM economic_period_expense_events WHERE evidence_ref=$1 FOR UPDATE',[evidenceRef]);
+  const {rows:[fact]}=await client.query('SELECT *,period_start::text AS period_start,total_native::text AS total_native,fixed_native::text AS fixed_native,variable_native::text AS variable_native,total_kmf::text AS total_kmf,fixed_kmf::text AS fixed_kmf,variable_kmf::text AS variable_kmf,fx_rate_to_kmf::text AS fx_rate_to_kmf FROM economic_period_expense_events WHERE evidence_ref=$1 FOR UPDATE',[evidenceRef]);
   return fact;
 }
 async function ensureEvidenceFree(client,evidenceRef){
@@ -164,7 +164,7 @@ async function insertPeriodFact(client,f){
   const {rows:[fact]}=await client.query(
     `INSERT INTO economic_period_expense_events(post_id,market_id,period_start,event_kind,adjusts_event_id,currency,total_native,fixed_native,variable_native,
        total_kmf,fixed_kmf,variable_kmf,fx_rate_to_kmf,fx_legs,fx_as_of,fixed_event_id,evidence_ref,split_evidence_ref,non_overlap_evidence_ref,recorded_by)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20) RETURNING *,period_start::text AS period_start`,
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18,$19,$20) RETURNING *,period_start::text AS period_start,total_native::text AS total_native,fixed_native::text AS fixed_native,variable_native::text AS variable_native,total_kmf::text AS total_kmf,fixed_kmf::text AS fixed_kmf,variable_kmf::text AS variable_kmf,fx_rate_to_kmf::text AS fx_rate_to_kmf`,
     [f.postId,f.marketId,f.periodStart,f.kind,f.adjustsId,f.currency,f.totalNative,f.fixedNative,f.variableNative,
       f.totalKmf,f.fixedKmf,f.variableKmf,f.rate,JSON.stringify(f.legs),f.at,f.fixedId,f.evidenceRef,f.splitEvidenceRef,f.nonOverlapEvidenceRef,f.actorId]);
   return fact;
@@ -222,7 +222,7 @@ async function reversePeriodPostActual(actor,raw){
       return {outcome:'replayed',fact:prior};
     }
     const {rows:[original]}=await client.query(
-      'SELECT *,period_start::text AS period_start FROM economic_period_expense_events WHERE id=$1 AND post_id=$2 AND market_id IS NOT DISTINCT FROM $3::uuid AND period_start=$4::date FOR UPDATE',[raw.adjustsId,x.postId,marketId,x.periodStart]);
+      'SELECT *,period_start::text AS period_start,total_native::text AS total_native,fixed_native::text AS fixed_native,variable_native::text AS variable_native,total_kmf::text AS total_kmf,fixed_kmf::text AS fixed_kmf,variable_kmf::text AS variable_kmf,fx_rate_to_kmf::text AS fx_rate_to_kmf FROM economic_period_expense_events WHERE id=$1 AND post_id=$2 AND market_id IS NOT DISTINCT FROM $3::uuid AND period_start=$4::date FOR UPDATE',[raw.adjustsId,x.postId,marketId,x.periodStart]);
     if(!original||original.event_kind!=='ACCRUAL')throw fail('economic_actual_fact_not_found',404,'Constat initial introuvable');
     const {rows:reversals}=await client.query('SELECT id FROM economic_period_expense_events WHERE adjusts_event_id=$1',[original.id]);
     if(reversals.length)throw fail('economic_actual_already_reversed',409,'Ce constat est déjà annulé');
