@@ -643,16 +643,9 @@ const v42CarrierBase=carrierPage;
 carrierPage=function(){const html=v42CarrierBase();return carrierSelected()?html:v38Insert(html,Array(6).fill('future'),'.card');};
 // V43 — Comptoir Relais. Extension de la V42, démonstration locale uniquement.
 const v43BaseRelay=relayPage, v43BaseAction=action, v43BaseRender=render, v43BaseScan=relayScan;
-const v43Names={C021:'Client KM-021',C034:'Client KM-034',C052:'Client KM-052',C064:'Client KM-064'};
-const v43Fixed=[
- {ref:'K7C2D91',client:'C021',rail:'cash',amount:12500,paid:true},
- {ref:'K8F2A91',client:'C021',rail:'card',amount:8500,paid:true},
- {ref:'K6B3F72',client:'C034',rail:'cash',amount:18000,paid:true},
- {ref:'K5A8D24',client:'C034',rail:'card',amount:22000,paid:true},
- {ref:'K6U1N52',client:'C052',rail:'cash',amount:7500,paid:false,lines:[{sku:'robe',qty:1}]},
- {ref:'K4J8N26',client:'C064',rail:'cash',amount:4800,paid:false,lines:[{sku:'cable',qty:2}]}
-];
-const v43Prices={robe:7500,sandale:4500,lampe:3500,outil:6000,chaussure:12500,cable:2400};
+const v43Names={};
+const v43Fixed=[];
+const v43Prices={};
 const v43Tabs=[['desk','Accueil & information'],['cash','Encaissements'],['tri','Réception & tri'],['pickup','Remise client'],['funds','Caisse & dépôts'],['history','Historique']];
 const v43Money=n=>n==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(n)+' KMF';
 let v43Query='',v43Client=null,v43SelectedOrder=null,v43Receipt=null,v43Assist=false,v43DraftSku='robe',v43DraftQty=1;
@@ -724,7 +717,7 @@ action=function(a,id,b){if(a==='integrated-hub-eco'&&isDir()&&view==='management
 
 
 // Convergence navigation — administration de l'équipe Hub, proposition de délégation.
-const hubTeamDemo=[{name:'Amina · démo',email:'amina@example.test',state:'Actif',profile:'Agent Hub'}];
+const hubTeamDemo=[];
 let hubTeamForm=false,hubTeamNotice='';
 const hubTeamMgmtBase=d8Management;
 d8Management=function(){const html=hubTeamMgmtBase();if(!isDir()||v21ManagementTab!=='settings')return html;return html+`<section class="card" id="hubTeamDemo"><div class="row"><div class="grow"><h2>Équipe du Hub</h2><p class="muted">Profils opérationnels Hub · périmètre du Hub, sans accès aux droits centraux.</p></div>${btn('+ Nouveau profil agent Hub','hub-team-open','','primary')}</div>${table(['Collaborateur','Profil','État','Actions'],hubTeamDemo.map((p,i)=>`<tr><td><b>${esc(p.name)}</b><div class="muted">${esc(p.email)}</div></td><td>${esc(p.profile)}</td><td>${esc(p.state)}</td><td>${p.state==='À provisionner · simulation'?btn('Préparer invitation','hub-team-invite',i):p.state==='Invitation préparée · simulation'?btn('Annuler invitation','hub-team-cancel-invite',i):p.state==='Actif'?btn('Préparer suspension','hub-team-suspend',i):p.state==='Suspension à instruire · simulation'?btn('Annuler demande','hub-team-unsuspend',i):''}</td></tr>`))}${hubTeamForm?`<div class="notice"><b>Création d'un profil · démonstration</b><p class="muted">La création déléguée d'un compte agent Hub n'est pas encore prouvée côté serveur. Préparer l'identité ne confère aucun droit.</p><div class="row"><label>Nom complet <input id="hubTeamName" autocomplete="off"></label><label>Email professionnel <input id="hubTeamEmail" type="email" autocomplete="off"></label></div><div class="row">${btn('Préparer le profil','hub-team-save','','primary')}${btn('Annuler','hub-team-cancel')}</div></div>`:''}${hubTeamNotice?`<p role="status" class="muted">${esc(hubTeamNotice)}</p>`:''}</section>`;};
@@ -760,7 +753,7 @@ action=function(a,id,b){if(a!=='relay-mini-order')return relayMiniActionBase(a,i
 render();
 
 // Garde cash V43 : projection de scénario uniquement, aucun appel serveur.
-const kcNames={relay:'Agent AJ01',collector:'Collecteur habilité KM (démo)',final:'Destination finale KM (démo)'};
+const kcNames={relay:'Agent relais',collector:'Collecteur habilité',final:'Destination finale'};
 function kcData(){const s=v43State();return s.custody??=[];}
 function kcModel(){const cash=v43State().cash,rows=kcData(),hold={relay:{},collector:{},final:{},controlled:{}};for(const x of cash)hold.relay[x.id]=x.amount;for(const x of rows){if(x.allocations)for(const a of x.allocations){hold[x.from][a.id]=(hold[x.from][a.id]||0)-a.amount;hold[x.to][a.id]=(hold[x.to][a.id]||0)+a.amount;}if(x.state==='controlled')for(const a of x.allocations){hold.final[a.id]-=a.amount;hold.controlled[a.id]=(hold.controlled[a.id]||0)+a.amount;}}const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);const balances=Object.fromEntries(Object.entries(hold).map(([k,v])=>[k,sum(v)]));const pending=k=>rows.filter(x=>x.from===k&&x.state==='pending').reduce((n,x)=>n+x.amount,0);return {cash,rows,hold,balances,pendingRelay:pending('relay'),pendingCollector:pending('collector'),total:cash.reduce((n,x)=>n+x.amount,0),legacy:v43State().deposits.length};}
 function kcDeclare(from,to,amount,proof){const d=kcModel();if(d.legacy)throw Error('Anciens dépôts simulés à rapprocher avant nouvelle déclaration.');if(!['relay','collector'].includes(from)||!['collector','final'].includes(to)||from===to||!Number.isSafeInteger(amount)||amount<=0||amount>d.balances[from]-(from==='relay'?d.pendingRelay:d.pendingCollector)||!proof||d.rows.some(x=>x.proof===proof))throw Error('Montant disponible, destination habilitée et référence unique requis.');const x={id:'GAR-AJ01-'+String(++v43State().sequence).padStart(4,'0'),from,to,amount,proof,at:now(),state:'pending'};kcData().push(x);save();return x;}

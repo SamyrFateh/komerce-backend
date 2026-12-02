@@ -55,6 +55,12 @@ else {
   rep("if(isRelay())$('#roleContext').textContent='Relais Anjouan · Comptoir client';", '', 'roleContext V43');
   rep("v43State();S.actor='relay';S.relayTab='desk';$('#actor').value='relay';}", "v43State();S.relayTab='desk';}", 'actor relay V43');
   rep("control.disabled=true;}$('#actor').disabled=true;}};", "control.disabled=true;}}};", 'actor disabled V43');
+  // Données de démonstration du poste relais et de l'équipe Hub : retirées (le Comptoir Relais n'est pas encore raccordé ; jamais de donnée fictive).
+  rep(/const v43Fixed=\[[\s\S]*?\n\];/, 'const v43Fixed=[];', 'v43Fixed');
+  rep(/const v43Names=\{[^\n]*\};/, 'const v43Names={};', 'v43Names');
+  rep(/const v43Prices=\{[^\n]*\};/, 'const v43Prices={};', 'v43Prices');
+  rep(/const hubTeamDemo=\[[^\n]*\];/, 'const hubTeamDemo=[];', 'hubTeamDemo');
+  rep("const kcNames={relay:'Agent AJ01',collector:'Collecteur habilité KM (démo)',final:'Destination finale KM (démo)'};", "const kcNames={relay:'Agent relais',collector:'Collecteur habilité',final:'Destination finale'};", 'kcNames');
   // Module Hub embarqué de V43 : le contexte (acteur, marché, consultation) vient de la session (INIT), plus d'un message du shell.
   rep(/dirSeed\(\);render\(\);\n\n\/\/ Convergence navigation/, '\n// Convergence navigation', 'dirSeed V43');
   rep(/\nwindow\.addEventListener\('message',e=>\{[\s\S]*?komerce-mock-ready[^\n]*\n\}\);\n/, '\n', 'message contexte');
