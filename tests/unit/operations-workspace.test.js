@@ -388,3 +388,5 @@ test('V42 départ : quantités réelles, poids absent non inventé, deux formes 
   expect(workspace.departureManifestTotals([{contents:[{}],weight_kg:2}])).toEqual({boxes:1,articles:null,weightKg:2});
   expect(workspace.departureManifestTotals(null)).toEqual({boxes:null,articles:null,weightKg:null});
 });
+
+test('V42 Transitaire : version du manifeste mise à jour',()=>{expect(fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/index.html'),'utf8')).toContain('international-journey-panel.js?v=261202-v42-carrier-manifest');});
