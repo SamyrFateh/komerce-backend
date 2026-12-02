@@ -1,4 +1,4 @@
-name: GPT B5 scope proof (WIP only)
+name: GPT B5 first slice proof (WIP only)
 on:
   push:
     branches:
@@ -8,16 +8,17 @@ on:
 permissions:
   contents: read
 jobs:
-  scope:
+  b5:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     env:
       CI: 'true'
       NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'a373729285d3827ed1f08eeee8fd0c9dc1e100a5'
+          ref: '7631b98855eb75da4c5080132c9eeb7d13933a68'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,14 +26,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Carte-first and impact
+      - name: Exact candidate, build and B5 contracts
         run: |
-          test "$(git rev-parse HEAD)" = "a373729285d3827ed1f08eeee8fd0c9dc1e100a5"
-          npm run agent:context -- --pack ui --feature dashboard
-          npm run agent:context -- --pack service --feature documents
-          npm run agent:context -- --pack service --feature notifications
-          npm run agent:context -- --pack authz --feature market-delegation
-          npm run arch:impact -- dashboard
-          npm run arch:impact -- documents
-          npm run arch:impact -- notifications
-          npm run arch:impact -- market-delegation
+          test "$(git rev-parse HEAD)" = "7631b98855eb75da4c5080132c9eeb7d13933a68"
+          node scripts/v43-front-build.js
+          git diff --exit-code
+          npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-front-build.test.js
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test v43-b5 --workers=1
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick --base a373729285d3827ed1f08eeee8fd0c9dc1e100a5
