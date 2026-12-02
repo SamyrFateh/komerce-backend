@@ -132,3 +132,20 @@ Mandat propriétaire #5239 : **la maquette complète est la spécification de co
 Rejeu ciblé après fidélité V42 : M01 à M06, N09, N15, N16, N19, N20, N23, N24, N36 et V35-REF (mandat #5239). N27 non impacté selon arbitrage ; conserver sa preuve et les autres preuves antérieures, avec provenance, sans les requalifier en PASS sur un SHA non exécuté. Vérifier les séquences du registre `scripts/recette/canonical/stage-registry.js` et les scripts Chromium réellement utilisés ; corriger les gestes/sélecteurs obsolètes, jamais les oracles ou négatifs pour masquer un défaut. Campagne 46 complète distincte après convergence. Aucun reset, aucun PSP réel, aucun fournisseur réel. Un seul run staging à la fois, aucun merge pendant le run. Gardes propriétaire, SHA et PG intactes. Pas de nouveau prévol général pour une simple mise à jour documentaire.
 
 **État de cette reprise :** matrice de contrôle étendue (36 lignes), déploiement Railway identifié, zéro geste staging authentifié, zéro capture nouvelle, zéro PASS staging attribué. Ce document est une base de réalignement, pas une certification ni une affirmation que tous les écrans sont déjà correctement raccordés. Aucun changement de code produit, de maquette, de DB ou de déploiement dans cette reprise. Le périmètre ECO #5280 reste séparé.
+
+
+### Consolidation technique — 02/12/2026 — PR #5398
+
+La [PR unique Hub–Relais V42](https://github.com/SamyrFateh/komerce-backend/pull/5398) est encore en brouillon au SHA `437e68d94974f792dd0e308a5b425a3ef827a264`. Les preuves ci-dessous ne sont pas des preuves staging ; les 36 verdicts NP restent inchangés.
+
+| Cellules concernées | Preuve technique disponible | Limite |
+|---|---|---|
+| V42-18 à 24 | [Atelier, contrôle fermeture, départ](https://github.com/SamyrFateh/komerce-backend/actions/runs/46768432896), [poids physiques](https://github.com/SamyrFateh/komerce-backend/actions/runs/46769978965) | QR individuels limités au placement actif dans la tête 437e68d ; Chromium final non conclu |
+| V42-26 à 27 | [Manifeste Transitaire et poids](https://github.com/SamyrFateh/komerce-backend/actions/runs/46825404037) | Départs et attestations physiques à prouver indépendamment sur staging |
+| V42-28 à 29 | [Compteurs par KOMBOX physique](https://github.com/SamyrFateh/komerce-backend/actions/runs/46828538294), [KOMBOX active](https://github.com/SamyrFateh/komerce-backend/actions/runs/46828904501) | API simulée ; pas de preuve de tri ou réception additive en DB staging |
+| V42-31 à 32 | [Séquence de retrait et remise partielle](https://github.com/SamyrFateh/komerce-backend/actions/runs/46829257295) | API simulée ; pas de preuve de retrait 2 puis 3 sur staging |
+| V42-28 / G6 réception, N19, N20 | [Recettes alignées et exception de perte totale](https://github.com/SamyrFateh/komerce-backend/actions/runs/46830973188) : 172 tests unitaires et 91 Chromium verts, prévol rapide vert | Recettes nominales sur une KOMBOX ; scénario multi-KOMBOX distinct indispensable |
+| V42-16, 18, 19, 21 | [Tête 437e68d, QR par placement](https://github.com/SamyrFateh/komerce-backend/actions/runs/46831680389) : syntaxe, architecture et unitaires verts au moment de ce relevé | Chromium et prévol encore en cours ; aucun PASS de scan caméra physique |
+
+Avant fusion : attendre les verdicts de la tête, traiter les échecs réels, retirer le workflow temporaire, obtenir le verdict officiel applicable à la tête définitive. Après fusion : vérifier main et SHA Railway, pinner la cible staging et effectuer les gestes réels selon la matrice, sans réduire les attendus. Les cellules V42-01 à 17, 30, 33 à 36 restent à comparer intégralement ; aucune équivalence visuelle à la maquette ne peut être déduite des tests ci-dessus. ECO hors périmètre.
+
