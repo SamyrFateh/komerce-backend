@@ -553,7 +553,12 @@ async function loadPeriodRecognitionEvidence(client, marketId, periodStart) {
          FROM handed_off_lines line
        )
        SELECT COUNT(DISTINCT parcel_id)::int AS parcel_count,SUM(amount_kmf)::text AS amount_kmf,
-              (SELECT COALESCE(jsonb_agg(to_jsonb(c) ORDER BY c.parcel_id,c.order_item_id),'[]'::jsonb) FROM coverage c) AS line_evidence
+              (SELECT COALESCE(jsonb_agg(to_jsonb(c) ORDER BY c.parcel_id,c.order_item_id),'[]'::jsonb) FROM coverage c) AS line_evidence,
+              (SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.cost_type),'[]'::jsonb)
+                 FROM (SELECT cost_type::text AS cost_type,SUM(amount_kmf)::text AS amount_kmf,
+                              COUNT(DISTINCT parcel_id)::int AS parcel_count,
+                              COUNT(DISTINCT (parcel_id,order_item_id))::int AS line_count
+                         FROM eligible GROUP BY cost_type) t) AS cost_type_evidence
        FROM eligible`, [[...handoffs.keys()], RECONCILIABLE_VARIABLE_COST_TYPES, LEGACY_UNJUSTIFIED_SOURCE]);
   const completeParcels=completeCostParcelCount(costs.line_evidence);
   return {
@@ -567,8 +572,33 @@ async function loadPeriodRecognitionEvidence(client, marketId, periodStart) {
     parcelCostEvidenceCount: costs.parcel_count,
     fullyCoveredParcelCount: completeParcels,
     documentedParcelVariableCostKmf: costs.amount_kmf,
+    variableCostBreakdown: projectRecognizedVariableCosts(costs.cost_type_evidence,costs.amount_kmf),
     coverage: 'DOCUMENTED_EVENTS_ONLY',
   };
+}
+// A read-only disaggregation of the EXACT same eligible allocations as the
+// handoff result, never an additional cost fact. It is not a PSP statement
+// for the entire month, a shipment receipt observation or a period expense.
+// Missing types are unknown here; a recorded zero is preserved.
+function projectRecognizedVariableCosts(rows,totalKmf){
+  const basis='CUSTOMER_HANDOFF_MONTH_UTC';
+  const unavailable=status=>({basis,status,byType:{},decisional:false});
+  if(!Array.isArray(rows))return unavailable('NOT_RECONCILED');
+  if(!rows.length)return unavailable(totalKmf==null?'NO_EVIDENCE':'NOT_RECONCILED');
+  const expected=cents(totalKmf);
+  if(expected===null)return unavailable('NOT_RECONCILED');
+  const byType={};
+  let sum=0n;
+  for(const row of rows){
+    if(!row||!RECONCILIABLE_VARIABLE_COST_TYPES.includes(row.cost_type)||Object.hasOwn(byType,row.cost_type))return unavailable('NOT_RECONCILED');
+    const amount=cents(row.amount_kmf);
+    if(amount===null||!Number.isSafeInteger(row.parcel_count)||row.parcel_count<1||
+      !Number.isSafeInteger(row.line_count)||row.line_count<row.parcel_count)return unavailable('NOT_RECONCILED');
+    sum+=amount;
+    byType[row.cost_type]={observedAmountKmf:eurString(amount),coveredParcels:row.parcel_count,coveredLines:row.line_count};
+  }
+  if(sum!==expected)return unavailable('NOT_RECONCILED');
+  return {basis,status:'OBSERVED_CONSERVED',byType,decisional:false};
 }
 // The existing canonical applicability rules are applied per handed-off line.
 // At final handoff an import needs customs evidence, even if its event is missing.
@@ -1065,4 +1095,4 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
       ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={projectRecognizedVariableCosts,projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};

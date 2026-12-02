@@ -1,14 +1,16 @@
-name: ECO V13 carte-first (temporary)
+name: ECO V13 — targeted recognition evidence (temporary)
 on:
   push:
     branches:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
+      - 'services/economic-cost-center-read-model.js'
+      - 'tests/unit/economic-cost-center-read-model.test.js'
 permissions:
   contents: read
 jobs:
-  context:
+  targeted:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -20,9 +22,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Carte-first and impact
-        run: |
-          npm run agent:context -- --pack service --feature economic-engine
-          npm run arch:impact -- services/economic-cost-post-actual-service.js
-          npm run arch:impact -- services/economic-cost-reference-service.js
-          npm run arch:impact -- services/economic-cost-center-read-model.js
+      - run: node --check services/economic-cost-center-read-model.js
+      - run: npx jest --runInBand --no-coverage tests/unit/economic-cost-center-read-model.test.js

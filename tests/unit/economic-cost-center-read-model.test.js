@@ -4,7 +4,7 @@ const mockQuery=jest.fn(),mockRelease=jest.fn(),mockClient=jest.fn(),mockGrant=j
 jest.mock('../../db',()=>({getClient:(...a)=>mockClient(...a)}));
 jest.mock('../../middleware/require-pricing-global-authority',()=>({hasPricingGlobalAuthority:(...a)=>mockGrant(...a)}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:(...a)=>mockAuthz(...a)}));
-const {projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
+const {projectRecognizedVariableCosts,projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
 const client={query:mockQuery,release:mockRelease},actor={id:'actor',role:'admin'},month='2026-01-01';
 const ok=(rows=[])=>({rows});
 beforeEach(()=>{jest.resetAllMocks();mockClient.mockResolvedValue(client);mockGrant.mockResolvedValue(true);});
@@ -15,7 +15,7 @@ function projection(postRows=[],commitmentRows=[],structureRows=[],market=false)
     {parcel_id:'parcel-a',parcel_status:'collected',pickup_method:'PICKUP_CODE',units:4},
     {parcel_id:'parcel-a',parcel_status:'collected',pickup_method:'PICKUP_CODE',units:4},
     {parcel_id:'parcel-b',parcel_status:'collected',pickup_method:'UNSUPPORTED',units:99},
-  ])).mockResolvedValueOnce(ok([{count:1,amount_kmf:'500.00'}])).mockResolvedValueOnce(ok([{covered_units:4,amount_kmf:'1000.00'}])).mockResolvedValueOnce(ok([{parcel_count:1,amount_kmf:'315.25',line_evidence:[]}]));
+  ])).mockResolvedValueOnce(ok([{count:1,amount_kmf:'500.00'}])).mockResolvedValueOnce(ok([{covered_units:4,amount_kmf:'1000.00'}])).mockResolvedValueOnce(ok([{parcel_count:1,amount_kmf:'315.25',line_evidence:[],cost_type_evidence:[{cost_type:'payment',amount_kmf:'15.25',parcel_count:1,line_count:1},{cost_type:'product_purchase',amount_kmf:'300.00',parcel_count:1,line_count:1}]}]));
   if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
   else mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok([{currency:'XAF'}]));
   // FX rate unavailable on the synthetic read, then COMMIT.
@@ -54,7 +54,8 @@ test('market delegation resolves exact market and no other scope is queried',asy
   for(const call of mockQuery.mock.calls.slice(1,8))expect(call[1][0]).toBe('market-CM');
   expect(result.profitability.recognitionEvidence).toEqual({candidateHandoffParcelCount:2,handoffParcelCount:1,attestedUnits:4,
     confirmedRefundCount:1,confirmedRefundKmf:'500.00',pricedHandoffUnits:4,documentedHandoffSalesKmf:'1000.00',parcelCostEvidenceCount:1,fullyCoveredParcelCount:0,
-    documentedParcelVariableCostKmf:'315.25',coverage:'DOCUMENTED_EVENTS_ONLY'});
+    documentedParcelVariableCostKmf:'315.25',variableCostBreakdown:{basis:'CUSTOMER_HANDOFF_MONTH_UTC',status:'OBSERVED_CONSERVED',decisional:false,
+      byType:{payment:{observedAmountKmf:'15.25',coveredParcels:1,coveredLines:1},product_purchase:{observedAmountKmf:'300.00',coveredParcels:1,coveredLines:1}}},coverage:'DOCUMENTED_EVENTS_ONLY'});
   for (const call of mockQuery.mock.calls.filter(([sql]) => sql.includes('FROM scans s') || sql.includes('FROM refunds r JOIN'))) {
     expect(call[1]).toEqual(['market-CM','2026-01-01','2026-02-01']);
   }
@@ -323,4 +324,19 @@ test('V13 provisioning defines 26 distinct posts with exact ownership and explic
  expect(all.filter(p=>p.sourceStatus==='CANONICAL_SOURCE').map(p=>p.code)).toEqual(['MARCHANDISES','FRET','DOUANE']);
  expect(all.find(p=>p.code==='ETIQUETTES_EMBALLAGES')).toMatchObject({economicNature:'VARIABLE',sourceStatus:'PENDING_MANUAL_AUTHORITY',owner:'CENTRAL'});
  expect(all.find(p=>p.code==='PERSONNEL_HUB')).toMatchObject({economicNature:'MIXED',sourceStatus:'PENDING_MANUAL_AUTHORITY'});
+});
+
+test('V13 handoff variable evidence preserves cents, explicit zero and unknown types without creating additional costs',()=>{
+  const row=(cost_type,amount_kmf)=>({cost_type,amount_kmf,parcel_count:1,line_count:2});
+  const result=projectRecognizedVariableCosts([row('payment','0.00'),row('relay','12.35'),row('packaging','-1.10')],'11.25');
+  expect(result).toEqual({basis:'CUSTOMER_HANDOFF_MONTH_UTC',status:'OBSERVED_CONSERVED',decisional:false,
+    byType:{payment:{observedAmountKmf:'0.00',coveredParcels:1,coveredLines:2},relay:{observedAmountKmf:'12.35',coveredParcels:1,coveredLines:2},packaging:{observedAmountKmf:'-1.10',coveredParcels:1,coveredLines:2}}});
+  expect(result.byType.sourcing).toBeUndefined();
+  expect(projectRecognizedVariableCosts([],null)).toMatchObject({status:'NO_EVIDENCE',byType:{}});
+});
+test('V13 rejects non-conserved or ambiguous disaggregation rather than inventing evidence',()=>{
+  const row={cost_type:'payment',amount_kmf:'10.00',parcel_count:1,line_count:1};
+  for(const [rows,total] of [[undefined,null],[[],'0.00'],[[row],'9.99'],[[row,row],'20.00'],[[{...row,cost_type:'fixed_overhead'}],'10.00'],[[{...row,line_count:0}],'10.00'],[[{...row,amount_kmf:null}],'10.00']]){
+    expect(projectRecognizedVariableCosts(rows,total)).toMatchObject({status:'NOT_RECONCILED',byType:{},decisional:false});
+  }
 });
