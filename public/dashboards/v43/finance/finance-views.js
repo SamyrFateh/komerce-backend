@@ -46,11 +46,15 @@
       + panel('Dépôts', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
       + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
   }
-  function psp(s) {
+  function psp(s, period) {
     if (!s.rights.central) return panel('Transactions PSP', np('réservées à la finance centrale.'));
-    if (!s.psp) return panel('Transactions PSP', np('lecture PSP non fournie par le serveur.'));
-    return panel('Transactions PSP · ' + esc(s.psp.month) + '/' + esc(s.psp.year), '<p class="muted">Toutes places · paiements par carte du mois. Le montant PSP est celui déclaré par le PSP ; aucun écart n’est calculé ici.</p>'
-      + tbl(['Référence', 'Montant Komerce EUR', 'Montant PSP EUR', 'État PSP', 'Date'], s.psp.rows.map(r => [esc(r.reference), num(r.eur, 'EUR'), r.error ? '<span class="muted">Erreur PSP</span>' : num(r.pspEur, 'EUR'), r.status ? esc(r.status) : NP, day(r.at)])));
+    const monthInput = '<label class="pill">Mois <input type="month" id="psp-month" value="' + esc(period || '') + '"></label>';
+    if (!s.psp) return panel('Transactions PSP', monthInput + np('lecture PSP non fournie par le serveur.'));
+    const p = s.psp;
+    const paging = Number.isInteger(p.page) && Number.isInteger(p.totalPages) && Number.isInteger(p.totalCount)
+      ? '<div class="toolbar"><span class="muted">' + esc(p.totalCount) + ' commandes du mois · page ' + esc(p.totalPages === 0 ? 0 : p.page) + ' / ' + esc(p.totalPages) + '</span><button data-psp-page="' + esc(p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + '>Précédent</button><button data-psp-page="' + esc(p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + '>Suivant</button></div>' : np('pagination serveur non fournie.');
+    return panel('Transactions PSP · ' + esc(p.month) + '/' + esc(p.year), monthInput + '<p class="muted">Total mensuel : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + '</p><p class="muted">Toutes places · paiements par carte du mois. Le montant PSP est celui déclaré par le PSP ; aucun écart n’est calculé ici.</p>'
+      + tbl(['Référence', 'Montant Komerce EUR', 'Montant PSP EUR', 'État PSP', 'Date'], s.psp.rows.map(r => [esc(r.reference), num(r.eur, 'EUR'), r.error ? '<span class="muted">Erreur PSP</span>' : num(r.pspEur, 'EUR'), r.status ? esc(r.status) : NP, day(r.at)])) + paging);
   }
   function rapprochements(s) {
     const w = s.workspace, parts = [];
@@ -67,12 +71,12 @@
       + (i ? tbl(['Facture', 'Montant KMF', 'Réglée', 'Référence', 'Reste dû KMF'], [[st(i.status), num(i.amountKmf, 'KMF'), day(i.paidAt), esc(i.reference || '—'), num(i.outstanding, 'KMF')]]) : tbl(['Relevé', 'Total KMF', 'Couverture', 'Émissible'], [[h.statement ? 'Relevé interne' : NP, h.statement ? num(h.statement.totalKmf, 'KMF') : NP, h.statement ? esc(h.statement.coverage || '—') : NP, h.canIssue ? 'Oui' : 'Non']])));
   }
   const VIEWS = { 'Synthèse': synthese, 'Journal & pièces': journal, 'À valider': valider, 'Garde cash': garde, 'PSP': psp, 'Rapprochements': rapprochements, 'Factures internes Hub': factures, 'Clôtures & exports': () => panel('Clôtures & exports', np('aucune lecture de clôture ni d’export n’est raccordée ; les exports restent hors de ce poste.')) };
-  function render(el, s, tab) {
+  function render(el, s, tab, period) {
     const label = c => 'Marché ' + c;
     const head = '<div class="heading"><div class="grow"><h1>Finance &amp; comptabilité</h1><div class="sub">Flux, journal, pièces, garde, PSP, règlements et rapprochements · lecture seule</div></div>'
       + '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(label(c)) + '</option>').join('') + '</select></label></div>';
     const tabs = '<div class="tabs">' + TABS.map(t => '<button class="' + (t === tab ? 'on' : '') + '" data-tab="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>';
-    el.innerHTML = head + tabs + (VIEWS[tab] || synthese)(s);
+    el.innerHTML = head + tabs + (VIEWS[tab] || synthese)(s, period);
   }
   const api = { render, TABS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;

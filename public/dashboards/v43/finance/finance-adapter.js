@@ -64,7 +64,7 @@
   /** Preuves PSP : on ne conserve que la référence, les montants et l'état déclaré par le PSP ; noms, e-mails et derniers chiffres de carte ne sont pas projetés. */
   function psp($p) {
     if (!$p) return null;
-    return { month: nz($p.month), year: nz($p.year), count: nz($p.count), rows: ($p.transactions || []).map($tx => ({ reference: nz($tx.komerce_reference), eur: nz($tx.amount_eur), kmf: nz($tx.amount_kmf), at: nz($tx.created_at), status: nz($tx.stripe_status), pspEur: nz($tx.stripe_amount_eur), error: $tx.stripe_error ? true : false })) };
+    return { month: nz($p.month), year: nz($p.year), count: nz($p.count), page: nz($p.page), limit: nz($p.limit), totalCount: nz($p.total_count), totalPages: nz($p.total_pages), totalEur: nz($p.total_eur), totalKmf: nz($p.total_kmf), rows: ($p.transactions || []).map($tx => ({ reference: nz($tx.komerce_reference), eur: nz($tx.amount_eur), kmf: nz($tx.amount_kmf), at: nz($tx.created_at), status: nz($tx.stripe_status), pspEur: nz($tx.stripe_amount_eur), error: $tx.stripe_error ? true : false })) };
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
@@ -86,7 +86,7 @@
     return { ...build({ caps, market: code, data }), caps, data };
   }
   /** Lecture d'un onglet à la demande (GET), uniquement ce que le rôle peut lire ; le résultat complète `data`. */
-  async function loadTab(fetchJson, rs, tab, now) {
+  async function loadTab(fetchJson, rs, tab, now, { page = 1 } = {}) {
     if (!rs || rs.denied) return rs;
     const code = encodeURIComponent(rs.market), data = { ...rs.data }, r = rs.rights;
     const j = v => optional(fetchJson, WS + code + '/journal/' + v);
@@ -94,7 +94,7 @@
     if (tab === 'Rapprochements' && r.journal) data.reconciliation = await j('reconciliation');
     if (tab === 'À valider' && r.central) data.settlements = await optional(fetchJson, SETTLE + code + '/settlements');
     if (tab === 'Factures internes Hub' && r.central) { const b = monthBounds(now || new Date()); data.hubInvoice = await optional(fetchJson, SETTLE + code + '/hub-invoices?from=' + b.from + '&to=' + b.to); }
-    if (tab === 'PSP' && r.central) { const b = monthBounds(now || new Date()); data.psp = await optional(fetchJson, '/api/admin/finance/stripe-proofs?month=' + b.month + '&year=' + b.year); }
+    if (tab === 'PSP' && r.central) { const b = monthBounds(now || new Date()); data.psp = await optional(fetchJson, '/api/admin/finance/stripe-proofs?month=' + b.month + '&year=' + b.year + '&page=' + page + '&limit=25'); }
     return { ...build({ caps: rs.caps, market: rs.market, data }), caps: rs.caps, data };
   }
   const api = { build, load, loadTab, scopesFor, rightsOf };
