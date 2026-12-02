@@ -42,6 +42,7 @@ const results = [];
 const baseline = {}; // empreinte du tableau par poste : un état identique au tableau = navigation sans effet (état non atteint)
 const sha = b => require('crypto').createHash('sha1').update(b).digest('hex');
 test.afterAll(() => {
+  if (!process.env.PIXEL_V42) return; // CI standard : aucun fichier versionné réécrit
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, only ? 'rapport.partiel.json' : 'rapport.json');
   fs.writeFileSync(file, JSON.stringify({ viewport: '1440x900@1', masques: MASK_CSS, resultats: results }, null, 1) + '\n');

@@ -53,4 +53,4 @@
 /* Poste Relais : le contenu part de la marge du shell de la maquette, sans cadre propre */
 .kmc-relay-v42 { --kmc-hub-v42-app-gutter: 48px; padding: 0; margin-inline: calc(var(--kmc-hub-v42-shell-pad-x) - var(--kmc-hub-v42-app-gutter)); background: var(--kmc-hub-v42-page-bg); }
 /* Poste Transitaire : colonne étroite centrée de la maquette */
-#canonical-admin-root .kmc-operations-workspace:has([data-transit-v42]) { --kmc-hub-v42-app-gutter: 24px; width: min(100%, calc(var(--kmc-hub-v42-shell-carrier-width) - var(--kmc-hub-v42-shell-carrier-pad-x) - var(--kmc-hub-v42-shell-carrier-pad-x))) !important; max-width: none !important; box-sizing: border-box; margin-inline: auto !important; background: var(--kmc-hub-v42-page-bg); }
+body.kmc-shell-v4 #canonical-admin-root#canonical-admin-root .kmc-operations-workspace:has([data-transit-v42]) { --kmc-hub-v42-app-gutter: 24px; width: min(100%, calc(var(--kmc-hub-v42-shell-carrier-width) - var(--kmc-hub-v42-shell-carrier-pad-x) - var(--kmc-hub-v42-shell-carrier-pad-x))); max-width: none; box-sizing: border-box; margin-inline: auto; background: var(--kmc-hub-v42-page-bg); }
