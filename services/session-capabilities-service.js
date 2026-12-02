@@ -33,6 +33,10 @@ const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipp
 const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
   'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
 
+/** Destinations CONTEXTUELLES (hors des 20 de la navigation, atteintes par un raccourci propriétaire) : lecture seule, droits miroir de routes/purchasing.js (guard admin). */
+const CONTEXTUAL_RULES = Object.freeze({ purchase: { roles: ['admin'] } });
+function contextualFor({ role }) { return Object.entries(CONTEXTUAL_RULES).filter(([, r]) => r.roles.includes(role)).map(([d]) => d); }
+
 /** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
 function destinationsFor({ role, markets }) {
   if (role === 'agent_transitaire' || !role || role === 'client') return [];
@@ -97,7 +101,7 @@ async function getSessionCapabilities(db, { userId }) {
   }
   const role = user.role;
   const destinations = destinationsFor({ role, markets });
-  return { role, central: role === 'admin', relay, markets, destinations };
+  return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }) };
 }
 
-module.exports = { getSessionCapabilities, destinationsFor, DESTINATION_RULES, DESTINATION_ORDER };
+module.exports = { getSessionCapabilities, destinationsFor, contextualFor, CONTEXTUAL_RULES, DESTINATION_RULES, DESTINATION_ORDER };

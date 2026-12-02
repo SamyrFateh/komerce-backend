@@ -93,8 +93,7 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
     try {
       const pm = await c1.newPage(), pa = await c2.newPage();
       await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
-      // Droits équivalents : la destination « purchase » (raccourci Suivi administratif des achats) n'est pas dans les 20 destinations du serveur ; résidu nommé.
-      await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; rights.admin = rights.admin.filter(k => k !== 'purchase'); render(); });
+      await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; render(); });
       // Même montant et même devise que la référence ; aucune conversion ni valeur inventée.
       const literal = await pm.locator('[data-kpi="cash"] .value').first().textContent();
       const parts = /^([\d\s\u202f\u00a0]+)\s+(KMF|XAF|EUR)$/.exec(literal.trim());

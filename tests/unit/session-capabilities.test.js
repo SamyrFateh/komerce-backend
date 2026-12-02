@@ -11,7 +11,7 @@ const request = require('supertest');
 const fs = require('fs');
 const path = require('path');
 const db = require('../../db');
-const { destinationsFor } = require('../../services/session-capabilities-service');
+const { destinationsFor, contextualFor } = require('../../services/session-capabilities-service');
 const app = express();
 app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
 
@@ -103,4 +103,10 @@ test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lecture
   expect(src('routes/admin-pricing-workspace.js')).toMatch(/requirePricingReadCapability\('pricing\.read'\), async/);
   expect(src('routes/admin-finance-accounting-workspace.js')).toMatch(/requireMarketDelegatedCapability\('finance\.read'/);
   expect(src('routes/market-delegation-session.js')).not.toMatch(/router\.(post|put|patch|delete)/);
+});
+
+test('destination contextuelle « purchase » (Achats administratifs) : admin seul, hors des 20 destinations ; refus agent_hub, responsable marché, relais', () => {
+  expect(contextualFor({ role: 'admin' })).toEqual(['purchase']);
+  for (const role of ['agent_hub', 'market_operator', 'agent_relais', 'agent_transitaire', 'client', null]) expect(contextualFor({ role })).toEqual([]);
+  expect(destinationsFor({ role: 'admin', markets: [] })).not.toContain('purchase');
 });
