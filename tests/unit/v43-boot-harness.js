@@ -19,5 +19,6 @@ async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
 const ecoCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43EcoAdapter', adapter: { load, loadBilling: async () => ({}) }, viewsKey: 'V43EcoViews', views, ids: ['scope', 'period'] });
 const finCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43FinanceAdapter', adapter: { load, loadTab: async s => s }, viewsKey: 'V43FinanceViews', views, ids: [] });
 
+const opsCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43OpsAdapter', adapter: { load, loadDrill: async s => s }, viewsKey: 'V43OpsViews', views, ids: [] });
 
-module.exports = { boot, ecoCfg, finCfg };
+module.exports = { boot, ecoCfg, finCfg, opsCfg };
