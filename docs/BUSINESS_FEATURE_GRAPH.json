@@ -5864,6 +5864,34 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/relay/index.html",
+        "resolvedPath": "public/dashboards/v43/relay/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/relay-adapter.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/relay-views.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-views.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/relay-boot.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/dashboard-freshness.js",
         "resolvedPath": "public/dashboards/canonical/js/dashboard-freshness.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7196,6 +7224,20 @@
         "category": "tests",
         "declared": "tests/unit/v43-hub-adapter.test.js",
         "resolvedPath": "tests/unit/v43-hub-adapter.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-relay-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v43-relay-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/relay-boot.test.js",
+        "resolvedPath": "tests/unit/relay-boot.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52906,7 +52948,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2492
+        "filesObserved": 2497
       },
       "boutique": {
         "filesObserved": 221,
