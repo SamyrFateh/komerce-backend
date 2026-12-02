@@ -45,7 +45,8 @@ const JK = allKeys('services/financial-journal-reporting.js');
 const SK = union(allKeys('services/market-settlement-service.js'), allKeys('routes/admin-market-settlement.js'), TABLE('market_settlements'), new Set(['settlements', 'market', 'assignment_id']));
 const STATEMENT = union(allKeys('services/hub-internal-invoice-service.js'), allKeys('services/market-delegation-cost-statement-service.js'), TABLE('hub_internal_invoices'), new Set(['payment_reference']));
 const proofs = src('routes/finance.js'); const proofsSegment = proofs.slice(proofs.indexOf("router.get('/stripe-proofs'"), proofs.indexOf("router.get('/report'"));
-const PSPK = union(allKeys('routes/finance.js'), new Set([...proofsSegment.matchAll(/\b(\w+):/g)].map(m => m[1]).concat([...proofsSegment.matchAll(/\btx\.(\w+)/g)].map(m => m[1]))), new Set(['month', 'year', 'count', 'transactions']));
+const paginationKeys = new Set((/const pagination = \{([^}]+)\}/.exec(proofsSegment)?.[1] || '').split(',').map(p => p.trim().split(':')[0].trim()).filter(Boolean));
+const PSPK = union(paginationKeys, allKeys('routes/finance.js'), new Set([...proofsSegment.matchAll(/\b(\w+):/g)].map(m => m[1]).concat([...proofsSegment.matchAll(/\btx\.(\w+)/g)].map(m => m[1]))), new Set(['month', 'year', 'count', 'transactions']));
 const FIN = union(WSK, JK, SK);
 const VARS = { $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $b: STATEMENT, $v: STATEMENT, $t: union(FIN, STATEMENT), $p: PSPK, $tx: PSPK };
 for (const v of ['$w', '$s', '$r', '$cu', '$h', '$d', '$c', '$u', '$i', '$l', '$n', '$m', '$x']) VARS[v] = FIN;
@@ -113,9 +114,26 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     const calls = [], c = caps('admin');
     let s = await adapter.load(route(c, calls), { market: 'CM' });
     for (const tab of ['À valider', 'PSP', 'Factures internes Hub']) s = await adapter.loadTab(route(c, calls), s, tab, NOW);
-    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
+    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026&page=1&limit=25', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
     expect(s.settlements.rows[0]).toMatchObject({ status: 'PAID', amount: { amount: '100000', currency: 'XAF' } });
     expect(s.hubInvoice.statement.totalKmf).toBe('19678.71');
+  });
+  test('PSP : une seule page, totaux mensuels du serveur et page hors accueil', async () => {
+    const calls = [], c = caps('admin');
+    const fetchJson = async u => {
+      if (!u.includes('stripe-proofs')) return route(c, calls)(u);
+      calls.push(u);
+      return { ...fx.stripeProofs(), page: 2, total_count: 26, total_pages: 2, total_eur: 123, total_kmf: 60516 };
+    };
+    let s = await adapter.load(fetchJson, { market: 'CM' });
+    expect(calls.filter(u => u.includes('stripe-proofs'))).toEqual([]);
+    s = await adapter.loadTab(fetchJson, s, 'PSP', NOW, { page: 2 });
+    expect(calls.filter(u => u.includes('stripe-proofs'))).toEqual(['/api/admin/finance/stripe-proofs?month=11&year=2026&page=2&limit=25']);
+    expect(s.psp).toMatchObject({ page: 2, totalCount: 26, totalPages: 2, totalEur: 123, totalKmf: 60516 });
+    const nodes = { innerHTML: '' }; views.render(nodes, s, 'PSP', '2026-11');
+    expect(nodes.innerHTML).toContain('data-psp-page="1"');
+    expect(nodes.innerHTML).toContain('data-psp-page="3" disabled');
+    expect(nodes.innerHTML).toContain('123 EUR');
   });
   test('PSP : ni nom, ni e-mail, ni identifiant PSP projetés ; aucun écart calculé', async () => {
     const s = adapter.build({ caps: caps('admin'), market: 'CM', data: { psp: fx.stripeProofs() } });

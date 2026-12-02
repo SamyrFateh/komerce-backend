@@ -43,7 +43,7 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
   await tab(page, 'Rapprochements'); await tab(page, 'PSP');
   expect(proofs().length).toBeGreaterThanOrEqual(1);
   expect(new Set(proofs()).size).toBe(1);
-  expect(proofs()[0]).toMatch(/^\/api\/admin\/finance\/stripe-proofs\?month=\d{1,2}&year=\d{4}$/);
+  expect(proofs()[0]).toMatch(/^\/api\/admin\/finance\/stripe-proofs\?month=\d{1,2}&year=\d{4}&page=1&limit=25$/);
 });
 test('PSP : un responsable marché n\u2019émet aucune lecture stripe-proofs', async ({ page }) => {
   const reads = [];
@@ -85,8 +85,8 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
     try {
       const pm = await c1.newPage(), pa = await c2.newPage();
       await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
-      await pm.evaluate(() => { role = 'finance'; market = 'KM'; page = 'cash'; tab = ''; render(); });
-      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin' });
+      await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; render(); });
+      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin', markets: ['KM'] });
       await pa.locator('.tabs button').first().waitFor();
       await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
