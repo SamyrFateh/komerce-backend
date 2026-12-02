@@ -1,4 +1,4 @@
-name: GPT B5 first slice proof (WIP only)
+name: B5 rebase proof (WIP only)
 on:
   push:
     branches:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   b5:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 12
     env:
       CI: 'true'
       NODE_ENV: test
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3e8bb68f30db667da08b0e1b4ca8a8c77a9c3b1c'
+          ref: '3794cc1f8cccd40d433a0273dc3d39eea154cf17'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,23 +26,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Exact candidate, build and B5 contracts
+      - name: Rebase, deterministic generation and shared consumers
         run: |
-          test "$(git rev-parse HEAD)" = "3e8bb68f30db667da08b0e1b4ca8a8c77a9c3b1c"
+          test "$(git rev-parse HEAD)" = "3794cc1f8cccd40d433a0273dc3d39eea154cf17"
           node scripts/v43-front-build.js
           git diff --exit-code
-          npx jest --runInBand --no-coverage tests/unit/v43-b5-boot.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-render.test.js
-      - run: npx playwright install --with-deps chromium
+          npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js tests/unit/v43-render.test.js tests/unit/v43-b5-boot.test.js
       - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick --base a373729285d3827ed1f08eeee8fd0c9dc1e100a5
-      - name: B5 final pixel measurements
-        if: success()
-        env:
-          PIXEL_V43: '1'
-        run: npx playwright test v43-b5 --grep 'pixel B5/' --workers=1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: b5-first-slice-pixel
-          path: docs/recette/v43-r1/pixel/b5--*
-          retention-days: 7
+        run: npm run pr:preflight -- --quick --base cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b
