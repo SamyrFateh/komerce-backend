@@ -1,0 +1,172 @@
+{
+ "bodies": [
+  "Synthèse",
+  "À valider",
+  "Garde cash",
+  "PSP",
+  "Rapprochements",
+  "Factures internes Hub",
+  "Clôtures & exports"
+ ],
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "cash",
+ "statements": [
+  {
+   "selector": "decl:esc",
+   "referenceSha256": "3c92ebb904547e92d071dbc97d51adcb00d7dbeba9dabdd84405e71a14c58b50",
+   "length": 112
+  },
+  {
+   "selector": "fn:panel",
+   "referenceSha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299",
+   "length": 94
+  },
+  {
+   "selector": "fn:link",
+   "referenceSha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc",
+   "length": 278
+  },
+  {
+   "selector": "fn:tabs",
+   "referenceSha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9",
+   "length": 202
+  },
+  {
+   "selector": "fn:infoRows",
+   "referenceSha256": "77daabcfb1e0a16a8d0226008e2f81e5d78a9004c427b19fa9f2e2ab882bf129",
+   "length": 135
+  },
+  {
+   "selector": "fn:simpleTable",
+   "referenceSha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3",
+   "length": 259
+  },
+  {
+   "selector": "fn:qtable",
+   "referenceSha256": "2084f363451e8c64995f6f05a0f8ef347ca513684b43aae07f612595fd772e8b",
+   "length": 374
+  },
+  {
+   "selector": "fn:card",
+   "referenceSha256": "6c0297ad8ada206d829f72b16e18b55b0b5ec3fa44dedbb0b594b6754855b94d",
+   "length": 223
+  },
+  {
+   "selector": "fn:cards",
+   "referenceSha256": "257bacc146b0d12ff76cb39860006cca9b2123b320fcfefa250d57b7ca47a971",
+   "length": 81
+  },
+  {
+   "selector": "decl:oldCard",
+   "referenceSha256": "544e9a125b168fa1a89cb93fcccb3008c05775d2c0aeea6f8c4046c5652823f5",
+   "length": 19
+  },
+  {
+   "selector": "expr:card=k=>oldCard(k)",
+   "referenceSha256": "0731a5ad1c960b78951fedc9ff9b99d7b66ca0d1592f4472c6e80bd7b6a1cd91",
+   "length": 289
+  },
+  {
+   "selector": "decl:oldMetricCard",
+   "referenceSha256": "29667f673dab2ab989423c665a3e54887db47efdf1e1d4413a59e41911cfa9fb",
+   "length": 25
+  },
+  {
+   "selector": "expr:card=k=>oldMetricCard(k)",
+   "referenceSha256": "84a629637c4f032d4c88337e36ad0f359dd19a2aa07f92ca9e24b9651cb47bf0",
+   "length": 300
+  },
+  {
+   "selector": "fn:financeV4",
+   "referenceSha256": "6694f9967602cba7d79a67938b292d16d1310fba0a61a94ec16d9aababd8c014",
+   "length": 2133
+  },
+  {
+   "selector": "decl:finance52",
+   "referenceSha256": "94fbebdef6e87dd64b3d69628777959ad6e34d6bc85144b1faecfe695d2fe1a4",
+   "length": 26
+  },
+  {
+   "selector": "expr:financeV4=()=>finance52()",
+   "referenceSha256": "b4378498de6934f1d26f51ebd6a7543789dd7a41c6198a7de8737a999195d09b",
+   "length": 210
+  },
+  {
+   "selector": "decl:lot3FinanceBase",
+   "referenceSha256": "5a16b8bc55850b5c84d8d56630a891a70dafb9548ca71986c7ce83757da9d4da",
+   "length": 32
+  },
+  {
+   "selector": "expr:financeV4=function(){const oldTabs=tabs;",
+   "referenceSha256": "dab5fba1187293dcd1bcc4d7594b596a908decd82c927533168f8009b06a816a",
+   "length": 1523
+  },
+  {
+   "selector": "decl:kcMoney",
+   "referenceSha256": "1dbbc1501b9d79a3087722bfb081cf4d8d8a2b659c0f6c84c838d6c61270c9ed",
+   "length": 65
+  },
+  {
+   "selector": "decl:kcActorNames",
+   "referenceSha256": "51bb29559dd9862cc45ccb5c6b965573492a395e54600dd58d66d77f78e56ff2",
+   "length": 105
+  },
+  {
+   "selector": "decl:kcStateLabels",
+   "referenceSha256": "ad17e8ea48ab881c88b1dc959924bc01edd90722464728f4005eee9fce656548",
+   "length": 174
+  },
+  {
+   "selector": "fn:kcFinView",
+   "referenceSha256": "837099aaf52107c2c31f4f2b73b5e43c1d583549ecc11fe3e2c5bc3efb260425",
+   "length": 3039
+  },
+  {
+   "selector": "decl:kcFinanceBase",
+   "referenceSha256": "65f120bb04236149e1b5d18534150c9a84d0c33b41c4210d93f63ad1288ee3ee",
+   "length": 30
+  },
+  {
+   "selector": "expr:financeV4=function(){if(tab!=='Garde cash')",
+   "referenceSha256": "48b955e1c67d488b90c26b369f5bed2a3d8630e8396b39d1f5133c936183791b",
+   "length": 199
+  }
+ ],
+ "transforms": {
+  "T01-refunds-source": 1,
+  "T02-supplier-payments": 1,
+  "T03-psp-columns": 1,
+  "T04-reconciliation-state": 1,
+  "T25-tab-extras": 1,
+  "T05-billing-extension": 1,
+  "T06-closing-extension": 1,
+  "T07-custody-no-collect": 1,
+  "T08-custody-market": 1,
+  "T09-custody-title": 1,
+  "T10-custody-note": 1,
+  "T11-custody-legacy": 1,
+  "T12-custody-extension": 1,
+  "T13-kpi-freshness": 1,
+  "T14-kpi-open": 1,
+  "T15-kpi-open-wrap1": 1,
+  "T16-kpi-open-wrap2": 1,
+  "T20-custody-snapshot": 1,
+  "T21-money": 1,
+  "T22-actors": 1,
+  "T23-states": 1,
+  "T24-attribution": 1,
+  "R01-refund-simulated-actions": 1,
+  "R02-dead-custody-branch": 1,
+  "R03-dead-invoice-branch": 1,
+  "T17-tab-click": 5,
+  "T18-link-nav": 1,
+  "T19-inert-gestures": 6
+ },
+ "frame": {
+  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
+  "contextSha256": "96a92e43456c43bbc7b4ddee33d58bcf260ccd266034964906610db126ca0b50",
+  "itemsSha256": "1e0ae4fb2362709d9c2c705a0ca6e0b1c53fdde3d5274f7d4fd57ccafcfb8e84"
+ },
+ "generatedSha256": "94103f96fb665cf2a38413ec3bfe2e47c15c0bffac2a2e7e471f91fd71277766"
+}

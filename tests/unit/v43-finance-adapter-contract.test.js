@@ -13,6 +13,7 @@ const path = require('path');
 const { parse } = require('@babel/parser');
 const { serverKeys, extra } = require('../e2e/pixel-v42/contract');
 const adapter = require('../../scripts/v43-front/finance-adapter.js');
+require('../../public/dashboards/v43/finance/finance-reference.js'); // généré par le build ; le rendu des corps de page en provient
 const views = require('../../scripts/v43-front/finance-views.js');
 const fx = require('../e2e/pixel-v43/app-eco-finance');
 
@@ -181,7 +182,7 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     s = await adapter.loadTab(route(c, calls), s, 'Journal & pièces'); s = await adapter.loadTab(route(c, calls), s, 'Rapprochements');
     expect(s.journal.summary.lines[0].eur).toBe(120); expect(s.journal.documents.documents[0].ref).toBe('REC-1'); expect(s.journal.reconciliation.checks[0]).toMatchObject({ ok: true, journal: 78000, source: 78000 });
     const nodes = { innerHTML: '' }; views.render(nodes, s, 'Rapprochements'); expect(nodes.innerHTML).toContain('Concordant');
-    const bad = JSON.parse(JSON.stringify(s)); bad.journal.reconciliation.checks[0].ok = false; views.render(nodes, bad, 'Rapprochements'); expect(nodes.innerHTML).toContain('Écart à traiter');
+    const bad = JSON.parse(JSON.stringify(s)); bad.journal.reconciliation.checks[0].ok = false; bad.journal.reconciliation.ok = false; views.render(nodes, bad, 'Rapprochements'); expect(nodes.innerHTML).toContain('Écart à traiter'); views.render(nodes, bad, 'Détail des rapprochements'); expect(nodes.innerHTML).toContain('Écart à traiter');
   });
   test('aucune écriture, aucun calcul métier ni stockage navigateur dans les sources du front', () => {
     for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) {

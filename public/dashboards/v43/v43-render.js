@@ -52,7 +52,7 @@ stage.innerHTML='<div class="integrated-toolbar"><b id="integrated-label"></b><s
 $('main').after(stage);
 let hubFrame=null;
 function sendHubMarket(){if(hubFrame&&hubFrame.contentWindow)hubFrame.contentWindow.postMessage({type:'km-v43-market',market},location.origin);}
-window.addEventListener('message',e=>{if(e.origin===location.origin&&hubFrame&&e.source===hubFrame.contentWindow&&e.data&&e.data.type==='km-v43-hub-ready')sendHubMarket();});
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='km-v43-navigate'&&typeof e.data.page==='string'&&Object.values(frames).some(f=>f.contentWindow===e.source)){changePage(e.data.page);return;}if(e.origin===location.origin&&hubFrame&&e.source===hubFrame.contentWindow&&e.data&&e.data.type==='km-v43-hub-ready')sendHubMarket();});
 function options(){
   $('session-label').textContent=S.label;
   const codes=S.marketCodes;

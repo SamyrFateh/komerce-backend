@@ -26,9 +26,12 @@
     state = await window.V43FinanceAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }
     draw();
-    main.addEventListener('click', async ev => {
+    document.addEventListener('click', async ev => {
       if (busy) return;
-      const b = ev.target.closest && ev.target.closest('[data-tab]');
+      const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
+      if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
+      const metric = ev.target.closest && ev.target.closest('[data-km-metric]');
+      const b = metric ? (state.rights && state.rights.journal ? { getAttribute: () => 'Journal & pièces' } : null) : ev.target.closest && ev.target.closest('[data-tab]');
       const p = ev.target.closest && ev.target.closest('[data-psp-page]');
       if (!b && !p) return;
       if (p && (tab !== 'PSP' || !state.rights.central || p.disabled || !state.psp)) return;
@@ -39,7 +42,7 @@
         draw();
       } finally { busy = false; }
     });
-    main.addEventListener('change', async ev => {
+    document.addEventListener('change', async ev => {
       if (busy || !ev.target) return;
       if (ev.target.id === 'psp-month') {
         const m = ev.target.value;

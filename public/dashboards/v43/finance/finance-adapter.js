@@ -26,7 +26,7 @@
     if (!$w) return null;
     const $s = $w.summary || {}, $r = $w.reconciliation || {}, $cu = $w.custody || {};
     return {
-      market: $w.scope ? nz($w.scope.code) : null, period: $w.filters ? { from: nz($w.filters.from), to: nz($w.filters.to) } : null,
+      market: $w.scope ? nz($w.scope.code) : null, marketName: $w.scope ? nz($w.scope.name) : null, period: $w.filters ? { from: nz($w.filters.from), to: nz($w.filters.to) } : null,
       summary: { expected: money($s.expected_kmf, 'KMF'), collected: money($s.collected_kmf, 'KMF'), held: money($s.held_kmf, 'KMF'), closed: money($s.closed_kmf, 'KMF'), uncollected: money($s.uncollected_kmf, 'KMF'),
         transfersToAct: nz($s.transfers_to_act), overCeiling: nz($s.holders_over_ceiling), overdue: nz($s.holders_overdue), legacy: nz($s.legacy_to_regularize), pending: nz($s.pending_deposits), disputed: nz($s.disputed_deposits), uncollectedOrders: nz($s.uncollected_orders), invoices: nz($s.invoices) },
       reconciliation: { expected: money($r.expected_kmf, 'KMF'), collected: money($r.collected_kmf, 'KMF'), gap: money($r.gap_collection_kmf, 'KMF'), held: money($r.held_kmf, 'KMF'), closed: money($r.closed_kmf, 'KMF'), lost: money($r.lost_kmf, 'KMF'), awaiting: money($r.awaiting_reply_kmf, 'KMF') },
@@ -97,8 +97,9 @@
     return { ...build({ caps, market: code, data }), caps, data };
   }
   /** Lecture d'un onglet à la demande (GET), uniquement ce que le rôle peut lire ; le résultat complète `data`. */
-  async function loadTab(fetchJson, rs, tab, now, { page = 1 } = {}) {
+  async function loadTab(fetchJson, rs, tabName, now, { page = 1 } = {}) {
     if (!rs || rs.denied) return rs;
+    const tab = { 'Détail des rapprochements': 'Rapprochements', 'Détail de la refacturation': 'Factures internes Hub' }[tabName] || tabName;
     const code = encodeURIComponent(rs.market), data = { ...rs.data }, r = rs.rights;
     const j = v => optional(fetchJson, WS + code + '/journal/' + v);
     if (tab === 'Journal & pièces' && r.journal) { [data.summary, data.movements, data.documents] = await Promise.all([j('summary'), j('movements?limit=50'), j('documents')]); }

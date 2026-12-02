@@ -27,7 +27,7 @@ const journalReconciliation = () => ({ ok: true, checks: [{ name: 'order_payment
 const settlements = code => ({ market: { code, name: 'Marché ' + code, currency: 'XAF' }, assignment_id: 'a1', settlements: [{ id: 's1', amount: '100000', currency: 'XAF', source: 'HUB', source_reference: 'REF', status: 'PAID', requested_at: '2026-11-05T10:00:00Z', paid_at: '2026-11-06T10:00:00Z', payment_reference: 'PAY-1', received_at: null }] });
 const stripeProofs = () => ({ month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
 
-async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {} } = {}) {
+async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null } = {}) {
   const ms = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['pricing.read', 'finance.read'] })) : null);
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname;
@@ -45,13 +45,16 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     m = /^\/api\/admin\/workspaces\/accounting\/market\/([A-Z]{2})(?:\/journal\/(\w+))?$/.exec(p);
     if (m) {
       if (!ms && role !== 'admin' && role !== 'agent_relais') return r.fulfill({ status: 403, json: { code: 'forbidden' } });
-      if (!m[2]) return r.fulfill({ json: workspace(m[1]) });
+      if (!m[2]) return r.fulfill({ json: workspaces[m[1]] || workspace(m[1]) });
       if (role === 'agent_relais') return r.fulfill({ status: 403, json: { error: 'Le journal financier n’est pas accessible à ce rôle.' } });
       return r.fulfill({ json: { summary: journalSummary, movements: journalMovements, documents: journalDocuments, reconciliation: journalReconciliation }[m[2]]() });
     }
-    if (p === '/api/admin/finance/stripe-proofs') return role === 'admin' ? r.fulfill({ json: stripeProofs() }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
+    if (p === '/api/admin/finance/stripe-proofs') return role === 'admin' ? r.fulfill({ json: proofs || stripeProofs() }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
   await page.goto(ORIGIN + '/dashboards/v43/' + kind + '/index.html', { waitUntil: 'domcontentloaded' });
 }
-module.exports = { mount, costCenters, hubInvoices, workspace, journalSummary, journalMovements, journalDocuments, journalReconciliation, settlements, stripeProofs, ORIGIN };
+/** Marché à l'état initial du seed de la maquette (scénario de garde sans remise, aucun dépôt ni encaissement) : mêmes clés que le sérialiseur serveur. */
+const seedWorkspace = (code, name) => { const w = workspace(code); const z = o => Object.fromEntries(Object.keys(o).map(k => [k, typeof o[k] === 'number' ? 0 : o[k]]));
+  return { ...w, scope: { ...w.scope, name }, summary: z(w.summary), reconciliation: { ...z(w.reconciliation), period: w.reconciliation.period }, deposits: [], uncollected: [], collections: [], invoices: [], custody: { holders: [], transfers: [] } }; };
+module.exports = { seedWorkspace, mount, costCenters, hubInvoices, workspace, journalSummary, journalMovements, journalDocuments, journalReconciliation, settlements, stripeProofs, ORIGIN };

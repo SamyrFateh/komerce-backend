@@ -71,7 +71,8 @@
   },
   "cash": {
     "lot": "B2-bis",
-    "render": "hybrid",
+    "render": "extracted",
+    "provenance": "finance/provenance.json",
     "read": "connected_with_gaps"
   },
   "markets": {

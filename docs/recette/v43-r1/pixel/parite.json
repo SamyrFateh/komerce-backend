@@ -229,76 +229,76 @@
     {
       "id": "finance/Synthèse",
       "statut": "mesuré",
-      "diffPixels": 564013,
-      "totalPixels": 1077120,
-      "pct": 52.363,
+      "diffPixels": 2885,
+      "totalPixels": 1026720,
+      "pct": 0.281,
       "sizeMaquette": [
         1440,
-        748
+        713
       ],
       "sizeApp": [
         1440,
-        587
+        713
       ]
     },
     {
       "id": "finance/Garde cash",
       "statut": "mesuré",
-      "diffPixels": 506326,
-      "totalPixels": 861120,
-      "pct": 58.799,
+      "diffPixels": 81935,
+      "totalPixels": 799200,
+      "pct": 10.252,
       "sizeMaquette": [
         1440,
-        434
+        547
       ],
       "sizeApp": [
         1440,
-        598
+        555
       ]
     },
     {
       "id": "finance/PSP",
       "statut": "mesuré",
-      "diffPixels": 738913,
-      "totalPixels": 937440,
-      "pct": 78.822,
+      "diffPixels": 211626,
+      "totalPixels": 1018080,
+      "pct": 20.787,
       "sizeMaquette": [
         1440,
-        651
+        616
       ],
       "sizeApp": [
         1440,
-        319
+        707
       ]
     },
     {
       "id": "finance/Rapprochements",
       "statut": "mesuré",
-      "diffPixels": 584778,
-      "totalPixels": 1049760,
-      "pct": 55.706,
+      "diffPixels": 3662,
+      "totalPixels": 889920,
+      "pct": 0.411,
       "sizeMaquette": [
         1440,
-        729
+        618
       ],
       "sizeApp": [
         1440,
-        642
+        618
       ]
     },
     {
       "id": "finance/Factures internes Hub",
       "statut": "mesuré",
-      "diffPixels": 174432,
-      "totalPixels": 459360,
-      "pct": 37.973,
+      "diffPixels": 75,
+      "totalPixels": 406080,
+      "pct": 0.018,
       "sizeMaquette": [
         1440,
-        317
+        282
       ],
       "sizeApp": [
         1440,
-        319
+        282
       ]
     }
   ]

@@ -137,21 +137,47 @@ if (!sameKeys(referenceDestinations, DESTINATION_ORDER) || !sameKeys(referenceDe
 for (const [id, row] of Object.entries(coverage)) {
   if (!['extracted','hybrid','pending'].includes(row.render) || !['connected','connected_with_gaps','pending'].includes(row.read) || !row.lot) throw new Error('statut de couverture V43 invalide : ' + id);
 }
-// Les vues anciennes ne peuvent pas être certifiées sur une simple déclaration.
-for (const id of ['relay','eco','cash']) if (coverage[id].render === 'extracted') throw new Error('preuve de génération du corps ' + id + ' à ajouter avant certification');
-
-
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
-  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
-const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'finance/index.html': financePage };
+// ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
+const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');
+const finRef = extractFinanceReference(js, ast);
+const finFrame = extractFinanceFrame(js);
+const pagesNode = [...taken.keys()].find(n => taken.get(n) === 'decl:pages').declarations[0].init;
+const cashProp = pagesNode.properties.find(p => (p.key.name || p.key.value) === 'cash');
+const cashPage = cashProp.value.elements.map(e => e.value);
+if (cashPage.length !== 2) throw new Error('page cash de la référence inattendue');
+const financeReferenceJs = '/* Généré par scripts/v43-front-build.js depuis la référence gelée V43 R1 (statements repris par nom, transformations bornées : voir provenance.json). Ne pas éditer à la main. */\n'
+  + '(function(root){\n\'use strict\';\nroot.V43FinanceReference=function(E){\n'
+  + 'let role=E.role,market=E.market,tab=E.tab,page=\'cash\',period=E.period,drill=null;\n'
+  + 'const rights=E.rights,markets=E.markets,visibleMarkets=()=>E.visible,isMarketRole=()=>false,scopeName=()=>E.scopeLabel(),contextKey=()=>\'\',statusFor=()=>\'\',refundRequests=[];\n'
+  + 'const pages={cash:' + JSON.stringify(cashPage) + '};\nconst metrics={cash:E.metric};\n'
+  + finRef.code + '\n'
+  + 'if(E.kpiVisible===false)cards=()=>\'\';\n'
+  + 'const ctxActions=()=>{let actions=[];' + finFrame.context + 'return actions;};\n'
+  + 'return {tab:()=>tab,heading:()=>`' + finFrame.heading + '`,context:()=>{const actions=ctxActions();return actions.length?\'<div class="km-context-links">\'+(' + finFrame.items + ')+\'</div>\':\'\';},kpi:()=>cards([\'cash\']),body:()=>financeV4()};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+if (/\son\w+="|localStorage/.test(financeReferenceJs)) throw new Error('finance-reference : résidu');
+const financeBodies = /const options=\[([^\]]*)\]/.exec(finRef.code)[1].split(',').map(x => x.trim().slice(1, -1));
+const financeProvenance = JSON.stringify({ bodies: financeBodies, reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'cash', statements: finRef.manifest.statements, transforms: finRef.manifest.transforms, frame: { headingSha256: finFrame.headingSha256, contextSha256: finFrame.contextSha256, itemsSha256: finFrame.itemsSha256 }, generatedSha256: require('crypto').createHash('sha256').update(financeReferenceJs).digest('hex') }, null, 1) + '\n';
+
+const writes = { 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+// Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
+for (const [id, row] of Object.entries(coverage)) {
+  if (row.render !== 'extracted' || id === 'hub') continue;
+  const prov = row.provenance && writes[row.provenance];
+  if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
+  const m = JSON.parse(prov);
+  const moduleSrc = writes['finance/finance-reference.js'];
+  if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
+}
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });

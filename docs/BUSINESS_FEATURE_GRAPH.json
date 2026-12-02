@@ -5955,6 +5955,27 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/finance/finance-reference.js",
+        "resolvedPath": "public/dashboards/v43/finance/finance-reference.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/finance/provenance.json",
+        "resolvedPath": "public/dashboards/v43/finance/provenance.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/v43-components.js",
+        "resolvedPath": "public/dashboards/v43/v43-components.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/dashboard-freshness.js",
         "resolvedPath": "public/dashboards/canonical/js/dashboard-freshness.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -53060,7 +53081,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2510
+        "filesObserved": 2512
       },
       "boutique": {
         "filesObserved": 221,
