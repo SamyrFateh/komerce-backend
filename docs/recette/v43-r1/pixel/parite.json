@@ -1,305 +1,305 @@
 {
-  "viewport": "1440x900@1",
-  "resultats": [
-    {
-      "id": "shell/admin-pilotage",
-      "statut": "mesuré",
-      "diffPixels": 0,
-      "totalPixels": 190080,
-      "pct": 0,
-      "sizeMaquette": [
-        1440,
-        132
-      ],
-      "sizeApp": [
-        1440,
-        132
-      ]
-    },
-    {
-      "id": "hub/direction-tableau",
-      "statut": "mesuré",
-      "diffPixels": 44476,
-      "totalPixels": 1048288,
-      "pct": 4.243,
-      "sizeMaquette": [
-        1394,
-        752
-      ],
-      "sizeApp": [
-        1394,
-        752
-      ]
-    },
-    {
-      "id": "hub/agent-tableau",
-      "statut": "mesuré",
-      "diffPixels": 65897,
-      "totalPixels": 1377272,
-      "pct": 4.785,
-      "sizeMaquette": [
-        1394,
-        988
-      ],
-      "sizeApp": [
-        1394,
-        988
-      ]
-    },
-    {
-      "id": "relais/accueil",
-      "statut": "mesuré",
-      "diffPixels": 6481,
-      "totalPixels": 1250418,
-      "pct": 0.518,
-      "sizeMaquette": [
-        1394,
-        897
-      ],
-      "sizeApp": [
-        1394,
-        897
-      ]
-    },
-    {
-      "id": "relais/encaissements",
-      "statut": "mesuré",
-      "diffPixels": 0,
-      "totalPixels": 499052,
-      "pct": 0,
-      "sizeMaquette": [
-        1394,
-        358
-      ],
-      "sizeApp": [
-        1394,
-        358
-      ]
-    },
-    {
-      "id": "relais/caisse",
-      "statut": "mesuré",
-      "diffPixels": 4798,
-      "totalPixels": 646816,
-      "pct": 0.742,
-      "sizeMaquette": [
-        1394,
-        464
-      ],
-      "sizeApp": [
-        1394,
-        464
-      ]
-    },
-    {
-      "id": "relais/historique",
-      "statut": "mesuré",
-      "diffPixels": 0,
-      "totalPixels": 521356,
-      "pct": 0,
-      "sizeMaquette": [
-        1394,
-        374
-      ],
-      "sizeApp": [
-        1394,
-        374
-      ]
-    },
-    {
-      "id": "relais/tri",
-      "statut": "mesuré",
-      "diffPixels": 18,
-      "totalPixels": 751366,
-      "pct": 0.002,
-      "sizeMaquette": [
-        1394,
-        539
-      ],
-      "sizeApp": [
-        1394,
-        539
-      ]
-    },
-    {
-      "id": "relais/remise",
-      "statut": "mesuré",
-      "diffPixels": 18,
-      "totalPixels": 648210,
-      "pct": 0.003,
-      "sizeMaquette": [
-        1394,
-        465
-      ],
-      "sizeApp": [
-        1394,
-        465
-      ]
-    },
-    {
-      "id": "eco/vue-ensemble",
-      "statut": "mesuré",
-      "diffPixels": 20852,
-      "totalPixels": 1208340,
-      "pct": 1.726,
-      "sizeMaquette": [
-        1370,
-        880
-      ],
-      "sizeApp": [
-        1370,
-        882
-      ]
-    },
-    {
-      "id": "eco/centres",
-      "statut": "mesuré",
-      "diffPixels": 17578,
-      "totalPixels": 1353560,
-      "pct": 1.299,
-      "sizeMaquette": [
-        1370,
-        988
-      ],
-      "sizeApp": [
-        1370,
-        988
-      ]
-    },
-    {
-      "id": "eco/activite",
-      "statut": "mesuré",
-      "diffPixels": 295579,
-      "totalPixels": 1774150,
-      "pct": 16.66,
-      "sizeMaquette": [
-        1370,
-        1295
-      ],
-      "sizeApp": [
-        1370,
-        1246
-      ]
-    },
-    {
-      "id": "eco/rentabilite",
-      "statut": "mesuré",
-      "diffPixels": 128466,
-      "totalPixels": 1004210,
-      "pct": 12.793,
-      "sizeMaquette": [
-        1370,
-        683
-      ],
-      "sizeApp": [
-        1370,
-        733
-      ]
-    },
-    {
-      "id": "eco/refacturation",
-      "statut": "mesuré",
-      "diffPixels": 17303,
-      "totalPixels": 712400,
-      "pct": 2.429,
-      "sizeMaquette": [
-        1370,
-        520
-      ],
-      "sizeApp": [
-        1370,
-        520
-      ]
-    },
-    {
-      "id": "eco/regles",
-      "statut": "mesuré",
-      "diffPixels": 61568,
-      "totalPixels": 1735790,
-      "pct": 3.547,
-      "sizeMaquette": [
-        1370,
-        1267
-      ],
-      "sizeApp": [
-        1370,
-        1250
-      ]
-    },
-    {
-      "id": "finance/Synthèse",
-      "statut": "mesuré",
-      "diffPixels": 2885,
-      "totalPixels": 1026720,
-      "pct": 0.281,
-      "sizeMaquette": [
-        1440,
-        713
-      ],
-      "sizeApp": [
-        1440,
-        713
-      ]
-    },
-    {
-      "id": "finance/Garde cash",
-      "statut": "mesuré",
-      "diffPixels": 81935,
-      "totalPixels": 799200,
-      "pct": 10.252,
-      "sizeMaquette": [
-        1440,
-        547
-      ],
-      "sizeApp": [
-        1440,
-        555
-      ]
-    },
-    {
-      "id": "finance/PSP",
-      "statut": "mesuré",
-      "diffPixels": 211626,
-      "totalPixels": 1018080,
-      "pct": 20.787,
-      "sizeMaquette": [
-        1440,
-        616
-      ],
-      "sizeApp": [
-        1440,
-        707
-      ]
-    },
-    {
-      "id": "finance/Rapprochements",
-      "statut": "mesuré",
-      "diffPixels": 3662,
-      "totalPixels": 889920,
-      "pct": 0.411,
-      "sizeMaquette": [
-        1440,
-        618
-      ],
-      "sizeApp": [
-        1440,
-        618
-      ]
-    },
-    {
-      "id": "finance/Factures internes Hub",
-      "statut": "mesuré",
-      "diffPixels": 75,
-      "totalPixels": 406080,
-      "pct": 0.018,
-      "sizeMaquette": [
-        1440,
-        282
-      ],
-      "sizeApp": [
-        1440,
-        282
-      ]
-    }
-  ]
+ "viewport": "1440x900@1",
+ "resultats": [
+  {
+   "id": "hub/direction-tableau",
+   "statut": "mesuré",
+   "diffPixels": 44476,
+   "totalPixels": 1048288,
+   "pct": 4.243,
+   "sizeMaquette": [
+    1394,
+    752
+   ],
+   "sizeApp": [
+    1394,
+    752
+   ]
+  },
+  {
+   "id": "hub/agent-tableau",
+   "statut": "mesuré",
+   "diffPixels": 65897,
+   "totalPixels": 1377272,
+   "pct": 4.785,
+   "sizeMaquette": [
+    1394,
+    988
+   ],
+   "sizeApp": [
+    1394,
+    988
+   ]
+  },
+  {
+   "id": "relais/accueil",
+   "statut": "mesuré",
+   "diffPixels": 6481,
+   "totalPixels": 1250418,
+   "pct": 0.518,
+   "sizeMaquette": [
+    1394,
+    897
+   ],
+   "sizeApp": [
+    1394,
+    897
+   ]
+  },
+  {
+   "id": "relais/encaissements",
+   "statut": "mesuré",
+   "diffPixels": 0,
+   "totalPixels": 499052,
+   "pct": 0,
+   "sizeMaquette": [
+    1394,
+    358
+   ],
+   "sizeApp": [
+    1394,
+    358
+   ]
+  },
+  {
+   "id": "relais/caisse",
+   "statut": "mesuré",
+   "diffPixels": 4798,
+   "totalPixels": 646816,
+   "pct": 0.742,
+   "sizeMaquette": [
+    1394,
+    464
+   ],
+   "sizeApp": [
+    1394,
+    464
+   ]
+  },
+  {
+   "id": "relais/historique",
+   "statut": "mesuré",
+   "diffPixels": 0,
+   "totalPixels": 521356,
+   "pct": 0,
+   "sizeMaquette": [
+    1394,
+    374
+   ],
+   "sizeApp": [
+    1394,
+    374
+   ]
+  },
+  {
+   "id": "relais/tri",
+   "statut": "mesuré",
+   "diffPixels": 18,
+   "totalPixels": 751366,
+   "pct": 0.002,
+   "sizeMaquette": [
+    1394,
+    539
+   ],
+   "sizeApp": [
+    1394,
+    539
+   ]
+  },
+  {
+   "id": "relais/remise",
+   "statut": "mesuré",
+   "diffPixels": 18,
+   "totalPixels": 648210,
+   "pct": 0.003,
+   "sizeMaquette": [
+    1394,
+    465
+   ],
+   "sizeApp": [
+    1394,
+    465
+   ]
+  },
+  {
+   "id": "eco/vue-ensemble",
+   "statut": "mesuré",
+   "diffPixels": 20852,
+   "totalPixels": 1208340,
+   "pct": 1.726,
+   "sizeMaquette": [
+    1370,
+    880
+   ],
+   "sizeApp": [
+    1370,
+    882
+   ]
+  },
+  {
+   "id": "eco/centres",
+   "statut": "mesuré",
+   "diffPixels": 17578,
+   "totalPixels": 1353560,
+   "pct": 1.299,
+   "sizeMaquette": [
+    1370,
+    988
+   ],
+   "sizeApp": [
+    1370,
+    988
+   ]
+  },
+  {
+   "id": "eco/activite",
+   "statut": "mesuré",
+   "diffPixels": 295579,
+   "totalPixels": 1774150,
+   "pct": 16.66,
+   "sizeMaquette": [
+    1370,
+    1295
+   ],
+   "sizeApp": [
+    1370,
+    1246
+   ]
+  },
+  {
+   "id": "eco/rentabilite",
+   "statut": "mesuré",
+   "diffPixels": 128466,
+   "totalPixels": 1004210,
+   "pct": 12.793,
+   "sizeMaquette": [
+    1370,
+    683
+   ],
+   "sizeApp": [
+    1370,
+    733
+   ]
+  },
+  {
+   "id": "eco/refacturation",
+   "statut": "mesuré",
+   "diffPixels": 17303,
+   "totalPixels": 712400,
+   "pct": 2.429,
+   "sizeMaquette": [
+    1370,
+    520
+   ],
+   "sizeApp": [
+    1370,
+    520
+   ]
+  },
+  {
+   "id": "eco/regles",
+   "statut": "mesuré",
+   "diffPixels": 61568,
+   "totalPixels": 1735790,
+   "pct": 3.547,
+   "sizeMaquette": [
+    1370,
+    1267
+   ],
+   "sizeApp": [
+    1370,
+    1250
+   ]
+  },
+  {
+   "id": "finance/Synthèse",
+   "statut": "mesuré",
+   "diffPixels": 2844,
+   "totalPixels": 1077120,
+   "pct": 0.264,
+   "sizeMaquette": [
+    1440,
+    748
+   ],
+   "sizeApp": [
+    1440,
+    748
+   ]
+  },
+  {
+   "id": "finance/Garde cash",
+   "statut": "mesuré",
+   "diffPixels": 81871,
+   "totalPixels": 849600,
+   "pct": 9.636,
+   "sizeMaquette": [
+    1440,
+    582
+   ],
+   "sizeApp": [
+    1440,
+    590
+   ]
+  },
+  {
+   "id": "finance/PSP",
+   "statut": "mesuré",
+   "diffPixels": 204841,
+   "totalPixels": 1068480,
+   "pct": 19.171,
+   "sizeMaquette": [
+    1440,
+    651
+   ],
+   "sizeApp": [
+    1440,
+    742
+   ]
+  },
+  {
+   "id": "finance/Rapprochements",
+   "statut": "mesuré",
+   "diffPixels": 3618,
+   "totalPixels": 940320,
+   "pct": 0.385,
+   "sizeMaquette": [
+    1440,
+    653
+   ],
+   "sizeApp": [
+    1440,
+    653
+   ]
+  },
+  {
+   "id": "finance/Factures internes Hub",
+   "statut": "mesuré",
+   "diffPixels": 77,
+   "totalPixels": 456480,
+   "pct": 0.017,
+   "sizeMaquette": [
+    1440,
+    317
+   ],
+   "sizeApp": [
+    1440,
+    317
+   ]
+  },
+  {
+   "id": "shell/admin-pilotage",
+   "statut": "mesuré",
+   "diffPixels": 0,
+   "totalPixels": 190080,
+   "pct": 0,
+   "sizeMaquette": [
+    1440,
+    132
+   ],
+   "sizeApp": [
+    1440,
+    132
+   ]
+  }
+ ]
 }

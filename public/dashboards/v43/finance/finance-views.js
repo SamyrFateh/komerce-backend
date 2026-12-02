@@ -103,7 +103,7 @@
     const name = w && w.market ? plain(w.marketName || w.market) : s.market;
     const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : NP; };
     return {
-      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? s.caps.destinations || [] : [] }, markets: { [s.market]: [name, cur || ''] }, visible: [s.market],
+      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? (s.caps.destinations || []).concat(s.caps.contextual || []) : [] }, markets: { [s.market]: [name, cur || ''] }, visible: [s.market],
       scopeLabel: () => esc(name) + (cur ? ' · ' + esc(cur) : ''),
       metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
       notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),
