@@ -1,0 +1,23 @@
+'use strict';
+/** Harnais commun des tests de démarrage V43 (eco-boot, finance-boot) : exécute le script de démarrage sur un DOM simulé. */
+const fs = require('fs');
+const path = require('path');
+const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
+const el = () => ({ innerHTML: '', addEventListener: jest.fn(), setAttribute() {} });
+
+async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
+  const nodes = Object.fromEntries(ids.map(i => [i, el()]));
+  const main = el();
+  const document = { querySelector: () => main, getElementById: id => nodes[id] || main, addEventListener: jest.fn() };
+  const parent = { postMessage: jest.fn() };
+  const window = { [adapterKey]: adapter, [viewsKey]: views, parent };
+  const fetch = jest.fn(async () => ({ ok: true, json: async () => ({}) }));
+  new Function('window', 'document', 'fetch', 'console', 'location', read(file))(window, document, fetch, { error() {} }, { origin: 'http://x' });
+  await new Promise(r => setImmediate(r));
+  return { main, nodes, parent, document, fetch, views };
+}
+const ecoCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43EcoAdapter', adapter: { load, loadBilling: async () => ({}) }, viewsKey: 'V43EcoViews', views, ids: ['scope', 'period'] });
+const finCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43FinanceAdapter', adapter: { load, loadTab: async s => s }, viewsKey: 'V43FinanceViews', views, ids: [] });
+
+
+module.exports = { boot, ecoCfg, finCfg };

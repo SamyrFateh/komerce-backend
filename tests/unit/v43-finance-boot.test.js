@@ -2,31 +2,16 @@
  * @test-kind unit
  * @test-runner jest
  * @test-requires none
- * @brief Démarrage de Prix & économie (eco-boot.js) et de Finance (finance-boot.js) V43 : refus = message neutre sans donnée ni écouteur, échec de lecture = « Lecture impossible »,
- * succès = rendu depuis l'adaptateur ; seuls des GET same-origin sont émis.
+ * @brief Démarrage de Finance V43 (finance-boot.js) : refus = message neutre sans donnée ni écouteur, échec = « Lecture impossible », succès = rendu, GET seuls.
  * @komerce-arch v43-front
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { boot, finCfg } = require('./v43-boot-harness');
 const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
-const el = () => ({ innerHTML: '', addEventListener: jest.fn(), setAttribute() {} });
+const file = 'finance/finance-boot.js', cfg = finCfg, deniedText = 'Finance non disponible';
 
-async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
-  const nodes = Object.fromEntries(ids.map(i => [i, el()]));
-  const main = el();
-  const document = { querySelector: () => main, getElementById: id => nodes[id] || main, addEventListener: jest.fn() };
-  const parent = { postMessage: jest.fn() };
-  const window = { [adapterKey]: adapter, [viewsKey]: views, parent };
-  const fetch = jest.fn(async () => ({ ok: true, json: async () => ({}) }));
-  new Function('window', 'document', 'fetch', 'console', 'location', read(file))(window, document, fetch, { error() {} }, { origin: 'http://x' });
-  await new Promise(r => setImmediate(r));
-  return { main, nodes, parent, document, fetch, views };
-}
-const ecoCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43EcoAdapter', adapter: { load, loadBilling: async () => ({}) }, viewsKey: 'V43EcoViews', views, ids: ['scope', 'period'] });
-const finCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43FinanceAdapter', adapter: { load, loadTab: async s => s }, viewsKey: 'V43FinanceViews', views, ids: [] });
-
-describe.each([['eco/eco-boot.js', ecoCfg, 'Prix & économie non disponible'], ['finance/finance-boot.js', finCfg, 'Finance non disponible']])('%s', (file, cfg, deniedText) => {
   test('accès refusé : message neutre, aucun rendu ni écouteur', async () => {
     const views = { render: jest.fn() };
     const r = await boot(file, cfg(async () => ({ denied: true, periods: [] }), views));
@@ -48,4 +33,3 @@ describe.each([['eco/eco-boot.js', ecoCfg, 'Prix & économie non disponible'], [
     const t = read(file);
     expect(t).toMatch(/credentials: 'same-origin'/); expect(t).not.toMatch(/method:|localStorage|sessionStorage|indexedDB/);
   });
-});
