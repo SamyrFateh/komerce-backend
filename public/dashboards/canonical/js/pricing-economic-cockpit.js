@@ -97,6 +97,11 @@
       if(!observation||observation.observedAmountKmf==null)return 'Aucune observation documentée';
       return observationMoney(model,observation.observedAmountKmf)+' · '+observation.coveredShipments+'/'+observation.totalShipments+' expéditions';
     }
+    function postActualText(p){
+      if(p.periodExpenseEvidence)return p.periodExpenseEvidence.amountEur==null?'À rapprocher · EUR indisponible':v7Money(p.periodExpenseEvidence.amountEur)+' · facture complète';
+      if(p.recognizedCostObservation){const x=p.recognizedCostObservation;return x.observedAmountKmf==null?'Aucune preuve transactionnelle':observationMoney(model,x.observedAmountKmf)+' · '+x.coveredParcels+' colis · partiel';}
+      return p.sourceCostObservation?sourceCostText(p.sourceCostObservation):structureText(p.structureEvidence);
+    }
     function sourceCostMetrics(centerCode){
       const row=el(doc,'div','kmc-v7-kpis');
       const labels={MARCHANDISES:'Marchandises',FRET:'Fret',DOUANE:'Douane'};
@@ -108,7 +113,7 @@
     function metrics(summary,commitments,evidence,balance){
       const row=el(doc,'div','kmc-v7-kpis');
       row.append(metric('Budget enregistré (EUR)',budgetText(summary)),metric('Engagements ouverts (EUR)',commitmentTotal(commitments)),
-        metric('Charges constatées',structureText(evidence)),metric('Disponible',balanceText(balance)));return row;
+        metric('Charges constatées',balance?.recordedActualEur!=null?v7Money(balance.recordedActualEur)+' · faits enregistrés':structureText(evidence)),metric('Disponible',balanceText(balance)));return row;
     }
     function commitmentText(p){
       const list=p.commitments||[];
@@ -141,7 +146,7 @@
         function cardFor(c,target){
           const card=el(doc,'article','kmc-v7-center-card');
           card.append(el(doc,'h4','',c.label),el(doc,'p','',c.id?(c.is_active?'Centre actif':'Centre à configurer'):'Référence non initialisée'),
-            metric('Charges constatées',structureText(c.structureEvidence)),metric('Budget enregistré (EUR)',budgetText(c.budgetSummary)),metric('Engagements ouverts (EUR)',commitmentTotal(c.commitmentSummary)),
+            metric('Charges constatées',c.recordedBalance?.recordedActualEur!=null?v7Money(c.recordedBalance.recordedActualEur)+' · faits enregistrés':structureText(c.structureEvidence)),metric('Budget enregistré (EUR)',budgetText(c.budgetSummary)),metric('Engagements ouverts (EUR)',commitmentTotal(c.commitmentSummary)),
             metric('Disponible',balanceText(c.recordedBalance)),el(doc,'p','kmc-v7-coverage',c.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart sur faits enregistrés':'Couverture économique non rapprochée'));
           const observed=sourceCostMetrics(c.code);
           if(observed)card.append(el(doc,'p','kmc-v7-coverage','Coûts sources observés · réception relais'),observed);
@@ -209,7 +214,7 @@
         const tr=el(doc,'tr',''),cell=el(doc,'td','');
         cell.append(button(p.label,()=>{state.postId=p.id;render();},'kmc-v7-post-button'));
         tr.append(cell,el(doc,'td','',p.budget?v7Money(p.budget.native,p.budget.currency):'Non renseigné'),
-          el(doc,'td','',commitmentText(p)),el(doc,'td','',p.sourceCostObservation?sourceCostText(p.sourceCostObservation):structureText(p.structureEvidence)),el(doc,'td','',p.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart enregistré':p.recordedBalance?.recordedAvailableEur!=null?balanceText(p.recordedBalance):'Non décisionnel'));
+          el(doc,'td','',commitmentText(p)),el(doc,'td','',postActualText(p)),el(doc,'td','',p.recordedBalance?.status==='RECORDED_OVER_BUDGET'?'Écart enregistré':p.recordedBalance?.recordedAvailableEur!=null?balanceText(p.recordedBalance):'Non décisionnel'));
         body.append(tr);
       }
       table.append(body);host.append(table);
@@ -224,7 +229,7 @@
           metric('Périmètre',({DIRECT:'Direct',MUTUALIZED:'Mutualisé'})[post.allocation_perimeter]||'À qualifier'),
           metric('Clé d’imputation',post.allocation_basis||'Non renseignée'),
           metric('Budget',post.budget?v7Money(post.budget.native,post.budget.currency):'Non renseigné'),
-          metric('Engagements',commitmentText(post)),metric(post.sourceCostObservation?'Coût source observé · réception relais':'Charges constatées',post.sourceCostObservation?sourceCostText(post.sourceCostObservation):structureText(post.structureEvidence)),metric('Disponible',balanceText(post.recordedBalance)),
+          metric('Engagements',commitmentText(post)),metric(post.sourceCostObservation?'Coût source observé · réception relais':'Charges constatées',postActualText(post)),metric('Disponible',balanceText(post.recordedBalance)),
           button('Fermer le détail',()=>{state.postId=null;render();}));
         if(canCost(model,'budget')&&typeof actions.reviseBudget==='function')detail.append(createV7BudgetForm(doc,model,post,actions));
         if((canCost(model,'commitment')||canCost(model,'actual'))&&typeof actions.openCommitment==='function'&&typeof actions.moveCommitment==='function')detail.append(createV7CommitmentForms(doc,model,post,actions));
@@ -370,7 +375,52 @@
       });
       return form;
     }
-    if(canCost(model,'actual')&&post.acceptsStructureActual===true&&typeof actions.recordActual==='function'){
+    if(canCost(model,'actual')&&post.acceptsPeriodActual===true&&typeof actions.recordActual==='function'){
+      const form=el(doc,'form','kmc-v7-budget-form');
+      form.append(el(doc,'h4','','Charge constatée · facture de période'));
+      function field(label,name,value=''){
+        const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,'input','kmc-filter-control');
+        input.name=name;input.value=value;input.required=true;wrap.append(input);form.append(wrap);return input;
+      }
+      const total=field('Montant total natif','amountNative'),currency=field('Devise ISO','currency',post.budget?.currency||'EUR');
+      currency.maxLength=3;
+      const fixed=field('Part fixe','fixedNative'),variable=field('Part variable','variableNative');
+      const evidence=field('Référence du justificatif (ligne de pièce)','evidenceRef');
+      const split=field('Justificatif de ventilation','splitEvidenceRef');
+      const nonOverlap=field('Preuve hors coûts transactionnels','nonOverlapEvidenceRef');
+      const submit=el(doc,'button','kmc-v7-action','Enregistrer la charge');submit.type='submit';
+      const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
+      form.append(el(doc,'p','kmc-v7-coverage','Indiquez explicitement 0 pour une composante absente. La ventilation et le taux de change sont contrôlés par le moteur.'),submit,feedback);
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(submit.disabled)return;
+        const decimal=x=>x.value.trim().replace(',','.');
+        const body={kind:'PERIOD_EXPENSE',periodStart:model.periodStart,currency:currency.value.trim().toUpperCase(),
+          amountNative:decimal(total),fixedNative:decimal(fixed),variableNative:decimal(variable),
+          evidenceRef:evidence.value.trim(),splitEvidenceRef:split.value.trim(),nonOverlapEvidenceRef:nonOverlap.value.trim()};
+        if(![body.amountNative,body.fixedNative,body.variableNative].every(x=>/^(0|[1-9][0-9]{0,13})(?:\.[0-9]{1,4})?$/.test(x))||
+          !/[1-9]/.test(body.amountNative)||!/^[A-Z]{3}$/.test(body.currency)||
+          [body.evidenceRef,body.splitEvidenceRef,body.nonOverlapEvidenceRef].some(x=>x.length<3)){feedback.textContent='Montants ou justificatifs invalides.';return;}
+        submit.disabled=true;
+        try{await actions.recordActual(post.id,body);feedback.textContent='Charge enregistrée.';}catch(err){feedback.textContent=err.message||'Constat refusé.';}finally{submit.disabled=false;}
+      });
+      section.append(form);
+      const facts=post.periodExpenseEvidence?.facts||[],reversed=new Set(facts.filter(f=>f.eventKind==='REVERSAL').map(f=>f.adjustsId));
+      for(const f of facts.filter(f=>f.eventKind==='ACCRUAL'&&!reversed.has(f.id))){
+        const detail=el(doc,'details','kmc-v7-commitment'),cancel=el(doc,'form','kmc-v7-budget-form');
+        detail.append(el(doc,'summary','','Corriger '+f.evidenceRef+' · '+v7Money(f.totalNative,f.currency)),cancel);
+        const label=el(doc,'label','kmc-filter-field','Justificatif de correction'),proof=el(doc,'input','kmc-filter-control');proof.required=true;label.append(proof);
+        const button=el(doc,'button','kmc-v7-action','Annuler le constat');button.type='submit';
+        const message=el(doc,'p','kmc-v7-coverage');message.setAttribute('role','status');
+        cancel.append(label,el(doc,'p','kmc-v7-coverage','Annulation intégrale et traçable, puis nouveau constat si nécessaire.'),button,message);
+        cancel.addEventListener('submit',async e=>{
+          e.preventDefault();if(button.disabled)return;
+          if(proof.value.trim().length<3){message.textContent='Justificatif requis.';return;}
+          button.disabled=true;
+          try{await actions.recordActual(post.id,{kind:'PERIOD_REVERSAL',periodStart:model.periodStart,adjustsId:f.id,evidenceRef:proof.value.trim()});message.textContent='Constat annulé.';}catch(err){message.textContent=err.message||'Correction refusée.';}finally{button.disabled=false;}
+        });
+        section.append(detail);
+      }
+    }else if(canCost(model,'actual')&&post.acceptsStructureActual===true&&typeof actions.recordActual==='function'){
       section.append(operation('Charge constatée','Enregistrer la charge',{currency:post.budget?.currency},({requestKey,...body})=>actions.recordActual(post.id,body)));
     }else if(post.acceptsStructureActual===false){
       const pending=post.referenceSourceStatus==='PENDING_MANUAL_AUTHORITY'||post.referenceSourceStatus==='PENDING_SOURCE_PROJECTION';
@@ -386,6 +436,8 @@
       block.append(operation('Libérer une partie','Libérer',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'RELEASE'})));
       const facts=(post.eligibleStructureFacts||[]).filter(f=>f.currency===k.currency);
       if(canCost(model,'consume')&&!k.requires_reconciliation&&facts.length)block.append(operation('Rapprocher une charge existante','Consommer l’engagement',{currency:k.currency,fixedCurrency:true},({currency,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_STRUCTURE'}),facts));
+      const invoices=(post.eligiblePeriodFacts||[]).filter(f=>f.currency===k.currency);
+      if(canCost(model,'consume')&&!k.requires_reconciliation&&invoices.length)block.append(operation('Rapprocher une facture complète','Consommer l’engagement',{currency:k.currency,fixedCurrency:true},({currency,structureEventId,...body})=>actions.moveCommitment(k.id,{...body,kind:'CONSUME_PERIOD_EXPENSE',periodExpenseEventId:structureEventId}),invoices));
       section.append(block);
     }
     return section;
@@ -621,6 +673,29 @@
           recognition.parcelCostEvidenceCount+' / '+recognition.handoffParcelCount+' colis avec des coûts documentés')
       );
       host.append(events);
+    }
+    const expense=recognition?.periodExpenseEvidence;
+    if(expense){
+      const review=el(doc,'section','kmc-v6-panel');
+      review.append(el(doc,'h4','','Charges variables de période'),metric('Dépenses variables documentées',amount(expense.documentedVariableKmf),
+        expense.status==='REVIEWED'?'Période revue':expense.status==='SHARED_VARIABLE_UNALLOCATED'?'Charges communes à imputer':'Revue des justificatifs requise'));
+      if(expense.sharedAllocationPending)review.append(el(doc,'p','kmc-v7-coverage','Charges communes non imputées : résultat marché non calculable.'));
+      if(canCost(model,'actual')&&actions?.reviewPeriodExpenses&&expense.evidenceHash&&!expense.reviewed){
+        const form=el(doc,'form','kmc-v7-budget-form'),label=el(doc,'label','kmc-filter-field','Justificatif de revue'),proof=el(doc,'input','kmc-filter-control');
+        proof.required=true;label.append(proof);
+        const check=el(doc,'input','');check.type='checkbox';const attestation=el(doc,'label','',' Toutes les dépenses de période ont été rapprochées, y compris les périodes sans charge.');attestation.append(check);
+        const button=el(doc,'button','kmc-v7-action','Valider la revue des dépenses');button.type='submit';
+        const feedback=el(doc,'p','kmc-v7-coverage');feedback.setAttribute('role','status');
+        form.append(label,attestation,button,feedback);
+        form.addEventListener('submit',async e=>{
+          e.preventDefault();if(button.disabled)return;
+          if(!check.checked||proof.value.trim().length<3){feedback.textContent='Confirmez la revue et renseignez le justificatif.';return;}
+          button.disabled=true;
+          try{await actions.reviewPeriodExpenses({periodStart:model.periodStart,evidenceHash:expense.evidenceHash,evidenceRef:proof.value.trim(),attested:true});feedback.textContent='Revue enregistrée.';}catch(err){feedback.textContent=err.message||'Revue refusée.';}finally{button.disabled=false;}
+        });
+        review.append(form);
+      }
+      host.append(review);
     }
     const panel=el(doc,'section','kmc-v6-panel'),controls=el(doc,'div','kmc-v7-families'),focus=el(doc,'div','kmc-v7-kpis'),chart=el(doc,'div','kmc-v6-chart');
     panel.append(el(doc,'h4','','Observation partielle achat + transport — non décisionnelle'),controls,focus,chart);
@@ -946,13 +1021,14 @@
               : workspace.jsonRequest(context.fetch,'/api/admin/costing/local-stock/receipt-lots/link',{method:'POST',body:{...body,receipt_id:id,market_code:context.requestedMarket}})
           }:{}),
           closePeriod:body=>mutate('closePeriod','/close-period',body),
+          reviewPeriodExpenses:body=>mutate('actual','/period-expense-review',body),
           reviseBudget:(id,body)=>mutate('budget','/posts/'+encodeURIComponent(id)+'/budget-revisions',body),
           openCommitment:(id,body)=>mutate('commitment','/posts/'+encodeURIComponent(id)+'/commitments',body),
           recordActual:(id,body)=>mutate('actual','/posts/'+encodeURIComponent(id)+'/actuals',body),
           createPost:(id,body)=>mutate('reference','/families/'+encodeURIComponent(id)+'/posts',body),
           initializeReferences:()=>mutate('reference','/initialize',{}),
           configureReference:body=>mutate('reference','/references',body),
-          moveCommitment:(id,body)=>mutate(body.kind==='CONSUME_STRUCTURE'?'consume':'commitment','/commitments/'+encodeURIComponent(id)+'/movements',body)
+          moveCommitment:(id,body)=>mutate(body.kind==='RELEASE'?'commitment':'consume','/commitments/'+encodeURIComponent(id)+'/movements',body)
         };
         if(model.preparationOnly){
           content.append(el(doc,'p','kmc-workspace-note','Configuration des référentiels et budgets prévisionnels. Charges constatées et engagements restent fermés avant activation.'));

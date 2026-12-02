@@ -10,6 +10,8 @@ on:
       - 'services/economic-cost-center-read-model.js'
       - 'routes/admin-pricing-workspace.js'
       - 'tests/integration/economic-cost-center-api-postgres.test.js'
+      - 'public/dashboards/canonical/js/pricing-economic-cockpit.js'
+      - 'tests/unit/canonical-pricing-economic-cockpit.test.js'
 permissions:
   contents: read
 jobs:
@@ -62,3 +64,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -h localhost -U komerce -d komerce_test -f docs/db/railway-live-schema.sql
           node scripts/ci-db-bootstrap.js
       - run: npx jest --runInBand --forceExit tests/integration/economic-cost-center-api-postgres.test.js
+      - run: npx jest --runInBand --no-coverage tests/unit/economic-cost-center-read-model.test.js tests/unit/economic-period-expense-service.test.js tests/unit/canonical-pricing-economic-cockpit.test.js

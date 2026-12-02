@@ -13,7 +13,7 @@ test('Atelier économique charge la surface cockpit fidèle au mock approuvé', 
   const source = fs.readFileSync(path.join(CANONICAL, 'js', 'pricing-economic-cockpit.js'), 'utf8');
   const css = fs.readFileSync(path.join(CANONICAL, 'css', 'pricing-economic-cockpit.css'), 'utf8');
 
-  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261201-eco-v13-2');
+  expect(index).toContain('/dashboards/canonical/js/pricing-economic-cockpit.js?v=261202-eco-v13-3');
   expect(index).toContain('/dashboards/canonical/css/pricing-economic-cockpit.css?v=261201-eco-v13-2');
   expect(source).toContain('Charges structurelles à couvrir');
   expect(source).toContain('Coûts variables');
@@ -161,7 +161,7 @@ test('trois colonnes : un libellé, la dernière valeur, une action ou un état 
   expect(css).toContain('grid-column: auto;');
   expect(css).toContain('overflow-x: auto;');
   expect(index).toContain('pricing-atelier-views.css?v=261031-fixed-label-1');
-  expect(index).toContain('pricing-economic-cockpit.js?v=261201-eco-v13-2');
+  expect(index).toContain('pricing-economic-cockpit.js?v=261202-eco-v13-3');
 });
 
 test('ajustements : enregistrement automatique (prix à la validation, coûts par champ), jamais à la frappe ni vide', () => {
@@ -241,4 +241,21 @@ describe('L4 — unité par valeur, signe, prix non décidé, applicabilité des
     expect(src).not.toContain('Enregistrer maintenant');
     expect(src).not.toContain('cockpitSaveAll');
   });
+});
+
+test('V13 period forms use the existing actual and commitment mutation paths with explicit evidence',()=>{
+ const cockpit=require('../../public/dashboards/canonical/js/pricing-economic-cockpit.js');
+ const make=tag=>({tag,className:'',textContent:'',children:[],dataset:{},attributes:{},events:{},value:'',
+   append(...children){this.children.push(...children)},appendChild(c){this.children.push(c);return c;},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,f){this.events[k]=f}});
+ const doc={createElement:make},model={central:true,periodStart:'2026-01-01'},post={id:'post',acceptsPeriodActual:true,acceptsStructureActual:false,commitments:[]};
+ const recordActual=jest.fn().mockResolvedValue({});
+ const section=cockpit.createV7CommitmentForms(doc,model,post,{recordActual,openCommitment:jest.fn(),moveCommitment:jest.fn()});
+ const walk=n=>[n,...n.children.flatMap(walk)],nodes=walk(section),form=nodes.find(n=>n.tag==='form');
+ const values={amountNative:'100',currency:'EUR',fixedNative:'60',variableNative:'40',evidenceRef:'invoice line',splitEvidenceRef:'contract split',nonOverlapEvidenceRef:'period only'};
+ for(const n of walk(form))if(values[n.name]!==undefined)n.value=values[n.name];
+ return form.events.submit({preventDefault(){}}).then(()=>{
+  expect(recordActual).toHaveBeenCalledWith('post',{kind:'PERIOD_EXPENSE',periodStart:'2026-01-01',...values});
+  const readonly=cockpit.createV7CommitmentForms(doc,{central:false,costCapabilities:{}},post,{recordActual,openCommitment:jest.fn(),moveCommitment:jest.fn()});
+  expect(walk(readonly).filter(n=>n.tag==='form')).toHaveLength(0);
+ });
 });

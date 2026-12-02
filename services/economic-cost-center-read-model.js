@@ -140,9 +140,11 @@ function eurString(value){const abs=(value<0n?-value:value).toString().padStart(
 // no inference that a missing invoice is a zero charge. Unmapped/cross-period
 // facts and corrected commitments prevent a misleading balance.
 function recordedPostBalance(post){
-  const budget=cents(post.budget?.eur),committed=cents(commitmentSummary([post]).totalEur),actual=cents(post.structureEvidence?.amountEur);
-  const e=post.structureEvidence;
-  if(!post.acceptsStructureActual||budget===null||committed===null||actual===null||!e||e.unmapped||e.crossPeriod||e.invalid)
+  const budget=cents(post.budget?.eur),committed=cents(commitmentSummary([post]).totalEur);
+  const period=post.periodExpenseEvidence,e=post.structureEvidence;
+  const actual=cents(post.acceptsPeriodActual?period?.amountEur:e?.amountEur);
+  const fixedMatches=post.acceptsPeriodActual?(period!=null&&(e?.amountKmf??'0.00')===period.fixedKmf):true;
+  if((!post.acceptsStructureActual&&!post.acceptsPeriodActual)||!fixedMatches||budget===null||committed===null||actual===null||!e||e.unmapped||e.crossPeriod||e.invalid)
     return {recordedActualEur:actual===null?null:eurString(actual),recordedAvailableEur:null,status:'NOT_RECONCILED',decisional:false};
   const available=budget-committed-actual;
   return {recordedActualEur:eurString(actual),recordedAvailableEur:eurString(available),status:available<0n?'RECORDED_OVER_BUDGET':'RECORDED_BALANCE',decisional:false};
@@ -1021,9 +1023,9 @@ async function projectHubActivity({centers,families,posts,structureEvents},proje
 }
 // Group read projection: only recorded external structure evidence and
 // administrative balances. Do not mix invoices, allocations or sales here.
-async function readConsolidatedReferences(client,periodStart,projectStructure){
+async function readConsolidatedReferences(client,periodStart,projectStructure,periodByPost={},projectPeriod=async x=>x){
   const {rows:posts}=await client.query(
-    `SELECT p.id,c.code AS center_code,c.market_id,m.code AS market_code,p.label,
+    `SELECT p.id,c.code AS center_code,c.market_id,m.code AS market_code,p.label,p.economic_nature,
         (p.structure_charge_id IS NOT NULL AND p.economic_nature='FIXED') AS "acceptsStructureActual",
         b.amount_eur::text AS budget_eur
        FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
@@ -1050,9 +1052,9 @@ async function readConsolidatedReferences(client,periodStart,projectStructure){
        WHERE e.economic_from < (($1::date+interval '1 month') AT TIME ZONE 'UTC')
          AND e.economic_to > ($1::date::timestamp AT TIME ZONE 'UTC')
        ORDER BY e.id`,[periodStart]);
-  return projectConsolidatedReferences(posts,commitments,events,projectStructure);
+  return projectConsolidatedReferences(posts,commitments,events,projectStructure,periodByPost,projectPeriod);
 }
-async function projectConsolidatedReferences(posts,commitments,events,projectStructure){
+async function projectConsolidatedReferences(posts,commitments,events,projectStructure,periodByPost={},projectPeriod=async x=>x){
   const definitions=analyticalCenterDefinitions();
   const valid=new Set(definitions.map(c=>c.code));
   const byPost=new Map(),eventByPost=new Map();
@@ -1060,6 +1062,9 @@ async function projectConsolidatedReferences(posts,commitments,events,projectStr
   for(const e of events){if(!eventByPost.has(e.post_id))eventByPost.set(e.post_id,[]);eventByPost.get(e.post_id).push(e);}
   const model=await Promise.all(posts.map(async p=>{
     const row={...p,budget:{eur:p.budget_eur},commitments:byPost.get(p.id)||[],structureEvidence:await projectStructure(eventByPost.get(p.id)||[])};
+    if(periodByPost[p.id]&&p.economic_nature==='MIXED'){
+      row.acceptsPeriodActual=true;row.periodExpenseEvidence=await projectPeriod(periodByPost[p.id]);
+    }
     row.recordedBalance=recordedPostBalance(row);return row;
   }));
   async function summarize(selected,sourceEvents){
@@ -1145,7 +1150,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const model=await Promise.all(posts.map(async p=>({...p,budget:p.budget_revision===null?null:{revision:p.budget_revision,currency:p.budget_currency,native:p.budget_native,eur:p.budget_eur},
       commitments:byPost.get(p.id)||[],eligibleStructureFacts:structureEvents.filter(e=>e.post_id===p.id&&e.whole_period&&e.consumable_native!=null&&/^[0-9]+(?:\.[0-9]+)?$/.test(e.consumable_native)&&/[1-9]/.test(e.consumable_native)).map(e=>({id:e.id,currency:e.currency,evidenceRef:e.evidence_ref,remainingNative:e.consumable_native})),structureEvidence:await projectStructure(structureEvents.filter(e=>e.post_id===p.id)),actual:null,available:null,coverage:'NOT_RECONCILED'})));
     for(const p of model)p.recordedBalance=recordedPostBalance(p);
-    const centerModels=await Promise.all(centers.map(async c=>({...c,budgetSummary:budgetSummary(model.filter(p=>p.center_id===c.id)),commitmentSummary:commitmentSummary(model.filter(p=>p.center_id===c.id)),structureEvidence:await projectStructure(structureEvents.filter(e=>e.center_id===c.id)),recordedBalance:recordedBalanceSummary(model.filter(p=>p.center_id===c.id))})));
+    // Centre totals are computed after the whole-invoice projection below.
     const structureEvidence=await projectStructure(structureEvents);
     const hubActivity=marketId===null?await projectHubActivity({centers,families,posts:model,structureEvents},projectStructure):null;
     const history=await loadShipmentActivity(client,marketId,input.periodStart,{includeHistory:true});
@@ -1155,10 +1160,23 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       profitability.salesEvidence = salesEvidence;
       profitability.recognitionEvidence = await loadPeriodRecognitionEvidence(client, marketId, input.periodStart);
     }
+    const periodByPost=profitability?.recognitionEvidence?.periodExpenseEvidence?.byPost??{};
+    const periodFxCache=new Map();
+    const projectPeriod=async evidence=>{
+      if(!evidence)return null;
+      const amount=evidence.totalKmf;
+      if(!periodFxCache.has(amount))periodFxCache.set(amount,(async()=>{
+        try{const x=await convert({amount,from:'KMF',to:'EUR',client});return {amountEur:x.amount_text,fxStatus:'GOVERNED_FIXED_PARITY_PROJECTION'};}
+        catch(e){if(e instanceof FxError&&e.code==='fx_rate_unavailable')return {amountEur:null,fxStatus:'FX_UNAVAILABLE'};throw e;}
+      })());
+      return {...evidence,...await periodFxCache.get(amount)};
+    };
     for(const p of model)if(p.referenceSourceStatus==='PERIOD_RESIDUAL'){
-      p.periodExpenseEvidence=profitability?.recognitionEvidence?.periodExpenseEvidence?.byPost?.[p.id]??null;
+      p.periodExpenseEvidence=await projectPeriod(periodByPost[p.id]??null);
       p.acceptsPeriodActual=true;
+      p.recordedBalance=recordedPostBalance(p);
     }
+    const centerModels=await Promise.all(centers.map(async c=>({...c,budgetSummary:budgetSummary(model.filter(p=>p.center_id===c.id)),commitmentSummary:commitmentSummary(model.filter(p=>p.center_id===c.id)),structureEvidence:await projectStructure(structureEvents.filter(e=>e.center_id===c.id)),recordedBalance:recordedBalanceSummary(model.filter(p=>p.center_id===c.id))})));
     const periodPosts=model.filter(p=>p.acceptsPeriodActual);
     if(periodPosts.length){
       const {rows:eligible}=await client.query(
@@ -1204,7 +1222,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     }
     const activityCurrencyProjection=await projectActivityCurrency(client,displayCurrency,activity,profitability,sourceCostObservations);
     const responsibleCandidates=costCapabilities.reference?await listResponsibleCandidates(client,marketId):[];
-    const consolidatedReferences=marketId===null?await readConsolidatedReferences(client,input.periodStart,projectStructure):null;
+    const consolidatedReferences=marketId===null?await readConsolidatedReferences(client,input.periodStart,projectStructure,periodByPost,projectPeriod):null;
     return {scope:input.marketCode===null?'GROUP':'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,costCapabilities,...(preparationOnly?{preparationOnly:true}:{}),readOnly:!Object.values(costCapabilities).some(Boolean),
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
       ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,recognizedPostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};

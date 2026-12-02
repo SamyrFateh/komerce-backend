@@ -403,3 +403,11 @@ test('result subtracts period variable exactly once, never total invoice or unal
  expect(projectGroupPeriodResult({...recognition,periodExpenseEvidence:{status:'REVIEW_REQUIRED',documentedVariableKmf:'40.00'}},fixed,risk)).toMatchObject({resultKmf:null,reasons:['PERIOD_EXPENSE_REVIEW_INCOMPLETE']});
  expect(projectGroupPeriodResult({...recognition,periodExpenseEvidence:{status:'SHARED_VARIABLE_UNALLOCATED',documentedVariableKmf:'0.00'}},fixed,risk)).toMatchObject({resultKmf:null,reasons:['SHARED_PERIOD_VARIABLE_UNALLOCATED']});
 });
+
+test('mixed recorded balance uses the full invoice, not its fixed component twice',()=>{
+ const p={acceptsPeriodActual:true,budget:{eur:'500.00'},commitments:[{remaining_eur:'40.00'}],
+   structureEvidence:{amountKmf:'60.00',amountEur:'60.00',unmapped:0,crossPeriod:0,invalid:0},
+   periodExpenseEvidence:{fixedKmf:'60.00',totalKmf:'100.00',amountEur:'100.00'}};
+ expect(recordedPostBalance(p)).toMatchObject({recordedActualEur:'100.00',recordedAvailableEur:'360.00'});
+ expect(recordedPostBalance({...p,structureEvidence:{...p.structureEvidence,amountKmf:'59.00'}})).toMatchObject({recordedAvailableEur:null});
+});
