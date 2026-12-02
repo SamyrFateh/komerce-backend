@@ -117,6 +117,30 @@ const ecoPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><met
 const { extractComponents } = require('./lib/v43-reference-components');
 const components = extractComponents(js, ast);
 
+// Couverture de la migration : la liste des destinations de la référence et celle
+// de l'autorité serveur doivent correspondre exactement au registre de suivi.
+// Registre de chantier uniquement : ne décide ni de l'affichage ni des droits.
+const coverage = require('./v43-front/reference-coverage.json');
+const { DESTINATION_ORDER } = require('../services/session-capabilities-service');
+const domainNode = [...taken.keys()].find(n => taken.get(n) === 'decl:kmDomains');
+const domainLiteral = domainNode && domainNode.declarations[0].init;
+if (!domainLiteral || domainLiteral.type !== 'ArrayExpression') throw new Error('domaines V43 inattendus');
+const referenceDestinations = domainLiteral.elements.flatMap(n => {
+  if (n.type !== 'ArrayExpression' || n.elements[2]?.type !== 'ArrayExpression') throw new Error('domaine V43 inattendu');
+  return n.elements[2].elements.map(x => { if (x.type !== 'StringLiteral') throw new Error('destination V43 inattendue'); return x.value; });
+});
+// L'ajout Communications est lui-même un statement de la référence, sélectionné par KEEP.
+if (![...taken.values()].includes("expr:kmDomains.find(d=>d[0]==='records')[2].push('communications');")) throw new Error('destination communications absente');
+referenceDestinations.push('communications');
+const sameKeys = (a,b) => a.length === b.length && new Set(a).size === a.length && [...a].sort().join('|') === [...b].sort().join('|');
+if (!sameKeys(referenceDestinations, DESTINATION_ORDER) || !sameKeys(referenceDestinations, Object.keys(coverage))) throw new Error('couverture V43 incomplète ou divergente');
+for (const [id, row] of Object.entries(coverage)) {
+  if (!['extracted','hybrid','pending'].includes(row.render) || !['connected','connected_with_gaps','pending'].includes(row.read) || !row.lot) throw new Error('statut de couverture V43 invalide : ' + id);
+}
+// Les vues anciennes ne peuvent pas être certifiées sur une simple déclaration.
+for (const id of ['relay','eco','cash']) if (coverage[id].render === 'extracted') throw new Error('preuve de génération du corps ' + id + ' à ajouter avant certification');
+
+
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main>'

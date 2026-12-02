@@ -45,3 +45,6 @@ Lecture du sous-total documenté via finance/market/:code?period=30 (pas pour re
 
 ## Correction de méthode — standard V43
 Le propriétaire réaffirme maquette=front. Les prochains rendus doivent être extraits par un builder déterministe, avec transformations uniques et explicites pour données, CSP et droits. Les adaptateurs et lectures restent acquis. Premier socle en WIP : composants communs panel/tabs et structure Flux financiers extraits de la référence, utilisés par Finance. Garde des fonctions réservées et de l'état de navigation. Ce n'est pas encore la conversion intégrale des vues Finance/ECO/Relais ; aucun GO parité. Pas de nouveau design. Prochain delta : étendre l'extraction aux corps de page et aux autres destinations. Les tests de contrat continuent, pixel = garde finale.
+
+## Standard exhaustif V43
+Run 46970038708 vert (59 unitaires, 12 Chromium). Registre de couverture 20 destinations vérifié au build contre référence et serveur ; 1 extrait (Hub), 3 hybrides (Relais/ECO/Finance), 16 à convertir/raccorder. Voir COUVERTURE_STANDARD_V43.md. Garde cash : 67,096 % après déplacement des blocs, écart structurel non résolu. Aucun GO de parité. Les 355 gestes restent à suivre indépendamment. Aucune bascule.
