@@ -36,17 +36,20 @@ jobs:
           npm run arch:impact -- services/hub-opaque-labels.js
           npm run agent:context -- --pack route --files routes/admin-operations-workspace.js
           npm run arch:impact -- routes/admin-operations-workspace.js
+          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/international-journey-panel.js
+          npm run arch:impact -- public/dashboards/canonical/js/international-journey-panel.js
       - name: Check targeted syntax
         run: |
           node --check tests/staging-canonical/hub-director-readonly.spec.js
           node --check public/dashboards/canonical/js/operations-workspace.js
+          node --check public/dashboards/canonical/js/international-journey-panel.js
           node --check services/hub-procurement-dossier.js
           node --check services/international-shipment-journey.js
           node --check services/hub-opaque-labels.js
           node --check routes/admin-operations-workspace.js
       - name: Targeted workspace unit tests on implementation changes
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
-        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js tests/unit/hub-procurement-dossier-sim-scope.test.js tests/unit/international-shipment-journey.test.js tests/unit/hub-opaque-labels.test.js tests/unit/admin-operations-workspace-opaque-qr.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js tests/unit/hub-procurement-dossier-sim-scope.test.js tests/unit/international-shipment-journey.test.js tests/unit/hub-opaque-labels.test.js tests/unit/admin-operations-workspace-opaque-qr.test.js tests/unit/international-journey-panel.test.js
       - name: Install Chromium for targeted workshop proofs
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
         run: npx playwright install --with-deps chromium
