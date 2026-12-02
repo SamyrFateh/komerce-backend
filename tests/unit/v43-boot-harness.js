@@ -10,11 +10,11 @@ async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
   const main = el();
   const document = { querySelector: () => main, getElementById: id => nodes[id] || main, addEventListener: jest.fn() };
   const parent = { postMessage: jest.fn() };
-  const window = { [adapterKey]: adapter, [viewsKey]: views, parent };
+  const window = { [adapterKey]: adapter, [viewsKey]: views, parent, addEventListener: jest.fn() };
   const fetch = jest.fn(async () => ({ ok: true, json: async () => ({}) }));
   new Function('window', 'document', 'fetch', 'console', 'location', read(file))(window, document, fetch, { error() {} }, { origin: 'http://x' });
   await new Promise(r => setImmediate(r));
-  return { main, nodes, parent, document, fetch, views };
+  return { main, nodes, parent, document, fetch, views, window };
 }
 const ecoCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43EcoAdapter', adapter: { load, loadBilling: async () => ({}) }, viewsKey: 'V43EcoViews', views, ids: ['scope', 'period'] });
 const finCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43FinanceAdapter', adapter: { load, loadTab: async s => s }, viewsKey: 'V43FinanceViews', views, ids: [] });
@@ -23,4 +23,7 @@ const opsCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43OpsAd
 
 const shippingCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43ShippingAdapter', adapter: { load }, viewsKey: 'V43ShippingViews', views, ids: [] });
 
-module.exports = { boot, ecoCfg, finCfg, opsCfg, shippingCfg };
+const pilotCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43PilotAdapter', adapter: { load }, viewsKey: 'V43PilotViews', views, ids: [] });
+const commerceCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43CommerceAdapter', adapter: { load }, viewsKey: 'V43CommerceViews', views, ids: [] });
+
+module.exports = { boot, ecoCfg, finCfg, opsCfg, shippingCfg, pilotCfg, commerceCfg };

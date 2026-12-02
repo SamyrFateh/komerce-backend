@@ -1,0 +1,50 @@
+/**
+ * Adaptateur Commerce V43 : lecture serveur -> état d'affichage. Fonction pure `build`, lecture GET seule dans `load`.
+ * Lecture : GET /api/admin/dashboard/commerce/market/:code?period=N (routes/admin-dashboard-market.js ; services/dashboard-commerce.js buildCommerce : @db-write none, SELECT seuls ;
+ * projection en devise du marché par services/dashboard-metrics/market-currency.js). Seuls les champs de la maquette sont projetés : ventes payées, commandes créées, acheteurs payants
+ * (cohorte), assortiment (produits vendus). La marge et les signaux de rentabilité ne sont PAS lus (la rentabilité vient d'ECO). Aucun calcul : valeur absente = null (« Non projeté »).
+ * Contrat de champs : tests/unit/v43-commerce-adapter-contract.test.js (variables `$`).
+ */
+(function (root) {
+  'use strict';
+  const COMMERCE = '/api/admin/dashboard/commerce/market/';
+  const PERIODS = ['7 jours', '30 jours', '90 jours'];
+  const nz = v => (v === undefined || v === '' ? null : v);
+  const NOT_MARGIN = ['negative_margin', 'costing_incomplete'];
+  function scopesFor($caps) {
+    if (!$caps || !($caps.destinations || []).includes('commerce')) return [];
+    return ($caps.markets || []).map($mk => $mk.market_code);
+  }
+  const find = ($list, key) => ($list || []).find($k => $k && $k.key === key) || null;
+  const amount = $k => ($k && $k.value != null ? { value: String($k.value), unit: nz($k.unit) } : null);
+  function build({ caps, market, period, data }) {
+    const $caps = caps || {}, scopes = scopesFor($caps);
+    if (!scopes.length) return { denied: true };
+    if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
+    const $c = (data && data.commerce) || null;
+    const $b = $c && $c.buyer_cohort ? $c.buyer_cohort : null;
+    return { denied: false, role: $caps.role, scopes, market, period: PERIODS.includes(period) ? period : '30 jours', caps: $caps,
+      scope: $c && $c.scope && $c.scope.market ? { name: nz($c.scope.market.name), currency: nz($c.scope.market.currency) } : null,
+      generatedAt: $c && $c.data_quality ? nz($c.data_quality.generated_at) : null,
+      kpis: $c ? { paid: amount(find($c.kpis, 'ca_encaisse')), orders: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'cmds_creees')),
+        basket: amount(find($c.kpis, 'panier_moyen')), soldProducts: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'produits_actifs_vendus')) } : null,
+      buyers: $b ? { paid: $b.paid_buyers == null ? null : String($b.paid_buyers), completeness: nz($b.completeness), unidentified: $b.unidentified_paid_orders == null ? null : String($b.unidentified_paid_orders) } : null,
+      products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), quantity: $p.quantity == null ? null : String($p.quantity),
+        revenue: $p.revenue_display && $p.revenue_display.value != null ? { value: String($p.revenue_display.value), unit: nz($p.revenue_display.unit) } : ($p.revenue_kmf == null ? null : { value: String($p.revenue_kmf), unit: 'KMF' }) })) : null,
+      signals: $c ? ($c.decision_signals || []).filter($s => !NOT_MARGIN.includes($s.kind)).map($s => ({ key: nz($s.key), severity: nz($s.severity), label: nz($s.label), helper: nz($s.helper), count: $s.value_count == null ? null : String($s.value_count) })) : null,
+      window: $c && $c.period_definition ? { from: nz($c.period_definition.from), to: nz($c.period_definition.to), timezone: nz($c.period_definition.timezone) } : null };
+  }
+  async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
+  /** Chargement initial : capacités puis lecture du marché et de la période choisis (un seul appel) ; un marché hors périmètre n'appelle rien. */
+  async function load(fetchJson, { market, period } = {}) {
+    const caps = await fetchJson('/api/market-delegation/session/capabilities');
+    const scopes = scopesFor(caps);
+    if (!scopes.length) return { denied: true, caps, data: {} };
+    const code = market || scopes[0], per = PERIODS.includes(period) ? period : '30 jours';
+    if (!scopes.includes(code)) return { ...build({ caps, market: code, period: per }), caps, data: {} };
+    const data = { commerce: await optional(fetchJson, COMMERCE + encodeURIComponent(code) + '?period=' + parseInt(per, 10)) };
+    return { ...build({ caps, market: code, period: per, data }), caps, data };
+  }
+  const api = { build, load, scopesFor, PERIODS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43CommerceAdapter = api;
+})(typeof window !== 'undefined' ? window : globalThis);

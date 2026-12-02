@@ -1,0 +1,56 @@
+/**
+ * Adaptateur Pilotage V43 : lectures serveur -> état d'affichage. Fonction pure `build`, lectures GET seules dans `load`.
+ * Lectures (routes/admin-dashboard-market.js ; services/dashboard-pilotage-market.js, dashboard-commerce.js : @db-write none, aucun INSERT/UPDATE/DELETE sur le chemin) :
+ *  - GET /api/admin/dashboard/unified/market/:code?period=N : KPIs du marché (ventes payées, exceptions critiques, retards critiques) et Résultat économique, lu par le serveur
+ *    dans le lecteur ECO (readMarketPeriodDecision, transaction READ ONLY) : la rentabilité n'est JAMAIS recalculée ici ;
+ *  - GET /api/admin/dashboard/commerce/market/:code?period=N : seul le sous-total `collected` (journal client daté, customerCashSubtotal) alimente « Encaissements nets attestés ».
+ * Aucun calcul : valeurs serveur telles quelles ; une valeur absente ou un refus = null (« Non projeté »), jamais zéro.
+ * Contrat de champs : tests/unit/v43-pilot-adapter-contract.test.js (variables `$`).
+ */
+(function (root) {
+  'use strict';
+  const UNIFIED = '/api/admin/dashboard/unified/market/', COMMERCE = '/api/admin/dashboard/commerce/market/';
+  const PERIODS = ['7 jours', '30 jours', '90 jours'];
+  const nz = v => (v === undefined || v === '' ? null : v);
+  /** La destination `pilot` est centrale (admin) ; marchés = marchés affectés de la session. */
+  function scopesFor($caps) {
+    if (!$caps || !($caps.destinations || []).includes('pilot')) return [];
+    return ($caps.markets || []).map($mk => $mk.market_code);
+  }
+  const find = ($list, key) => ($list || []).find($k => $k && $k.key === key) || null;
+  const value = $k => ($k && $k.value != null ? { value: String($k.value), unit: nz($k.unit) } : null);
+  function build({ caps, market, period, data }) {
+    const $caps = caps || {}, scopes = scopesFor($caps);
+    if (!scopes.length) return { denied: true };
+    if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
+    const $u = (data && data.unified) || null, $c = (data && data.commerce) || null;
+    const $all = $u ? ($u.kpis_global || []).concat(...($u.view_blocks || []).map($b => $b.kpis_summary || [])) : [];
+    const $res = find($all, 'economic_period_result'), $dq = ($res && $res.data_quality) || {};
+    const cur = $u && $u.scope && $u.scope.market ? nz($u.scope.market.currency) : null;
+    const $col = $c && $c.collected && $c.collected.available === true ? $c.collected : null;
+    const $native = $col ? ($col.native_net || []).find($n => $n.currency === cur) : null;
+    return { denied: false, role: $caps.role, scopes, market, period: PERIODS.includes(period) ? period : '30 jours', caps: $caps,
+      scope: $u && $u.scope && $u.scope.market ? { name: nz($u.scope.market.name), currency: cur } : null,
+      generatedAt: $u && $u.data_quality ? nz($u.data_quality.generated_at) : null,
+      kpis: $u ? { paid: value(find($all, 'ca_encaisse')), alerts: value(find($all, 'alertes_critiques')), delays: value(find($all, 'retards_critiques')),
+        result: $res ? { ...value($res), status: nz($dq.status), month: nz($dq.period_start), reasons: reasonsOf($dq) } : null } : null,
+      cash: $native ? { value: String($native.total), unit: cur, partial: $col.eur_partial === true } : null,
+      clocks: $u && $u.decision_clocks ? { flow: $u.decision_clocks.flow || null, economic: $u.decision_clocks.economic || null } : null };
+  }
+  const reasonsOf = $dq => (Array.isArray($dq.reasons) ? $dq.reasons.map(String) : []);
+  async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
+  /** Chargement initial : capacités, puis lecture du marché choisi (deux GET) ; un marché hors périmètre n'appelle rien. */
+  async function load(fetchJson, { market, period } = {}) {
+    const caps = await fetchJson('/api/market-delegation/session/capabilities');
+    const scopes = scopesFor(caps);
+    if (!scopes.length) return { denied: true, caps, data: {} };
+    const code = market || scopes[0], per = PERIODS.includes(period) ? period : '30 jours';
+    if (!scopes.includes(code)) return { ...build({ caps, market: code, period: per }), caps, data: {} };
+    const q = encodeURIComponent(code) + '?period=' + parseInt(per, 10);
+    const [unified, commerce] = await Promise.all([optional(fetchJson, UNIFIED + q), optional(fetchJson, COMMERCE + q)]);
+    const data = { unified, commerce };
+    return { ...build({ caps, market: code, period: per, data }), caps, data };
+  }
+  const api = { build, load, scopesFor, PERIODS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43PilotAdapter = api;
+})(typeof window !== 'undefined' ? window : globalThis);

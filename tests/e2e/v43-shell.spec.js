@@ -42,7 +42,8 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
   await expect(page.locator('#nav')).toHaveCount(1);
   await expect(page.locator('select#role, #actor, #resetPanel')).toHaveCount(0);
   await expect(page.locator('#market option')).toHaveText(['Tous les marchés autorisés', 'Marché CM', 'Marché KM']);
-  await expect(page.locator('[data-projection="non-projete"]')).toBeVisible();
+  // Pilotage (destination d'arrivée) est un module extrait : lectures absentes de l'API simulée -> « Non projeté » dans le cadre, jamais un zéro.
+  await expect(page.frameLocator('iframe[title="Pilotage"]').locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });
 
@@ -81,7 +82,7 @@ test('Hub : iframe same-origin, tableau PO rendu par l\'adaptateur V42 depuis l\
   await mount(page, { me: 'admin' });
   await domains(page).filter({ hasText: 'Opérations' }).click();
   await dests(page).filter({ hasText: /^Hub$/ }).click();
-  const frame = page.frameLocator('iframe.integrated-frame');
+  const frame = page.frameLocator('iframe[title="Hub"]');
   await expect(frame.locator('#app [data-do="open"]').first()).toBeVisible({ timeout: 10000 });
   await expect(page.locator('#main')).toBeHidden();
 });
