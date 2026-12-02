@@ -550,6 +550,7 @@ module.exports = {
       'dashboards/canonical/css/hub-workstation.css',
       'dashboards/canonical/css/hub-v42-tokens.css',
       'dashboards/canonical/css/hub-v42-board.css',
+      'dashboards/canonical/css/hub-v42-shared.css',
       'dashboards/canonical/css/hub-agent-workspace-focus.css',
       'dashboards/canonical/js/hub-live-cockpit.js',
       'dashboards/canonical/css/hub-live-cockpit.css',

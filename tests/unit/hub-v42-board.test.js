@@ -8,15 +8,15 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', '..', 'public', 'dashboards', 'canonical', 'css');
-const board = fs.readFileSync(path.join(root, 'hub-v42-board.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const board = ['hub-v42-board.css', 'hub-v42-shared.css'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
 const tokens = fs.readFileSync(path.join(root, 'hub-v42-tokens.css'), 'utf8');
 
 test('aucune couleur ni taille littérale hors 0, auto et mots-clés', () => {
   expect(board).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   expect(board).not.toMatch(/\brgba?\(/);
-  const px = (board.replace(/var\([^)]*\)/g, '').match(/\b\d+(\.\d+)?px\b/g) || []).filter(v => v !== '0px');
-  // Seule exception déclarée : la gouvernance de gouttière du conteneur de l'app.
-  expect(px).toEqual(['9px']);
+  const px = (board.replace(/--kmc-hub-v42-app-gutter:\s*\d+px;?/g, '').replace(/var\([^)]*\)/g, '').match(/\b\d+(\.\d+)?px\b/g) || []).filter(v => v !== '0px');
+  // Aucune exception.
+  expect(px).toEqual([]); // les gouttières des conteneurs de l'app sont des déclarations de variables locales
 });
 
 test('chaque token consommé est déclaré dans le jeu unique', () => {

@@ -21,8 +21,10 @@ const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'responsable-hub
 const MASK_CSS = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}';
 // Exclusions (décision 1) : shell et bandeau prototype ; barres de défilement neutralisées des deux côtés.
 const NEUTRAL_CSS = '::-webkit-scrollbar{display:none}html{scrollbar-width:none}[data-hub-focus-toggle],.kmc-hub-global-toolbar,[data-hub-scanner-dock]{display:none!important}';
+// Masque explicite : QR de test du prototype (artefact de la maquette, absent de l'app — décision de la phase D).
+const MAQ_ONLY_CSS = '.scan-test{display:none!important}';
 // Racine de contenu : le cadre comparé est l'union des rectangles de ses enfants (même origine des deux côtés).
-const MAQ_CONTENT = '#app', APP_CONTENT = { hub: '.kmc-hub-po-visual', relay: '.kmc-relay-v42', transit: '[data-transit-v42]' };
+const MAQ_CONTENT = '#app', APP_CONTENT = { hub: '.kmc-hub-po-visual', relay: '.kmc-relay-v42', transit: '.kmc-operations-workspace' };
 async function shoot(page, sel) {
   const clip = await page.evaluate(s => {
     const rs = [...document.querySelector(s).children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
@@ -56,7 +58,7 @@ for (const sc of SCENARIOS.filter(s => !only || s.id.startsWith(only))) {
       await openMaquette(pm, sc.actor, { state: { ...seed, actor: sc.actor } });
       await sc.maq(pm);
       await pm.addStyleTag({ content: MASK_CSS });
-      await pm.addStyleTag({ content: NEUTRAL_CSS });
+      await pm.addStyleTag({ content: NEUTRAL_CSS + MAQ_ONLY_CSS });
       const bufM = await shoot(pm, MAQ_CONTENT);
       try {
         const kind = sc.mount || 'hub', APP_ROOT = ROOTS[kind];

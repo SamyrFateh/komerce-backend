@@ -14,7 +14,7 @@ test('un seul bloc de déclaration, sous les trois racines des postes V42', () =
   const blocks = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^}]*\}/g) || [];
   expect(blocks).toHaveLength(1);
   const selector = blocks[0].split('{')[0];
-  for (const s of ['.kmc-hub-app.is-v42-chrome', '.kmc-relay-v42', '[data-transit-v42]']) expect(selector).toContain(s);
+  for (const s of ['.kmc-hub-app.is-v42-chrome', '.kmc-relay-v42', '[data-transit-v42]', '.kmc-operations-workspace:has([data-transit-v42])']) expect(selector).toContain(s);
 });
 
 test('toutes les déclarations portent le préfixe --kmc-hub-v42-', () => {

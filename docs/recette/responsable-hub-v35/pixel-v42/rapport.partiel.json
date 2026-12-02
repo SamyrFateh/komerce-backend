@@ -3,339 +3,199 @@
  "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
  "resultats": [
   {
-   "id": "direction/tableau",
+   "id": "transitaire/tableau",
    "statut": "mesuré",
    "etat": "départ",
    "geometrie": [
     {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "x",
-     "maquette": 6,
+     "role": "titre",
+     "prop": "nombre",
+     "maquette": 1,
      "app": 0
     },
     {
-     "role": "onglet",
+     "role": "etape",
      "i": 0,
-     "texte": "Opérations",
+     "texte": "·\nCommandes clients",
      "prop": "y",
-     "maquette": 62,
-     "app": 58
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "onglet",
+     "role": "etape",
      "i": 0,
-     "texte": "Opérations",
-     "prop": "w",
-     "maquette": 94,
-     "app": 106
+     "texte": "·\nCommandes clients",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
     },
     {
-     "role": "onglet",
+     "role": "etape",
      "i": 0,
-     "texte": "Opérations",
-     "prop": "h",
-     "maquette": 34,
-     "app": 41
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
+     "texte": "·\nCommandes clients",
      "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(255, 255, 255)"
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
     },
     {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "borderTopWidth",
-     "maquette": "0px",
-     "app": "1px"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "borderTopColor",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(203, 215, 225)"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "7px"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "paddingTop",
-     "maquette": "7px",
-     "app": "10px"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "paddingLeft",
-     "maquette": "9px",
-     "app": "14px"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "boxShadow",
-     "maquette": "none",
-     "app": "rgb(23, 98, 167) 0px 3px 0px 0px inset"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
+     "role": "etape",
      "i": 1,
-     "texte": "Achats\n4",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
+     "texte": "·\nAchats",
+     "prop": "y",
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
+     "role": "etape",
      "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "texte": "·\nAchats",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
     },
     {
-     "role": "carte",
+     "role": "etape",
+     "i": 1,
+     "texte": "·\nAchats",
+     "prop": "backgroundColor",
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
+    },
+    {
+     "role": "etape",
      "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "texte": "·\nRéception Hub",
+     "prop": "y",
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "carte",
+     "role": "etape",
+     "i": 2,
+     "texte": "·\nRéception Hub",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
+    },
+    {
+     "role": "etape",
+     "i": 2,
+     "texte": "·\nRéception Hub",
+     "prop": "backgroundColor",
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
+    },
+    {
+     "role": "etape",
      "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "texte": "·\nEmballage",
+     "prop": "y",
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "carte",
+     "role": "etape",
+     "i": 3,
+     "texte": "·\nEmballage",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
+    },
+    {
+     "role": "etape",
+     "i": 3,
+     "texte": "·\nEmballage",
+     "prop": "backgroundColor",
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
+    },
+    {
+     "role": "etape",
      "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "texte": "·\nExpédition",
+     "prop": "y",
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "carte",
+     "role": "etape",
+     "i": 4,
+     "texte": "·\nExpédition",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
+    },
+    {
+     "role": "etape",
+     "i": 4,
+     "texte": "·\nExpédition",
+     "prop": "backgroundColor",
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
+    },
+    {
+     "role": "etape",
      "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "texte": "·\nRéception Relais",
+     "prop": "y",
+     "maquette": 207,
+     "app": 258
     },
     {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "role": "etape",
+     "i": 5,
+     "texte": "·\nRéception Relais",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "\"Segoe UI Variable Text\", \"Segoe UI\", system-ui, -apple-system, BlinkMacSystemFont, \"Helvetica Neue\", Arial, sans-serif"
     },
     {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
+     "role": "etape",
+     "i": 5,
+     "texte": "·\nRéception Relais",
      "prop": "backgroundColor",
-     "maquette": "rgb(255, 248, 233)",
-     "app": "rgb(240, 248, 242)"
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgb(245, 246, 248)"
     },
     {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "borderTopColor",
-     "maquette": "rgb(236, 218, 181)",
-     "app": "rgb(225, 231, 239)"
+     "role": "bouton",
+     "prop": "nombre",
+     "maquette": 1,
+     "app": 2
     },
     {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "role": "bouton",
+     "i": 0,
+     "texte": "Activer le scanner",
+     "prop": "x",
+     "maquette": 156,
+     "app": 177
     },
     {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "backgroundColor",
-     "maquette": "rgb(255, 248, 233)",
-     "app": "rgb(240, 248, 242)"
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "borderTopColor",
-     "maquette": "rgb(236, 218, 181)",
-     "app": "rgb(225, 231, 239)"
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
+     "role": "bouton",
+     "i": 0,
+     "texte": "Activer le scanner",
+     "prop": "y",
+     "maquette": 13,
+     "app": 28
     },
     {
      "role": "h2",
      "prop": "nombre",
      "maquette": 0,
-     "app": 1
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "0px"
+     "app": 2
     }
    ],
-   "diffPixels": 47272,
-   "totalPixels": 1048288,
-   "pct": 4.509,
+   "diffPixels": 474979,
+   "totalPixels": 576912,
+   "pct": 82.331,
    "sizeMaquette": [
-    1394,
-    752
+    714,
+    337
    ],
    "sizeApp": [
-    1394,
-    752
+    714,
+    808
    ]
   }
  ]

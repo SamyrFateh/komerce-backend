@@ -10,7 +10,7 @@ const { openMaquette } = require('./maquette');
 
 const OUT_JSON = path.join(__dirname, '..', '..', '..', 'docs', 'recette', 'responsable-hub-v35', 'pixel-v42', 'tokens-extracted.json');
 const OUT_CSS = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'canonical', 'css', 'hub-v42-tokens.css');
-const ROOTS = '.kmc-hub-app.is-v42-chrome,\n.kmc-relay-v42,\n[data-transit-v42]';
+const ROOTS = '.kmc-hub-app.is-v42-chrome,\n.kmc-relay-v42,\n[data-transit-v42],\n.kmc-operations-workspace:has([data-transit-v42])';
 
 // rôle sémantique -> sélecteur dans le DOM de la MAQUETTE (premier élément trouvé dans l'un des écrans échantillonnés).
 const ROLES = [
@@ -29,7 +29,7 @@ const ROLES = [
   ['qr-label', '.qr-label'], ['code', '.code'], ['comments', '.comments'], ['message', '.message'], ['avatar', '.avatar'],
   ['workspace-box', '.workspace-box'], ['workspace-article', '.workspace-article'], ['box-current', '.box-current'], ['pack-head', '.pack-head'],
   ['exception-lane', '.exception-board .lane'], ['exception-count', '.exception-board .count'],
-  ['scanner-bar', '.scannerbar, .scanner-bar, .scanner'], ['relay-title', 'h2'], ['relay-tab', '.relay-tabs button, .tabs button'],
+  ['scanner', '.scannerbar'], ['flow-step-label', '.v34-step span'], ['shell-carrier', 'main.shell.carrier-shell'], ['relay-head', '.v41-head'], ['scanner-title', '.scannerbar b'], ['scanner-state', '.scanner-state'], ['scanner-button', '.scannerbar button.primary'], ['scanner-caption', '.scanner-caption'], ['scanner-last', '.scan-last'], ['scanner-count', '.scan-count'], ['relay-title', 'h2'], ['relay-tab', '.relay-tabs button, .tabs button'],
 ];
 const PROPS = {
   'font-family': 'fontFamily', 'font-size': 'fontSize', 'font-weight': 'fontWeight', 'line-height': 'lineHeight', 'letter-spacing': 'letterSpacing',
