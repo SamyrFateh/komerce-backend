@@ -32,7 +32,7 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 test.beforeEach(() => { test.skip(!process.env.PIXEL_V42, 'pilote pixel V42 : PIXEL_V42=1'); });
 const results = [];
-test.afterAll(() => { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, only ? 'pilote.partiel.json' : 'pilote.json'), JSON.stringify({ viewport: '1440x900@1', resultats: results }, null, 1) + '\n'); });
+test.afterAll(() => { if (!process.env.PIXEL_V42) return; fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, only ? 'pilote.partiel.json' : 'pilote.json'), JSON.stringify({ viewport: '1440x900@1', resultats: results }, null, 1) + '\n'); });
 
 async function shootApp(page) {
   const clip = await page.evaluate(() => { const rs = [...document.querySelector('#app').children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height); const x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top)); return { x: x + scrollX, y: y + scrollY, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y }; });
