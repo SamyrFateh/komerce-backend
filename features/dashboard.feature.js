@@ -771,6 +771,7 @@ module.exports = {
       'tests/unit/v43-tokens.test.js',
       'tests/unit/v43-hub-adapter.test.js',
       'tests/unit/v43-relay-adapter-contract.test.js',
+      'tests/unit/relay-boot.test.js',
       'tests/unit/hub-adapter.test.js',
       'tests/unit/hub-boot.test.js',
       'tests/unit/hub-render.test.js',
