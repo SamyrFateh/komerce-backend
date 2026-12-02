@@ -800,6 +800,7 @@ module.exports = {
       'tests/unit/v43-eco-adapter-contract.test.js',
       'tests/unit/v43-finance-adapter-contract.test.js',
       'tests/unit/v43-ops-adapter-contract.test.js',
+      'tests/unit/v43-ops-boot.test.js',
       'tests/unit/v43-eco-boot.test.js',
       'tests/unit/v43-finance-boot.test.js',
       'tests/unit/v43-boot-harness.js',
