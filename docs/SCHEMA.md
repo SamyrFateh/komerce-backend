@@ -291,7 +291,7 @@ Voir invariants I-05 et I-06 dans `ZONE_IMPACT.md`. Source de vérité : `servic
 | `economic_cost_centers` | Référentiel de centres groupe ou marché, responsable explicite avant activation. **Migration 430 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `economic_cost_families` | Familles extensibles par centre, sans source de dépenses. **Migration 430 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `economic_cost_resources` | Ressources identifiées par centre, sans écriture de coût. **Migration 430 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
-| `economic_cost_posts` | Postes classés nature/périmètre/base causale, liens structure existants à scope identique, aucun journal de réel. **Migration 430 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
+| `economic_cost_posts` | Postes classés nature/périmètre/base causale, liens structure existants à scope identique, aucun journal de réel. **Migration 430 — promue le 2026-11-29 (schema-promote, dump live verifie).** **Migration 464 (`intended_migration_schema`) : lien N3 autorisé sur poste mixte pour sa seule composante fixe, appariement immuable et contrôlé.** |
 | `economic_sku_rail_selection_events` | Retrait et réouverture versionnés, pour une variante, un marché et un rail, avec décision et preuve. Migration 435 ajoute `decision_source`. Une décision `MANUAL` exige un acteur humain. Une décision `POLICY_AUTOMATION` autorise uniquement un retrait et conserve `actor_id` à NULL. **Migration 434 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `hub_internal_invoices` | Factures internes du Hub, montants KMF et équivalents EUR/XAF figés dans le relevé source, avec attestation unique du règlement reçu. **Migration 452 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
 | `economic_group_period_closures` | Validation Direction append-only du mois groupe, avec empreinte des preuves, justificatif et acteur. Un changement de preuve rend la validation précédente obsolète. **Migration 451 — promue le 2026-11-29 (schema-promote, dump live verifie).** |
@@ -1109,3 +1109,11 @@ Migration 459 (`intended_migration_schema`) : `hub_physical_units.gross_weight_k
 Migration 462 (`intended_migration_schema`) : `international_shipment_relay_receipts.box_unit_id` uuid nullable (FK `hub_physical_units`) rend l'attestation de réception relais additive par (expédition, article, KOMBOX), pour qu'une même ligne répartie sur deux KOMBOX arrivant à des moments différents se reçoive box par box. Unicité `(shipment_id, order_item_id, COALESCE(box_unit_id, nil))` ; `NULL` = attestation d'article historique couvrant toutes les KOMBOX ; une attestation d'article et une attestation par KOMBOX ne coexistent jamais pour le même article (trigger de portée) ; `box_unit_id` ne change plus une fois posé. Les lecteurs somment par article.
 
 Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient append-only. `id` uuid (nouvelle clé primaire), `removed_at` timestamptz nullable et `removed_by` uuid nullable (FK `users`) tracent le retrait canonique d'un article d'une KOMBOX ouverte (V42 C9) : la ligne est conservée et la preuve n'est plus active. Un index unique partiel `(label_id) WHERE removed_at IS NULL` garde la règle « une étiquette = un seul placement actif » tout en permettant de replacer l'article après un retrait tracé. Les lignes existantes restent actives ; aucun comportement ne change avant l'usage du retrait.
+
+<!-- schema-pending
+object: economic_period_expense_events
+kind: table
+migration: 464
+section: ### 4.8 Pricing et économie (tables live + 2 objets visés)
+role: Faits de dépenses variables de période hors coûts transactionnels, justificatifs et ventilation native/KMF conservée, part fixe liée au journal N3 et annulation append-only ; aucune donnée initiale ni activation.
+-->

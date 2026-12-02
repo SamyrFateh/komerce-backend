@@ -1,14 +1,18 @@
-name: ECO V13 — impact period cost authority (temporary)
+name: ECO V13 — targeted period expense authority (temporary)
 on:
   push:
     branches:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
+      - 'services/economic-cost-post-actual-service.js'
+      - 'services/economic-cost-reference-service.js'
+      - 'migrations/464_economic_period_expense_events.sql'
+      - 'tests/unit/economic-period-expense-service.test.js'
 permissions:
   contents: read
 jobs:
-  context:
+  targeted:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -20,11 +24,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Scope migration and affected readers before new writes
-        run: |
-          npm run agent:context -- --pack migration --feature economic-engine
-          npm run arch:impact -- services/pricing-period-structure.js
-          npm run arch:impact -- services/market-cost-attribution-service.js
-          npm run arch:impact -- routes/admin-pricing-workspace.js
-          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/pricing-economic-cockpit.js
-          npm run arch:impact -- public/dashboards/canonical/js/pricing-economic-cockpit.js
+      - run: node --check services/economic-cost-post-actual-service.js
+      - run: node --check services/economic-cost-reference-service.js
+      - run: npx jest --runInBand --no-coverage tests/unit/economic-period-expense-service.test.js tests/unit/economic-cost-center-read-model.test.js

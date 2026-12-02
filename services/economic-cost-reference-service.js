@@ -334,19 +334,19 @@ const V13_POST_METADATA=Object.freeze({
   'Transport local':['TRANSPORT_LOCAL','VARIABLE','MARKET','PENDING_MANUAL_AUTHORITY'],
   'Personnel relais':['PERSONNEL_RELAIS','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
   'Locaux relais':['LOCAUX_RELAIS','FIXED','MARKET','STRUCTURE'],
-  'Publicité':['PUBLICITE','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Prestations marketing':['PRESTATIONS_MARKETING','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Personnel marketing':['PERSONNEL_MARKETING','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Outils marketing':['OUTILS_MARKETING','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
+  'Publicité':['PUBLICITE','MIXED','MARKET','PERIOD_RESIDUAL'],
+  'Prestations marketing':['PRESTATIONS_MARKETING','MIXED','MARKET','PERIOD_RESIDUAL'],
+  'Personnel marketing':['PERSONNEL_MARKETING','MIXED','MARKET','PERIOD_RESIDUAL'],
+  'Outils marketing':['OUTILS_MARKETING','MIXED','MARKET','PERIOD_RESIDUAL'],
   'Frais PSP':['FRAIS_PSP','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
   'Commissions':['COMMISSIONS','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
   'Traitement commandes':['TRAITEMENT_COMMANDES','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
   'Pertes documentées':['PERTES_DOCUMENTEES','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
   'Frais de retour':['FRAIS_RETOUR','VARIABLE','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Personnel SAV':['PERSONNEL_SAV','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
+  'Personnel SAV':['PERSONNEL_SAV','MIXED','MARKET','PERIOD_RESIDUAL'],
   'Direction':['DIRECTION','FIXED','CENTRAL','STRUCTURE'],
-  'Services administratifs':['SERVICES_ADMINISTRATIFS','MIXED','CENTRAL','PENDING_MANUAL_AUTHORITY'],
-  'Plateforme':['PLATEFORME','MIXED','CENTRAL','PENDING_MANUAL_AUTHORITY'],
+  'Services administratifs':['SERVICES_ADMINISTRATIFS','MIXED','CENTRAL','PERIOD_RESIDUAL'],
+  'Plateforme':['PLATEFORME','MIXED','CENTRAL','PERIOD_RESIDUAL'],
   'Abonnements':['ABONNEMENTS','FIXED','CENTRAL','STRUCTURE'],
   'Loyer commun':['LOYER_COMMUN','FIXED','CENTRAL','STRUCTURE']
 });
@@ -406,7 +406,8 @@ async function provisionCostReferences(client,{marketId,actorId}){
       for(const post of posts){
         const {rows:[existing]}=await client.query('SELECT * FROM economic_cost_posts WHERE family_id=$1 AND code=$2',[family.id,post.code]);
         if(existing){
-          if(existing.label!==post.label||existing.economic_nature!==post.economicNature||existing.allocation_perimeter!==post.allocationPerimeter||existing.allocation_basis!==post.allocationBasis||Boolean(existing.structure_charge_id)!==(post.sourceStatus==='STRUCTURE'))
+          const compatibleStructure=post.sourceStatus==='PERIOD_RESIDUAL'||Boolean(existing.structure_charge_id)===(post.sourceStatus==='STRUCTURE');
+          if(existing.label!==post.label||existing.economic_nature!==post.economicNature||existing.allocation_perimeter!==post.allocationPerimeter||existing.allocation_basis!==post.allocationBasis||!compatibleStructure)
             throw fail('economic_reference_post_conflict',409,'Poste V13 incompatible : '+post.code);
           continue;
         }
