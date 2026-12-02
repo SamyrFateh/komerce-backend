@@ -565,6 +565,7 @@ module.exports = {
       'dashboards/v43/relay/relay-adapter.js',
       'dashboards/v43/relay/relay-views.js',
       'dashboards/v43/relay/relay-boot.js',
+      'dashboards/v43/relay/provenance.json',
       'dashboards/v43/eco/index.html',
       'dashboards/v43/eco/eco.css',
       'dashboards/v43/eco/eco-adapter.js',
