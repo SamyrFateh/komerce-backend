@@ -4044,22 +4044,35 @@
         whole.setAttribute('data-relay-confirm-whole', '');
         wholeLabel.appendChild(whole);
         wholeLabel.appendChild(doc.createTextNode(' Confirmer : toute l’expédition est non reçue'));
-        form.appendChild(wholeLabel);
         const unreceived = makeActionButton(doc, 'Déclarer non reçu', 'relay-shipment-declare-unreceived');
         unreceived.type = 'button';
-        form.appendChild(unreceived);
+        // La perte totale reste déclarable sans inventer un scan physique.
+        let lossProof=proof;
+        if(scanFirst){
+          const loss=doc.createElement('details');
+          loss.setAttribute('data-relay-loss-details','');
+          loss.appendChild(text(doc,'summary','','Exception · expédition non reçue'));
+          loss.appendChild(text(doc,'p','kmc-workspace-note','À utiliser uniquement si aucune KOMBOX de cette expédition n’est reçue.'));
+          lossProof=doc.createElement('input');lossProof.type='text';
+          lossProof.setAttribute('data-relay-loss-proof','');
+          lossProof.setAttribute('aria-label','Preuve de non-réception');
+          lossProof.placeholder='Référence de la preuve';
+          loss.append(lossProof,wholeLabel,unreceived);
+          detailHost.appendChild(loss);
+        }else form.append(wholeLabel,unreceived);
         unreceived.addEventListener('click', () => {
-          if(pendingScans||submitting)return;
-          if (scanned.length || !proof.value.trim() || !whole.checked) {
+          if(pendingScans||submitting||activeReceipt?.hasDraft())return;
+          if (scanned.length || !lossProof.value.trim() || !whole.checked) {
             setFeedback(context.root, 'Non reçu : aucun article scanné, une preuve et la confirmation de toute l’expédition sont requis.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, unreceived, {
             url: receiveUrl,
-            body: { proof_ref: proof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true },
+            body: { proof_ref: lossProof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true },
             runningMessage: 'Déclaration en cours…',
             successMessage: () => 'Non-réception attestée · écart enregistré en incident.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
         form.addEventListener('submit', event => {
           event.preventDefault();

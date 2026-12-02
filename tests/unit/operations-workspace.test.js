@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261202-v42-active-box');
+    expect(html).toContain('operations-workspace.js?v=261202-v42-relay-exception');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
@@ -402,4 +402,11 @@ test('V42 relais : une ligne répartie entre deux KOMBOX ne peut avancer que sur
   for(const extra of [{box_unit_id:null},{box_unit_id:'b3'},{order_item_id:'other'},{target_type:'COMBOX'},{label_id:null}])
     expect(workspace.relayScanTarget([first,second],{...label,...extra})).toBeNull();
   expect(workspace.relayScanTarget([second,second],label)).toBeNull();
+});
+
+test('V42 non-réception : exception distincte du formulaire de contrôle physique',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/operations-workspace.js'),'utf8');
+  expect(source).toContain("loss.setAttribute('data-relay-loss-details','')");
+  expect(source).toContain("lossProof.setAttribute('data-relay-loss-proof','')");
+  expect(source).toContain("proof_ref: lossProof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true");
 });

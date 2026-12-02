@@ -480,3 +480,20 @@ test('V42 agent relais : scan boîte obligatoire, changement protégé et articl
   await expect(article).toBeHidden();
   expect(posts).toEqual([]);
 });
+
+test('V42 perte totale : exception explicite accessible sans simuler une KOMBOX arrivée',async({page})=>{
+  const posts=[],shipments=JSON.parse(JSON.stringify(RELAY_SHIPMENTS));
+  for(const order of shipments.shipments[0].boxes[0].orders)for(const item of order.items){item.received=null;item.received_gap=null;}
+  await mount(page,posts,{agent:true,shipments});
+  await expect(page.locator('[data-relay-scan]')).toBeHidden();
+  const loss=page.locator('[data-relay-loss-details]');
+  await loss.locator('summary').click();
+  await loss.getByLabel('Preuve de non-réception').fill('BORD-PERTE-1');
+  await loss.getByRole('button',{name:'Déclarer non reçu'}).click();
+  await expect(page.locator('[data-workspace-feedback]')).toContainText('confirmation de toute l’expédition');
+  expect(posts).toEqual([]);
+  await loss.locator('[data-relay-confirm-whole]').check();
+  await loss.getByRole('button',{name:'Déclarer non reçu'}).click();
+  await expect.poll(()=>posts.length).toBe(1);
+  expect(posts[0].body).toEqual({proof_ref:'BORD-PERTE-1',scanned_labels:[],declare_unreceived:true,confirm_whole_shipment:true});
+});
