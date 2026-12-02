@@ -150,13 +150,44 @@ router.get('/export', ...adminOnly, async (req, res, next) => {
 // ── GET /api/finance/stripe-proofs ───────────────────────────────────────────
 // Retourne la liste des PaymentIntents Stripe confirmés sur le mois.
 // Inclut le rapprochement avec la commande Komerce correspondante.
-// Query params : ?month=3&year=2026
+// Query params : ?month=3&year=2026&page=1&limit=25 (maximum 50)
 
 router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
   try {
     const { m, y, debut, fin } = sanitizePeriod(req.query.month, req.query.year);
 
-    // Récupérer les commandes Stripe payées ce mois depuis la DB
+    // Pagination bornée avant tout accès au PSP, y compris sans query params.
+    const positiveInteger = (value, fallback) => {
+      if (value === undefined) return fallback;
+      if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+      const n = Number(value);
+      return Number.isSafeInteger(n) && n > 0 ? n : null;
+    };
+    const page = positiveInteger(req.query.page, 1);
+    const requestedLimit = positiveInteger(req.query.limit, 25);
+    if (page === null || page > 1000000 || requestedLimit === null) {
+      return res.status(400).json({ error: 'invalid_pagination' });
+    }
+    const limit = Math.min(requestedLimit, 50);
+    const offset = (page - 1) * limit;
+
+    // Totaux du mois calculés en SQL, indépendants de la page enrichie.
+    const { rows: [totals] } = await db.query(`
+      SELECT COUNT(*) AS total_count, COALESCE(SUM(o.total_eur), 0) AS total_eur
+      FROM orders o
+      WHERE o.payment_mode = 'stripe_eur'
+        AND o.payment_status = 'paid'
+        AND o.created_at >= $1
+        AND o.created_at < $2
+    `, [debut, fin]);
+    const totalCount = Number(totals.total_count);
+    const totalEur = Number(totals.total_eur);
+    const pagination = { page, limit, total_count: totalCount, total_pages: Math.ceil(totalCount / limit) };
+    if (totalCount === 0) {
+      return res.json({ month: m, year: y, count: 0, total_eur: 0, total_kmf: 0, ...pagination, transactions: [] });
+    }
+
+    // Récupérer uniquement les commandes de la page courante.
     const { rows: orders } = await db.query(`
       SELECT
         o.reference,
@@ -172,12 +203,9 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
         AND o.payment_status  = 'paid'
         AND o.created_at     >= $1
         AND o.created_at      < $2
-      ORDER BY o.created_at DESC
-    `, [debut, fin]);
-
-    if (!orders.length) {
-      return res.json({ month: m, year: y, count: 0, transactions: [] });
-    }
+      ORDER BY o.created_at DESC, o.id DESC
+      LIMIT $3 OFFSET $4
+    `, [debut, fin, limit, offset]);
 
     // Enrichir avec les détails Stripe si la clé est configurée
     const transactions = [];
@@ -218,15 +246,15 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
       transactions.push(tx);
     }
 
-    const total_eur = transactions.reduce((s, t) => s + t.amount_eur, 0);
-    const rates     = await getRates();
+    const rates = await getRates();
 
     res.json({
       month:        m,
       year:         y,
       count:        transactions.length,
-      total_eur:    parseFloat(total_eur.toFixed(2)),
-      total_kmf:    Math.round(total_eur * rates.eur_kmf),
+      total_eur:    parseFloat(totalEur.toFixed(2)),
+      total_kmf:    Math.round(totalEur * rates.eur_kmf),
+      ...pagination,
       transactions,
     });
 
