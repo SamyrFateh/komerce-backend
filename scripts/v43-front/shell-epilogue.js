@@ -7,6 +7,8 @@ const stage=document.createElement('section');stage.id='integrated-stage';stage.
 stage.innerHTML='<div class="integrated-toolbar"><b id="integrated-label"></b><small id="integrated-description"></small><button id="integrated-return" class="link" hidden></button></div><div id="integrated-host"></div>';
 $('main').after(stage);
 let hubFrame=null;
+function sendHubMarket(){if(hubFrame&&hubFrame.contentWindow)hubFrame.contentWindow.postMessage({type:'km-v43-market',market},location.origin);}
+window.addEventListener('message',e=>{if(e.origin===location.origin&&hubFrame&&e.source===hubFrame.contentWindow&&e.data&&e.data.type==='km-v43-hub-ready')sendHubMarket();});
 function options(){
   $('session-label').textContent=S.label;
   const codes=S.marketCodes;
@@ -18,7 +20,7 @@ function options(){
 function showHub(){
   $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
   if(!hubFrame){hubFrame=document.createElement('iframe');hubFrame.title='Hub';hubFrame.className='integrated-frame';hubFrame.src='/dashboards/v43/hub/index.html';$('integrated-host').append(hubFrame);}
-  hubFrame.hidden=false;
+  hubFrame.hidden=false;sendHubMarket();
 }
 function render(){
   options();

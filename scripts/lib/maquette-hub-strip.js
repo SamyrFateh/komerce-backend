@@ -6,7 +6,8 @@
 'use strict';
 
 /** @returns {{css:string, js:string, body:string}} js = corps du rendu (fonction de INIT), sans enveloppe. */
-function stripHubPrototype(html) {
+function stripHubPrototype(html, opts = {}) {
+const V43 = opts.v43 === true;
 const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
 const sIdx = html.indexOf('<script>') + 8;
 let js = html.slice(sIdx, html.lastIndexOf('</script>'));
@@ -43,14 +44,32 @@ rep(/case'reset':\{[\s\S]*?return;\}case'reset-cancel':[\s\S]*?case'reset-confir
 rep("const v22Header=document.querySelector('body>header');", 'const v22Header={getBoundingClientRect:()=>({height:0})};', 'v22Header');
 rep('new ResizeObserver(v22Measure).observe(v22Header);', '', 'ResizeObserver');
 // Démarrage + garde « jamais simulé » (étape 2 : lecture seule ; les gestes sont reliés à l'étape 3).
-rep(/dirSeed\(\);render\(\);\s*$/, `const READ_ONLY=new Set(['view','open','close-tab','dir-back','dir-jump','drawer','drawer-mode','close-drawer','search','choice','v12-panel','v14-physical','v14-purchase','v21-management','v19-follow','relay-tab','qr-open','qr-close','v11-read','dispatch-mode','pack-withdraw-mode','phone-toggle','phone-resume','working']);
+if (!V43) rep(/dirSeed\(\);render\(\);\s*$/, `const READ_ONLY=new Set(['view','open','close-tab','dir-back','dir-jump','drawer','drawer-mode','close-drawer','search','choice','v12-panel','v14-physical','v14-purchase','v21-management','v19-follow','relay-tab','qr-open','qr-close','v11-read','dispatch-mode','pack-withdraw-mode','phone-toggle','phone-resume','working']);
 const WIRED=INIT._wired||{};
 const actionReadOnly=action;
 action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);if(WIRED[a])return WIRED[a](a,id,b,actionReadOnly);return tell('Bientôt disponible : ce geste n’est pas encore relié au serveur.');};
 processPhoneScan=function(){tell('Bientôt disponible : le scan n’est pas encore relié au serveur.');};
 render();
 `, 'start');
+else {
+  rep("if(isRelay())$('#roleContext').textContent='Relais Anjouan · Comptoir client';", '', 'roleContext V43');
+  rep("v43State();S.actor='relay';S.relayTab='desk';$('#actor').value='relay';}", "v43State();S.relayTab='desk';}", 'actor relay V43');
+  rep("control.disabled=true;}$('#actor').disabled=true;}};", "control.disabled=true;}}};", 'actor disabled V43');
+  // Module Hub embarqué de V43 : le contexte (acteur, marché, consultation) vient de la session (INIT), plus d'un message du shell.
+  rep(/dirSeed\(\);render\(\);\n\n\/\/ Convergence navigation/, '\n// Convergence navigation', 'dirSeed V43');
+  rep(/\nwindow\.addEventListener\('message',e=>\{[\s\S]*?komerce-mock-ready[^\n]*\n\}\);\n/, '\n', 'message contexte');
+  rep(/\nrender\(\);\s*$/, `
+const READ_ONLY=new Set(['view','open','close-tab','dir-back','dir-jump','drawer','drawer-mode','close-drawer','search','choice','v12-panel','v14-physical','v14-purchase','v21-management','v19-follow','relay-tab','qr-open','qr-close','v11-read','dispatch-mode','pack-withdraw-mode','phone-toggle','phone-resume','working','hub-review-tab','v43-tab','v43-search','v43-clear','v43-client','v43-close-client','v43-order','v43-cash-open','v43-back-client','v43-receipt','v43-receipt-close','v43-info-focus','relay-mini-order']);
+const actionReadOnly=action;
+action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);return tell('Indisponible : ce geste sera relié au serveur au lot C.',true);};
+processPhoneScan=function(){tell('Indisponible : le scan sera relié au serveur au lot C.',true);};
+{const c=INIT._context||{};hubConsultation=!!c.consultation;S.actor=INIT.actor;filter=c.market||'ALL';if(INIT.actor==='relay')S.relayTab='desk';}
+window.V43HubApi={setMarket:m=>{if(['ALL','KM','CM','CG'].includes(m)&&m!==filter){filter=m;render();}}};
+render();
+`, 'start V43');
+}
 
+if (process.env.STRIP_DEBUG) for (const m of js.matchAll(/.{0,70}(#resetPanel|#actor|#roleContext|localStorage|seed\(\)).{0,70}/g)) console.error("RES>", m[0]);
 if (/#resetPanel|#actor|#roleContext|localStorage|seed\(\)/.test(js)) throw new Error('prototype résiduel dans le rendu');
 js = js.replace(/^\s*'use strict';\s*/, '');
 return { css, js, body };

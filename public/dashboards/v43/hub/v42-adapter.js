@@ -3,6 +3,7 @@
  * Règles : aucune donnée inventée (champ sans source = vide ou « Non projeté »), aucune autorité côté front (acteur et marché viennent de la session).
  * Convention de contrat : toute lecture d'un champ serveur passe par une variable préfixée `$` (ex. `$po.reference`) ;
  * tests/unit/v42-adapter-contract.test.js vérifie que chaque champ ainsi lu existe dans le sérialiseur serveur correspondant.
+ * `opts.actors` (rôle serveur -> acteur de la maquette) permet au Hub V43 de réutiliser cet adaptateur sans le dupliquer.
  * Lectures : GET /api/auth/me, GET /api/hub/board?view=po, GET /api/hub/dossier?market=<code>.
  */
 (function (root) {
@@ -20,8 +21,8 @@
   }
 
   /** Construit l'état du rendu. Fonction pure : (session, board, dossiers par code marché) -> état. */
-  function build({ session: $me, board: $board, dossiers = {} }) {
-    const actor = ACTORS[$me.role];
+  function build({ session: $me, board: $board, dossiers = {} }, opts = {}) {
+    const actor = (opts.actors || ACTORS)[$me.role];
     if (!actor) return { denied: true, role: $me.role };
     const product = {}, pos = [], dirV2 = {}, units = [], boxes = [], uuidOfRef = {};
     const key = name => { const k = name || NP; if (!product[k]) product[k] = [k, NP, '']; return k; };
@@ -76,12 +77,12 @@
   }
 
   /** Lit la session, le tableau puis le dossier de chaque marché (lectures existantes, jamais d'écriture). */
-  async function load(fetchJson) {
+  async function load(fetchJson, opts = {}) {
     const $me = await fetchJson('/api/auth/me');
     const board = await fetchJson('/api/hub/board?view=po');
     const dossiers = {};
     for (const code of board.markets || []) dossiers[code] = await fetchJson('/api/hub/dossier?market=' + encodeURIComponent(code));
-    return build({ session: $me, board, dossiers });
+    return build({ session: $me, board, dossiers }, opts);
   }
   const api = { build, load, stageOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V42Adapter = api;

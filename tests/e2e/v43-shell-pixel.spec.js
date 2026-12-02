@@ -1,14 +1,13 @@
 /**
  * @e2e v43-shell-pixel.spec.js
  * @feature dashboard
- * @brief Parité pixel du shell V43 (en-tête + navigation horizontale) contre la référence gelée, et du Hub servi par V43 contre la maquette
- * V42 dont il reprend le rendu. Activée par PIXEL_V43=1 ; n'écrit rien (ni capture ni rapport) sans ce drapeau. Fixture dérivée du seed, tests seulement.
+ * @brief Parité pixel du shell V43 (en-tête + navigation horizontale) contre la référence gelée, (le Hub est mesuré dans v43-hub.spec.js contre
+ * le module embarqué de la référence). Activée par PIXEL_V43=1 ; n'écrit rien (ni capture ni rapport) sans ce drapeau. Fixture dérivée du seed, tests seulement.
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { test } = require('@playwright/test');
-const { openMaquette } = require('./pixel-v42/maquette');
 const { compare } = require('./pixel-v42/diff');
 const { seedToApi } = require('./pixel-v42/api-fixture');
 const { capsResponse } = require('./v43-capabilities-fixture');
@@ -26,7 +25,7 @@ const results = [];
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 test.beforeEach(() => { test.skip(!process.env.PIXEL_V43, 'parité pixel V43 : PIXEL_V43=1'); });
-test.afterAll(() => { if (!process.env.PIXEL_V43) return; fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'parite.json'), JSON.stringify({ viewport: '1440x900@1', resultats: results }, null, 1) + '\n'); });
+test.afterAll(() => { if (!process.env.PIXEL_V43 || !results.length) return; fs.mkdirSync(OUT, { recursive: true }); const file = path.join(OUT, 'parite.json'); let prev = { resultats: [] }; try { prev = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {} const keep = (prev.resultats || []).filter(r => !results.some(n => n.id === r.id)); fs.writeFileSync(file, JSON.stringify({ viewport: '1440x900@1', resultats: [...keep, ...results] }, null, 1) + '\n'); });
 
 async function route(page, me, entry) {
   const api = seedToApi(baseSeed);
@@ -63,21 +62,6 @@ test('shell : en-tête + navigation horizontale (admin, Pilotage)', async ({ bro
       const clip = await pm.evaluate(() => { const h = document.querySelector('body>header').getBoundingClientRect(), n = document.querySelector('#nav').getBoundingClientRect(); return { x: 0, y: 0, width: 1440, height: Math.ceil(n.bottom) }; });
       const bufM = await pm.screenshot({ clip }), bufA = await pa.screenshot({ clip });
       return compare(bufM, bufA, path.join(OUT, slug('shell/admin-pilotage') + '.diff.png'));
-    } finally { await c1.close(); await c2.close(); }
-  });
-});
-
-test('Hub : page servie par V43 (/dashboards/v43/hub/) contre la maquette V42, direction, tableau', async ({ browser }) => {
-  await record('hub/direction-tableau', async () => {
-    const c1 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    try {
-      const pm = await c1.newPage(), pa = await c2.newPage();
-      await openMaquette(pm, 'direction', { state: { ...baseSeed, actor: 'direction' } }); await pm.addStyleTag({ content: MASK });
-      await route(pa, 'admin', '/dashboards/v43/hub/index.html');
-      await pa.locator('#app .card, #app .lane, #app section').first().waitFor({ timeout: 10000 });
-      await pa.addStyleTag({ content: MASK + 'header,#scanDock{display:none!important}' }); await pa.evaluate(() => document.fonts.ready); await pa.waitForTimeout(900);
-      const shoot = p => p.evaluate(() => { const rs = [...document.querySelector('#app').children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height); const x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top)); return { x: x + scrollX, y: y + scrollY, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y }; }).then(clip => p.screenshot({ fullPage: true, clip }));
-      return compare(await shoot(pm), await shoot(pa), path.join(OUT, slug('hub/direction-tableau') + '.diff.png'));
     } finally { await c1.close(); await c2.close(); }
   });
 });

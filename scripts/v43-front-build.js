@@ -4,7 +4,7 @@
  *   v43-tokens.css (feuille « komerce-design-tokens »), v43.css (les 6 autres blocs <style>, ordre de cascade d'origine),
  *   v43-render.js (statements du script principal repris à l'identique, sélectionnés par nom ; seuls les gestionnaires inline sont
  *   réécrits en data-km-click, la CSP interdisant les attributs on*), (la table de droits de la maquette n'est PLUS reprise : destinations et capacités viennent de GET /api/market-delegation/session/capabilities),
- *   index.html, et hub/ (copie octet pour octet du front Hub V42 : voir docs/recette/v43-r1/HANDOFF.md, écart Hub).
+ *   index.html, et hub/ (module Hub embarqué de la référence, décapé par scripts/lib/maquette-hub-strip.js ; adaptateur V42 repris à l'identique).
  * Aucune donnée de démonstration n'est reprise : seed, acteur fictif, reset, stockage local, succès simulés restent hors du front.
  * Idempotent : deux exécutions donnent des sorties identiques octet pour octet ; `V43_OUT` redirige la sortie (tests).
  * Chaque sélecteur doit correspondre à exactement un statement, sinon le build échoue.
@@ -81,13 +81,24 @@ const page = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta n
   + shell + '<script src="/dashboards/v43/v43-data.js"></script>'
   + '<script src="/dashboards/v43/v43-render.js"></script><script src="/dashboards/v43/v43-boot.js"></script></body></html>\n';
 
-// ---- Hub : front V42 existant repris octet pour octet (aucune copie divergente), chemins réécrits vers /dashboards/v43/hub/ -------------
-const hubFiles = { 'v42.css': 'v42.css', 'v42-render.js': 'v42-render.js', 'v42-adapter.js': 'v42-adapter.js', 'v42-boot.js': 'v42-boot.js' };
-const hubPage = fs.readFileSync(path.join(V42, 'index.html'), 'utf8').split('/dashboards/v42/').join('/dashboards/v43/hub/');
-if (hubPage.includes('/v42/')) throw new Error('chemin V42 résiduel dans le Hub');
+// ---- Hub : module Hub EMBARQUÉ dans la référence V43 (Hub, Comptoir Relais, garde cash), décapé par le même outil que V42 ---------------
+// L'adaptateur V42 est repris octet pour octet (une seule source) ; hub-adapter.js n'ajoute que le contexte d'affichage.
+const { stripHubPrototype } = require('./lib/maquette-hub-strip');
+const embedded = /const integratedHubHtml="([^"]+)"/.exec(html);
+if (!embedded) throw new Error('module Hub embarqué introuvable dans la référence');
+const hub = stripHubPrototype(Buffer.from(embedded[1], 'base64').toString('utf8'), { v43: true });
+const hubBody = hub.body.replace(/<header>[\s\S]*?<\/header>/, '').replace(/<section id="resetPanel"[\s\S]*?<\/section>/, '');
+if (/<header|resetPanel|id="actor"/.test(hubBody)) throw new Error('prototype résiduel dans le corps du Hub');
+const hubJs = "'use strict';\n/* Généré par scripts/v43-front-build.js depuis le module Hub embarqué de la référence V43 R1. Ne pas éditer à la main. */\n"
+  + 'window.V43HubRender=function(INIT){\n' + hub.js + '\n};\n';
+const hubPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Hub V43</title>'
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/hub/hub.css"></head><body>' + hubBody
+  + '<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>'
+  + '<script src="/dashboards/v43/hub/hub-render.js"></script><script src="/dashboards/v43/hub/hub-boot.js"></script></body></html>\n';
 
-const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage };
-for (const f of Object.keys(hubFiles)) writes['hub/' + f] = fs.readFileSync(path.join(V42, f));
+const writes = { 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs };
+writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
+for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });

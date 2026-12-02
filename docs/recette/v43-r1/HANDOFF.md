@@ -4,11 +4,14 @@
 ## État : lot A relu GO par Opus. LOT B1 en cours (capacités, Hub V43, Comptoir Relais). Gestes NON branchés (lot C).
 ## Fait (B1)
 - B1.1 capacités : lecture existante insuffisante (`/api/auth/me` = rôle seul, `authorized-markets` = marchés `catalog.read`). Ajout d'UNE projection lecture seule `GET /api/market-delegation/session/capabilities` (`routes/market-delegation-session.js`, `services/session-capabilities-service.js`) : rôle relu en base, marchés + capacités déléguées, affectation relais, destinations. Hub/Relais/Caisse = miroir des gardes réelles ; les autres destinations = admin central seul tant que leur lecture n'est pas raccordée. Table de droits de la maquette SUPPRIMÉE du front (`v43-destinations.js` retiré). Tests : `session-capabilities.test.js` (401, inter-rôles, inter-marchés, lecture seule).
+- B1.2 Hub V43 : module Hub EMBARQUÉ de la référence décapé (`scripts/lib/maquette-hub-strip.js` option `v43`, V42 inchangé) -> `public/dashboards/v43/hub/{hub.css,hub-render.js}` ; `hub-adapter.js` (contexte + refus par capacités) réutilise `v42-adapter.js` repris à l'identique (`opts.actors`). Gestes hors liste de lecture = « Indisponible » (lot C). Contexte marché par `postMessage` shell->iframe. Tests : `v43-hub-adapter.test.js`, e2e `v43-hub.spec.js`. Parité pixel `PIXEL_V43=1` : direction 4,243 %, agent 4,785 % (écart = champs sans source serveur, mêmes que le pilote V42).
 ## Reste (B1)
-- B1.2 Hub V43 (module embarqué, `KEEP`, adaptateur V42 factorisé, contrat champ par champ, pixel `PIXEL_V43=1`) ; B1.3 Comptoir Relais (`/api/relay`, `/api/cash`, `/api/market-delegation`).
+- B1.3 Comptoir Relais (`/api/relay`, `/api/cash`, `/api/market-delegation`) : le module relais est déjà dans `hub-render.js` mais ses données (`v43Fixed`, `v43Names`, `kcNames`, `hubTeamDemo`, `v43Prices`) sont encore celles de la maquette : à remplacer par un adaptateur relais, puis fixture + pixel + contrat.
+- MATRICE_PREUVE : verdicts « lecture raccordée » à inscrire (section dédiée, fin de fichier).
 ## Outils
-- Build : `node scripts/v43-front-build.js` ; tests : `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e : `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell` ; pixel : `PIXEL_V43=1` + `v43-shell-pixel`.
-- Fixture e2e des capacités : `tests/e2e/v43-capabilities-fixture.js` (utilise la vraie `destinationsFor`).
+- Build : `node scripts/v43-front-build.js` ; unit : `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e : `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub` ; pixel : `PIXEL_V43=1` idem.
+- Fixtures e2e : `tests/e2e/v43-capabilities-fixture.js` (vraie `destinationsFor`), `tests/e2e/pixel-v43/` (module décodé de la référence, jamais versionné).
 ## Écarts à arbitrer
 1. Destinations hors Hub/Relais/Caisse : admin seul (à ouvrir aux autres rôles lecture par lecture).
-2. `market_operator` délégué : Hub/Relais via `operations.read` (aligné sur les gardes), non revalidé sur donnée réelle.
+2. Libellés « démo/démonstration » et `indexedDB` (pièces v11) restent dans le module Hub comme dans V42 (design maquette) : à arbitrer.
+3. Le module relais contient un onglet « Encaissements » (encaissement à la commande par l'agent relais) : doctrine « aucun encaissement au retrait » respectée, mais l'écriture/lecture serveur correspondante est à confirmer (lot C).

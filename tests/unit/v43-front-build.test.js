@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/v42.css', 'hub/v42-render.js', 'hub/v42-adapter.js', 'hub/v42-boot.js'];
+const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -53,8 +53,11 @@ describe('build V43 déterministe', () => {
     expect(read(V43, 'v43-tokens.css')).toBe(blocks[0]);
     expect(read(V43, 'v43.css')).toBe(blocks.slice(1).join('\n'));
   });
-  test('le Hub est la copie octet pour octet du front V42 (aucune copie divergente)', () => {
-    for (const f of ['v42.css', 'v42-render.js', 'v42-adapter.js', 'v42-boot.js']) expect(fs.readFileSync(path.join(V43, 'hub', f)).equals(fs.readFileSync(path.join(ROOT, 'public', 'dashboards', 'v42', f)))).toBe(true);
+  test('Hub : feuille et rendu issus du module embarqué de la référence ; adaptateur V42 repris à l\'identique', () => {
+    const mod = Buffer.from(/const integratedHubHtml="([^"]+)"/.exec(read(REF))[1], 'base64').toString('utf8');
+    expect(read(V43, 'hub', 'hub.css')).toBe([...mod.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n'));
+    expect(fs.readFileSync(path.join(V43, 'hub', 'v42-adapter.js')).equals(fs.readFileSync(path.join(ROOT, 'public', 'dashboards', 'v42', 'v42-adapter.js')))).toBe(true);
+    expect(read(V43, 'hub', 'hub-render.js')).toContain('window.V43HubRender=function(INIT)');
   });
 });
 
