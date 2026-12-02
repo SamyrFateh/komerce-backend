@@ -28,10 +28,10 @@ const tab = async (page, label) => {
 test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
   await mount(page, 'finance', { role: 'admin', writes, reads });
-  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await expect(page.locator('#main')).toContainText('Flux financiers');
   await tab(page, 'Journal & pièces'); await expect(page.locator('#main')).toContainText('Encaissement client'); await expect(page.locator('#main')).toContainText('REC-1');
   await tab(page, 'À valider'); await expect(page.locator('#main')).toContainText('PAY-1');
-  await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('En retard');
+  await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('Signaux de garde'); await expect(page.locator('#main')).toContainText('Mouvements de garde'); await expect(page.locator('#main')).toContainText('En retard');
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant');
   await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('19');
@@ -41,7 +41,7 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
 test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019onglet PSP en demande une seule page (mois courant), admin seul', async ({ page }) => {
   const reads = [];
   await mount(page, 'finance', { role: 'admin', reads });
-  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await expect(page.locator('#main')).toContainText('Flux financiers');
   const proofs = () => reads.filter(u => u.startsWith('/api/admin/finance/stripe-proofs'));
   expect(proofs()).toEqual([]);
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80');
@@ -53,14 +53,14 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
 test('PSP : un responsable marché n\u2019émet aucune lecture stripe-proofs', async ({ page }) => {
   const reads = [];
   await mount(page, 'finance', { role: 'market_operator', markets: ['CM'], memberships: [{ market_code: 'CM', capabilities: ['finance.read'] }], reads });
-  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await expect(page.locator('#main')).toContainText('Flux financiers');
   await tab(page, 'PSP'); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   expect(reads.filter(u => u.includes('stripe-proofs'))).toEqual([]);
 });
 test('agent relais : cash de son marché ; journal, règlements, PSP et refacturation « Non projeté », sans appel', async ({ page }) => {
   const reads = [];
   await mount(page, 'finance', { role: 'agent_relais', reads, relay: { relais_id: 'r1', name: 'Relais AJ01', market_code: 'KM' } });
-  await expect(page.locator('#main')).toContainText('Signaux de garde');
+  await expect(page.locator('#main')).toContainText('Flux financiers');
   for (const t of ['Journal & pièces', 'À valider', 'PSP', 'Factures internes Hub']) { await tab(page, t); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible(); }
   expect(reads.filter(u => !u.includes('capabilities'))).toEqual(['/api/admin/workspaces/accounting/market/KM']);
 });
