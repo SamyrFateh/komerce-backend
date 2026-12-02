@@ -58,6 +58,14 @@ describe('build V43 déterministe', () => {
     expect(c.financeFlux(false)).not.toContain('data-tab="Factures internes Hub"');
     expect(c.financeFlux(true)).not.toMatch(/\sonclick=/);
   });
+  test('registre de migration : toutes les destinations serveur sont suivies, aucun hybride déclaré extrait', () => {
+    const coverage = require('../../scripts/v43-front/reference-coverage.json');
+    const { DESTINATION_ORDER } = require('../../services/session-capabilities-service');
+    expect(Object.keys(coverage).sort()).toEqual([...DESTINATION_ORDER].sort());
+    expect(coverage.hub.render).toBe('extracted');
+    for (const id of ['relay','eco','cash']) expect(coverage[id].render).toBe('hybrid');
+    expect(Object.values(coverage).filter(x=>x.render==='pending')).toHaveLength(16);
+  });
   test('cascade : tokens séparés puis les 6 autres feuilles dans l\'ordre d\'origine', () => {
     const html = read(REF), head = html.slice(0, html.indexOf('</style><script>') + 8);
     const blocks = [...head.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]);

@@ -1,0 +1,102 @@
+{
+  "pilot": {
+    "lot": "B3",
+    "render": "pending",
+    "read": "pending"
+  },
+  "commerce": {
+    "lot": "B3",
+    "render": "pending",
+    "read": "pending"
+  },
+  "action": {
+    "lot": "B3",
+    "render": "pending",
+    "read": "pending"
+  },
+  "ops": {
+    "lot": "B3",
+    "render": "pending",
+    "read": "pending"
+  },
+  "hub": {
+    "lot": "B1",
+    "render": "extracted",
+    "read": "connected"
+  },
+  "shipping": {
+    "lot": "B3",
+    "render": "pending",
+    "read": "pending"
+  },
+  "relay": {
+    "lot": "B1.3",
+    "render": "hybrid",
+    "read": "connected"
+  },
+  "sourcing": {
+    "lot": "B4",
+    "render": "pending",
+    "read": "pending"
+  },
+  "catalog": {
+    "lot": "B4",
+    "render": "pending",
+    "read": "pending"
+  },
+  "stock": {
+    "lot": "B4",
+    "render": "pending",
+    "read": "pending"
+  },
+  "orders": {
+    "lot": "B4",
+    "render": "pending",
+    "read": "pending"
+  },
+  "clients": {
+    "lot": "B4",
+    "render": "pending",
+    "read": "pending"
+  },
+  "communications": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  },
+  "eco": {
+    "lot": "B2",
+    "render": "hybrid",
+    "read": "connected_with_gaps"
+  },
+  "cash": {
+    "lot": "B2-bis",
+    "render": "hybrid",
+    "read": "connected_with_gaps"
+  },
+  "markets": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  },
+  "users": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  },
+  "settings": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  },
+  "providers": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  },
+  "docs": {
+    "lot": "B5",
+    "render": "pending",
+    "read": "pending"
+  }
+}
