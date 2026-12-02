@@ -33,7 +33,6 @@ describe('front V42 généré depuis la maquette', () => {
 });
 
 describe('démarrage du front V42 (v42-boot.js)', () => {
-  const BOOT = path.join(V42, 'v42-boot.js');
   async function boot({ state, fail }) {
     const app = { innerHTML: '' };
     const render = jest.fn();
@@ -41,7 +40,7 @@ describe('démarrage du front V42 (v42-boot.js)', () => {
     global.window = { V42Adapter: { load: jest.fn(async fetchJson => { await fetchJson('/x'); if (fail) throw new Error('boom'); return state; }) }, V42Render: render };
     global.fetch = jest.fn(async () => ({ ok: !fail, status: fail ? 500 : 200, json: async () => ({}) }));
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    jest.isolateModules(() => require(BOOT));
+    jest.isolateModules(() => require('../../public/dashboards/v42/v42-boot.js'));
     await new Promise(r => setImmediate(r));
     return { app, render };
   }
