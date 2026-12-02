@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 218,
+            "count": 219,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7921,6 +7921,26 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/hub/hub-adapter.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/hub-boot.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/hub-render.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-render.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/hub.css",
+                "resolvedPath": "public/dashboards/v43/hub/hub.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/hub/index.html",
                 "resolvedPath": "public/dashboards/v43/hub/index.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7928,21 +7948,6 @@
               {
                 "declared": "dashboards/v43/hub/v42-adapter.js",
                 "resolvedPath": "public/dashboards/v43/hub/v42-adapter.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v43/hub/v42-boot.js",
-                "resolvedPath": "public/dashboards/v43/hub/v42-boot.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v43/hub/v42-render.js",
-                "resolvedPath": "public/dashboards/v43/hub/v42-render.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v43/hub/v42.css",
-                "resolvedPath": "public/dashboards/v43/hub/v42.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8458,7 +8463,7 @@
             ]
           },
           "tests": {
-            "count": 223,
+            "count": 229,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9286,6 +9291,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/hub-adapter.test.js",
+                "resolvedPath": "tests/unit/hub-adapter.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/hub-boot.test.js",
+                "resolvedPath": "tests/unit/hub-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/hub-context-actions-authorizations.test.js",
                 "resolvedPath": "tests/unit/hub-context-actions-authorizations.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9313,6 +9328,11 @@
               {
                 "declared": "tests/unit/hub-live-komboxes-ops.test.js",
                 "resolvedPath": "tests/unit/hub-live-komboxes-ops.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/hub-render.test.js",
+                "resolvedPath": "tests/unit/hub-render.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9546,8 +9566,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v42-adapter.test.js",
+                "resolvedPath": "tests/unit/v42-adapter.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v42-boot.test.js",
+                "resolvedPath": "tests/unit/v42-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v42-front-build.test.js",
                 "resolvedPath": "tests/unit/v42-front-build.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v42-render.test.js",
+                "resolvedPath": "tests/unit/v42-render.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9556,8 +9591,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "tests/unit/v43-hub-hosting-v42.test.js",
-                "resolvedPath": "tests/unit/v43-hub-hosting-v42.test.js",
+                "declared": "tests/unit/v43-hub-adapter.test.js",
+                "resolvedPath": "tests/unit/v43-hub-adapter.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9578,7 +9613,7 @@
             ]
           }
         },
-        "totalFiles": 522,
+        "totalFiles": 529,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
