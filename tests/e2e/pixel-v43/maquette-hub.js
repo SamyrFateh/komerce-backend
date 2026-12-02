@@ -41,4 +41,10 @@ async function extractSeed(page) {
     customer_orders_pending: orders.map(o => { const m = o.text.match(/(\d+) article/); const mk = o.text.match(/\b(KM|CM|CG)\b/); return { order_ref: o.order_ref, market: mk && mk[1], articles: m ? +m[1] : 0 }; }) };
   return S;
 }
-module.exports = { REF, FROZEN, materialize, openMaquette, extractSeed };
+/** Module ECO V13 embarqué, décodé AVEC la feuille de tokens partagée (comme `decoded()` du shell de la référence : sans elle, les variables --km-* sont indéfinies). */
+function ecoHtml() {
+  const html = fs.readFileSync(REF, 'utf8');
+  const tokens = /<style id="komerce-design-tokens">([\s\S]*?)<\/style>/.exec(html)[1];
+  return Buffer.from(/const integratedEcoHtml="([^"]+)"/.exec(html)[1], 'base64').toString('utf8').replace(/<head(?:\s[^>]*)?>/i, m => m + '<style id="komerce-shared-tokens">' + tokens + '</style>');
+}
+module.exports = { REF, FROZEN, materialize, openMaquette, extractSeed, ecoHtml };

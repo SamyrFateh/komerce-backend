@@ -214,27 +214,27 @@
     {
       "id": "eco/vue-ensemble",
       "statut": "mesuré",
-      "diffPixels": 480462,
-      "totalPixels": 1035720,
-      "pct": 46.389,
+      "diffPixels": 20852,
+      "totalPixels": 1208340,
+      "pct": 1.726,
       "sizeMaquette": [
         1370,
-        756
+        880
       ],
       "sizeApp": [
         1370,
-        545
+        882
       ]
     },
     {
       "id": "eco/centres",
       "statut": "mesuré",
-      "diffPixels": 1086968,
+      "diffPixels": 738209,
       "totalPixels": 1809770,
-      "pct": 60.061,
+      "pct": 40.79,
       "sizeMaquette": [
         1370,
-        762
+        988
       ],
       "sizeApp": [
         1370,
@@ -244,12 +244,12 @@
     {
       "id": "eco/activite",
       "statut": "mesuré",
-      "diffPixels": 730146,
-      "totalPixels": 1504260,
-      "pct": 48.539,
+      "diffPixels": 863865,
+      "totalPixels": 1774150,
+      "pct": 48.692,
       "sizeMaquette": [
         1370,
-        1098
+        1295
       ],
       "sizeApp": [
         1370,
@@ -259,12 +259,12 @@
     {
       "id": "eco/rentabilite",
       "statut": "mesuré",
-      "diffPixels": 790483,
+      "diffPixels": 589862,
       "totalPixels": 1335750,
-      "pct": 59.179,
+      "pct": 44.16,
       "sizeMaquette": [
         1370,
-        543
+        683
       ],
       "sizeApp": [
         1370,
@@ -274,31 +274,31 @@
     {
       "id": "eco/refacturation",
       "statut": "mesuré",
-      "diffPixels": 389785,
-      "totalPixels": 620610,
-      "pct": 62.807,
+      "diffPixels": 17303,
+      "totalPixels": 712400,
+      "pct": 2.429,
       "sizeMaquette": [
         1370,
-        453
+        520
       ],
       "sizeApp": [
         1370,
-        438
+        520
       ]
     },
     {
       "id": "eco/regles",
       "statut": "mesuré",
-      "diffPixels": 575881,
-      "totalPixels": 1719350,
-      "pct": 33.494,
+      "diffPixels": 61568,
+      "totalPixels": 1735790,
+      "pct": 3.547,
       "sizeMaquette": [
         1370,
-        1255
+        1267
       ],
       "sizeApp": [
         1370,
-        1238
+        1250
       ]
     }
   ]

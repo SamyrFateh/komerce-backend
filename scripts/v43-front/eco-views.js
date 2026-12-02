@@ -6,7 +6,9 @@
   'use strict';
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NP = '<span class="muted" data-projection="non-projete">Non projeté</span>';
-  const TABS = [['Vue d’ensemble', 'Situation et alertes'], ['Centres de coûts', 'Budgets, engagements, dépenses'], ['Activité', 'Expéditions et rapprochements'], ['Rentabilité', 'Résultat, FX et consolidation'], ['Refacturation marchés', 'Relations Hub / marchés']];
+  const TABS = [['Vue d’ensemble', 'Vue d’ensemble', 'Situation et alertes'], ['Centres de coûts', 'Centres de coûts', 'Budgets, engagements, dépenses'], ['Activité', 'Activité économique', 'Expéditions et rapprochements'], ['Rentabilité', 'Rentabilité', 'Contribution et résultat'], ['Refacturation marchés', 'Refacturation interne', 'Relations Hub / marchés']];
+  const identity = scope => scope === 'GROUP' ? '<span class="market-id"><span class="market-group-icon" aria-hidden="true">&#9678;</span><span class="market-name">Tous les marchés</span></span>' : '<span class="market-id"><span class="market-name">' + esc('Marché ' + scope) + ' <span class="market-code">' + esc(scope) + '</span></span></span>';
+  const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: d }).format(n) : null; };
   const fmt = (v, cur) => { if (v == null) return NP; const n = Number(v); if (!Number.isFinite(n)) return esc(v); try { return esc(new Intl.NumberFormat('fr-FR', cur ? { style: 'currency', currency: cur, maximumFractionDigits: cur === 'EUR' ? 2 : 0 } : { maximumFractionDigits: 2 }).format(n)); } catch (e) { return esc(v) + ' ' + esc(cur); } };
   const eur = v => fmt(v, 'EUR');
   const monthLabel = p => { try { return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(p + 'T00:00:00Z')); } catch (e) { return p; } };
@@ -23,13 +25,21 @@
   function overview(s) {
     const r = s.result, cur = r && r.currency;
     if (!r) return '<section class="panel"><h2>Situation économique</h2><div class="notice" data-projection="non-projete">Non projeté : aucun résultat de période n’est fourni par le serveur pour ce périmètre.</div></section>';
-    const items = [['Ventes reconnues', r.netSales, 'Rentabilité'], ['Contribution', r.contribution, 'Rentabilité'], ['Charges fixes', r.structure, 'Rentabilité'], ['Résultat économique', r.result, 'Rentabilité']];
-    return '<section class="panel"><div class="row spread"><div><h2>Situation économique</h2><p class="muted">' + esc(monthLabel(s.period)) + ' · ' + esc(s.scope === 'GROUP' ? 'Groupe · EUR' : s.scope + ' · ' + (cur || '')) + '</p></div><span class="tag">' + st(r.status) + '</span></div>'
-      + '<div class="overview-kpis">' + items.map(([l, v, t]) => '<button data-act="tab:' + t + '"><small>' + l + '</small><b>' + fmt(v, cur) + '</b><small>' + st(r.status) + ' ›</small></button>').join('') + '</div>'
+    const neg = v => (v == null ? null : -Number(v));
+    const items = [['Ventes reconnues', r.netSales, 'Quantités remises'], ['Contribution', r.contribution, 'Ventes moins coûts variables'], ['Charges fixes', r.structure, 'Charges de période'], ['Résultat économique', r.result, st(r.status) + ' · après charges fixes']];
+    const lines = [['Ventes reconnues', r.netSales], ['Coûts variables', neg(r.variableCost)], ['Contribution', r.contribution], ['Charges fixes', neg(r.structure)], ['Résultat', r.result]];
+    const cover = r.coveragePercent == null ? null : Math.round(Number(r.coveragePercent)), a = s.activity;
+    const cls = v => (v != null && Number(v) < 0 ? 'red' : 'green');
+    const kg = a && num(a.weightKg, 3), coef = a && a.coefficient && a.coefficient.value != null ? num(a.coefficient.value, 3) : null;
+    return '<section class="panel"><div class="row spread"><div><h2>Situation économique</h2><p class="muted">' + esc(monthLabel(s.period)) + ' · ' + identity(s.scope) + ' · ' + (s.scope === 'GROUP' ? 'Consolidation EUR' : 'Consolidation locale') + '</p></div><span class="tag">Calcul automatique</span></div>'
+      + '<div class="overview-kpis">' + items.map(([l, v, h], i) => '<button data-act="tab:Rentabilité"><small>' + l + '</small><b class="' + (i === 3 ? cls(v) : '') + '">' + fmt(v, cur) + '</b><small>' + h + ' ›</small></button>').join('') + '</div>'
       + (r.reasons.length ? '<div class="notice">Résultat non établi : ' + r.reasons.map(st).join(', ') + '.</div>' : '')
-      + '<div class="metrics">' + metric('Couverture des charges fixes', r.coveragePercent == null ? NP : esc(r.coveragePercent) + ' %') + metric('Capacité normale', NP) + metric('Part non rapprochée', s.coverage ? st(s.coverage) : NP) + '</div></section>'
-      + '<section class="panel"><h2>Activité de la période</h2>' + (s.activity ? '<div class="metrics">' + metric('Expéditions réceptionnées', s.activity.closed == null ? NP : esc(s.activity.closed)) + metric('Poids transporté', s.activity.weightKg == null ? NP : esc(s.activity.weightKg) + ' kg')
-        + metric('Articles réceptionnés', s.activity.received == null ? NP : esc(s.activity.received)) + metric('Coefficient rendu relais', s.activity.coefficient && s.activity.coefficient.value ? esc(s.activity.coefficient.value) : NP) + '</div>' : '<div class="notice" data-projection="non-projete">Non projeté</div>') + '</section>';
+      + '<div class="two"><div class="center"><h3>Comment se forme le résultat ?</h3>' + lines.map(([l, v], i) => '<div class="result-line ' + (i === 4 ? 'total' : '') + '"><span>' + l + '</span><b class="' + (i === 4 && v != null && Number(v) < 0 ? 'red' : '') + '">' + fmt(v, cur) + '</b></div>').join('') + '<button class="ghost" data-act="tab:Rentabilité">Comprendre le résultat ›</button></div>'
+      + '<div class="center"><h3>Couverture des charges fixes</h3><div class="real">' + (cover == null ? NP : cover + ' %') + '</div><div class="progress-track"><i style="width:' + Math.max(0, Math.min(100, cover || 0)) + '%"></i></div><p class="muted">Contribution rapportée aux charges fixes de période.</p>'
+      + '<div class="result-line"><span>Charges restant à rapprocher</span><b>' + NP + '</b></div><div class="result-line"><span>Capacité normale</span><b>Non établie</b></div><button class="ghost" data-act="tab:Activité">Consulter les rapprochements ›</button></div></div>'
+      + '<h3 class="section-title">Activité de la période</h3>' + (a ? '<div class="metrics">' + metric('Expéditions réceptionnées', a.closed == null ? NP : esc(a.closed)) + metric('Poids transporté', kg == null ? NP : esc(kg) + ' kg') + metric('Articles réceptionnés', a.received == null ? NP : esc(a.received)) + metric('Coefficient rendu relais', coef == null ? NP : esc(coef) + '×') + '</div>' : '<div class="notice" data-projection="non-projete">Non projeté</div>')
+      + '<h3 class="section-title">Accéder au détail</h3><div class="flow-steps"><button data-act="tab:Centres de coûts">Gérer les dépenses<small>Disponible hors marchandises : ' + NP + '</small></button><button data-act="tab:Activité">Comprendre les coûts<small>Expéditions, rails et imputations documentées</small></button><button data-act="tab:Refacturation marchés">Consulter la refacturation<small>Bases analytiques, distinctes des factures</small></button></div>'
+      + '<p class="notice">' + (s.scope === 'GROUP' ? 'Charges externes comptées une seule fois.' : 'Consolidation du marché : coûts locaux et quotes-parts documentées uniquement. Les charges centrales non ventilées restent au groupe.') + ' Résultat provisoire : régularisations tardives non incluses.</p></section>';
   }
   function centers(s) {
     const cur = 'EUR';
@@ -74,24 +84,35 @@
   }
   function billing(s) {
     if (!s.canBilling) return '<section class="panel"><h2>Refacturation marchés</h2><div class="notice" data-projection="non-projete">Non projeté : la refacturation est réservée à la finance centrale.</div></section>';
-    const codes = Object.keys(s.billing || {});
-    return '<section class="panel"><h2>Refacturation marchés</h2><p class="muted">' + esc(monthLabel(s.period)) + ' · base analytique Hub en KMF, équivalents EUR et XAF fournis par le serveur · ni facture ni règlement émis ici.</p>'
-      + table(['Marché', 'Base KMF', 'Équivalent EUR', 'Équivalent XAF', 'Couverture', 'Facture'], codes.map(code => { const b = s.billing[code]; return b ? ['<b>' + esc(code) + '</b>', fmt(b.totalKmf, 'KMF'), b.eur == null ? NP : eur(b.eur), b.xaf == null ? NP : fmt(b.xaf, 'XAF'), st(b.coverage), b.invoice ? st(b.invoice.status) + ' · ' + fmt(b.invoice.amountKmf, 'KMF') : '<span class="muted">Non émise</span>'] : ['<b>' + esc(code) + '</b>', NP, NP, NP, NP, NP]; }))
+    const codes = Object.keys(s.billing || {}), issued = codes.filter(c => s.billing[c] && s.billing[c].invoice).length;
+    return '<section class="panel"><h2>Refacturation marchés</h2><div class="metrics">' + metric('Charges source Hub', s.hub && s.hub.balance && s.hub.balance.actualEur != null ? eur(s.hub.balance.actualEur) : NP) + metric('Base analytique documentée', NP) + metric('Solde non ventilé', NP) + metric('Factures émises', esc(issued)) + '</div>'
+      + '<div class="notice">Base de rapprochement, non facture ni autorisation de refacturer. Seuls les coûts Hub documentés sont présentés. Aucun montant des services centraux ou solde sans clé n’est forcé dans un marché. Élimination des écritures internes à la consolidation.</div>'
+      + table(['Marché', 'Base EUR', 'Équivalent XAF'], codes.map(code => { const b = s.billing[code]; return [identity(code), b && b.eur != null ? eur(b.eur) : NP, b && b.xaf != null ? fmt(b.xaf, 'XAF') : NP]; }))
       + '</section>';
   }
-  function rules(s) {
+  const RULE_LABELS = { HYBRID: 'Selon contrat / preuve', DIRECT: 'Affectation directe', CONSUMPTION: 'Consommation mesurée', CAPACITY: 'Capacité normale', PERIOD: 'Charge de période' };
+  const FALLBACK = m => (m === 'HYBRID' ? 'Conserver en période ; part directement attribuable à rapprocher' : m === 'PERIOD' ? 'Conserver dans la période et le périmètre source' : m === 'CAPACITY' ? 'Charge intégrale de période ; sous-activité non isolée tant que la capacité est inconnue' : 'Conserver le montant source ; part non justifiée à rapprocher');
+  const NATURE = { fixed: 'fixe', variable: 'variable', mixed: 'mixte' };
+  function rules(s, ui) {
     const r = s.rules; if (!r) return '<section class="panel"><h2>Règles d’imputation</h2><div class="notice" data-projection="non-projete">Non projeté</div></section>';
-    return '<section class="panel"><h2>Règles d’imputation</h2><p class="muted">Référentiel commun en lecture seule · ' + esc(r.version) + ' · ' + st(r.status) + '</p>' + table(['Centre', 'Famille', 'Poste', 'Mode', 'Bénéficiaire', 'Méthode', 'Source'], r.rules.map(x => [esc(x.center), esc(x.family), esc(x.post), esc(x.mode), esc(x.target), esc(x.basis), esc(x.source)])) + '</section>';
+    const cur = (ui && ui.ruleCenter) || 'LOG', def = s.centers.find(c => c.code === cur) || s.centers[1] || s.centers[0];
+    const natureOf = post => { for (const c of s.centers) for (const p of c.posts || []) if (p.label === post) return p.nature; return null; };
+    return '<section class="panel"><div class="rule-head"><div><div class="muted">Paramétrage central · lecture seule</div><h2>Règles d’imputation</h2><p class="muted">' + esc(r.version) + ' · ' + r.rules.length + ' postes · ' + s.centers.length + ' centres · mêmes règles pour tous les marchés</p></div><button data-act="tab:Centres de coûts">← Centres de coûts</button></div>'
+      + '<div class="rule-hint"><b>Affecter directement → répartir si la mesure le justifie → conserver en période sinon.</b> Aucune clé locale arbitraire. Une modification de politique réelle devra être versionnée et autorisée.</div>'
+      + '<div class="rule-nav">' + s.centers.map(c => '<button data-act="rulecenter:' + esc(c.code) + '" class="' + (c.code === def.code ? 'active' : '') + '">' + esc(c.code) + ' · ' + esc(c.label) + '</button>').join('') + '</div><h3>' + esc(def.label) + '</h3>'
+      + '<div class="tablewrap"><table class="rule-table"><thead><tr><th>Famille / poste</th><th>Nature</th><th>Objet / règle</th><th>Mesure attendue</th><th>Si mesure indisponible</th></tr></thead><tbody>'
+      + r.rules.filter(x => x.center === def.code).map(x => { const n = natureOf(x.post); return '<tr><td><b>' + esc(x.post) + '</b><div class="muted">' + esc(x.family) + '</div></td><td>' + (n ? esc(NATURE[n] || n) : NP) + (n === 'mixed' ? '<div class="muted">Selon contrat : fixe / variable / mixte</div>' : '') + '</td><td><span class="rule-pill">' + esc(RULE_LABELS[x.mode] || x.mode) + '</span><div>' + esc(x.target) + '</div><div class="muted">' + esc(x.basis) + '</div></td><td>' + esc(x.source) + '</td><td>' + esc(FALLBACK(x.mode)) + '</td></tr>'; }).join('')
+      + '</tbody></table></div><div class="notice">Le caractère fixe, variable ou mixte est qualifié selon le contrat et l’horizon. Les contrats mixtes doivent séparer leurs composantes. Les frais PSP, retours et autres faits opérationnels devront être raccordés à leur writer réel, sans ressaisie. Ce catalogue est consultable, non modifiable ici.</div></section>';
   }
   const VIEWS = { 'Vue d’ensemble': overview, 'Centres de coûts': centers, 'Activité': activity, 'Rentabilité': profitability, 'Refacturation marchés': billing, 'Règles d’imputation': rules };
-  function render(el, s, tab) {
+  function render(el, s, tab, ui) {
     const $ = id => el.querySelector(id);
     const label = c => (c === 'GROUP' ? 'Groupe · tous les marchés' : 'Marché ' + c);
     $('#scope').innerHTML = s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.scope ? ' selected' : '') + '>' + esc(label(c)) + '</option>').join('');
-    $('#tabs').innerHTML = TABS.map(([t, sub]) => '<button data-act="tab:' + esc(t) + '" class="' + (t === tab ? 'active' : '') + '"' + (t === tab ? ' aria-current="page"' : '') + '>' + esc(t) + '<small>' + esc(sub) + '</small></button>').join('');
-    $('#extra').innerHTML = '<button data-act="tab:Règles d’imputation" class="' + (tab === 'Règles d’imputation' ? 'active' : '') + '">Règles d’imputation<small>Référentiel commun · lecture seule</small></button>';
-    $('#context').innerHTML = '<div class="muted">' + esc(label(s.scope)) + ' · ' + esc(monthLabel(s.period)) + '</div>';
-    $('#root').innerHTML = s.unavailable ? '<section class="panel"><h2>Lecture indisponible</h2><div class="notice" data-projection="non-projete">Non projeté : le serveur ne fournit pas la lecture économique de ce périmètre.</div></section>' : (VIEWS[tab] || overview)(s);
+    $('#tabs').innerHTML = TABS.map(([t, lab, sub]) => '<button data-act="tab:' + esc(t) + '" class="' + (t === tab ? 'active' : '') + '"' + (t === tab ? ' aria-current="page"' : '') + '>' + esc(lab) + '<small>' + esc(sub) + '</small></button>').join('');
+    $('#extra').innerHTML = '<button data-act="tab:Règles d’imputation" class="' + (tab === 'Règles d’imputation' ? 'active' : '') + '">Règles d’imputation<small>Paramétrage central · lecture seule</small></button>';
+    $('#context').innerHTML = '<div class="muted">' + identity(s.scope) + ' · ' + esc(monthLabel(s.period)) + '</div>';
+    $('#root').innerHTML = s.unavailable ? '<section class="panel"><h2>Lecture indisponible</h2><div class="notice" data-projection="non-projete">Non projeté : le serveur ne fournit pas la lecture économique de ce périmètre.</div></section>' : (VIEWS[tab] || overview)(s, ui);
   }
   const api = { render, TABS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43EcoViews = api;

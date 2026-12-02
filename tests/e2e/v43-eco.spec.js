@@ -9,6 +9,8 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mount } = require('./pixel-v43/app-eco-finance');
+const { ecoHtml } = require('./pixel-v43/maquette-hub');
+const { seed } = require('./pixel-v43/seed-eco');
 const { compare } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
@@ -31,11 +33,11 @@ test('admin : six centres, résultat et FX du serveur, consolidation, Hub, aucun
   await tab(page, 'Rentabilité');
   await expect(page.locator('#root')).toContainText('Taux de change et consolidation');
   await expect(page.locator('#root')).toContainText('Parité fixe gouvernée');
-  await tab(page, 'Refacturation marchés');
+  await tab(page, 'Refacturation interne');
   await expect(page.locator('#root')).toContainText('48');
   await expect(page.locator('#root')).toContainText('31');
   await tab(page, 'Règles d’imputation');
-  await expect(page.locator('#root')).toContainText('Marchandises');
+  await expect(page.locator('#root')).toContainText('Personnel Hub');
   expect(writes).toEqual([]);
   expect(reads.every(u => u.startsWith('/api/market-delegation/session/capabilities') || u.startsWith('/api/admin/workspaces/pricing/') || u.startsWith('/api/admin/market-settlements/markets/'))).toBe(true);
 });
@@ -44,7 +46,7 @@ test('responsable marché : son marché seul, pas de groupe ni de refacturation 
   await mount(page, 'eco', { role: 'market_operator', markets: ['CM'], reads });
   await expect(page.locator('#scope option')).toHaveCount(1);
   await expect(page.locator('#root')).toContainText('Situation économique');
-  await tab(page, 'Refacturation marchés');
+  await tab(page, 'Refacturation interne');
   await expect(page.locator('#root [data-projection="non-projete"]')).toBeVisible();
   expect(reads.some(u => u.includes('market-settlements') || u.includes('/cost-centers?') && !u.includes('/market/CM/'))).toBe(false);
 });
@@ -68,9 +70,8 @@ for (const [id, label] of [['eco/vue-ensemble', 'Vue d’ensemble'], ['eco/centr
     const c1 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
       const pm = await c1.newPage(), pa = await c2.newPage();
-      const html = fs.readFileSync(REF, 'utf8'); const b64 = /const integratedEcoHtml="([A-Za-z0-9+/=]+)"/.exec(html)[1];
-      await pm.clock.setFixedTime(new Date(FROZEN)); await pm.setContent(Buffer.from(b64, 'base64').toString('utf8'));
-      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'eco', { role: 'admin' });
+      await pm.clock.setFixedTime(new Date(FROZEN)); await pm.setContent(ecoHtml());
+      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'eco', { role: 'admin', markets: seed.markets.map(m => m.code) });
       await pa.locator('#tabs button').first().waitFor();
       for (const p of [pm, pa]) { await p.locator('#tabs button, #extra button', { hasText: label }).first().click(); await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
       const r = compare(await shoot(pm), await shoot(pa), path.join(OUT, id.replace('/', '--') + '.diff.png'));
