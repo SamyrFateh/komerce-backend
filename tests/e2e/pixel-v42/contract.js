@@ -17,6 +17,8 @@ function serverKeys(file, fnNames) {
     const on = inside || isFn;
     if (on && n.type === 'ObjectProperty' && !n.computed) keys.add(n.key.name || String(n.key.value));
     if (on && n.type === 'ObjectMethod' && !n.computed) keys.add(n.key.name);
+    // `ligne.cle = ...` produit aussi une clé du sérialiseur.
+    if (on && n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && !n.left.computed && n.left.property.name) keys.add(n.left.property.name);
     for (const k of Object.keys(n)) {
       const v = n[k];
       if (Array.isArray(v)) v.forEach(c => walk(c, on)); else if (v && typeof v.type === 'string') walk(v, on);
