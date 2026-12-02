@@ -1,32 +1,64 @@
-name: ECO V13 — targeted period expense authority (temporary)
+name: ECO V13 — targeted HTTP and PostgreSQL proof (temporary)
 on:
   push:
     branches:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
+      - 'migrations/464_economic_period_expense_events.sql'
       - 'services/economic-cost-post-actual-service.js'
-      - 'services/economic-cost-reference-service.js'
       - 'services/economic-cost-center-read-model.js'
       - 'routes/admin-pricing-workspace.js'
-      - 'tests/unit/economic-cost-center-read-model.test.js'
-      - 'migrations/464_economic_period_expense_events.sql'
-      - 'tests/unit/economic-period-expense-service.test.js'
+      - 'tests/integration/economic-cost-center-api-postgres.test.js'
 permissions:
   contents: read
 jobs:
-  targeted:
+  pg-proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: komerce
+          POSTGRES_PASSWORD: komerce
+          POSTGRES_DB: komerce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U komerce -d komerce_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://komerce:komerce@localhost:5432/komerce_test
+      PGPASSWORD: komerce
+      ECO_DISPOSABLE_PG_PROOF: '1'
+      JWT_SECRET: ci-test-jwt-secret
+      ADMIN_PASSWORD: ci-test-admin-password
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      QR_SECRET: ci-test-qr-secret
+      AUTHKEY_API_KEY: ci-test-authkey
+      PAYPAL_CLIENT_ID: ci-test-paypal-client
+      PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
+      PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
+      META_WA_APP_SECRET: ci-test-meta-secret
+      KOMERCE_DISABLE_CRONS: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '20'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node --check services/economic-cost-post-actual-service.js
-      - run: node --check services/economic-cost-reference-service.js
-      - run: npx jest --runInBand --no-coverage tests/unit/economic-period-expense-service.test.js tests/unit/economic-cost-center-read-model.test.js
+      - name: Apply migration in disposable CI PostgreSQL only
+        run: |
+          test "$DATABASE_URL" = 'postgresql://komerce:komerce@localhost:5432/komerce_test'
+          psql -v ON_ERROR_STOP=1 -h localhost -U komerce -d komerce_test -f docs/db/railway-live-schema.sql
+          node scripts/ci-db-bootstrap.js
+      - run: npx jest --runInBand --forceExit tests/integration/economic-cost-center-api-postgres.test.js

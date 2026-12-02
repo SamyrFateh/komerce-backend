@@ -659,6 +659,45 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
     expect(cockpit.body.profitability.structureCoverage).not.toHaveProperty('groupSharedKmf');
 
     expect((await submit(fx.central,initial.evidenceHash)).status).toBe(409);
+
+    // V13: use a real period expense write, not a direct INSERT of a fact.
+    const center=(await q(`INSERT INTO economic_cost_centers(market_id,code,label) VALUES($1,'MKT','Marketing')
+      ON CONFLICT(market_id,code) DO UPDATE SET label=economic_cost_centers.label RETURNING id`,[fx.marketA.id])).rows[0].id;
+    const family=(await q(`INSERT INTO economic_cost_families(center_id,code,label) VALUES($1,'CAMPAGNES','Campagnes')
+      ON CONFLICT(center_id,code) DO UPDATE SET label=economic_cost_families.label RETURNING id`,[center])).rows[0].id;
+    const post=(await q(`INSERT INTO economic_cost_posts(center_id,family_id,code,label,economic_nature,allocation_perimeter,allocation_basis)
+      VALUES($1,$2,'PUBLICITE','Publicité','MIXED','DIRECT','Marché / période')
+      ON CONFLICT(family_id,code) DO UPDATE SET label=economic_cost_posts.label RETURNING id`,[center,family])).rows[0].id;
+    const actual=(actor,code,body)=>request(app).post(endpoint(code)+'/posts/'+post+'/actuals')
+      .set('Authorization',actor.token).send(body);
+    const expense={kind:'PERIOD_EXPENSE',periodStart:period,currency:'KMF',amountNative:'100',fixedNative:'60',variableNative:'40',
+      evidenceRef:tag+'-V13-EXPENSE',splitEvidenceRef:'Contract allocation CI',nonOverlapEvidenceRef:'Invoice line outside order allocations'};
+    expect((await actual(fx.viewerA,fx.marketA.code,expense)).status).toBe(403);
+    expect((await actual(fx.central,fx.marketB.code,expense)).status).toBe(404);
+    const recorded=await actual(fx.central,fx.marketA.code,expense);
+    expect(recorded.status).toBe(201);
+    const fact=recorded.body.fact;
+    expect(fact).toMatchObject({total_native:'100.0000',fixed_kmf:'60.00',variable_kmf:'40.00',total_kmf:'100.00',market_id:fx.marketA.id});
+    expect(fact.fixed_event_id).toBeTruthy();
+    expect((await actual(fx.central,fx.marketA.code,expense)).status).toBe(200);
+    expect((await actual(fx.central,fx.marketA.code,{...expense,fixedNative:'61',variableNative:'39'})).status).toBe(409);
+    expect((await q('SELECT amount_kmf::text AS amount FROM economic_structure_cost_events WHERE id=$1',[fact.fixed_event_id])).rows[0].amount).toBe('60.00');
+    expect(await read()).toMatchObject({status:'NOT_RECONCILED',reasons:expect.arrayContaining(['PERIOD_EXPENSE_REVIEW_INCOMPLETE'])});
+    expect(await readMarket()).toMatchObject({status:'NOT_RECONCILED',resultKmf:null});
+    const exact=await get(fx.viewerA,fx.marketA.code,period);
+    expect(exact.body.posts.find(p=>p.id===post).periodExpenseEvidence).toMatchObject({totalKmf:'100.00',fixedKmf:'60.00',variableKmf:'40.00'});
+    const foreignExpense=await get(fx.central,fx.marketB.code,period);
+    expect(foreignExpense.body.profitability.recognitionEvidence.periodExpenseEvidence.byPost).not.toHaveProperty(post);
+    await review(null);await review(fx.marketA.code);
+    expect(await read()).toMatchObject({status:'REOPENED',periodVariableCostKmf:'40.00',resultKmf:'9096.66'});
+    expect(await readMarket()).toMatchObject({status:'PROVISIONAL',resultKmf:'9156.66'});
+    const reversed=await actual(fx.central,fx.marketA.code,{kind:'PERIOD_REVERSAL',periodStart:period,adjustsId:fact.id,evidenceRef:tag+'-V13-CREDIT'});
+    expect(reversed.status).toBe(201);
+    expect(reversed.body.fact).toMatchObject({total_kmf:'-100.00',fixed_kmf:'-60.00',variable_kmf:'-40.00',adjusts_event_id:fact.id});
+    expect(await read()).toMatchObject({status:'NOT_RECONCILED',reasons:expect.arrayContaining(['PERIOD_EXPENSE_REVIEW_INCOMPLETE'])});
+    await review(null);await review(fx.marketA.code);
+    expect(await read()).toMatchObject({status:'REOPENED',periodVariableCostKmf:'0.00',resultKmf:'9196.66'});
+    expect(await readMarket()).toMatchObject({status:'PROVISIONAL',resultKmf:'9256.66'});
   });
 
   test('LOCAL_STOCK: three actual receipt lots, partial coverage, cent conservation and market isolation (HTTP/PG)',async()=>{
