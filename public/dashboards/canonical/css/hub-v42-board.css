@@ -52,6 +52,7 @@
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar input { width: var(--kmc-hub-v42-toolbar-input-width); flex: 0 0 auto; }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board-controls { display: flex; gap: var(--kmc-hub-v42-toolbar-gap); margin: 0 0 0 auto; padding: 0; }
 /* Tableau : six colonnes */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board[hidden], .kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board-controls[hidden] { display: none; }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--kmc-hub-v42-board-gap); margin: 0; padding: 0; }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-lane {
   box-sizing: border-box; min-height: 0; min-width: 0; background: var(--kmc-hub-v42-lane-bg); border: var(--kmc-hub-v42-lane-border-width) solid var(--kmc-hub-v42-lane-border-color);
