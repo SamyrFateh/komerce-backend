@@ -55,6 +55,7 @@ test('session de retrait : justificatif, scan avec compteur, refus rouge sans fe
   await page.getByLabel('QR ou code de retrait du client').fill('KPS1_GOOD');
   await page.getByLabel('QR ou code de retrait du client').press('Enter');
   await expect(page.locator('[data-pickup-active-zone]')).toBeVisible();
+  await expect(page.locator('[data-pickup-authorized]')).toHaveText('Retrait autorisé');
   await expect(page.locator('[data-pickup-counter]')).toHaveText('0 / 2 article(s) scanné(s)');
   await expect(page.locator('[data-pickup-scan]')).toBeFocused();
   // Aucun montant ni identité client sur l'écran de session.
@@ -104,4 +105,41 @@ test('session de retrait : annulation, retours vert environ 3,5 s et rouge envir
   // Le retour vert s'efface après environ 3,5 s (pas avant 3 s).
   await expect(page.locator('[data-pickup-feedback]')).toHaveAttribute('data-tone', 'success');
   await expect(page.locator('[data-pickup-feedback]')).toHaveAttribute('data-tone', 'idle', { timeout: 6000 });
+});
+
+test('V42 remise : scans rapides sérialisés, confirmation et annulation bloquées pendant les contrôles',async({page})=>{
+  await mountScreen(page,`
+    window.calls=[];window.releases=[];
+    let scanned=0;
+    const orders=()=>[{reference:'K-TEST',available:2,scanned}];
+    const jsonRequest=async(_f,url,options)=>{
+      window.calls.push(url.split('/').pop());
+      if(url.endsWith('/open'))return {sessionId:'s1',orders:orders()};
+      if(url.endsWith('/scan')){
+        await new Promise(resolve=>window.releases.push(resolve));
+        scanned++;
+        return {orders:orders()};
+      }
+      if(url.endsWith('/confirm'))return {orders:[{units:scanned}],needs_new_credential:false};
+      throw Error('unexpected');
+    };
+    KomerceRelayPickupSession.mount(document.getElementById('host'),{document,fetch:()=>{},jsonRequest});
+  `);
+  const credential=page.locator('[data-pickup-credential]');
+  await credential.fill('TEST');await credential.press('Enter');
+  const scan=page.locator('[data-pickup-scan]');
+  await scan.fill('A');await scan.press('Enter');
+  await scan.fill('B');await scan.press('Enter');
+  await expect(page.getByRole('button',{name:'Confirmer la remise'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Annuler la session'})).toBeDisabled();
+  expect(await page.evaluate(()=>window.calls)).toEqual(['open','scan']);
+  await page.evaluate(()=>window.releases.shift()());
+  await expect.poll(()=>page.evaluate(()=>window.calls)).toEqual(['open','scan','scan']);
+  await expect(page.getByRole('button',{name:'Confirmer la remise'})).toBeDisabled();
+  await page.evaluate(()=>window.releases.shift()());
+  await expect(page.locator('[data-pickup-counter]')).toHaveText('2 / 2 article(s) scanné(s)');
+  await expect(page.getByRole('button',{name:'Confirmer la remise'})).toBeEnabled();
+  await page.getByRole('button',{name:'Confirmer la remise'}).click();
+  await expect(page.locator('[data-pickup-open-zone]')).toBeVisible();
+  expect(await page.evaluate(()=>window.calls)).toEqual(['open','scan','scan','confirm']);
 });
