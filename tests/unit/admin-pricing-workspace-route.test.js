@@ -37,6 +37,24 @@ jest.mock('../../services/pricing-workspace', () => ({
   toggleCostComponent: (...args) => mockCalls.toggleCostComponent(...args),
 }));
 
+const mockRecordPeriodActual = jest.fn();
+const mockReversePeriodActual = jest.fn();
+const mockReviewPeriodExpenses = jest.fn();
+const mockMoveCommitment = jest.fn();
+jest.mock('../../services/economic-cost-post-actual-service', () => ({
+  ...jest.requireActual('../../services/economic-cost-post-actual-service'),
+  recordPeriodPostActual: (...args) => mockRecordPeriodActual(...args),
+  reversePeriodPostActual: (...args) => mockReversePeriodActual(...args),
+}));
+jest.mock('../../services/economic-cost-center-read-model', () => ({
+  ...jest.requireActual('../../services/economic-cost-center-read-model'),
+  reviewPeriodExpenses: (...args) => mockReviewPeriodExpenses(...args),
+}));
+jest.mock('../../services/economic-cost-commitment-service', () => ({
+  ...jest.requireActual('../../services/economic-cost-commitment-service'),
+  moveCommitment: (...args) => mockMoveCommitment(...args),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const router = require('../../routes/admin-pricing-workspace');
@@ -124,4 +142,42 @@ test('cost component utilise la clé métier', async () => {
     .send({ default_value: 1200 });
   expect(res.status).toBe(200);
   expect(mockCalls.updateCostComponent).toHaveBeenCalledWith('freight_air', { default_value: 1200 }, expect.objectContaining({ id: 'admin-1' }));
+});
+
+test('period expense dispatch preserves exact decimal strings and proof references', async () => {
+  mockRecordPeriodActual.mockResolvedValue({outcome:'created'});
+  const body={kind:'PERIOD_EXPENSE',periodStart:'2026-01-01',currency:'EUR',amountNative:'100.01',fixedNative:'40.01',variableNative:'60.00',evidenceRef:'invoice-1',splitEvidenceRef:'split-1',nonOverlapEvidenceRef:'residual-1'};
+  const res=await request(app()).post('/api/admin/workspaces/pricing/cost-centers/posts/post-1/actuals').send(body);
+  expect(res.status).toBe(201);
+  expect(res.headers['cache-control']).toContain('no-store');
+  const {kind,...fields}=body;
+  expect(mockRecordPeriodActual).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),{...fields,marketCode:null,postId:'post-1'});
+});
+
+test('period reversal and reviewed period keep server-owned scope', async () => {
+  mockReversePeriodActual.mockResolvedValue({outcome:'replayed'});
+  mockReviewPeriodExpenses.mockResolvedValue({outcome:'created'});
+  const root='/api/admin/workspaces/pricing/cost-centers';
+  expect((await request(app()).post(root+'/posts/post-1/actuals').send({kind:'PERIOD_REVERSAL',periodStart:'2026-01-01',adjustsId:'fact-1',evidenceRef:'credit-1'})).status).toBe(200);
+  expect(mockReversePeriodActual).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),expect.objectContaining({marketCode:null,postId:'post-1',adjustsId:'fact-1'}));
+  const body={periodStart:'2026-01-01',evidenceHash:'hash-1',evidenceRef:'review-1',attested:true};
+  expect((await request(app()).post(root+'/period-expense-review').send(body)).status).toBe(201);
+  expect(mockReviewPeriodExpenses).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),{...body,marketCode:null});
+});
+
+test('mixed invoice commitment route transmits the whole expense identity', async () => {
+  mockMoveCommitment.mockResolvedValue({outcome:'created'});
+  const body={kind:'CONSUME_PERIOD_EXPENSE',periodStart:'2026-01-01',periodExpenseEventId:'expense-1',amountNative:'100.01',evidenceRef:'invoice-1',requestKey:'consume-1'};
+  const res=await request(app()).post('/api/admin/workspaces/pricing/cost-centers/commitments/commitment-1/movements').send(body);
+  expect(res.status).toBe(201);
+  expect(mockMoveCommitment).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),{...body,marketCode:null,commitmentId:'commitment-1',structureEventId:undefined});
+});
+
+test('unknown actual kind and ungranted period review fail before dispatch', async () => {
+  const root='/api/admin/workspaces/pricing/cost-centers';
+  expect((await request(app()).post(root+'/posts/post-1/actuals').send({kind:'OTHER'})).status).toBe(400);
+  expect(mockRecordPeriodActual).not.toHaveBeenCalled();
+  mockPricingAllowed=false;
+  expect((await request(app()).post(root+'/period-expense-review').send({})).status).toBe(403);
+  expect(mockReviewPeriodExpenses).not.toHaveBeenCalled();
 });
