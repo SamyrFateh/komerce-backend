@@ -1404,7 +1404,7 @@
       visualTabs.hidden=false;
       const back=make(doc,'button','kmc-hub-app-branch',visualView==='exceptions'?'Retour Exceptions':visualView==='archive'?'Retour Historique':'Opérations');
       back.setAttribute('data-hub-v8-return','');back.classList.add('kmc-hub-po-v8-tab-ops');
-      back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));visualTabs.appendChild(back);
+      back.type='button';back.setAttribute('aria-pressed',String(!visualActive));back.addEventListener('click',()=>visualSelect(null));const backGroup=make(doc,'div','kmc-hub-po-v8-tab');backGroup.appendChild(back);visualTabs.appendChild(backGroup);
       for(const [id,entry] of visualOpen){
         const tabReference=entry.kind?entry.po.reference:displayPORef(entry.po);
         const tab=make(doc,'button','kmc-hub-app-branch',tabReference);
@@ -1433,9 +1433,10 @@
       function ticket(p,stage,lane){
         const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-'+tone(p));
         card.type='button';card.setAttribute('data-hub-po-v8-card',p.id);card.setAttribute('data-hub-tone',tone(p));
-        const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception en cours':'Étape à vérifier';
+        const recv=Number(p.received),exp=Number(p.expected);
+        const status=stage===0?'PO à transmettre':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur attendue':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?(recv>0&&exp>0?recv+' / '+exp+' reçus':'Arrivage attendu'):'Étape à vérifier';
         card.appendChild(make(doc,'strong','kmc-hub-po-card-ref',displayPORef(p)));
-        card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
+        card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',status));
         if(lane==='purchasing'||visualView==='archive'){
           card.appendChild(make(doc,'strong','kmc-hub-po-card-supplier',p.supplier||'Fournisseur non renseigné'));
           const mode=p.trigger_mode==='auto'?'Auto':p.trigger_mode==='manual'?'Manuel':'Mode non projeté';
@@ -1553,6 +1554,7 @@
               for(const p of list)for(const r of p.receipt_evidence||[]){if(!r.reference)continue;if(!byReceipt.has(r.reference))byReceipt.set(r.reference,new Map());byReceipt.get(r.reference).set(p.id+':'+p.market,p);}
               const grouped=new Map([...byReceipt].filter(([,m])=>m.size>1));
               const inGroup=new Set([...grouped.values()].flatMap(m=>[...m.keys()]));
+              const groupCards=[];// V42 : les PO isolées précèdent les arrivages groupés.
               for(const [reference,members] of grouped){
                 const pos=[...members.values()];
                 const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-arrival-group');
@@ -1562,9 +1564,10 @@
                   make(doc,'small','kmc-hub-po-v8-muted',[...new Set(pos.map(p=>p.supplier).filter(Boolean))].join(', ')+' · '+pos.length+' PO / '+[...new Set(pos.map(p=>p.market))].join(' · ')),
                   make(doc,'small','kmc-hub-po-v8-muted',expected+' articles attendus · Livraison groupée'));
                 card.addEventListener('click',()=>openSupplement('arrival',{reference},pos));
-                body.push(card);
+                groupCards.push(card);
               }
               for(const p of list)if(!inGroup.has(p.id+':'+p.market))body.push(ticket(p,visualStage(p),work.key));
+              body.push(...groupCards);
               count=grouped.size+list.filter(p=>!inGroup.has(p.id+':'+p.market)).length;
             }else{
               for(const p of list)body.push(ticket(p,visualStage(p),work.key));
@@ -1616,7 +1619,7 @@
         if(journey)entry.summary.appendChild(journey.render(doc,{states:journey.projectPurchaseOrder(p),compact:true}));
         if(stage<0)entry.summary.appendChild(make(doc,'small','kmc-hub-po-v8-muted','Étape non déterminée'));
         if(poHealth(p)==='issue'){
-          const attention=make(doc,'aside','kmc-hub-po-attention');attention.setAttribute('aria-label','Point d’attention du dossier');attention.setAttribute('data-hub-po-attention','');
+          const attention=make(doc,'aside','kmc-hub-po-attention');attention.setAttribute('aria-label','Point d’attention du dossier');attention.setAttribute('data-hub-po-attention','');attention.setAttribute('data-hub-attention','');
           attention.appendChild(make(doc,'h3','','Point d’attention'));
           for(const exception of p.exceptions||[])attention.appendChild(make(doc,'p','',projected(exception.reason)));
           if(p.anomalies>0)attention.appendChild(make(doc,'p','',p.anomalies+' article(s) avec un écart constaté'));
@@ -1655,29 +1658,42 @@
         if(stage>=4&&!entry.decision&&(user?.role!=='agent_hub'||stage===5)){
           // Direction, marché et dossier soldé : faits en lecture seule.
           // Reçu ne signifie ni conforme, ni étiquette imprimée ou vérifiée.
+          // V42 : page du dossier (maquette). Chiffres lus dans la projection du tableau ; ce qui n'y est pas reste « Non projeté ».
+          const stats=make(doc,'section','kmc-hub-po-stats');stats.setAttribute('data-hub-po-stats','');
+          for(const [label,value] of [['Commandés',p.ordered],['Conformes',null],['Encore attendus',p.missing],['À étiqueter',null]]){
+            const stat=make(doc,'div','kmc-hub-po-stat');stat.setAttribute('data-hub-stat','');stat.append(make(doc,'span','',label),make(doc,'b','',projected(value)));stats.appendChild(stat);
+          }
           const receipt=make(doc,'section','kmc-hub-po-receipt');receipt.setAttribute('data-hub-po-receipt','');
-          receipt.appendChild(make(doc,'h2','','Réception & contrôle des articles'));
-          receipt.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Consultation · Lecture seule'));
+          const receiptHead=make(doc,'div','kmc-hub-po-card-head');receiptHead.appendChild(make(doc,'h2','','Réception & contrôle des articles'));
+          receipt.appendChild(receiptHead);
+          receipt.appendChild(make(doc,'p','kmc-hub-po-v8-muted kmc-hub-po-receipt-help','Indiquer les articles conformes et en défaut. Le nombre non reçu est calculé automatiquement.'));
           const lines=Array.isArray(p.order_lines)?p.order_lines:[];
           if(lines.length){
+            const wrap=make(doc,'div','kmc-hub-po-table-wrap');
             const table=make(doc,'table','kmc-hub-po-receipt-table'),head=make(doc,'thead',''),hr=make(doc,'tr',''),body=make(doc,'tbody','');
             table.setAttribute('role','table');head.setAttribute('role','rowgroup');body.setAttribute('role','rowgroup');hr.setAttribute('role','row');
-            for(const label of ['Article','Commandés','Reçus','Conformes','En défaut','Non reçus']){
+            for(const label of ['Article','Attendus','Conformes','En défaut','Non reçus']){
               const th=make(doc,'th','',label);th.setAttribute('scope','col');th.setAttribute('role','columnheader');hr.appendChild(th);
             }
             head.appendChild(hr);table.append(head,body);
             for(const line of lines){
               const row=make(doc,'tr',Number(line.missing)>0?'is-gap':'');row.setAttribute('role','row');
-              const article=make(doc,'td','');article.append(make(doc,'strong','',line.product||'Article · Non projeté'),make(doc,'small','kmc-hub-po-v8-muted','Commande '+projected(line.order_ref)));
-              row.append(article,make(doc,'td','',projected(line.ordered)),make(doc,'td','',projected(line.received)),make(doc,'td','',projected(line.conforming)),make(doc,'td','',projected(line.anomaly)),make(doc,'td','',projected(line.missing)));
+              const article=make(doc,'td','');
+              article.append(make(doc,'b','',line.product||'Article · Non projeté'),
+                make(doc,'div','kmc-hub-po-hint','Commande '+projected(line.order_ref)+' · '+projected(line.relais_code)+' · '+({SEA_STANDARD:'Maritime',AIR_EXPRESS:'Aérien'}[line.requested_transport_rail]||'Non projeté')),
+                make(doc,'div','kmc-hub-po-hint',projected(line.ordered)+' commandé(s) · '+projected(line.received)+' reçu(s)'));
+              const expected=make(doc,'td','');const exp=make(doc,'div','kmc-hub-po-receipt-expected');exp.append(make(doc,'b','',projected(line.expected)),make(doc,'span','','à contrôler'));expected.appendChild(exp);
+              const control=make(doc,'td','','Lecture seule');control.colSpan=3;control.classList.add('kmc-hub-po-readonly');
+              row.append(article,expected,control);
               for(const cell of row.children)cell.setAttribute('role','cell');
               body.appendChild(row);
             }
-            receipt.appendChild(table);
+            wrap.appendChild(table);receipt.appendChild(wrap);
           }else receipt.appendChild(make(doc,'p','kmc-hub-po-v8-muted','Articles : Non projeté'));
           const labels=make(doc,'section','kmc-hub-po-receipt');labels.setAttribute('data-hub-po-labels','');
-          labels.append(make(doc,'h2','','Étiquetage & vérification'),make(doc,'p','kmc-hub-po-v8-muted','Émission, impression et vérification physique : Non projeté dans ce dossier.'));
-          const nodes=[receipt,labels];
+          const labelsHead=make(doc,'div','kmc-hub-po-card-head');labelsHead.appendChild(make(doc,'h2','','Étiquetage & vérification'));
+          labels.append(labelsHead,make(doc,'p','kmc-hub-po-v8-muted','Émission, impression et vérification physique : Non projeté dans ce dossier.'));
+          const nodes=[stats,receipt,labels];
           if(p.physical_settled===true)nodes.unshift(make(doc,'p','kmc-hub-po-notice','Bilan physique soldé. Les articles restent traçables dans les KOMBOX et expéditions.'));
           entry.actions.replaceChildren(...nodes);
           continue;

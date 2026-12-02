@@ -1114,9 +1114,86 @@
     return {openLabelPrint,pdfLink,qrPreview};
   }
 
+  // Reuse the capability-gated print representation; only copy validated image
+  // data and text into newly created DOM nodes. Never insert the print document.
+  async function renderIssuedArticleUnits(doc,context,line,issued,host,scanTargets){
+    try{
+      const href=endpointFor(context.marketCode,'labels/articles/'+encodeURIComponent(line.allocation_id)+'/print?format=thermal');
+      const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const template=doc.createElement('template');
+      template.innerHTML=await response.text();
+      const tickets=Array.from(template.content.querySelectorAll('section.ticket'));
+      const units=tickets.map(ticket=>({
+        alias:ticket.querySelector('.alias')?.textContent.trim(),
+        destination:ticket.querySelector('.destination')?.textContent.trim(),
+        src:ticket.querySelector('img.qr')?.getAttribute('src'),
+      }));
+      if(units.length!==issued||new Set(units.map(unit=>unit.alias)).size!==issued||
+        units.some(unit=>!unit.alias||!unit.destination||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(unit.src||'')))throw Error('Étiquettes incohérentes');
+      const table=doc.createElement('table');table.className='kmc-workspace-table';
+      const head=doc.createElement('thead'),titles=doc.createElement('tr');
+      for(const name of ['Article','Destination','Identifiant','État']){
+        const th=text(doc,'th','',name);th.setAttribute('scope','col');titles.appendChild(th);
+      }
+      head.appendChild(titles);table.appendChild(head);
+      const body=doc.createElement('tbody');
+      for(const unit of units){
+        const tr=doc.createElement('tr');tr.setAttribute('data-hub-article-unit',unit.alias);
+        const articleCell=text(doc,'td','',line.product||'Article · Non projeté');
+        const image=doc.createElement('img');image.src=unit.src;image.alt='QR '+unit.alias;image.width=144;image.height=144;
+        articleCell.appendChild(image);
+        const status=text(doc,'td','','Étiquette émise · vérification individuelle non projetée');
+        tr.append(articleCell,text(doc,'td','',unit.destination),text(doc,'td','',unit.alias),status);
+        body.appendChild(tr);
+        scanTargets.set(unit.alias,{line,status});
+      }
+      table.appendChild(body);host.replaceChildren(table);
+    }catch(error){
+      host.textContent='QR unitaires indisponibles · utiliser la réimpression ou actualiser le dossier.';
+    }
+  }
+
+  // A resolution is a read, not a physical custody event. Never persist or
+  // promote it to a durable label verification or packing authorization here.
+  function renderArticleLabelScan(doc,context,targets){
+    const wrapper=doc.createElement('div');wrapper.className='kmc-workspace-receive-footer';
+    const input=doc.createElement('input');input.type='text';input.autocomplete='off';input.maxLength=128;
+    input.placeholder='Scanner le QR après collage';input.setAttribute('aria-label','Scanner QR article après collage');
+    const button=makeActionButton(doc,'Vérifier','resolve-article-label');
+    const feedback=text(doc,'p','kmc-workspace-note','Contrôle d’identité uniquement · preuve de collage non enregistrée.');
+    feedback.setAttribute('role','status');
+    let busy=false;
+    const verify=async()=>{
+      if(busy)return;
+      const code=input.value.trim().toUpperCase();
+      if(!code)return;
+      if(!/^KQ1_[A-F0-9]{32}$/.test(code)&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){
+        feedback.textContent='QR ou alias article invalide.';input.select?.();return;
+      }
+      busy=true;button.disabled=true;input.disabled=true;
+      try{
+        const result=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code}));
+        const label=result.label,target=targets.get(label?.short_alias);
+        if(label?.target_type!=='ARTICLE'||!target||!target.line.purchase_order_id||
+          String(label.allocation_id)!==String(target.line.allocation_id)||
+          String(label.purchase_order_id)!==String(target.line.purchase_order_id))throw Error('QR hors du dossier courant');
+        target.status.textContent='QR reconnu · contrôle non enregistré';
+        feedback.textContent='QR '+label.short_alias+' reconnu dans ce dossier. Preuve de collage non enregistrée.';
+        input.value='';
+      }catch(error){
+        feedback.textContent='QR refusé : '+String(error.message||'contrôle impossible');
+        input.select?.();
+      }finally{busy=false;button.disabled=false;input.disabled=false;input.focus?.();}
+    };
+    button.addEventListener('click',()=>void verify());
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void verify();}});
+    wrapper.append(input,button,feedback);return wrapper;
+  }
+
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
     const {openLabelPrint,pdfLink,qrPreview}=articleLabelLinks(doc,context);
-    const labelRows=new Map();
+    const labelRows=new Map(),scanTargets=new Map();
     fillable.filter(line=>line.allocation_id&&Number(line.quantity)>0).forEach(line=>{
       const key=String(line.allocation_id);
       const old=labelRows.get(key);
@@ -1152,10 +1229,18 @@
         print.setAttribute('data-hub-print-article','');
         print.addEventListener('click',event=>openLabelPrint(event,print.href));
         row.append(issue,print,pdfLink('articles',line.allocation_id,'a4'),pdfLink('articles',line.allocation_id,'thermal'));
-        if(issued>0)row.appendChild(qrPreview('articles',line.allocation_id));
+        if(includeHistory&&issued>0)row.appendChild(qrPreview('articles',line.allocation_id));
         labelSection.appendChild(row);
+        if(!includeHistory&&issued>0){
+          const units=text(doc,'div','kmc-workspace-note','Chargement des QR unitaires…');
+          units.setAttribute('data-hub-article-units','');units.setAttribute('aria-live','polite');
+          labelSection.appendChild(units);void renderIssuedArticleUnits(doc,context,line,issued,units,scanTargets);
+        }
       }
 
+    if(!includeHistory&&Array.from(labelRows.values()).some(line=>line.issued_label_count>0)){
+      labelSection.appendChild(renderArticleLabelScan(doc,context,scanTargets));
+    }
     if(includeHistory){
       const history=doc.createElement('button');history.type='button';
       history.setAttribute('data-hub-article-label-reprints','');
@@ -1266,7 +1351,7 @@
       ok.input.addEventListener('change',()=>{bad.input.checked=!ok.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=ok.input.checked?'0':received.input.value;change();});
       bad.input.addEventListener('change',()=>{ok.input.checked=!bad.input.checked;if(missing.input.checked){received.input.value=String(line.quantity);confirmed.input.checked=false;}missing.input.checked=false;rejected.input.value=bad.input.checked?received.input.value:'0';change();});
       missing.input.addEventListener('change',()=>{ok.input.checked=!missing.input.checked;bad.input.checked=false;received.input.value=missing.input.checked?'0':'1';rejected.input.value='0';change();});
-      received.input.addEventListener('input',()=>{confirmed.input.checked=false;if(Number(rejected.input.value)>Number(received.input.value))rejected.input.value=received.input.value;bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked&&Number(received.input.value)>0;change();});
+      received.input.addEventListener('input',()=>{confirmed.input.checked=false;if(received.input.value!==''&&Number.isSafeInteger(Number(received.input.value))&&Number(received.input.value)>=0&&Number(received.input.value)<=line.quantity&&Number(rejected.input.value)>Number(received.input.value))rejected.input.value=received.input.value;bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked&&Number(received.input.value)>0;change();});
       rejected.input.addEventListener('input',()=>{bad.input.checked=Number(rejected.input.value)>0;ok.input.checked=!bad.input.checked;change();});
       confirmed.input.addEventListener('change',change);
       manual.input.addEventListener('change',()=>{if(manual.input.checked)scan.value='';change();});
@@ -1283,7 +1368,7 @@
     });
     function sync(){
       const observations=collect();
-      let valid=true,good=0,bad=0,missing=0;
+      let valid=true,good=0,bad=0,missing=0,invalidLines=0;
       for(const [i,o] of observations.entries()){
         const f=fields[i],r=o.received_quantity,b=o.rejected_quantity;
         f.rejected.wrap.hidden=!f.bad.input.checked;
@@ -1292,9 +1377,11 @@
         const countValid=Number.isSafeInteger(r)&&Number.isSafeInteger(b)&&r>=0&&r<=f.line.quantity&&b>=0&&b<=r;
         f.row.setAttribute('data-hub-quality-tone',!countValid?'invalid':b>0?'defect':r<f.line.quantity?'gap':'normal');
         f.lineSummary.textContent=countValid?(r-b)+' conformes · '+b+' défaut(s) · '+(f.line.quantity-r)+' reliquat':'Quantités à vérifier';
-        if(Number.isSafeInteger(r)&&Number.isSafeInteger(b)){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
+        if(countValid){good+=r-b;bad+=b;missing+=f.line.quantity-r;}
+        else invalidLines++;
       }
-      totals.textContent=good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
+      // Ne jamais présenter un total partiel ou négatif comme un bilan de réception.
+      totals.textContent=invalidLines?'Quantités à vérifier · '+invalidLines+' ligne(s) invalide(s). Totaux indisponibles.':good+' à emballer · '+bad+' à retourner · '+missing+' manquant(s)';
       button.disabled=sending||!valid;
     }
     button.addEventListener('click',async()=>{
@@ -1755,6 +1842,23 @@
 
   // Same physical controls in the canonical workshop and the Kanban. The
   // compact view passes an explicit destination/rail selection, not a client.
+  // Protected print image only. No issuance or custody transition on display.
+  async function renderWorkshopBoxQr(doc,context,box,host){
+    try{
+      const href=endpointFor(context.marketCode,'labels/boxes/'+encodeURIComponent(box.unit_id)+'/print?format=thermal');
+      const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const template=doc.createElement('template');template.innerHTML=await response.text();
+      const tickets=Array.from(template.content.querySelectorAll('section.ticket'));
+      const ticket=tickets[0],alias=ticket?.querySelector('.alias')?.textContent.trim();
+      const src=ticket?.querySelector('img.qr')?.getAttribute('src');
+      if(tickets.length!==1||!/^[A-HJ-NP-Z2-9]{8}$/.test(alias||'')||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src||''))throw Error('QR incohérent');
+      const image=doc.createElement('img');image.src=src;image.alt='QR KOMBOX '+box.reference;image.width=144;image.height=144;
+      image.style.display='block';
+      host.replaceChildren(image,text(doc,'strong','',alias),text(doc,'p','kmc-workspace-note','Scanner cette étiquette pour activer la KOMBOX.'));
+    }catch(error){host.textContent='QR KOMBOX indisponible · utiliser l’impression existante.';}
+  }
+
   function buildBoxPreparation(doc,context,d,{compact=false,selectedGroup=null,departureOnly=false}={}) {
     const field=(placeholder,label)=>{
       const input=doc.createElement('input');
@@ -1967,6 +2071,7 @@
         [['SCAN','Scanner le code article'],['MANUAL','Saisie clavier de l’alias · constat manuel']]
           .forEach(([value,label])=>method.appendChild(Object.assign(doc.createElement('option'),{value,textContent:label})));
         const code=field('Scanner le code article','Code physique de l’article à placer dans '+box.reference);
+        code.setAttribute('data-hub-workshop-item-scan','');
         const proof=field('Référence de preuve manuelle (6 caractères minimum)','Preuve du constat manuel pour '+box.reference);
         proof.hidden=true;
         const qty=doc.createElement('input');qty.type='number';qty.min='1';qty.step='1';qty.value='1';
@@ -2228,6 +2333,19 @@
         slot.appendChild(metrics);
       }
       slot.appendChild(createBar);
+      const availablePanel=doc.createElement('section');availablePanel.setAttribute('data-hub-workshop-available','');if(marketWide)availablePanel.setAttribute('data-hub-available-articles','');
+      if(marketWide){
+        availablePanel.appendChild(text(doc,'h3','','Articles à placer'));
+        const byAllocation=new Map();
+        for(const line of fillable){const key=String(line.allocation_id),prior=byAllocation.get(key);if(prior)prior.quantity+=Number(line.quantity||0);else byAllocation.set(key,{...line,quantity:Number(line.quantity||0)});}
+        for(const line of byAllocation.values()){
+          const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
+          row.append(text(doc,'strong','',line.product||'Article · Non projeté'),text(doc,'span','',String(line.quantity)+' disponible(s)'),text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+          if(Number(line.issued_label_count)>0&&line.allocation_id)row.appendChild(articleLabelLinks(doc,context).qrPreview('articles',line.allocation_id,'available'));
+          availablePanel.appendChild(row);
+        }
+        if(!byAllocation.size)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article disponible.'));
+      }
       if(marketWide&&boxes.length){
         // One row per COMBOX; build physical action controls only for the chosen unit.
         // Do not infer a destination for an empty box: the first canonical placement determines it.
@@ -2243,6 +2361,33 @@
         const actionPanel=doc.createElement('section');actionPanel.className='kmc-hub-workshop-action';
         actionPanel.setAttribute('data-hub-compact-box-action','');
         const buttons=[];
+        const boxScan=doc.createElement('input');boxScan.type='text';boxScan.autocomplete='off';boxScan.maxLength=128;
+        boxScan.placeholder='Scanner une KOMBOX';boxScan.setAttribute('aria-label','Scanner une KOMBOX de cet atelier');
+        const activate=makeActionButton(doc,'Identifier / activer','activate-workshop-box');
+        let identifying=false;
+        async function identify(){
+          if(pending||identifying)return;
+          const raw=boxScan.value.trim();if(!raw)return;
+          identifying=true;activate.disabled=true;
+          try{
+            let target=boxes.find(box=>box.reference===raw);
+            if(!target){
+              const data=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code:raw}));
+              if(data.label?.target_type!=='COMBOX')throw Error('Ce QR ne correspond pas à une KOMBOX');
+              target=boxes.find(box=>String(box.unit_id)===String(data.label.physical_unit_id));
+            }
+            if(!target||target.state==='PACKED')throw Error('KOMBOX ouverte hors du flux courant ou indisponible');
+            if(!boxScan.isConnected||boxScan.value.trim()!==raw)return;
+            if(selectedBoxId&&selectedBoxId!==String(target.unit_id))delete hubVerifiedBoxes[selectedBoxId];
+            selectedBoxId=String(target.unit_id);hubVerifiedBoxes[selectedBoxId]=raw;showSelected();
+            boxScan.value='';actionPanel.querySelector('[data-hub-workshop-item-scan]')?.focus?.();
+            setFeedback(context.root,'KOMBOX active : '+target.reference,'success');
+          }catch(error){if(boxScan.isConnected)setFeedback(context.root,'KOMBOX refusée : '+String(error.message||'contrôle impossible'),'critical');}
+          finally{identifying=false;activate.disabled=false;}
+        }
+        activate.addEventListener('click',()=>void identify());
+        boxScan.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void identify();}});
+        const scanBar=doc.createElement('div');scanBar.className='kmc-workspace-receive-footer';scanBar.append(boxScan,activate);
         function showSelected(){
           const current=boxes.find(b=>String(b.unit_id)===selectedBoxId);
           for(const [id,button,row] of buttons){const active=id===selectedBoxId;button.setAttribute('aria-pressed',String(active));row.classList.toggle('is-selected',active);}
@@ -2253,6 +2398,7 @@
           const release=makeActionButton(doc,'Quitter cette KOMBOX','release-compact-box');
           release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];context.hubWithdrawalBoxId=null;selectedBoxId=null;showSelected();});
           actionPanel.appendChild(release);
+          const qr=text(doc,'div','kmc-workspace-note','Chargement du QR KOMBOX…');qr.setAttribute('data-hub-workshop-box-qr','');actionPanel.appendChild(qr);void renderWorkshopBoxQr(doc,context,current,qr);
           actionPanel.appendChild(composeCell(current));
         }
         for(const box of boxes){
@@ -2265,14 +2411,20 @@
           cell.appendChild(button);row.appendChild(cell);body.appendChild(row);buttons.push([id,button,row]);
         }
         const tableViewport=doc.createElement('div');tableViewport.className='kmc-hub-workshop-table-viewport';
-        tableViewport.appendChild(table);list.append(tableViewport,actionPanel);showSelected();
+        tableViewport.appendChild(table);list.append(scanBar,tableViewport,actionPanel);showSelected();
       }else for(const box of boxes){
         const details=doc.createElement('details');details.setAttribute('data-hub-inline-box',box.unit_id);
         details.appendChild(text(doc,'summary','',box.reference+' · '+(BOX_STATE_LABELS[box.state]||box.state)+' · '+(box.contents||[]).reduce((n,r)=>n+Number(r.qty||0),0)+' article(s)'));
         details.appendChild(composeCell(box));list.appendChild(details);
       }
-      slot.appendChild(list);
+      if(marketWide){
+        const workbench=doc.createElement('div');workbench.setAttribute('data-hub-workshop-bench','');
+        workbench.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start';
+        list.style.minWidth='0';availablePanel.style.cssText='min-width:0;border:1px solid var(--kmc-line,#dce4e9);border-radius:8px;padding:10px';
+        workbench.append(list,availablePanel);slot.appendChild(workbench);
+      }else slot.appendChild(list);
       if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
+      if(!marketWide){
       // V42 : les articles disponibles restent lisibles avant le choix ou le scan
       // d'une KOMBOX. Même projection filtrée que le geste canonique de placement.
       const availablePanel=doc.createElement('section');
@@ -2294,6 +2446,7 @@
       }
       if(!availableLines.length)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
       slot.appendChild(availablePanel);
+      }
     }
     context.renderCurrent=paint;
     context.reload=async()=>{

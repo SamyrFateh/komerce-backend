@@ -149,6 +149,12 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     sendHtml(res, path.join(publicDir, 'golden-e2e-cockpit.html'));
   });
 
+  // Pilote « maquette = front » : route et fichiers statiques derrière un interrupteur, désactivé par défaut (404).
+  // Aucune autorité ici : la session et les droits restent ceux des API Hub existantes.
+  const hubV42Enabled = () => process.env.HUB_V42_FRONT === '1';
+  app.get(/^\/dashboards\/v42(\/|$)/, (_req, res, next) => (hubV42Enabled() ? next() : res.status(404).end()));
+  app.get('/admin/hub-v42', (_req, res) => (hubV42Enabled() ? sendCanonicalAdmin(res) : res.status(404).end()));
+
   [
     '/admin',
     '/admin/commerce',

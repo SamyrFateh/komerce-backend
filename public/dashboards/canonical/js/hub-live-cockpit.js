@@ -317,7 +317,10 @@
         ? actions.find(a => !a.disabled && kinds[a.key] && kinds[a.key] === state.form.kind)
         : null;
       if (!activeAction) state.form = null;
-      if (ctx.compactPO === true && !ctx.decisionOnly) {
+      // V42 : les deux entrées du même dossier Achats partagent les mêmes panneaux.
+      // Les décisions engagement/paiement gardent leurs vues dédiées et leur filtre.
+      const groupedPurchase = ctx.compactPO === true && (!ctx.decisionOnly || ctx.decisionOnly === 'buy');
+      if (groupedPurchase) {
         const confirmed = Boolean(po.confirmed_at || po.status === 'confirmed');
         const purchaseStatus = po.sent_at ? 'PO transmise'
           : ({validation:'À soumettre', engaged:'Envoi à attester'})[po.step?.key] || 'À valider';
@@ -352,8 +355,11 @@
           ? 'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.'
           : 'Aucune action d’achat disponible.'));
       }
+      if (groupedPurchase && ctx.decisionOnly === 'buy' && !actions.length) {
+        list.appendChild(el(doc, 'p', 'hlc-empty', 'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.'));
+      }
       rootEl.appendChild(list);
-      if (activeAction && (ctx.compactPO !== true || ctx.decisionOnly)) rootEl.appendChild(poForm(po, state.form.kind));
+      if (activeAction && !groupedPurchase) rootEl.appendChild(poForm(po, state.form.kind));
       return rootEl;
     }
 

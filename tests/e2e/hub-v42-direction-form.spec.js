@@ -79,7 +79,7 @@ test('Direction Hub : forme V42 (6 colonnes, sous-titres, Achats, Atelier multi-
   // Achats : référence, état, fournisseur, montant · mode.
   const achat = page.locator('[data-hub-lane="purchasing"] [data-hub-po-v8-card="p3"]');
   await expect(achat).toContainText('CM-PO-0150');
-  await expect(achat).toContainText('Engagement à valider');
+  await expect(achat).toContainText('PO à transmettre');
   await expect(achat).toContainText('AliExpress');
   await expect(achat).toContainText(/42,00\s€ · Auto/);
   await expect(page.locator('[data-hub-po-v8-card="p1"]')).toContainText(/28,00\s€ · Manuel/);

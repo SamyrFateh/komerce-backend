@@ -808,6 +808,36 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     requested_transport_rail: r.requested_transport_rail || null, source_state: r.source_state || null,
   }));
 
+  // Bilan physique par PO (lecture seule, agrégation SQL indépendante de la pagination de `fillable`) :
+  // quantité encore à placer, quantité en KOM-BOX valides, allocations placées moins étiquetées qu'émises.
+  const { rows: settlementRows } = await q.query(`
+    WITH unplaced AS (
+      SELECT a.purchase_order_id, SUM(p.quantity)::int AS qty
+        FROM hub_physical_unit_placements p
+        JOIN hub_physical_units u ON u.id = p.physical_unit_id AND u.unit_type <> 'MARKET_PARCEL'
+             AND u.state NOT IN ('QUARANTINED','SUPERSEDED','DISPATCHED')
+             AND NOT (u.unit_type='HANDLING_UNIT' AND u.order_id IS NOT NULL)
+        JOIN hub_purchase_allocations a ON a.id = p.allocation_id
+       WHERE p.removed_at IS NULL AND p.quantity > 0 AND a.market_id = $1 GROUP BY a.purchase_order_id),
+    boxed AS (
+      SELECT a.id AS allocation_id, a.purchase_order_id, SUM(p.quantity)::int AS qty,
+             (SELECT COUNT(*)::int FROM hub_scan_labels l WHERE l.target_type='ARTICLE'
+                AND l.allocation_id=a.id AND l.market_id=a.market_id) AS labels
+        FROM hub_physical_units u
+        JOIN hub_box_effective_placements p ON p.box_unit_id = u.id
+        JOIN hub_purchase_allocations a ON a.id = p.allocation_id
+       WHERE u.unit_type = 'MARKET_PARCEL' AND a.market_id = $1 AND u.state NOT IN ('QUARANTINED','SUPERSEDED')
+       GROUP BY a.id, a.purchase_order_id, a.market_id)
+    SELECT po.purchase_order_id, COALESCE(un.qty,0) AS unplaced_qty,
+           COALESCE(SUM(b.qty),0)::int AS boxed_qty,
+           COUNT(*) FILTER (WHERE b.labels < b.qty)::int AS unlabelled_allocations
+      FROM (SELECT DISTINCT purchase_order_id FROM hub_purchase_allocations WHERE market_id=$1 AND purchase_order_id IS NOT NULL) po
+      LEFT JOIN unplaced un ON un.purchase_order_id = po.purchase_order_id
+      LEFT JOIN boxed b ON b.purchase_order_id = po.purchase_order_id
+     GROUP BY po.purchase_order_id, un.qty`, [marketId]);
+  const physical_settlement = (settlementRows || []).map((r) => ({ purchase_order_id: r.purchase_order_id,
+    unplaced_qty: Number(r.unplaced_qty || 0), boxed_qty: Number(r.boxed_qty || 0), unlabelled_allocations: Number(r.unlabelled_allocations || 0) }));
+
   // Sacs de commande en cours de préparation : une seule unité physique
   // mono-commande, dont le manifeste est immuable et partial-friendly.
   const {rows:openBagRows}=await q.query(
@@ -975,6 +1005,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     bags_ready,
     bags_open,
     fillable,
+    physical_settlement,
     pagination: {
       fillable: { total: fillableTotal, offset: fillableWindow.offset, limit: fillableWindow.limit, has_more: fillableWindow.offset + fillable.length < fillableTotal },
       empty_boxes: { total: emptyBoxesTotal, offset: emptyBoxWindow.offset, limit: emptyBoxWindow.limit, has_more: emptyBoxWindow.offset + emptyBoxRows.length < emptyBoxesTotal },
