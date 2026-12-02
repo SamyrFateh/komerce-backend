@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js'];
+const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -25,6 +25,7 @@ function build() {
   return out;
 }
 // Motifs interdits dans le front généré : seed et données de démonstration, acteur fictif, reset, stockage métier local, succès simulé.
+const RESIDUALS_DEMO = /d[ée]mo/i; // « démo », « démonstration », « demo », « (démo) », identifiants et classes compris
 const RESIDUALS = /localStorage|sessionStorage|indexedDB|resetPanel|id="role"|id="actor"|#actor|roleContext|seed\(|\bseed\b|Seed\(|simAction|aucune mutation|Profil simulé|MAQUETTE|launchDemoRole|données fictives|démonstration|sample\(|PROTOTYPE|komerce-hub-[a-z0-9-]*-local|\sonclick=/;
 
 describe('référence V43 R1 gelée', () => {
@@ -55,7 +56,7 @@ describe('build V43 déterministe', () => {
   });
   test('Hub : feuille et rendu issus du module embarqué de la référence ; adaptateur V42 repris à l\'identique', () => {
     const mod = Buffer.from(/const integratedHubHtml="([^"]+)"/.exec(read(REF))[1], 'base64').toString('utf8');
-    expect(read(V43, 'hub', 'hub.css')).toBe([...mod.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n'));
+    expect(read(V43, 'hub', 'hub.css')).toBe([...mod.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n').split('v6-demo').join('v6-note').split('.demo{').join('.sim-off{'));
     expect(fs.readFileSync(path.join(V43, 'hub', 'v42-adapter.js')).equals(fs.readFileSync(path.join(ROOT, 'public', 'dashboards', 'v42', 'v42-adapter.js')))).toBe(true);
     expect(read(V43, 'hub', 'hub-render.js')).toContain('window.V43HubRender=function(INIT)');
   });
@@ -64,6 +65,12 @@ describe('build V43 déterministe', () => {
 describe('garde anti-résidus de prototype', () => {
   test.each(['v43-render.js', 'index.html', 'v43-data.js', 'v43-boot.js'])('%s : aucun résidu', f => {
     expect(read(V43, f)).not.toMatch(RESIDUALS);
+  });
+  test.each(GENERATED.filter(f => f !== 'hub/v42-adapter.js'))('%s : aucun libellé « démo / démonstration »', f => {
+    expect(read(V43, f)).not.toMatch(RESIDUALS_DEMO);
+  });
+  test('le garde « démo » détecte bien ses variantes', () => {
+    for (const bad of ['démo', 'Démonstration', 'demo', 'FIN-DEMO-1', 'hubTeamDemo', '(démo)', 'pickup-demo']) expect(bad).toMatch(RESIDUALS_DEMO);
   });
   test('le garde détecte bien chaque motif (preuve que le test peut échouer)', () => {
     for (const bad of ['localStorage.getItem(1)', 'sessionStorage', 'function seed(){}', '<select id="role">', '#actor', 'resetPanel', 'simAction("x")', 'simulation, aucune mutation', 'Profil simulé', '<b onclick="x()">']) expect(bad).toMatch(RESIDUALS);

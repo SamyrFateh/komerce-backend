@@ -52,6 +52,7 @@ const DASHBOARD_SPECS = [
   'v43-shell',
   'v43-shell-pixel',
   'v43-hub',
+  'v43-relay',
   'relay-pickup-session',
   'relay-spaces',
   'hub-context-actions',

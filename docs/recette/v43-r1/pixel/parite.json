@@ -45,6 +45,66 @@
     1394,
     988
    ]
+  },
+  {
+   "id": "relais/accueil",
+   "statut": "mesuré",
+   "diffPixels": 628471,
+   "totalPixels": 1250418,
+   "pct": 50.261,
+   "sizeMaquette": [
+    1394,
+    897
+   ],
+   "sizeApp": [
+    1394,
+    753
+   ]
+  },
+  {
+   "id": "relais/encaissements",
+   "statut": "mesuré",
+   "diffPixels": 4212,
+   "totalPixels": 499052,
+   "pct": 0.844,
+   "sizeMaquette": [
+    1394,
+    358
+   ],
+   "sizeApp": [
+    1394,
+    358
+   ]
+  },
+  {
+   "id": "relais/caisse",
+   "statut": "mesuré",
+   "diffPixels": 230576,
+   "totalPixels": 646816,
+   "pct": 35.648,
+   "sizeMaquette": [
+    1394,
+    464
+   ],
+   "sizeApp": [
+    1394,
+    376
+   ]
+  },
+  {
+   "id": "relais/historique",
+   "statut": "mesuré",
+   "diffPixels": 148908,
+   "totalPixels": 614754,
+   "pct": 24.222,
+   "sizeMaquette": [
+    1394,
+    374
+   ],
+   "sizeApp": [
+    1394,
+    441
+   ]
   }
  ]
 }

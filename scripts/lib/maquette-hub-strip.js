@@ -8,7 +8,7 @@
 /** @returns {{css:string, js:string, body:string}} js = corps du rendu (fonction de INIT), sans enveloppe. */
 function stripHubPrototype(html, opts = {}) {
 const V43 = opts.v43 === true;
-const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+let css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
 const sIdx = html.indexOf('<script>') + 8;
 let js = html.slice(sIdx, html.lastIndexOf('</script>'));
 const bodyStart = html.indexOf('<body>') + 6;
@@ -56,11 +56,54 @@ else {
   rep("v43State();S.actor='relay';S.relayTab='desk';$('#actor').value='relay';}", "v43State();S.relayTab='desk';}", 'actor relay V43');
   rep("control.disabled=true;}$('#actor').disabled=true;}};", "control.disabled=true;}}};", 'actor disabled V43');
   // Données de démonstration du poste relais et de l'équipe Hub : retirées (le Comptoir Relais n'est pas encore raccordé ; jamais de donnée fictive).
-  rep(/const v43Fixed=\[[\s\S]*?\n\];/, 'const v43Fixed=[];', 'v43Fixed');
-  rep(/const v43Names=\{[^\n]*\};/, 'const v43Names={};', 'v43Names');
+  rep(/const v43Fixed=\[[\s\S]*?\n\];/, 'const v43Fixed=INIT._relay?.orders||[];', 'v43Fixed');
+  rep(/const v43Names=\{[^\n]*\};/, 'const v43Names=INIT._relay?.names||{};', 'v43Names');
   rep(/const v43Prices=\{[^\n]*\};/, 'const v43Prices={};', 'v43Prices');
   rep(/const hubTeamDemo=\[[^\n]*\];/, 'const hubTeamDemo=[];', 'hubTeamDemo');
   rep("const kcNames={relay:'Agent AJ01',collector:'Collecteur habilité KM (démo)',final:'Destination finale KM (démo)'};", "const kcNames={relay:'Agent relais',collector:'Collecteur habilité',final:'Destination finale'};", 'kcNames');
+  // ---- Comptoir Relais : lectures seules, état fourni par scripts/v43-front/relay-adapter.js (INIT._relay). Aucune valeur de la maquette ; indisponible = « Non projeté ». ----
+  const NPJ = "Non projeté";
+  rep("const v43Money=n=>n==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(n)+' KMF';",
+    "const v43Money=n=>n==null||typeof n!=='object'||n.amount==null?'Non renseigné':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n.amount)+' '+n.currency;", 'v43Money');
+  rep("function v43Metric(label,value){return `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`;}", "function v43Metric(label,value){return `<div><small>${esc(label)}</small><strong>${esc(value??'" + NPJ + "')}</strong></div>`;}", 'v43Metric');
+  rep("metrics.map(([l,v])=>`<div><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`)", "metrics.map(([l,v])=>`<div><small>${esc(l)}</small><strong>${esc(v??'" + NPJ + "')}</strong></div>`)", 'v43Head métriques');
+  rep(/function v43LineFacts\(o,l\)\{[^\n]*\n/, "function v43LineFacts(o,l){return {handed:null,ready:null,atRelay:null,transit:null,waiting:null,regularized:null,anomalies:[]};}\n", 'v43LineFacts');
+  rep(/function v43Facts\(o\)\{[^\n]*\n/, "function v43Facts(o){const f=o.facts||{};return {handed:f.handed??null,ready:f.ready??null,atRelay:null,transit:null,waiting:null,regularized:null,total:f.total??null,anomalies:f.anomalies??null};}\n", 'v43Facts');
+  rep(/function v43Status\(o\)\{[^\n]*\n/, "function v43Status(o){if(!v43Paid(o))return stateTag('Paiement attendu','amber');const f=v43Facts(o);return o.state==='collected'?stateTag('Remise complète','green'):f.ready>0?stateTag('Disponible au relais','green'):o.state==='in_transit'||o.state==='shipped'?stateTag('En transit','blue'):stateTag('" + NPJ + "','');}\n", 'v43Status');
+  rep(/<small>\$\{t\.ready\} disponible\(s\)[\s\S]*?<\/div><\/article>/, '<small>Suivi par unité · ' + NPJ + '</small></div></article>', 'ligne article');
+  rep("k==='pickup'?new Set(S.units.filter(pickupEligible).map(relayOrder)).size:null", 'null', 'compteur remise');
+  rep("if(['tri','pickup'].includes(S.relayTab)){const frag=d8Parts(v43BaseRelay());const nav=frag.querySelector('.relay-tabs');if(nav)nav.replaceWith(d8Parts(v43Nav()));const t=document.createElement('template');t.content.append(frag);return t.innerHTML;}",
+    "if(['tri','pickup'].includes(S.relayTab))return v43Nav()+v43Head(S.relayTab==='tri'?'Réception & tri':'Remise client','Réception KOMBOX, tri, remise par scan et retraits partiels')+'<section class=\"card\" data-projection=\"non-projete\"><h2>" + NPJ + "</h2><p class=\"muted\">Aucune lecture serveur existante des KOMBOX reçues, des unités triées ni des sessions de retrait n’est ouverte à ce rôle. Aucune valeur n’est affichée plutôt qu’un zéro ; le geste reste indisponible.</p></section>';", 'tri et remise');
+  // Mini-kanban : « Au relais » = unités disponibles lues par commande (relay_ready_units) ; « À venir » (transit, attendus) sans lecture serveur par unité = « Non projeté ».
+  rep(/function relayMiniBoard\(\)\{[^\n]*\n/, "function relayMiniBoard(){const items=v43Rows().filter(o=>v43Facts(o).ready>0);const total=items.reduce((a,o)=>a+v43Facts(o).ready,0);return `<div class=\"relay-mini\" aria-label=\"Arrivages et articles présents\"><section class=\"relay-mini-lane\" data-projection=\"non-projete\"><div class=\"relay-mini-title\"><h3>À venir</h3><strong>" + NPJ + "</strong></div><div class=\"relay-mini-list\"><div class=\"relay-mini-empty\">Arrivages par unité : " + NPJ + ".</div></div></section><section class=\"relay-mini-lane present\"><div class=\"relay-mini-title\"><h3>Au relais</h3><strong>${total} article(s)</strong></div><div class=\"relay-mini-list\">${items.map(o=>`<button class=\"relay-mini-item\" data-do=\"relay-mini-order\" data-id=\"${esc(o.ref)}\"><span><b>${esc(o.ref)}</b><small>${v43Facts(o).ready} disponible(s)</small></span><span class=\"relay-mini-qty\">${v43Facts(o).ready}</span></button>`).join('')||'<div class=\"relay-mini-empty\">Aucun article disponible au relais.</div>'}</div></section></div><p class=\"relay-mini-note\">Disponibles au relais lus par commande ; le suivi par unité n’est pas projeté.</p>`;}\n", 'relayMiniBoard');
+  // Caisse : le modèle de garde de la maquette (soldes, remises, « anciens dépôts ») calculait dans le front : remplacé par les lectures serveur (dépôts, garde du marché) ; soldes « Non projeté ».
+  rep(/v43Funds=function\(\)\{const d=kcModel\(\)[^\n]*\n/, `function v43DepositRows(){const R=INIT._relay||{};if(R.reads&&!R.reads.deposits)return '<div class="notice" data-projection="non-projete">Remises : ${NPJ}.</div>';return v43State().deposits.map(x=>\`<div class="list-row"><div class="grow"><b>\${esc(x.proof)}</b><div class="muted">\${esc(x.kind)} · \${esc(x.status)} · \${esc(date(x.at))}</div></div><strong>\${v43Money(x.amount)}</strong></div>\`).join('')||'<div class="empty">Aucune remise enregistrée.</div>';}
+function v43Guard(){const g=INIT._relay?.custody||{},codes=Object.keys(g);if(!codes.length)return '<div class="notice" data-projection="non-projete">Garde cash du marché : ${NPJ} (lecture finance non ouverte à ce rôle).</div>';return codes.map(c=>{const x=g[c];return x?\`<h3>Marché \${esc(c)}</h3><div class="muted">Plafond de garde : \${x.limits.holding==null?'${NPJ}':esc(String(x.limits.holding))+' KMF'} · \${x.limits.days==null?'${NPJ}':esc(String(x.limits.days))+' jour(s)'}</div><h3>Destinataires habilités</h3>\${x.recipients.map(r=>\`<div class="list-row"><div class="grow"><b>\${esc(r.name)}</b><div class="muted">\${esc(r.role)}</div></div><strong>\${r.limit==null?'${NPJ}':esc(String(r.limit))+' KMF'}</strong></div>\`).join('')||'<div class="empty">Aucun destinataire habilité.</div>'}<h3>Destinations finales</h3>\${x.destinations.map(d=>\`<div class="list-row"><div class="grow"><b>\${esc(d.label)}</b><div class="muted">\${esc(d.kind)} · \${esc(d.currency)}</div></div>\${stateTag(d.status,d.status==='ACTIVE'?'green':'')}</div>\`).join('')||'<div class="empty">Aucune destination finale.</div>'}\`:\`<div class="notice" data-projection="non-projete">Marché \${esc(c)} : ${NPJ} (lecture finance non autorisée).</div>\`;}).join('');}
+v43Funds=function(){const s=v43State();return v43Head('Caisse','Espèces encaissées à la commande · garde jusqu’à réception confirmée',[['En garde',null],['Remises en attente',null],['Disponible à remettre',null]])+\`<div class="v43-desk-grid"><section class="card"><h2>Garde cash du marché</h2>\${v43Guard()}<p class="muted">La déclaration d’une remise est indisponible : elle sera reliée au serveur au lot C.</p></section><section class="card"><h2>Mes remises</h2>\${v43DepositRows()}</section></div><section class="card"><details><summary><b>Encaissements et reçus</b></summary>\${(INIT._relay?.reads&&!INIT._relay.reads.collections)?'<div class="notice" data-projection="non-projete">Encaissements : ${NPJ}.</div>':s.cash.map(x=>\`<div class="list-row"><div class="grow"><b>\${esc(x.ref)}</b><div class="muted">\${esc(x.id)}</div></div><strong>\${v43Money(x.amount)}</strong>\${btn('Reçu','v43-receipt',x.id)}</div>\`).join('')||'<div class="empty">Aucun encaissement.</div>'}</details></section>\`;};
+`, 'v43Funds garde');
+  rep("kcHistoryBase()+`<section class=\"card\"><h2>Chaîne de garde · mes remises</h2>${kcRelayRows(d)}</section>`", "kcHistoryBase()+`<section class=\"card\"><h2>Chaîne de garde · mes remises</h2>${v43DepositRows()}</section>`", 'historique garde');
+  rep("const kcHistoryBase=v43History;v43History=function(){const d=kcModel();", "const kcHistoryBase=v43History;v43History=function(){", 'historique kcModel');
+  js = js.split('POSTE RELAIS · KM · AJ01').join('POSTE RELAIS · ${esc(INIT._relay?.label||"' + NPJ + '")}');
+  rep('DOSSIER CLIENT · AJ01', 'DOSSIER CLIENT · ${esc(INIT._relay?.label||"' + NPJ + '")}', 'dossier client');
+  rep('Périmètre de démonstration : clients rattachés à AJ01 uniquement.', 'Périmètre : clients du relais affecté uniquement.', 'périmètre');
+  rep('<dt>Relais</dt><dd>KM · AJ01</dd>', '<dt>Relais</dt><dd>${esc(INIT._relay?.label||"' + NPJ + '")}</dd>', 'relais reçu');
+  rep("'Carte · paiement en ligne'", "'Paiement en ligne'", 'libellé paiement');
+  rep("[['Commandes en attente',os.length],['À encaisser',v43Money(os.reduce((n,x)=>n+x.amount,0))]]", "[['Commandes en attente',INIT._relay?.cashCount??null],['À encaisser',INIT._relay?.cashLabel??'" + NPJ + "']]", 'métriques encaissements');
+  rep("[['Encaissé',v43Money(received)],['Déposé',v43Money(deposited)],['À déposer',v43Money(balance)]]", "[['Encaissé',null],['Déposé',null],['À déposer',null]]", 'métriques caisse');
+  rep("function v43Funds(){const s=v43State(),received=s.cash.reduce((n,x)=>n+x.amount,0),deposited=s.deposits.reduce((n,x)=>n+x.amount,0),balance=received-deposited;return ", "function v43Funds(){const s=v43State(),balance=null;return ", 'v43Funds calcul');
+  rep("relayBoxes().filter(b=>b.relayReceipt)", "[]", 'historique KOMBOX');
+  // Libellés et identifiants « démo / démonstration » : retirés du front généré (garde anti-résidus). Chaque cible doit exister.
+  for (const [from, to] of [['demoSortGroups', 'sortGroupsFixed'], ['demoPickupOwners', 'pickupOwnersFixed'], ['demoPaidOrders', 'paidOrdersFixed'], ['hubTeamDemo', 'hubTeamRows'],
+    ['pickupClientDemo', 'pickupClientSim'], ['pickup-demo', 'pickup-sim'], ['v6-demo', 'v6-note'], ['FIN-DEMO-0142', 'FIN-0142'],
+    ['komerce-demo-purchase-pieces-v11', 'komerce-purchase-pieces-v11'], ['Seuils de démonstration', 'Seuils de contrôle'], ['.demo{', '.sim-off{']]) {
+    if (!js.includes(from) && !css.includes(from) && !body.includes(from)) throw new Error('libellé démo introuvable : ' + from);
+    js = js.split(from).join(to); css = css.split(from).join(to); body = body.split(from).join(to);
+  }
+  // Libellés restants (textes visibles, commentaires) : règles ordonnées ; tout résidu fait échouer le build (aucun texte n'est « forcé »).
+  js = js.replace(/^[ \t]*\/\/[^\n]*d[ée]mo[^\n]*\n/gim, '');
+  for (const re of [/\s·\s(?:démo|démonstration)\b/gi, /\s\((?:démo|démonstration)\)/gi, /\s(?:de|d[’'])\s?(?:démonstration|démo)\b/gi]) { js = js.replace(re, ''); body = body.replace(re, ''); }
+  js = js.split('>Démo<').join('>Indisponible<');
+  if (/d[ée]mo/i.test(js + css)) throw new Error('libellé démo résiduel : ' + (js + css).match(/.{0,40}d[ée]mo.{0,40}/i)[0]);
   // Module Hub embarqué de V43 : le contexte (acteur, marché, consultation) vient de la session (INIT), plus d'un message du shell.
   rep(/dirSeed\(\);render\(\);\n\n\/\/ Convergence navigation/, '\n// Convergence navigation', 'dirSeed V43');
   rep(/\nwindow\.addEventListener\('message',e=>\{[\s\S]*?komerce-mock-ready[^\n]*\n\}\);\n/, '\n', 'message contexte');

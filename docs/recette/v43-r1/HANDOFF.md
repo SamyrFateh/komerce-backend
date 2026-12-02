@@ -1,19 +1,19 @@
 # HANDOFF V43-R1 (reprise à froid) — mis à jour à chaque push
 
 **Branche** `feat/v43-r1-raccordement-integral` (PR #5403, brouillon). **Référence gelée** `Komerce_V43_R1_centre_documents_notifications.html` SHA-256 `0b4779220cc97be7…` (jamais modifiée). Aucune bascule, aucune fusion.
-## État : lot A relu GO par Opus. LOT B1 en cours (capacités, Hub V43, Comptoir Relais). Gestes NON branchés (lot C).
-## Fait (B1)
-- B1.1 capacités : lecture existante insuffisante (`/api/auth/me` = rôle seul, `authorized-markets` = marchés `catalog.read`). Ajout d'UNE projection lecture seule `GET /api/market-delegation/session/capabilities` (`routes/market-delegation-session.js`, `services/session-capabilities-service.js`) : rôle relu en base, marchés + capacités déléguées, affectation relais, destinations. Hub/Relais/Caisse = miroir des gardes réelles ; les autres destinations = admin central seul tant que leur lecture n'est pas raccordée. Table de droits de la maquette SUPPRIMÉE du front (`v43-destinations.js` retiré). Tests : `session-capabilities.test.js` (401, inter-rôles, inter-marchés, lecture seule).
-- B1.2 Hub V43 : module Hub EMBARQUÉ de la référence décapé (`scripts/lib/maquette-hub-strip.js` option `v43`, V42 inchangé) -> `public/dashboards/v43/hub/{hub.css,hub-render.js}` ; `hub-adapter.js` (contexte + refus par capacités) réutilise `v42-adapter.js` repris à l'identique (`opts.actors`). Gestes hors liste de lecture = « Indisponible » (lot C). Contexte marché par `postMessage` shell->iframe. Tests : `v43-hub-adapter.test.js`, e2e `v43-hub.spec.js`. Parité pixel `PIXEL_V43=1` : direction 4,243 %, agent 4,785 % (écart = champs sans source serveur, mêmes que le pilote V42).
-## Reste (B1)
-- Données de démonstration du poste relais et de l'équipe Hub retirées du module (v43Fixed, v43Names, v43Prices, hubTeamDemo) ; le poste relais reste inaccessible (agent_relais refusé par l'adaptateur Hub).
-- MATRICE : 9 gestes de lecture Hub + 4 lectures (section dédiée) en « lecture raccordée ».
-- B1.3 Comptoir Relais NON DÉMARRÉ (arrêt propre, contexte) (`/api/relay`, `/api/cash`, `/api/market-delegation`) : le module relais est déjà dans `hub-render.js` mais ses données (`v43Fixed`, `v43Names`, `kcNames`, `hubTeamDemo`, `v43Prices`) sont encore celles de la maquette : à remplacer par un adaptateur relais, puis fixture + pixel + contrat.
-- Cible B1.3 : adaptateur relais depuis `/api/relay/orders|dashboard|incidents` (scopé `relais_id`), `/api/cash/collections|deposits`, cash-control market-delegation ; le module attend v43Rows/units/custody.
+## État : lot A GO ; B1 Hub GO (Opus) ; B1.3 Comptoir Relais LECTURES raccordées (à relire). Gestes NON branchés (lot C).
+## Fait (B1.3)
+- Garde anti-résidus : motifs démo/démonstration/(démo) ajoutés (`RESIDUALS_DEMO`, tous fichiers générés sauf `v42-adapter.js`) ; libellés retirés par le builder (`maquette-hub-strip.js`, règles ordonnées, tout résidu fait échouer le build).
+- Comptoir Relais : page `/dashboards/v43/relay/` (même rendu que le Hub, acteur « relay ») ; `scripts/v43-front/relay-adapter.js` (pur, variables `$`) + `relay-boot.js`. Le shell monte cette page pour la destination `relay`.
+- Lectures (GET existants) : session/capabilities (relais, rôle), `/api/relay/orders` (+ `/:id` articles), `/incidents`, `/dashboard`, `/api/cash/collections|deposits`, `/api/market-delegation/markets/:code/cash-custody` (finance.read ; refus = Non projeté).
+- Périmètre : agent_relais borné à son affectation (relais non affecté = refus sans lecture) ; market_operator borné aux marchés ; lignes hors périmètre écartées côté adaptateur.
+- « Non projeté » (aucune lecture existante) : réception KOMBOX, tri, remise par scan, retraits partiels/sessions, « À venir », soldes de caisse (en garde, remises en attente, disponible), répartition en contrôle/transit/attendus par unité.
+- Le modèle de garde de la maquette (kcModel, soldes calculés dans le front) est remplacé par les lectures serveur.
+- Tests : `v43-relay-adapter-contract.test.js` (champ à champ), `v43-relay.spec.js` (refus, gestes de lecture, garde, parité `PIXEL_V43=1`).
+## Reste
+- MATRICE : voir section « Lectures raccordées — lot B1.3 ». Lot C : writers (encaissement à la commande, remise, dépôt/garde) ; ECO puis Finance ensuite.
 ## Outils
-- Build : `node scripts/v43-front-build.js` ; unit : `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e : `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub` ; pixel : `PIXEL_V43=1` idem.
-- Fixtures e2e : `tests/e2e/v43-capabilities-fixture.js` (vraie `destinationsFor`), `tests/e2e/pixel-v43/` (module décodé de la référence, jamais versionné).
+- Build : `node scripts/v43-front-build.js` ; unit : `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e : `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub v43-relay` ; pixel : `PIXEL_V43=1` idem.
 ## Écarts à arbitrer
-1. Destinations hors Hub/Relais/Caisse : admin seul (à ouvrir aux autres rôles lecture par lecture).
-2. Libellés « démo/démonstration » et `indexedDB` (pièces v11) restent dans le module Hub comme dans V42 (design maquette) : à arbitrer.
-3. Le module relais contient un onglet « Encaissements » (encaissement à la commande par l'agent relais) : doctrine « aucun encaissement au retrait » respectée, mais l'écriture/lecture serveur correspondante est à confirmer (lot C).
+1. Destinations hors Hub/Relais/Caisse : admin seul. 2. `indexedDB` (pièces v11 du Hub) : interdit, à retirer au lot C. 3. Parité relais : accueil 50 %, caisse 36 %, historique 24 % = champs sans lecture (À venir, soldes, KOMBOX) ; encaissements 0,8 %.
+4. Scanner du module (QR de test, « sans mutation ») encore visible sur le poste relais ; textes « simulation » (SMS/WhatsApp) restent dans la fiche client. 5. KEEP du builder : les corps de page `relayV4` du shell ne sont pas repris (le poste relais est le module intégré).

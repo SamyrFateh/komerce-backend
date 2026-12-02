@@ -20,13 +20,20 @@ function options(){
 function showHub(){
   $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
   if(!hubFrame){hubFrame=document.createElement('iframe');hubFrame.title='Hub';hubFrame.className='integrated-frame';hubFrame.src='/dashboards/v43/hub/index.html';$('integrated-host').append(hubFrame);}
-  hubFrame.hidden=false;sendHubMarket();
+  if(relayFrame)relayFrame.hidden=true;hubFrame.hidden=false;sendHubMarket();
+}
+let relayFrame=null;
+function showRelay(){
+  $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
+  if(!relayFrame){relayFrame=document.createElement('iframe');relayFrame.title='Comptoir Relais';relayFrame.className='integrated-frame';relayFrame.src='/dashboards/v43/relay/index.html';$('integrated-host').append(relayFrame);}
+  if(hubFrame)hubFrame.hidden=true;relayFrame.hidden=false;
 }
 function render(){
   options();
   $('period').value=period;$('period').hidden=!['pilot','commerce','cash'].includes(page);
   $('exception-shortcut').hidden=!rights[role].includes('action');$('exception-shortcut').textContent='Alertes & exceptions · Non projeté';
   if(page==='hub'){showHub();}
+  else if(page==='relay'){showRelay();}
   else{
     stage.hidden=true;$('main').hidden=false;
     $('main').innerHTML=navReturn()+`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`
