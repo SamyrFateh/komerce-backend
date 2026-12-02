@@ -511,6 +511,14 @@
   }
  },
  "_derived": {
+  "products": {
+   "robe": "Robe mi-longue · Vert · M",
+   "sandale": "Sandales femme · Noir · 39",
+   "lampe": "Lampe LED · Blanc · 12 W",
+   "outil": "Coffret tournevis · 24 pièces",
+   "chaussure": "Chaussures homme · Noir · 42",
+   "cable": "Câble USB-C · 2 m"
+  },
   "customer_orders_pending": [
    {
     "order_ref": "K8V4N21",

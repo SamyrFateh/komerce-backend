@@ -3,7 +3,7 @@
  "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
  "resultats": [
   {
-   "id": "direction/po-engagement",
+   "id": "direction/po-reception-km0090",
    "statut": "mesuré",
    "etat": "départ",
    "geometrie": [
@@ -142,7 +142,7 @@
     {
      "role": "etape",
      "i": 1,
-     "texte": "2\nAchats",
+     "texte": "✓\nAchats",
      "prop": "x",
      "maquette": 233,
      "app": 242
@@ -150,7 +150,7 @@
     {
      "role": "etape",
      "i": 1,
-     "texte": "2\nAchats",
+     "texte": "✓\nAchats",
      "prop": "y",
      "maquette": 176,
      "app": 208
@@ -158,7 +158,7 @@
     {
      "role": "etape",
      "i": 1,
-     "texte": "2\nAchats",
+     "texte": "✓\nAchats",
      "prop": "w",
      "maquette": 232,
      "app": 228
@@ -166,15 +166,15 @@
     {
      "role": "etape",
      "i": 1,
-     "texte": "2\nAchats",
+     "texte": "✓\nAchats",
      "prop": "backgroundColor",
-     "maquette": "rgb(240, 248, 242)",
-     "app": "rgb(238, 246, 239)"
+     "maquette": "rgb(245, 246, 248)",
+     "app": "rgb(241, 243, 246)"
     },
     {
      "role": "etape",
      "i": 2,
-     "texte": "·\nRéception Hub",
+     "texte": "✓\nRéception Hub",
      "prop": "x",
      "maquette": 465,
      "app": 469
@@ -182,7 +182,7 @@
     {
      "role": "etape",
      "i": 2,
-     "texte": "·\nRéception Hub",
+     "texte": "✓\nRéception Hub",
      "prop": "y",
      "maquette": 176,
      "app": 208
@@ -190,7 +190,7 @@
     {
      "role": "etape",
      "i": 2,
-     "texte": "·\nRéception Hub",
+     "texte": "✓\nRéception Hub",
      "prop": "w",
      "maquette": 232,
      "app": 228
@@ -198,15 +198,39 @@
     {
      "role": "etape",
      "i": 2,
-     "texte": "·\nRéception Hub",
+     "texte": "✓\nRéception Hub",
+     "prop": "color",
+     "maquette": "rgb(114, 128, 147)",
+     "app": "rgb(46, 104, 70)"
+    },
+    {
+     "role": "etape",
+     "i": 2,
+     "texte": "✓\nRéception Hub",
      "prop": "backgroundColor",
-     "maquette": "rgb(255, 255, 255)",
-     "app": "rgb(245, 246, 248)"
+     "maquette": "rgb(245, 246, 248)",
+     "app": "rgb(238, 246, 239)"
+    },
+    {
+     "role": "etape",
+     "i": 2,
+     "texte": "✓\nRéception Hub",
+     "prop": "borderTopColor",
+     "maquette": "rgb(114, 128, 147)",
+     "app": "rgb(46, 104, 70)"
+    },
+    {
+     "role": "etape",
+     "i": 2,
+     "texte": "✓\nRéception Hub",
+     "prop": "boxShadow",
+     "maquette": "none",
+     "app": "rgb(102, 167, 124) 0px -2px 0px 0px inset"
     },
     {
      "role": "etape",
      "i": 3,
-     "texte": "·\nEmballage",
+     "texte": "4\nEmballage",
      "prop": "y",
      "maquette": 176,
      "app": 208
@@ -214,7 +238,7 @@
     {
      "role": "etape",
      "i": 3,
-     "texte": "·\nEmballage",
+     "texte": "4\nEmballage",
      "prop": "w",
      "maquette": 232,
      "app": 228
@@ -222,10 +246,34 @@
     {
      "role": "etape",
      "i": 3,
-     "texte": "·\nEmballage",
+     "texte": "4\nEmballage",
+     "prop": "color",
+     "maquette": "rgb(46, 104, 70)",
+     "app": "rgb(133, 147, 163)"
+    },
+    {
+     "role": "etape",
+     "i": 3,
+     "texte": "4\nEmballage",
      "prop": "backgroundColor",
-     "maquette": "rgb(255, 255, 255)",
+     "maquette": "rgb(240, 248, 242)",
      "app": "rgb(245, 246, 248)"
+    },
+    {
+     "role": "etape",
+     "i": 3,
+     "texte": "4\nEmballage",
+     "prop": "borderTopColor",
+     "maquette": "rgb(46, 104, 70)",
+     "app": "rgb(133, 147, 163)"
+    },
+    {
+     "role": "etape",
+     "i": 3,
+     "texte": "4\nEmballage",
+     "prop": "boxShadow",
+     "maquette": "rgb(102, 167, 124) 0px -2px 0px 0px inset",
+     "app": "none"
     },
     {
      "role": "etape",
@@ -292,6 +340,856 @@
      "app": "rgb(245, 246, 248)"
     },
     {
+     "role": "tuile",
+     "prop": "nombre",
+     "maquette": 4,
+     "app": 0
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "x",
+     "maquette": 18,
+     "app": 17
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "w",
+     "maquette": 1358,
+     "app": 770
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "h",
+     "maquette": 489,
+     "app": 102
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "tableau",
+     "i": 0,
+     "texte": "ARTICLE\tDESTINATION\tIDEN",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "prop": "nombre",
+     "maquette": 5,
+     "app": 6
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "x",
+     "maquette": 18,
+     "app": 17
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "w",
+     "maquette": 591,
+     "app": 274
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "h",
+     "maquette": 33,
+     "app": 39
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "11px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "lineHeight",
+     "maquette": "14.5px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "color",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "backgroundColor",
+     "maquette": "rgb(244, 247, 250)",
+     "app": "rgb(244, 247, 249)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "borderTopColor",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 0,
+     "texte": "ARTICLE",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "x",
+     "maquette": 609,
+     "app": 291
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "w",
+     "maquette": 213,
+     "app": 106
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "h",
+     "maquette": 33,
+     "app": 39
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "11px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "lineHeight",
+     "maquette": "14.5px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "color",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "backgroundColor",
+     "maquette": "rgb(244, 247, 250)",
+     "app": "rgb(244, 247, 249)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "borderTopColor",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 1,
+     "texte": "DESTINATION",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "x",
+     "maquette": 822,
+     "app": 397
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "w",
+     "maquette": 132,
+     "app": 64
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "h",
+     "maquette": 33,
+     "app": 39
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "11px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "lineHeight",
+     "maquette": "14.5px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "color",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "backgroundColor",
+     "maquette": "rgb(244, 247, 250)",
+     "app": "rgb(244, 247, 249)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "borderTopColor",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 2,
+     "texte": "IDENTIFIANT",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "x",
+     "maquette": 954,
+     "app": 461
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "w",
+     "maquette": 242,
+     "app": 118
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "h",
+     "maquette": 33,
+     "app": 39
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "11px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "lineHeight",
+     "maquette": "14.5px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "color",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "backgroundColor",
+     "maquette": "rgb(244, 247, 250)",
+     "app": "rgb(244, 247, 249)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "borderTopColor",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 3,
+     "texte": "ÉTAT",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "x",
+     "maquette": 1196,
+     "app": 579
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "y",
+     "maquette": 482,
+     "app": 342
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "w",
+     "maquette": 180,
+     "app": 118
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "h",
+     "maquette": 33,
+     "app": 39
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "11px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "lineHeight",
+     "maquette": "14.5px",
+     "app": "20.3px"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "color",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "backgroundColor",
+     "maquette": "rgb(244, 247, 250)",
+     "app": "rgb(244, 247, 249)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "borderTopColor",
+     "maquette": "rgb(98, 118, 138)",
+     "app": "rgb(100, 117, 136)"
+    },
+    {
+     "role": "entete-tableau",
+     "i": 4,
+     "texte": "ACTION",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "prop": "nombre",
+     "maquette": 10,
+     "app": 6
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "x",
+     "maquette": 18,
+     "app": 17
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "y",
+     "maquette": 515,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "w",
+     "maquette": 591,
+     "app": 274
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 0,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "x",
+     "maquette": 609,
+     "app": 291
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "y",
+     "maquette": 515,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "w",
+     "maquette": 213,
+     "app": 106
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 1,
+     "texte": "KM · AJ01 · Maritime\nC\nT",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "x",
+     "maquette": 822,
+     "app": 397
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "y",
+     "maquette": 515,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "w",
+     "maquette": 132,
+     "app": 64
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 2,
+     "texte": "ART-0003",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "x",
+     "maquette": 954,
+     "app": 461
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "y",
+     "maquette": 515,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "w",
+     "maquette": 242,
+     "app": 118
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 3,
+     "texte": "En KOMBOX",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "x",
+     "maquette": 1196,
+     "app": 579
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "y",
+     "maquette": 515,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "w",
+     "maquette": 180,
+     "app": 118
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 4,
+     "texte": "Réimprimer",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "x",
+     "maquette": 18,
+     "app": 697
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "y",
+     "maquette": 743,
+     "app": 381
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "w",
+     "maquette": 591,
+     "app": 91
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "h",
+     "maquette": 228,
+     "app": 63
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "fontSize",
+     "maquette": "13px",
+     "app": "14px"
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "paddingTop",
+     "maquette": "10px",
+     "app": "9px"
+    },
+    {
+     "role": "cellule",
+     "i": 5,
+     "texte": "👟\nChaussures homme\nNoir",
+     "prop": "paddingLeft",
+     "maquette": "8px",
+     "app": "10px"
+    },
+    {
      "role": "bouton",
      "prop": "nombre",
      "maquette": 6,
@@ -300,15 +1198,15 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "x",
-     "maquette": 1150,
+     "maquette": 1265,
      "app": 112
     },
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "y",
      "maquette": 122,
      "app": 61
@@ -316,15 +1214,15 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "w",
-     "maquette": 148,
-     "app": 122
+     "maquette": 129,
+     "app": 125
     },
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "h",
      "maquette": 38,
      "app": 43
@@ -332,7 +1230,7 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "fontWeight",
      "maquette": "650",
      "app": "750"
@@ -340,15 +1238,23 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "color",
-     "maquette": "rgb(23, 98, 167)",
+     "maquette": "rgb(24, 48, 68)",
      "app": "rgb(32, 38, 43)"
     },
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
+     "prop": "backgroundColor",
+     "maquette": "rgb(255, 255, 255)",
+     "app": "rgba(0, 0, 0, 0)"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "Récapitulatif →",
      "prop": "borderTopWidth",
      "maquette": "1px",
      "app": "0px"
@@ -356,15 +1262,15 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "borderTopColor",
-     "maquette": "rgba(0, 0, 0, 0)",
+     "maquette": "rgb(201, 213, 223)",
      "app": "rgb(32, 38, 43)"
     },
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "borderTopLeftRadius",
      "maquette": "6px",
      "app": "8px"
@@ -372,7 +1278,7 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "paddingTop",
      "maquette": "8px",
      "app": "10px"
@@ -380,7 +1286,7 @@
     {
      "role": "bouton",
      "i": 1,
-     "texte": "Commandes liées",
+     "texte": "Récapitulatif →",
      "prop": "paddingLeft",
      "maquette": "12px",
      "app": "16px"
@@ -388,111 +1294,135 @@
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "x",
-     "maquette": 1306,
+     "maquette": 430,
      "app": 1268
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "y",
-     "maquette": 122,
+     "maquette": 547,
      "app": 151
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "w",
-     "maquette": 88,
+     "maquette": 165,
      "app": 113
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "h",
-     "maquette": 38,
+     "maquette": 165,
      "app": 40
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
+     "prop": "fontSize",
+     "maquette": "10px",
+     "app": "14px"
+    },
+    {
+     "role": "bouton",
+     "i": 2,
+     "texte": "",
+     "prop": "lineHeight",
+     "maquette": "12px",
+     "app": "20.3px"
+    },
+    {
+     "role": "bouton",
+     "i": 2,
+     "texte": "",
      "prop": "color",
-     "maquette": "rgb(23, 98, 167)",
+     "maquette": "rgb(24, 48, 68)",
      "app": "rgb(49, 83, 108)"
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(255, 255, 255)"
+     "texte": "",
+     "prop": "borderTopWidth",
+     "maquette": "0px",
+     "app": "1px"
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "borderTopColor",
-     "maquette": "rgba(0, 0, 0, 0)",
+     "maquette": "rgb(24, 48, 68)",
      "app": "rgb(203, 216, 224)"
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "borderTopLeftRadius",
-     "maquette": "6px",
+     "maquette": "0px",
      "app": "7px"
     },
     {
      "role": "bouton",
      "i": 2,
-     "texte": "← Retour",
+     "texte": "",
      "prop": "paddingTop",
-     "maquette": "8px",
+     "maquette": "0px",
      "app": "7px"
     },
     {
      "role": "bouton",
+     "i": 2,
+     "texte": "",
+     "prop": "paddingLeft",
+     "maquette": "0px",
+     "app": "12px"
+    },
+    {
+     "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "x",
-     "maquette": 21,
-     "app": 839
+     "maquette": 1204,
+     "app": 29
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "y",
-     "maquette": 378,
-     "app": 577
+     "maquette": 611,
+     "app": 784
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "w",
-     "maquette": 184,
-     "app": 526
+     "maquette": 100,
+     "app": 560
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "h",
-     "maquette": 38,
+     "maquette": 37,
      "app": 42
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "fontFamily",
      "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
      "app": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif"
@@ -500,15 +1430,15 @@
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "fontSize",
-     "maquette": "14px",
+     "maquette": "13px",
      "app": "12px"
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "fontWeight",
      "maquette": "650",
      "app": "800"
@@ -516,31 +1446,39 @@
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
+     "prop": "lineHeight",
+     "maquette": "18.85px",
+     "app": "20.3px"
+    },
+    {
+     "role": "bouton",
+     "i": 3,
+     "texte": "Réimprimer",
      "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
+     "maquette": "rgb(23, 98, 167)",
      "app": "rgb(255, 255, 255)"
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "backgroundColor",
-     "maquette": "rgb(255, 255, 255)",
+     "maquette": "rgba(0, 0, 0, 0)",
      "app": "rgb(24, 103, 73)"
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "borderTopColor",
-     "maquette": "rgb(201, 213, 223)",
+     "maquette": "rgba(0, 0, 0, 0)",
      "app": "rgb(24, 103, 73)"
     },
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "borderTopLeftRadius",
      "maquette": "6px",
      "app": "8px"
@@ -548,7 +1486,7 @@
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "paddingTop",
      "maquette": "8px",
      "app": "10px"
@@ -556,7 +1494,7 @@
     {
      "role": "bouton",
      "i": 3,
-     "texte": "+ Référencer une pièce",
+     "texte": "Réimprimer",
      "prop": "paddingLeft",
      "maquette": "12px",
      "app": "13px"
@@ -564,138 +1502,74 @@
     {
      "role": "h2",
      "prop": "nombre",
-     "maquette": 4,
-     "app": 2
+     "maquette": 1,
+     "app": 4
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "x",
-     "maquette": 21,
+     "maquette": 17,
      "app": 0
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "y",
-     "maquette": 340,
+     "maquette": 445,
      "app": 10
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "w",
-     "maquette": 229,
+     "maquette": 210,
      "app": 352
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "h",
-     "maquette": 25,
+     "maquette": 26,
      "app": 33
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "fontSize",
-     "maquette": "17px",
+     "maquette": "18px",
      "app": "23px"
     },
     {
      "role": "h2",
      "i": 0,
-     "texte": "Justificatifs d’achat (f",
+     "texte": "Étiquetage & vérificatio",
      "prop": "lineHeight",
-     "maquette": "24.65px",
+     "maquette": "26.1px",
      "app": "33.35px"
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "x",
-     "maquette": 827,
-     "app": 13
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "y",
-     "maquette": 338,
-     "app": 156
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "w",
-     "maquette": 57,
-     "app": 141
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "h",
-     "maquette": 25,
-     "app": 26
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "fontSize",
-     "maquette": "17px",
-     "app": "22px"
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "lineHeight",
-     "maquette": "24.65px",
-     "app": "26.4px"
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "h2",
-     "i": 1,
-     "texte": "Achats",
-     "prop": "borderTopColor",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
     },
     {
      "role": "h3",
      "prop": "nombre",
-     "maquette": 0,
-     "app": 2
+     "maquette": 1,
+     "app": 0
     }
    ],
-   "diffPixels": 599444,
-   "totalPixels": 1049682,
-   "pct": 57.107,
+   "diffPixels": 1224501,
+   "totalPixels": 1558492,
+   "pct": 78.57,
    "sizeMaquette": [
     1394,
-    753
+    1118
    ],
    "sizeApp": [
     1394,
-    582
+    612
    ]
   }
  ]
