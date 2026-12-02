@@ -1,0 +1,25 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "relay",
+ "status": "hybrid",
+ "engine": {
+  "embeddedHubSha256": "4d532471c65034e74b42ceed30edd7c19a90fcd353d25e8e19d6db884b35a487",
+  "strippedBodySha256": "83088e6d6fa9db505f19120d5df89ca7689249b09ba8258c8b787720f427130e",
+  "strippedJsSha256": "b9cd0d79bec4f1238fdbfbf032b69f48f57cd7d6918e3f1335bd34f9a186c77d",
+  "hubRenderSha256": "6f1488dfc6cc736e31c693df804ea965e29795eed9829d86caf1387f12d9fe28",
+  "hubCssSha256": "52d3a90ed990553f2176d431442c71447711f5b6896d4728c44ad991c6d540c2"
+ },
+ "consumption": {
+  "page": "relay/index.html",
+  "scripts": [
+   "/dashboards/v43/hub/hub-render.js",
+   "/dashboards/v43/relay/relay-boot.js"
+  ],
+  "rendersWith": "V43HubRender"
+ },
+ "handWritten": [
+  "relay-views.js : vues Réception & tri / Remise avec lectures V35 (KOMBOX, collectes) ; consultation de scan (lecture)"
+ ],
+ "note": "Toute page sans lecture V35 est rendue par le moteur Hub embarqué ; les vues V35 sont écrites à la main (lectures seules) : statut hybride tant qu'elles ne sont pas extraites."
+}

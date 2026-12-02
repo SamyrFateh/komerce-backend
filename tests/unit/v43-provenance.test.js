@@ -60,3 +60,22 @@ describe('Finance V43 : provenance et consommation des corps de page', () => {
     expect(gen).not.toMatch(/\son\w+="|PSP-00\d|\(mock\)|AJ01/);
   });
 });
+
+describe('Relais V43 : provenance du moteur et périmètre écrit à la main', () => {
+  const rel = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'dashboards', 'v43', 'relay', 'provenance.json'), 'utf8'));
+  const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
+  test('le moteur servi est le module Hub embarqué de la référence gelée, consommé par la page Relais', () => {
+    expect(rel.referenceSha256).toBe(sha(html));
+    const m = /const integratedHubHtml="([^"]+)"/.exec(html);
+    expect(rel.engine.embeddedHubSha256).toBe(sha(Buffer.from(m[1], 'base64').toString('utf8')));
+    expect(rel.engine.hubRenderSha256).toBe(sha(fs.readFileSync(path.join(V43, 'hub', 'hub-render.js'), 'utf8')));
+    const page = fs.readFileSync(path.join(V43, 'relay', 'index.html'), 'utf8');
+    for (const s of rel.consumption.scripts) expect(page).toContain(s);
+    expect(fs.readFileSync(path.join(V43, 'relay', 'relay-boot.js'), 'utf8')).toContain(rel.consumption.rendersWith);
+  });
+  test('statut honnête : hybride tant que des vues sont écrites à la main', () => {
+    const cov = require('../../scripts/v43-front/reference-coverage.json');
+    expect(rel.handWritten.length).toBeGreaterThan(0);
+    expect(cov.relay.render).toBe('hybrid');
+  });
+});
