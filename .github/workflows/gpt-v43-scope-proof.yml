@@ -1,0 +1,32 @@
+name: GPT pickup-session scope proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-pickup-session-read
+    paths:
+      - '.github/workflows/gpt-v43-scope-proof.yml'
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'cfbfa87999881c412059304f6d6c176d1dd21a35'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Carte-first and impact
+        run: |
+          test "$(git rev-parse HEAD)" = "cfbfa87999881c412059304f6d6c176d1dd21a35"
+          npm run agent:context -- --pack route --feature logistics
+          npm run arch:impact -- routes/pickup-secret.js
