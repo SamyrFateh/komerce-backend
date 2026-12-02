@@ -236,12 +236,37 @@ const shippingProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_do
 const shippingPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Expéditions & douane V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
   + '<script src="/dashboards/v43/shipping/shipping-adapter.js"></script><script src="/dashboards/v43/shipping/shipping-reader.js"></script><script src="/dashboards/v43/shipping/shipping-reference.js"></script><script src="/dashboards/v43/shipping/shipping-views.js"></script><script src="/dashboards/v43/shipping/shipping-boot.js"></script></body></html>\n';
-const writes = { 'shipping/provenance.json': shippingProvenance, 'shipping/shipping-reference.js': shippingReferenceJs, 'shipping/index.html': shippingPage, 'ops/provenance.json': opsProvenance, 'ops/ops-reference.js': opsReferenceJs, 'ops/index.html': opsPage, 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
+// ---- Pilotage et Commerce : corps `pilotV4` / `commerceV4` extraits ; modèle simulé remplacé par E (pilot-reader.js, commerce-reader.js). ----
+const kpiModules = {};
+for (const [id, Name, title, fn] of [['pilot', 'Pilot', 'Pilotage', 'pilotV4'], ['commerce', 'Commerce', 'Commerce', 'commerceV4']]) {
+  const lib = require('./lib/v43-' + id + '-reference');
+  const ref = lib['extract' + Name + 'Reference'](js, ast), pageInfo = lib['extract' + Name + 'Page'](js, ast, finFrame.heading);
+  const refJs = '/* Généré par scripts/v43-front-build.js depuis la référence gelée V43 R1 (statements repris par nom, transformations bornées : voir provenance.json). Ne pas éditer à la main. */\n'
+    + "(function(root){\n'use strict';\nroot.V43" + Name + "Reference=function(E){\n"
+    + "let role=E.role,market=E.market,page='" + id + "',period=E.period,drill=null;\n"
+    + "const rights=E.rights,visibleMarkets=()=>E.visible,scopeName=()=>E.scopeLabel(),contextKey=()=>'';\n"
+    + 'const pages={' + id + ':' + JSON.stringify([pageInfo.title, pageInfo.sub]) + '};\nconst metrics={' + ref.metrics + '};\n'
+    + ref.code + '\n'
+    + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>' + fn + '()};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+  if (/\son\w+="|localStorage/.test(refJs)) throw new Error(id + '-reference : résidu');
+  const prov = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: id, status: 'extracted',
+    bodies: [title], statements: ref.manifest.statements, transforms: ref.manifest.transforms, metricsSha256: ref.manifest.metricsSha256, notCarried: lib.NOT_CARRIED,
+    frame: { headingSha256: pageInfo.headingSha256 },
+    consumption: { page: id + '/index.html', scripts: ['/dashboards/v43/' + id + '/' + id + '-reference.js', '/dashboards/v43/' + id + '/' + id + '-views.js', '/dashboards/v43/' + id + '/' + id + '-boot.js'], rendersWith: 'V43' + Name + 'Reference' },
+    handWritten: [id + '-reader.js : lecteurs E (aucun corps de page)', id + '-views.js : refus, sélecteurs de marché et de période, Autres actions'],
+    generatedSha256: sha256(refJs) }, null, 1) + '\n';
+  const pg = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — ' + title + ' V43</title>'
+    + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
+    + ['adapter', 'reader', 'reference', 'views', 'boot'].map(f => '<script src="/dashboards/v43/' + id + '/' + id + '-' + f + '.js"></script>').join('') + '</body></html>\n';
+  kpiModules[id] = { [id + '/provenance.json']: prov, [id + '/' + id + '-reference.js']: refJs, [id + '/index.html']: pg };
+}
+const writes = { ...kpiModules.pilot, ...kpiModules.commerce, 'shipping/provenance.json': shippingProvenance, 'shipping/shipping-reference.js': shippingReferenceJs, 'shipping/index.html': shippingPage, 'ops/provenance.json': opsProvenance, 'ops/ops-reference.js': opsReferenceJs, 'ops/index.html': opsPage, 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) writes[id + '/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
@@ -250,7 +275,7 @@ for (const [id, row] of Object.entries(coverage)) {
   const prov = row.provenance && writes[row.provenance];
   if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
   const m = JSON.parse(prov);
-  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
+  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
 for (const [rel, data] of Object.entries(writes)) {

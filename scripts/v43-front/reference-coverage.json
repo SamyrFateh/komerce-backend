@@ -1,13 +1,15 @@
 {
   "pilot": {
     "lot": "B3",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "provenance": "pilot/provenance.json",
+    "read": "connected_with_gaps"
   },
   "commerce": {
     "lot": "B3",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "provenance": "commerce/provenance.json",
+    "read": "connected_with_gaps"
   },
   "action": {
     "lot": "B3",
