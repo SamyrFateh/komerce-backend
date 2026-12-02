@@ -4,14 +4,14 @@
  */
 'use strict';
 const clickCard = id => async page => { await page.locator(`[data-hub-po-v8-card="${id}"]`).click({ timeout: 8000 }); };
-// Le serveur ne projette pas « bilan physique soldé » (aucun producteur) : ces PO restent dans le tableau (réalité), la maquette les retire.
+// PO soldées (projection serveur physical_settled) : listées dans l'Historique PO, comme la maquette.
 const clickArchived = id => async page => { await page.getByRole('button', { name: 'Historique PO' }).click({ timeout: 8000 }); await clickCard(id)(page); };
 const clickText = (sel, text) => async page => { await page.locator(sel, { hasText: text }).first().click(); };
 
 const HUB = [];
 const pos = [
-  ['po-engagement', 'CM-PO-0143'], ['po-confirmation', 'CG-PO-027B'], ['po-reception-km0142', 'KM-PO-0142'], ['po-reception-km0090', 'KM-PO-0090'],
-  ['po-reception-cm0088', 'CM-PO-0088'], ['po-reception-km0091', 'KM-PO-0091'],
+  ['po-engagement', 'CM-PO-0143'], ['po-confirmation', 'CG-PO-027B'], ['po-reception-km0142', 'KM-PO-0142'], ['po-reception-km0090', 'KM-PO-0090', true],
+  ['po-reception-cm0088', 'CM-PO-0088', true], ['po-reception-km0091', 'KM-PO-0091', true],
 ];
 for (const role of ['direction', 'agent']) {
   const m = role === 'direction' ? 'direction' : 'amina', r = role === 'direction' ? 'admin' : 'agent_hub';

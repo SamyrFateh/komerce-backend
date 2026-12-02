@@ -63,7 +63,7 @@ ${ADV.map(a => `| ${a[0]} | ${a[1]} |`).join('\n')}
 - Onglet Opérations : la maquette est un cadre + bouton interne, l'app un seul bouton de même gabarit ; contour et ombre intérieure équivalents, anticrénelage différent.
 - Titre : h2 dans l'app, h1 dans la maquette (sémantique d'accessibilité conservée).
 - Carte CM-PO-0151 (ambre) et KM-PO-0142 (ambre + date « 29 nov., 10:00 ») : la maquette déduit le risque d'un seuil de montant et d'une date d'arrivée attendue ; ni l'un ni l'autre n'est projeté par la lecture /api/hub/board. Affichage « Non projeté » conservé, rien d'inventé.
-- Bilan physique soldé : le serveur n'a aucun producteur de `physical_settled` (règle 5, fixture sans champ inventé, contrat dans tests/unit/pixel-v42-fixture-contract.test.js). La maquette retire du tableau les PO soldées, l'app les garde en Réception Hub : écart justifié (≈ +9 points sur direction/tableau), à arbitrer si une projection serveur est souhaitée.
+- Bilan physique soldé : projection serveur en lecture seule `physical_settled` (hub-global-board.js : réception complète, plus d'article à placer, articles placés couverts par leurs étiquettes ; null si la page `fillable` est partielle). La fixture la dérive du seed ; contrat de clés dans tests/unit/pixel-v42-fixture-contract.test.js.
 - QR de test du prototype : masqué côté maquette (artefact de prototype, absent de l'app).
 
 ## Écarts fonctionnels non alignés (à arbitrer)

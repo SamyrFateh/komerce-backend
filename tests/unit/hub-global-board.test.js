@@ -335,7 +335,7 @@ test('V8 : preuves de réception et exceptions limitées à la PO exacte',()=>{
  expect(r.receipt_evidence).toEqual([{reference:'REC-1',state:'QUALITY_CHECKED',received_at:'2026-11-25'}]);
  expect(r.exceptions).toEqual([{kind:'PO_MISSING_QTY',reason:'Écart'}]);
  expect(r.sent_channel).toBe('email');
- expect(r).not.toHaveProperty('physical_settled');
+ expect(r.physical_settled).not.toBe(true);
 });
 
 test('charge logistique: comptage unique des cartons, distinction des rails et preuves de départ',()=>{
@@ -431,4 +431,27 @@ test('V42 commande : dossier des seuls articles import, références PO exactes,
  expect(r.detail).toEqual({items:[{product:'Lampe',ordered:3,in_po:2,free:1,to_source:0,po_references:['PO-123']}],ordered:3,in_po:2,free:1});
  expect(JSON.stringify(r)).not.toMatch(/Secret|payment_amount|Autre client|PO-456|PO-789/);
  expect(summarizeCustomerNeeds({code:'KM'},{...data,needs:[...data.needs,{order_ref:'KABCDEF',order_id:'other',quantity:1} ]})[0]).not.toHaveProperty('detail');
+});
+
+describe('bilan physique soldé (physical_settled)', () => {
+  const market = { id: 'km', code: 'KM', name: 'Comores' };
+  const po = { id: 'p1', ref: 'KM-PO-1', stage: 'received', lines: [{ order_id: 'a', order_ref: 'K1', confirmed: 2, ordered: 2, received: 2, missing: 0, anomaly: 0 }] };
+  const content = (labels, qty = 2) => ({ purchase_order_id: 'p1', allocation_id: 'al1', qty, issued_label_count: labels });
+  const payload = (over = {}) => ({ purchase_orders: [po], fillable: [], pagination: { fillable: { offset: 0, has_more: false } },
+    boxes: [{ unit_id: 'b1', reference: 'B1', state: 'PACKED', contents: [content(2)] }], ...over });
+  test('positif : reçu = attendu, tout placé et étiqueté', () => {
+    expect(summarizePurchaseOrders(market, payload())[0].physical_settled).toBe(true);
+  });
+  test('négatif : reliquat à recevoir', () => {
+    const p = payload({ purchase_orders: [{ ...po, lines: [{ ...po.lines[0], received: 1, missing: 1 }] }] });
+    expect(summarizePurchaseOrders(market, p)[0].physical_settled).toBe(false);
+  });
+  test('négatif : unité reçue non étiquetée', () => {
+    const p = payload({ boxes: [{ unit_id: 'b1', reference: 'B1', state: 'PACKED', contents: [content(1)] }] });
+    expect(summarizePurchaseOrders(market, p)[0].physical_settled).toBe(false);
+  });
+  test('négatif : article encore à placer, et inconnu si la page est partielle', () => {
+    expect(summarizePurchaseOrders(market, payload({ fillable: [{ purchase_order_id: 'p1', quantity: 1, source_state: 'LOCATED' }] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ pagination: { fillable: { offset: 0, has_more: true } } }))[0].physical_settled).toBe(null);
+  });
 });
