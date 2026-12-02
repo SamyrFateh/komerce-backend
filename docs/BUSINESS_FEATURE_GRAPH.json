@@ -5885,8 +5885,29 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/relay/relay-reader.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-reader.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/relay-reference.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-reference.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/relay/relay-boot.js",
         "resolvedPath": "public/dashboards/v43/relay/relay-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/provenance.json",
+        "resolvedPath": "public/dashboards/v43/relay/provenance.json",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -5908,6 +5929,27 @@
         "category": "dash",
         "declared": "dashboards/v43/eco/eco-adapter.js",
         "resolvedPath": "public/dashboards/v43/eco/eco-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco-reader.js",
+        "resolvedPath": "public/dashboards/v43/eco/eco-reader.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/eco-reference.js",
+        "resolvedPath": "public/dashboards/v43/eco/eco-reference.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/eco/provenance.json",
+        "resolvedPath": "public/dashboards/v43/eco/provenance.json",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -53081,7 +53123,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2512
+        "filesObserved": 2516
       },
       "boutique": {
         "filesObserved": 221,

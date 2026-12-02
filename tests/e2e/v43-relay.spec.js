@@ -34,10 +34,10 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
-  await expect(page.locator('#app')).toContainText('Non attesté');
+  await expect(page.locator('#other-actions')).toContainText('Non attesté');
   await tab(page, 'Remise client');
-  await expect(page.locator('#app')).toContainText('Sessions de retrait');
-  await expect(page.locator('#app [data-projection="non-projete"]')).toBeVisible();
+  await expect(page.locator('#other-actions')).toContainText('Sessions de retrait');
+  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
   await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
   expect(writes).toEqual([]);
@@ -102,15 +102,17 @@ test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zér
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, ops: { deny: true } });
   await tab(page, 'Réception & tri');
-  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
+  await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Départs confiés : Non projeté');
+  await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
   await tab(page, 'Remise client');
-  await expect(page.locator('#app')).toContainText('Colis du marché KM : Non projeté');
+  await expect(page.locator('#other-actions')).toContainText('Colis du marché KM : Non projeté');
   expect(writes).toEqual([]);
 });
 test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non projeté', async ({ page }) => {
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads });
   await tab(page, 'Réception & tri');
+  await page.locator('#v43OtherActions summary').click();
   await page.locator('#v43LookupCode').fill('KB-TEST-1'); await page.locator('[data-do="v43-lookup"]').click();
   await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
   await expect(page.locator('#v43LookupOut')).toContainText('Non attesté');

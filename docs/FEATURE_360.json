@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 235,
+            "count": 241,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7931,6 +7931,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/eco/eco-reader.js",
+                "resolvedPath": "public/dashboards/v43/eco/eco-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/eco-reference.js",
+                "resolvedPath": "public/dashboards/v43/eco/eco-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/eco/eco-views.js",
                 "resolvedPath": "public/dashboards/v43/eco/eco-views.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7943,6 +7953,11 @@
               {
                 "declared": "dashboards/v43/eco/index.html",
                 "resolvedPath": "public/dashboards/v43/eco/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/provenance.json",
+                "resolvedPath": "public/dashboards/v43/eco/provenance.json",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8016,6 +8031,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/relay/provenance.json",
+                "resolvedPath": "public/dashboards/v43/relay/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/relay/relay-adapter.js",
                 "resolvedPath": "public/dashboards/v43/relay/relay-adapter.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8023,6 +8043,16 @@
               {
                 "declared": "dashboards/v43/relay/relay-boot.js",
                 "resolvedPath": "public/dashboards/v43/relay/relay-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/relay/relay-reader.js",
+                "resolvedPath": "public/dashboards/v43/relay/relay-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/relay/relay-reference.js",
+                "resolvedPath": "public/dashboards/v43/relay/relay-reference.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9738,7 +9768,7 @@
             ]
           }
         },
-        "totalFiles": 554,
+        "totalFiles": 560,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

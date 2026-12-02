@@ -31,8 +31,9 @@
   },
   "relay": {
     "lot": "B1.3",
-    "render": "hybrid",
-    "read": "connected"
+    "render": "extracted",
+    "provenance": "relay/provenance.json",
+    "read": "connected_with_gaps"
   },
   "sourcing": {
     "lot": "B4",

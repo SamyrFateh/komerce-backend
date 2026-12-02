@@ -22,7 +22,12 @@
       try { r = await window.V43RelayAdapter.lookup(fetchJson, state._relay, val('v43LookupKind'), { market: val('v43LookupMarket'), code: val('v43LookupCode'), shipment: val('v43LookupShip') }); } catch (e) { r = { unavailable: true }; }
       if (out) out.innerHTML = window.V43RelayViews.lookupOut(r);
     }, true);
+    // « Autres actions » : hors #app (pixel du corps extrait intact), resynchronisé après chaque rendu du moteur selon l'onglet actif.
+    const other = document.getElementById('other-actions');
+    const sync = () => { const b = app.querySelector('.v43-nav .tab.active button'), k = b && b.dataset.id; other.innerHTML = k === 'tri' || k === 'pickup' ? window.V43RelayViews.other(k, state._relay) : ''; };
+    new MutationObserver(sync).observe(app, { childList: true });
     window.V43HubRender(state);
+    sync();
     window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
