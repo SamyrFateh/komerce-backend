@@ -28,10 +28,10 @@ test('admin : six centres, résultat et FX du serveur, consolidation, Hub, aucun
   await expect(page.locator('#root')).toContainText('Provisoire');
   await tab(page, 'Centres de coûts');
   for (const c of ['Achats de marchandises', 'Logistique', 'Marketing et acquisition', 'Commercialisation et encaissement', 'Service après-vente', 'Structure et fonctionnement']) await expect(page.locator('#root')).toContainText(c);
-  await expect(page.locator('#root')).toContainText('Activité du Hub');
   await expect(page.locator('#root [data-projection="non-projete"]').first()).toBeVisible();
+  await tab(page, 'Activité'); await page.locator('.contextlinks button', { hasText: 'Activité du Hub' }).click(); await expect(page.locator('#root')).toContainText('Charges enregistrées');
   await tab(page, 'Rentabilité');
-  await expect(page.locator('#root')).toContainText('Taux de change et consolidation');
+  await page.locator('#root summary', { hasText: 'Taux de change et consolidation' }).click();
   await expect(page.locator('#root')).toContainText('Parité fixe gouvernée');
   await tab(page, 'Refacturation interne');
   await expect(page.locator('#root')).toContainText('48');

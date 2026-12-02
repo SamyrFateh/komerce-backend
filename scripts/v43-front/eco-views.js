@@ -41,41 +41,66 @@
       + '<h3 class="section-title">Accéder au détail</h3><div class="flow-steps"><button data-act="tab:Centres de coûts">Gérer les dépenses<small>Disponible hors marchandises : ' + NP + '</small></button><button data-act="tab:Activité">Comprendre les coûts<small>Expéditions, rails et imputations documentées</small></button><button data-act="tab:Refacturation marchés">Consulter la refacturation<small>Bases analytiques, distinctes des factures</small></button></div>'
       + '<p class="notice">' + (s.scope === 'GROUP' ? 'Charges externes comptées une seule fois.' : 'Consolidation du marché : coûts locaux et quotes-parts documentées uniquement. Les charges centrales non ventilées restent au groupe.') + ' Résultat provisoire : régularisations tardives non incluses.</p></section>';
   }
-  function centers(s) {
-    const cur = 'EUR';
-    const head = '<section class="panel"><h2>Centres de coûts</h2><p class="muted">Six centres analytiques · montants EUR enregistrés ; un solde non rapproché n’est ni un zéro ni un solde décisionnel.</p><div class="metrics">'
-      + metric('Budget enregistré', fmt(s.totals.budget && s.totals.budget.recordedEur, cur), s.totals.budget ? s.totals.budget.covered + ' / ' + s.totals.budget.total + ' postes' : '')
-      + metric('Engagements ouverts', fmt(s.totals.commitments && s.totals.commitments.recordedEur, cur)) + metric('Charges enregistrées', fmt(s.totals.balance && s.totals.balance.actualEur, cur), s.totals.balance ? 'Solde ' + (s.totals.balance.status || '') : '') + '</div></section>';
-    const rows = s.centers.map(c => c.provisioned ? ['<b>' + esc(c.code) + '</b> ' + esc(c.label), fmt(c.budget && c.budget.recordedEur, cur), fmt(c.commitments && c.commitments.recordedEur, cur), fmt(c.balance && c.balance.actualEur, cur),
-      c.balance && c.balance.availableEur != null ? fmt(c.balance.availableEur, cur) : NP, c.responsible ? esc(c.responsible) : NP, esc(c.posts.length)] : ['<b>' + esc(c.code) + '</b> ' + esc(c.label), NP, NP, NP, NP, NP, '<span class="tag">Non initialisé</span>']);
-    const detail = s.centers.filter(c => c.provisioned && c.posts.length).map(c => '<details class="rule-detail"><summary>' + esc(c.code) + ' · ' + esc(c.label) + ' · ' + c.posts.length + ' postes</summary>'
-      + table(['Poste', 'Nature', 'Périmètre', 'Budget', 'Engagé', 'Charge', 'Disponible'], c.posts.map(p => [esc(p.label), esc(p.nature || '—'), esc(p.perimeter || '—'), fmt(p.budget && p.budget.eur, cur),
-        p.commitments.length ? p.commitments.map(k => k.remainingEur == null ? NP : eur(k.remainingEur)).join(' + ') : NP, fmt(p.balance && p.balance.actualEur, cur), p.balance && p.balance.availableEur != null ? eur(p.balance.availableEur) : '<span class="muted" data-projection="non-projete">Non rapproché</span>'])) + '</details>').join('');
-    return head + '<section class="panel">' + table(['Centre', 'Budget', 'Engagements', 'Charges enregistrées', 'Disponible', 'Responsable', 'Postes'], rows) + detail + '</section>' + (s.scope === 'GROUP' ? hub(s) : '');
+  function centers(s, ui) {
+    const cur = 'EUR', over = ui && ui.over, sel = ui && ui.center && s.centers.find(c => c.code === ui.center && c.provisioned);
+    if (sel) return '<section class="panel"><div class="breadcrumbs">Centres de coûts / ' + esc(sel.label) + '</div><div class="row spread"><h2>' + esc(sel.label) + '</h2><button data-act="backcenter">← Tous les centres</button></div>'
+      + table(['Poste', 'Nature', 'Périmètre', 'Budget', 'Engagé', 'Charge', 'Disponible'], sel.posts.map(p => [esc(p.label), esc(p.nature || '—'), esc(p.perimeter || '—'), fmt(p.budget && p.budget.eur, cur),
+        p.commitments.length ? p.commitments.map(k => k.remainingEur == null ? NP : eur(k.remainingEur)).join(' + ') : NP, fmt(p.balance && p.balance.actualEur, cur), p.balance && p.balance.availableEur != null ? eur(p.balance.availableEur) : '<span class="muted" data-projection="non-projete">Non rapproché</span>'])) + '</section>';
+    const pct = (a, b) => (b ? Math.max(0, Math.min(100, Number(a) / Number(b) * 100)) : 0);
+    const cards = s.centers.map(c => {
+      const b = c.budget, k = c.commitments, bal = c.balance, ok = c.provisioned && bal && bal.availableEur != null, neg = ok && Number(bal.availableEur) < 0;
+      if (over && !neg) return '';
+      const w1 = c.provisioned && b && bal ? pct(bal.actualEur, b.recordedEur) : 0, w2 = c.provisioned && b && k && bal ? Math.min(100 - w1, pct(k.recordedEur, b.recordedEur)) : 0;
+      return '<article class="center"><div class="row spread"><h3>' + esc(c.label) + '</h3>' + (ok ? '<span class="tag ' + (neg ? 'bad">En écart' : 'good">Dans le budget') + '</span>' : '<span class="tag">' + NP + '</span>') + '</div><div class="muted">' + esc(c.code) + ' · ' + (c.code === 'PUR' ? 'Achats et charges constatés' : 'Charges constatées') + '</div>'
+        + '<div class="real">' + fmt(bal && bal.actualEur, cur) + '</div><div class="sub"><span>Budget <b>' + fmt(b && b.recordedEur, cur) + '</b></span><span>Engagé <b>' + fmt(k && k.recordedEur, cur) + '</b></span></div><div class="bar"><i style="width:' + w1 + '%"></i><i style="width:' + w2 + '%"></i></div>'
+        + '<div class="row spread"><span class="muted">Disponible <b class="' + (neg ? 'red' : 'green') + '">' + (ok ? fmt(bal.availableEur, cur) : NP) + '</b></span><button class="ghost" data-act="center:' + esc(c.code) + '">Consulter ›</button></div></article>';
+    }).join('');
+    return '<section class="panel"><div class="row spread"><h2>Centres de coûts</h2><button data-act="over">' + (over ? 'Tous les centres' : 'Centres en écart') + '</button></div>'
+      + '<div class="metrics">' + metric('Budget', NP) + metric('Engagements ouverts', NP) + metric('Charges constatées hors marchandises', NP) + metric('Disponible', NP) + '</div>'
+      + '<div class="notice">KPI hors achats de marchandises : agrégat non fourni par le serveur. PUR demeure visible et ses achats sont rapprochés dans Activité et Rentabilité. <span class="green">Réalisé</span> · <span class="amber">Engagé</span> · disponible. ' + (s.scope === 'GROUP' ? 'Consolidation : charges externes comptées une seule fois.' : 'Budgets et charges sources du marché uniquement. Solde central conservé au groupe.') + '</div>'
+      + '<div class="centers">' + cards + '</div><div class="notice">Soldes enregistrés par le serveur ; un solde non rapproché n’est ni un zéro ni un solde décisionnel.</div></section>';
   }
   function hub(s) {
     const h = s.hub; if (!h) return '';
     return '<section class="panel"><h2>Activité du Hub</h2><p class="muted">Lecture limitée aux postes Hub explicitement référencés · ' + st(h.status) + '</p><div class="metrics">' + metric('Budget Hub', fmt(h.budget && h.budget.recordedEur, 'EUR')) + metric('Engagements', fmt(h.commitments && h.commitments.recordedEur, 'EUR')) + metric('Charges enregistrées', fmt(h.balance && h.balance.actualEur, 'EUR')) + '</div>'
       + table(['Poste', 'Centre', 'Charge enregistrée', 'État'], h.posts.map(p => [esc(p.label), esc(p.center || '—'), fmt(p.balance && p.balance.actualEur, 'EUR'), st(p.balance && p.balance.status)])) + '</section>';
   }
-  function activity(s) {
+  const RAIL = { SEA_STANDARD: 'Maritime', AIR_STANDARD: 'Aérien' };
+  const FIN = { DOCUMENTED_CLOSED: 'coût complet à rapprocher' };
+  function activity(s, ui) {
     const a = s.activity, cur = s.result && s.result.currency;
     if (!a) return '<section class="panel"><h2>Activité économique</h2><div class="notice" data-projection="non-projete">Non projeté</div></section>';
-    return '<section class="panel"><h2>Activité économique</h2><p class="muted">Expéditions réceptionnées par les relais · couverture ' + st(a.coverage) + '</p><div class="metrics">' + metric('Expéditions', a.closed == null ? NP : esc(a.closed), 'dont clôturées financièrement : ' + (a.financialClosed == null ? 'Non projeté' : a.financialClosed))
-      + metric('Transport documenté', money(a.transport || a.transportSubtotal, cur), a.transport ? '' : 'Sous-total · couverture partielle') + metric('Achats', money(a.purchase, cur)) + metric('Coefficient', a.coefficient && a.coefficient.value ? esc(a.coefficient.value) : NP, a.coefficient ? st(a.coefficient.coverage) : '') + '</div>'
-      + table(['Expédition', 'Voie', 'État financier', 'Colis', 'Articles attendus / reçus', 'Poids kg', 'Transport documenté', 'Achats'], a.shipments.map(x => [esc(x.reference), esc(x.rail || '—'), st(x.status), x.boxes == null ? NP : esc(x.boxes), esc((x.expected == null ? '—' : x.expected) + ' / ' + (x.received == null ? '—' : x.received)), x.weightKg == null ? NP : esc(x.weightKg), money(x.transport, cur), money(x.purchase, cur)])) + '</section>' + (s.scope === 'GROUP' ? hub(s) : '');
+    const kg = v => (v == null ? NP : esc(num(v, 3)) + ' kg'), rails = [...new Set(a.shipments.map(x => x.rail).filter(Boolean))];
+    return '<section class="panel"><h2>Activité · expéditions réceptionnées</h2><div class="metrics">' + metric('Expéditions clôturées physiquement', a.closed == null ? NP : esc(a.closed))
+      + metric('Poids / volume', kg(a.weightKg), 'Volume : Non projeté') + metric('Articles / KOMBOX', (a.received == null ? NP : esc(a.received)) + ' / ' + (a.boxes == null ? NP : esc(a.boxes))) + metric('Fret + douane constatés', money(a.transport || a.transportSubtotal, cur)) + '</div>'
+      + '<h3>Observations par rail</h3><div class="rail-summary">' + ['Tous'].concat(rails).map(r => '<button class="rail-card" data-act="rail:' + esc(r) + '">' + (r === 'Tous' ? 'Tous les rails · descriptif' : esc(RAIL[r] || r)) + '<strong>' + NP + '</strong><small>Coût/kg et coefficient par rail : Non projeté</small></button>').join('') + '</div>'
+      + '<div class="tablewrap">' + table(['Expédition / rail', 'Poids', 'Achats', 'Fret + douane', 'Coût/kg', 'Volume', 'Articles'], a.shipments.filter(x => !ui || ui.rail === 'Tous' || x.rail === ui.rail).map(x => ['<button class="ship-link" data-act="ship:' + esc(x.reference) + '">' + esc(x.reference) + ' ›</button><div class="muted"><span class="market-id"><span class="market-name">Marché : ' + NP + '</span></span>· ' + esc(RAIL[x.rail] || x.rail || '—') + ' · ' + esc(FIN[x.status] || x.status || '—') + '</div>',
+        kg(x.weightKg), money(x.purchase, cur), money(x.transport, cur), NP, NP, x.received == null ? NP : esc(x.received)])) + '</div>'
+      + '<div class="two" style="margin-top:14px"><div class="center"><h3>Rapprochement de période · tous rails</h3><div class="sub"><span>Achats de la cohorte</span><b>' + money(a.purchase, cur) + '</b></div><div class="sub"><span>Fret + douane</span><b>' + money(a.transport || a.transportSubtotal, cur) + '</b></div><div class="sub"><span>Autres charges constatées de période</span><b>' + NP + '</b></div><div class="sub"><span>Effort économique documenté</span><b>' + NP + '</b></div><div class="notice">Autres charges : imputation partielle, détail ci-dessous. Le total de période ne change pas avec le filtre rail.</div></div>'
+      + '<div class="center"><h3>Variabilité logistique · ' + esc((ui && ui.rail) || 'Tous') + '</h3><div class="sub"><span>Minimum / maximum par kg</span><b>' + NP + '</b></div><div class="sub"><span>Ratio pondéré</span><b>' + NP + '</b></div><p class="muted">Ratio tous rails descriptif, non utilisable comme tarif unique. Les observations par rail ne changent pas le périmètre des charges partagées.</p></div></div>'
+      + '<div class="center" style="margin-top:14px"><div class="rule-head"><h3>Imputations analytiques · tous rails</h3><button class="ghost" data-act="tab:Règles d’imputation">Voir les règles centrales</button></div><div class="rule-metrics">' + metric('Imputé aux expéditions', NP) + metric(s.scope === 'GROUP' ? 'Restant à rapprocher' : 'À rapprocher · coûts locaux', NP) + metric(s.scope === 'GROUP' ? 'Conservé en période' : 'Période · coûts locaux', NP) + '</div>'
+      + '<p class="muted">' + (s.scope === 'GROUP' ? 'Les trois montants ventilent les autres charges source, sans créer de nouvelle dépense.' : 'Les montants centraux non ventilés restent au groupe. Le budget local ne reçoit aucune quote-part artificielle.') + ' Les montants imputés ne sont jamais ajoutés une seconde fois au résultat.</p>'
+      + (s.scope === 'GROUP' ? '<details class="rule-detail"><summary>Contrôle de conservation et détail des sources</summary><div class="notice" data-projection="non-projete">Grand livre d’imputation : Non projeté (aucune lecture serveur).</div></details>' : '') + '</div></section>';
   }
-  function profitability(s) {
+  function profitability(s, ui) {
     const r = s.result;
     if (!r) return '<section class="panel"><h2>Rentabilité</h2><div class="notice" data-projection="non-projete">Non projeté</div></section>';
-    const cur = r.currency;
-    const lines = [['Ventes nettes', r.netSales], ['Coûts variables', r.variableCost], ['Risque constaté', r.actualRisk], ['Contribution', r.contribution], ['Charges fixes', r.structure], ['Résultat', r.result]];
-    return '<section class="panel"><div class="row spread"><div><h2>Rentabilité</h2><p class="muted">' + esc(monthLabel(s.period)) + ' · résultat de période calculé par le moteur ECO V13</p></div><span class="tag">' + st(r.status) + '</span></div><div class="center">'
-      + lines.map(([l, v], i) => '<div class="result-line ' + (i === 5 ? 'total' : '') + '"><span>' + l + '</span><b>' + fmt(v, cur) + '</b></div>').join('') + '</div>'
-      + (r.reasons.length ? '<div class="notice">Non établi : ' + r.reasons.map(st).join(', ') + '</div>' : '') + '</section>'
-      + '<section class="panel"><h2>Taux de change et consolidation</h2><div class="metrics">' + metric('Devise d’affichage', esc(cur || '—')) + metric('Statut FX', st(r.fxStatus)) + metric('Couverture des charges fixes', r.coveragePercent == null ? NP : esc(r.coveragePercent) + ' %') + '</div>'
+    const cur = r.currency, a = s.activity, neg = v => (v == null ? null : -Number(v)), range = (ui && ui.range) || 'mois';
+    const coef = a && a.coefficient && a.coefficient.value != null ? num(a.coefficient.value, 3) + '×' : null;
+    const red = v => (v != null && Number(v) < 0 ? 'red' : 'green');
+    const lines = [['Ventes nettes reconnues', r.netSales], ['− Achats des quantités remises', undefined], ['− Fret / douane des quantités remises', undefined], ['− Autres charges variables', undefined], ['Contribution variable', r.contribution], ['− Charges fixes de période', neg(r.structure)], ['Résultat économique', r.result]];
+    return '<section class="panel"><div class="row spread"><h2>Rentabilité</h2><div class="tabs">' + ['mois', 'trimestre', 'année'].map(x => '<button data-act="range:' + x + '" class="' + (range === x ? 'active' : '') + '">' + x + '</button>').join('') + '</div></div>'
+      + (range !== 'mois' ? '<div class="notice" data-projection="non-projete">Non projeté : le serveur ne fournit que la période mensuelle.</div>' : '')
+      + '<div class="metrics">' + metric('Ventes nettes remises', fmt(r.netSales, cur)) + metric('Contribution variable', fmt(r.contribution, cur)) + metric('Résultat économique provisoire', '<span class="' + red(r.result) + '">' + fmt(r.result, cur) + '</span>') + metric('Coefficient rendu relais', coef == null ? NP : esc(coef), 'Achats + fret + douane / achats') + '</div>'
+      + '<div class="two"><div class="center"><h3>Formation du résultat</h3>' + lines.map(([l, v]) => '<div class="sub"><span>' + l + '</span><b class="' + (l === 'Résultat économique' ? red(v) : '') + '">' + (v === undefined ? NP : fmt(v, cur)) + '</b></div>').join('')
+      + '<div class="notice">Coûts des articles non remis, suivis séparément : ' + NP + '. Sous-activité incluse / non isolée.</div></div>'
+      + '<div class="center"><h3>Coefficients observés</h3><svg viewBox="0 0 670 195" class="chart" role="img" aria-label="Coefficients de coût rendu relais : Non projeté"></svg><div class="row muted"><span style="color:#16817b">● Mensuel</span><span style="color:#2761a2">● Cumul pondéré</span><span style="color:#bd8738">● Glissant 3 mois</span></div>'
+      + '<p class="muted">Coefficient logistique indicatif, ratio des sommes. Ne fixe aucun prix. Couverture : ' + (a ? esc(a.shipments.length) : NP) + ' expéditions.</p><div class="sub"><span>Structure couverte</span><b>' + (r.coveragePercent == null ? NP : esc(num(r.coveragePercent, 0)) + ' %') + '</b></div></div></div>'
+      + (r.reasons.length ? '<div class="notice">Non établi : ' + r.reasons.map(st).join(', ') + '</div>' : '')
+      + '<div class="notice">Remises dans le mois de réception, sans remboursements ni régularisations tardives. Quotes-parts centrales documentées seulement ; le solde reste au groupe.</div></section>'
+      + '<details class="panel rule-detail"><summary><b>Taux de change et consolidation</b></summary><div class="metrics">' + metric('Devise d’affichage', esc(cur || '—')) + metric('Statut FX', st(r.fxStatus)) + metric('Couverture des charges fixes', r.coveragePercent == null ? NP : esc(r.coveragePercent) + ' %') + '</div>'
       + (r.legs.length ? table(['Côté', 'De', 'Vers', 'Taux'], r.legs.map(l => [esc(l.side || '—'), esc(l.from || '—'), esc(l.to || '—'), esc(l.rate == null ? '—' : l.rate)])) : '<p class="muted">Aucune conversion exposée par le serveur.</p>')
-      + consolidation(s) + '</section>';
+      + consolidation(s) + '</details>';
   }
   function consolidation(s) {
     const c = s.consolidation; if (!c) return s.scope === 'GROUP' ? '<div class="notice" data-projection="non-projete">Consolidation Non projetée</div>' : '<p class="muted">Consolidation groupe : choisir le périmètre Groupe.</p>';
@@ -104,14 +129,14 @@
       + r.rules.filter(x => x.center === def.code).map(x => { const n = natureOf(x.post); return '<tr><td><b>' + esc(x.post) + '</b><div class="muted">' + esc(x.family) + '</div></td><td>' + (n ? esc(NATURE[n] || n) : NP) + (n === 'mixed' ? '<div class="muted">Selon contrat : fixe / variable / mixte</div>' : '') + '</td><td><span class="rule-pill">' + esc(RULE_LABELS[x.mode] || x.mode) + '</span><div>' + esc(x.target) + '</div><div class="muted">' + esc(x.basis) + '</div></td><td>' + esc(x.source) + '</td><td>' + esc(FALLBACK(x.mode)) + '</td></tr>'; }).join('')
       + '</tbody></table></div><div class="notice">Le caractère fixe, variable ou mixte est qualifié selon le contrat et l’horizon. Les contrats mixtes doivent séparer leurs composantes. Les frais PSP, retours et autres faits opérationnels devront être raccordés à leur writer réel, sans ressaisie. Ce catalogue est consultable, non modifiable ici.</div></section>';
   }
-  const VIEWS = { 'Vue d’ensemble': overview, 'Centres de coûts': centers, 'Activité': activity, 'Rentabilité': profitability, 'Refacturation marchés': billing, 'Règles d’imputation': rules };
+  const VIEWS = { 'Activité du Hub': s => hub(s) || '<section class="panel"><h2>Activité du Hub</h2><div class="notice" data-projection="non-projete">Non projeté</div></section>', 'Vue d’ensemble': overview, 'Centres de coûts': centers, 'Activité': activity, 'Rentabilité': profitability, 'Refacturation marchés': billing, 'Règles d’imputation': rules };
   function render(el, s, tab, ui) {
     const $ = id => el.querySelector(id);
     const label = c => (c === 'GROUP' ? 'Groupe · tous les marchés' : 'Marché ' + c);
     $('#scope').innerHTML = s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.scope ? ' selected' : '') + '>' + esc(label(c)) + '</option>').join('');
-    $('#tabs').innerHTML = TABS.map(([t, lab, sub]) => '<button data-act="tab:' + esc(t) + '" class="' + (t === tab ? 'active' : '') + '"' + (t === tab ? ' aria-current="page"' : '') + '>' + esc(lab) + '<small>' + esc(sub) + '</small></button>').join('');
+    $('#tabs').innerHTML = TABS.map(([t, lab, sub]) => '<button data-act="tab:' + esc(t) + '" class="' + (t === tab || (t === 'Activité' && tab === 'Activité du Hub') ? 'active' : '') + '"' + (t === tab ? ' aria-current="page"' : '') + '>' + esc(lab) + '<small>' + esc(sub) + '</small></button>').join('');
     $('#extra').innerHTML = '<button data-act="tab:Règles d’imputation" class="' + (tab === 'Règles d’imputation' ? 'active' : '') + '">Règles d’imputation<small>Paramétrage central · lecture seule</small></button>';
-    $('#context').innerHTML = '<div class="muted">' + identity(s.scope) + ' · ' + esc(monthLabel(s.period)) + '</div>';
+    $('#context').innerHTML = '<div class="muted">' + identity(s.scope) + ' · ' + esc(monthLabel(s.period)) + '</div>' + (s.scope === 'GROUP' && (tab === 'Activité' || tab === 'Activité du Hub') ? '<div class="contextlinks"><button data-act="tab:Activité" class="' + (tab === 'Activité' ? 'active' : '') + '">Expéditions</button><button data-act="tab:Activité du Hub" class="' + (tab === 'Activité du Hub' ? 'active' : '') + '">Activité du Hub</button></div>' : '');
     $('#root').innerHTML = s.unavailable ? '<section class="panel"><h2>Lecture indisponible</h2><div class="notice" data-projection="non-projete">Non projeté : le serveur ne fournit pas la lecture économique de ce périmètre.</div></section>' : (VIEWS[tab] || overview)(s, ui);
   }
   const api = { render, TABS };

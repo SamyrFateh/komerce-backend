@@ -212,48 +212,63 @@
       ]
     },
     {
+      "id": "eco/vue-ensemble",
+      "statut": "mesuré",
+      "diffPixels": 20852,
+      "totalPixels": 1208340,
+      "pct": 1.726,
+      "sizeMaquette": [
+        1370,
+        880
+      ],
+      "sizeApp": [
+        1370,
+        882
+      ]
+    },
+    {
       "id": "eco/centres",
       "statut": "mesuré",
-      "diffPixels": 738209,
-      "totalPixels": 1809770,
-      "pct": 40.79,
+      "diffPixels": 17578,
+      "totalPixels": 1353560,
+      "pct": 1.299,
       "sizeMaquette": [
         1370,
         988
       ],
       "sizeApp": [
         1370,
-        1321
+        988
       ]
     },
     {
       "id": "eco/activite",
       "statut": "mesuré",
-      "diffPixels": 863865,
+      "diffPixels": 295579,
       "totalPixels": 1774150,
-      "pct": 48.692,
+      "pct": 16.66,
       "sizeMaquette": [
         1370,
         1295
       ],
       "sizeApp": [
         1370,
-        854
+        1246
       ]
     },
     {
       "id": "eco/rentabilite",
       "statut": "mesuré",
-      "diffPixels": 589862,
-      "totalPixels": 1335750,
-      "pct": 44.16,
+      "diffPixels": 128466,
+      "totalPixels": 1004210,
+      "pct": 12.793,
       "sizeMaquette": [
         1370,
         683
       ],
       "sizeApp": [
         1370,
-        975
+        733
       ]
     },
     {
@@ -284,21 +299,6 @@
       "sizeApp": [
         1370,
         1250
-      ]
-    },
-    {
-      "id": "eco/vue-ensemble",
-      "statut": "mesuré",
-      "diffPixels": 20852,
-      "totalPixels": 1208340,
-      "pct": 1.726,
-      "sizeMaquette": [
-        1370,
-        880
-      ],
-      "sizeApp": [
-        1370,
-        882
       ]
     }
   ]
