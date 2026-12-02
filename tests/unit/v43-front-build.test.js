@@ -17,7 +17,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js'];
+const GENERATED = ['v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -47,6 +47,16 @@ describe('build V43 déterministe', () => {
   });
   test('les fichiers commités sont exactement la sortie du builder', () => {
     for (const f of GENERATED) expect(fs.readFileSync(path.join(V43, f)).equals(fs.readFileSync(path.join(a, f)))).toBe(true);
+  });
+  test('composants Finance générés : onglets de référence, flux exact et garde des raccourcis', () => {
+    const c = require('../../public/dashboards/v43/v43-components');
+    expect(c.FINANCE_TABS).toEqual(['Synthèse','À valider','Garde cash','PSP','Rapprochements','Factures internes Hub','Clôtures & exports']);
+    expect(c.tabs(c.FINANCE_TABS, 'PSP')).toContain('class="on" data-tab="PSP"');
+    expect(c.tabs(c.FINANCE_TABS, 'Journal & pièces')).not.toContain('class="on"');
+    expect(c.financeFlux(true)).toContain('data-tab="PSP"');
+    expect(c.financeFlux(false)).not.toContain('data-tab="PSP"');
+    expect(c.financeFlux(false)).not.toContain('data-tab="Factures internes Hub"');
+    expect(c.financeFlux(true)).not.toMatch(/\sonclick=/);
   });
   test('cascade : tokens séparés puis les 6 autres feuilles dans l\'ordre d\'origine', () => {
     const html = read(REF), head = html.slice(0, html.indexOf('</style><script>') + 8);
