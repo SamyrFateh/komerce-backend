@@ -68,7 +68,8 @@ async function main(){
    const plan=await articleCodesForShipment(db,sh.id,o.relais_id);
    if(!plan.length)throw Error('G6_N19_SCREEN_MISSING_RELAY_LOSS_ENTRY');
    report.lines.push({expected:plan.length,scanned:0});
-   await humanFill(null,card.locator('input[data-relay-proof]'),PROOF);
+   await humanClick(null,card.locator('[data-relay-loss-details] summary'));
+   await humanFill(null,card.locator('input[data-relay-loss-proof]'),PROOF);
    await humanCheck(null,card.locator('input[data-relay-confirm-whole]'));
    const expectedBody={proof_ref:PROOF,scanned_labels:[],declare_unreceived:true,confirm_whole_shipment:true};
    let calls=0;

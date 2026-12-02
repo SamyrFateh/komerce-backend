@@ -57,7 +57,7 @@ jobs:
           node --check routes/admin-operations-workspace.js
       - name: Targeted workspace unit tests on implementation changes
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
-        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js tests/unit/hub-procurement-dossier-sim-scope.test.js tests/unit/international-shipment-journey.test.js tests/unit/hub-opaque-labels.test.js tests/unit/admin-operations-workspace-opaque-qr.test.js tests/unit/international-journey-panel.test.js tests/unit/relay-spaces.test.js tests/unit/relay-box-expectation.test.js tests/unit/relay-pickup-session.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/operations-workspace.test.js tests/unit/canonical-operations-workspace.test.js tests/unit/hub-procurement-dossier-sim-scope.test.js tests/unit/international-shipment-journey.test.js tests/unit/hub-opaque-labels.test.js tests/unit/admin-operations-workspace-opaque-qr.test.js tests/unit/international-journey-panel.test.js tests/unit/relay-spaces.test.js tests/unit/relay-box-expectation.test.js tests/unit/relay-pickup-session.test.js tests/unit/g6-relay-receipt-scan-plan.test.js tests/unit/g6-m06-relay-receipt-quantity.test.js tests/unit/g6-m06-relay-unit-scan-scope.test.js
       - name: Install Chromium for targeted workshop proofs
         if: ${{ !startsWith(github.event.head_commit.message, 'ci(hub)') }}
         run: npx playwright install --with-deps chromium
