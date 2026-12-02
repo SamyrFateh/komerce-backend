@@ -6,12 +6,12 @@
  * @criticality   high
  * @inputs        authenticated_actor, explicit_scope, post, period, native_amount, evidence
  * @outputs       canonical_structure_fact, canonical_period_variable_fact, explicit_replay
- * @depends       db.js, services/economic-cost-write-authority.js, services/pricing-period-structure.js, services/fx-authority.js, services/economic-cost-reference-service.js, services/market-structure-charge-reference.js
+ * @depends       db.js, services/economic-cost-write-authority.js, services/pricing-period-structure.js, services/fx-authority.js, services/economic-cost-reference-service.js
  * @used-by       routes/admin-pricing-workspace.js
  * @db-read       markets, economic_cost_centers, economic_cost_families, economic_cost_posts, charges, economic_structure_cost_events, economic_period_expense_events
- * @db-write      economic_cost_posts, economic_period_expense_events
+ * @db-write      economic_period_expense_events
  * @db-write-via:pricing-period-structure economic_structure_cost_events
- * @db-write-via:market-structure-charge-reference charges
+ * @db-write-via:economic-cost-reference-service economic_cost_posts, charges
  * @db-txn        service_owned_transaction
  * @doctrine      fixed_component_canonical_structure_journal, disjoint_period_variable_expenses, no_operational_cost_reentry, evidence_required, exact_scope, governed_fx
  * @impact-areas  economic-engine, finance
@@ -22,8 +22,7 @@ const db=require('../db');
 const fx=require('./fx-authority');
 const costAuthority=require('./economic-cost-write-authority');
 const {recordStructureCostEvent}=require('./pricing-period-structure');
-const {postProvisioningDefinitions}=require('./economic-cost-reference-service');
-const {insertStructureReference}=require('./market-structure-charge-reference');
+const {postProvisioningDefinitions,ensureMixedPostStructureReference}=require('./economic-cost-reference-service');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function fail(code,status,message){return Object.assign(new Error(message),{code,status});}
 function invalid(){return fail('economic_actual_invalid',400,'Période, montant, devise ou justificatif invalide');}
@@ -190,12 +189,7 @@ async function recordPeriodPostActual(actor,raw){
     if(post.economic_nature==='VARIABLE'&&money.fixedNative!=='0.0000')throw fail('economic_actual_split_invalid',400,'Un poste variable ne peut pas porter de composante fixe');
     let fixedId=null;
     if(money.fixedNative!=='0.0000'){
-      let chargeId=post.structure_charge_id;
-      if(!chargeId){
-        const charge=await insertStructureReference(client,marketId,{name:post.label+' — part fixe V13',description:'Composante fixe uniquement',family:'operationnelle',recurrence_period:'monthly'});
-        chargeId=charge.id;
-        await client.query('UPDATE economic_cost_posts SET structure_charge_id=$2 WHERE id=$1',[post.id,chargeId]);
-      }
+      const chargeId=await ensureMixedPostStructureReference(client,marketId,post);
       const fixed=await recordStructureCostEvent({
         charge_id:chargeId,scope_kind:marketId?'MARKET_DIRECT':'GROUP',market_id:marketId,event_kind:'ACCRUAL',
         ...periodBounds(x.periodStart),amount_original:money.fixedNative,currency:x.currency,fx_rate_to_kmf:money.rate,

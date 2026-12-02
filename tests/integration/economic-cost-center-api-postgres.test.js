@@ -674,6 +674,12 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
       evidenceRef:tag+'-V13-EXPENSE',splitEvidenceRef:'Contract allocation CI',nonOverlapEvidenceRef:'Invoice line outside order allocations'};
     expect((await actual(fx.viewerA,fx.marketA.code,expense)).status).toBe(403);
     expect((await actual(fx.central,fx.marketB.code,expense)).status).toBe(404);
+    // A real source proof already recognized in the risk journal cannot be
+    // recorded again as a period expense, even on a different post.
+    const riskProof=tag+'-RISK-SOURCE';
+    await q(`INSERT INTO economic_risk_cost_events(market_id,risk_key_snapshot,risk_label_snapshot,event_kind,economic_at,amount_original,currency,fx_rate_to_kmf,fx_source,amount_kmf,source_kind,evidence_ref,recorded_by)
+      VALUES($1,'ci_test','CI overlap','ACCRUAL','2026-03-01T00:00:00Z',1,'KMF',1,'CI',1,'MANUAL',$2,$3)`,[fx.marketA.id,riskProof,fx.central.id]);
+    expect((await actual(fx.central,fx.marketA.code,{...expense,evidenceRef:riskProof})).status).toBe(409);
     const recorded=await actual(fx.central,fx.marketA.code,expense);
     expect(recorded.status).toBe(201);
     const fact=recorded.body.fact;

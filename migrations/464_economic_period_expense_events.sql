@@ -68,15 +68,15 @@ FOR EACH ROW EXECUTE FUNCTION public.lock_structure_expense_evidence();
 -- Exact document-line reuse across canonical sources is a conflict, not a
 -- new allocation. Human review still covers aliases/non-identical source refs.
 CREATE FUNCTION public.period_expense_operational_conflict(proof text) RETURNS boolean
-LANGUAGE sql STABLE AS $
+LANGUAGE sql STABLE AS $period_proof$
   SELECT EXISTS(SELECT 1 FROM public.international_shipment_charges WHERE proof_ref=proof)
     OR EXISTS(SELECT 1 FROM public.supplier_payment_settlements WHERE proof_ref=proof)
     OR EXISTS(SELECT 1 FROM public.economic_risk_cost_events WHERE evidence_ref=proof)
     OR EXISTS(SELECT 1 FROM public.order_cost_entry_events WHERE event_type IN ('manual_cost_entered','manual_cost_corrected')
       AND (provenance=proof OR reason=proof))
     OR EXISTS(SELECT 1 FROM public.order_item_real_cost_allocations WHERE is_actual AND provenance=proof);
-$;
-CREATE FUNCTION public.guard_period_expense() RETURNS trigger LANGUAGE plpgsql AS $
+$period_proof$;
+CREATE FUNCTION public.guard_period_expense() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   post_nature text;
   owner_market uuid;

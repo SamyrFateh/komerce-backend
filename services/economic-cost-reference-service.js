@@ -7,7 +7,7 @@
  * @inputs        authenticated_actor, explicit_scope, family_id, post_metadata, reason
  * @outputs       cost_post_reference, idempotent_replay, audit_record
  * @depends       db.js, services/economic-cost-write-authority.js, services/market-structure-charge-reference.js, services/market-delegation-service.js
- * @used-by       routes/admin-pricing-workspace.js, services/market-provisioning-service.js
+ * @used-by       routes/admin-pricing-workspace.js, services/market-provisioning-service.js, services/economic-cost-post-actual-service.js
  * @db-read       markets, users, pricing_global_access_grants, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
  * @db-write      economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts
  * @db-write-via:market-structure-charge-reference charges
@@ -511,4 +511,13 @@ async function listResponsibleCandidates(client,marketId){
   if(marketId===null)return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN pricing_global_access_grants g ON g.user_id=u.id WHERE u.role='admin' AND g.revoked_at IS NULL ORDER BY label,u.id")).rows;
   return (await client.query("SELECT DISTINCT u.id,u.full_name AS label FROM users u JOIN assignment_memberships am ON am.user_id=u.id AND am.status='ACTIVE' JOIN market_operating_assignments a ON a.id=am.assignment_id AND a.status='ACTIVE' WHERE a.market_id=$1 AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['pricing.read','pricing.cost_component.update']::text[]) AS required(capability) WHERE NOT EXISTS (SELECT 1 FROM membership_capabilities mc WHERE mc.membership_id=am.id AND mc.capability=required.capability AND mc.revoked_at IS NULL) OR NOT EXISTS (SELECT 1 FROM assignment_capability_ceiling acc WHERE acc.assignment_id=a.id AND acc.capability=required.capability AND acc.revoked_at IS NULL)) ORDER BY label,u.id",[marketId])).rows;
 }
-module.exports={postProvisioningDefinitions,createPost,parsePost,analyticalCenterDefinitions,allocationReference,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
+// The reference owner alone links a lazily created N3 fixed-component reference.
+// Caller holds the exact scoped post lock and owns the transaction.
+async function ensureMixedPostStructureReference(client,marketId,post){
+  if(post.economic_nature!=='MIXED')throw fail('economic_reference_post_conflict',409,'Composante fixe réservée aux postes mixtes');
+  if(post.structure_charge_id)return post.structure_charge_id;
+  const charge=await insertStructureReference(client,marketId,{name:post.label+' — part fixe V13',description:'Composante fixe uniquement',family:'operationnelle',recurrence_period:'monthly'});
+  await client.query('UPDATE economic_cost_posts SET structure_charge_id=$2 WHERE id=$1',[post.id,charge.id]);
+  return charge.id;
+}
+module.exports={ensureMixedPostStructureReference,postProvisioningDefinitions,createPost,parsePost,analyticalCenterDefinitions,allocationReference,getCostReferenceReadiness,provisionCostReferences,initializeCostReferences,configureReference,listResponsibleCandidates};
