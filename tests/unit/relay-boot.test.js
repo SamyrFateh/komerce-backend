@@ -11,10 +11,10 @@ const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/relay/relay-boot.js'), 'utf8');
 
 async function boot({ load, render = jest.fn(), lookup = jest.fn(), lookupOut = () => 'RESULT' }) {
-  const app = { innerHTML: '' }, post = jest.fn(), out = { innerHTML: '' }, listeners = [];
-  const win = { V43RelayAdapter: { load, lookup }, V43RelayViews: { lookupOut }, V43HubRender: render, parent: { postMessage: post } };
-  const doc = { getElementById: id => (id === 'v43LookupOut' ? out : id === 'app' ? app : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
-  new Function('window', 'document', 'fetch', 'console', 'location', src)(win, doc, jest.fn(), { error() {} }, { origin: 'http://x' });
+  const app = { innerHTML: '', querySelector: () => null }, other = { innerHTML: '' }, post = jest.fn(), out = { innerHTML: '' }, listeners = [];
+  const win = { V43RelayAdapter: { load, lookup }, V43RelayViews: { lookupOut, other: () => 'OTHER' }, V43HubRender: render, parent: { postMessage: post } };
+  const doc = { getElementById: id => (id === 'v43LookupOut' ? out : id === 'app' ? app : id === 'other-actions' ? other : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
+  new Function('window', 'document', 'fetch', 'console', 'location', 'MutationObserver', src)(win, doc, jest.fn(), { error() {} }, { origin: 'http://x' }, class { observe() {} });
   await new Promise(r => setImmediate(r));
   return { html: app.innerHTML, render, post, out, listeners, lookup };
 }

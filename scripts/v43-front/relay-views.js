@@ -28,7 +28,7 @@
   }
 
   function tri(R, h) {
-    const head = h.v43Nav() + h.v43Head('Réception & tri', 'Réception KOMBOX par expédition, écarts et contrôle par article (lecture seule)');
+    const head = '<h3>Détail des expéditions (lecture V35)</h3>';
     const K = R.kombox;
     if (!K || !K.read) return head + note('Lectures V35 des expéditions du relais non disponibles : aucune valeur affichée plutôt qu’un zéro.') + lookupForm(R);
     const parts = Object.entries(K.markets).map(([code, m]) => {
@@ -43,7 +43,7 @@
   }
 
   function pickup(R, h) {
-    const head = h.v43Nav() + h.v43Head('Remise client', 'Unités prêtes et remises par commande · retraits partiels (lecture seule)');
+    const head = '<h3>Détail des remises (lecture V35)</h3>';
     const rows = (R.orders || []);
     const byRef = {};
     for (const m of Object.values((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) for (const b of s.boxes) for (const o of b.orders) (byRef[o.ref] = byRef[o.ref] || []).push(...o.items);
@@ -53,6 +53,11 @@
     return head + '<section class="card"><h2>Commandes du relais</h2>' + (list || '<div class="empty">Aucune commande.</div>') + '</section><section class="card"><h2>Colis disponibles</h2>' + (parts || '<div class="notice" data-projection="non-projete">' + NP + '.</div>') + '</section><section class="card" data-projection="non-projete"><h2>Sessions de retrait</h2><p class="muted">' + E(SESSION) + '</p></section>';
   }
 
-  const api = { tri, pickup, lookupOut, page: (tab, R, h) => (tab === 'tri' ? tri : pickup)(R || {}, h) };
+  /** Corps de page : rendu EXTRAIT de la référence (relay-reference.js) sur l'environnement de lecteurs ; ce module n'écrit aucun corps de page. */
+  let H = null;
+  function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
+  /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
+  function other(tab, R, h) { h = h || H; return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + '</details>'; }
+  const api = { page, other, tri, pickup, lookupOut };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -62,22 +62,52 @@ describe('Finance V43 : provenance et consommation des corps de page', () => {
   });
 });
 
-describe('Relais V43 : provenance du moteur et périmètre écrit à la main', () => {
-  const rel = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'dashboards', 'v43', 'relay', 'provenance.json'), 'utf8'));
+describe('Relais V43 : Réception & tri et Remise extraits de la référence, modèle simulé remplacé par des lecteurs E', () => {
   const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
-  test('le moteur servi est le module Hub embarqué de la référence gelée, consommé par la page Relais', () => {
+  const rel = JSON.parse(fs.readFileSync(path.join(V43, 'relay', 'provenance.json'), 'utf8'));
+  const served = fs.readFileSync(path.join(V43, 'relay', 'relay-reference.js'), 'utf8');
+  const relay = require('../../scripts/lib/v43-relay-reference');
+  const hubRaw = Buffer.from(/const integratedHubHtml="([^"]+)"/.exec(html)[1], 'base64').toString('utf8');
+  const hubJs = hubRaw.slice(hubRaw.indexOf('<script>') + 8, hubRaw.lastIndexOf('</script>'));
+  test('provenance : hash de chaque statement du Hub embarqué, transformations bornées, module servi = module du manifeste, page consommatrice', () => {
     expect(rel.referenceSha256).toBe(sha(html));
-    const m = /const integratedHubHtml="([^"]+)"/.exec(html);
-    expect(rel.engine.embeddedHubSha256).toBe(sha(Buffer.from(m[1], 'base64').toString('utf8')));
-    expect(rel.engine.hubRenderSha256).toBe(sha(fs.readFileSync(path.join(V43, 'hub', 'hub-render.js'), 'utf8')));
+    expect(rel.embeddedHubSha256).toBe(sha(hubRaw));
+    const regen = relay.extractRelayReference(hubJs, parse(hubJs, { sourceType: 'script' }));
+    expect(regen.manifest.statements).toEqual(rel.statements);
+    expect(regen.manifest.transforms).toEqual(rel.transforms);
+    expect(Object.values(rel.transforms).every(n => n >= 1)).toBe(true);
+    expect(sha(served)).toBe(rel.generatedSha256);
+    expect(rel.bodies).toEqual(['Réception & tri', 'Remise client']);
+    expect(require('../../scripts/v43-front/reference-coverage.json').relay).toMatchObject({ render: 'extracted', provenance: 'relay/provenance.json' });
     const page = fs.readFileSync(path.join(V43, 'relay', 'index.html'), 'utf8');
-    for (const s of rel.consumption.scripts) expect(page).toContain(s);
-    expect(fs.readFileSync(path.join(V43, 'relay', 'relay-boot.js'), 'utf8')).toContain(rel.consumption.rendersWith);
+    for (const f of ['relay-reader.js', 'relay-reference.js', 'relay-views.js']) expect(page).toContain('/dashboards/v43/relay/' + f);
+    expect(page).toContain('id="other-actions"');
   });
-  test('statut honnête : hybride tant que des vues sont écrites à la main', () => {
-    const cov = require('../../scripts/v43-front/reference-coverage.json');
-    expect(rel.handWritten.length).toBeGreaterThan(0);
-    expect(cov.relay.render).toBe('hybrid');
+  test('aucune fonction du modèle simulé n’est déclarée ni appelée ; tout identifiant libre est fourni par l’environnement E', () => {
+    for (const f of relay.NOT_CARRIED.filter(x => !x.includes('.'))) expect(new RegExp('(?<![.\\w$])' + f + '\\b').test(served)).toBe(false);
+    for (const f of ['pickupClient' + 'Demo', 'demo' + 'SortGroups']) expect(served).not.toContain(f);
+    expect(served).not.toMatch(/S\.(pos|boxes|units|relay)|product\[|localStorage|Math\.random|\son\w+="|ART-|RET-|fictif|simul/);
+    const traverse = require('@babel/traverse').default;
+    const ast = parse('(function(E){' + served.slice(served.indexOf('const esc = E.esc'), served.lastIndexOf('return { page')) + '})', { sourceType: 'script' });
+    const free = new Set(); traverse(ast, { Program(p) { for (const n of Object.keys(p.scope.globals)) free.add(n); } });
+    expect([...free].sort()).toEqual(['Set', 'document']);
+    const names = parse(hubJs, { sourceType: 'script' }).program.body.filter(n => n.type === 'FunctionDeclaration').map(n => n.id.name);
+    for (const f of ['relayBoxes', 'pickupEligible', 'pickupUnits', 'sortHint', 'qrSvg', 'v38Physical']) expect(names).toContain(f);
+  });
+  test('les deux corps sont rendus par le module extrait sur les lecteurs E ; un QR n’existe que pour un identifiant serveur (KOMBOX), jamais pour un article', () => {
+    require(path.join(V43, 'relay', 'relay-reference.js'));
+    const reader = require('../../scripts/v43-front/relay-reader.js');
+    const h = { esc: x => String(x), btn: (l, a, i) => '<button data-do="' + a + '">' + l + '</button>', stateTag: l => '<i>' + l + '</i>', qrButton: c => '<qr:' + c + '>', v43Nav: () => '<nav class="relay-tabs v43-nav"></nav>' };
+    globalThis.document = { createElement: () => ({ content: { append() {} }, set innerHTML(v) { this._h = v; this.content = { _h: v, querySelector: () => null, append() {}, get innerHTML() { return v; } }; }, get innerHTML() { return this._h; } }) };
+    const R = { label: 'KM · AJ01', orders: [{ ref: 'K1', paid: true, facts: { total: 2 } }], kombox: { read: true, markets: { KM: { shipments: [{ reference: 'EXP-1', stage: 'relay_received', receivable: false, boxes: [{ ref: 'KB-1', state: 'ARRIVED', orders: [{ ref: 'K1', items: [{ product: 'Article A', received: 1, handed: 0, missing: 1 }] }] }] }] } } } };
+    const E = reader.make(R, h, 'pickup');
+    expect(E.qrUnit()).toContain('Non projeté'); expect(E.unitCode()).toBe('Non projeté'); expect(E.qrBox('KB-1')).toBe('<qr:KB-1>');
+    expect(E.boxes()[0]).toMatchObject({ id: 'KB-1', relayReceipt: true });
+    expect(E.available(E.boxContents(E.boxes()[0])[0])).toBe(true);
+    expect(E.gesture('Préparer')).toContain('disabled');
+    expect(E.noBoxes()).toContain('Aucun départ confié');
+    expect(reader.make({ kombox: { read: true, markets: { KM: null } } }, h, 'tri').noBoxes()).toContain('Non projeté');
+    delete globalThis.document;
   });
 });
 

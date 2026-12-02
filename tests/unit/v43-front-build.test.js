@@ -63,7 +63,7 @@ describe('build V43 déterministe', () => {
     const { DESTINATION_ORDER } = require('../../services/session-capabilities-service');
     expect(Object.keys(coverage).sort()).toEqual([...DESTINATION_ORDER].sort());
     expect(coverage.hub.render).toBe('extracted');
-    expect(coverage.relay.render).toBe('hybrid');
+    expect(coverage.relay.render).toBe('extracted'); // sur preuve générée : tests/unit/v43-provenance.test.js
     expect(coverage.eco.render).toBe('extracted'); // sur preuve générée : tests/unit/v43-provenance.test.js
     expect(coverage.cash.render).toBe('extracted'); // sur preuve générée : tests/unit/v43-provenance.test.js
     expect(Object.values(coverage).filter(x=>x.render==='pending')).toHaveLength(16);

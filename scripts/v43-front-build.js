@@ -98,7 +98,7 @@ const hubPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><met
 
 // ---- Comptoir Relais : même rendu (module embarqué), adaptateur de lectures dédié ; page et amorçage propres, rien de dupliqué côté rendu. ----
 const relayPage = hubPage.replace('<title>Komerce — Hub V43</title>', '<title>Komerce — Comptoir Relais V43</title>')
-  .replace('<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<script src="/dashboards/v43/relay/relay-views.js"></script><script src="/dashboards/v43/relay/relay-adapter.js"></script>')
+  .replace('<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<div id="other-actions"></div><script src="/dashboards/v43/relay/relay-views.js"></script><script src="/dashboards/v43/relay/relay-reader.js"></script><script src="/dashboards/v43/relay/relay-reference.js"></script><script src="/dashboards/v43/relay/relay-adapter.js"></script>')
   .replace('<script src="/dashboards/v43/hub/hub-boot.js"></script>', '<script src="/dashboards/v43/relay/relay-boot.js"></script>');
 if (relayPage.includes('hub-adapter') || relayPage.includes('hub-boot')) throw new Error('page relais : scripts du Hub résiduels');
 
@@ -181,15 +181,23 @@ const ecoProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documen
   frame: { scopeSha256: ecoFrame.scopeSha256, tabsSha256: ecoFrame.tabsSha256, extraSha256: ecoFrame.extraSha256, contextSha256: ecoFrame.contextSha256, rootSha256: ecoFrame.rootSha256 },
   generatedSha256: require('crypto').createHash('sha256').update(ecoReferenceJs).digest('hex') }, null, 1) + '\n';
 const sha256 = x => require('crypto').createHash('sha256').update(x).digest('hex');
-const relayProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'relay', status: 'hybrid',
-  engine: { embeddedHubSha256: sha256(Buffer.from(embedded[1], 'base64').toString('utf8')), strippedBodySha256: sha256(hub.body), strippedJsSha256: sha256(hub.js), hubRenderSha256: sha256(hubJs), hubCssSha256: sha256(hub.css) },
-  consumption: { page: 'relay/index.html', scripts: ['/dashboards/v43/hub/hub-render.js', '/dashboards/v43/relay/relay-boot.js'], rendersWith: 'V43HubRender' },
-  handWritten: ['relay-views.js : vues Réception & tri / Remise avec lectures V35 (KOMBOX, collectes) ; consultation de scan (lecture)'],
-  note: 'Toute page sans lecture V35 est rendue par le moteur Hub embarqué ; les vues V35 sont écrites à la main (lectures seules) : statut hybride tant qu\'elles ne sont pas extraites.' }, null, 1) + '\n';
-const writes = { 'relay/provenance.json': relayProvenance, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
+const { extractRelayReference, NOT_CARRIED: RELAY_NOT_CARRIED } = require('./lib/v43-relay-reference');
+const hubRawJs = Buffer.from(embedded[1], 'base64').toString('utf8');
+const hubRawScript = hubRawJs.slice(hubRawJs.indexOf('<script>') + 8, hubRawJs.lastIndexOf('</script>'));
+const relayRef = extractRelayReference(hubRawScript, parse(hubRawScript, { sourceType: 'script' }));
+const relayReferenceJs = '/* Généré par scripts/v43-front-build.js depuis le module Hub embarqué de la référence gelée V43 R1 (rendu Réception & tri / Remise repris par nom, modèle de la maquette remplacé par E : voir provenance.json). Ne pas éditer. */\n'
+  + "(function (root) {\n'use strict';\nroot.V43RelayReference = function (E) {\nconst esc = E.esc, btn = E.btn, stateTag = E.stateTag;\n" + relayRef.code + '\nreturn { page: () => relayPage() };\n};\n})(typeof window !== \'undefined\' ? window : globalThis);\n';
+if (/\son\w+="|localStorage/.test(relayReferenceJs)) throw new Error('relay-reference : résidu');
+const relayProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'relay', status: 'extracted', embedded: 'integratedHubHtml',
+  embeddedHubSha256: sha256(hubRawJs), bodies: ['Réception & tri', 'Remise client'], statements: relayRef.manifest.statements, transforms: relayRef.manifest.transforms, notCarried: RELAY_NOT_CARRIED,
+  engine: { strippedBodySha256: sha256(hub.body), strippedJsSha256: sha256(hub.js), hubRenderSha256: sha256(hubJs), hubCssSha256: sha256(hub.css) },
+  consumption: { page: 'relay/index.html', scripts: ['/dashboards/v43/hub/hub-render.js', '/dashboards/v43/relay/relay-reference.js', '/dashboards/v43/relay/relay-boot.js'], rendersWith: 'V43HubRender + V43RelayReference' },
+  handWritten: ['relay-views.js : « Autres actions » (consultation de scan, détail V35) hors maquette ; relay-reader.js : lecteurs E (aucun corps de page)'],
+  generatedSha256: sha256(relayReferenceJs) }, null, 1) + '\n';
+const writes = { 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const f of ['relay-adapter.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
@@ -198,7 +206,7 @@ for (const [id, row] of Object.entries(coverage)) {
   const prov = row.provenance && writes[row.provenance];
   if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
   const m = JSON.parse(prov);
-  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'eco' ? 'eco-reference.js' : 'finance-reference.js')];
+  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
 for (const [rel, data] of Object.entries(writes)) {
