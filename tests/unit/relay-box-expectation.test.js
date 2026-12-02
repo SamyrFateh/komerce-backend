@@ -42,3 +42,20 @@ describe('V35 R2 — lecture KOMBOX au relais', () => {
       .rejects.toMatchObject({ code: 'RELAY_BOX_NOT_FOUND' });
   });
 });
+
+test('association physique de lecture : portée exacte et uniquement active',async()=>{
+  const article={target_type:'ARTICLE',label_id:'label-1',allocation_id:'alloc-1'};
+  const q={query:jest.fn().mockResolvedValue({rows:[{box_unit_id:'u2'}]})};
+  await expect(receipt.readArticleBoxAssociation({marketId:'m1',relaisId:'r1',label:article},q)).resolves.toBe('u2');
+  const [sql,args]=q.query.mock.calls[0];
+  expect(args).toEqual(['label-1','alloc-1','m1','r1']);
+  for(const clause of ['bs.removed_at IS NULL','bs.allocation_id=$2','a.market_id=$3','o.market_id=$3','b.market_id=$3','o.relais_id=$4'])expect(sql).toContain(clause);
+  expect(sql).not.toMatch(/INSERT|UPDATE|DELETE/);
+  q.query.mockResolvedValueOnce({rows:[]});
+  await expect(receipt.readArticleBoxAssociation({marketId:'m1',relaisId:'r1',label:article},q)).resolves.toBeNull();
+  q.query.mockResolvedValueOnce({rows:[{box_unit_id:'u1'},{box_unit_id:'u2'}]});
+  await expect(receipt.readArticleBoxAssociation({marketId:'m1',relaisId:'r1',label:article},q)).resolves.toBeNull();
+  q.query.mockClear();
+  await expect(receipt.readArticleBoxAssociation({marketId:'m1',relaisId:'r1',label},q)).resolves.toBeNull();
+  expect(q.query).not.toHaveBeenCalled();
+});

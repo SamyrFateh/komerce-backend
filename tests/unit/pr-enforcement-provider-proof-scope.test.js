@@ -150,8 +150,8 @@ test('mandatory PR workflow requires focused gate; standalone batch remains manu
     path.join(__dirname, '../../.github/workflows/external-provider-contract-batch.yml'), 'utf8',
   );
   expect(workflow).toContain("needs.changes.outputs.provider_proof_only == 'true'");
-  expect(workflow).toContain("needs: [changes, preflight, provider_contracts, backend, migrations, from_scratch, dashboard, boutique, governance]");
-  expect(workflow).toContain('for result in "$PROVIDER_CONTRACTS_RESULT"');
+  expect(workflow).toContain("needs: [changes, preflight, metadata, unit_coverage, provider_contracts, backend, migrations, from_scratch, dashboard, boutique, governance]");
+  expect(workflow).toContain('RES_provider_contracts: ${{ needs.provider_contracts.result }}');
   expect(workflow).toContain("needs.changes.outputs.db_rebuild_required == 'true'");
   expect(workflow).toContain("needs.changes.outputs.integration_required == 'true'");
   expect(workflow).toContain("needs.changes.outputs.e2e_api_required == 'true'");

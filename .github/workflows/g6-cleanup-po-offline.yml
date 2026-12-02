@@ -13,8 +13,36 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  delta:
+    name: Delta since last green proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.delta.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      # CI-EFFICIENCY L6: surface fingerprint vs last green run of this workflow
+      # (instead of the whole-PR-diff `paths` trigger). Any doubt => the job runs.
+      - id: delta
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          WORKFLOW_FILE: .github/workflows/g6-cleanup-po-offline.yml
+        run: node scripts/ci-path-delta-guard.js
   g6-po:
+    needs: delta
+    if: needs.delta.outputs.skip != 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env:
@@ -33,6 +61,11 @@ jobs:
       - run: npm ci
       - name: Jest refus hors G6 et transactions PO
         run: npx jest --config jest.unit.config.js --runInBand tests/unit/g6-recipe-po-cancel-service.test.js tests/unit/purchasing-route.test.js
+      - name: Cache Playwright browsers (key = lockfile)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Deux parcours Chromium PO G6 sans serveur
         run: npx playwright test tests/e2e/purchasing-workspace.spec.js --grep 'G6-C'

@@ -229,3 +229,17 @@ test('measured gross weight is optional and requires a document, never guessed f
   const y=fixture('forwarder_received');await journey.recordFreight(market,admin,'INT-KM-001',{invoice_ref:'F-1',amount_kmf:'100',volume_m3:'1'},y.db);
   expect(JSON.parse(y.executed.find(q=>q.sql.includes('INSERT INTO international_shipment_events')).params[6])).not.toHaveProperty('actual_weight_kg');
 });
+
+test('V42 — détail expédition : poids mesuré conservé par unité, sans inventer le poids absent',async()=>{
+  const row={unit_id:uuid,reference:'BOX-A',state:'DISPATCHED',gross_weight_kg:'2.125',order_ref:'K-1',quantity:2};
+  const database={query:jest.fn(async(sql)=>{
+    if(sql.startsWith('SELECT * FROM international_shipments'))return {rows:[base]};
+    if(sql.includes('h.attached_at,a.purchase_order_id'))return {rows:[row,{...row,order_ref:'K-2',quantity:3},{...row,unit_id:'BOX-B',reference:'BOX-B',gross_weight_kg:null}]};
+    return {rows:[]};
+  })};
+  const d=await journey.detail(market,'INT-KM-001',database);
+  expect(d.hub_units).toHaveLength(2);
+  expect(d.hub_units[0]).toMatchObject({gross_weight_kg:2.125,contents:[{quantity:2},{quantity:3}]});
+  expect(d.hub_units[1].gross_weight_kg).toBeNull();
+  expect(database.query.mock.calls.some(([sql])=>sql.includes('u.gross_weight_kg'))).toBe(true);
+});

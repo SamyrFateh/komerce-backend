@@ -13,6 +13,8 @@ const {
   seedIncident,
   createSupplierShortageIncident,
   createSupplierLineAnomalyIncident,
+  attestSupplierAnomalyResolution,
+  advanceSupplierAnomaly,
 } = require('../../services/incident-write-service');
 
 describe('incident-write-service — F2/F3', () => {
@@ -356,4 +358,29 @@ describe('V42 C3 — createSupplierLineAnomalyIncident', () => {
     await expect(createSupplierLineAnomalyIncident(executor, { ...base, orderItemId: null })).rejects.toThrow(TypeError);
     expect(executor.query).not.toHaveBeenCalled();
   });
+});
+
+test('attestation fournisseur : la clôture atomique reste bornée aux incidents actifs du bon type', async () => {
+  const executor = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+  await expect(attestSupplierAnomalyResolution(executor, {
+    poId: 'po', incidentId: 'incident', actorId: 'responsable', reference: 'REG-42',
+  })).resolves.toBeNull();
+  const [sql,args] = executor.query.mock.calls[0];
+  expect(sql).toContain("details->>'type' = 'supplier_line_anomaly'");
+  expect(sql).toContain("status IN ('open', 'investigating')");
+  expect(args).toEqual(['incident', 'po', 'responsable', 'REG-42']);
+});
+
+test.each([
+  ['take_charge', 'todo', 'working'],
+  ['await_supplier', 'working', 'supplier'],
+  ['confirm_replacement', 'supplier', 'reintegrate'],
+])('transition fournisseur %s : état précédent exigé et historique atomique', async (action, from, to) => {
+  const executor = { query: jest.fn().mockResolvedValue({ rows: [{ id: 'incident', workflow_stage: to }] }) };
+  const input = { poId: 'po', incidentId: 'incident', actorId: 'responsable', reference: 'REG-42', action };
+  await expect(advanceSupplierAnomaly(executor, input)).resolves.toMatchObject({ workflow_stage: to });
+  const [sql,args] = executor.query.mock.calls[0];
+  expect(sql).toContain("'supplier_workflow_history'");
+  expect(sql).toContain("CASE WHEN status = 'open' THEN 'todo' ELSE 'working' END) = $5");
+  expect(args).toEqual(['incident', 'po', 'responsable', 'REG-42', from, to]);
 });

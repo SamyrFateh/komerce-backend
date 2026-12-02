@@ -279,6 +279,54 @@ async function acknowledgeAlertEngineIncident(executor, alertId, acknowledgedBy)
   return updated;
 }
 
+const SUPPLIER_ANOMALY_TRANSITIONS = Object.freeze({
+  take_charge: ['todo', 'working'],
+  await_supplier: ['working', 'supplier'],
+  confirm_replacement: ['supplier', 'reintegrate'],
+});
+
+async function advanceSupplierAnomaly(executor, { poId, incidentId, actorId, reference, action }) {
+  const db = requireExecutor(executor);
+  if (!Object.hasOwn(SUPPLIER_ANOMALY_TRANSITIONS, action)) throw new TypeError('Invalid supplier anomaly action');
+  const [from, to] = SUPPLIER_ANOMALY_TRANSITIONS[action];
+  const { rows } = await db.query(
+    `UPDATE incidents
+        SET status = 'investigating', updated_at = NOW(),
+            details = details || jsonb_build_object(
+              'supplier_workflow_stage', $6::text,
+              'supplier_workflow_history', COALESCE(details->'supplier_workflow_history', '[]'::jsonb)
+                || jsonb_build_array(jsonb_build_object(
+                  'stage', $6::text, 'reference', $4::text, 'actor_id', $3::uuid, 'at', NOW()
+                ))
+            )
+      WHERE id = $1 AND details->>'purchase_order_id' = $2
+        AND incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
+        AND resolver_domain = 'PURCHASING' AND resolution_class = 'UPSTREAM_TRUTH'
+        AND status IN ('open', 'investigating')
+        AND COALESCE(details->>'supplier_workflow_stage',
+          CASE WHEN status = 'open' THEN 'todo' ELSE 'working' END) = $5
+      RETURNING id, status, details->>'supplier_workflow_stage' AS workflow_stage`,
+    [incidentId, poId, actorId, reference, from, to]);
+  return rows[0] || null;
+}
+
+async function attestSupplierAnomalyResolution(executor, { poId, incidentId, actorId, reference }) {
+  const db = requireExecutor(executor);
+  const { rows } = await db.query(
+    `UPDATE incidents
+        SET status = 'resolved', resolution_type = 'manual_fix',
+            resolution = jsonb_build_object('type', 'supplier_manual_regularization', 'reference', $4::text),
+            resolved_by = $3, resolved_at = NOW(), updated_at = NOW()
+      WHERE id = $1 AND details->>'purchase_order_id' = $2
+        AND incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
+        AND resolver_domain = 'PURCHASING' AND resolution_class = 'UPSTREAM_TRUTH'
+        AND status IN ('open', 'investigating')
+        AND COALESCE(details->>'supplier_workflow_stage', '') <> 'reintegrate'
+      RETURNING id, status, resolved_at, resolved_by, resolution->>'reference' AS resolution_reference`,
+    [incidentId, poId, actorId, reference]);
+  return rows[0] || null;
+}
+
 async function resolveOpsIncident(executor, { incidentId, resolution }) {
   const db = requireExecutor(executor);
   const { rows } = await db.query(
@@ -557,6 +605,8 @@ module.exports = {
   createHubPhysicalReconciliationIncident,
   createAlertEngineIncidentIfNew,
   acknowledgeAlertEngineIncident,
+  advanceSupplierAnomaly,
+  attestSupplierAnomalyResolution,
   resolveOpsIncident,
   resolvePhysicalProofIncident,
   resolveUpstreamTruthIncident,

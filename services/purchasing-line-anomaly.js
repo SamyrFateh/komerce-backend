@@ -8,7 +8,7 @@
  * @outputs       canonical_incident, simulated_client_notifications
  * @depends       db.js, services/incident-write-service.js, services/client-notification-service.js
  * @used-by       routes/purchasing.js
- * @db-read       purchase_orders, purchase_lines, order_items, orders, incidents
+ * @db-read       purchase_orders, purchase_lines, order_items, orders, incidents, hub_purchase_allocations, hub_supplier_receipt_checks, hub_scan_label_box_scans
  * @db-write      incidents, client_notifications
  * @db-txn        owns_transaction
  * @doctrine      docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md
@@ -18,7 +18,7 @@
 'use strict';
 
 const db = require('../db');
-const { createSupplierLineAnomalyIncident } = require('./incident-write-service');
+const { createSupplierLineAnomalyIncident, attestSupplierAnomalyResolution, advanceSupplierAnomaly, resolveUpstreamTruthIncident } = require('./incident-write-service');
 const { emitExceptional } = require('./client-notification-service');
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -81,7 +81,10 @@ async function reportLineAnomaly({ poId, lineId, actor, body = {} }) {
 async function listPoAnomalies(poId) {
   if (!UUID.test(String(poId))) fail(400, 'INVALID_INPUT', 'po_id invalide');
   const { rows } = await db.query(
-    `SELECT id, status, title, description, order_item_id, details->>'purchase_line_id' AS purchase_line_id, detected_by, created_at, due_at
+    `SELECT id, status, title, description, order_item_id, details->>'purchase_line_id' AS purchase_line_id, detected_by, created_at, due_at, resolved_at, resolved_by,
+            COALESCE(resolution->>'reference', resolution#>>'{notes,reference}') AS resolution_reference,
+            details->>'supplier_workflow_stage' AS workflow_stage,
+            details->'supplier_workflow_history' AS workflow_history
        FROM incidents
       WHERE incident_type = 'reconciliation_error' AND details->>'type' = 'supplier_line_anomaly'
         AND details->>'purchase_order_id' = $1
@@ -89,4 +92,68 @@ async function listPoAnomalies(poId) {
   return { anomalies: rows };
 }
 
-module.exports = { reportLineAnomaly, listPoAnomalies };
+async function closeReintegratedAnomaly({ poId, incidentId, actorId, reference }) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT id FROM incidents
+        WHERE id = $1 AND details->>'purchase_order_id' = $2
+          AND incident_type = 'reconciliation_error' AND resolver_domain = 'PURCHASING'
+          AND details->>'type' = 'supplier_line_anomaly'
+          AND details->>'supplier_workflow_stage' = 'reintegrate'
+          AND status = 'investigating'
+        FOR UPDATE`, [incidentId, poId]);
+    if (!rows.length) fail(409, 'ANOMALY_NOT_ACTIVE', 'Anomalie à réintégrer introuvable pour cette PO');
+    const result = await resolveUpstreamTruthIncident(client, {
+      incidentId, resolvedBy: actorId, notes: { reference },
+      async revalidate(executor, { incident }) {
+        const history = incident.details.supplier_workflow_history || [];
+        const confirmedAt = history.findLast(entry => entry.stage === 'reintegrate')?.at;
+        if (!confirmedAt) return false;
+        const { rows: proof } = await executor.query(
+          `SELECT scan.id
+             FROM hub_supplier_receipt_checks receipt
+             JOIN hub_scan_label_box_scans scan ON scan.from_unit_id = receipt.conforming_unit_id
+             JOIN hub_purchase_allocations allocation ON allocation.id = scan.allocation_id
+            WHERE receipt.reference = $1 AND receipt.purchase_order_id = $2
+              AND allocation.purchase_order_id = receipt.purchase_order_id
+              AND allocation.purchase_line_id = $3 AND allocation.order_item_id = $4
+              AND receipt.observed_at > $5 AND scan.scanned_at >= receipt.observed_at
+              AND scan.removed_at IS NULL
+            LIMIT 1 FOR SHARE OF scan`,
+          [reference, poId, incident.details.purchase_line_id, incident.order_item_id, confirmedAt]);
+        return proof.length === 1;
+      },
+    });
+    if (!result.resolved) fail(409, 'ANOMALY_REPLACEMENT_PROOF_REQUIRED',
+      'Aucun article conforme de cette ligne placé en KOMBOX pour cette référence de réception');
+    await client.query('COMMIT');
+    return { id: result.incident.id, status: result.incident.status, resolved_at: result.incident.resolved_at };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function resolvePoAnomaly({ poId, incidentId, actorId, reference, action = 'resolve' }) {
+  if (![poId, incidentId, actorId].every(value => UUID.test(String(value)))) {
+    fail(400, 'INVALID_INPUT', 'Identifiant invalide');
+  }
+  const proof = typeof reference === 'string' ? reference.trim() : '';
+  if (!proof || proof.length > 200) fail(400, 'ANOMALY_REFERENCE_REQUIRED', 'Référence obligatoire (200 caractères maximum)');
+  if (!['resolve', 'take_charge', 'await_supplier', 'confirm_replacement', 'close_replacement'].includes(action)) {
+    fail(400, 'INVALID_ANOMALY_ACTION', 'Action d’exception invalide');
+  }
+  const input = { poId, incidentId, actorId, reference: proof };
+  if (action === 'close_replacement') return closeReintegratedAnomaly(input);
+  const incident = action === 'resolve'
+    ? await attestSupplierAnomalyResolution(db, input)
+    : await advanceSupplierAnomaly(db, { ...input, action });
+  if (!incident) fail(409, 'ANOMALY_NOT_ACTIVE', 'Action indisponible pour cette anomalie ou son état actuel');
+  return incident;
+}
+
+module.exports = { reportLineAnomaly, listPoAnomalies, resolvePoAnomaly };

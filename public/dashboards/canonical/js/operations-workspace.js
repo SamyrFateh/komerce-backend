@@ -999,6 +999,31 @@
   }
 
   // Same authenticated PDF/print handlers for both the physical workshop and Kanban.
+  // Only render the server-issued PNG and its printed alias, never inject
+  // the print document's HTML, CSS, scripts or arbitrary remote image URLs.
+  function readIssuedQrTickets(tickets) {
+    return Array.from(tickets).map(ticket=>{
+      const src=ticket.querySelector('img.qr')?.getAttribute('src')||'';
+      const alias=ticket.querySelector('.alias')?.textContent?.trim()||'';
+      if(!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(src)||
+         !/^[A-HJ-NP-Z2-9]{8}$/i.test(alias))throw Error('Étiquette QR non conforme');
+      return {src,alias};
+    });
+  }
+
+  function withdrawalAllocationIndex(rows,label) {
+    if(label?.target_type!=='ARTICLE'||!label.allocation_id)return -1;
+    const matches=rows.map((row,index)=>({row,index})).filter(({row})=>String(row.allocation_id)===String(label.allocation_id));
+    return matches.length===1?matches[0].index:-1;
+  }
+
+  function boxCloseValidation(weight,physicalChecked) {
+    const weightKg=Number(String(weight||'').replace(',','.'));
+    if(!Number.isFinite(weightKg)||weightKg<=0)return {error:'Indiquez un poids positif avant fermeture.'};
+    if(physicalChecked!==true)return {error:'Confirmez le contrôle du contenu physique avant fermeture.'};
+    return {weightKg};
+  }
+
   function articleLabelLinks(doc,context) {
     const openLabelPrint = async(event,href)=>{
       event.preventDefault();
@@ -1053,11 +1078,44 @@
       return a;
     };
 
-    return {openLabelPrint,pdfLink};
+    const qrPreview=(type,id,placement)=>{
+      const wrap=doc.createElement('div');wrap.setAttribute('data-hub-inline-qr','');
+      const suffix=placement==='available'?' disponibles':placement?' placés':'';
+      const toggle=makeActionButton(doc,'Afficher les QR'+suffix,'preview-issued-qr');
+      const panel=doc.createElement('div');panel.hidden=true;
+      toggle.setAttribute('aria-expanded','false');
+      toggle.addEventListener('click',async()=>{
+        if(!panel.hidden){panel.hidden=true;panel.replaceChildren();toggle.textContent='Afficher les QR'+suffix;toggle.setAttribute('aria-expanded','false');return;}
+        toggle.disabled=true;
+        try{
+          const href=endpointFor(context.marketCode,'labels/'+type+'/'+encodeURIComponent(id)+'/print?format=thermal'+(placement?'&placement='+encodeURIComponent(placement):''));
+          const response=await context.fetch(href,{method:'GET',credentials:'include',headers:{Accept:'text/html'}});
+          if(response.status===404&&placement){
+            if(!wrap.isConnected)return;
+            panel.appendChild(text(doc,'p','kmc-workspace-note','Aucun QR associé à ce placement.'));
+            panel.hidden=false;toggle.textContent='Masquer les QR'+suffix;toggle.setAttribute('aria-expanded','true');return;
+          }
+          if(!response.ok)throw Error('HTTP '+response.status+' · vérifiez que les étiquettes sont émises');
+          const parsed=new doc.defaultView.DOMParser().parseFromString(await response.text(),'text/html');
+          const tickets=readIssuedQrTickets(parsed.querySelectorAll('.ticket'));
+          if(!tickets.length)throw Error('Aucun QR émis disponible');
+          if(!wrap.isConnected)return;
+          for(const {src,alias} of tickets){
+            const item=doc.createElement('figure');const img=doc.createElement('img');
+            img.src=src;img.alt='QR Komerce '+alias;img.width=150;img.height=150;img.loading='lazy';
+            item.append(img,text(doc,'figcaption','',alias));panel.appendChild(item);
+          }
+          panel.hidden=false;toggle.textContent='Masquer les QR'+suffix;toggle.setAttribute('aria-expanded','true');
+        }catch(error){setFeedback(context.root,'QR indisponible : '+String(error.message||'erreur'),'critical');}
+        finally{toggle.disabled=false;}
+      });
+      wrap.append(toggle,panel);return wrap;
+    };
+    return {openLabelPrint,pdfLink,qrPreview};
   }
 
   function renderArticleLabelActions(doc,context,fillable,includeHistory=false) {
-    const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
+    const {openLabelPrint,pdfLink,qrPreview}=articleLabelLinks(doc,context);
     const labelRows=new Map();
     fillable.filter(line=>line.allocation_id&&Number(line.quantity)>0).forEach(line=>{
       const key=String(line.allocation_id);
@@ -1093,7 +1151,9 @@
         print.textContent=issued>0?'Réimprimer les étiquettes':'Imprimer les étiquettes';
         print.setAttribute('data-hub-print-article','');
         print.addEventListener('click',event=>openLabelPrint(event,print.href));
-        row.append(issue,print,pdfLink('articles',line.allocation_id,'a4'),pdfLink('articles',line.allocation_id,'thermal'));labelSection.appendChild(row);
+        row.append(issue,print,pdfLink('articles',line.allocation_id,'a4'),pdfLink('articles',line.allocation_id,'thermal'));
+        if(issued>0)row.appendChild(qrPreview('articles',line.allocation_id));
+        labelSection.appendChild(row);
       }
 
     if(includeHistory){
@@ -1713,7 +1773,7 @@
     // Le fetch canonique transporte l'authentification du dashboard ; un lien
     // API direct ne la transmet pas forcément. Ouvrir la fenêtre sur le clic,
     // puis charger l'HTML local authentifié dans un Blob imprimable.
-    const {openLabelPrint,pdfLink}=articleLabelLinks(doc,context);
+    const {openLabelPrint,pdfLink,qrPreview}=articleLabelLinks(doc,context);
     const createBar = doc.createElement('div');
     createBar.className = 'kmc-workspace-receive-footer';
     createBar.setAttribute('data-supply-box-create', '');
@@ -1835,6 +1895,7 @@
         const contents=box.contents||[];
         manifest.appendChild(text(doc,'h4','','Contenu de la KOMBOX'));
         manifest.appendChild(text(doc,'p','kmc-workspace-note',contents.reduce((n,c)=>n+Number(c.qty||0),0)+' article(s) placé(s)'));
+        const previewedAllocations=new Set();
         for(const c of contents){
           const po=(d.purchase_orders||[]).find(p=>String(p.id)===String(c.purchase_order_id));
           const line=(po?.lines||[]).find(l=>String(l.line_id)===String(c.line_id));
@@ -1842,12 +1903,17 @@
           row.append(text(doc,'strong','',line?.product||c.product||'Article · Non projeté'),
             text(doc,'span','',(c.order_ref||'Commande non projetée')+' · '+String(c.qty??'Non projeté')),
             text(doc,'small','',po?.ref||'PO non projetée'));
+          if(c.allocation_id&&Number(c.issued_label_count)>0&&!previewedAllocations.has(String(c.allocation_id))){
+            previewedAllocations.add(String(c.allocation_id));
+            row.appendChild(qrPreview('articles',c.allocation_id,box.unit_id));
+          }
           manifest.appendChild(row);
         }
         if(!contents.length)manifest.appendChild(text(doc,'p','kmc-workspace-note','Aucun article placé.'));
         cell.appendChild(manifest);
       }
       if(!departureOnly){
+      cell.appendChild(qrPreview('boxes',box.unit_id));
       // L'étiquette COMBOX finale n'est émise qu'après fermeture (PACKED).
       // La destination se déduit du manifeste physique, jamais d'un choix arbitraire.
       if(['PACKED','DISPATCHED'].includes(box.state)){
@@ -1879,6 +1945,8 @@
         /^KQ1_[A-F0-9]{32}$/i.test(String(value||''))||
         /^[A-HJ-NP-Z2-9]{8}$/i.test(String(value||''));
       if (BOX_MUTABLE.has(box.state)) {
+        const boxKey=String(box.unit_id);
+        let withdrawing=compact&&context.hubWithdrawalBoxId===boxKey&&(box.contents||[]).length>0;
         const boxScan=field('Scanner la COMBOX','Scanner la référence de la COMBOX '+box.reference);
         boxScan.setAttribute('data-hub-box-scan','');
         context.hubVerifiedBoxes=context.hubVerifiedBoxes||{};
@@ -1910,7 +1978,7 @@
         };
         method.addEventListener('change',syncMethod);
         const fill=()=>{
-          if(resolvingArticle)return;
+          if(resolvingArticle||withdrawing)return;
           if(!readyBoxCode(boxScan.value.trim())){
             setFeedback(context.root,'Scannez la référence ou le QR de cette COMBOX.','critical'); return;
           }
@@ -1973,9 +2041,27 @@
           const removeCode=field('Scanner l’article à retirer','Code de l’article à retirer de '+box.reference);
           const removeProof=field('Preuve manuelle si le scan est impossible (6 caractères minimum)','Preuve du retrait manuel de '+box.reference);
           const removeBtn=makeActionButton(doc,'Retirer l’article de la COMBOX','unfill-box');
+          let resolvingRemoval=false;
+          const resolveRemoval=async raw=>{
+            if(resolvingRemoval||!withdrawing||!readyBoxCode(boxScan.value.trim()))return;
+            resolvingRemoval=true;removeBtn.disabled=true;
+            try{
+              const response=await jsonRequest(context.fetch,endpointFor(context.marketCode,'labels/resolve')+'?'+new URLSearchParams({code:raw}));
+              if(!cell.isConnected||removeCode.value.trim()!==raw||!withdrawing)return;
+              const index=withdrawalAllocationIndex(removable,response.label);
+              if(index<0)throw Error('Article absent ou allocation ambiguë dans cette KOMBOX');
+              removeSel.value=String(index);
+              setFeedback(context.root,'Article reconnu · confirmez le retrait.','success');
+            }catch(error){if(cell.isConnected&&withdrawing)setFeedback(context.root,'QR de retrait refusé : '+String(error.message||'contrôle requis'),'critical');}
+            finally{resolvingRemoval=false;removeBtn.disabled=!removable.length;}
+          };
+          removeCode.addEventListener('keydown',event=>{
+            if(event.key==='Enter'){event.preventDefault();if(!removeProof.value.trim())void resolveRemoval(removeCode.value.trim());}
+          });
           removeBtn.setAttribute('data-hub-box-unfill','');
           removeBtn.disabled=!removable.length;
           removeBtn.addEventListener('click',()=>{
+            if(resolvingRemoval||(compact&&!withdrawing))return;
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant de retirer un article.','critical');return;}
             const target=removable[Number(removeSel.value)]; if(!target)return;
             const manualProof=String(removeProof.value||'').trim();
@@ -1990,16 +2076,49 @@
               runningMessage:'Retrait de l’article…',successMessage:'Article retiré de '+box.reference+' et remis à placer.',
             }).catch(()=>{});
           });
-          [removeSel,removeCode,removeProof,removeBtn].forEach(node=>cell.appendChild(node));
+          if(compact){
+            const mode=makeActionButton(doc,'Retirer des articles','withdraw-mode');
+            mode.setAttribute('data-hub-withdraw-mode','');
+            const modeState=text(doc,'strong','','');
+            modeState.setAttribute('role','status');
+            const removalPanel=doc.createElement('div');
+            removalPanel.setAttribute('data-hub-withdraw-panel','');
+            removalPanel.append(removeSel,removeCode,removeProof,removeBtn);
+            const addControls=[item,method,code,itemCamera,proof,qty,add];
+            const syncWithdrawal=()=>{
+              mode.textContent=withdrawing?'Terminer le retrait':'Retirer des articles';
+              mode.setAttribute('aria-pressed',String(withdrawing));
+              modeState.textContent=withdrawing?'MODE RETRAIT ACTIF':'Mode ajout actif';
+              removalPanel.hidden=!withdrawing;
+              for(const control of addControls)control.hidden=withdrawing;
+              if(!withdrawing)syncMethod();
+            };
+            mode.addEventListener('click',()=>{
+              if(!removable.length||resolvingRemoval||resolvingArticle)return;
+              withdrawing=!withdrawing;
+              context.hubWithdrawalBoxId=withdrawing?boxKey:null;
+              removeCode.value='';removeProof.value='';code.value='';
+              syncWithdrawal();
+              if(withdrawing)removeCode.focus?.();else code.focus?.();
+            });
+            mode.disabled=!removable.length;
+            cell.append(modeState,mode,removalPanel);syncWithdrawal();
+          }else [removeSel,removeCode,removeProof,removeBtn].forEach(node=>cell.appendChild(node));
         }
         if((box.contents||[]).length){
           const close=makeActionButton(doc,'Fermer la COMBOX','close-box');
           const weight=field('Poids de la COMBOX (kg)','Poids positif de la COMBOX '+box.reference+' en kilogrammes');
           weight.setAttribute('data-hub-box-weight','');weight.setAttribute('inputmode','decimal');
+          const physicalControl=doc.createElement('input');physicalControl.type='checkbox';
+          physicalControl.setAttribute('data-hub-box-physical-control','');
+          const physicalLabel=doc.createElement('label');
+          physicalLabel.append(physicalControl,doc.createTextNode(' Contenu physique contrôlé'));
           close.addEventListener('click',()=>{
+            if(withdrawing){setFeedback(context.root,'Terminez le retrait avant de fermer la KOMBOX.','critical');return;}
             if(!readyBoxCode(boxScan.value.trim())){setFeedback(context.root,'Scannez la COMBOX avant fermeture.','critical');return;}
-            const weightKg=Number(String(weight.value||'').replace(',','.'));
-            if(!Number.isFinite(weightKg)||weightKg<=0){setFeedback(context.root,'Indiquez un poids positif avant fermeture.','critical');return;}
+            const validated=boxCloseValidation(weight.value,physicalControl.checked);
+            if(validated.error){setFeedback(context.root,validated.error,'critical');return;}
+            const weightKg=validated.weightKg;
             runAction(context,close,{
               url:endpointFor(context.marketCode,'boxes/'+encodeURIComponent(box.unit_id)+'/close'),
               body:{box_reference_scan:boxScan.value.trim(),weight_kg:weightKg},
@@ -2007,7 +2126,7 @@
               successMessage:box.reference+' fermée et prête pour la suite.',
             }).catch(()=>{});
           });
-          cell.append(weight,close);
+          cell.append(physicalLabel,weight,close);
         }
       }
       }
@@ -2024,6 +2143,7 @@
           applied=doc.createElement('input');applied.type='checkbox';
           applied.setAttribute('data-hub-box-label-applied','');
           confirmWrap.append(applied,text(doc,'span','',' Étiquette COMBOX imprimée et physiquement collée'));
+          if(departureOnly)cell.appendChild(qrPreview('boxes',box.unit_id));
           cell.append(finalBoxCode,finalCamera,confirmWrap);
         }
         step.addEventListener('click', () => {
@@ -2086,7 +2206,7 @@
       for(const g of groups)selection.appendChild(Object.assign(doc.createElement('option'),{value:g.key,textContent:g.relayCode+' · '+requestedRailLabel(g.rail)}));
       if(!groups.some(g=>g.key===selectedKey))selectedKey=groups[0].key;
       selection.value=selectedKey;
-      selection.addEventListener('change',()=>{selectedKey=selection.value;selectedBoxId=null;paint();});
+      selection.addEventListener('change',()=>{selectedKey=selection.value;selectedBoxId=null;context.hubWithdrawalBoxId=null;paint();});
       const group=groups.find(g=>g.key===selectedKey);
       if(marketWide&&groupKey!==undefined){
         const destination=text(doc,'p','kmc-workshop-destination',workshopDestinationLabel(group));
@@ -2131,7 +2251,7 @@
           if(!current)return;
           actionPanel.appendChild(text(doc,'h3','',current.reference+' · '+(BOX_STATE_LABELS[current.state]||current.state)));
           const release=makeActionButton(doc,'Quitter cette KOMBOX','release-compact-box');
-          release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];selectedBoxId=null;showSelected();});
+          release.addEventListener('click',()=>{if(pending)return;delete hubVerifiedBoxes[String(current.unit_id)];context.hubWithdrawalBoxId=null;selectedBoxId=null;showSelected();});
           actionPanel.appendChild(release);
           actionPanel.appendChild(composeCell(current));
         }
@@ -2141,7 +2261,7 @@
           for(const value of [box.reference,BOX_STATE_LABELS[box.state]||box.state,String(quantity)])row.appendChild(text(doc,'td','',value));
           const cell=doc.createElement('td'),button=makeActionButton(doc,box.state==='PACKED'?'Étiqueter':'Préparer','open-compact-box');
           button.setAttribute('aria-label',(box.state==='PACKED'?'Étiqueter ':'Préparer ')+box.reference);
-          button.addEventListener('click',()=>{if(pending)return;if(selectedBoxId===id)return;selectedBoxId=id;showSelected();actionPanel.querySelector('[data-hub-box-scan]')?.focus?.();});
+          button.addEventListener('click',()=>{if(pending)return;if(selectedBoxId===id)return;context.hubWithdrawalBoxId=null;selectedBoxId=id;showSelected();actionPanel.querySelector('[data-hub-box-scan]')?.focus?.();});
           cell.appendChild(button);row.appendChild(cell);body.appendChild(row);buttons.push([id,button,row]);
         }
         const tableViewport=doc.createElement('div');tableViewport.className='kmc-hub-workshop-table-viewport';
@@ -2153,7 +2273,27 @@
       }
       slot.appendChild(list);
       if(!boxes.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucune COMBOX disponible.'));
-      if(!fillable.length)slot.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
+      // V42 : les articles disponibles restent lisibles avant le choix ou le scan
+      // d'une KOMBOX. Même projection filtrée que le geste canonique de placement.
+      const availablePanel=doc.createElement('section');
+      availablePanel.className='kmc-hub-box-manifest';
+      availablePanel.setAttribute('data-hub-available-articles','');
+      availablePanel.appendChild(text(doc,'h4','','Articles à placer'));
+      const availableLines=fillable.filter(line=>Number(line.quantity)>0);
+      availablePanel.appendChild(text(doc,'p','kmc-workspace-note',availableLines.reduce((sum,line)=>sum+Number(line.quantity),0)+' article(s) disponible(s)'+(dossier.pagination?.fillable?.has_more?' · liste partielle, charger la suite':'')));
+      for(const line of availableLines){
+        const po=(dossier.purchase_orders||[]).find(p=>String(p.id)===String(line.purchase_order_id));
+        const row=doc.createElement('div');row.className='kmc-hub-box-manifest-row';
+        row.append(text(doc,'strong','',line.product||'Article · Non projeté'),
+          text(doc,'span','',String(line.quantity)+' disponible(s)'),
+          text(doc,'small','',(line.order_ref||'Commande non projetée')+' · '+(po?.ref||'PO non projetée')+' · '+(line.relais_code||'Relais non projeté')+' · '+requestedRailLabel(line.requested_transport_rail)));
+        // The authorized print route filters labels with no active placement.
+        if(Number(line.issued_label_count)>0&&line.allocation_id)
+          row.appendChild(articleLabelLinks(doc,context).qrPreview('articles',line.allocation_id,'available'));
+        availablePanel.appendChild(row);
+      }
+      if(!availableLines.length)availablePanel.appendChild(text(doc,'p','kmc-workspace-note','Aucun article à emballer.'));
+      slot.appendChild(availablePanel);
     }
     context.renderCurrent=paint;
     context.reload=async()=>{
@@ -2168,6 +2308,20 @@
     return {reload:context.reload,busy:()=>pending};
   }
 
+  // Totaux du manifeste uniquement : ne jamais inventer un poids ni compter
+  // une ligne comme un article. Un poids manquant rend le total non projeté.
+  function departureManifestTotals(boxes){
+    if(!Array.isArray(boxes))return {boxes:null,articles:null,weightKg:null};
+    const quantities=boxes.flatMap(b=>Array.isArray(b.contents)?b.contents.map(c=>c.qty??c.quantity):[null]);
+    const weights=boxes.map(b=>b.gross_weight_kg??b.weight_kg??null);
+    const validQty=v=>v!=null&&v!==''&&Number.isSafeInteger(Number(v))&&Number(v)>=0;
+    const validWeight=v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0;
+    return {
+      boxes:boxes.length,
+      articles:quantities.every(validQty)?quantities.reduce((n,v)=>n+Number(v),0):null,
+      weightKg:weights.every(validWeight)?weights.reduce((n,v)=>n+Number(v),0):null,
+    };
+  }
   function departureBoxes(dossier,poId){
     return (dossier.boxes||[]).filter(box=>(box.contents||[]).some(row=>String(row.purchase_order_id||'')===String(poId)));
   }
@@ -2253,11 +2407,17 @@
         for(const box of departureRows){
           const id=String(box.unit_id),row=doc.createElement('tr');row.setAttribute('data-hub-inline-departure-box',id);
           const status=box.state==='PACKED'?'Sortie à scanner':box.shipment_ref?'À remettre':'Sortie attestée';
-          for(const value of [box.reference,status,box.shipment_ref||'Non projeté'])row.appendChild(text(doc,'td','',value));
+          const totals=departureManifestTotals([box]);
+          const identity=text(doc,'td','',box.reference);
+          const numbers=text(doc,'small','kmc-workspace-note',(totals.articles==null?'Articles : Non projeté':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non projeté':formatNumber(totals.weightKg)+' kg'));
+          numbers.setAttribute('data-hub-departure-box-totals','');
+          identity.appendChild(doc.createElement('br'));identity.appendChild(numbers);
+          row.appendChild(identity);
+          for(const value of [status,box.shipment_ref||'Non projeté'])row.appendChild(text(doc,'td','',value));
           const cell=doc.createElement('td');
           if(box.state==='PACKED'){
             const button=makeActionButton(doc,'Scanner','open-compact-departure');button.setAttribute('aria-label','Scanner '+box.reference);
-            button.addEventListener('click',()=>{if(pending||selectedDepartureBox===id)return;selectedDepartureBox=id;showSelected();});
+            button.addEventListener('click',()=>{if(pending)return;if(selectedDepartureBox!==id){selectedDepartureBox=id;showSelected();}actionPanel.querySelector('[data-hub-final-box-scan]')?.focus?.();});
             cell.appendChild(button);buttons.push([id,button,row]);
           }else if(departureReady(box)){
             const label=doc.createElement('label'),input=doc.createElement('input');input.type='checkbox';input.checked=picked.has(id);input.setAttribute('aria-label','Inclure '+box.reference);
@@ -2288,7 +2448,13 @@
       }
       const refInput=doc.createElement('input');refInput.type='text';refInput.value=newReference;refInput.setAttribute('aria-label','Référence de la nouvelle expédition');
       const create=makeActionButton(doc,'Ouvrir le dossier d’expédition','create-shipment-from-boxes');
-      const sync=()=>{create.disabled=!picked.size||!refInput.value.trim();};
+      const selectedSummary=text(doc,'p','kmc-workspace-note','');
+      selectedSummary.setAttribute('data-hub-departure-selected-summary','');
+      const sync=()=>{
+        create.disabled=!picked.size||!refInput.value.trim();
+        const totals=departureManifestTotals(eligible.filter(b=>picked.has(String(b.unit_id))));
+        selectedSummary.textContent=totals.boxes+' KOMBOX sélectionnée(s) · '+(totals.articles==null?'Articles : Non projeté':totals.articles+' article(s)')+' · '+(totals.weightKg==null?'Poids : Non projeté':formatNumber(totals.weightKg)+' kg');
+      };
       refInput.addEventListener('input',()=>{newReference=refInput.value;sync();});
       create.addEventListener('click',()=>{
         if(!picked.size||!newReference.trim())return;
@@ -2298,7 +2464,7 @@
           successMessage:'Dossier ouvert en préparation. La remise reste à attester.',
         }).catch(()=>{});
       });
-      const createSection=doc.createElement('div');createSection.className='kmc-workshop-inline-actions';createSection.append(refInput,create);if(!marketWide||eligible.length)slot.appendChild(createSection);sync();
+      const createSection=doc.createElement('div');createSection.className='kmc-workshop-inline-actions';createSection.append(refInput,create);if(!marketWide||eligible.length)slot.append(createSection,selectedSummary);sync();
       // Only offer an open dossier whose known physical manifest is compatible
       // with the selected requested rail (null remains unassigned). A dossier
       // may already contain several relays; no client grouping is imposed.
@@ -2347,6 +2513,13 @@
       if(detail&&detail.shipment?.reference===selectedShipment){
         const stage=detail.shipment.stage;
         slot.appendChild(text(doc,'p','kmc-workspace-note',selectedShipment+' · '+(panel.STAGE_LABEL[stage]||stage)));
+        const totals=departureManifestTotals(detail.hub_units);
+        const summary=doc.createElement('section');summary.className='kmc-hub-workshop-metrics';
+        summary.setAttribute('data-hub-departure-manifest-summary','');
+        for(const [label,value] of [['Transitaire',detail.shipment.forwarder_name||'À désigner'],['KOMBOX rattachées',totals.boxes??'Non projeté'],['Articles',totals.articles??'Non projeté'],['Poids total',totals.weightKg==null?'Non projeté':formatNumber(totals.weightKg)+' kg']]){
+          const metric=doc.createElement('div');metric.append(text(doc,'strong','',value),text(doc,'span','',label));summary.appendChild(metric);
+        }
+        slot.appendChild(summary);
         if(stage==='hub_ready')panel.renderHubHandover(doc,slot,context,detail);
         else slot.appendChild(text(doc,'p','kmc-workspace-note','Remise Hub enregistrée : les étapes suivantes appartiennent au transitaire et au relais.'));
       }
@@ -3152,7 +3325,7 @@
     // V42 : un seul en-tête de parcours à six étapes (primitive partagée), phase selon le poste ouvert.
     if(globalThis.KomerceHubPhaseHeader&&!context.decisionOnly&&!context.focusOnly&&(context.mode==='execution'||context.mode==='relay-execution')){
       const active=context.mode==='relay-execution'?'relay_receipt':context.view==='labels'?'packing':'hub_receipt';
-      rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc,{active}));
+      rootNode.appendChild(globalThis.KomerceHubPhaseHeader.render(doc,{active,compact:true,previousDone:false}));
     }
     if(context.decisionOnly){
       header.querySelector('.kmc-workspace-kicker').textContent='DIRECTION HUB · DÉCISIONS';
@@ -3637,14 +3810,41 @@
 
   // Relais live — contenu réellement expédié, déroulable Expédition → COMBOX → commandes → articles.
   // Le reçu n'est jamais prérempli : il n'existe que par attestation du relais, article par article.
+  function relayScanTarget(inputs,label,activeBoxUnitId=null) {
+    if(label?.target_type!=='ARTICLE'||!label.label_id||!label.box_unit_id||!label.order_item_id)return null;
+    if(activeBoxUnitId!==null&&String(label.box_unit_id)!==String(activeBoxUnitId))return null;
+    const matches=inputs.filter(entry=>String(entry.boxUnitId)===String(label.box_unit_id)&&String(entry.item.order_item_id)===String(label.order_item_id));
+    return matches.length===1?matches[0]:null;
+  }
   function renderRelayShipmentsSection(rootNode, ui, doc, context) {
     const slot = createSection(rootNode, ui, 'Arrivages importés',
       'Choisissez une expédition à réceptionner. Les expéditions sans intervention sont dans les archives ci-dessous.');
     if(slot.parentElement)slot.parentElement.id='relay-execution-shipments';
     slot.setAttribute('data-relay-shipments', '');
-    if(globalThis.KomerceRelaySpaces&&context.user?.role==='agent_relais') {
+    const scanFirst=context.user?.role==='agent_relais'&&Boolean(globalThis.KomerceRelaySpaces);
+    let activeReceipt=null;
+    const receiptControllers=new Map();
+    if(scanFirst) {
       globalThis.KomerceRelaySpaces.mountBoxReader(slot,{document:doc,fetch:context.fetch,jsonRequest,
-        endpoint:suffix=>endpointFor(context.marketCode,suffix)});
+        endpoint:suffix=>endpointFor(context.marketCode,suffix),
+        beforeRead:()=>{
+          if(activeReceipt?.hasDraft()){
+            setFeedback(context.root,'Terminez ou annulez le contrôle de la KOMBOX active avant de changer de boîte.','critical');
+            return false;
+          }
+          activeReceipt?.deactivate();activeReceipt=null;return true;
+        },
+        onRead:out=>{
+          if(out.stage!=='local_delivery'||!out.box_reference){
+            setFeedback(context.root,'KOMBOX consultée · aucune réception autorisée à cette étape.','critical');return;
+          }
+          const controller=receiptControllers.get(String(out.shipment_reference));
+          if(!controller?.activate(out.box_reference)){
+            setFeedback(context.root,'Aucun article à contrôler dans cette KOMBOX.','critical');return;
+          }
+          activeReceipt=controller;
+        }
+      });
     }
     const data = context.relayShipments;
     if (!data) {
@@ -3711,10 +3911,12 @@
         detailHost=detailed;
       }
       const inputs = [];
+      const boxNodes=new Map();
       shipment.boxes.forEach(box => {
         const boxNode = doc.createElement('div');
         boxNode.className = 'kmc-relay-box';
         boxNode.setAttribute('data-relay-box', box.reference);
+        boxNodes.set(String(box.reference),boxNode);
         boxNode.appendChild(text(doc, 'h4', 'kmc-relay-box-title', 'COMBOX ' + box.reference));
         box.orders.forEach(order => {
           boxNode.appendChild(text(doc, 'div', 'kmc-workspace-muted', 'Commande ' + order.reference));
@@ -3742,7 +3944,7 @@
               counter.setAttribute('aria-live', 'polite');
               counter.textContent = '0 / ' + item.expected + ' scanné(s)';
               receivedCell.appendChild(counter);
-              inputs.push({ item, counter });
+              inputs.push({ item, counter, boxUnitId:box.unit_id });
             } else {
               receivedCell.textContent = 'Non attesté';
             }
@@ -3763,6 +3965,8 @@
         form.className = 'kmc-relay-receipt-form';
         form.noValidate = true;
         const scanned = [];
+        const scannedLabelIds=new Set();
+        let activeBox=null,pendingScans=0,submitting=false;
         let scanChain = Promise.resolve();
         const scanLine = doc.createElement('div');
         scanLine.className = 'kmc-relay-receipt-scan';
@@ -3791,13 +3995,12 @@
           try {
             const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
             const row = data && data.label;
-            const itemId = row && row.order_item_id;
-            // Une même ligne peut figurer dans plusieurs KOMBOX : le compteur avance sur la première KOMBOX non complète.
-            const rowsOfItem = inputs.filter(entry => String(entry.item.order_item_id) === String(itemId));
-            if (!rowsOfItem.length) throw new Error('Cette étiquette n’appartient pas à cette expédition.');
-            const target = rowsOfItem.find(entry => (entry.item.scanCount || 0) < Number(entry.item.expected));
-            if (!target) throw new Error('Plus d’article attendu pour cette ligne.');
-            target.item.scanCount = (target.item.scanCount || 0) + 1;
+            const target=relayScanTarget(inputs,row,scanFirst?activeBox?.unit_id??'':null);
+            if(!target)throw new Error('Cette étiquette n’appartient pas à cette expédition ou à une KOMBOX à contrôler.');
+            if(scannedLabelIds.has(String(row.label_id)))throw new Error('Étiquette déjà scannée.');
+            if((target.item.scanCount||0)>=Number(target.item.expected))throw new Error('Plus d’article attendu pour cette ligne dans cette KOMBOX.');
+            target.item.scanCount=(target.item.scanCount||0)+1;
+            scannedLabelIds.add(String(row.label_id));
             scanned.push(code);
             setFeedback(context.root, 'Article scanné.', 'success');
           } catch (error) {
@@ -3809,9 +4012,10 @@
         // Un lecteur enchaîne les scans plus vite que la résolution : traitement en file, dans l'ordre de lecture.
         const addScan = () => {
           const code = scanInput.value.trim();
-          if (!code) return scanChain;
+          if (!code||submitting||(scanFirst&&!activeBox)) return scanChain;
           scanInput.value = '';
-          scanChain = scanChain.then(() => processScan(code));
+          pendingScans++;
+          scanChain = scanChain.then(() => processScan(code)).finally(()=>{pendingScans--;});
           return scanChain;
         };
         scanAdd.addEventListener('click', () => { addScan(); });
@@ -3831,16 +4035,18 @@
         gap.type = 'button';
         form.appendChild(gap);
         gap.addEventListener('click', () => {
+          if(pendingScans||submitting||(scanFirst&&!activeBox))return;
           if (!scanned.length || !proof.value.trim()) {
             setFeedback(context.root, 'Clôture avec écart : scannez au moins un article de la KOMBOX et saisissez la preuve.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, gap, {
             url: receiveUrl,
             body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice(), close_with_gap: true },
             runningMessage: 'Clôture en cours…',
             successMessage: () => 'KOMBOX clôturée avec écart · écart enregistré en incident.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
         const wholeLabel = doc.createElement('label');
         const whole = doc.createElement('input');
@@ -3848,36 +4054,81 @@
         whole.setAttribute('data-relay-confirm-whole', '');
         wholeLabel.appendChild(whole);
         wholeLabel.appendChild(doc.createTextNode(' Confirmer : toute l’expédition est non reçue'));
-        form.appendChild(wholeLabel);
         const unreceived = makeActionButton(doc, 'Déclarer non reçu', 'relay-shipment-declare-unreceived');
         unreceived.type = 'button';
-        form.appendChild(unreceived);
+        // La perte totale reste déclarable sans inventer un scan physique.
+        let lossProof=proof;
+        if(scanFirst){
+          const loss=doc.createElement('details');
+          loss.setAttribute('data-relay-loss-details','');
+          loss.appendChild(text(doc,'summary','','Exception · expédition non reçue'));
+          loss.appendChild(text(doc,'p','kmc-workspace-note','À utiliser uniquement si aucune KOMBOX de cette expédition n’est reçue.'));
+          lossProof=doc.createElement('input');lossProof.type='text';
+          lossProof.setAttribute('data-relay-loss-proof','');
+          lossProof.setAttribute('aria-label','Preuve de non-réception');
+          lossProof.placeholder='Référence de la preuve';
+          loss.append(lossProof,wholeLabel,unreceived);
+          detailHost.appendChild(loss);
+        }else form.append(wholeLabel,unreceived);
         unreceived.addEventListener('click', () => {
-          if (scanned.length || !proof.value.trim() || !whole.checked) {
+          if(pendingScans||submitting||activeReceipt?.hasDraft())return;
+          if (scanned.length || !lossProof.value.trim() || !whole.checked) {
             setFeedback(context.root, 'Non reçu : aucun article scanné, une preuve et la confirmation de toute l’expédition sont requis.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, unreceived, {
             url: receiveUrl,
-            body: { proof_ref: proof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true },
+            body: { proof_ref: lossProof.value.trim(), scanned_labels: [], declare_unreceived: true, confirm_whole_shipment: true },
             runningMessage: 'Déclaration en cours…',
             successMessage: () => 'Non-réception attestée · écart enregistré en incident.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
         form.addEventListener('submit', event => {
           event.preventDefault();
+          if(pendingScans||submitting||(scanFirst&&!activeBox))return;
           if (!scanned.length || !proof.value.trim()) {
             setFeedback(context.root, 'Scannez les articles reçus et saisissez la preuve.', 'critical');
             return;
           }
+          submitting=true;
           runAction(context, submit, {
             url: endpointFor(context.marketCode, 'relay-shipments/' + encodeURIComponent(shipment.reference) + '/receive'),
             body: { proof_ref: proof.value.trim(), scanned_labels: scanned.slice() },
             runningMessage: 'Attestation en cours…',
             successMessage: result => (result.result && result.result.receipts || []).some(r => r.incident_id)
               ? 'Réception attestée · écart enregistré en incident.' : 'Réception attestée.',
-          }).catch(() => {});
+          }).catch(() => {}).finally(()=>{submitting=false;});
         });
+        if(scanFirst){
+          form.hidden=true;
+          const activeTitle=text(doc,'h4','','');
+          activeTitle.setAttribute('data-relay-active-box','');
+          form.prepend(activeTitle);
+          const reset=makeActionButton(doc,'Annuler le contrôle en cours','relay-reset-box-control');reset.type='button';
+          reset.addEventListener('click',()=>{
+            if(pendingScans||submitting)return;
+            if(scanned.length&&!doc.defaultView.confirm('Abandonner les scans non attestés de cette KOMBOX ?'))return;
+            for(const {item} of inputs)item.scanCount=0;
+            scanned.length=0;scannedLabelIds.clear();proof.value='';scanInput.value='';whole.checked=false;
+            renderScanned();
+            receiptControllers.get(String(shipment.reference))?.deactivate();activeReceipt=null;
+            slot.querySelector('[data-relay-box-scan]')?.focus?.();
+          });
+          form.appendChild(reset);
+          const controller={
+            hasDraft:()=>scanned.length>0||pendingScans>0||submitting,
+            deactivate:()=>{activeBox=null;form.hidden=true;for(const node of boxNodes.values())node.removeAttribute('data-relay-box-active');},
+            activate:reference=>{
+              const box=(shipment.boxes||[]).find(b=>String(b.reference)===String(reference));
+              if(!box?.unit_id||!inputs.some(i=>String(i.boxUnitId)===String(box.unit_id)))return false;
+              activeBox=box;card.open=true;form.hidden=false;activeTitle.textContent='Contrôle physique · '+box.reference;
+              for(const [ref,node] of boxNodes)if(ref===String(box.reference))node.setAttribute('data-relay-box-active','');else node.removeAttribute('data-relay-box-active');
+              scanInput.focus?.();return true;
+            },
+          };
+          receiptControllers.set(String(shipment.reference),controller);
+        }
         detailHost.appendChild(form);
       }
       (actionable?slot:archive).appendChild(card);
@@ -4204,6 +4455,8 @@
     mountBoxActions,
     mountDepartureActions,
     departureBoxes,
+    departureManifestTotals,
+    relayScanTarget,
     departureReady,
     departureGroups,
     departureShipmentRefs,
@@ -4214,6 +4467,9 @@
     matchesPackingGroup,
     packingBoxMatches,
     sourceQualityChecked,
+    boxCloseValidation,
+    withdrawalAllocationIndex,
+    readIssuedQrTickets,
     receptionLabelRows,
     receptionOrdersForMarket,
     canFillVerifiedReceipt,

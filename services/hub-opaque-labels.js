@@ -8,7 +8,7 @@
  * @outputs       immutable_opaque_qr_label, print_document, read_only_scan_resolution
  * @depends       crypto, qrcode, db
  * @used-by       routes/admin-operations-workspace.js, services/hub-physical-identity.js
- * @db-read       hub_scan_labels, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, orders, relais, markets
+ * @db-read       hub_scan_labels, hub_scan_label_box_scans, hub_purchase_allocations, hub_physical_unit_placements, hub_physical_units, orders, relais, markets
  * @db-write      hub_scan_labels
  * @db-txn        issue transaction caller-owned; scan resolution read-only
  * @doctrine      QR_is_identity_not_authorization; no_personal_data_or_commercial_reference_on_paper
@@ -187,6 +187,19 @@ async function listLabels(q,{targetType,targetId,marketId}) {
   if(!rows.length) throw new LabelError(404,'HUB_LABEL_NOT_ISSUED');
   return rows;
 }
+// Restrict an already authorized article print to its physical placement.
+async function listArticlePlacementLabels(q,{targetId,marketId,placement}){
+  const args=[validId(targetId),validScope(marketId)];
+  const available=placement==='available';
+  if(!available)args.push(validId(placement));
+  const condition=available
+    ? "NOT EXISTS (SELECT 1 FROM hub_scan_label_box_scans s WHERE s.label_id=l.id AND s.removed_at IS NULL)"
+    : "EXISTS (SELECT 1 FROM hub_scan_label_box_scans s JOIN hub_physical_units b ON b.id=s.box_unit_id WHERE s.label_id=l.id AND s.allocation_id=l.allocation_id AND s.box_unit_id=$3 AND s.removed_at IS NULL AND b.market_id=l.market_id AND b.unit_type='MARKET_PARCEL')";
+  const {rows}=await q.query(
+    `SELECT l.* FROM hub_scan_labels l WHERE l.target_type='ARTICLE' AND l.allocation_id=$1 AND l.market_id=$2 AND ${condition} ORDER BY l.unit_number`,args);
+  if(!rows.length)throw new LabelError(404,'HUB_LABEL_NOT_ISSUED');
+  return rows;
+}
 // Read-only worklist for already issued labels. Neither QR payloads nor
 // buyer identities leave this endpoint; PDF bytes remain capability-gated.
 async function listMarketLabelGroups(q,{marketId,limit=80}) {
@@ -275,4 +288,4 @@ async function boxRequiresOpaqueQr(db, unitId) {
     ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z][A-Z0-9]{2}[0-9]{2}$']);
   return qrPolicy?.qr_required === true;
 }
-module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,listLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};
+module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};

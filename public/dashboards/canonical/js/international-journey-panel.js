@@ -37,6 +37,14 @@
   function put(parent,node){parent.appendChild(node);return node;}
   function money(v){return v==null?'—':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(v))+' KMF';}
   function date(v){return v?String(v).slice(0,10):'—';}
+  function physicalWeight(box){
+    const value=box.gross_weight_kg;
+    if(value==null||value===''||!Number.isFinite(Number(value))||Number(value)<=0)return null;
+    return Number(value);
+  }
+  function weightLabel(value){
+    return value==null?'Non projeté':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3}).format(value)+' kg';
+  }
   function endpoint(ctx,tail=''){
     return '/api/admin/workspaces/shipping-customs/market/'+encodeURIComponent(ctx.marketCode)+
       '/international'+(tail?'/'+tail:'');
@@ -363,9 +371,22 @@
         const has=(box,event)=>Array.isArray(findProofs(box))&&findProofs(box).some(p=>p.event_type===event);
         const proofsKnown=Boolean(journey&&boxes.every(box=>Array.isArray(findProofs(box))));
         const summary=put(manifest,doc.createElement('div'));summary.className='kmc-journey-facts';
-        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',proofsKnown?boxes.filter(b=>has(b,'CARRIER_ACCEPTED')).length:'Non projeté'],['Chargées',proofsKnown?boxes.filter(b=>has(b,'CARRIER_LOADED')).length:'Non projeté']]){
+        const accepted=proofsKnown?boxes.filter(b=>has(b,'CARRIER_ACCEPTED')).length:null;
+        const loaded=proofsKnown?boxes.filter(b=>has(b,'CARRIER_LOADED')).length:null;
+        const weights=boxes.map(physicalWeight);
+        const totalWeight=weights.some(w=>w===null)?null:weights.reduce((sum,w)=>sum+w,0);
+        const accepting=s.stage==='handed_over';
+        const completed=accepting?accepted:loaded;
+        for(const [label,value] of [['Au manifeste',boxes.length],['Prises en charge',accepted??'Non projeté'],['Chargées',loaded??'Non projeté'],[accepting?'Restent à réceptionner':'Restent à charger',completed==null?'Non projeté':boxes.length-completed],['Poids du manifeste',weightLabel(totalWeight)]]){
           const metric=put(summary,doc.createElement('div'));
           put(metric,text(doc,'span','kmc-journey-label',label));put(metric,text(doc,'strong','',value));
+        }
+        if(completed!==null&&boxes.length){
+          const progress=put(manifest,doc.createElement('progress'));
+          progress.max=boxes.length;progress.value=completed;
+          progress.setAttribute('aria-label',accepting?'Prise en charge du manifeste':'Chargement du manifeste');
+          progress.setAttribute('data-carrier-manifest-progress','');
+          put(manifest,text(doc,'p','kmc-workspace-note',completed+'/'+boxes.length+(accepting?' KOMBOX prises en charge':' KOMBOX chargées')));
         }
         for(const box of boxes){
           const row=put(manifest,doc.createElement('article'));row.className='kmc-journey-carrier-box';
@@ -373,6 +394,8 @@
           put(row,text(doc,'strong','',box.reference||'KOMBOX · Non projeté'));
           const qty=Array.isArray(box.contents)&&box.contents.every(c=>c.quantity!=null&&Number.isFinite(Number(c.quantity)))?box.contents.reduce((n,c)=>n+Number(c.quantity),0):null;
           put(row,text(doc,'span','kmc-workspace-note',qty==null?'Articles : Non projeté':qty+' article(s) au manifeste'));
+          const weight=put(row,text(doc,'span','kmc-workspace-note','Poids : '+weightLabel(physicalWeight(box))));
+          weight.setAttribute('data-carrier-box-weight','');
           const proofs=findProofs(box);
           const label=!Array.isArray(proofs)?'Preuves : Non projeté':has(box,'CARRIER_LOADED')?'Chargement attesté':has(box,'CARRIER_ACCEPTED')?'Prise en charge attestée':has(box,'HUB_HANDOVER')?'Remise Hub attestée · à accepter':'Aucune prise en charge attestée';
           put(row,text(doc,'strong','',label));

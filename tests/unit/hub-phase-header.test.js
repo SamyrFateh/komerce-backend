@@ -63,3 +63,49 @@ test('V42 atelier : les phases précédentes non projetées ne sont pas déclar�
   expect(html).toContain('data-hub-phase="purchasing" data-state="unknown" aria-label="Achats · Non projeté"');
   expect(html).not.toContain('data-state="done"');
 });
+
+
+test('PO soldée physiquement, sans emballage attesté : aucune fausse clôture aval',()=>{
+  const states=header.projectPurchaseOrder({order_count:1,purchase_step:'received',physical_settled:true,received:2,boxed_quantity:0,dispatched_quantity:0,handed_quantity:0});
+  expect(states).toEqual({orders:'done',purchasing:'done',hub_receipt:'done',packing:'unknown',shipping:'upcoming',relay_receipt:'upcoming'});
+  const nav=header.render(fakeDoc(),{states,compact:true});
+  expect(nav.children[0].children.map(s=>s.attrs['data-state'])).toEqual(Object.values(states));
+  expect(nav.children[0].children[0].children[0].textContent).toBe('✓');
+  expect(header.markup({states,compact:true})).not.toContain('aria-current');
+});
+test('PO partielle : réception et emballage simultanés, aucune clôture implicite',()=>{
+  const states=header.projectPurchaseOrder({order_count:2,purchase_stage:'confirmed',received:1,boxed_quantity:1,dispatched_quantity:0,handed_quantity:0});
+  expect(states.hub_receipt).toBe('current');
+  expect(states.packing).toBe('current');
+  expect(states.shipping).toBe('unknown');
+  const steps=header.render(fakeDoc(),{states,compact:true}).children[0].children;
+  expect(steps.filter(s=>s.attrs['aria-current']==='step')).toHaveLength(1);
+  expect(steps[3].children[0].textContent).toBe('4');
+});
+test('départ attesté ne signifie pas réception relais attestée',()=>{
+  const states=header.projectPurchaseOrder({order_count:1,purchase_step:'received',physical_settled:true,received:3,boxed_quantity:3,dispatched_quantity:3,handed_quantity:3});
+  expect(states.packing).toBe('done');expect(states.shipping).toBe('done');expect(states.relay_receipt).toBe('current');
+});
+test('projection absente ou annulée : aucun achèvement inventé',()=>{
+  expect(Object.values(header.projectPurchaseOrder({cancelled:true}))).toEqual(Array(6).fill('unknown'));
+  expect(Object.values(header.projectPurchaseOrder({}))).not.toContain('done');
+});
+
+test('V42 : une KOMBOX fermée ouvre le travail du départ sans affirmer sa remise',()=>{
+ const states=header.projectPurchaseOrder({order_count:1,purchase_step:'received',physical_settled:true,received:2,boxed_quantity:2,closed_box_quantity:2,dispatched_quantity:0,handed_quantity:0});
+ expect(states.packing).toBe('done');expect(states.shipping).toBe('current');expect(states.relay_receipt).toBe('upcoming');
+});
+test('V42 : transitaire vide ou indisponible ne fabrique aucune phase achevée',()=>{
+ expect(Object.values(header.projectShipmentList([]))).toEqual(Array(6).fill('upcoming'));
+ expect(Object.values(header.projectShipmentList(null))).toEqual(Array(6).fill('unknown'));
+ const states=header.projectShipmentList([{stage:'relay_received'}]);
+ expect(states.shipping).toBe('done');expect(states.relay_receipt).toBe('current');
+});
+test('V42 : réception relais par KOMBOX, état partiel puis attesté, jamais depuis le seul statut expédition',()=>{
+ const box=(received,gap,stage='local_delivery')=>({stage,receivable:true,box:{orders:[{items:[{expected:2,received,received_gap:gap}]}]}});
+ expect(header.projectRelayBoxes([box(null,null,'relay_received')]).relay_receipt).toBe('current');
+ expect(header.projectRelayBoxes([box(2,0),box(null,null)]).relay_receipt).toBe('current');
+ expect(header.projectRelayBoxes([box(1,1)]).relay_receipt).toBe('warning');
+ expect(header.projectRelayBoxes([box(2,0),box(2,0)]).relay_receipt).toBe('done');
+ expect(Object.values(header.projectRelayBoxes([]))).toEqual(Array(6).fill('upcoming'));
+});

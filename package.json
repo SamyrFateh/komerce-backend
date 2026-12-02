@@ -197,7 +197,7 @@
     "fast-copy": "4.1.1",
     "argparse": "2.0.1",
     "glob": "14.0.6",
-    "minimatch": "11.0.5",
+    "minimatch": "11.0.9",
     "cross-spawn": "7.1.0"
   }
 }

@@ -224,6 +224,20 @@ function summarizePurchaseOrders(market, payload) {
     const validBoxes=linkedBoxes.filter(b=>!['QUARANTINED','SUPERSEDED'].includes(b.state));
     const dispatched=validBoxes.filter(b=>b.state==='DISPATCHED');
     const handed=dispatched.filter(b=>shipmentLevel(b.shipment_stage)>=1);
+    const closed=validBoxes.filter(b=>['PACKED','DISPATCHED'].includes(b.state));
+    // Un lien est établi par l'allocation de la PO exacte, jamais par le seul order_id.
+    // Les lignes d'une autre PO dans la même KOMBOX ne sont pas incluses dans sa quantité.
+    const boxReferences=Array.isArray(payload.boxes)?validBoxes.filter(b=>b.reference).map(b=>({
+      reference:b.reference, state:b.state||null, quantity:qty([b]),
+      shipment_ref:b.shipment_ref||null, shipment_stage:b.shipment_stage||null,
+      relais_code:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.relais_code||null,
+      requested_transport_rail:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.requested_transport_rail||null,
+    })):null;
+    // fillable est paginé : un positif est une preuve de travail disponible ;
+    // une absence dans une page partielle n'est jamais un zéro.
+    const hasPackingSource=Array.isArray(payload.fillable)&&payload.fillable.some(row=>
+      String(row.purchase_order_id||'')===String(po.id)&&number(row.quantity)>0&&['QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED'].includes(row.source_state));
+    const packingSourceReady=hasPackingSource?true:Array.isArray(payload.fillable)&&payload.pagination?.fillable?.offset===0&&payload.pagination.fillable.has_more===false?false:null;
     result.push({
       id: po.id, reference: po.ref || po.id,
       market: market.code, supplier: po.supplier_name || null,
@@ -254,6 +268,8 @@ function summarizePurchaseOrders(market, payload) {
       // Réception complète ne signifie ni qualité validée, ni départ Hub.
       reception_complete: !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0,
       boxed_quantity:qty(validBoxes), dispatched_quantity:qty(dispatched), handed_quantity:qty(handed),
+      closed_box_quantity:Array.isArray(payload.boxes)?qty(closed):null,
+      packing_source_ready:packingSourceReady, box_references:boxReferences,
       box_count:validBoxes.length, shipment_count:new Set(validBoxes.map(b=>b.shipment_ref).filter(Boolean)).size,
     });
   }
@@ -279,7 +295,8 @@ function summarizeMarketPurchaseOrders(market, payload) {
     purchase_stage: row.purchase_stage, cancelled: row.cancelled,
     reception_complete: row.reception_complete,
     boxed_quantity: row.boxed_quantity, dispatched_quantity: row.dispatched_quantity,
-    handed_quantity: row.handed_quantity, box_count: row.box_count,
+    handed_quantity: row.handed_quantity, closed_box_quantity:row.closed_box_quantity,
+    packing_source_ready:row.packing_source_ready, box_count: row.box_count,
     shipment_count: row.shipment_count,
     market_scoped: true,
   }));
@@ -326,6 +343,32 @@ function summarizeCustomerNeeds(market, payload) {
     const row = byOrder.get(n.order_ref) || { market: market.code, order_ref: n.order_ref, articles: 0 };
     row.articles += number(n.quantity);
     byOrder.set(n.order_ref, row);
+  }
+  // Dossier de consultation : données import déjà projetées par le cockpit.
+  // Aucun client, paiement, prix ou identifiant interne ajouté à cette lecture.
+  // La référence seule ne suffit pas à rattacher un autre dossier.
+  const quantityOrNull=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+  for(const row of byOrder.values()){
+    const needs=(payload.needs||[]).filter(n=>n.order_ref===row.order_ref);
+    const ids=new Set(needs.map(n=>n.order_id).filter(Boolean));
+    if(ids.size!==1||needs.some(n=>!n.order_id))continue;
+    const id=[...ids][0];
+    const order=(payload.orders||[]).find(o=>o.id===id&&o.reference===row.order_ref);
+    if(!order||!Array.isArray(order.items))continue;
+    const activePO=(payload.purchase_orders||[]).filter(p=>p.status!=='cancelled'&&p.stage!=='cancelled');
+    row.detail={
+      items:order.items.map(item=>({
+        product:item.product||null,
+        ordered:quantityOrNull(item.ordered),
+        in_po:quantityOrNull(item.covered),
+        free:quantityOrNull(item.to_group),
+        to_source:quantityOrNull(item.uncovered),
+        po_references:[...new Set(activePO.filter(p=>(p.lines||[]).some(l=>l.order_id===id&&l.order_item_id===item.id)).map(p=>p.ref).filter(ref=>typeof ref==='string'&&ref&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ref)))],
+      })),
+      ordered:quantityOrNull(order.totals?.requested),
+      in_po:quantityOrNull(order.totals?.covered),
+      free:quantityOrNull(order.totals?.to_group),
+    };
   }
   return [...byOrder.values()].filter(r => r.articles > 0).sort((a, b) => a.order_ref.localeCompare(b.order_ref));
 }

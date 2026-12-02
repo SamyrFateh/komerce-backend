@@ -175,7 +175,7 @@ async function mountTransit(page, shipments, writes) {
     if (url.pathname.endsWith('/shipping-customs/market/KM/international')) return route.fulfill({ json: { shipments } });
     if (url.pathname.endsWith('/shipping-customs/market/KM/international/EXP-KM-12')) return route.fulfill({ json: {
       shipment: shipments.find(x=>x.reference==='EXP-KM-12'),
-      hub_units:[{unit_id:'box-a',reference:'BOX-A',contents:[{quantity:2}]},{unit_id:'box-b',reference:'BOX-B',contents:[{quantity:1}]}],
+      hub_units:[{unit_id:'box-a',reference:'BOX-A',gross_weight_kg:1.25,contents:[{quantity:2}]},{unit_id:'box-b',reference:'BOX-B',gross_weight_kg:2.5,contents:[{quantity:1}]}],
       box_journey:{boxes:[{unit_id:'box-a',proofs:[{event_type:'CARRIER_ACCEPTED',occurred_at:'2026-11-30'}]},{unit_id:'box-b',proofs:[]}]},
       events:[],charges:[],
     } });
@@ -281,6 +281,9 @@ test('Transitaire V42 : scan de la référence confiée ouvre le manifeste, sans
   await expect(manifest).toBeVisible();
   await expect(manifest.locator('[data-carrier-v42-box="BOX-A"]')).toContainText('Prise en charge attestée');
   await expect(manifest.locator('[data-carrier-v42-box="BOX-B"]')).toContainText('Aucune prise en charge attestée');
+  await expect(manifest.locator('[data-carrier-box-weight]').first()).toHaveText('Poids : 1,25 kg');
+  await expect(manifest).toContainText('3,75 kg');
+  await expect(manifest.locator('[data-carrier-manifest-progress]')).toHaveAttribute('value','1');
   await expect(page.locator('[data-transit-shipment="EXP-KM-12"] button')).toHaveAttribute('aria-pressed','true');
   expect(writes).toEqual([]);
 });

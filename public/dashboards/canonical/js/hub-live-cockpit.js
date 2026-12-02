@@ -312,34 +312,48 @@
         (ctx.decisionOnly!=='buy'||viewer?.can_authorize_commitment===true) &&
         (a.key!=='report-anomaly'||!ctx.compactPO||viewer?.can_authorize_commitment===true) &&
         (a.key !== 'authorize-payment' || po.status !== 'draft'));
-      if(ctx.compactPO===true&&!ctx.decisionOnly){
-        // V42 : distinguer achat, confirmation fournisseur et paiement.
-        // On réutilise les actions filtrées et leur autorité serveur.
-        const groups=[
-          ['purchase','Achat fournisseur',['authorize-commitment','submit-po','record-sent','download-commitment-pdf']],
-          ['confirmation','Confirmation fournisseur',['confirm-po','report-anomaly']],
-          ['payment','Règlement fournisseur',['authorize-payment']],
+      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment','report-anomaly':'anomaly'};
+      const activeAction = !readOnly && state.form?.po === po.id
+        ? actions.find(a => !a.disabled && kinds[a.key] && kinds[a.key] === state.form.kind)
+        : null;
+      if (!activeAction) state.form = null;
+      if (ctx.compactPO === true && !ctx.decisionOnly) {
+        const confirmed = Boolean(po.confirmed_at || po.status === 'confirmed');
+        const purchaseStatus = po.sent_at ? 'PO transmise'
+          : ({validation:'À soumettre', engaged:'Envoi à attester'})[po.step?.key] || 'À valider';
+        const groups = [
+          ['purchase', 'Achats', purchaseStatus,
+            ['authorize-commitment','submit-po','record-sent','download-commitment-pdf']],
+          ['confirmation', 'Validation fournisseur / Suivi',
+            confirmed ? 'Confirmée' : po.sent_at ? 'En attente fournisseur' : 'En attente d’achat',
+            ['confirm-po','report-anomaly']],
+          ['payment', 'Règlement fournisseur', '', ['authorize-payment']],
         ];
-        for(const [key,title,keys] of groups){
-          const items=actions.filter(a=>keys.includes(a.key));
-          if(!items.length)continue;
-          const section=el(doc,'section','hlc-compact-direction-actions');
-          section.setAttribute('data-hlc-compact-direction-actions','');
-          section.setAttribute('data-hlc-v42-purchase-section',key);
-          section.appendChild(el(doc,'h4','',title));
-          for(const a of items){
-            const label=a.key==='confirm-po'?'Confirmer':a.key==='report-anomaly'?'Signaler une anomalie':a.label;
-            appendAction(section,{...a,label});
+        for (const [key, title, status, keys] of groups) {
+          const items = actions.filter(a => keys.includes(a.key));
+          if (key === 'payment' && !items.length) continue;
+          const section = el(doc, 'section', 'hlc-compact-direction-actions');
+          section.setAttribute('data-hlc-compact-direction-actions', '');
+          section.setAttribute('data-hlc-v42-purchase-section', key);
+          const header = el(doc, 'div', 'hlc-purchase-section-head');
+          header.appendChild(el(doc, 'h4', '', title));
+          if (status) header.appendChild(el(doc, 'span', 'hlc-purchase-section-status', status));
+          section.appendChild(header);
+          for (const action of items) {
+            const label = action.key === 'confirm-po' ? 'Confirmer' : action.key === 'report-anomaly' ? 'Signaler une anomalie' : action.label;
+            appendAction(section, {...action, label});
           }
+          if (activeAction && keys.includes(activeAction.key)) section.appendChild(poForm(po, state.form.kind));
           list.appendChild(section);
         }
-      }else for (const a of actions) appendAction(list,a);
-      if (!actions.length) list.appendChild(el(doc,'p','hlc-empty',ctx.decisionOnly?'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.':'Aucune action d’achat disponible.'));
+      } else {
+        for (const action of actions) appendAction(list, action);
+        if (!actions.length) list.appendChild(el(doc, 'p', 'hlc-empty', ctx.decisionOnly
+          ? 'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.'
+          : 'Aucune action d’achat disponible.'));
+      }
       rootEl.appendChild(list);
-      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment','report-anomaly':'anomaly'};
-      const canOpen = actions.some(a => !a.disabled && kinds[a.key] === state.form?.kind);
-      if (state.form?.po === po.id && !readOnly && canOpen) rootEl.appendChild(poForm(po,state.form.kind));
-      else state.form = null;
+      if (activeAction && (ctx.compactPO !== true || ctx.decisionOnly)) rootEl.appendChild(poForm(po, state.form.kind));
       return rootEl;
     }
 
