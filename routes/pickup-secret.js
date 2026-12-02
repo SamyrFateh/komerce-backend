@@ -565,6 +565,13 @@ router.post('/client-session/open', authenticate, requireRelaisOrAdmin, (req, re
       credential: req.body?.credential, agent: req.user }));
   } catch (err) { next(err); }
 });
+router.get('/client-session/:id', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
+    sessionReply(res, await pickupSession.readClientSession({ sessionId: req.params.id, agent: req.user }));
+  } catch (err) { next(err); }
+});
 router.post('/client-session/:id/scan', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
   try {
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
