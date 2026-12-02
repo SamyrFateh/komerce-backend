@@ -26,8 +26,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Focused session tests and canonical preflight
+      - name: Regenerate canonical security artifacts
         run: |
           test "$(git rev-parse HEAD)" = "e21773532a3b6519a83c7e1570f94f2ddc5c4112"
-          npx jest --runInBand --no-coverage tests/unit/verify-qr-collection.test.js
-          npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
+          npm run security:360
+          git diff --no-color -- docs/SECURITY_360.json docs/SECURITY_360.md
+          git status --short
