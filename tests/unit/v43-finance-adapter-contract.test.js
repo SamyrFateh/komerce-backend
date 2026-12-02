@@ -83,6 +83,20 @@ const route = (c, calls) => async u => {
   if (u.includes('stripe-proofs')) return fx.stripeProofs();
   return {};
 };
+describe('Finance V43 : garde cash selon le contrat canonique', () => {
+  test('état métier, réception partielle et écart proviennent du serveur ; aucune attribution inventée', () => {
+    const w = fx.workspace('KM');
+    w.custody.transfers[0] = { ...w.custody.transfers[0], status: 'pending', state: 'ACCEPTED_PARTIAL', received_net_kmf: 42000, discrepancy_kmf: 8000, proof_ref: 'REC-42' };
+    const s = adapter.build({ caps: caps('admin'), market: 'KM', data: { workspace: w } });
+    expect(s.workspace.reconciliation.awaiting).toEqual({ amount: '50000', currency: 'KMF' });
+    expect(s.workspace.transfers[0]).toMatchObject({ status: 'ACCEPTED_PARTIAL', received: { amount: '42000', currency: 'KMF' }, controlled: null, discrepancy: { amount: '8000', currency: 'KMF' }, proof: 'REC-42' });
+    const out = { innerHTML: '' }; views.render(out, s, 'Garde cash');
+    expect(out.innerHTML).toContain('Transfert partiel accepté');
+    expect(out.innerHTML).toContain('REC-42');
+    expect(out.innerHTML).toContain('ventilation par commande et détenteur');
+    expect(out.innerHTML).not.toContain('En attente de réception');
+  });
+});
 describe('Finance V43 : périmètre, refus, Non projeté', () => {
   test('périmètres : admin = marchés affectés ; responsable = finance.read ; agent relais = marché de son relais ; autres : refusés', () => {
     expect(adapter.scopesFor(caps('admin'))).toEqual(['CM', 'KM']);

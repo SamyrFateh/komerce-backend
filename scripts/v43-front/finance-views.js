@@ -10,7 +10,7 @@
   const num = (v, cur) => { if (v == null) return NP; const n = Number(v); const t = Number.isFinite(n) ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n) : esc(v); return t + (cur ? ' ' + esc(cur) : ''); };
   const mon = m => (m ? num(m.amount, m.currency) : NP);
   const day = d => (d ? esc(String(d).slice(0, 10)) : NP);
-  const STATE = { DECLARED: 'Déclaré', AWAITING_PROOF: 'Preuve attendue', TO_CONTROL: 'À contrôler', pending: 'En attente', verified: 'Vérifié', disputed: 'Contesté', PAID: 'Payé', ISSUED: 'Émise', OUTSTANDING: 'Dû', requires_action: 'À traiter' };
+  const STATE = { DECLARED: 'Déclaré', AWAITING_PROOF: 'Preuve attendue', TO_CONTROL: 'À contrôler', ACCEPTED: 'Transfert accepté', ACCEPTED_PARTIAL: 'Transfert partiel accepté', REFUSED: 'Refusée', CLOSED: 'Réception finale contrôlée', CONTROL_REJECTED: 'Contrôle rejeté', pending: 'En attente', verified: 'Vérifié', disputed: 'Contesté', PAID: 'Payé', ISSUED: 'Émise', OUTSTANDING: 'Dû', requires_action: 'À traiter' };
   const st = s => (s == null ? NP : esc(STATE[s] || s));
   const tbl = (cols, rows) => '<div class="sheet"><table class="table"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + cols.length + '">Aucune ligne</td></tr>') + '</tbody></table></div>';
   const panel = (t, b) => '<section class="panel"><h2>' + t + '</h2>' + b + '</section>';
@@ -48,13 +48,15 @@
   function valider(s) {
     const w = s.workspace, parts = [];
     parts.push(s.rights.central ? (s.settlements ? panel('Règlements de marché', tbl(['Montant', 'État', 'Source', 'Demandé', 'Payé', 'Référence de paiement', 'Reçu'], s.settlements.rows.map(r => [mon(r.amount), st(r.status), esc(r.source || '—'), day(r.requestedAt), day(r.paidAt), esc(r.paymentReference || '—'), day(r.receivedAt)]))) : panel('Règlements de marché', np('lecture non fournie par le serveur.'))) : panel('Règlements de marché', np('réservés à la finance centrale.')));
-    parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Montant', 'De', 'Vers', 'Destination', 'Preuve'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || '—')]))) : '');
+    parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Déclaré', 'Reçu', 'Contrôlé', 'De', 'Vers', 'Destination', 'Preuve / motif'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), mon(t.received), mon(t.controlled), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || t.refusal || '—')]))) : '');
     return parts.join('');
   }
   function garde(s) {
     const w = s.workspace; if (!w) return panel('Garde par relais et agent', np('lecture non fournie.'));
     return panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
-      + panel('Dépôts', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
+      + panel('Mouvements de garde', w.transfers.map(t => '<div class="line"><div class="grow"><b>' + esc(t.ref || '—') + ' · ' + esc(t.from || '—') + ' → ' + esc(t.to || t.destination || '—') + '</b><p class="muted">' + st(t.status) + (t.proof ? ' · Réception : ' + esc(t.proof) : '') + (t.refusal ? ' · ' + esc(t.refusal) : '') + '</p><p>Déclaré : ' + mon(t.amount) + (t.received ? ' · Reçu : ' + mon(t.received) : '') + (t.controlled ? ' · Contrôlé : ' + mon(t.controlled) : '') + (t.discrepancy ? ' · Écart : ' + mon(t.discrepancy) : '') + '</p></div></div>').join('') || '<p class="muted">Aucune remise déclarée.</p>')
+      + panel('Attribution aux encaissements', np('la ventilation par commande et détenteur n’est pas fournie par le serveur.'))
+      + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
       + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
   }
   function psp(s, period) {
