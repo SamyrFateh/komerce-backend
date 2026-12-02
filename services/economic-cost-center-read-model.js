@@ -8,8 +8,8 @@
  * @outputs       scoped_centers_families_resources_posts, latest_budget_revisions, outstanding_commitments, explicit_actual_coverage_status
  * @depends       db, middleware/require-pricing-global-authority.js, services/market-delegation-service.js, services/fx-authority.js, services/cost-allocation/real-margin-shadow.js, services/economic-cost-write-authority.js, services/economic-cost-reference-service.js, services/pricing-period-structure.js, services/customer-handoff-reconciliation.js, services/cost-allocation/cost-types.js, services/cost-allocation/cost-expectation.js, services/pricing-risk-period.js
  * @used-by       routes/admin-pricing-workspace.js
- * @db-read       markets, users, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts, economic_cost_budget_revisions, economic_cost_commitments, economic_cost_commitment_movements, economic_structure_cost_events, international_shipments, international_shipment_events, international_shipment_relay_receipts, international_shipment_hub_units, international_n1_reconciliations, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, purchase_lines, supplier_execution_payments, supplier_payment_settlements, refunds, international_shipment_charges, customs_shipments, customs_shipment_parcels, parcels, parcel_items, scans, order_item_real_cost_allocations, economic_group_period_closures, economic_risk_cost_events, economic_risk_watermark_events
- * @db-write      economic_group_period_closures
+ * @db-read       markets, users, economic_cost_centers, economic_cost_families, economic_cost_resources, economic_cost_posts, economic_cost_budget_revisions, economic_cost_commitments, economic_cost_commitment_movements, economic_structure_cost_events, economic_period_expense_events, economic_period_expense_reviews, international_shipments, international_shipment_events, international_shipment_relay_receipts, international_shipment_hub_units, international_n1_reconciliations, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, order_items, orders, purchase_lines, supplier_execution_payments, supplier_payment_settlements, refunds, international_shipment_charges, customs_shipments, customs_shipment_parcels, parcels, parcel_items, scans, order_item_real_cost_allocations, economic_group_period_closures, economic_risk_cost_events, economic_risk_watermark_events
+ * @db-write      economic_group_period_closures, economic_period_expense_reviews
  * @db-txn        service_owned_read_only_repeatable_read_and_serializable_close
  * @doctrine      exact_market_scope, budget_is_not_realized_cost, no_fake_zero, group_raw_not_delegated
  * @impact-areas  economic-engine, finance, market-authorization
@@ -561,6 +561,7 @@ async function loadPeriodRecognitionEvidence(client, marketId, periodStart) {
                          FROM eligible GROUP BY cost_type) t) AS cost_type_evidence
        FROM eligible`, [[...handoffs.keys()], RECONCILIABLE_VARIABLE_COST_TYPES, LEGACY_UNJUSTIFIED_SOURCE]);
   const completeParcels=completeCostParcelCount(costs.line_evidence);
+  const periodExpenseEvidence=await loadPeriodExpenseEvidence(client,marketId,periodStart);
   return {
     candidateHandoffParcelCount: candidates.size,
     handoffParcelCount: handoffs.size,
@@ -573,6 +574,7 @@ async function loadPeriodRecognitionEvidence(client, marketId, periodStart) {
     fullyCoveredParcelCount: completeParcels,
     documentedParcelVariableCostKmf: costs.amount_kmf,
     variableCostBreakdown: projectRecognizedVariableCosts(costs.cost_type_evidence,costs.amount_kmf),
+    periodExpenseEvidence,
     coverage: 'DOCUMENTED_EVENTS_ONLY',
   };
 }
@@ -637,6 +639,68 @@ function completeCostParcelCount(lines) {
   }
   return [...parcels.values()].filter(Boolean).length;
 }
+// Only variable_kmf is additive: the fixed part is already recognized in N3.
+function projectPeriodExpenseEvidence({facts,reviewHash,sharedOutstanding,marketId,periodStart}){
+  const unavailable={status:'NOT_RECONCILED',documentedVariableKmf:null,evidenceHash:null,reviewed:false,byPost:{},sharedAllocationPending:null};
+  if(!Array.isArray(facts)||typeof sharedOutstanding!=='boolean')return unavailable;
+  let variable=0n;
+  const byPost={},ids=new Set();
+  for(const f of facts){
+    if(!f||typeof f.id!=='string'||typeof f.post_id!=='string'||ids.has(f.id)||
+      (marketId!==null&&f.market_id!==marketId))return unavailable;
+    const a=cents(f.variable_kmf),b=cents(f.fixed_kmf),total=cents(f.total_kmf);
+    if(a===null||b===null||total===null||a+b!==total)return unavailable;
+    ids.add(f.id);variable+=a;
+    const p=byPost[f.post_id]||(byPost[f.post_id]={variable:0n,fixed:0n,total:0n,facts:[]});
+    p.variable+=a;p.fixed+=b;p.total+=total;
+    p.facts.push({id:f.id,eventKind:f.event_kind,adjustsId:f.adjusts_event_id??null,
+      currency:f.currency,totalNative:f.total_native,evidenceRef:f.evidence_ref,
+      fixedKmf:f.fixed_kmf,variableKmf:f.variable_kmf,totalKmf:f.total_kmf});
+  }
+  const hash=createHash('sha256').update(JSON.stringify(['V13_PERIOD_EXPENSE_REVIEW',marketId,periodStart,[...facts].sort((a,b)=>a.id.localeCompare(b.id))])).digest('hex');
+  const reviewed=reviewHash===hash;
+  return {status:!reviewed?'REVIEW_REQUIRED':sharedOutstanding?'SHARED_VARIABLE_UNALLOCATED':'REVIEWED',
+    documentedVariableKmf:facts.length||reviewed?eurString(variable):null,evidenceHash:hash,reviewed,
+    sharedAllocationPending:sharedOutstanding,
+    byPost:Object.fromEntries(Object.entries(byPost).map(([id,p])=>[id,{variableKmf:eurString(p.variable),fixedKmf:eurString(p.fixed),totalKmf:eurString(p.total),facts:p.facts}]))};
+}
+async function loadPeriodExpenseEvidence(client,marketId,periodStart){
+  const {rows:[data]}=await client.query(
+    `SELECT COALESCE((SELECT jsonb_agg(to_jsonb(e)||jsonb_build_object('total_native',e.total_native::text,'fixed_native',e.fixed_native::text,
+        'variable_native',e.variable_native::text,'total_kmf',e.total_kmf::text,'fixed_kmf',e.fixed_kmf::text,'variable_kmf',e.variable_kmf::text,
+        'fx_rate_to_kmf',e.fx_rate_to_kmf::text) ORDER BY e.id) FROM economic_period_expense_events e
+      WHERE e.period_start=$2::date AND ($1::uuid IS NULL OR e.market_id=$1)),'[]'::jsonb) AS facts,
+      (SELECT evidence_hash FROM economic_period_expense_reviews WHERE market_id IS NOT DISTINCT FROM $1::uuid
+        AND period_start=$2::date ORDER BY id DESC LIMIT 1) AS review_hash,
+      CASE WHEN $1::uuid IS NULL THEN false ELSE EXISTS(
+        SELECT 1 FROM economic_period_expense_events e WHERE e.market_id IS NULL AND e.period_start=$2::date
+        GROUP BY e.post_id HAVING SUM(e.variable_kmf)<>0) END AS shared_outstanding`,[marketId,periodStart]);
+  return projectPeriodExpenseEvidence({facts:data?.facts,reviewHash:data?.review_hash,
+    sharedOutstanding:data?.shared_outstanding,marketId,periodStart});
+}
+async function reviewPeriodExpenses(actor,raw){
+  const input=validate(raw);
+  if(raw.attested!==true||typeof raw.evidenceHash!=='string'||!/^[a-f0-9]{64}$/.test(raw.evidenceHash)||
+    typeof raw.evidenceRef!=='string'||raw.evidenceRef.trim().length<3||raw.evidenceRef.trim().length>1000)
+    throw error('economic_period_expense_review_invalid',400,'Attestation et justificatif de revue requis');
+  if(monthShift(input.periodStart,1)>new Date().toISOString().slice(0,10))
+    throw error('economic_period_expense_month_open',409,'Le mois est toujours en cours');
+  const central=await costAuthority.classifyActor(actor,input.marketCode),client=await db.getClient();
+  try{
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    const marketId=await resolveScope(client,actor,input.marketCode,central);
+    await costAuthority.check(client,actor,input.marketCode,marketId,central,'actual',{record:true});
+    const snapshot=await loadPeriodExpenseEvidence(client,marketId,input.periodStart);
+    if(snapshot.evidenceHash!==raw.evidenceHash)
+      throw error('economic_period_expense_evidence_changed',409,'Les preuves ont changé. Rechargez la période.');
+    const {rows}=await client.query(
+      `INSERT INTO economic_period_expense_reviews(market_id,period_start,evidence_hash,evidence_ref,recorded_by)
+       VALUES($1,$2,$3,$4,$5) ON CONFLICT(market_id,period_start,evidence_hash) DO NOTHING RETURNING id`,
+       [marketId,input.periodStart,raw.evidenceHash,raw.evidenceRef.trim(),actor.id]);
+    await client.query('COMMIT');
+    return {outcome:rows.length?'created':'replayed',periodStart:input.periodStart};
+  }catch(e){try{await client.query('ROLLBACK');}catch(_){}if(e.code==='40001'||e.code==='40P01')throw error('economic_period_expense_evidence_changed',409,'Les preuves ont changé. Rechargez la période.');throw e;}finally{client.release();}
+}
 function projectGroupPeriodResult(recognition, structure, reviewedRisk) {
   // A known empty handoff cohort is zero; an absent/incomplete denominator is not.
   const noHandoffs=recognition.candidateHandoffParcelCount===0&&recognition.handoffParcelCount===0;
@@ -645,22 +709,26 @@ function projectGroupPeriodResult(recognition, structure, reviewedRisk) {
   const refunds = recognition.confirmedRefundCount === 0 ? 0n : cents(recognition.confirmedRefundKmf);
   const fixed = Number.isFinite(structure.recognizedKmf) ? cents(structure.recognizedKmf.toFixed(2)) : null;
   const risk = reviewedRisk.amountKmf == null ? null : cents(reviewedRisk.amountKmf);
+  const periodEvidence=recognition.periodExpenseEvidence;
+  const periodVariable=periodEvidence?.status==='REVIEWED'?cents(periodEvidence.documentedVariableKmf):null;
   const reasons = [];
   if (recognition.candidateHandoffParcelCount !== recognition.handoffParcelCount || sales === null || recognition.pricedHandoffUnits !== recognition.attestedUnits) reasons.push('SALES_INCOMPLETE');
   if (transactionCosts === null || recognition.fullyCoveredParcelCount !== recognition.handoffParcelCount) reasons.push('VARIABLE_COSTS_INCOMPLETE');
   if (refunds === null) reasons.push('REFUNDS_INCOMPLETE');
   if (fixed === null) reasons.push('STRUCTURE_INCOMPLETE');
   if (risk === null) reasons.push('RISK_REVIEW_INCOMPLETE');
+  if(periodVariable===null)reasons.push(periodEvidence?.status==='SHARED_VARIABLE_UNALLOCATED'?'SHARED_PERIOD_VARIABLE_UNALLOCATED':'PERIOD_EXPENSE_REVIEW_INCOMPLETE');
   if (reasons.length) return {status:'NOT_RECONCILED',reasons,resultKmf:null};
 
   const netSales = sales - refunds;
-  const variableCosts = transactionCosts + risk;
+  const variableCosts = transactionCosts + risk + periodVariable;
   const contribution = netSales - variableCosts;
   return {
     status:'PROVISIONAL',reasons:[],
     netSalesKmf:eurString(netSales),
     variableCostKmf:eurString(variableCosts),
     actualRiskKmf:eurString(risk),
+    periodVariableCostKmf:eurString(periodVariable),
     contributionKmf:eurString(contribution),
     structureKmf:eurString(fixed),
     resultKmf:eurString(contribution-fixed),
@@ -712,6 +780,8 @@ async function loadGroupPeriodApproval(client, periodStart, result) {
          UNION ALL SELECT 'risk-review',to_jsonb(w) FROM economic_risk_watermark_events w CROSS JOIN bounds
            WHERE w.closed_through>=hi
          UNION ALL SELECT 'structure',to_jsonb(e) FROM economic_structure_cost_events e CROSS JOIN bounds WHERE e.economic_from<hi AND e.economic_to>lo
+         UNION ALL SELECT 'period-expense',to_jsonb(e) FROM economic_period_expense_events e WHERE e.period_start=$1::date
+         UNION ALL SELECT 'period-expense-review',to_jsonb(e) FROM economic_period_expense_reviews e WHERE e.period_start=$1::date AND e.market_id IS NULL
          UNION ALL SELECT 'shipment-charge',to_jsonb(c) FROM international_shipment_charges c JOIN affected_economic_shipments h ON h.shipment_id=c.shipment_id
          UNION ALL SELECT 'shipment-reconciliation',to_jsonb(n) FROM international_n1_reconciliations n JOIN affected_economic_shipments h ON h.shipment_id=n.shipment_id
          UNION ALL SELECT 'shipment-customs',jsonb_build_array(c.id,c.declared_at)
@@ -846,7 +916,7 @@ const ACTIVITY_MONEY_FIELDS=new Set([
   'freightCustomsSubtotalKmf','purchaseKmf','freightCustomsKmf','costPerKgKmf','observedAmountKmf',
   'otherTransportKmf','documentedSubtotalKmf','fullEconomicCostKmf','minCostPerKgKmf','maxCostPerKgKmf',
   'observedNetSalesKmf','documentedHandoffSalesKmf','confirmedRefundKmf','documentedParcelVariableCostKmf',
-  'transportKmf','revenueBasisKmf','variableCostsKmf','actualRiskKmf','contributionKmf',
+  'transportKmf','revenueBasisKmf','variableCostsKmf','actualRiskKmf','contributionKmf','periodVariableCostKmf','documentedVariableKmf','fixedKmf','variableKmf','totalKmf',
   'structureKmf','resultKmf','remainingKmf','recognizedKmf','marketDirectKmf','groupSharedKmf'
 ]);
 async function projectActivityCurrency(client,currency,activity,profitability,sourceCostObservations){
@@ -884,10 +954,10 @@ function fixedCoveragePercent(result){
   return fixed!==null&&fixed>0n&&contribution!==null?eurString(roundHalfEven(contribution*100n,fixed,2)):null;
 }
 async function periodResultDisplay(client,result,currency){
-  const display={currency,fxStatus:'NO_RESULT',fxLegs:[],result:null,contribution:null,netSales:null,variableCost:null,actualRisk:null,structure:null};
+  const display={currency,fxStatus:'NO_RESULT',fxLegs:[],result:null,contribution:null,netSales:null,variableCost:null,actualRisk:null,structure:null,periodVariableCost:null};
   if(result.resultKmf==null)return display;
   try{
-    const keys=['result','contribution','netSales','variableCost','actualRisk','structure'];
+    const keys=['result','contribution','netSales','variableCost','actualRisk','structure','periodVariableCost'];
     const values=await convertMany({amounts:keys.map(key=>result[key+'Kmf']),from:'KMF',to:currency,client});
     keys.forEach((key,i)=>{display[key]=values[i].amount_text;});
     display.fxLegs=values[0].legs;
@@ -895,7 +965,7 @@ async function periodResultDisplay(client,result,currency){
     return display;
   }catch(e){
     if(e instanceof FxError&&e.code==='fx_rate_unavailable')
-      return {currency,fxStatus:'FX_UNAVAILABLE',fxLegs:[],result:null,contribution:null,netSales:null,variableCost:null,actualRisk:null,structure:null};
+      return {currency,fxStatus:'FX_UNAVAILABLE',fxLegs:[],result:null,contribution:null,netSales:null,variableCost:null,actualRisk:null,structure:null,periodVariableCost:null};
     throw e;
   }
 }
@@ -954,7 +1024,7 @@ async function projectHubActivity({centers,families,posts,structureEvents},proje
 async function readConsolidatedReferences(client,periodStart,projectStructure){
   const {rows:posts}=await client.query(
     `SELECT p.id,c.code AS center_code,c.market_id,m.code AS market_code,p.label,
-        (p.structure_charge_id IS NOT NULL) AS "acceptsStructureActual",
+        (p.structure_charge_id IS NOT NULL AND p.economic_nature='FIXED') AS "acceptsStructureActual",
         b.amount_eur::text AS budget_eur
        FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
        LEFT JOIN markets m ON m.id=c.market_id
@@ -1014,7 +1084,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const {rows:resources}=await client.query(
       'SELECT r.id,r.center_id,r.code,r.label,r.resource_kind FROM economic_cost_resources r JOIN economic_cost_centers c ON c.id=r.center_id WHERE c.market_id IS NOT DISTINCT FROM $1::uuid ORDER BY r.code,r.id',[marketId]);
     const {rows:posts}=await client.query(
-      `SELECT p.id,p.center_id,p.family_id,p.resource_id,p.code,p.label,p.economic_nature,p.allocation_perimeter,p.allocation_basis,(p.structure_charge_id IS NOT NULL) AS "acceptsStructureActual",
+      `SELECT p.id,p.center_id,p.family_id,p.resource_id,p.code,p.label,p.economic_nature,p.allocation_perimeter,p.allocation_basis,(p.structure_charge_id IS NOT NULL AND p.economic_nature='FIXED') AS "acceptsStructureActual",
         b.revision AS budget_revision,b.currency AS budget_currency,b.amount_native::text AS budget_native,b.amount_eur::text AS budget_eur
        FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id
        LEFT JOIN LATERAL (
@@ -1057,7 +1127,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const {rows:structureEvents}=await client.query(
       `SELECT e.id,p.id AS post_id,p.center_id,e.amount_kmf::text AS amount_kmf,
         e.currency,e.evidence_ref,e.event_kind,
-        CASE WHEN e.event_kind='ACCRUAL' AND e.amount_original>0
+        CASE WHEN p.economic_nature='FIXED' AND e.event_kind='ACCRUAL' AND e.amount_original>0
           AND NOT EXISTS (SELECT 1 FROM economic_structure_cost_events corr WHERE corr.adjusts_event_id=e.id)
           THEN (e.amount_original-COALESCE((SELECT SUM(m.amount_native) FROM economic_cost_commitment_movements m WHERE m.structure_event_id=e.id),0))::text END AS consumable_native,
         (e.economic_from>=($2::date::timestamp AT TIME ZONE 'UTC')
@@ -1084,6 +1154,10 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     if (profitability) {
       profitability.salesEvidence = salesEvidence;
       profitability.recognitionEvidence = await loadPeriodRecognitionEvidence(client, marketId, input.periodStart);
+    }
+    for(const p of model)if(p.referenceSourceStatus==='PERIOD_RESIDUAL'){
+      p.periodExpenseEvidence=profitability?.recognitionEvidence?.periodExpenseEvidence?.byPost?.[p.id]??null;
+      p.acceptsPeriodActual=true;
     }
     let displayCurrency=marketId===null?'EUR':null;
     if(marketId===null&&profitability){
@@ -1124,4 +1198,4 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
       ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,recognizedPostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={projectPeriodExpenseEvidence,reviewPeriodExpenses,projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};

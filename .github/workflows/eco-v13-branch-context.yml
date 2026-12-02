@@ -7,6 +7,9 @@ on:
       - '.github/workflows/eco-v13-branch-context.yml'
       - 'services/economic-cost-post-actual-service.js'
       - 'services/economic-cost-reference-service.js'
+      - 'services/economic-cost-center-read-model.js'
+      - 'routes/admin-pricing-workspace.js'
+      - 'tests/unit/economic-cost-center-read-model.test.js'
       - 'migrations/464_economic_period_expense_events.sql'
       - 'tests/unit/economic-period-expense-service.test.js'
 permissions:

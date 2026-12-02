@@ -1117,3 +1117,11 @@ migration: 464
 section: ### 4.8 Pricing et économie (tables live + 2 objets visés)
 role: Faits de dépenses variables de période hors coûts transactionnels, justificatifs et ventilation native/KMF conservée, part fixe liée au journal N3 et annulation append-only ; aucune donnée initiale ni activation.
 -->
+
+<!-- schema-pending
+object: economic_period_expense_reviews
+kind: table
+migration: 464
+section: ### 4.8 Pricing et économie (tables live + 2 objets visés)
+role: Attestation immuable du jeu exact de dépenses variables de période, par mois et périmètre ; un fait tardif invalide la revue précédente.
+-->

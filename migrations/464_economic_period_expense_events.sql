@@ -83,7 +83,7 @@ BEGIN
   IF NEW.fixed_event_id IS NOT NULL THEN
     SELECT * INTO STRICT fact FROM public.economic_structure_cost_events WHERE id=NEW.fixed_event_id;
     IF fact.charge_id IS DISTINCT FROM charge OR fact.market_id IS DISTINCT FROM NEW.market_id
-      OR fact.scope_kind<>CASE WHEN NEW.market_id IS NULL THEN 'GROUP' ELSE 'MARKET_DIRECT' END
+      OR fact.scope_kind<>(CASE WHEN NEW.market_id IS NULL THEN 'GROUP' ELSE 'MARKET_DIRECT' END)
       OR fact.event_kind<>NEW.event_kind OR fact.currency<>NEW.currency
       OR fact.amount_original<>NEW.fixed_native OR fact.amount_kmf<>NEW.fixed_kmf
       OR fact.fx_rate_to_kmf<>NEW.fx_rate_to_kmf OR fact.evidence_ref<>NEW.evidence_ref
@@ -153,3 +153,30 @@ END;
 $$;
 CREATE TRIGGER trg_period_post_identity BEFORE UPDATE OF center_id,family_id,code,economic_nature,structure_charge_id ON public.economic_cost_posts
 FOR EACH ROW EXECUTE FUNCTION public.guard_period_post_identity();
+
+-- Explicit month/scope review of the immutable variable period fact set.
+CREATE TABLE public.economic_period_expense_reviews (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  market_id uuid REFERENCES public.markets(id) ON DELETE RESTRICT,
+  period_start date NOT NULL CHECK (EXTRACT(DAY FROM period_start)=1),
+  evidence_hash text NOT NULL CHECK (evidence_hash ~ '^[a-f0-9]{64}$'),
+  evidence_ref text NOT NULL CHECK (char_length(btrim(evidence_ref)) BETWEEN 3 AND 1000),
+  recorded_by uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE NULLS NOT DISTINCT (market_id,period_start,evidence_hash)
+);
+CREATE TRIGGER trg_period_expense_review_immutable BEFORE UPDATE OR DELETE ON public.economic_period_expense_reviews
+FOR EACH ROW EXECUTE FUNCTION public.reject_period_expense_mutation();
+-- Mixed invoices must be matched whole, not via a second consumption of N3.
+CREATE FUNCTION public.guard_mixed_commitment_consumption() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.kind='CONSUME_STRUCTURE' AND EXISTS(
+    SELECT 1 FROM public.economic_period_expense_events e WHERE e.fixed_event_id=NEW.structure_event_id
+  ) THEN
+    RAISE EXCEPTION 'economic_mixed_commitment_requires_whole_fact' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_mixed_commitment_consumption BEFORE INSERT ON public.economic_cost_commitment_movements
+FOR EACH ROW EXECUTE FUNCTION public.guard_mixed_commitment_consumption();

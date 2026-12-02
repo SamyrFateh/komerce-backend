@@ -4,7 +4,7 @@ const mockQuery=jest.fn(),mockRelease=jest.fn(),mockClient=jest.fn(),mockGrant=j
 jest.mock('../../db',()=>({getClient:(...a)=>mockClient(...a)}));
 jest.mock('../../middleware/require-pricing-global-authority',()=>({hasPricingGlobalAuthority:(...a)=>mockGrant(...a)}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:(...a)=>mockAuthz(...a)}));
-const {projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
+const {projectPeriodExpenseEvidence,projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
 const client={query:mockQuery,release:mockRelease},actor={id:'actor',role:'admin'},month='2026-01-01';
 const ok=(rows=[])=>({rows});
 beforeEach(()=>{jest.resetAllMocks();mockClient.mockResolvedValue(client);mockGrant.mockResolvedValue(true);});
@@ -16,6 +16,7 @@ function projection(postRows=[],commitmentRows=[],structureRows=[],market=false)
     {parcel_id:'parcel-a',parcel_status:'collected',pickup_method:'PICKUP_CODE',units:4},
     {parcel_id:'parcel-b',parcel_status:'collected',pickup_method:'UNSUPPORTED',units:99},
   ])).mockResolvedValueOnce(ok([{count:1,amount_kmf:'500.00'}])).mockResolvedValueOnce(ok([{covered_units:4,amount_kmf:'1000.00'}])).mockResolvedValueOnce(ok([{parcel_count:1,amount_kmf:'315.25',line_evidence:[],cost_type_evidence:[{cost_type:'payment',amount_kmf:'15.25',parcel_count:1,line_count:1},{cost_type:'product_purchase',amount_kmf:'300.00',parcel_count:1,line_count:1}]}]));
+  mockQuery.mockResolvedValueOnce(ok([{facts:[],review_hash:null,shared_outstanding:false}]));
   if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
   else mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok([{currency:'XAF'}]));
   // FX rate unavailable on the synthetic read, then COMMIT.
@@ -55,7 +56,7 @@ test('market delegation resolves exact market and no other scope is queried',asy
   expect(result.profitability.recognitionEvidence).toEqual({candidateHandoffParcelCount:2,handoffParcelCount:1,attestedUnits:4,
     confirmedRefundCount:1,confirmedRefundKmf:'500.00',pricedHandoffUnits:4,documentedHandoffSalesKmf:'1000.00',parcelCostEvidenceCount:1,fullyCoveredParcelCount:0,
     documentedParcelVariableCostKmf:'315.25',variableCostBreakdown:{basis:'CUSTOMER_HANDOFF_MONTH_UTC',status:'OBSERVED_CONSERVED',decisional:false,
-      byType:{payment:{observedAmountKmf:'15.25',coveredParcels:1,coveredLines:1},product_purchase:{observedAmountKmf:'300.00',coveredParcels:1,coveredLines:1}}},coverage:'DOCUMENTED_EVENTS_ONLY'});
+      byType:{payment:{observedAmountKmf:'15.25',coveredParcels:1,coveredLines:1},product_purchase:{observedAmountKmf:'300.00',coveredParcels:1,coveredLines:1}}},periodExpenseEvidence:{status:'REVIEW_REQUIRED',documentedVariableKmf:null,evidenceHash:expect.any(String),reviewed:false,byPost:{},sharedAllocationPending:false},coverage:'DOCUMENTED_EVENTS_ONLY'});
   for (const call of mockQuery.mock.calls.filter(([sql]) => sql.includes('FROM scans s') || sql.includes('FROM refunds r JOIN'))) {
     expect(call[1]).toEqual(['market-CM','2026-01-01','2026-02-01']);
   }
@@ -210,14 +211,14 @@ test('recorded balance conserves budget, remaining commitments and actual eviden
 test('group result conserves cents and stays provisional after risk review',()=>{
   const recognition={documentedHandoffSalesKmf:'1000.00',pricedHandoffUnits:2,attestedUnits:2,
     documentedParcelVariableCostKmf:'315.25',parcelCostEvidenceCount:1,fullyCoveredParcelCount:1,candidateHandoffParcelCount:1,handoffParcelCount:1,
-    confirmedRefundCount:1,confirmedRefundKmf:'100.02'};
+    confirmedRefundCount:1,confirmedRefundKmf:'100.02',periodExpenseEvidence:{status:'REVIEWED',documentedVariableKmf:'0.00'}};
   const structure={recognizedKmf:200.12};
   expect(projectGroupPeriodResult(recognition,structure,{amountKmf:null})).toEqual({
     status:'NOT_RECONCILED',reasons:['RISK_REVIEW_INCOMPLETE'],resultKmf:null,
   });
   expect(projectGroupPeriodResult(recognition,structure,{amountKmf:'50.01'})).toEqual({
     status:'PROVISIONAL',reasons:[],netSalesKmf:'899.98',variableCostKmf:'365.26',
-    actualRiskKmf:'50.01',contributionKmf:'534.72',structureKmf:'200.12',resultKmf:'334.60',
+    actualRiskKmf:'50.01',periodVariableCostKmf:'0.00',contributionKmf:'534.72',structureKmf:'200.12',resultKmf:'334.60',
   });
   expect(projectGroupPeriodResult({...recognition,fullyCoveredParcelCount:0},structure,{amountKmf:'0.00'}))
     .toMatchObject({status:'NOT_RECONCILED',reasons:['VARIABLE_COSTS_INCOMPLETE']});
@@ -236,7 +237,7 @@ test('a single cost, or a single fully covered line, cannot complete a parcel',(
 });
 test('known empty handoff month retains fixed costs; missing proof never becomes zero',()=>{
   const empty={candidateHandoffParcelCount:0,handoffParcelCount:0,pricedHandoffUnits:0,attestedUnits:0,
-    fullyCoveredParcelCount:0,confirmedRefundCount:0,documentedHandoffSalesKmf:null,documentedParcelVariableCostKmf:null};
+    fullyCoveredParcelCount:0,confirmedRefundCount:0,documentedHandoffSalesKmf:null,documentedParcelVariableCostKmf:null,periodExpenseEvidence:{status:'REVIEWED',documentedVariableKmf:'0.00'}};
   expect(projectGroupPeriodResult(empty,{recognizedKmf:100},{amountKmf:'0.00'})).toMatchObject({status:'PROVISIONAL',resultKmf:'-100.00'});
   expect(projectGroupPeriodResult({...empty,candidateHandoffParcelCount:1},{recognizedKmf:100},{amountKmf:'0.00'})).toMatchObject({status:'NOT_RECONCILED',reasons:expect.arrayContaining(['SALES_INCOMPLETE'])});
 });
@@ -382,4 +383,23 @@ test('period actual split refuses implicit or inconsistent allocation, invalid c
  }
  expect(()=>splitActualMoney({...input,amountNative:'1.00',fixedNative:'0.01',variableNative:'0.99'},'0.001')).toThrow();
  expect(()=>splitActualMoney({currency:'KMF',amountNative:'10',fixedNative:'10',variableNative:'0'},'2')).toThrow();
+});
+
+test('period expense review distinguishes absent evidence from attested zero and detects late facts',()=>{
+ const base={marketId:null,periodStart:'2026-01-01',sharedOutstanding:false};
+ const empty=projectPeriodExpenseEvidence({...base,facts:[]});
+ expect(empty).toMatchObject({status:'REVIEW_REQUIRED',documentedVariableKmf:null});
+ expect(projectPeriodExpenseEvidence({...base,facts:[],reviewHash:empty.evidenceHash})).toMatchObject({status:'REVIEWED',documentedVariableKmf:'0.00'});
+ const fact={id:'f',post_id:'p',market_id:null,variable_kmf:'40.00',fixed_kmf:'60.00',total_kmf:'100.00'};
+ const late=projectPeriodExpenseEvidence({...base,facts:[fact],reviewHash:empty.evidenceHash});
+ expect(late).toMatchObject({status:'REVIEW_REQUIRED',documentedVariableKmf:'40.00',byPost:{p:{fixedKmf:'60.00',variableKmf:'40.00',totalKmf:'100.00'}}});
+ expect(projectPeriodExpenseEvidence({...base,facts:[fact],reviewHash:late.evidenceHash})).toMatchObject({status:'REVIEWED',documentedVariableKmf:'40.00'});
+ expect(projectPeriodExpenseEvidence({...base,facts:[{...fact,total_kmf:'99.99'}]}).status).toBe('NOT_RECONCILED');
+});
+test('result subtracts period variable exactly once, never total invoice or unallocated common costs',()=>{
+ const recognition={candidateHandoffParcelCount:0,handoffParcelCount:0,pricedHandoffUnits:0,attestedUnits:0,fullyCoveredParcelCount:0,confirmedRefundCount:0};
+ const fixed={recognizedKmf:60},risk={amountKmf:'0.00'};
+ expect(projectGroupPeriodResult({...recognition,periodExpenseEvidence:{status:'REVIEWED',documentedVariableKmf:'40.00'}},fixed,risk)).toMatchObject({resultKmf:'-100.00',periodVariableCostKmf:'40.00',contributionKmf:'-40.00',structureKmf:'60.00'});
+ expect(projectGroupPeriodResult({...recognition,periodExpenseEvidence:{status:'REVIEW_REQUIRED',documentedVariableKmf:'40.00'}},fixed,risk)).toMatchObject({resultKmf:null,reasons:['PERIOD_EXPENSE_REVIEW_INCOMPLETE']});
+ expect(projectGroupPeriodResult({...recognition,periodExpenseEvidence:{status:'SHARED_VARIABLE_UNALLOCATED',documentedVariableKmf:'0.00'}},fixed,risk)).toMatchObject({resultKmf:null,reasons:['SHARED_PERIOD_VARIABLE_UNALLOCATED']});
 });

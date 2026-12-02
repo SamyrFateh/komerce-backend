@@ -39,10 +39,10 @@ const marketDelegationCatalog = require('../services/market-delegation-catalog-s
 const pricingPeriodStructure = require('../services/pricing-period-structure');
 const marketChargeReference = require('../services/market-structure-charge-reference');
 const marketCostAttribution = require('../services/market-cost-attribution-service');
-const { readCostCenters, closeGroupPeriod } = require('../services/economic-cost-center-read-model');
+const { readCostCenters, closeGroupPeriod, reviewPeriodExpenses } = require('../services/economic-cost-center-read-model');
 const { reviseBudget } = require('../services/economic-cost-budget-service');
 const { openCommitment, moveCommitment } = require('../services/economic-cost-commitment-service');
-const { recordPostActual } = require('../services/economic-cost-post-actual-service');
+const { recordPostActual, recordPeriodPostActual, reversePeriodPostActual } = require('../services/economic-cost-post-actual-service');
 const { createPost, initializeCostReferences, configureReference } = require('../services/economic-cost-reference-service');
 const { decorateMarketDecision, projectPeriodDecisionEvidence } = marketDecisionProjection;
 
@@ -316,11 +316,25 @@ router.post('/market/:marketCode/cost-centers/commitments/:commitmentId/movement
 async function recordCostPostActual(req,res,next){
   try{
     const b=req.body||{};
-    const result=await recordPostActual(req.user,{marketCode:req.workspaceMarket?.code||null,postId:req.params.postId,periodStart:b.periodStart,currency:b.currency,amountNative:b.amountNative,evidenceRef:b.evidenceRef});
+    const base={marketCode:req.workspaceMarket?.code||null,postId:req.params.postId,periodStart:b.periodStart,currency:b.currency,amountNative:b.amountNative,evidenceRef:b.evidenceRef};
+    let result;
+    if(b.kind==='PERIOD_EXPENSE')result=await recordPeriodPostActual(req.user,{...base,fixedNative:b.fixedNative,variableNative:b.variableNative,splitEvidenceRef:b.splitEvidenceRef,nonOverlapEvidenceRef:b.nonOverlapEvidenceRef});
+    else if(b.kind==='PERIOD_REVERSAL')result=await reversePeriodPostActual(req.user,{...base,adjustsId:b.adjustsId});
+    else if(b.kind===undefined||b.kind==='STRUCTURE')result=await recordPostActual(req.user,base);
+    else return res.status(400).json({error:'Type de constat invalide',code:'economic_actual_kind_invalid'});
     res.set('Cache-Control','private, no-store');res.status(result.outcome==='created'?201:200).json(result);
   }catch(e){handleStructureEventError(e,res,next);}
 }
 router.post('/market/:marketCode/cost-centers/posts/:postId/actuals',requirePricingCapability('structure.event.record'),recordCostPostActual);
+async function recordPeriodExpenseReview(req,res,next){
+  try{
+    const b=req.body||{};
+    const result=await reviewPeriodExpenses(req.user,{marketCode:req.workspaceMarket?.code||null,periodStart:b.periodStart,
+      evidenceHash:b.evidenceHash,evidenceRef:b.evidenceRef,attested:b.attested});
+    res.set('Cache-Control','private, no-store');res.status(result.outcome==='created'?201:200).json(result);
+  }catch(e){handleError(e,res,next);}
+}
+router.post('/market/:marketCode/cost-centers/period-expense-review',requirePricingCapability('structure.event.record'),recordPeriodExpenseReview);
 async function createCostReferencePost(req,res,next){
   try{
     const b=req.body||{};
@@ -807,6 +821,7 @@ router.post('/cost-centers/posts/:postId/budget-revisions', reviseCostCenterBudg
 router.post('/cost-centers/posts/:postId/commitments',openCostCommitment);
 router.post('/cost-centers/commitments/:commitmentId/movements',recordCommitmentMovement);
 router.post('/cost-centers/posts/:postId/actuals',recordCostPostActual);
+router.post('/cost-centers/period-expense-review',recordPeriodExpenseReview);
 router.post('/cost-centers/families/:familyId/posts',createCostReferencePost);
 router.post('/cost-centers/initialize',initializeEconomicReferences);
 router.post('/cost-centers/references',configureCostReference);

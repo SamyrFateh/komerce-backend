@@ -611,6 +611,15 @@ run('ECO-1f canonical read API on disposable PostgreSQL',()=>{
       SELECT $1,$2,$3,kind,0,'by_quantity','fixture_revue','zero confirmed by CI evidence'
         FROM unnest(ARRAY['product_purchase','sourcing','local_distribution','relay']::text[]) kind`,
       [line.order_id,line.order_item_id,line.parcel_id]);
+    const review=async code=>{
+      const response=await get(fx.central,code,period);
+      const evidenceHash=response.body.profitability.recognitionEvidence.periodExpenseEvidence.evidenceHash;
+      const attestation=await request(app).post(endpoint(code)+'/period-expense-review').set('Authorization',fx.central.token)
+        .send({periodStart:period,evidenceHash,evidenceRef:'Revue dépenses période CI',attested:true});
+      expect(attestation.status).toBe(201);
+    };
+    expect(await read()).toMatchObject({status:'NOT_RECONCILED',reasons:expect.arrayContaining(['PERIOD_EXPENSE_REVIEW_INCOMPLETE'])});
+    await review(null);await review(fx.marketA.code);
     const initial=await read();
     expect(initial).toMatchObject({status:'PROVISIONAL',resultKmf:'9316.66'});
     const direction=require('../../services/economic-cost-center-read-model').readGroupPeriodDecision;
