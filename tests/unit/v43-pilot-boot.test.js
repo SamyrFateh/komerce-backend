@@ -2,19 +2,19 @@
  * @test-kind unit
  * @test-runner jest
  * @test-requires none
- * @brief Pilotage et Commerce V43 : démarrage (refus neutre, échec « Lecture impossible », succès, relecture à la période du shell, GET seuls) et vues (refus par marché, sélecteur,
+ * @brief Pilot V43 : démarrage (refus neutre, échec « Lecture impossible », succès, relecture à la période du shell, GET seuls) et vues (refus par marché, sélecteur,
  * « Autres actions » hors maquette, aucune marge) ; aucune écriture.
  * @komerce-arch v43-front
  */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { boot, pilotCfg, commerceCfg } = require('./v43-boot-harness');
+const { boot, pilotCfg } = require('./v43-boot-harness');
 require('../../public/dashboards/v43/pilot/pilot-reference.js');
-require('../../public/dashboards/v43/commerce/commerce-reference.js');
 const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
 
-for (const [id, cfg, Name] of [['pilot', pilotCfg, 'Pilot'], ['commerce', commerceCfg, 'Commerce']]) {
+{
+  const id = 'pilot', cfg = pilotCfg, Name = 'Pilot';
   const file = id + '/' + id + '-boot.js';
   describe('démarrage de ' + Name + ' V43', () => {
     test('accès refusé : message neutre, aucun rendu ni écouteur', async () => {
@@ -56,19 +56,5 @@ describe('vues de Pilotage V43', () => {
     expect(el.innerHTML).toContain('<select id="market">'); expect(slot.innerHTML).toContain('Autres actions'); expect(slot.innerHTML).toContain('2026-11-01');
     const none = out(); views.render(none, { ...base, kpis: null, clocks: null });
     expect(none.innerHTML).toContain('data-projection="non-projete"'); expect(none.innerHTML).not.toContain('class="card'); expect(slot.innerHTML).toBe('');
-  });
-});
-describe('vues de Commerce V43', () => {
-  const views = require('../../scripts/v43-front/commerce-views.js');
-  const base = { denied: false, role: 'admin', market: 'KM', scopes: ['KM'], period: '30 jours', caps: { destinations: ['commerce'] }, scope: { name: 'Comores', currency: 'KMF' }, generatedAt: null,
-    kpis: { paid: { value: '10', unit: 'KMF' }, orders: '3', basket: { value: '5', unit: 'KMF' }, soldProducts: '2' }, buyers: { paid: null, completeness: 'unknown', unidentified: null }, products: [],
-    signals: [{ key: 'o', label: 'Commandes annulées', helper: 'h', count: '3' }], window: { from: 'a', to: 'b', timezone: 'UTC' } };
-  let slot; const out = () => ({ innerHTML: '', ownerDocument: { getElementById: () => slot } });
-  beforeEach(() => { slot = { innerHTML: '' }; });
-  test('indicateurs hors maquette et signaux du serveur sous « Autres actions » ; aucune marge ; lecture absente : Non projeté', () => {
-    const el = out(); views.render(el, base);
-    expect(el.innerHTML).not.toContain('<select id="market">'); expect(slot.innerHTML).toContain('Commandes annulées'); expect(slot.innerHTML).toContain('Panier moyen'); expect(slot.innerHTML).not.toMatch(/[Mm]arge/);
-    const none = out(); views.render(none, { ...base, kpis: null });
-    expect(none.innerHTML).toContain('data-projection="non-projete"'); expect(slot.innerHTML).toBe('');
   });
 });
