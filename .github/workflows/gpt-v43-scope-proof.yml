@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'cfbfa87999881c412059304f6d6c176d1dd21a35'
+          ref: '0c18f967cbae197f4ef03522132f1fa3383ce2c0'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,8 +25,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Carte-first and impact
+      - name: Focused session tests and canonical preflight
         run: |
-          test "$(git rev-parse HEAD)" = "cfbfa87999881c412059304f6d6c176d1dd21a35"
-          npm run agent:context -- --pack route --feature logistics
-          npm run arch:impact -- routes/pickup-secret.js
+          test "$(git rev-parse HEAD)" = "0c18f967cbae197f4ef03522132f1fa3383ce2c0"
+          npx jest --runInBand --no-coverage tests/unit/pickup-client-session.test.js tests/unit/pickup-secret.test.js tests/unit/verify-qr-collection.test.js
+          npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
