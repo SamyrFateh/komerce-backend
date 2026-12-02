@@ -27,8 +27,9 @@
   },
   "shipping": {
     "lot": "B3",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "provenance": "shipping/provenance.json",
+    "read": "connected_with_gaps"
   },
   "relay": {
     "lot": "B1.3",

@@ -56,6 +56,7 @@ const DASHBOARD_SPECS = [
   'v43-eco',
   'v43-finance',
   'v43-ops',
+  'v43-shipping',
   'relay-pickup-session',
   'relay-spaces',
   'hub-context-actions',
