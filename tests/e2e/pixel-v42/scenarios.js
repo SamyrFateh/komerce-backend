@@ -3,18 +3,20 @@
  * Chaque scénario : maq(page) amène la maquette dans l'état ; app(page) amène l'application dans le même état (null = pas de chemin).
  */
 'use strict';
-const clickCard = id => async page => { await page.locator(`[data-hub-po-v8-card="${id}"]`).click(); };
+const clickCard = id => async page => { await page.locator(`[data-hub-po-v8-card="${id}"]`).click({ timeout: 8000 }); };
+// PO soldées : listées dans l'Historique PO (comme la maquette, qui les retire du tableau).
+const clickArchived = id => async page => { await page.getByRole('button', { name: 'Historique PO' }).click({ timeout: 8000 }); await clickCard(id)(page); };
 const clickText = (sel, text) => async page => { await page.locator(sel, { hasText: text }).first().click(); };
 
 const HUB = [];
 const pos = [
-  ['po-engagement', 'CM-PO-0143'], ['po-confirmation', 'CG-PO-027B'], ['po-reception-km0142', 'KM-PO-0142'], ['po-reception-km0090', 'KM-PO-0090'],
-  ['po-reception-cm0088', 'CM-PO-0088'], ['po-reception-km0091', 'KM-PO-0091'],
+  ['po-engagement', 'CM-PO-0143'], ['po-confirmation', 'CG-PO-027B'], ['po-reception-km0142', 'KM-PO-0142'], ['po-reception-km0090', 'KM-PO-0090', true],
+  ['po-reception-cm0088', 'CM-PO-0088', true], ['po-reception-km0091', 'KM-PO-0091', true],
 ];
 for (const role of ['direction', 'agent']) {
   const m = role === 'direction' ? 'direction' : 'amina', r = role === 'direction' ? 'admin' : 'agent_hub';
   HUB.push({ id: `${role}/tableau`, role: r, actor: m, maq: async () => {}, app: async () => {} });
-  for (const [sid, id] of pos) HUB.push({ id: `${role}/${sid}`, role: r, actor: m, maq: p => p.evaluate(x => open(x), id), app: clickCard(id) });
+  for (const [sid, id, archived] of pos) HUB.push({ id: `${role}/${sid}`, role: r, actor: m, maq: p => p.evaluate(x => open(x), id), app: archived ? clickArchived(id) : clickCard(id) });
   HUB.push({ id: `${role}/arrivage-groupe`, role: r, actor: m, maq: p => p.evaluate(() => open('delivery:LIV-NOV-2408')), app: clickText('.kmc-hub-po-v8-card, button', 'LIV-NOV-2408') });
   HUB.push({ id: `${role}/atelier-multi-kombox`, role: r, actor: m, maq: p => p.evaluate(() => open('pack:all')), app: p => p.locator('[data-hub-multi-kombox]').click() });
   HUB.push({ id: `${role}/constitution-depart`, role: r, actor: m, maq: p => p.evaluate(() => open('pack:KM|AJ01|SEA')), app: clickText('button', 'KM · AJ01 · M') });

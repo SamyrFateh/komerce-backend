@@ -35,7 +35,8 @@ async function shoot(page, sel) {
 }
 const only = process.env.PIXEL_V42_ONLY;
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
+test.setTimeout(90000);
 test.beforeEach(() => { test.skip(!process.env.PIXEL_V42, 'mesure pixel V42 : PIXEL_V42=1'); });
 const results = [];
 const baseline = {}; // empreinte du tableau par poste : un état identique au tableau = navigation sans effet (état non atteint)
@@ -64,9 +65,11 @@ for (const sc of SCENARIOS.filter(s => !only || s.id.startsWith(only))) {
         const kind = sc.mount || 'hub', APP_ROOT = ROOTS[kind];
         await MOUNTS[kind](pa, sc.role, seed, sc);
         await pa.locator(APP_ROOT).waitFor({ timeout: 10000 });
-        await pa.waitForTimeout(400);
+        await pa.waitForLoadState('networkidle').catch(() => {});
+        await pa.waitForTimeout(900);
         await sc.app(pa);
-        await pa.waitForTimeout(500);
+        await pa.waitForLoadState('networkidle').catch(() => {});
+        await pa.waitForTimeout(900);
         await pa.addStyleTag({ content: MASK_CSS });
         await pa.addStyleTag({ content: NEUTRAL_CSS });
         const bufA = await shoot(pa, APP_CONTENT[kind]);

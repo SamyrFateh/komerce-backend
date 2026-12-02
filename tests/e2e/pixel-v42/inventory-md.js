@@ -59,5 +59,17 @@ ${rows.join('\n')}
 |---|---|
 ${ADV.map(a => `| ${a[0]} | ${a[1]} |`).join('\n')}
 
+## Écarts résiduels justifiés (tableaux Direction et Agent, direction/tableau 4,5 % et agent/tableau 4,2 %)
+- Onglet Opérations : la maquette est un cadre + bouton interne, l'app un seul bouton de même gabarit ; contour et ombre intérieure équivalents, anticrénelage différent.
+- Titre : h2 dans l'app, h1 dans la maquette (sémantique d'accessibilité conservée).
+- Carte CM-PO-0151 (ambre) et KM-PO-0142 (ambre + date « 29 nov., 10:00 ») : la maquette déduit le risque d'un seuil de montant et d'une date d'arrivée attendue ; ni l'un ni l'autre n'est projeté par la lecture /api/hub/board. Affichage « Non projeté » conservé, rien d'inventé.
+- Hypothèse de fixture à arbitrer : la maquette retire du tableau les PO « soldées » (physiquement) ; le serveur ne projette pas \`physical_settled\` (aucun producteur côté services). La fixture le fournit pour comparer ; en réel, ces PO resteraient en Réception Hub.
+- QR de test du prototype : masqué côté maquette (artefact de prototype, absent de l'app).
+
+## Écarts fonctionnels non alignés (à arbitrer)
+- Relais : la barre de recherche COMBOX/commande et les liens Réception locale, Incidents et SAV, Vue de secours existent dans l'app, pas dans la maquette ; le sous-titre porte le code relais (AJ01) que le contexte de test ne projette pas.
+- Transitaire : le panneau « chaîne internationale » et les sections de suivi sous la carte n'existent pas dans la maquette.
+- Dossier PO : l'app ouvre un panneau sous le tableau (lecture des articles « Non projeté », notes) ; la maquette remplace le tableau par une page (Point d'attention, tuiles, tableau de réception, commentaires). Refonte structurelle plus données d'articles et de commentaires non projetées par la lecture du tableau : non entamée.
+
 Notes : la maquette « Gestion » est une page unique (pas 7 onglets) ; l'app a 4 rubriques. Un état « non atteint » signifie que le chemin app n'a pas produit un rendu distinct du tableau.
 `);
