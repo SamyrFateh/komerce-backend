@@ -600,6 +600,26 @@ function projectRecognizedVariableCosts(rows,totalKmf){
   if(sum!==expected)return unavailable('NOT_RECONCILED');
   return {basis,status:'OBSERVED_CONSERVED',byType,decisional:false};
 }
+// Exact-scope V13 transaction evidence. This is only the recognized
+// handoff slice, not the complete PSP invoice/commission journal. Do not
+// equate a missing row with zero or combine it with receipt observations.
+const RECOGNIZED_POST_SOURCES=Object.freeze({
+  FRAIS_PSP:{centerCode:'SAL',familyCode:'PAIEMENTS',costType:'payment',sourceScope:'HANDOFF_PAYMENT_ALLOCATIONS_ONLY'},
+  COMMISSIONS:{centerCode:'SAL',familyCode:'PAIEMENTS',costType:'relay',sourceScope:'HANDOFF_RELAY_COMMISSIONS_ONLY'}
+});
+function projectRecognizedPostObservations(recognition){
+  const breakdown=recognition?.variableCostBreakdown;
+  const valid=breakdown?.status==='OBSERVED_CONSERVED'&&breakdown.basis==='CUSTOMER_HANDOFF_MONTH_UTC';
+  return Object.fromEntries(Object.entries(RECOGNIZED_POST_SOURCES).map(([code,def])=>{
+    const row=valid?breakdown.byType?.[def.costType]:null;
+    return [code,{...def,basis:'CUSTOMER_HANDOFF_MONTH_UTC',
+      observedAmountKmf:row?.observedAmountKmf??null,
+      coveredParcels:row?.coveredParcels??0,coveredLines:row?.coveredLines??0,
+      totalHandoffParcels:recognition?.handoffParcelCount??null,
+      coverage:row?'PARTIAL_SOURCE_SCOPE':valid?'NO_EVIDENCE':breakdown?.status==='NO_EVIDENCE'?'NO_EVIDENCE':'NOT_RECONCILED',
+      decisional:false}];
+  }));
+}
 // The existing canonical applicability rules are applied per handed-off line.
 // At final handoff an import needs customs evidence, even if its event is missing.
 function completeCostParcelCount(lines) {
@@ -913,10 +933,12 @@ async function readCostCenters(actor,raw,{preparationOnly=false}={}){
 // Hub reference identities may enter this limited read projection. In particular
 // generic LOG, central structure and unmapped facts are not guessed to be Hub.
 async function projectHubActivity({centers,families,posts,structureEvents},projectStructure){
-  const legacyIds=new Set(centers.filter(c=>c.code==='HUB_CENTRAL').map(c=>c.id));
+  // V13 is the only Hub reference. Legacy facts remain in the group
+  // reconciliation/unclassified evidence; they must never be treated as
+  // an additional source of Hub activity or silently mapped to a V13 post.
   const logIds=new Set(centers.filter(c=>c.code==='LOG').map(c=>c.id));
   const hubFamilyIds=new Set(families.filter(f=>logIds.has(f.center_id)&&f.code==='HUB').map(f=>f.id));
-  const selected=posts.filter(p=>legacyIds.has(p.center_id)||logIds.has(p.center_id)&&hubFamilyIds.has(p.family_id));
+  const selected=posts.filter(p=>logIds.has(p.center_id)&&hubFamilyIds.has(p.family_id));
   const ids=new Set(selected.map(p=>p.id));
   const centerMap=new Map(centers.map(c=>[c.id,c]));
   return {
@@ -1077,10 +1099,17 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       profitability.marketPeriodResult={...decision.result,fixedCoveragePercent:fixedCoveragePercent(decision.result),display:await periodResultDisplay(client,decision.result,displayCurrency)};
     }
     const sourceCostObservations=projectSourceCostObservations(activity);
+    const recognizedPostObservations=projectRecognizedPostObservations(profitability?.recognitionEvidence);
     // Exact market reference only. Group uses the aggregate observation map
     // directly, never adds it to the central reference or the structure journal.
     if(marketId!==null){
       for(const post of model){
+        const recognized=Object.hasOwn(recognizedPostObservations,post.code)?recognizedPostObservations[post.code]:null;
+        if(recognized&&post.referenceSourceStatus==='PENDING_SOURCE_PROJECTION'&&post.acceptsStructureActual===false
+          &&centers.some(c=>c.id===post.center_id&&c.code===recognized.centerCode)
+          &&families.some(f=>f.id===post.family_id&&f.center_id===post.center_id&&f.code===recognized.familyCode)){
+          post.recognizedCostObservation=recognized;
+        }
         const source=Object.hasOwn(SOURCE_COST_POSTS,post.code)?SOURCE_COST_POSTS[post.code]:null;
         if(!source||post.acceptsStructureActual!==false)continue;
         if(!centers.some(c=>c.id===post.center_id&&c.code===source.center))continue;
@@ -1093,6 +1122,6 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     const consolidatedReferences=marketId===null?await readConsolidatedReferences(client,input.periodStart,projectStructure):null;
     return {scope:input.marketCode===null?'GROUP':'MARKET',marketCode:input.marketCode,periodStart:input.periodStart,globalRead,central,costCapabilities,...(preparationOnly?{preparationOnly:true}:{}),readOnly:!Object.values(costCapabilities).some(Boolean),
       analyticalCenters:analyticalCenterDefinitions(),allocationReference:allocationReference(),referenceScope:marketId===null?'CENTRAL_ONLY':'MARKET',
-      ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
+      ...(marketId===null?{hubActivity,consolidatedReferences}:{}),centers:centerModels,families,resources,responsibleCandidates,posts:model,recordedBalance:recordedBalanceSummary(model),budgetSummary:budgetSummary(model),commitmentSummary:commitmentSummary(model),structureEvidence,activity,profitability,sourceCostObservations,recognizedPostObservations,activityCurrencyProjection,actualCoverage:'NOT_RECONCILED',available:null};
 }
-module.exports={projectRecognizedVariableCosts,projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};
+module.exports={projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectConsolidatedReferences,projectHubActivity,fixedCoveragePercent,projectActivityCurrency,readMarketPeriodDecision,readGroupPeriodDecision,readCostCenters,closeGroupPeriod,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,loadShipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount};

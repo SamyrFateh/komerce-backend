@@ -4,7 +4,7 @@ const mockQuery=jest.fn(),mockRelease=jest.fn(),mockClient=jest.fn(),mockGrant=j
 jest.mock('../../db',()=>({getClient:(...a)=>mockClient(...a)}));
 jest.mock('../../middleware/require-pricing-global-authority',()=>({hasPricingGlobalAuthority:(...a)=>mockGrant(...a)}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:(...a)=>mockAuthz(...a)}));
-const {projectRecognizedVariableCosts,projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
+const {projectRecognizedPostObservations,projectRecognizedVariableCosts,projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
 const client={query:mockQuery,release:mockRelease},actor={id:'actor',role:'admin'},month='2026-01-01';
 const ok=(rows=[])=>({rows});
 beforeEach(()=>{jest.resetAllMocks();mockClient.mockResolvedValue(client);mockGrant.mockResolvedValue(true);});
@@ -273,7 +273,7 @@ test('fixed-cost coverage is derived separately from closure evidence; zero or a
  expect(fixedCoveragePercent({})).toBeNull();
 });
 
-test('Hub activity selects explicitly owned posts only, no generic LOG, service or unmapped expenses',async()=>{
+test('Hub activity selects V13 Hub only, no legacy Hub, generic LOG, service or unmapped expenses',async()=>{
  const {projectHubActivity}=require('../../services/economic-cost-center-read-model');
  const centers=[{id:'h',code:'HUB_CENTRAL'},{id:'l',code:'LOG'},{id:'s',code:'STR'}];
  const families=[{id:'hf',center_id:'l',code:'HUB'},{id:'lf',center_id:'l',code:'TRANSPORT'}];
@@ -281,8 +281,9 @@ test('Hub activity selects explicitly owned posts only, no generic LOG, service 
  const structureEvents=[{post_id:'a'},{post_id:'b'},{post_id:'c'},{post_id:'d'},{post_id:null}];
  const projector=jest.fn(async()=>({amountEur:'30.00'}));
  const result=await projectHubActivity({centers,families,posts,structureEvents},projector);
- expect(result.posts.map(p=>p.id)).toEqual(['a','b']);
- expect(projector).toHaveBeenCalledWith(structureEvents.slice(0,2));
+ expect(result.posts.map(p=>p.id)).toEqual(['b']);
+ expect(projector).toHaveBeenCalledWith([structureEvents[1]]);
+ expect(projector).not.toHaveBeenCalledWith(expect.arrayContaining([structureEvents[0]]));
  expect(result.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
  expect(result.budgetSummary.totalEur).toBeNull();
 });
@@ -339,4 +340,17 @@ test('V13 rejects non-conserved or ambiguous disaggregation rather than inventin
   for(const [rows,total] of [[undefined,null],[[],'0.00'],[[row],'9.99'],[[row,row],'20.00'],[[{...row,cost_type:'fixed_overhead'}],'10.00'],[[{...row,line_count:0}],'10.00'],[[{...row,amount_kmf:null}],'10.00']]){
     expect(projectRecognizedVariableCosts(rows,total)).toMatchObject({status:'NOT_RECONCILED',byType:{},decisional:false});
   }
+});
+
+test('V13 PSP and relay commission observations are only the handoff subset, never complete source facts',()=>{
+ const r=projectRecognizedPostObservations({handoffParcelCount:3,variableCostBreakdown:{
+  status:'OBSERVED_CONSERVED',basis:'CUSTOMER_HANDOFF_MONTH_UTC',
+  byType:{payment:{observedAmountKmf:'0.00',coveredParcels:1,coveredLines:2},relay:{observedAmountKmf:'25.10',coveredParcels:2,coveredLines:3}}
+ }});
+ expect(r.FRAIS_PSP).toMatchObject({centerCode:'SAL',familyCode:'PAIEMENTS',observedAmountKmf:'0.00',coveredParcels:1,totalHandoffParcels:3,coverage:'PARTIAL_SOURCE_SCOPE',decisional:false});
+ expect(r.COMMISSIONS).toMatchObject({costType:'relay',observedAmountKmf:'25.10',sourceScope:'HANDOFF_RELAY_COMMISSIONS_ONLY',decisional:false});
+ const missing=projectRecognizedPostObservations({handoffParcelCount:0,variableCostBreakdown:{status:'NO_EVIDENCE'}});
+ expect(missing.FRAIS_PSP).toMatchObject({observedAmountKmf:null,coverage:'NO_EVIDENCE'});
+ const invalid=projectRecognizedPostObservations({variableCostBreakdown:{status:'OBSERVED_CONSERVED',basis:'RELAY_RECEIPT_MONTH_UTC',byType:{payment:{observedAmountKmf:'999.00'}}}});
+ expect(invalid.FRAIS_PSP).toMatchObject({observedAmountKmf:null,coverage:'NOT_RECONCILED'});
 });
