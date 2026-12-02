@@ -27,7 +27,7 @@ const journalReconciliation = () => ({ ok: true, checks: [{ name: 'order_payment
 const settlements = code => ({ market: { code, name: 'Marché ' + code, currency: 'XAF' }, assignment_id: 'a1', settlements: [{ id: 's1', amount: '100000', currency: 'XAF', source: 'HUB', source_reference: 'REF', status: 'PAID', requested_at: '2026-11-05T10:00:00Z', paid_at: '2026-11-06T10:00:00Z', payment_reference: 'PAY-1', received_at: null }] });
 const stripeProofs = () => ({ month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
 
-async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {} } = {}) {
+async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {} } = {}) {
   const ms = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['pricing.read', 'finance.read'] })) : null);
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname;
@@ -36,6 +36,8 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     if (p.startsWith('/api/')) reads.push(p + u.search);
     if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: ms }); return r.fulfill({ status: c.status, json: c.json }); }
     if (deny.all || (deny.prefix && p.startsWith(deny.prefix))) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
+    const cash = /^\/api\/admin\/dashboard\/finance\/market\/([A-Z]{2})$/.exec(p);
+    if (cash) return role === 'agent_relais' ? r.fulfill({ status: 403, json: { code: 'forbidden' } }) : r.fulfill({ json: financeModels[cash[1]] || { customer_cash: { available: false, reason: 'no_documented_customer_cash' } } });
     let m = /^\/api\/admin\/workspaces\/pricing\/(?:market\/([A-Z]{2})\/)?cost-centers$/.exec(p);
     if (m) { const sc = m[1] || 'GROUP'; if (role === 'market_operator' && !m[1]) return r.fulfill({ status: 403, json: { code: 'forbidden' } }); return r.fulfill({ json: models[sc] || costCenters(sc) }); }
     m = /^\/api\/admin\/market-settlements\/markets\/([A-Z]{2})\/(settlements|hub-invoices)$/.exec(p);

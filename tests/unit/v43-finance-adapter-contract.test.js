@@ -48,7 +48,8 @@ const proofs = src('routes/finance.js'); const proofsSegment = proofs.slice(proo
 const paginationKeys = new Set((/const pagination = \{([^}]+)\}/.exec(proofsSegment)?.[1] || '').split(',').map(p => p.trim().split(':')[0].trim()).filter(Boolean));
 const PSPK = union(paginationKeys, allKeys('routes/finance.js'), new Set([...proofsSegment.matchAll(/\b(\w+):/g)].map(m => m[1]).concat([...proofsSegment.matchAll(/\btx\.(\w+)/g)].map(m => m[1]))), new Set(['month', 'year', 'count', 'transactions']));
 const FIN = union(WSK, JK, SK);
-const VARS = { $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $b: STATEMENT, $v: STATEMENT, $t: union(FIN, STATEMENT), $p: PSPK, $tx: PSPK };
+const CASH = allKeys('services/financial-journal-reporting.js');
+const VARS = { $fin: serverKeys('services/dashboard-finance-canonical.js', ['buildFinance']), $net: CASH, $nn: CASH, $caps: serverKeys('services/session-capabilities-service.js', ['getSessionCapabilities']), $mk: new Set(['market_code', 'capabilities']), $b: STATEMENT, $v: STATEMENT, $t: union(FIN, STATEMENT), $p: PSPK, $tx: PSPK };
 for (const v of ['$w', '$s', '$r', '$cu', '$h', '$d', '$c', '$u', '$i', '$l', '$n', '$m', '$x']) VARS[v] = FIN;
 
 describe('contrat de l\'adaptateur Finance V43', () => {
@@ -76,6 +77,7 @@ const route = (c, calls) => async u => {
   const m = /accounting\/market\/(\w+)(?:\/journal\/(\w+))?/.exec(u);
   if (m && !m[2]) return fx.workspace(m[1]);
   if (m) return { summary: fx.journalSummary(), movements: fx.journalMovements(), documents: fx.journalDocuments(), reconciliation: fx.journalReconciliation() }[m[2]];
+  if (u.includes('/dashboard/finance/market/')) return { customer_cash: { available: false, reason: 'no_documented_customer_cash' } };
   if (u.includes('hub-invoices')) return fx.hubInvoices('CM');
   if (u.includes('/settlements')) return fx.settlements('CM');
   if (u.includes('stripe-proofs')) return fx.stripeProofs();
@@ -107,16 +109,24 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     const calls = [], c = caps('market_operator');
     let s = await adapter.load(route(c, calls), {});
     for (const tab of ['Journal & pièces', 'Rapprochements', 'À valider', 'PSP', 'Factures internes Hub']) s = await adapter.loadTab(route(c, calls), s, tab, NOW);
-    expect(calls.filter(u => !u.includes('capabilities'))).toEqual(['/api/admin/workspaces/accounting/market/CM', '/api/admin/workspaces/accounting/market/CM/journal/summary', '/api/admin/workspaces/accounting/market/CM/journal/movements?limit=50',
+    expect(calls.filter(u => !u.includes('capabilities'))).toEqual(['/api/admin/workspaces/accounting/market/CM', '/api/admin/dashboard/finance/market/CM?period=30', '/api/admin/workspaces/accounting/market/CM/journal/summary', '/api/admin/workspaces/accounting/market/CM/journal/movements?limit=50',
       '/api/admin/workspaces/accounting/market/CM/journal/documents', '/api/admin/workspaces/accounting/market/CM/journal/reconciliation']);
   });
   test('admin : toutes les lectures par onglet, GET seules, périodes du mois courant', async () => {
     const calls = [], c = caps('admin');
     let s = await adapter.load(route(c, calls), { market: 'CM' });
     for (const tab of ['À valider', 'PSP', 'Factures internes Hub']) s = await adapter.loadTab(route(c, calls), s, tab, NOW);
-    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026&page=1&limit=25', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
+    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting') && !u.includes('/dashboard/finance/market/'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026&page=1&limit=25', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
     expect(s.settlements.rows[0]).toMatchObject({ status: 'PAID', amount: { amount: '100000', currency: 'XAF' } });
     expect(s.hubInvoice.statement.totalKmf).toBe('19678.71');
+  });
+  test('encaissements nets : projection du journal, devises natives distinctes, aucun substitut cash', () => {
+    const s = adapter.build({ caps: caps('admin'), market: 'CM', data: { workspace: fx.workspace('CM'), finance: { customer_cash: { available: true, native_net: [{ currency: 'XAF', total: '2016872' }, { currency: 'EUR', total: '50' }], eur_net: null, eur_partial: true, coverage: 'DOCUMENTED_SUBTOTAL' } } } });
+    expect(s.customerCash.native).toEqual([{ amount: '2016872', currency: 'XAF' }, { amount: '50', currency: 'EUR' }]);
+    const nodes = { innerHTML: '' }; views.render(nodes, s, 'Synthèse');
+    expect(nodes.innerHTML).toContain('Encaissements nets attestés'); expect(nodes.innerHTML).toContain('50 EUR');
+    const denied = adapter.build({ caps: caps('admin'), market: 'CM', data: { workspace: fx.workspace('CM') } });
+    expect(denied.customerCash).toBeNull();
   });
   test('PSP : une seule page, totaux mensuels du serveur et page hors accueil', async () => {
     const calls = [], c = caps('admin');
