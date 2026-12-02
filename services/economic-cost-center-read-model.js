@@ -642,7 +642,7 @@ function completeCostParcelCount(lines) {
   return [...parcels.values()].filter(Boolean).length;
 }
 // Only variable_kmf is additive: the fixed part is already recognized in N3.
-function projectPeriodExpenseEvidence({facts,reviewHash,sharedOutstanding,marketId,periodStart}){
+function projectPeriodExpenseEvidence({facts,reviewHash,sharedOutstanding,marketId,periodStart,operationalOverlap=false}){
   const unavailable={status:'NOT_RECONCILED',documentedVariableKmf:null,evidenceHash:null,reviewed:false,byPost:{},sharedAllocationPending:null};
   if(!Array.isArray(facts)||typeof sharedOutstanding!=='boolean')return unavailable;
   let variable=0n;
@@ -661,7 +661,7 @@ function projectPeriodExpenseEvidence({facts,reviewHash,sharedOutstanding,market
   }
   const hash=createHash('sha256').update(JSON.stringify(['V13_PERIOD_EXPENSE_REVIEW',marketId,periodStart,[...facts].sort((a,b)=>a.id.localeCompare(b.id))])).digest('hex');
   const reviewed=reviewHash===hash;
-  return {status:!reviewed?'REVIEW_REQUIRED':sharedOutstanding?'SHARED_VARIABLE_UNALLOCATED':'REVIEWED',
+  return {status:operationalOverlap?'SOURCE_OVERLAP':!reviewed?'REVIEW_REQUIRED':sharedOutstanding?'SHARED_VARIABLE_UNALLOCATED':'REVIEWED',
     documentedVariableKmf:facts.length||reviewed?eurString(variable):null,evidenceHash:hash,reviewed,
     sharedAllocationPending:sharedOutstanding,
     byPost:Object.fromEntries(Object.entries(byPost).map(([id,p])=>[id,{variableKmf:eurString(p.variable),fixedKmf:eurString(p.fixed),totalKmf:eurString(p.total),facts:p.facts}]))};
@@ -676,9 +676,12 @@ async function loadPeriodExpenseEvidence(client,marketId,periodStart){
         AND period_start=$2::date ORDER BY id DESC LIMIT 1) AS review_hash,
       CASE WHEN $1::uuid IS NULL THEN false ELSE EXISTS(
         SELECT 1 FROM economic_period_expense_events e WHERE e.market_id IS NULL AND e.period_start=$2::date
-        GROUP BY e.post_id HAVING SUM(e.variable_kmf)<>0) END AS shared_outstanding`,[marketId,periodStart]);
+        GROUP BY e.post_id HAVING SUM(e.variable_kmf)<>0) END AS shared_outstanding,
+      EXISTS(SELECT 1 FROM economic_period_expense_events e WHERE e.period_start=$2::date AND ($1::uuid IS NULL OR e.market_id=$1)
+        AND e.event_kind='ACCRUAL' AND NOT EXISTS(SELECT 1 FROM economic_period_expense_events corr WHERE corr.adjusts_event_id=e.id)
+        AND public.period_expense_operational_conflict(e.evidence_ref)) AS operational_overlap`,[marketId,periodStart]);
   return projectPeriodExpenseEvidence({facts:data?.facts,reviewHash:data?.review_hash,
-    sharedOutstanding:data?.shared_outstanding,marketId,periodStart});
+    sharedOutstanding:data?.shared_outstanding,operationalOverlap:data?.operational_overlap===true,marketId,periodStart});
 }
 async function reviewPeriodExpenses(actor,raw){
   const input=validate(raw);
@@ -693,6 +696,7 @@ async function reviewPeriodExpenses(actor,raw){
     const marketId=await resolveScope(client,actor,input.marketCode,central);
     await costAuthority.check(client,actor,input.marketCode,marketId,central,'actual',{record:true});
     const snapshot=await loadPeriodExpenseEvidence(client,marketId,input.periodStart);
+    if(snapshot.status==='SOURCE_OVERLAP')throw error('economic_period_expense_source_overlap',409,'Une pièce est aussi portée par une source opérationnelle. Corrigez le doublon avant revue.');
     if(snapshot.evidenceHash!==raw.evidenceHash)
       throw error('economic_period_expense_evidence_changed',409,'Les preuves ont changé. Rechargez la période.');
     const {rows}=await client.query(
@@ -719,7 +723,7 @@ function projectGroupPeriodResult(recognition, structure, reviewedRisk) {
   if (refunds === null) reasons.push('REFUNDS_INCOMPLETE');
   if (fixed === null) reasons.push('STRUCTURE_INCOMPLETE');
   if (risk === null) reasons.push('RISK_REVIEW_INCOMPLETE');
-  if(periodVariable===null)reasons.push(periodEvidence?.status==='SHARED_VARIABLE_UNALLOCATED'?'SHARED_PERIOD_VARIABLE_UNALLOCATED':'PERIOD_EXPENSE_REVIEW_INCOMPLETE');
+  if(periodVariable===null)reasons.push(periodEvidence?.status==='SOURCE_OVERLAP'?'PERIOD_EXPENSE_SOURCE_OVERLAP':periodEvidence?.status==='SHARED_VARIABLE_UNALLOCATED'?'SHARED_PERIOD_VARIABLE_UNALLOCATED':'PERIOD_EXPENSE_REVIEW_INCOMPLETE');
   if (reasons.length) return {status:'NOT_RECONCILED',reasons,resultKmf:null};
 
   const netSales = sales - refunds;
@@ -1004,7 +1008,7 @@ async function readCostCenters(actor,raw,{preparationOnly=false}={}){
 // The Hub is a responsibility, not an analytical cost center. Only explicit
 // Hub reference identities may enter this limited read projection. In particular
 // generic LOG, central structure and unmapped facts are not guessed to be Hub.
-async function projectHubActivity({centers,families,posts,structureEvents},projectStructure){
+async function projectHubActivity({centers,families,posts,structureEvents,recognition},projectStructure){
   // V13 is the only Hub reference. Legacy facts remain in the group
   // reconciliation/unclassified evidence; they must never be treated as
   // an additional source of Hub activity or silently mapped to a V13 post.
@@ -1013,12 +1017,15 @@ async function projectHubActivity({centers,families,posts,structureEvents},proje
   const selected=posts.filter(p=>logIds.has(p.center_id)&&hubFamilyIds.has(p.family_id));
   const ids=new Set(selected.map(p=>p.id));
   const centerMap=new Map(centers.map(c=>[c.id,c]));
+  const breakdown=recognition?.variableCostBreakdown;
+  const observedHubFlow=breakdown?.status==='OBSERVED_CONSERVED'?breakdown.byType?.hub??null:null;
   return {
     status:'PARTIAL_REFERENCE_EVIDENCE',
     budgetSummary:budgetSummary(selected),commitmentSummary:commitmentSummary(selected),
     structureEvidence:await projectStructure(structureEvents.filter(e=>ids.has(e.post_id))),
     recordedBalance:recordedBalanceSummary(selected),
-    posts:selected.map(p=>({id:p.id,label:p.label,centerCode:centerMap.get(p.center_id)?.code||null,structureEvidence:p.structureEvidence,recordedBalance:p.recordedBalance}))
+    recognizedHubFlow:observedHubFlow?{...observedHubFlow,basis:'CUSTOMER_HANDOFF_MONTH_UTC',decisional:false}:null,
+    posts:selected.map(p=>({id:p.id,label:p.label,centerCode:centerMap.get(p.center_id)?.code||null,structureEvidence:p.structureEvidence,periodExpenseEvidence:p.periodExpenseEvidence??null,recordedBalance:p.recordedBalance}))
   };
 }
 // Group read projection: only recorded external structure evidence and
@@ -1062,7 +1069,7 @@ async function projectConsolidatedReferences(posts,commitments,events,projectStr
   for(const e of events){if(!eventByPost.has(e.post_id))eventByPost.set(e.post_id,[]);eventByPost.get(e.post_id).push(e);}
   const model=await Promise.all(posts.map(async p=>{
     const row={...p,budget:{eur:p.budget_eur},commitments:byPost.get(p.id)||[],structureEvidence:await projectStructure(eventByPost.get(p.id)||[])};
-    if(periodByPost[p.id]&&p.economic_nature==='MIXED'){
+    if(periodByPost[p.id]&&['MIXED','VARIABLE'].includes(p.economic_nature)){
       row.acceptsPeriodActual=true;row.periodExpenseEvidence=await projectPeriod(periodByPost[p.id]);
     }
     row.recordedBalance=recordedPostBalance(row);return row;
@@ -1152,7 +1159,7 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
     for(const p of model)p.recordedBalance=recordedPostBalance(p);
     // Centre totals are computed after the whole-invoice projection below.
     const structureEvidence=await projectStructure(structureEvents);
-    const hubActivity=marketId===null?await projectHubActivity({centers,families,posts:model,structureEvents},projectStructure):null;
+    // Hub view is projected after attaching whole period expense evidence.
     const history=await loadShipmentActivity(client,marketId,input.periodStart,{includeHistory:true});
     const activity=history?.activity??null,profitability=history?.profitability??null;
     const salesEvidence=await loadPeriodSalesEvidence(client,marketId,input.periodStart);
@@ -1171,12 +1178,13 @@ async function readCostCentersSnapshot(actor,input,client,central,globalRead,{pr
       })());
       return {...evidence,...await periodFxCache.get(amount)};
     };
-    for(const p of model)if(p.referenceSourceStatus==='PERIOD_RESIDUAL'){
+    for(const p of model)if(['PERIOD_RESIDUAL','PERIOD_RESIDUAL_OPERATIONAL'].includes(p.referenceSourceStatus)){
       p.periodExpenseEvidence=await projectPeriod(periodByPost[p.id]??null);
       p.acceptsPeriodActual=true;
       p.recordedBalance=recordedPostBalance(p);
     }
     const centerModels=await Promise.all(centers.map(async c=>({...c,budgetSummary:budgetSummary(model.filter(p=>p.center_id===c.id)),commitmentSummary:commitmentSummary(model.filter(p=>p.center_id===c.id)),structureEvidence:await projectStructure(structureEvents.filter(e=>e.center_id===c.id)),recordedBalance:recordedBalanceSummary(model.filter(p=>p.center_id===c.id))})));
+    const hubActivity=marketId===null?await projectHubActivity({centers,families,posts:model,structureEvents,recognition:profitability?.recognitionEvidence},projectStructure):null;
     const periodPosts=model.filter(p=>p.acceptsPeriodActual);
     if(periodPosts.length){
       const {rows:eligible}=await client.query(

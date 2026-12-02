@@ -41,8 +41,8 @@ test('variable-only period invoice has no N3 fact or invented fixed reference',a
  expect(inserted.slice(7,12)).toEqual(['0.0000','100.0000','49196.78','0.00','49196.78']);
  expect(inserted[15]).toBeNull();
 });
-test('operational, foreign, or unproved sources are rejected without writing',async()=>{
- selected={...post,code:'PERSONNEL_HUB',center_code:'LOG',family_code:'HUB'};
+test('automatic, foreign, or unproved sources are rejected without writing',async()=>{
+ selected={...post,code:'FRAIS_PSP',center_code:'SAL',family_code:'PAIEMENTS',economic_nature:'VARIABLE'};
  await expect(recordPeriodPostActual(actor,input)).rejects.toMatchObject({code:'economic_actual_source_required'});
  expect(mockQuery.mock.calls.at(-1)[0]).toBe('ROLLBACK');expect(mockFixed).not.toHaveBeenCalled();
  selected=null;
@@ -68,4 +68,14 @@ test('reversal preserves original period, FX and amounts, and reverses the fixed
  expect(mockConvert).not.toHaveBeenCalled();
  expect(mockFixed.mock.calls[0][0]).toMatchObject({event_kind:'REVERSAL',adjusts_event_id:'original-fixed',amount_original:'-60.0000',amount_kmf:'-29518.06'});
  expect(inserted.slice(3,13)).toEqual(['REVERSAL',factId,'EUR','-100.0000','-60.0000','-40.0000','-49196.78','-29518.06','-19678.72','491.967750']);
+});
+
+test('Hub operating residuals use the same period authority, variable-only posts cannot create fixed facts',async()=>{
+ selected={...post,code:'PERSONNEL_HUB',center_code:'LOG',family_code:'HUB'};
+ expect(await recordPeriodPostActual(actor,input)).toMatchObject({outcome:'created'});
+ jest.clearAllMocks();selected={...post,code:'ETIQUETTES_EMBALLAGES',center_code:'LOG',family_code:'HUB',economic_nature:'VARIABLE'};
+ await expect(recordPeriodPostActual(actor,input)).rejects.toMatchObject({code:'economic_actual_split_invalid'});
+ expect(mockFixed).not.toHaveBeenCalled();
+ expect(await recordPeriodPostActual(actor,{...input,fixedNative:'0',variableNative:'100'})).toMatchObject({outcome:'created'});
+ expect(mockFixed).not.toHaveBeenCalled();
 });

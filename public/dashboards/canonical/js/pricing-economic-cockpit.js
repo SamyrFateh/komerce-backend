@@ -377,14 +377,16 @@
     }
     if(canCost(model,'actual')&&post.acceptsPeriodActual===true&&typeof actions.recordActual==='function'){
       const form=el(doc,'form','kmc-v7-budget-form');
-      form.append(el(doc,'h4','','Charge constatée · facture de période'));
+      form.append(el(doc,'h4','',post.referenceSourceStatus==='PERIOD_RESIDUAL_OPERATIONAL'?'Charge constatée · résidu non imputé':'Charge constatée · facture de période'));
+      if(post.referenceSourceStatus==='PERIOD_RESIDUAL_OPERATIONAL')form.append(el(doc,'p','kmc-v7-coverage','Uniquement une dépense documentée non déjà constatée dans une commande, une expédition ou un incident. Les coûts attribuables restent dans leur processus propriétaire.'));
       function field(label,name,value=''){
         const wrap=el(doc,'label','kmc-filter-field',label),input=el(doc,'input','kmc-filter-control');
         input.name=name;input.value=value;input.required=true;wrap.append(input);form.append(wrap);return input;
       }
       const total=field('Montant total natif','amountNative'),currency=field('Devise ISO','currency',post.budget?.currency||'EUR');
       currency.maxLength=3;
-      const fixed=field('Part fixe','fixedNative'),variable=field('Part variable','variableNative');
+      const fixed=field('Part fixe','fixedNative',post.economic_nature==='VARIABLE'?'0':''),variable=field('Part variable','variableNative');
+      fixed.readOnly=post.economic_nature==='VARIABLE';
       const evidence=field('Référence du justificatif (ligne de pièce)','evidenceRef');
       const split=field('Justificatif de ventilation','splitEvidenceRef');
       const nonOverlap=field('Preuve hors coûts transactionnels','nonOverlapEvidenceRef');
@@ -678,9 +680,10 @@
     if(expense){
       const review=el(doc,'section','kmc-v6-panel');
       review.append(el(doc,'h4','','Charges variables de période'),metric('Dépenses variables documentées',amount(expense.documentedVariableKmf),
-        expense.status==='REVIEWED'?'Période revue':expense.status==='SHARED_VARIABLE_UNALLOCATED'?'Charges communes à imputer':'Revue des justificatifs requise'));
+        expense.status==='REVIEWED'?'Période revue':expense.status==='SOURCE_OVERLAP'?'Pièce en double à corriger':expense.status==='SHARED_VARIABLE_UNALLOCATED'?'Charges communes à imputer':'Revue des justificatifs requise'));
+      if(expense.status==='SOURCE_OVERLAP')review.append(el(doc,'p','kmc-v7-coverage','Pièce aussi constatée par une source opérationnelle : corriger avant revue.'));
       if(expense.sharedAllocationPending)review.append(el(doc,'p','kmc-v7-coverage','Charges communes non imputées : résultat marché non calculable.'));
-      if(canCost(model,'actual')&&actions?.reviewPeriodExpenses&&expense.evidenceHash&&!expense.reviewed){
+      if(canCost(model,'actual')&&actions?.reviewPeriodExpenses&&expense.evidenceHash&&!expense.reviewed&&expense.status!=='SOURCE_OVERLAP'){
         const form=el(doc,'form','kmc-v7-budget-form'),label=el(doc,'label','kmc-filter-field','Justificatif de revue'),proof=el(doc,'input','kmc-filter-control');
         proof.required=true;label.append(proof);
         const check=el(doc,'input','');check.type='checkbox';const attestation=el(doc,'label','',' Toutes les dépenses de période ont été rapprochées, y compris les périodes sans charge.');attestation.append(check);
@@ -886,16 +889,17 @@
   function createV13HubActivity(doc,model){
     const host=el(doc,'section','kmc-v7-centers kmc-v13-hub-activity');
     const data=model?.scope==='GROUP'?model.hubActivity:null;
-    host.append(el(doc,'h3','','Activité du Hub'),el(doc,'p','kmc-v7-coverage','Charges documentées sur les références Hub uniquement. Services centraux et charges non qualifiées exclus. Sous-total de structure, couverture économique partielle.'));
+    host.append(el(doc,'h3','','Activité du Hub'),el(doc,'p','kmc-v7-coverage','Charges documentées sur les références Hub uniquement. Services centraux et charges non qualifiées exclus. Faits de période et coûts transactionnels distincts, couverture économique partielle.'));
     if(!data){host.append(el(doc,'p','kmc-v7-coverage','Données Hub non disponibles.'));return host;}
     const metric=(label,amount)=>{const n=el(doc,'div','kmc-v7-metric');n.append(el(doc,'span','',label),el(doc,'strong','',v7Money(amount)));return n;};
     const kpis=el(doc,'div','kmc-v7-kpis');
-    kpis.append(metric('Budget enregistré',data.budgetSummary?.totalEur),metric('Engagements ouverts',data.commitmentSummary?.totalEur),metric('Charges constatées · structure partielle',data.structureEvidence?.amountEur),metric('Disponible · sur faits enregistrés',data.recordedBalance?.recordedAvailableEur));
+    kpis.append(metric('Budget enregistré',data.budgetSummary?.totalEur),metric('Engagements ouverts',data.commitmentSummary?.totalEur),metric('Charges constatées · période',data.recordedBalance?.recordedActualEur??data.structureEvidence?.amountEur),metric('Disponible · sur faits enregistrés',data.recordedBalance?.recordedAvailableEur));
     host.append(kpis);
+    if(data.recognizedHubFlow)host.append(el(doc,'p','kmc-v7-coverage','Coûts variables Hub reconnus à la remise client · '+observationMoney(model,data.recognizedHubFlow.observedAmountKmf)+' · '+data.recognizedHubFlow.coveredParcels+' colis. Source transactionnelle distincte des dépenses de période.'));
     const table=el(doc,'table','kmc-v13-rule-table'),thead=el(doc,'thead',''),head=el(doc,'tr','');
     for(const label of ['Poste','Centre source','Réel EUR'])head.append(el(doc,'th','',label));
     thead.append(head);table.append(thead);const body=el(doc,'tbody','');
-    for(const p of data.posts||[]){const tr=el(doc,'tr','');tr.append(el(doc,'td','',p.label),el(doc,'td','',p.centerCode||'À qualifier'),el(doc,'td','',v7Money(p.structureEvidence?.amountEur)));body.append(tr);}
+    for(const p of data.posts||[]){const tr=el(doc,'tr','');tr.append(el(doc,'td','',p.label),el(doc,'td','',p.centerCode||'À qualifier'),el(doc,'td','',v7Money(p.recordedBalance?.recordedActualEur??p.structureEvidence?.amountEur)));body.append(tr);}
     table.append(body);host.append(table);
     if(!data.posts?.length)host.append(el(doc,'p','kmc-v7-coverage','Aucun poste Hub explicitement identifié ; aucun zéro déduit.'));
     return host;

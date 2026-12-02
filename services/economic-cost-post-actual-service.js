@@ -120,9 +120,10 @@ function periodProof(value,code){
   if(v.length<3||v.length>1000)throw fail(code,400,'Justificatif explicite obligatoire');
   return v;
 }
-// Only the V13 period-only catalogue is eligible. Operational expenses
-// (sourcing, packaging, hub flow, local transport, returns) must continue
-// through their existing PO/shipment/order/incident authorities.
+// Period-only invoices and documented residuals are eligible. Attributable
+// operational expenses MUST continue through their PO/shipment/order/incident
+// authorities; this journal must never receive a duplicate. The residual
+// requires proof of non-overlap and cannot be allocated by guessing.
 async function withPeriodPost(actor,x,operation){
   const central=await costAuthority.classifyActor(actor,x.marketCode),client=await db.getClient();
   try{
@@ -138,11 +139,11 @@ async function withPeriodPost(actor,x,operation){
       'SELECT p.*,c.code AS center_code,f.code AS family_code FROM economic_cost_posts p JOIN economic_cost_centers c ON c.id=p.center_id JOIN economic_cost_families f ON f.id=p.family_id AND f.center_id=c.id WHERE p.id=$1 AND c.market_id IS NOT DISTINCT FROM $2::uuid FOR UPDATE OF p',[x.postId,marketId]);
     if(!post)throw fail('economic_actual_post_not_found',404,'Poste introuvable dans ce périmètre');
     const def=postProvisioningDefinitions(marketId).find(d=>d.code===post.code&&d.centerCode===post.center_code&&d.familyCode===post.family_code&&d.economicNature===post.economic_nature);
-    if(def?.sourceStatus!=='PERIOD_RESIDUAL')throw fail('economic_actual_source_required',409,'Ce poste relève de sa source opérationnelle propriétaire');
+    if(!['PERIOD_RESIDUAL','PERIOD_RESIDUAL_OPERATIONAL'].includes(def?.sourceStatus))throw fail('economic_actual_source_required',409,'Ce poste relève de sa source opérationnelle propriétaire');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,5280))',[x.evidenceRef]);
     const result=await operation(client,marketId,post);
     await client.query('COMMIT');return result;
-  }catch(e){try{await client.query('ROLLBACK');}catch(_){}throw e;}finally{client.release();}
+  }catch(e){try{await client.query('ROLLBACK');}catch(_){}if(e.code==='23514'&&e.message==='economic_period_expense_operational_overlap')throw fail('economic_actual_evidence_conflict',409,'Pièce déjà constatée par une source opérationnelle');throw e;}finally{client.release();}
 }
 function samePeriodFact(f,x,marketId,actor){
   return f.post_id===x.postId&&(f.market_id??null)===marketId&&String(f.period_start).slice(0,10)===x.periodStart&&String(f.recorded_by)===String(actor.id);
@@ -186,6 +187,7 @@ async function recordPeriodPostActual(actor,raw){
     const {rows:[clock]}=await client.query('SELECT now() AS as_of'),at=clock.as_of;
     const rate=await fx.convert({amount:'1',from:x.currency,to:'KMF',at,client,round:false});
     const money=splitActualMoney({...x,fixedNative:raw.fixedNative,variableNative:raw.variableNative,splitEvidenceRef},rate.amount_text);
+    if(post.economic_nature==='VARIABLE'&&money.fixedNative!=='0.0000')throw fail('economic_actual_split_invalid',400,'Un poste variable ne peut pas porter de composante fixe');
     let fixedId=null;
     if(money.fixedNative!=='0.0000'){
       let chargeId=post.structure_charge_id;

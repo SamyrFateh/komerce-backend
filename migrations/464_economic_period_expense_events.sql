@@ -65,7 +65,18 @@ $$;
 CREATE TRIGGER trg_structure_expense_evidence_lock BEFORE INSERT ON public.economic_structure_cost_events
 FOR EACH ROW EXECUTE FUNCTION public.lock_structure_expense_evidence();
 
-CREATE FUNCTION public.guard_period_expense() RETURNS trigger LANGUAGE plpgsql AS $$
+-- Exact document-line reuse across canonical sources is a conflict, not a
+-- new allocation. Human review still covers aliases/non-identical source refs.
+CREATE FUNCTION public.period_expense_operational_conflict(proof text) RETURNS boolean
+LANGUAGE sql STABLE AS $
+  SELECT EXISTS(SELECT 1 FROM public.international_shipment_charges WHERE proof_ref=proof)
+    OR EXISTS(SELECT 1 FROM public.supplier_payment_settlements WHERE proof_ref=proof)
+    OR EXISTS(SELECT 1 FROM public.economic_risk_cost_events WHERE evidence_ref=proof)
+    OR EXISTS(SELECT 1 FROM public.order_cost_entry_events WHERE event_type IN ('manual_cost_entered','manual_cost_corrected')
+      AND (provenance=proof OR reason=proof))
+    OR EXISTS(SELECT 1 FROM public.order_item_real_cost_allocations WHERE is_actual AND provenance=proof);
+$;
+CREATE FUNCTION public.guard_period_expense() RETURNS trigger LANGUAGE plpgsql AS $
 DECLARE
   post_nature text;
   owner_market uuid;
@@ -77,8 +88,12 @@ BEGIN
   SELECT p.economic_nature,c.market_id,p.structure_charge_id INTO STRICT post_nature,owner_market,charge
     FROM public.economic_cost_posts p JOIN public.economic_cost_centers c ON c.id=p.center_id
     WHERE p.id=NEW.post_id FOR SHARE OF p,c;
-  IF post_nature<>'MIXED' OR owner_market IS DISTINCT FROM NEW.market_id THEN
+  IF post_nature NOT IN ('MIXED','VARIABLE') OR owner_market IS DISTINCT FROM NEW.market_id
+    OR (post_nature='VARIABLE' AND (NEW.fixed_native<>0 OR NEW.fixed_kmf<>0 OR NEW.fixed_event_id IS NOT NULL)) THEN
     RAISE EXCEPTION 'economic_period_expense_scope_mismatch' USING ERRCODE='23514';
+  END IF;
+  IF NEW.event_kind='ACCRUAL' AND public.period_expense_operational_conflict(NEW.evidence_ref) THEN
+    RAISE EXCEPTION 'economic_period_expense_operational_overlap' USING ERRCODE='23514';
   END IF;
   IF NEW.fixed_event_id IS NOT NULL THEN
     SELECT * INTO STRICT fact FROM public.economic_structure_cost_events WHERE id=NEW.fixed_event_id;

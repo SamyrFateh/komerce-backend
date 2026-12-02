@@ -324,15 +324,15 @@ const V13_ALLOCATION_REFERENCE=Object.freeze([
 // Mixed or variable manual facts must not enter the fixed structure journal.
 const V13_POST_METADATA=Object.freeze({
   'Marchandises':['MARCHANDISES','VARIABLE','MARKET','CANONICAL_SOURCE'],
-  'Collecte fournisseur':['COLLECTE_FOURNISSEUR','VARIABLE','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Prestations sourcing':['PRESTATIONS_SOURCING','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Personnel Hub':['PERSONNEL_HUB','MIXED','CENTRAL','PENDING_MANUAL_AUTHORITY'],
-  'Étiquettes et emballages':['ETIQUETTES_EMBALLAGES','VARIABLE','CENTRAL','PENDING_MANUAL_AUTHORITY'],
-  'Équipements Hub':['EQUIPEMENTS_HUB','MIXED','CENTRAL','PENDING_MANUAL_AUTHORITY'],
+  'Collecte fournisseur':['COLLECTE_FOURNISSEUR','VARIABLE','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
+  'Prestations sourcing':['PRESTATIONS_SOURCING','MIXED','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
+  'Personnel Hub':['PERSONNEL_HUB','MIXED','CENTRAL','PERIOD_RESIDUAL_OPERATIONAL'],
+  'Étiquettes et emballages':['ETIQUETTES_EMBALLAGES','VARIABLE','CENTRAL','PERIOD_RESIDUAL_OPERATIONAL'],
+  'Équipements Hub':['EQUIPEMENTS_HUB','MIXED','CENTRAL','PERIOD_RESIDUAL_OPERATIONAL'],
   'Fret':['FRET','VARIABLE','MARKET','CANONICAL_SOURCE'],
   'Douane':['DOUANE','VARIABLE','MARKET','CANONICAL_SOURCE'],
-  'Transport local':['TRANSPORT_LOCAL','VARIABLE','MARKET','PENDING_MANUAL_AUTHORITY'],
-  'Personnel relais':['PERSONNEL_RELAIS','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
+  'Transport local':['TRANSPORT_LOCAL','VARIABLE','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
+  'Personnel relais':['PERSONNEL_RELAIS','MIXED','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
   'Locaux relais':['LOCAUX_RELAIS','FIXED','MARKET','STRUCTURE'],
   'Publicité':['PUBLICITE','MIXED','MARKET','PERIOD_RESIDUAL'],
   'Prestations marketing':['PRESTATIONS_MARKETING','MIXED','MARKET','PERIOD_RESIDUAL'],
@@ -340,9 +340,9 @@ const V13_POST_METADATA=Object.freeze({
   'Outils marketing':['OUTILS_MARKETING','MIXED','MARKET','PERIOD_RESIDUAL'],
   'Frais PSP':['FRAIS_PSP','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
   'Commissions':['COMMISSIONS','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
-  'Traitement commandes':['TRAITEMENT_COMMANDES','MIXED','MARKET','PENDING_MANUAL_AUTHORITY'],
+  'Traitement commandes':['TRAITEMENT_COMMANDES','MIXED','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
   'Pertes documentées':['PERTES_DOCUMENTEES','VARIABLE','MARKET','PENDING_SOURCE_PROJECTION'],
-  'Frais de retour':['FRAIS_RETOUR','VARIABLE','MARKET','PENDING_MANUAL_AUTHORITY'],
+  'Frais de retour':['FRAIS_RETOUR','VARIABLE','MARKET','PERIOD_RESIDUAL_OPERATIONAL'],
   'Personnel SAV':['PERSONNEL_SAV','MIXED','MARKET','PERIOD_RESIDUAL'],
   'Direction':['DIRECTION','FIXED','CENTRAL','STRUCTURE'],
   'Services administratifs':['SERVICES_ADMINISTRATIFS','MIXED','CENTRAL','PERIOD_RESIDUAL'],
@@ -406,7 +406,8 @@ async function provisionCostReferences(client,{marketId,actorId}){
       for(const post of posts){
         const {rows:[existing]}=await client.query('SELECT * FROM economic_cost_posts WHERE family_id=$1 AND code=$2',[family.id,post.code]);
         if(existing){
-          const compatibleStructure=post.sourceStatus==='PERIOD_RESIDUAL'||Boolean(existing.structure_charge_id)===(post.sourceStatus==='STRUCTURE');
+          const compatibleStructure=post.economicNature==='MIXED'&&['PERIOD_RESIDUAL','PERIOD_RESIDUAL_OPERATIONAL'].includes(post.sourceStatus)
+            ||Boolean(existing.structure_charge_id)===(post.sourceStatus==='STRUCTURE');
           if(existing.label!==post.label||existing.economic_nature!==post.economicNature||existing.allocation_perimeter!==post.allocationPerimeter||existing.allocation_basis!==post.allocationBasis||!compatibleStructure)
             throw fail('economic_reference_post_conflict',409,'Poste V13 incompatible : '+post.code);
           continue;

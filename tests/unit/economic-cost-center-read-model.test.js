@@ -324,8 +324,8 @@ test('V13 provisioning defines 26 distinct posts with exact ownership and explic
  expect(new Set(all.map(p=>p.label))).toEqual(new Set(allocationReference().rules.map(r=>r.post)));
  expect(all.filter(p=>p.sourceStatus==='STRUCTURE').every(p=>p.economicNature==='FIXED')).toBe(true);
  expect(all.filter(p=>p.sourceStatus==='CANONICAL_SOURCE').map(p=>p.code)).toEqual(['MARCHANDISES','FRET','DOUANE']);
- expect(all.find(p=>p.code==='ETIQUETTES_EMBALLAGES')).toMatchObject({economicNature:'VARIABLE',sourceStatus:'PENDING_MANUAL_AUTHORITY',owner:'CENTRAL'});
- expect(all.find(p=>p.code==='PERSONNEL_HUB')).toMatchObject({economicNature:'MIXED',sourceStatus:'PENDING_MANUAL_AUTHORITY'});
+ expect(all.find(p=>p.code==='ETIQUETTES_EMBALLAGES')).toMatchObject({economicNature:'VARIABLE',sourceStatus:'PERIOD_RESIDUAL_OPERATIONAL',owner:'CENTRAL'});
+ expect(all.find(p=>p.code==='PERSONNEL_HUB')).toMatchObject({economicNature:'MIXED',sourceStatus:'PERIOD_RESIDUAL_OPERATIONAL'});
 });
 
 test('V13 handoff variable evidence preserves cents, explicit zero and unknown types without creating additional costs',()=>{
@@ -410,4 +410,11 @@ test('mixed recorded balance uses the full invoice, not its fixed component twic
    periodExpenseEvidence:{fixedKmf:'60.00',totalKmf:'100.00',amountEur:'100.00'}};
  expect(recordedPostBalance(p)).toMatchObject({recordedActualEur:'100.00',recordedAvailableEur:'360.00'});
  expect(recordedPostBalance({...p,structureEvidence:{...p.structureEvidence,amountKmf:'59.00'}})).toMatchObject({recordedAvailableEur:null});
+});
+
+test('late reuse of a period expense by a source owner blocks recognition even after review',()=>{
+ const base={marketId:null,periodStart:'2026-01-01',sharedOutstanding:false};
+ const facts=[{id:'p',post_id:'post',market_id:null,variable_kmf:'100.00',fixed_kmf:'0.00',total_kmf:'100.00'}];
+ const x=projectPeriodExpenseEvidence({...base,facts});
+ expect(projectPeriodExpenseEvidence({...base,facts,reviewHash:x.evidenceHash,operationalOverlap:true})).toMatchObject({status:'SOURCE_OVERLAP',reviewed:true});
 });
