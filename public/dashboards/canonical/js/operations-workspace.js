@@ -2333,7 +2333,7 @@
         slot.appendChild(metrics);
       }
       slot.appendChild(createBar);
-      const availablePanel=doc.createElement('section');availablePanel.setAttribute('data-hub-workshop-available','');
+      const availablePanel=doc.createElement('section');availablePanel.setAttribute('data-hub-workshop-available','');if(marketWide)availablePanel.setAttribute('data-hub-available-articles','');
       if(marketWide){
         availablePanel.appendChild(text(doc,'h3','','Articles à placer'));
         const byAllocation=new Map();
