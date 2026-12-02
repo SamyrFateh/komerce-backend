@@ -13,10 +13,10 @@
   const draw = () => window.V43FinanceViews.render(main, state, tab, pspMonth);
   async function loadCurrent(page = 1) {
     try {
-      state = await window.V43FinanceAdapter.loadTab(fetchJson, state, tab, tab === 'PSP' ? new Date(pspMonth + '-01T00:00:00Z') : undefined, { page });
+      state = await window.V43FinanceAdapter.loadTab(fetchJson, state, tab, ['PSP', 'Détail PSP'].includes(tab) ? new Date(pspMonth + '-01T00:00:00Z') : undefined, { page });
     } catch (e) {
       // Ne jamais présenter la page ou le mois précédent comme la nouvelle lecture.
-      if (tab === 'PSP') {
+      if (['PSP', 'Détail PSP'].includes(tab)) {
         const data = { ...state.data, psp: null };
         state = { ...window.V43FinanceAdapter.build({ caps: state.caps, market: state.market, data }), caps: state.caps, data };
       }
@@ -34,7 +34,7 @@
       const b = metric ? (state.rights && state.rights.journal ? { getAttribute: () => 'Journal & pièces' } : null) : ev.target.closest && ev.target.closest('[data-tab]');
       const p = ev.target.closest && ev.target.closest('[data-psp-page]');
       if (!b && !p) return;
-      if (p && (tab !== 'PSP' || !state.rights.central || p.disabled || !state.psp)) return;
+      if (p && (!['PSP', 'Détail PSP'].includes(tab) || !state.rights.central || p.disabled || !state.psp)) return;
       busy = true;
       try {
         if (b) { tab = b.getAttribute('data-tab'); await loadCurrent(); }
@@ -46,7 +46,7 @@
       if (busy || !ev.target) return;
       if (ev.target.id === 'psp-month') {
         const m = ev.target.value;
-        if (tab !== 'PSP' || !state.rights.central || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return;
+        if (!['PSP', 'Détail PSP'].includes(tab) || !state.rights.central || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return;
         busy = true;
         try { pspMonth = m; await loadCurrent(1); draw(); } finally { busy = false; }
         return;

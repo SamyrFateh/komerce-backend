@@ -48,6 +48,7 @@
     return panel('Détail · refacturation Hub · mois courant', '<p class="muted">Base analytique ECO, distincte du journal et du règlement. Aucune facture n’est émise ici.</p>'
       + (i ? tbl(['Facture', 'Montant KMF', 'Réglée', 'Référence', 'Reste dû KMF'], [[st(i.status), num(i.amountKmf, 'KMF'), day(i.paidAt), esc(i.reference || '—'), num(i.outstanding, 'KMF')]]) : tbl(['Relevé', 'Total KMF', 'Couverture', 'Émissible'], [[h.statement ? 'Relevé interne' : NP, h.statement ? num(h.statement.totalKmf, 'KMF') : NP, h.statement ? esc(h.statement.coverage || '—') : NP, h.canIssue ? 'Oui' : 'Non']])));
   }
+  const simpleTableLocal = (cols, rows) => tbl(cols, rows.map(r => r.map(esc)));
   const MON_ZERO = { amount: '0', currency: 'KMF' };
   const plain = v => String(v == null ? '' : v);
   const npText = 'Non projeté';
@@ -85,7 +86,9 @@
     const paging = Number.isInteger(p.page) && Number.isInteger(p.totalPages) && Number.isInteger(p.totalCount)
       ? '<div class="toolbar"><span class="muted">' + esc(p.totalCount) + ' commandes du mois · page ' + esc(p.totalPages === 0 ? 0 : p.page) + ' / ' + esc(p.totalPages) + '</span><button data-psp-page="' + esc(p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + '>Précédent</button><button data-psp-page="' + esc(p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + '>Suivant</button></div>' : '';
     const fmt = (v, c) => (v == null ? npText : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(v)) + ' ' + c);
-    const rows = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText), fmt(r.eur, 'EUR'), r.error ? 'Erreur PSP' : fmt(r.pspEur, 'EUR'), r.at ? String(r.at).slice(0, 10) : npText]);
+    const rows = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText)]);
+    const wide = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText), fmt(r.eur, 'EUR'), r.error ? 'Erreur PSP' : fmt(r.pspEur, 'EUR'), r.at ? String(r.at).slice(0, 10) : npText]);
+    if (cols.length > 3) return simpleTable(cols, wide);
     // Table de la référence d'abord (même position) ; contrôles propres au serveur (mois, totaux, pagination) sous la table.
     return simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total mensuel : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
   }
@@ -112,6 +115,7 @@
   }
   const DETAILS = {
     'Journal & pièces': journal,
+    'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
     'Détail des rapprochements': rapprochements,
     'Détail de la refacturation': factures,
@@ -122,7 +126,7 @@
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s) : ref.body();
+    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     el.innerHTML = heading + ref.context() + body;
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
