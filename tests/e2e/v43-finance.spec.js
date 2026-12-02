@@ -35,7 +35,7 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant');
   await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('19');
-  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
+  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main section.panel', { hasText: 'Clôtures & exports' }).locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });
 test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019onglet PSP en demande une seule page (mois courant), admin seul', async ({ page }) => {
@@ -77,7 +77,8 @@ test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
 });
 test('lecture refusée : « Non projeté », jamais de valeur ni de conformité', async ({ page }) => {
   await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/workspaces/accounting/' } });
-  await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
+  await expect(page.locator('#main section.panel', { hasText: 'Flux financiers' }).locator('[data-projection="non-projete"]')).toBeVisible();
+  await expect(page.locator('#main .v4-kpi [data-projection="non-projete"]')).toBeVisible();
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).not.toContainText('Concordant');
 });
 
