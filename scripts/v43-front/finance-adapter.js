@@ -66,12 +66,18 @@
     if (!$p) return null;
     return { month: nz($p.month), year: nz($p.year), count: nz($p.count), page: nz($p.page), limit: nz($p.limit), totalCount: nz($p.total_count), totalPages: nz($p.total_pages), totalEur: nz($p.total_eur), totalKmf: nz($p.total_kmf), rows: ($p.transactions || []).map($tx => ({ reference: nz($tx.komerce_reference), eur: nz($tx.amount_eur), kmf: nz($tx.amount_kmf), at: nz($tx.created_at), status: nz($tx.stripe_status), pspEur: nz($tx.stripe_amount_eur), error: $tx.stripe_error ? true : false })) };
   }
+  // Journal propriétaire : sous-total documenté, jamais assimilé au cash gardé.
+  function customerCash($fin) {
+    const $net = $fin && $fin.customer_cash;
+    if (!$net || $net.available !== true) return null;
+    return { native: ($net.native_net || []).map($nn => money($nn.total, $nn.currency)), eur: nz($net.eur_net), partial: $net.eur_partial === true, coverage: nz($net.coverage) };
+  }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
     if (!scopes.length) return { denied: true };
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const d = data || {};
-    return { denied: false, role: $caps.role, scopes, market, rights: rightsOf($caps.role), workspace: workspace(d.workspace), journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
+    return { denied: false, role: $caps.role, scopes, market, rights: rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   const monthBounds = now => { const y = now.getUTCFullYear(), m = now.getUTCMonth(); const f = d => d.toISOString().slice(0, 10); return { from: f(new Date(Date.UTC(y, m, 1))), to: f(new Date(Date.UTC(y, m + 1, 1))), month: m + 1, year: y }; };
@@ -82,7 +88,12 @@
     if (!scopes.length) return { denied: true, caps, data: {} };
     const code = market || scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
-    const data = { workspace: await optional(fetchJson, WS + encodeURIComponent(code)) };
+    const encoded = encodeURIComponent(code);
+    const data = { workspace: await optional(fetchJson, WS + encoded) };
+    // Le relais n'a pas accès au journal. Ne pas appeler la projection Finance pour ce rôle.
+    if (rightsOf(caps.role).journal) {
+      data.finance = await optional(fetchJson, '/api/admin/dashboard/finance/market/' + encoded + '?period=30');
+    }
     return { ...build({ caps, market: code, data }), caps, data };
   }
   /** Lecture d'un onglet à la demande (GET), uniquement ce que le rôle peut lire ; le résultat complète `data`. */

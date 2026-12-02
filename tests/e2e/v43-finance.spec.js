@@ -18,7 +18,12 @@ const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}'; // bandeau « MAQUETTE INTÉGRÉE » et pied de gouvernance : annotations de la maquette, absentes du front
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
-const tab = (page, label) => page.locator('.tabs button', { hasText: label }).click();
+const tab = async (page, label) => {
+  if (label === 'Journal & pièces') {
+    await page.locator('details summary', { hasText: 'Autres actions' }).click();
+    await page.locator('details button[data-tab="Journal & pièces"]').click();
+  } else await page.locator('.tabs button', { hasText: label }).click();
+};
 
 test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
@@ -86,7 +91,12 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
       const pm = await c1.newPage(), pa = await c2.newPage();
       await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
       await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; render(); });
-      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin', markets: ['KM'] });
+      // Même montant et même devise que la référence ; aucune conversion ni valeur inventée.
+      const literal = await pm.locator('[data-kpi="cash"] .value').first().textContent();
+      const parts = /^([\d\s\u202f\u00a0]+)\s+(KMF|XAF|EUR)$/.exec(literal.trim());
+      if (!parts) throw new Error('KPI Finance littéral non reconnu');
+      const financeModels = { KM: { customer_cash: { available: true, native_net: [{ currency: parts[2], total: parts[1].replace(/\s/g, '') }], coverage: 'DOCUMENTED_SUBTOTAL' } } };
+      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin', markets: ['KM'], financeModels });
       await pa.locator('.tabs button').first().waitFor();
       await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }

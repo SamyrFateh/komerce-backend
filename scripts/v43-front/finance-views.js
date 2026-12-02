@@ -6,7 +6,7 @@
   'use strict';
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const NP = '<span class="muted" data-projection="non-projete">Non projeté</span>';
-  const TABS = ['Synthèse', 'Journal & pièces', 'À valider', 'Garde cash', 'PSP', 'Rapprochements', 'Factures internes Hub', 'Clôtures & exports'];
+  const TABS = ['Synthèse', 'À valider', 'Garde cash', 'PSP', 'Rapprochements', 'Factures internes Hub', 'Clôtures & exports'];
   const num = (v, cur) => { if (v == null) return NP; const n = Number(v); const t = Number.isFinite(n) ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n) : esc(v); return t + (cur ? ' ' + esc(cur) : ''); };
   const mon = m => (m ? num(m.amount, m.currency) : NP);
   const day = d => (d ? esc(String(d).slice(0, 10)) : NP);
@@ -16,10 +16,21 @@
   const panel = (t, b) => '<section class="panel"><h2>' + t + '</h2>' + b + '</section>';
   const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
   const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
+  function cashKpi(s) {
+    if (!s.rights.journal) return '';
+    const c = s.customerCash;
+    const value = c && c.native.length ? c.native.map(mon).join(' · ') : NP;
+    return '<div class="grid"><button class="card v4-kpi" data-tab="Journal &amp; pièces"><div class="label">Encaissements nets attestés</div><div class="value">' + value + '</div><div class="muted">Journal daté · sous-total documenté, non exhaustif</div><div class="muted" style="font-size:10px;margin-top:6px">Flux · 30 jours</div><div class="kpi-hint">Afficher le détail ↓</div></button></div>';
+  }
+  const fluxRow = (title, sub, tab) => '<div class="line"><div class="grow"><b>' + esc(title) + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div><button data-tab="' + esc(tab) + '">Ouvrir</button></div>';
   function synthese(s) {
     const w = s.workspace; if (!w) return panel('Flux financiers', np('la lecture du workspace Finance de ce marché n’est pas fournie par le serveur.'));
     const x = w.summary;
-    return '<div class="grid">' + kpi('Attendu', mon(x.expected), 'Cash relais de la période') + kpi('Encaissé', mon(x.collected)) + kpi('En garde', mon(x.held)) + kpi('Clôturé', mon(x.closed)) + '</div>'
+    return panel('Flux financiers', fluxRow('Garde cash', 'Encaissements, dépôts et garde', 'Garde cash')
+      + (s.rights.central ? fluxRow('Transactions PSP', 'Captures et rapprochements', 'PSP') : '')
+      + fluxRow('Règlements fournisseurs et remboursements', '', 'À valider')
+      + (s.rights.central ? fluxRow('Factures internes Hub', 'Base analytique ECO, distincte du journal et du règlement', 'Factures internes Hub') : ''))
+      + '<div class="grid">' + kpi('Attendu', mon(x.expected), 'Cash relais de la période') + kpi('Encaissé', mon(x.collected)) + kpi('En garde', mon(x.held)) + kpi('Clôturé', mon(x.closed)) + '</div>'
       + panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts contestés', x.disputed == null ? NP : esc(x.disputed)) + '</div>')
       + panel('Lecture économique', '<div class="line"><div class="grow"><div class="title">Prix &amp; économie</div><div class="muted">Résultat économique uniquement dans ECO : Finance lit les coûts, elle ne les recalcule pas.</div></div><span class="pill">Lecture seule</span></div>');
   }
@@ -73,10 +84,12 @@
   const VIEWS = { 'Synthèse': synthese, 'Journal & pièces': journal, 'À valider': valider, 'Garde cash': garde, 'PSP': psp, 'Rapprochements': rapprochements, 'Factures internes Hub': factures, 'Clôtures & exports': () => panel('Clôtures & exports', np('aucune lecture de clôture ni d’export n’est raccordée ; les exports restent hors de ce poste.')) };
   function render(el, s, tab, period) {
     const label = c => 'Marché ' + c;
-    const head = '<div class="heading"><div class="grow"><h1>Finance &amp; comptabilité</h1><div class="sub">Flux, journal, pièces, garde, PSP, règlements et rapprochements · lecture seule</div></div>'
+    const head = '<div class="heading"><div class="grow"><h1>Finance &amp; comptabilité</h1><div class="sub">Cash, PSP, garde, remises, rapprochements et factures internes.</div></div>'
       + '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(label(c)) + '</option>').join('') + '</select></label></div>';
     const tabs = '<div class="tabs">' + TABS.map(t => '<button class="' + (t === tab ? 'on' : '') + '" data-tab="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>';
-    el.innerHTML = head + tabs + (VIEWS[tab] || synthese)(s, period);
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary><button data-tab="Journal &amp; pièces">Journal &amp; pièces</button></details></div>';
+    const kpi = ['Garde cash', 'Factures internes Hub', 'Journal & pièces'].includes(tab) ? '' : cashKpi(s);
+    el.innerHTML = head + other + tabs + kpi + (VIEWS[tab] || synthese)(s, period);
   }
   const api = { render, TABS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
