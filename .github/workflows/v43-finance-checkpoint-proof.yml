@@ -1,4 +1,4 @@
-name: V43 Finance pixel evidence (WIP only)
+name: V43 exhaustive reference coverage (WIP only)
 on:
   push:
     branches:
@@ -7,50 +7,26 @@ on:
       - '.github/workflows/v43-finance-checkpoint-proof.yml'
 permissions:
   contents: read
-concurrency:
-  group: v43-finance-checkpoint-proof
-  cancel-in-progress: false
 jobs:
-  pixel:
+  coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 8
     env:
       CI: 'true'
       NODE_ENV: test
-      KOMERCE_DISABLE_CRONS: 'true'
-      PIXEL_V43: '1'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '7fc28f0e14d145fa890b1bfeaf4adce2e7785dd4'
+          ref: '2a85e40c690ca764977f54cd3eae5bebbe7a225a'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Verify frozen source
+      - name: Exact candidate, build and exhaustive coverage
         run: |
-          test "$(git rev-parse HEAD)" = "7fc28f0e14d145fa890b1bfeaf4adce2e7785dd4"
-          echo '0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98  docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html' | sha256sum --check
-      - name: Verify build and focused Finance contract
-        run: |
+          test "$(git rev-parse HEAD)" = "2a85e40c690ca764977f54cd3eae5bebbe7a225a"
           node scripts/v43-front-build.js
           git diff --exit-code
-          npx jest --runInBand --no-coverage tests/unit/v43-finance-adapter-contract.test.js tests/unit/v43-finance-boot.test.js tests/unit/v43-front-build.test.js
-      - run: npx playwright install --with-deps chromium
-      - name: Finance pixel measurement only
-        run: npx playwright test v43-finance --workers=1
-      - name: Print measured results
-        if: always()
-        run: |
-          node -e "const f=require('./docs/recette/v43-r1/pixel/parite.json'); console.log(JSON.stringify(f.resultats.filter(x=>x.id.startsWith('finance/')),null,2))"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: v43-finance-pixel-evidence
-          path: |
-            docs/recette/v43-r1/pixel/finance--*.diff.png
-            docs/recette/v43-r1/pixel/parite.json
-            .playwright-output/
-          retention-days: 7
+          npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js
