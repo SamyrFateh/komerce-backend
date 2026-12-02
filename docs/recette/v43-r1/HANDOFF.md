@@ -1,6 +1,6 @@
 # HANDOFF V43-R1 (reprise à froid) — mis à jour à chaque push
 
-**Branche** `feat/v43-r1-raccordement-integral` (PR #5403). **Base main** `749bc9345`. **Référence gelée** `Komerce_V43_R1_centre_documents_notifications.html`, SHA-256 `0b4779220cc97be7…` (jamais modifiée, test d'empreinte). **Dernier code** : voir `git log -1` de la branche (ce fichier suit chaque push).
+**Branche** `feat/v43-r1-raccordement-integral` (PR #5403). **Base main** `749bc9345`. **Référence gelée** `Komerce_V43_R1_centre_documents_notifications.html`, SHA-256 `0b4779220cc97be7…` (jamais modifiée, test d'empreinte). **Dernier code** : `7b5625eed` (lot A). Ce fichier suit chaque push par un commit docs seul.
 
 ## État : LOT A (socle) livré, en attente de relecture Opus. Lots B, C, D non démarrés. Aucune bascule.
 ## Fait
