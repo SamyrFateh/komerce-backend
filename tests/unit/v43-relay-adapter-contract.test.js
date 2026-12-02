@@ -81,7 +81,7 @@ describe('contrat de l\'adaptateur relais V43', () => {
 });
 
 describe('adaptateur relais : session = autorité, lectures seules, Non projeté', () => {
-  const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A' }, markets: [{ market_code: 'KM', capabilities: ['operations.read'] }], destinations: ['relay'], ...over });
+  const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A', market_code: 'KM' }, markets: [{ market_code: 'KM', capabilities: ['operations.read'] }], destinations: ['relay'], ...over });
   const order = (o = {}) => ({ id: 'o1', reference: 'K1', status: 'available', market_code: 'KM', payment_mode: 'cash_relais', payment_status: 'pending', a_encaisser: { amount: 100, currency: 'KMF', available: true },
     client_nom: 'Aïcha', client_phone: '+269 1', relais_nom: 'Relais A', relay_ready_units: 2, relay_handed_units: 1, incidents_ouverts: 0, ...o });
   test('rôle non habilité ou sans destination relais : refusé, sans état', () => {
@@ -136,7 +136,7 @@ describe('adaptateur relais : session = autorité, lectures seules, Non projeté
 });
 
 describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, Non projeté', () => {
-  const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A' }, markets: [], destinations: ['relay'], ...over });
+  const caps = (role, over = {}) => ({ role, central: role === 'admin', relay: { relais_id: 'r1', name: 'Relais A', market_code: 'KM' }, markets: [], destinations: ['relay'], ...over });
   const order = (o = {}) => ({ id: 'o1', reference: 'K1', status: 'available', market_code: 'KM', payment_mode: 'cash_relais', payment_status: 'pending', a_encaisser: { amount: 1, currency: 'KMF', available: true },
     client_nom: 'A', client_phone: '+269 1', relais_nom: 'Relais A', relay_ready_units: 2, relay_handed_units: 1, incidents_ouverts: 0, ...o });
   const item = { order_item_id: 'i1', product: 'Robe', ordered: 3, expected: 2, shipped: 2, missing: 1, received: null, received_gap: null, incident_id: null, handed: 0 };
@@ -157,7 +157,8 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
   test('file du relais : colis d\'un autre relais écartés ; mêmes marchés que ses commandes seulement', () => {
     const s = build(caps('agent_relais'));
     expect(s._relay.workspace.markets.KM.parcels.map(p => p.ref)).toEqual(['P1']);
-    expect(adapter.marketCodes(caps('agent_relais', { markets: [{ market_code: 'ZZ' }] }), [order(), order({ market_code: 'CG' })])).toEqual(['KM', 'CG']);
+    expect(adapter.marketCodes(caps('agent_relais', { markets: [{ market_code: 'ZZ' }] }), [order(), order({ market_code: 'CG' })])).toEqual(['KM']);
+    expect(adapter.marketCodes(caps('agent_relais', { relay: { relais_id: 'r1', name: 'A', market_code: null } }), [order()])).toEqual([]);
   });
   test('refus : relais non affecté et rôle non habilité ne lisent rien', async () => {
     const calls = [];

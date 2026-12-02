@@ -57,12 +57,18 @@ test('agent Hub : Hub seul, jamais Relais ni Caisse', async () => {
   expect((await get()).body.destinations).toEqual(['hub']);
 });
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
-  setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true } });
+  setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();
   expect(ok.body.destinations).toEqual(['relay', 'cash']);
-  expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A' });
+  expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A', market_code: 'CM' });
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
   expect((await get()).body.relay).toBeNull();
+});
+test('agent relais : marché du relais lu en base (relais.market_id), null si non rattaché, lecture seule', async () => {
+  setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'R', is_active: true, market_code: null } });
+  const r = await get();
+  expect(r.body.relay.market_code).toBeNull();
+  expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
 });
 test('refus inter-marchés : le responsable marché ne voit que les marchés où sa membership porte la capacité', async () => {
   setDb({ role: 'market_operator', memberships: [{ market_code: 'CG', capability: 'catalog.read' }, { market_code: 'CM', capability: 'operations.read' }] });

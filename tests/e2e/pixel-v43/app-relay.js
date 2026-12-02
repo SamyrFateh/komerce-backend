@@ -7,7 +7,7 @@ const path = require('path');
 const { capsResponse } = require('../v43-capabilities-fixture');
 const V43 = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
-const RELAY = { relais_id: '9b1f0000-0000-4000-8000-0000000000a1', name: 'Relais AJ01' };
+const RELAY = { relais_id: '9b1f0000-0000-4000-8000-0000000000a1', name: 'Relais AJ01', market_code: 'KM' };
 
 /** Dans la page de la maquette (acteur relais) : commandes du relais, clients, articles et faits calculés par la maquette. */
 const relayRowsFromMaquette = page => page.evaluate(() => {

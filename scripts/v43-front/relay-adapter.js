@@ -107,9 +107,9 @@
     return build({ caps, orders, details, incidents, dashboard, collections, deposits, custody, workspaces, shipments });
   }
 
-  /** Marchés à lire : l'agent relais n'a que ceux de ses commandes (le serveur refuse tout autre marché) ; admin / market_operator : leurs marchés autorisés. */
+  /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */
   function marketCodes(caps, scoped) {
-    return caps.role === 'agent_relais' ? [...new Set(scoped.map($o => $o.market_code).filter(Boolean))] : [...new Set((caps.markets || []).map($m => $m.market_code))];
+    return caps.role === 'agent_relais' ? (caps.relay && caps.relay.market_code ? [caps.relay.market_code] : []) : [...new Set((caps.markets || []).map($m => $m.market_code))];
   }
   const OPS = '/api/admin/workspaces/operations/market/';
   /** Scans en lecture pure : KOMBOX (contenu attendu), étiquette article, sac d'une expédition. Rôle, affectation et marché vérifiés avant tout appel. */

@@ -1,6 +1,7 @@
 # HANDOFF V43-R1 (reprise à froid) — mis à jour à chaque push
 
 **Branche** `feat/v43-r1-raccordement-integral` (PR #5403, brouillon). **Référence gelée** `Komerce_V43_R1_centre_documents_notifications.html` SHA-256 `0b4779220cc97be7…` (jamais modifiée). Aucune bascule, aucune fusion.
+## B2 en cours : étape 0 faite (relay.market_code dans session/capabilities, relay-adapter le lit). Suite : ECO V13 puis Finance.
 ## État : lot A GO ; B1 Hub GO ; B1.3 Relais lectures relu (revue Opus : partiel) ; B1.3-bis (lectures V35) FAIT, SHA `4b310c595`, à relire. Gestes NON branchés (lot C).
 ## Fait (B1.3-bis)
 - `relay-adapter.js` (pur) : lectures GET `/api/admin/workspaces/operations/market/:code` (espace relais, `/relay-shipments`), `lookup` = `/relay/boxes/scan`, `/relay/labels/resolve`, `/relay-shipments/:ref/bags/:bag` (tous GET, lecture pure ; scans = agent_relais seul, sac = agent ou admin).

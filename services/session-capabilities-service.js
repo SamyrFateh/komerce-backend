@@ -89,8 +89,10 @@ async function getSessionCapabilities(db, { userId }) {
   }
   let relay = null;
   if (user.relais_id) {
-    const { rows } = await db.query('SELECT id, name, is_active FROM relais WHERE id=$1::uuid LIMIT 1', [user.relais_id]);
-    if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name };
+    const { rows } = await db.query(
+      `SELECT r.id, r.name, r.is_active, m.code AS market_code FROM relais r LEFT JOIN markets m ON m.id = r.market_id WHERE r.id=$1::uuid LIMIT 1`,
+      [user.relais_id]);
+    if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name, market_code: rows[0].market_code || null };
   }
   const role = user.role;
   const destinations = destinationsFor({ role, markets });
