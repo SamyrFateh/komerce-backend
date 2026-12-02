@@ -23,3 +23,6 @@ Pixel (%) : chaîne 0,898 ; phase Relais 0,998. Résidus nommés : KPI « Comman
 ## Décisions Opus (02/12) restant à faire
 (4) FAIT (`contextual` dans session/capabilities). (ECO) extraction des fonctions de rendu + calcul remplacé par l'adaptateur V13 + test « aucune fonction de calcul de la référence appelée » ; (Relais) provenance de `relay-views.js`. Convergence : Finance reportée (8e0c5b278) ; disque de la machine saturé (35 Mo libres) en fin de session.
 
+
+## B5 — GPT-1 / sous-lot initial
+Extraction Documentation, Paramètres, Prestataires et raccordement des lecteurs canoniques. Candidat `3e8bb68f` : [prévol 46993487267](https://github.com/SamyrFateh/komerce-backend/actions/runs/46993487267) vert, 70 tests unitaires, 4 parcours Chromium fonctionnels acquis, 3 mesures pixel. Écarts 5,13 / 40,38 / 51,628 % : pas de GO visuel. Report préparé sur `cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b` avec préservation des ajouts Sonnet Supervision/Expéditions. Contexte marché B5 transmis à chaque ouverture et retour. Ne pas toucher B3/B4/GPT-3. GPT-2 : #5406 séparée, prévol vert.

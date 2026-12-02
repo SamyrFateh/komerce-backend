@@ -1,0 +1,55 @@
+'use strict';
+/** @e2e v43-b5.spec.js — B5 : autorisations, lectures et navigation, fixtures uniquement */
+const path=require('path');const {test,expect}=require('@playwright/test');
+const V43=path.join(__dirname,'../../public/dashboards/v43');
+const ORIGIN='http://komerce.test';
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+async function mount(page,id,session=caps,reads=[]){
+ await page.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
+ if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+ reads.push(u.pathname);
+ if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
+ if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
+ if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
+ if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:{providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}});
+ return r.fulfill({status:404});});
+ await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');}
+test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
+test('Paramètres : marché réel, onglets propriétaires',async({page})=>{await mount(page,'settings');await expect(page.getByText('Comores',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Devises',exact:true}).click();await expect(page.getByText('Autorité FX et règles économiques')).toBeVisible();});
+test('Certifications : décision runtime, refus de rôle',async({page})=>{await mount(page,'providers');await expect(page.getByText('Relais test')).toBeVisible();await page.getByRole('button',{name:'Certifications',exact:true}).click();await expect(page.getByText('Refusé · GAP')).toBeVisible();});
+test('Accès direct sans destination : refus sans lecture métier',async({page})=>{const reads=[];await mount(page,'settings',{...caps,destinations:[]},reads);await expect(page.locator('[data-v43-denied]')).toBeVisible();expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
+
+// Comparaison finale de ce premier sous-lot à données équivalentes. Les lectures
+// fournisseur et réseau ne sont pas assimilées à une preuve réelle : fixtures de test.
+const {compare}=require('./pixel-v42/diff');
+const REF=path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html');
+const OUT=path.join(__dirname,'../../docs/recette/v43-r1/pixel');
+const fs=require('fs');
+for(const [id,tab] of [['docs',''],['settings','Marchés'],['providers','Réseau & relais']]){
+ test('pixel B5/'+id,async({browser})=>{
+  test.skip(!process.env.PIXEL_V43,'mesure de provenance finale');
+  const c1=await browser.newContext({viewport:{width:1440,height:900}}),c2=await browser.newContext({viewport:{width:1440,height:900}});
+  try{
+   const pm=await c1.newPage(),pa=await c2.newPage();
+   await pm.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));await pm.goto('file://'+REF);
+   const fixture=await pm.evaluate(({id,tabName})=>{
+    role='admin';market='KM';page=id;tab=tabName;render();
+    return {destinations:rights[role].slice(),config:{market_code:'KM',name:markets.KM[0],created_at:'Non chargée'},
+      network:{market:{code:'KM'},relais:(auditRelays.KM||[]).map(r=>({name:r.name,address:r.address,is_active:r.state==='Actif'}))}};
+   },{id,tabName:tab});
+   await pa.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));
+   await pa.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
+    if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+    if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:{...caps,destinations:fixture.destinations}});
+    if(u.pathname.endsWith('/config'))return r.fulfill({json:fixture.config});
+    if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:fixture.network});
+    return r.fulfill({status:404});});
+   await pa.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');await expect(pa.locator('#main section.panel').first()).toBeVisible();
+   for(const p of [pm,pa]){await p.evaluate(()=>document.fonts.ready);await p.addStyleTag({content:'::-webkit-scrollbar{display:none}html{scrollbar-width:none}'});}
+   const a=await pm.locator('#main').screenshot(),b=await pa.locator('#main').screenshot();
+   const result=compare(a,b,path.join(OUT,'b5--'+id+'.diff.png'));
+   fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'b5--'+id+'.json'),JSON.stringify({id, ...result, residuals:['En-tête/contexte et pied prototype retirés ; accès Golden réel, sans panneau de simulation.','Réseau : statut serveur normalisé, le libellé de démonstration n’est pas une preuve runtime.']},null,2));
+   console.log('B5 PIXEL '+id+' '+JSON.stringify(result));
+  }finally{await c1.close();await c2.close();}
+ });
+}

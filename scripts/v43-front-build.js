@@ -244,12 +244,32 @@ for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) w
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+// ---- B5 : générateur et artefacts par destination (section dédiée) ----
+const { extractB5 } = require('./lib/v43-b5-reference');
+const b5Outputs = extractB5(js, ast, sha256);
+const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main><script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
+for (const [id, value] of Object.entries(b5Outputs)) {
+  const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);
+  const title = prop.value.elements.map(e => e.value);
+  writes[id + '/index.html'] = b5Page(id, ...title);
+  writes[id + '/b5-reference.js'] = value.out;
+  writes[id + '/provenance.json'] = JSON.stringify(value.manifest, null, 1) + '\n';
+}
+for (const f of ['b5-adapter.js','b5-boot.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
+
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;
   const prov = row.provenance && writes[row.provenance];
   if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
   const m = JSON.parse(prov);
+  // B5 : preuve dédiée, module généré par destination.
+  if (row.lot === 'B5') {
+    const source = writes[id + '/b5-reference.js'];
+    if (!source || m.destination !== id || m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== sha256(source)) throw new Error('provenance B5 invalide : ' + id);
+    continue;
+  }
   const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }

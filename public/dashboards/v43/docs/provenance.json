@@ -1,0 +1,40 @@
+{
+ "destination": "docs",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bodies": [
+  "Procédures par responsabilité",
+  "Recette guidée"
+ ],
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:link",
+   "sha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc"
+  },
+  {
+   "selector": "fn:tabs",
+   "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:simpleTable",
+   "sha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3"
+  },
+  {
+   "selector": "fn:l5Docs",
+   "sha256": "c77e195091214d004b97250ca4c19beb15981faa00e18c44ec610cf060624eaf"
+  }
+ ],
+ "transforms": {
+  "link-rights": 1,
+  "link-csp": 1,
+  "tabs-csp": 1,
+  "docs-rights": 1,
+  "docs-central": 1,
+  "docs-cockpit": 1
+ },
+ "headingSha256": "4e9a22ba3e6df9c95ad0c38b227879d68c94d8763e1f000cbcd015efc364f462",
+ "generatedSha256": "99bb2d712f210a55234e04cabd6087074e52a0364935a8c0232b480cc7452e77"
+}

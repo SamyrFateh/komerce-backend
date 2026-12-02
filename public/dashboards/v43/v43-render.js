@@ -85,6 +85,15 @@ $('market').onchange=e=>{market=e.target.value;closeDrawer();render()};
 $('period').onchange=e=>{period=e.target.value;render()};
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closeDrawer()};
 new ResizeObserver(()=>document.documentElement.style.setProperty('--km-shell-height',($('nav').getBoundingClientRect().height+document.querySelector('body>header').getBoundingClientRect().height)+'px')).observe($('nav'));
+// ---- B5 : destinations et contexte du shell (section dédiée) ----
+const B5_MODULES={docs:['Documentation','/dashboards/v43/docs/index.html'],settings:['Paramètres','/dashboards/v43/settings/index.html'],providers:['Certifications','/dashboards/v43/providers/index.html']};
+Object.assign(MODULES,B5_MODULES);
+function sendB5Market(kind){if(B5_MODULES[kind]&&frames[kind]?.contentWindow)frames[kind].contentWindow.postMessage({type:'km-v43-b5-market',market},location.origin);}
+window.addEventListener('message',e=>{const k=e.data?.destination;if(e.origin===location.origin&&e.data?.type==='km-v43-b5-ready'&&B5_MODULES[k]&&frames[k]?.contentWindow===e.source)sendB5Market(k);});
+// Le même contexte est transmis aussi lors d'un retour depuis un autre module.
+const showModuleBeforeB5=showModule;
+showModule=function(kind){showModuleBeforeB5(kind);sendB5Market(kind);};
+
 render();
 
 };

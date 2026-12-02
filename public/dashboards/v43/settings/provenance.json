@@ -1,0 +1,43 @@
+{
+ "destination": "settings",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bodies": [
+  "Marchés",
+  "Politiques et paiements",
+  "Devises"
+ ],
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:link",
+   "sha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc"
+  },
+  {
+   "selector": "fn:tabs",
+   "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:simpleTable",
+   "sha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3"
+  },
+  {
+   "selector": "fn:l5Settings",
+   "sha256": "881e0fe7b8d893c454ab5baae08d2abb62375f7cf144f2c835245fe2f046dcc0"
+  }
+ ],
+ "transforms": {
+  "link-rights": 1,
+  "link-csp": 1,
+  "tabs-csp": 1,
+  "config-source": 1,
+  "config-role": 1,
+  "config-missing": 1,
+  "config-compose": 1,
+  "config-note": 1
+ },
+ "headingSha256": "4e9a22ba3e6df9c95ad0c38b227879d68c94d8763e1f000cbcd015efc364f462",
+ "generatedSha256": "3b2deaa1d531d768a3338973e5b95d3d05e45a8d92b18a64b16429bf778a6000"
+}
