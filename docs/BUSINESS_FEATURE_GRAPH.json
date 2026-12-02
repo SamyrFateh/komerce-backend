@@ -5745,6 +5745,41 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v42/index.html",
+        "resolvedPath": "public/dashboards/v42/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42.css",
+        "resolvedPath": "public/dashboards/v42/v42.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-render.js",
+        "resolvedPath": "public/dashboards/v42/v42-render.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-adapter.js",
+        "resolvedPath": "public/dashboards/v42/v42-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-boot.js",
+        "resolvedPath": "public/dashboards/v42/v42-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/dashboard-freshness.js",
         "resolvedPath": "public/dashboards/canonical/js/dashboard-freshness.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7035,6 +7070,20 @@
         "category": "tests",
         "declared": "tests/unit/canonical-hub-workstation.test.js",
         "resolvedPath": "tests/unit/canonical-hub-workstation.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v42-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v42-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v42-front-build.test.js",
+        "resolvedPath": "tests/unit/v42-front-build.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -52648,7 +52697,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2465
+        "filesObserved": 2470
       },
       "boutique": {
         "filesObserved": 221,

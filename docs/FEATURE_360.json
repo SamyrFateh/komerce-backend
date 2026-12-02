@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 202,
+            "count": 207,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7896,6 +7896,31 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v42/index.html",
+                "resolvedPath": "public/dashboards/v42/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v42/v42-adapter.js",
+                "resolvedPath": "public/dashboards/v42/v42-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v42/v42-boot.js",
+                "resolvedPath": "public/dashboards/v42/v42-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v42/v42-render.js",
+                "resolvedPath": "public/dashboards/v42/v42-render.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v42/v42.css",
+                "resolvedPath": "public/dashboards/v42/v42.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "hub/index.html",
                 "resolvedPath": "public/hub/index.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8378,7 +8403,7 @@
             ]
           },
           "tests": {
-            "count": 215,
+            "count": 217,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9451,6 +9476,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v42-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v42-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v42-front-build.test.js",
+                "resolvedPath": "tests/unit/v42-front-build.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/visual-freeze-v1.test.js",
                 "resolvedPath": "tests/unit/visual-freeze-v1.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9458,7 +9493,7 @@
             ]
           }
         },
-        "totalFiles": 498,
+        "totalFiles": 505,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
