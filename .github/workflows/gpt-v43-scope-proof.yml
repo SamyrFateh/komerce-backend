@@ -1,4 +1,4 @@
-name: B5 rebase proof (WIP only)
+name: B5 final reference overrides (WIP only)
 on:
   push:
     branches:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   b5:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 14
     env:
       CI: 'true'
       NODE_ENV: test
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '68216b013c8331c971def629da49dfd91113048c'
+          ref: '03d9c5db7596be78bcd26da3eca2f88a796b251e'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,5 +26,22 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Exact source and contracts
+        run: |
+          test "$(git rev-parse HEAD)" = "03d9c5db7596be78bcd26da3eca2f88a796b251e"
+          node scripts/v43-front-build.js
+          git diff --exit-code
+          npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-front-build.test.js tests/unit/v43-render.test.js
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b
+      - run: npx playwright install --with-deps chromium
+      - name: Only affected B5 Chromium and pixel checks
+        env:
+          PIXEL_V43: '1'
+        run: npx playwright test v43-b5 --grep 'Paramètres|Certifications|pixel B5/settings|pixel B5/providers' --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b5-final-overrides-pixel
+          path: docs/recette/v43-r1/pixel/b5--*
+          retention-days: 7
