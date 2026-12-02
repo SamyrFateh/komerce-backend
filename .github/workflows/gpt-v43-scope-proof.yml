@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'cebd064ddf62ab38731e7ad532b77ad578fcc148'
+          ref: '3e8bb68f30db667da08b0e1b4ca8a8c77a9c3b1c'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,11 +28,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate, build and B5 contracts
         run: |
-          test "$(git rev-parse HEAD)" = "cebd064ddf62ab38731e7ad532b77ad578fcc148"
+          test "$(git rev-parse HEAD)" = "3e8bb68f30db667da08b0e1b4ca8a8c77a9c3b1c"
           node scripts/v43-front-build.js
           git diff --exit-code
+          npx jest --runInBand --no-coverage tests/unit/v43-b5-boot.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-render.test.js
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test v43-b5 --workers=1
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base a373729285d3827ed1f08eeee8fd0c9dc1e100a5
       - name: B5 final pixel measurements
