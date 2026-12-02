@@ -390,6 +390,36 @@
         1440,
         340
       ]
+    },
+    {
+      "id": "commerce/page",
+      "statut": "mesuré",
+      "diffPixels": 2441,
+      "totalPixels": 1211040,
+      "pct": 0.202,
+      "sizeMaquette": [
+        1440,
+        841
+      ],
+      "sizeApp": [
+        1440,
+        841
+      ]
+    },
+    {
+      "id": "pilot/page",
+      "statut": "mesuré",
+      "diffPixels": 3666,
+      "totalPixels": 861120,
+      "pct": 0.426,
+      "sizeMaquette": [
+        1440,
+        598
+      ],
+      "sizeApp": [
+        1440,
+        598
+      ]
     }
   ]
 }
