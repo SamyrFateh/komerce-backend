@@ -167,3 +167,45 @@ describe('ECO V43 : rendu extrait du moteur embarqué, calcul remplacé par l’
     expect(E.money(null)).toContain('Non projeté');
   });
 });
+
+describe('Supervision des opérations V43 : rendu extrait de la référence, modèle simulé remplacé par des lecteurs E', () => {
+  const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
+  const ops = require('../../scripts/lib/v43-ops-reference');
+  const prov = JSON.parse(fs.readFileSync(path.join(V43, 'ops', 'provenance.json'), 'utf8'));
+  const served = fs.readFileSync(path.join(V43, 'ops', 'ops-reference.js'), 'utf8');
+  test('provenance : hash de chaque statement, transformations bornées (occurrence unique), module servi = module du manifeste, page consommatrice', () => {
+    expect(prov.referenceSha256).toBe(sha(html));
+    const regen = ops.extractOpsReference(js, ast);
+    expect(regen.manifest.statements).toEqual(prov.statements);
+    expect(prov.statements.map(s => s.selector.slice(0, 20))).toEqual(ops.STATEMENTS.map(s => s.slice(0, 20)));
+    expect(regen.manifest.transforms).toEqual(prov.transforms);
+    expect(Object.entries(prov.transforms).filter(([k]) => !['T20-counts', 'T02-kpi-open'].includes(k)).every(([, n]) => n === 1)).toBe(true);
+    expect(sha(served)).toBe(prov.generatedSha256);
+    expect(prov.status).toBe('extracted');
+    expect(require('../../scripts/v43-front/reference-coverage.json').ops).toMatchObject({ render: 'extracted', provenance: 'ops/provenance.json' });
+    const page = fs.readFileSync(path.join(V43, 'ops', 'index.html'), 'utf8');
+    for (const f of ['ops-reader.js', 'ops-reference.js', 'ops-views.js']) expect(page).toContain('/dashboards/v43/ops/' + f);
+  });
+  test('aucune fonction ni donnée du modèle simulé n’est déclarée ni appelée ; tout identifiant libre est fourni par l’environnement E', () => {
+    for (const f of ops.NOT_CARRIED) expect(new RegExp('(?<![.\\w$])' + f + '\\b').test(served)).toBe(false);
+    expect(served).not.toMatch(/localStorage|Math\.random|\son\w+="|\(mock\)|données fictives|AJ01/);
+    const traverse = require('@babel/traverse').default;
+    const parsed = parse(served.replace(/^\/\*.*\*\/\n/, ''), { sourceType: 'script' });
+    const free = new Set(); traverse(parsed, { Program(p) { for (const n of Object.keys(p.scope.globals)) free.add(n); } });
+    expect([...free].sort()).toEqual(['String', 'globalThis', 'window']);
+    const names = ast.program.body.filter(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration').flatMap(n => n.type === 'FunctionDeclaration' ? [n.id.name] : n.declarations.map(d => d.id.name));
+    for (const f of ['control52', 'position52', 'extra52', 'orderState52']) expect(names).toContain(f);
+  });
+  test('le corps est rendu par le module extrait sur les lecteurs E : compteurs = recensement serveur ; sans recensement « Non certifié » ; rien d’inventé', () => {
+    require(path.join(V43, 'ops', 'ops-reference.js'));
+    const reader = require('../../scripts/v43-front/ops-reader.js');
+    const h = { esc: x => String(x) };
+    const cells = { ORDER: { GREEN: 2, ORANGE: 0, RED: 1, UNKNOWN: 0 }, PURCHASING: { GREEN: 1 }, SUPPLIER: { GREEN: 1 }, RELAY: { GREEN: 3, UNKNOWN: 1 } };
+    const S = { role: 'admin', market: 'KM', caps: { destinations: ['ops', 'orders'] }, scope: { name: 'Comores', currency: 'KMF' }, chain: { total: 9, census: { token: 'a'.repeat(32), cells }, orders: [] }, kpis: { transit: null, available: 4 }, pendingCash: null, drill: null };
+    const E = reader.make(S, h, 'Comores'); const ref = globalThis.V43OpsReference(E); E.phases = () => ref.phases();
+    expect(E.count(null, null)).toBe(9); expect(E.count('PURCHASING', null)).toBe(2); expect(E.count('RELAY', 'UNKNOWN')).toBe(1);
+    const out = ref.body();
+    expect(out).toContain('9 commandes positionnées'); expect(out).toContain('Colis disponibles'); expect(out).toContain('Non certifié'); expect(out).not.toMatch(/6 h|1 j/);
+    const none = reader.make({ ...S, chain: null, kpis: null }, h, 'Comores'); expect(none.count(null, null)).toBe('Non projeté'); expect(none.total()).toBe('Non projeté');
+  });
+});
