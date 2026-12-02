@@ -130,7 +130,7 @@
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-dossier-head small {
   font-size: var(--kmc-hub-v42-dossier-meta-font-size); line-height: var(--kmc-hub-v42-dossier-meta-line-height); color: var(--kmc-hub-v42-dossier-meta-color); font-weight: var(--kmc-hub-v42-dossier-meta-font-weight);
 }
-.kmc-hub-app.is-v42-chrome .kmc-hub-po-dossier-tools { display: flex; gap: var(--kmc-hub-v42-dossier-actions-gap, 8px); align-items: center; margin: 0; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-dossier-tools { display: flex; gap: var(--kmc-hub-v42-dossier-actions-gap); align-items: center; margin: 0; }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-dossier-tools .kmc-hub-v42-head-metrics { display: none; }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-dossier-tools .kmc-hub-app-branch {
   box-sizing: border-box; font-family: var(--kmc-hub-v42-button-ghost-font-family, inherit); font-size: var(--kmc-hub-v42-button-ghost-font-size); font-weight: var(--kmc-hub-v42-button-ghost-font-weight); line-height: var(--kmc-hub-v42-button-ghost-line-height);
@@ -149,7 +149,7 @@
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-attention p { margin: var(--kmc-hub-v42-banner-attention-reason-mar-top) 0 var(--kmc-hub-v42-banner-attention-reason-mar-bottom); font-size: var(--kmc-hub-v42-banner-attention-reason-font-size); line-height: var(--kmc-hub-v42-banner-attention-reason-line-height); color: var(--kmc-hub-v42-banner-attention-reason-color); }
 /* Tuiles, cartes, tableau de réception */
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-stats, .kmc-hub-app.is-v42-chrome .kmc-hub-po-receipt { box-sizing: border-box; margin: 0 0 var(--kmc-hub-v42-card-mar-bottom); padding: var(--kmc-hub-v42-card-pad-y) var(--kmc-hub-v42-card-pad-x); color: var(--kmc-hub-v42-card-color); background: var(--kmc-hub-v42-card-bg); border: var(--kmc-hub-v42-card-border-width) solid var(--kmc-hub-v42-card-border-color); border-radius: var(--kmc-hub-v42-card-radius); overflow: visible; }
-.kmc-hub-app.is-v42-chrome .kmc-hub-po-stats { display: flex; gap: 12px; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-stats { display: flex; gap: var(--kmc-hub-v42-board-gap); }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-stat { box-sizing: border-box; width: var(--kmc-hub-v42-stat-width); padding: var(--kmc-hub-v42-stat-pad-y) var(--kmc-hub-v42-stat-pad-x); background: var(--kmc-hub-v42-stat-bg); border: var(--kmc-hub-v42-stat-border-width) solid var(--kmc-hub-v42-stat-border-color); border-radius: var(--kmc-hub-v42-stat-radius); }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-stat span { display: block; font-size: var(--kmc-hub-v42-stat-label-font-size); line-height: var(--kmc-hub-v42-stat-label-line-height); color: var(--kmc-hub-v42-stat-label-color); }
 .kmc-hub-app.is-v42-chrome .kmc-hub-po-stat b { font-size: var(--kmc-hub-v42-stat-value-font-size); line-height: var(--kmc-hub-v42-stat-value-line-height); font-weight: var(--kmc-hub-v42-stat-value-font-weight); color: var(--kmc-hub-v42-stat-value-color); }

@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 199,
+            "count": 202,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7393,6 +7393,21 @@
               {
                 "declared": "dashboards/canonical/css/hub-live-cockpit.css",
                 "resolvedPath": "public/dashboards/canonical/css/hub-live-cockpit.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/css/hub-v42-board.css",
+                "resolvedPath": "public/dashboards/canonical/css/hub-v42-board.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/css/hub-v42-shared.css",
+                "resolvedPath": "public/dashboards/canonical/css/hub-v42-shared.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/canonical/css/hub-v42-tokens.css",
+                "resolvedPath": "public/dashboards/canonical/css/hub-v42-tokens.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9443,7 +9458,7 @@
             ]
           }
         },
-        "totalFiles": 495,
+        "totalFiles": 498,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

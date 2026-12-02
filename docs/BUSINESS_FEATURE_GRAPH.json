@@ -5773,6 +5773,27 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-tokens.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-tokens.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-board.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-board.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-shared.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-shared.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/css/hub-agent-workspace-focus.css",
         "resolvedPath": "public/dashboards/canonical/css/hub-agent-workspace-focus.css",
         "status": "resolved-on-disk-out-of-arch-scan-scope"

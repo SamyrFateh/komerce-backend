@@ -1,4 +1,7 @@
 /**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
  * @brief Anti-triche des fixtures du harnais pixel V42 : les clés de chaque fixture ⊆ les clés du sérialiseur serveur.
  * @komerce-arch hub-v42-pixel
  */
