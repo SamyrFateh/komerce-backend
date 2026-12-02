@@ -29,15 +29,23 @@ test('refus de destination et de marché avant toute lecture métier',async()=>{
 });
 test('configuration : champs exacts, aucun zéro de remplacement, réponse autre marché refusée',async()=>{
  const read=jest.fn(async()=>({market_code:'KM',name:'Comores',created_at:'2025-01-01'}));
- const s=await a.load(read,{caps,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','2025-01-01']]);
- const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non projeté','Non projeté']]);
+ const delegated={...caps,role:'market_operator',central:false,markets:[{market_code:'KM',capabilities:['market_config.read']}]};
+ const s=await a.load(read,{caps:delegated,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','2025-01-01']]);
+ const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps:delegated,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non projeté','Non projeté']]);
 });
-test('certifications : lecture admin seulement au bon onglet, décision du serveur',async()=>{
+test('certifications : lecture admin directe selon la surcharge finale, décision du serveur',async()=>{
  const read=jest.fn(async()=>({providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}));
- const state=await a.load(read,{caps,id:'providers',tab:'Certifications'});expect(read).toHaveBeenCalledWith('/api/admin/providers/capabilities');expect(state.certificationRows).toEqual([['p','x','E2E','Refusé · GAP']]);
+ const state=await a.load(read,{caps,id:'providers'});expect(read).toHaveBeenCalledWith('/api/admin/providers/capabilities');expect(state.certificationRows).toEqual([['p','x','E2E','Refusé · GAP']]);
  read.mockClear();await a.load(read,{caps:{...caps,role:'market_operator',central:false},id:'providers',tab:'Certifications'});expect(read).not.toHaveBeenCalled();
 });
 test('Documentation : uniquement les destinations réellement autorisées',async()=>{
  const read=jest.fn();const state=await a.load(read,{caps,id:'docs'});jest.isolateModules(()=>require(path.join(V43,'docs','b5-reference.js')));
  const body=globalThis.V43B5Reference(state).body();expect(body).toContain('data-km-nav="hub"');expect(body).not.toContain('data-km-nav="shipping"');expect(body).toContain('data-b5-golden');expect(read).not.toHaveBeenCalled();
+});
+
+test('Paramètres centraux : les trois renvois propriétaires du rendu final, aucune lecture redondante',async()=>{
+ const fetch=jest.fn();const s=await a.load(fetch,{caps,id:'settings',market:'KM'});
+ expect(fetch).not.toHaveBeenCalled();expect(s.configRows).toBeNull();
+ jest.isolateModules(()=>require(path.join(V43,'settings','b5-reference.js')));
+ const out=globalThis.V43B5Reference(s).body();expect(out).toContain('Politiques et paiements');expect(out).toContain('Référentiel de devises et autorité FX');expect(out).not.toContain('data-b5-tab');
 });

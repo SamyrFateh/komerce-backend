@@ -26,3 +26,6 @@ Pixel (%) : chaîne 0,898 ; phase Relais 0,998. Résidus nommés : KPI « Comman
 
 ## B5 — GPT-1 / sous-lot initial
 Extraction Documentation, Paramètres, Prestataires et raccordement des lecteurs canoniques. Candidat `3e8bb68f` : [prévol 46993487267](https://github.com/SamyrFateh/komerce-backend/actions/runs/46993487267) vert, 70 tests unitaires, 4 parcours Chromium fonctionnels acquis, 3 mesures pixel. Écarts 5,13 / 40,38 / 51,628 % : pas de GO visuel. Report préparé sur `cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b` avec préservation des ajouts Sonnet Supervision/Expéditions. Contexte marché B5 transmis à chaque ouverture et retour. Ne pas toucher B3/B4/GPT-3. GPT-2 : #5406 séparée, prévol vert.
+
+### B5 : priorité à la surcharge finale du HTML gelé
+Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` sont réassignées après leur déclaration : côté central, Paramètres contient uniquement les trois liens propriétaires, Prestataires ouvre directement les certifications. Extraction de ces deux expressions AST et hash, suppression des onglets/lectures redondants pour central, fallback délégué conservé. Pas de modification du mock. Pixel à remesurer ; pas de GO sur la mesure initiale. La sélection des autres destinations reste intacte.

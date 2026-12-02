@@ -2,9 +2,8 @@
  "destination": "settings",
  "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
  "bodies": [
-  "Marchés",
-  "Politiques et paiements",
-  "Devises"
+  "Politiques et paiements (central)",
+  "Marché et politiques (délégué)"
  ],
  "statements": [
   {
@@ -26,6 +25,10 @@
   {
    "selector": "fn:l5Settings",
    "sha256": "881e0fe7b8d893c454ab5baae08d2abb62375f7cf144f2c835245fe2f046dcc0"
+  },
+  {
+   "selector": "expr:l5Settings",
+   "sha256": "1202eed34c29507a39d529b058e3a52955d41e3d7075af8b21b9bddc2425b6e2"
   }
  ],
  "transforms": {
@@ -36,8 +39,9 @@
   "config-role": 1,
   "config-missing": 1,
   "config-compose": 1,
-  "config-note": 1
+  "config-note": 1,
+  "final-role": 1
  },
  "headingSha256": "4e9a22ba3e6df9c95ad0c38b227879d68c94d8763e1f000cbcd015efc364f462",
- "generatedSha256": "3b2deaa1d531d768a3338973e5b95d3d05e45a8d92b18a64b16429bf778a6000"
+ "generatedSha256": "435b8c55d4d7fea20344bf66c23a31028d1de5a3fb3027bdba603510d3e95a87"
 }
