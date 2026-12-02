@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'da93579ce371c7e9f3bac30e087243014c48afe5'
+          ref: '626d3863027edcc88bd3ebdb6dc60d61051fd6a5'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -31,10 +31,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate, context and impact
         run: |
-          test "$(git rev-parse HEAD)" = "da93579ce371c7e9f3bac30e087243014c48afe5"
+          test "$(git rev-parse HEAD)" = "626d3863027edcc88bd3ebdb6dc60d61051fd6a5"
           npm run agent:context -- --pack ui --feature dashboard
           npm run arch:impact -- scripts/v43-front/finance-adapter.js
-          npm run arch:impact -- scripts/v43-front/finance-boot.js
+          npm run arch:impact -- scripts/v43-front/finance-views.js
       - name: Verify build and reference integrity
         run: |
           node scripts/v43-front-build.js
@@ -46,4 +46,4 @@ jobs:
       - name: Finance browser contract (fixtures only, not staging certification)
         run: npx playwright test v43-finance --workers=1
       - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
+        run: npm run pr:preflight -- --quick --base da93579ce371c7e9f3bac30e087243014c48afe5
