@@ -354,3 +354,32 @@ test('V13 PSP and relay commission observations are only the handoff subset, nev
  const invalid=projectRecognizedPostObservations({variableCostBreakdown:{status:'OBSERVED_CONSERVED',basis:'RELAY_RECEIPT_MONTH_UTC',byType:{payment:{observedAmountKmf:'999.00'}}}});
  expect(invalid.FRAIS_PSP).toMatchObject({observedAmountKmf:null,coverage:'NOT_RECONCILED'});
 });
+
+test('period actual split conserves original currency and KMF cents at one governed rate',()=>{
+ const {splitActualMoney}=require('../../services/economic-cost-post-actual-service');
+ const input={currency:'EUR',amountNative:'100.01',fixedNative:'60.00',variableNative:'40.01',splitEvidenceRef:'Contract allocation A'};
+ const x=splitActualMoney(input,'491.96775');
+ expect(x).toMatchObject({rate:'491.967750',amountNative:'100.0100',fixedNative:'60.0000',variableNative:'40.0100',
+  kmf:'49201.69',fixedKmf:'29518.06',variableKmf:'19683.63',splitEvidenceRef:'Contract allocation A'});
+ expect(BigInt(x.fixedKmf.replace('.',''))+BigInt(x.variableKmf.replace('.',''))).toBe(BigInt(x.kmf.replace('.','')));
+ // At 1.5 KMF/EUR, independently rounded 0.01 EUR components
+ // would each be 0.02 KMF; the conserved invoice total is 0.03.
+ const residual=splitActualMoney({...input,amountNative:'0.02',fixedNative:'0.01',variableNative:'0.01'},'1.5');
+ expect(residual).toMatchObject({kmf:'0.03',fixedKmf:'0.02',variableKmf:'0.01',roundingResidualKmf:'0.01',roundingResidualSide:'SUBTRACTED_FROM_VARIABLE'});
+});
+test('fixed actual uses same exact split arithmetic and variable-only amount has no fixed cost',()=>{
+ const {splitActualMoney}=require('../../services/economic-cost-post-actual-service');
+ expect(splitActualMoney({currency:'KMF',amountNative:'250.0000',fixedNative:'250.0000',variableNative:'0'},'1'))
+  .toMatchObject({kmf:'250.00',fixedKmf:'250.00',variableKmf:'0.00',rate:'1.000000'});
+ expect(splitActualMoney({currency:'EUR',amountNative:'1.00',fixedNative:'0',variableNative:'1.00'},'491.96775'))
+  .toMatchObject({kmf:'491.97',fixedKmf:'0.00',variableKmf:'491.97'});
+});
+test('period actual split refuses implicit or inconsistent allocation, invalid currency precision and disappearing components',()=>{
+ const {splitActualMoney}=require('../../services/economic-cost-post-actual-service');
+ const input={currency:'EUR',amountNative:'10.00',fixedNative:'4.00',variableNative:'6.00',splitEvidenceRef:'allocation evidence'};
+ for(const bad of [{fixedNative:undefined},{variableNative:'5.99'},{fixedNative:'-4'},{fixedNative:4},{fixedNative:'4.001',variableNative:'5.999'},{splitEvidenceRef:''},{currency:'KMF',amountNative:'10.01',fixedNative:'4',variableNative:'6.01'}]){
+  expect(()=>splitActualMoney({...input,...bad},'491.96775')).toThrow();
+ }
+ expect(()=>splitActualMoney({...input,amountNative:'1.00',fixedNative:'0.01',variableNative:'0.99'},'0.001')).toThrow();
+ expect(()=>splitActualMoney({currency:'KMF',amountNative:'10',fixedNative:'10',variableNative:'0'},'2')).toThrow();
+});

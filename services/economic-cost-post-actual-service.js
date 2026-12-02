@@ -32,6 +32,42 @@ function parse(raw){
   if(!Object.prototype.hasOwnProperty.call(fx.MINOR_UNITS,currency)||!m||(m[2]||'').length>fx.MINOR_UNITS[currency]||!/[1-9]/.test(raw.amountNative))throw invalid();
   return {postId:raw.postId,marketCode:raw.marketCode,periodStart:raw.periodStart,currency,amountNative:m[1]+'.'+(m[2]||'').padEnd(4,'0'),evidenceRef:raw.evidenceRef.trim()};
 }
+// One invoice, one governed FX rate, one conserved native and KMF total.
+// Components are explicit amounts, not percentages or inferred defaults.
+// A positive component too small for the persisted KMF scale is rejected
+// rather than silently discarded. Fixed is rounded first; variable is the
+// exact residual of the rounded total (at most one cent of rounding).
+function splitActualMoney({currency,amountNative,fixedNative,variableNative,splitEvidenceRef},rateText){
+  if(!Object.prototype.hasOwnProperty.call(fx.MINOR_UNITS,currency))throw invalid();
+  const max=999999999999999999n;
+  const nativeScale=10n**BigInt(4-fx.MINOR_UNITS[currency]);
+  const native=value=>{
+    const m=typeof value==='string'&&/^(0|[1-9][0-9]{0,13})(?:\.([0-9]{1,4}))?$/.exec(value);
+    if(!m)throw invalid();
+    const scaled=BigInt(m[1]+(m[2]||'').padEnd(4,'0'));
+    if(scaled>max||scaled%nativeScale!==0n)throw invalid();
+    return scaled;
+  };
+  const total=native(amountNative),fixed=native(fixedNative),variable=native(variableNative);
+  if(total<=0n||fixed+variable!==total)throw fail('economic_actual_split_invalid',400,'La ventilation fixe/variable doit conserver exactement le montant de la pièce');
+  const splitProof=typeof splitEvidenceRef==='string'?splitEvidenceRef.trim():'';
+  if(fixed>0n&&variable>0n&&(splitProof.length<3||splitProof.length>1000))
+    throw fail('economic_actual_split_evidence_required',400,'Justificatif de ventilation fixe/variable obligatoire');
+  const decimal=(n,scale)=>{const digits=n.toString().padStart(scale+1,'0');return digits.slice(0,-scale)+'.'+digits.slice(-scale);};
+  const r=fx.parseDecimal(rateText);
+  const rateScaled=fx.roundHalfEven(r.n,r.d,6);
+  if(rateScaled<=0n||rateScaled>max||(currency==='KMF'&&rateScaled!==1000000n))throw invalid();
+  const kmf=units=>fx.roundHalfEven(units*rateScaled,10000n*1000000n,2);
+  const totalKmf=kmf(total),fixedKmf=kmf(fixed),variableKmf=totalKmf-fixedKmf;
+  if(totalKmf<=0n||totalKmf>max||fixedKmf<0n||variableKmf<0n||
+    (fixed>0n&&fixedKmf===0n)||(variable>0n&&variableKmf===0n))throw invalid();
+  return {rate:decimal(rateScaled,6),kmf:decimal(totalKmf,2),
+    amountNative:decimal(total,4),fixedNative:decimal(fixed,4),variableNative:decimal(variable,4),
+    fixedKmf:decimal(fixedKmf,2),variableKmf:decimal(variableKmf,2),
+    roundingResidualKmf:decimal(variableKmf>=kmf(variable)?variableKmf-kmf(variable):kmf(variable)-variableKmf,2),
+    roundingResidualSide:variableKmf===kmf(variable)?'NONE':variableKmf>kmf(variable)?'ADDED_TO_VARIABLE':'SUBTRACTED_FROM_VARIABLE',
+    splitEvidenceRef:splitProof||null};
+}
 async function recordPostActual(actor,raw){
   const x=parse(raw),central=await costAuthority.classifyActor(actor,x.marketCode),client=await db.getClient();
   try{
@@ -65,12 +101,8 @@ async function recordPostActual(actor,raw){
     const rate=await fx.convert({amount:'1',from:x.currency,to:'KMF',at,client,round:false});
     // The existing journal stores the applied rate to six decimals and KMF
     // to two decimals. Compute the amount against that exact stored rate.
-    const decimal=(n,scale)=>{const digits=n.toString().padStart(scale+1,'0');return digits.slice(0,-scale)+'.'+digits.slice(-scale);};
-    const r=fx.parseDecimal(rate.amount_text),a=fx.parseDecimal(x.amountNative);
-    const rateScaled=fx.roundHalfEven(r.n,r.d,6);
-    const kmfScaled=fx.roundHalfEven(a.n*rateScaled,a.d*1000000n,2);
-    if(kmfScaled<=0n||rateScaled<=0n||kmfScaled>999999999999999999n||rateScaled>999999999999999999n)throw invalid();
-    const money={rate:decimal(rateScaled,6),kmf:decimal(kmfScaled,2)};
+    const money=splitActualMoney({currency:x.currency,amountNative:x.amountNative,
+      fixedNative:x.amountNative,variableNative:'0'},rate.amount_text);
     const fact=await recordStructureCostEvent({
       charge_id:chargeId,scope_kind:marketId?'MARKET_DIRECT':'GROUP',market_id:marketId,event_kind:'ACCRUAL',
       economic_from:from.toISOString(),economic_to:to.toISOString(),amount_original:x.amountNative,currency:x.currency,
@@ -80,4 +112,4 @@ async function recordPostActual(actor,raw){
     await client.query('COMMIT');return {outcome:'created',fact};
   }catch(e){try{await client.query('ROLLBACK');}catch(_){}throw e;}finally{client.release();}
 }
-module.exports={recordPostActual,parse};
+module.exports={recordPostActual,parse,splitActualMoney};
