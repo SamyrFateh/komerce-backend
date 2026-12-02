@@ -574,6 +574,8 @@ module.exports = {
       'dashboards/v43/finance/finance-adapter.js',
       'dashboards/v43/finance/finance-views.js',
       'dashboards/v43/finance/finance-boot.js',
+      'dashboards/v43/finance/finance-reference.js',
+      'dashboards/v43/finance/provenance.json',
       'dashboards/v43/v43-components.js',
       'dashboards/canonical/js/dashboard-freshness.js',
       'dashboards/canonical/css/dashboard-freshness.css',

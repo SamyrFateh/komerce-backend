@@ -17,18 +17,6 @@
   const panel = components.panel;
   const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
   const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
-  function cashKpi(s) {
-    if (!s.rights.journal) return '';
-    const c = s.customerCash;
-    const value = c && c.native.length ? c.native.map(mon).join(' · ') : NP;
-    return '<div class="grid"><button class="card v4-kpi" data-tab="Journal &amp; pièces"><div class="label">Encaissements nets attestés</div><div class="value">' + value + '</div><div class="muted">Journal daté · sous-total documenté, non exhaustif</div><div class="muted" style="font-size:10px;margin-top:6px">Flux · 30 jours</div><div class="kpi-hint">Afficher le détail ↓</div></button></div>';
-  }
-  function synthese(s) {
-    const w = s.workspace; if (!w) return panel('Flux financiers', np('la lecture du workspace Finance de ce marché n’est pas fournie par le serveur.'));
-    const x = w.summary;
-    return components.financeFlux(s.rights.central)
-      + panel('Lecture économique', '<div class="line"><div class="grow"><div class="title">Prix &amp; économie</div><div class="muted">Résultat économique uniquement dans ECO : Finance lit les coûts, elle ne les recalcule pas.</div></div><span class="pill">Lecture seule</span></div>');
-  }
   function journal(s) {
     if (!s.rights.journal) return panel('Journal & pièces', np('le journal financier n’est pas accessible à ce rôle.'));
     const j = s.journal; if (!j.summary && !j.movements && !j.documents) return panel('Journal & pièces', np('lecture du journal non fournie pour ce marché.'));
@@ -46,27 +34,6 @@
     parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Déclaré', 'Reçu', 'Contrôlé', 'De', 'Vers', 'Destination', 'Preuve / motif'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), mon(t.received), mon(t.controlled), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || t.refusal || '—')]))) : '');
     return parts.join('');
   }
-  function garde(s) {
-    const w = s.workspace; if (!w) return panel('Garde par relais et agent', np('lecture non fournie.'));
-    const x = w.summary;
-    return '<div class="grid">' + kpi('Attendu', mon(x.expected), 'Cash relais de la période') + kpi('Encaissé', mon(x.collected)) + kpi('En garde', mon(x.held)) + kpi('Clôturé', mon(x.closed)) + '</div>'
-      + panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts contestés', x.disputed == null ? NP : esc(x.disputed)) + '</div>')
-      + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
-      + panel('Mouvements de garde', w.transfers.map(t => '<div class="line"><div class="grow"><b>' + esc(t.ref || '—') + ' · ' + esc(t.from || '—') + ' → ' + esc(t.to || t.destination || '—') + '</b><p class="muted">' + st(t.status) + (t.proof ? ' · Réception : ' + esc(t.proof) : '') + (t.refusal ? ' · ' + esc(t.refusal) : '') + '</p><p>Déclaré : ' + mon(t.amount) + (t.received ? ' · Reçu : ' + mon(t.received) : '') + (t.controlled ? ' · Contrôlé : ' + mon(t.controlled) : '') + (t.discrepancy ? ' · Écart : ' + mon(t.discrepancy) : '') + '</p></div></div>').join('') || '<p class="muted">Aucune remise déclarée.</p>')
-      + panel('Attribution aux encaissements', np('la ventilation par commande et détenteur n’est pas fournie par le serveur.'))
-      + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
-      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
-  }
-  function psp(s, period) {
-    if (!s.rights.central) return panel('Transactions PSP', np('réservées à la finance centrale.'));
-    const monthInput = '<label class="pill">Mois <input type="month" id="psp-month" value="' + esc(period || '') + '"></label>';
-    if (!s.psp) return panel('Transactions PSP', monthInput + np('lecture PSP non fournie par le serveur.'));
-    const p = s.psp;
-    const paging = Number.isInteger(p.page) && Number.isInteger(p.totalPages) && Number.isInteger(p.totalCount)
-      ? '<div class="toolbar"><span class="muted">' + esc(p.totalCount) + ' commandes du mois · page ' + esc(p.totalPages === 0 ? 0 : p.page) + ' / ' + esc(p.totalPages) + '</span><button data-psp-page="' + esc(p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + '>Précédent</button><button data-psp-page="' + esc(p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + '>Suivant</button></div>' : np('pagination serveur non fournie.');
-    return panel('Transactions PSP · ' + esc(p.month) + '/' + esc(p.year), monthInput + '<p class="muted">Total mensuel : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + '</p><p class="muted">Toutes places · paiements par carte du mois. Le montant PSP est celui déclaré par le PSP ; aucun écart n’est calculé ici.</p>'
-      + tbl(['Référence', 'Montant Komerce EUR', 'Montant PSP EUR', 'État PSP', 'Date'], s.psp.rows.map(r => [esc(r.reference), num(r.eur, 'EUR'), r.error ? '<span class="muted">Erreur PSP</span>' : num(r.pspEur, 'EUR'), r.status ? esc(r.status) : NP, day(r.at)])) + paging);
-  }
   function rapprochements(s) {
     const w = s.workspace, parts = [];
     if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [esc(u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
@@ -75,22 +42,91 @@
     return parts.join('');
   }
   function factures(s) {
-    if (!s.rights.central) return panel('Refacturation Hub', np('réservée à la finance centrale.'));
-    const h = s.hubInvoice; if (!h) return panel('Refacturation Hub', np('lecture non fournie par le serveur.'));
+    if (!s.rights.central) return panel('Détail · refacturation Hub', np('réservée à la finance centrale.'));
+    const h = s.hubInvoice; if (!h) return panel('Détail · refacturation Hub', np('lecture non fournie par le serveur.'));
     const i = h.invoice;
-    return panel('Refacturation Hub · mois courant', '<p class="muted">Base analytique ECO, distincte du journal et du règlement. Aucune facture n’est émise ici.</p>'
+    return panel('Détail · refacturation Hub · mois courant', '<p class="muted">Base analytique ECO, distincte du journal et du règlement. Aucune facture n’est émise ici.</p>'
       + (i ? tbl(['Facture', 'Montant KMF', 'Réglée', 'Référence', 'Reste dû KMF'], [[st(i.status), num(i.amountKmf, 'KMF'), day(i.paidAt), esc(i.reference || '—'), num(i.outstanding, 'KMF')]]) : tbl(['Relevé', 'Total KMF', 'Couverture', 'Émissible'], [[h.statement ? 'Relevé interne' : NP, h.statement ? num(h.statement.totalKmf, 'KMF') : NP, h.statement ? esc(h.statement.coverage || '—') : NP, h.canIssue ? 'Oui' : 'Non']])));
   }
-  const VIEWS = { 'Synthèse': synthese, 'Journal & pièces': journal, 'À valider': valider, 'Garde cash': garde, 'PSP': psp, 'Rapprochements': rapprochements, 'Factures internes Hub': factures, 'Clôtures & exports': () => panel('Clôtures & exports', np('aucune lecture de clôture ni d’export n’est raccordée ; les exports restent hors de ce poste.')) };
-  function render(el, s, tab, period) {
-    const label = c => 'Marché ' + c;
-    const head = '<div class="heading"><div class="grow"><h1>Finance &amp; comptabilité</h1><div class="sub">Cash, PSP, garde, remises, rapprochements et factures internes.</div></div>'
-      + '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(label(c)) + '</option>').join('') + '</select></label></div>';
-    const tabs = components.tabs(TABS, tab);
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary><button data-tab="Journal &amp; pièces">Journal &amp; pièces</button></details></div>';
-    const kpi = ['Garde cash', 'Factures internes Hub', 'Journal & pièces'].includes(tab) ? '' : cashKpi(s);
-    el.innerHTML = head + other + tabs + kpi + (VIEWS[tab] || synthese)(s, period);
+  const MON_ZERO = { amount: '0', currency: 'KMF' };
+  const plain = v => String(v == null ? '' : v);
+  const npText = 'Non projeté';
+  const moneyText = m => (m ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(m.amount)) + (m.currency ? ' ' + m.currency : '') : null);
+  /** Une seule valeur par rôle de détenteur (aucune somme côté front) : liste vide = 0 (liste complète du serveur), un détenteur = son solde, plusieurs = non projeté. */
+  function holderBalance(w, pred) {
+    const hs = w.holders.filter(pred);
+    if (hs.length === 0) return MON_ZERO;
+    return hs.length === 1 && hs[0].balance ? hs[0].balance : null;
   }
-  const api = { render, TABS };
+  function cashSnapshot(s) {
+    const w = s.workspace; if (!w) return null;
+    const toControl = w.transfers.filter(t => t.status === 'TO_CONTROL');
+    const isRelay = h => h.role === 'agent_relais';
+    return {
+      balances: { relay: holderBalance(w, isRelay), collector: holderBalance(w, h => !isRelay(h)),
+        final: toControl.length === 0 ? MON_ZERO : toControl.length === 1 ? toControl[0].received : null, controlled: w.summary.closed },
+      rows: w.transfers.map(t => ({ id: plain(t.ref || '—'), from: plain(t.from || '—'), to: plain(t.to || t.destination || '—'), state: t.status || '', proof: plain(t.proof), reason: t.refusal ? plain(t.refusal) : '',
+        receiptProof: '', controlProof: '', amount: t.amount, accepted: t.received || null })),
+      cash: [], hold: {}, legacy: false };
+  }
+  function custodyExtras(s) {
+    const w = s.workspace, x = w.summary;
+    return panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts historiques à régulariser', x.legacy == null ? NP : esc(x.legacy)) + '</div>')
+      + panel('Contrôle des réceptions', tbl(['Référence', 'État', 'Reçu', 'Contrôlé', 'Écart', 'Motif'], w.transfers.map(t => [esc(t.ref || '—'), st(t.status), mon(t.received), mon(t.controlled), mon(t.discrepancy), esc(t.refusal || '—')])))
+      + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
+      + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
+      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
+  }
+  function pspBody(s, period, simpleTable, cols) {
+    if (!s.rights.central) return np('les transactions PSP sont réservées à la finance centrale.');
+    const monthInput = '<label class="pill">Mois <input type="month" id="psp-month" value="' + esc(period || '') + '"></label>';
+    if (!s.psp) return np('lecture PSP non fournie par le serveur.') + '<div class="toolbar">' + monthInput + '</div>';
+    const p = s.psp;
+    const paging = Number.isInteger(p.page) && Number.isInteger(p.totalPages) && Number.isInteger(p.totalCount)
+      ? '<div class="toolbar"><span class="muted">' + esc(p.totalCount) + ' commandes du mois · page ' + esc(p.totalPages === 0 ? 0 : p.page) + ' / ' + esc(p.totalPages) + '</span><button data-psp-page="' + esc(p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + '>Précédent</button><button data-psp-page="' + esc(p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + '>Suivant</button></div>' : '';
+    const fmt = (v, c) => (v == null ? npText : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(v)) + ' ' + c);
+    const rows = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText), fmt(r.eur, 'EUR'), r.error ? 'Erreur PSP' : fmt(r.pspEur, 'EUR'), r.at ? String(r.at).slice(0, 10) : npText]);
+    // Table de la référence d'abord (même position) ; contrôles propres au serveur (mois, totaux, pagination) sous la table.
+    return simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total mensuel : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
+  }
+  function tabExtras() { return ''; }
+  function reconciliationState(s, tab) {
+    if (tab === 'Clôtures & exports') return npText;
+    const rc = s.journal && s.journal.reconciliation;
+    return rc ? (rc.ok ? 'Concordant' : 'Écart à traiter') : npText;
+  }
+  function env(s, tab, period) {
+    const w = s.workspace, cur = s.customerCash && s.customerCash.native[0] && s.customerCash.native[0].currency;
+    const name = w && w.market ? plain(w.marketName || w.market) : s.market;
+    const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : NP; };
+    return {
+      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? s.caps.destinations || [] : [] }, markets: { [s.market]: [name, cur || ''] }, visible: [s.market],
+      scopeLabel: () => esc(name) + (cur ? ' · ' + esc(cur) : ''),
+      metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
+      notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),
+      reconciliationState: t => reconciliationState(s, t), tabExtras: t => tabExtras(s, t),
+      billing: () => '', closing: () => np('aucune clôture ni export n’est fourni par le serveur.'), cashSnapshot: () => cashSnapshot(s), custodyExtras: () => '',
+      money: m => (m == null ? NP : (typeof m === 'object' ? mon(m) : esc(m))), identity: new Proxy({}, { get: (_, k) => String(k) }),
+      stateLabels: new Proxy({}, { get: (_, k) => STATE[k] || String(k) }), attribution: null,
+    };
+  }
+  const DETAILS = {
+    'Journal & pièces': journal,
+    'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
+    'Détail des rapprochements': rapprochements,
+    'Détail de la refacturation': factures,
+  };
+  function render(el, s, tab, period) {
+    const ref = root.V43FinanceReference(env(s, tab, period));
+    // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    let heading = ref.heading();
+    if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
+    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s) : ref.body();
+    el.innerHTML = heading + ref.context() + body;
+    const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
+    if (slot) slot.innerHTML = other; else el.innerHTML += other;
+  }
+  const api = { render, TABS, env };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

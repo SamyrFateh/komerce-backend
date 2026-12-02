@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 232,
+            "count": 235,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7956,6 +7956,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/finance/finance-reference.js",
+                "resolvedPath": "public/dashboards/v43/finance/finance-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/finance/finance-views.js",
                 "resolvedPath": "public/dashboards/v43/finance/finance-views.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7963,6 +7968,11 @@
               {
                 "declared": "dashboards/v43/finance/index.html",
                 "resolvedPath": "public/dashboards/v43/finance/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/finance/provenance.json",
+                "resolvedPath": "public/dashboards/v43/finance/provenance.json",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8023,6 +8033,11 @@
               {
                 "declared": "dashboards/v43/v43-boot.js",
                 "resolvedPath": "public/dashboards/v43/v43-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/v43-components.js",
+                "resolvedPath": "public/dashboards/v43/v43-components.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9723,7 +9738,7 @@
             ]
           }
         },
-        "totalFiles": 551,
+        "totalFiles": 554,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { mount } = require('./pixel-v43/app-eco-finance');
+const { mount, seedWorkspace } = require('./pixel-v43/app-eco-finance');
 const { compare } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
@@ -19,9 +19,9 @@ const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webki
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 const tab = async (page, label) => {
-  if (label === 'Journal & pièces') {
+  if (label === 'Journal & pièces' || label.startsWith('Détail')) {
     await page.locator('details summary', { hasText: 'Autres actions' }).click();
-    await page.locator('details button[data-tab="Journal & pièces"]').click();
+    await page.locator('details button[data-tab="' + label + '"]').click();
   } else await page.locator('.tabs button', { hasText: label }).click();
 };
 
@@ -31,11 +31,12 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await expect(page.locator('#main')).toContainText('Flux financiers');
   await tab(page, 'Journal & pièces'); await expect(page.locator('#main')).toContainText('Encaissement client'); await expect(page.locator('#main')).toContainText('REC-1');
   await tab(page, 'À valider'); await expect(page.locator('#main')).toContainText('PAY-1');
-  await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('Signaux de garde'); await expect(page.locator('#main')).toContainText('Mouvements de garde'); await expect(page.locator('#main')).toContainText('En retard');
+  await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Mouvements de garde'); await expect(page.locator('#main')).toContainText('DEP-1');
+  await tab(page, 'Détail de la garde'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('Signaux de garde'); await expect(page.locator('#main')).toContainText('En retard');
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
-  await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant');
-  await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('19');
-  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main section.panel', { hasText: 'Clôtures & exports' }).locator('[data-projection="non-projete"]')).toBeVisible();
+  await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant'); await tab(page, 'Détail des rapprochements'); await expect(page.locator('#main')).toContainText('Rapprochement du cash');
+  await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('Consulter la refacturation'); await tab(page, 'Détail de la refacturation'); await expect(page.locator('#main')).toContainText('19');
+  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main section.panel', { hasText: 'Journal comptable' }).locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });
 test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019onglet PSP en demande une seule page (mois courant), admin seul', async ({ page }) => {
@@ -61,13 +62,13 @@ test('agent relais : cash de son marché ; journal, règlements, PSP et refactur
   const reads = [];
   await mount(page, 'finance', { role: 'agent_relais', reads, relay: { relais_id: 'r1', name: 'Relais AJ01', market_code: 'KM' } });
   await expect(page.locator('#main')).toContainText('Flux financiers');
-  for (const t of ['Journal & pièces', 'À valider', 'PSP', 'Factures internes Hub']) { await tab(page, t); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible(); }
+  for (const t of ['Journal & pièces', 'À valider', 'PSP', 'Détail de la refacturation']) { await tab(page, t); await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible(); }
   expect(reads.filter(u => !u.includes('capabilities'))).toEqual(['/api/admin/workspaces/accounting/market/KM']);
 });
 test('responsable marché : marché portant finance.read seul ; marché hors délégation absent du sélecteur', async ({ page }) => {
   await mount(page, 'finance', { role: 'market_operator', markets: ['CM', 'KM'], memberships: [{ market_code: 'CM', capabilities: ['finance.read'] }, { market_code: 'KM', capabilities: ['operations.read'] }] });
-  await expect(page.locator('#market option')).toHaveCount(1);
-  await expect(page.locator('#market')).toHaveValue('CM');
+  await expect(page.locator('#market')).toHaveCount(0); // un seul marché : pastille de contexte de la référence, pas de sélecteur
+  await expect(page.locator('#main .heading .pill').first()).toContainText('CM');
 });
 test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
   const reads = [];
@@ -77,7 +78,8 @@ test('rôle non habilité (agent Hub) : accès refusé', async ({ page }) => {
 });
 test('lecture refusée : « Non projeté », jamais de valeur ni de conformité', async ({ page }) => {
   await mount(page, 'finance', { role: 'admin', deny: { prefix: '/api/admin/workspaces/accounting/' } });
-  await expect(page.locator('#main section.panel', { hasText: 'Flux financiers' }).locator('[data-projection="non-projete"]')).toBeVisible();
+  await tab(page, 'Garde cash'); await expect(page.locator('#main section.panel', { hasText: 'Garde cash' }).locator('[data-projection="non-projete"]').first()).toBeVisible();
+  await tab(page, 'Synthèse');
   await expect(page.locator('#main .v4-kpi [data-projection="non-projete"]')).toBeVisible();
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).not.toContainText('Concordant');
 });
@@ -91,13 +93,18 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
     try {
       const pm = await c1.newPage(), pa = await c2.newPage();
       await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
-      await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; render(); });
+      // Droits équivalents : la destination « purchase » (raccourci Suivi administratif des achats) n'est pas dans les 20 destinations du serveur ; résidu nommé.
+      await pm.evaluate(() => { role = 'admin'; market = 'KM'; page = 'cash'; tab = ''; rights.admin = rights.admin.filter(k => k !== 'purchase'); render(); });
       // Même montant et même devise que la référence ; aucune conversion ni valeur inventée.
       const literal = await pm.locator('[data-kpi="cash"] .value').first().textContent();
       const parts = /^([\d\s\u202f\u00a0]+)\s+(KMF|XAF|EUR)$/.exec(literal.trim());
       if (!parts) throw new Error('KPI Finance littéral non reconnu');
+      // Seed de la maquette : nom du marché, état initial de la garde (aucune remise) et références PSP littérales ; aucun montant inventé.
+      const marketName = await pm.evaluate(() => markets.KM[0]);
+      const pspLiteral = await pm.evaluate(() => { const t = tab; tab = 'PSP'; render(); const rows = [...document.querySelectorAll('#main tbody tr')].map(tr => [...tr.children].map(td => td.textContent)); tab = t; render(); return rows; });
+      const proofs = { month: 11, year: 2026, count: pspLiteral.length, page: 1, limit: 25, total_count: pspLiteral.length, total_pages: 1, total_eur: null, total_kmf: null, transactions: pspLiteral.map(r => ({ komerce_reference: r[0], stripe_status: r[2], amount_eur: null, amount_kmf: null, stripe_amount_eur: null, created_at: null })) };
       const financeModels = { KM: { customer_cash: { available: true, native_net: [{ currency: parts[2], total: parts[1].replace(/\s/g, '') }], coverage: 'DOCUMENTED_SUBTOTAL' } } };
-      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin', markets: ['KM'], financeModels });
+      await pa.clock.setFixedTime(new Date(FROZEN)); await mount(pa, 'finance', { role: 'admin', markets: ['KM'], financeModels, workspaces: { KM: seedWorkspace('KM', marketName) }, proofs });
       await pa.locator('.tabs button').first().waitFor();
       await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
