@@ -3,25 +3,10 @@
  "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
  "resultats": [
   {
-   "id": "direction/tableau",
+   "id": "agent/tableau",
    "statut": "mesuré",
+   "etat": "départ",
    "geometrie": [
-    {
-     "role": "titre",
-     "i": 0,
-     "texte": "Direction Hub · Tous les",
-     "prop": "y",
-     "maquette": 10,
-     "app": 2
-    },
-    {
-     "role": "titre",
-     "i": 0,
-     "texte": "Direction Hub · Tous les",
-     "prop": "w",
-     "maquette": 352,
-     "app": 368
-    },
     {
      "role": "onglet",
      "i": 0,
@@ -35,8 +20,8 @@
      "i": 0,
      "texte": "Opérations",
      "prop": "y",
-     "maquette": 62,
-     "app": 56
+     "maquette": 57,
+     "app": 53
     },
     {
      "role": "onglet",
@@ -44,7 +29,7 @@
      "texte": "Opérations",
      "prop": "w",
      "maquette": 94,
-     "app": 108
+     "app": 106
     },
     {
      "role": "onglet",
@@ -52,31 +37,7 @@
      "texte": "Opérations",
      "prop": "h",
      "maquette": 34,
-     "app": 49
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "750"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "onglet",
-     "i": 0,
-     "texte": "Opérations",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(32, 38, 43)"
+     "app": 41
     },
     {
      "role": "onglet",
@@ -92,7 +53,7 @@
      "texte": "Opérations",
      "prop": "borderTopWidth",
      "maquette": "0px",
-     "app": "3px"
+     "app": "1px"
     },
     {
      "role": "onglet",
@@ -100,7 +61,7 @@
      "texte": "Opérations",
      "prop": "borderTopColor",
      "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(80, 86, 93)"
+     "app": "rgb(203, 215, 225)"
     },
     {
      "role": "onglet",
@@ -116,7 +77,7 @@
      "texte": "Opérations",
      "prop": "paddingTop",
      "maquette": "7px",
-     "app": "12px"
+     "app": "10px"
     },
     {
      "role": "onglet",
@@ -124,7 +85,7 @@
      "texte": "Opérations",
      "prop": "paddingLeft",
      "maquette": "9px",
-     "app": "15px"
+     "app": "14px"
     },
     {
      "role": "onglet",
@@ -132,471 +93,79 @@
      "texte": "Opérations",
      "prop": "boxShadow",
      "maquette": "none",
-     "app": "rgba(23, 43, 58, 0.094) 0px -2px 5px 0px"
+     "app": "rgb(23, 98, 167) 0px 3px 0px 0px inset"
     },
     {
      "role": "filtre-select",
      "i": 0,
      "texte": "Tous les marchés\nKM · Co",
      "prop": "y",
-     "maquette": 118,
-     "app": 122
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "w",
-     "maquette": 158,
-     "app": 160
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "h",
-     "maquette": 37,
-     "app": 39
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "fontFamily",
-     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
-     "app": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif"
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(7, 26, 61)"
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "borderTopColor",
-     "maquette": "rgb(198, 211, 221)",
-     "app": "rgb(209, 213, 219)"
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "8px"
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "9px"
-    },
-    {
-     "role": "filtre-select",
-     "i": 0,
-     "texte": "Tous les marchés\nKM · Co",
-     "prop": "paddingLeft",
-     "maquette": "10px",
-     "app": "11px"
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "x",
-     "maquette": 166,
-     "app": 168
+     "maquette": 354,
+     "app": 278
     },
     {
      "role": "filtre-champ",
      "i": 0,
      "texte": "",
      "prop": "y",
-     "maquette": 118,
-     "app": 121
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "w",
-     "maquette": 270,
-     "app": 340
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "h",
-     "maquette": 38,
-     "app": 41
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "borderTopColor",
-     "maquette": "rgb(198, 211, 221)",
-     "app": "rgb(204, 216, 224)"
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "9px"
-    },
-    {
-     "role": "filtre-champ",
-     "i": 0,
-     "texte": "",
-     "prop": "paddingLeft",
-     "maquette": "10px",
-     "app": "11px"
+     "maquette": 354,
+     "app": 278
     },
     {
      "role": "colonne",
      "i": 0,
      "texte": "Commandes clients\n4\nK8V4",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 0,
-     "texte": "Commandes clients\n4\nK8V4",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 0,
-     "texte": "Commandes clients\n4\nK8V4",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 0,
-     "texte": "Commandes clients\n4\nK8V4",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 0,
-     "texte": "Commandes clients\n4\nK8V4",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "x",
-     "maquette": 234,
-     "app": 233
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne",
      "i": 1,
      "texte": "Achats\n4\nResponsable Hub",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 1,
-     "texte": "Achats\n4\nResponsable Hub",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "x",
-     "maquette": 469,
-     "app": 466
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne",
      "i": 2,
      "texte": "Réception Hub\n2\nAgents H",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 2,
-     "texte": "Réception Hub\n2\nAgents H",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "x",
-     "maquette": 703,
-     "app": 699
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne",
      "i": 3,
      "texte": "Emballage\n3\nAgents Hub ·",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 3,
-     "texte": "Emballage\n3\nAgents Hub ·",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "x",
-     "maquette": 937,
-     "app": 932
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne",
      "i": 4,
      "texte": "Expédition\n0\nAgents Hub ",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 4,
-     "texte": "Expédition\n0\nAgents Hub ",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "x",
-     "maquette": 1172,
-     "app": 1165
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne",
      "i": 5,
      "texte": "Réception Relais\n0\nAgent",
      "prop": "y",
-     "maquette": 170,
-     "app": 178
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "w",
-     "maquette": 222,
-     "app": 221
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "h",
-     "maquette": 536,
-     "app": 590
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne",
-     "i": 5,
-     "texte": "Réception Relais\n0\nAgent",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(24, 44, 59)"
+     "maquette": 406,
+     "app": 330
     },
     {
      "role": "colonne-titre",
      "i": 0,
      "texte": "Commandes clients\n4",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "colonne-titre",
@@ -604,55 +173,15 @@
      "texte": "Commandes clients\n4",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
+     "app": "0px"
     },
     {
      "role": "colonne-titre",
      "i": 1,
      "texte": "Achats\n4",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "colonne-titre",
@@ -660,791 +189,183 @@
      "texte": "Achats\n4",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
+     "app": "0px"
     },
     {
      "role": "colonne-titre",
      "i": 2,
      "texte": "Réception Hub\n2",
-     "prop": "x",
+     "prop": "y",
+     "maquette": 417,
+     "app": 341
+    },
+    {
+     "role": "colonne-titre",
+     "i": 2,
+     "texte": "Réception Hub\n2",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "0px"
+    },
+    {
+     "role": "colonne-titre",
+     "i": 3,
+     "texte": "Emballage\n3",
+     "prop": "y",
+     "maquette": 417,
+     "app": 341
+    },
+    {
+     "role": "colonne-titre",
+     "i": 3,
+     "texte": "Emballage\n3",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "0px"
+    },
+    {
+     "role": "colonne-titre",
+     "i": 4,
+     "texte": "Expédition\n0",
+     "prop": "y",
+     "maquette": 417,
+     "app": 341
+    },
+    {
+     "role": "colonne-titre",
+     "i": 4,
+     "texte": "Expédition\n0",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "0px"
+    },
+    {
+     "role": "colonne-titre",
+     "i": 5,
+     "texte": "Réception Relais\n0",
+     "prop": "y",
+     "maquette": 417,
+     "app": 341
+    },
+    {
+     "role": "colonne-titre",
+     "i": 5,
+     "texte": "Réception Relais\n0",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "0px"
+    },
+    {
+     "role": "colonne-role",
+     "i": 0,
+     "texte": "Responsable Hub · Consul",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "colonne-role",
+     "i": 1,
+     "texte": "Agents Hub · Actions",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "colonne-role",
+     "i": 2,
+     "texte": "Agents Hub · Actions",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "colonne-role",
+     "i": 3,
+     "texte": "Agents Hub · Actions",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "colonne-role",
+     "i": 4,
+     "texte": "Agents Relais · Consulta",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "carte",
+     "i": 0,
+     "texte": "K8V4N21\nKM\n3 article(s) ",
+     "prop": "y",
+     "maquette": 454,
+     "app": 378
+    },
+    {
+     "role": "carte",
+     "i": 0,
+     "texte": "K8V4N21\nKM\n3 article(s) ",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "4px"
+    },
+    {
+     "role": "carte",
+     "i": 1,
+     "texte": "K7P3R18\nCM\n2 article(s) ",
+     "prop": "y",
+     "maquette": 523,
+     "app": 447
+    },
+    {
+     "role": "carte",
+     "i": 1,
+     "texte": "K7P3R18\nCM\n2 article(s) ",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "4px"
+    },
+    {
+     "role": "carte",
+     "i": 2,
+     "texte": "K9Q2S54\nCG\n3 article(s) ",
+     "prop": "y",
+     "maquette": 591,
+     "app": 515
+    },
+    {
+     "role": "carte",
+     "i": 2,
+     "texte": "K9Q2S54\nCG\n3 article(s) ",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "4px"
+    },
+    {
+     "role": "carte",
+     "i": 3,
+     "texte": "K3A4D89\nCM\n1 article(s) ",
+     "prop": "y",
+     "maquette": 659,
+     "app": 584
+    },
+    {
+     "role": "carte",
+     "i": 3,
+     "texte": "K3A4D89\nCM\n1 article(s) ",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "4px"
+    },
+    {
+     "role": "carte",
+     "i": 4,
+     "texte": "CM-PO-0143\nPO à transmet",
+     "prop": "y",
      "maquette": 480,
-     "app": 477
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "x",
-     "maquette": 714,
-     "app": 710
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "x",
-     "maquette": 948,
-     "app": 943
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "x",
-     "maquette": 1183,
-     "app": 1176
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
-    },
-    {
-     "role": "colonne-titre",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "h",
-     "maquette": 16,
-     "app": 17
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "lineHeight",
-     "maquette": "15.95px",
-     "app": "16.5px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "color",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 0,
-     "texte": "Responsable Hub · Action",
-     "prop": "borderTopColor",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "x",
-     "maquette": 480,
-     "app": 477
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "h",
-     "maquette": 16,
-     "app": 17
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "lineHeight",
-     "maquette": "15.95px",
-     "app": "16.5px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "color",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 1,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "borderTopColor",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "x",
-     "maquette": 714,
-     "app": 710
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "h",
-     "maquette": 16,
-     "app": 17
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "lineHeight",
-     "maquette": "15.95px",
-     "app": "16.5px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "color",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 2,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "borderTopColor",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "x",
-     "maquette": 948,
-     "app": 943
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "h",
-     "maquette": 16,
-     "app": 17
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "lineHeight",
-     "maquette": "15.95px",
-     "app": "16.5px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "color",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 3,
-     "texte": "Agents Hub · Consultatio",
-     "prop": "borderTopColor",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "x",
-     "maquette": 1183,
-     "app": 1176
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "h",
-     "maquette": 16,
-     "app": 17
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "lineHeight",
-     "maquette": "15.95px",
-     "app": "16.5px"
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "color",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-role",
-     "i": 4,
-     "texte": "Agents Relais · Consulta",
-     "prop": "borderTopColor",
-     "maquette": "rgb(119, 135, 154)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "y",
-     "maquette": 218,
-     "app": 231
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "h",
-     "maquette": 60,
-     "app": 62
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
-    },
-    {
-     "role": "carte",
-     "i": 0,
-     "texte": "K8V4N21\nKM\n3 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "y",
-     "maquette": 287,
-     "app": 301
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "h",
-     "maquette": 60,
-     "app": 62
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
-    },
-    {
-     "role": "carte",
-     "i": 1,
-     "texte": "K7P3R18\nCM\n2 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "y",
-     "maquette": 355,
-     "app": 370
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "h",
-     "maquette": 60,
-     "app": 62
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
-    },
-    {
-     "role": "carte",
-     "i": 2,
-     "texte": "K9Q2S54\nCG\n3 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "y",
-     "maquette": 423,
-     "app": 440
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "h",
-     "maquette": 60,
-     "app": 62
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
-    },
-    {
-     "role": "carte",
-     "i": 3,
-     "texte": "K3A4D89\nCM\n1 article(s) ",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "y",
-     "maquette": 244,
-     "app": 258
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "h",
-     "maquette": 101,
-     "app": 106
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 4,
-     "texte": "CM-PO-0143\nPO à transmet",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
+     "app": 404
     },
     {
      "role": "carte",
@@ -1458,57 +379,9 @@
      "role": "carte",
      "i": 5,
      "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
      "prop": "y",
-     "maquette": 353,
-     "app": 371
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "h",
-     "maquette": 116,
-     "app": 106
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 5,
-     "texte": "CG-PO-027B\nConfirmation ",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
+     "maquette": 589,
+     "app": 513
     },
     {
      "role": "carte",
@@ -1522,57 +395,9 @@
      "role": "carte",
      "i": 6,
      "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
      "prop": "y",
-     "maquette": 477,
-     "app": 485
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "h",
-     "maquette": 101,
-     "app": 106
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 6,
-     "texte": "CM-PO-0150\nPO à transmet",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
+     "maquette": 713,
+     "app": 637
     },
     {
      "role": "carte",
@@ -1586,49 +411,9 @@
      "role": "carte",
      "i": 7,
      "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
      "prop": "y",
-     "maquette": 586,
-     "app": 598
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "h",
-     "maquette": 101,
-     "app": 106
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 7,
-     "texte": "CM-PO-0151\nPO à transmet",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
+     "maquette": 822,
+     "app": 746
     },
     {
      "role": "carte",
@@ -1644,7 +429,7 @@
      "texte": "CM-PO-0151\nPO à transmet",
      "prop": "borderTopColor",
      "maquette": "rgb(236, 218, 181)",
-     "app": "rgb(214, 227, 218)"
+     "app": "rgb(225, 231, 239)"
     },
     {
      "role": "carte",
@@ -1658,49 +443,9 @@
      "role": "carte",
      "i": 8,
      "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "x",
-     "maquette": 480,
-     "app": 477
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
      "prop": "y",
-     "maquette": 244,
-     "app": 258
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "h",
-     "maquette": 82,
-     "app": 118
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 8,
-     "texte": "KM-PO-0142\nArrivage atte",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
+     "maquette": 480,
+     "app": 404
     },
     {
      "role": "carte",
@@ -1716,7 +461,7 @@
      "texte": "KM-PO-0142\nArrivage atte",
      "prop": "borderTopColor",
      "maquette": "rgb(236, 218, 181)",
-     "app": "rgb(214, 227, 218)"
+     "app": "rgb(225, 231, 239)"
     },
     {
      "role": "carte",
@@ -1730,121 +475,25 @@
      "role": "carte",
      "i": 9,
      "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "x",
+     "prop": "y",
+     "maquette": 570,
+     "app": 494
+    },
+    {
+     "role": "carte",
+     "i": 9,
+     "texte": "LIV-NOV-2408\nNova Tradin",
+     "prop": "rowGap",
+     "maquette": "normal",
+     "app": "4px"
+    },
+    {
+     "role": "carte",
+     "i": 10,
+     "texte": "Atelier multi-KOMBOX\n3 o",
+     "prop": "y",
      "maquette": 480,
-     "app": 477
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "y",
-     "maquette": 334,
-     "app": 383
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "h",
-     "maquette": 97,
-     "app": 86
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
-    },
-    {
-     "role": "carte",
-     "i": 9,
-     "texte": "LIV-NOV-2408\nNova Tradin",
-     "prop": "rowGap",
-     "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "x",
-     "maquette": 714,
-     "app": 477
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "y",
-     "maquette": 244,
-     "app": 477
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "h",
-     "maquette": 62,
-     "app": 86
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 10,
-     "texte": "Atelier multi-KOMBOX\n3 o",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
+     "app": 404
     },
     {
      "role": "carte",
@@ -1858,57 +507,9 @@
      "role": "carte",
      "i": 11,
      "texte": "CM · YA01 · A – Aérien e",
-     "prop": "x",
-     "maquette": 714,
-     "app": 477
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
      "prop": "y",
-     "maquette": 314,
-     "app": 570
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "h",
-     "maquette": 82,
-     "app": 86
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "400"
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "carte",
-     "i": 11,
-     "texte": "CM · YA01 · A – Aérien e",
-     "prop": "borderTopColor",
-     "maquette": "rgb(225, 231, 239)",
-     "app": "rgb(214, 227, 218)"
+     "maquette": 550,
+     "app": 474
     },
     {
      "role": "carte",
@@ -1922,161 +523,17 @@
      "role": "colonne-vide",
      "i": 0,
      "texte": "Aucun dossier actif",
-     "prop": "x",
-     "maquette": 948,
-     "app": 946
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
      "prop": "y",
-     "maquette": 244,
-     "app": 258
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "w",
-     "maquette": 200,
-     "app": 193
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "h",
-     "maquette": 45,
-     "app": 20
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "fontSize",
-     "maquette": "12px",
-     "app": "13px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "lineHeight",
-     "maquette": "17.4px",
-     "app": "19.5px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "color",
-     "maquette": "rgb(130, 146, 160)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "borderTopColor",
-     "maquette": "rgb(130, 146, 160)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "paddingTop",
-     "maquette": "14px",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 0,
-     "texte": "Aucun dossier actif",
-     "prop": "paddingLeft",
-     "maquette": "3px",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "x",
-     "maquette": 1183,
-     "app": 1179
+     "maquette": 480,
+     "app": 404
     },
     {
      "role": "colonne-vide",
      "i": 1,
      "texte": "Aucun dossier actif",
      "prop": "y",
-     "maquette": 244,
-     "app": 258
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "w",
-     "maquette": 200,
-     "app": 193
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "h",
-     "maquette": 45,
-     "app": 20
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "fontSize",
-     "maquette": "12px",
-     "app": "13px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "lineHeight",
-     "maquette": "17.4px",
-     "app": "19.5px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "color",
-     "maquette": "rgb(130, 146, 160)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "borderTopColor",
-     "maquette": "rgb(130, 146, 160)",
-     "app": "rgb(98, 118, 138)"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "paddingTop",
-     "maquette": "14px",
-     "app": "0px"
-    },
-    {
-     "role": "colonne-vide",
-     "i": 1,
-     "texte": "Aucun dossier actif",
-     "prop": "paddingLeft",
-     "maquette": "3px",
-     "app": "0px"
+     "maquette": 480,
+     "app": 404
     },
     {
      "role": "bouton",
@@ -2087,202 +544,138 @@
     {
      "role": "bouton",
      "i": 0,
-     "texte": "Gestion",
+     "texte": "Activer le scanner",
      "prop": "x",
-     "maquette": 1282,
-     "app": 0
+     "maquette": 156,
+     "app": 181
     },
     {
      "role": "bouton",
      "i": 0,
-     "texte": "Gestion",
+     "texte": "Activer le scanner",
      "prop": "y",
-     "maquette": 8,
-     "app": 56
+     "maquette": 170,
+     "app": 130
     },
     {
      "role": "bouton",
      "i": 0,
-     "texte": "Gestion",
+     "texte": "Activer le scanner",
      "prop": "w",
-     "maquette": 112,
-     "app": 108
+     "maquette": 150,
+     "app": 158
     },
     {
      "role": "bouton",
      "i": 0,
-     "texte": "Gestion",
-     "prop": "h",
-     "maquette": 38,
-     "app": 49
+     "texte": "Activer le scanner",
+     "prop": "fontFamily",
+     "maquette": "system-ui, -apple-system, \"Segoe UI\", sans-serif",
+     "app": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif"
     },
     {
      "role": "bouton",
      "i": 0,
-     "texte": "Gestion",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "750"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "color",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(32, 38, 43)"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "borderTopWidth",
-     "maquette": "1px",
-     "app": "3px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "borderTopColor",
-     "maquette": "rgb(201, 213, 223)",
-     "app": "rgb(80, 86, 93)"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "7px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "12px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "paddingLeft",
-     "maquette": "12px",
-     "app": "15px"
-    },
-    {
-     "role": "bouton",
-     "i": 0,
-     "texte": "Gestion",
-     "prop": "boxShadow",
-     "maquette": "none",
-     "app": "rgba(23, 43, 58, 0.094) 0px -2px 5px 0px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "x",
-     "maquette": 6,
-     "app": 516
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "y",
-     "maquette": 62,
-     "app": 123
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "w",
-     "maquette": 94,
-     "app": 73
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "h",
-     "maquette": 34,
-     "app": 38
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
+     "texte": "Activer le scanner",
      "prop": "fontWeight",
      "maquette": "650",
      "app": "700"
     },
     {
      "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(255, 255, 255)"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "borderTopWidth",
-     "maquette": "0px",
-     "app": "1px"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
-     "prop": "borderTopColor",
-     "maquette": "rgb(24, 48, 68)",
-     "app": "rgb(203, 215, 225)"
-    },
-    {
-     "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
+     "i": 0,
+     "texte": "Activer le scanner",
      "prop": "borderTopLeftRadius",
      "maquette": "6px",
      "app": "7px"
     },
     {
      "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
+     "i": 0,
+     "texte": "Activer le scanner",
      "prop": "paddingTop",
-     "maquette": "7px",
+     "maquette": "8px",
      "app": "0px"
     },
     {
      "role": "bouton",
-     "i": 1,
-     "texte": "Opérations",
+     "i": 0,
+     "texte": "Activer le scanner",
      "prop": "paddingLeft",
-     "maquette": "9px",
+     "maquette": "12px",
+     "app": "16px"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "x",
+     "maquette": 1166,
+     "app": 444
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "y",
+     "maquette": 126,
+     "app": 278
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "w",
+     "maquette": 128,
+     "app": 69
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "h",
+     "maquette": 128,
+     "app": 38
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "fontSize",
+     "maquette": "12px",
      "app": "14px"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "lineHeight",
+     "maquette": "17.4px",
+     "app": "20.3px"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "borderTopColor",
+     "maquette": "rgb(212, 224, 232)",
+     "app": "rgb(201, 213, 223)"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "paddingTop",
+     "maquette": "0px",
+     "app": "8px"
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "",
+     "prop": "paddingLeft",
+     "maquette": "0px",
+     "app": "12px"
     },
     {
      "role": "bouton",
@@ -2290,15 +683,15 @@
      "texte": "Ouvrir",
      "prop": "x",
      "maquette": 444,
-     "app": 1125
+     "app": 1141
     },
     {
      "role": "bouton",
      "i": 2,
      "texte": "Ouvrir",
      "prop": "y",
-     "maquette": 118,
-     "app": 123
+     "maquette": 354,
+     "app": 278
     },
     {
      "role": "bouton",
@@ -2306,55 +699,7 @@
      "texte": "Ouvrir",
      "prop": "w",
      "maquette": 69,
-     "app": 129
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "700"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "borderTopColor",
-     "maquette": "rgb(201, 213, 223)",
-     "app": "rgb(203, 215, 225)"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "7px"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "0px"
-    },
-    {
-     "role": "bouton",
-     "i": 2,
-     "texte": "Ouvrir",
-     "prop": "paddingLeft",
-     "maquette": "12px",
-     "app": "14px"
+     "app": 125
     },
     {
      "role": "bouton",
@@ -2362,15 +707,15 @@
      "texte": "Exceptions (0)",
      "prop": "x",
      "maquette": 1141,
-     "app": 1262
+     "app": 1274
     },
     {
      "role": "bouton",
      "i": 3,
      "texte": "Exceptions (0)",
      "prop": "y",
-     "maquette": 118,
-     "app": 123
+     "maquette": 354,
+     "app": 278
     },
     {
      "role": "bouton",
@@ -2378,55 +723,7 @@
      "texte": "Exceptions (0)",
      "prop": "w",
      "maquette": 125,
-     "app": 124
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "fontWeight",
-     "maquette": "650",
-     "app": "700"
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "borderTopColor",
-     "maquette": "rgb(201, 213, 223)",
-     "app": "rgb(203, 215, 225)"
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "borderTopLeftRadius",
-     "maquette": "6px",
-     "app": "7px"
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "paddingTop",
-     "maquette": "8px",
-     "app": "0px"
-    },
-    {
-     "role": "bouton",
-     "i": 3,
-     "texte": "Exceptions (0)",
-     "prop": "paddingLeft",
-     "maquette": "12px",
-     "app": "14px"
+     "app": 120
     },
     {
      "role": "h2",
@@ -2439,40 +736,8 @@
      "i": 0,
      "texte": "Commandes clients\n4",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 0,
-     "texte": "Commandes clients\n4",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2480,55 +745,15 @@
      "texte": "Commandes clients\n4",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "x",
-     "maquette": 245,
-     "app": 244
+     "app": "0px"
     },
     {
      "role": "h3",
      "i": 1,
      "texte": "Achats\n4",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 1,
-     "texte": "Achats\n4",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2536,55 +761,15 @@
      "texte": "Achats\n4",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "x",
-     "maquette": 480,
-     "app": 477
+     "app": "0px"
     },
     {
      "role": "h3",
      "i": 2,
      "texte": "Réception Hub\n2",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 2,
-     "texte": "Réception Hub\n2",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2592,55 +777,15 @@
      "texte": "Réception Hub\n2",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "x",
-     "maquette": 714,
-     "app": 710
+     "app": "0px"
     },
     {
      "role": "h3",
      "i": 3,
      "texte": "Emballage\n3",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 3,
-     "texte": "Emballage\n3",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2648,55 +793,15 @@
      "texte": "Emballage\n3",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "x",
-     "maquette": 948,
-     "app": 943
+     "app": "0px"
     },
     {
      "role": "h3",
      "i": 4,
      "texte": "Expédition\n0",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 4,
-     "texte": "Expédition\n0",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2704,55 +809,15 @@
      "texte": "Expédition\n0",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "x",
-     "maquette": 1183,
-     "app": 1176
+     "app": "0px"
     },
     {
      "role": "h3",
      "i": 5,
      "texte": "Réception Relais\n0",
      "prop": "y",
-     "maquette": 181,
-     "app": 189
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "w",
-     "maquette": 200,
-     "app": 199
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "h",
-     "maquette": 30,
-     "app": 35
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "lineHeight",
-     "maquette": "20.3px",
-     "app": "21px"
-    },
-    {
-     "role": "h3",
-     "i": 5,
-     "texte": "Réception Relais\n0",
-     "prop": "backgroundColor",
-     "maquette": "rgba(0, 0, 0, 0)",
-     "app": "rgb(240, 241, 242)"
+     "maquette": 417,
+     "app": 341
     },
     {
      "role": "h3",
@@ -2760,19 +825,19 @@
      "texte": "Réception Relais\n0",
      "prop": "rowGap",
      "maquette": "normal",
-     "app": "4px"
+     "app": "0px"
     }
    ],
-   "diffPixels": 700982,
-   "totalPixels": 1150050,
-   "pct": 60.952,
+   "diffPixels": 644717,
+   "totalPixels": 1377272,
+   "pct": 46.811,
    "sizeMaquette": [
     1394,
-    752
+    988
    ],
    "sizeApp": [
-    1386,
-    825
+    1394,
+    912
    ]
   }
  ]

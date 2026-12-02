@@ -12,7 +12,7 @@ const ROLES = [
   ['colonne-role', '.v14lane-owner', '.kmc-hub-po-v8-lane-role'], ['carte', 'button.ticket', '.kmc-hub-po-v8-card'], ['colonne-vide', 'section.lane .empty', '.kmc-hub-po-v8-empty'],
   ['bandeau', '.v32-banner', '[data-hub-attention]'], ['etape', '.v34-step', '[data-hub-phase]'],
   ['tuile', '.stat', '[data-hub-stat]'], ['tableau', 'table', 'table'], ['entete-tableau', 'th', 'th'], ['cellule', 'td', 'td'],
-  ['bouton', '#app button:not(.ticket):not(.x)', 'button:not(.kmc-hub-po-v8-card):not([aria-label^="Fermer"])'], ['h2', 'h2', 'h2'], ['h3', 'h3', 'h3'],
+  ['bouton', '#app button:not(.ticket):not(.x):not(.tab button)', 'button:not(.kmc-hub-po-v8-card):not(.kmc-hub-po-v8-tab-ops):not([aria-label^="Fermer"]), a.kmc-hub-po-v8-manage'], ['h2', 'h2', 'h2'], ['h3', 'h3', 'h3'],
 ];
 async function measure(page, originSel, childRoot, side) {
   return page.evaluate(({ ROLES, STYLES, childRoot, side }) => {

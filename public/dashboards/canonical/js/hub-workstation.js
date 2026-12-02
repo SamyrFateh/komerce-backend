@@ -1433,7 +1433,8 @@
       function ticket(p,stage,lane){
         const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-'+tone(p));
         card.type='button';card.setAttribute('data-hub-po-v8-card',p.id);card.setAttribute('data-hub-tone',tone(p));
-        const status=stage===0?'Engagement à valider':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?'Réception en cours':'Étape à vérifier';
+        const recv=Number(p.received),exp=Number(p.expected);
+        const status=stage===0?'PO à transmettre':stage===1?'À soumettre':stage===2?'Envoi à attester':stage===3?'Confirmation fournisseur attendue':stage===5?'Bilan soldé':p.reception_complete?'Réception complète · bilan à vérifier':stage===4?(recv>0&&exp>0?recv+' / '+exp+' reçus':'Arrivage attendu'):'Étape à vérifier';
         card.appendChild(make(doc,'strong','kmc-hub-po-card-ref',displayPORef(p)));
         card.appendChild(make(doc,'small','kmc-hub-po-v8-muted',stage===4&&receiptDate(p)?'Réception · '+receiptDate(p):status));
         if(lane==='purchasing'||visualView==='archive'){
@@ -1553,6 +1554,7 @@
               for(const p of list)for(const r of p.receipt_evidence||[]){if(!r.reference)continue;if(!byReceipt.has(r.reference))byReceipt.set(r.reference,new Map());byReceipt.get(r.reference).set(p.id+':'+p.market,p);}
               const grouped=new Map([...byReceipt].filter(([,m])=>m.size>1));
               const inGroup=new Set([...grouped.values()].flatMap(m=>[...m.keys()]));
+              const groupCards=[];// V42 : les PO isolées précèdent les arrivages groupés.
               for(const [reference,members] of grouped){
                 const pos=[...members.values()];
                 const card=make(doc,'button','kmc-hub-po-v8-card kmc-hub-tone-normal kmc-hub-arrival-group');
@@ -1562,9 +1564,10 @@
                   make(doc,'small','kmc-hub-po-v8-muted',[...new Set(pos.map(p=>p.supplier).filter(Boolean))].join(', ')+' · '+pos.length+' PO / '+[...new Set(pos.map(p=>p.market))].join(' · ')),
                   make(doc,'small','kmc-hub-po-v8-muted',expected+' articles attendus · Livraison groupée'));
                 card.addEventListener('click',()=>openSupplement('arrival',{reference},pos));
-                body.push(card);
+                groupCards.push(card);
               }
               for(const p of list)if(!inGroup.has(p.id+':'+p.market))body.push(ticket(p,visualStage(p),work.key));
+              body.push(...groupCards);
               count=grouped.size+list.filter(p=>!inGroup.has(p.id+':'+p.market)).length;
             }else{
               for(const p of list)body.push(ticket(p,visualStage(p),work.key));

@@ -13,6 +13,9 @@ const sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
 function seedToBoard(seed) {
   const stepOf = { commitment: 'draft', buy: 'sent', arrival: 'received' };
   const deliveryOf = id => (seed.deliveries || []).find(d => d.poIds.includes(id));
+  const settled = p => p.stage === 'arrival' && sum(p.lines, l => Math.max(0, l.qty - l.good - l.resolved)) === 0
+    && seed.units.filter(u => u.po === p.id && u.state !== 'labelled' && u.state !== 'packed' && u.state !== 'dispatched').length === 0
+    && !seed.exceptions.some(e => e.po === p.id && e.state !== 'closed');
   const purchase_orders = seed.pos.map(p => {
     const ordered = sum(p.lines, l => l.qty), received = sum(p.lines, l => l.good);
     const d = deliveryOf(p.id);
@@ -21,6 +24,7 @@ function seedToBoard(seed) {
       order_references: [...new Set(p.lines.map(l => l.order))], order_count: new Set(p.lines.map(l => l.order)).size,
       order_lines: [], ordered, expected: ordered, received, missing: Math.max(0, ordered - received), anomalies: sum(p.lines, l => l.bad),
       purchase_stage: stepOf[p.stage] === 'draft' ? 'draft' : 'sent', purchase_step: stepOf[p.stage], trigger_mode: (seed.dirV2 || {})[p.id]?.mode === 'api' ? 'auto' : 'manual',
+      physical_settled: settled(p),
       amount: (seed.dirV2 || {})[p.id] ? { value: (seed.dirV2[p.id].actual ?? seed.dirV2[p.id].estimate), currency: 'EUR' } : null, exceptions: [], cancelled: false, reception_complete: false,
       receipt_evidence: d ? [{ reference: d.id, received_at: '2026-11-29T10:00:00Z' }] : [],
     };

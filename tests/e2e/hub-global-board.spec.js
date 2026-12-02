@@ -321,7 +321,7 @@ test('pilote PO : engagement dans la cellule, formulaire canonique et droit serv
   });
   await page.locator('[data-hub-po-pilot-toggle]').click();
   const row=page.locator('[data-hub-pilot-po="'+poId+'"]');
-  await row.getByText('Engagement à valider',{exact:true}).click();
+  await row.getByText('PO à transmettre',{exact:true}).click();
   const cell=row.locator('[data-hub-inline-purchase]');
   await expect(cell.locator('[data-hlc-purchase-only]')).toBeVisible();
   await expect(cell.locator('[data-hlc-action="receive"]')).toHaveCount(0);

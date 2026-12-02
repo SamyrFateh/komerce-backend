@@ -1,0 +1,118 @@
+/**
+ * @file hub-v42-board.css
+ * @brief Tableau Opérations V42 (poste Hub) : forme de la maquette, uniquement via les tokens --kmc-hub-v42-*.
+ * Chargé après hub-workstation.css ; aucune valeur de style en dur (voir hub-v42-tokens.css).
+ */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual {
+  font-family: var(--kmc-hub-v42-page-font-family);
+  font-size: var(--kmc-hub-v42-page-font-size);
+  line-height: var(--kmc-hub-v42-page-line-height);
+  color: var(--kmc-hub-v42-page-color);
+  background: var(--kmc-hub-v42-page-bg);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-topline { display: flex; align-items: center; gap: var(--kmc-hub-v42-nav-top-gap); margin: 0; padding: var(--kmc-hub-v42-nav-pad-y) 0 0; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-heading { flex: 1 1 auto; min-width: 0; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-heading h2.kmc-hub-po-v8-title { width: fit-content; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-heading h2.kmc-hub-po-v8-title {
+  margin: 0; padding: 0; font-family: var(--kmc-hub-v42-title-font-family); font-size: var(--kmc-hub-v42-title-font-size);
+  font-weight: var(--kmc-hub-v42-title-font-weight); line-height: var(--kmc-hub-v42-title-line-height);
+  letter-spacing: var(--kmc-hub-v42-title-letter-spacing); color: var(--kmc-hub-v42-title-color);
+}
+/* Boutons du poste (Gestion, Ouvrir, Exceptions, Historique) */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-manage,
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar button {
+  display: inline-block; box-sizing: border-box; min-height: 0; margin: 0; cursor: pointer; text-decoration: none; text-align: center;
+  font-family: var(--kmc-hub-v42-button-font-family); font-size: var(--kmc-hub-v42-button-font-size); font-weight: var(--kmc-hub-v42-button-font-weight);
+  line-height: var(--kmc-hub-v42-button-line-height); color: var(--kmc-hub-v42-button-color); background: var(--kmc-hub-v42-button-bg);
+  border: var(--kmc-hub-v42-button-border-width) var(--kmc-hub-v42-button-border-style) var(--kmc-hub-v42-button-border-color);
+  border-radius: var(--kmc-hub-v42-button-radius); padding: var(--kmc-hub-v42-button-pad-y) var(--kmc-hub-v42-button-pad-x); box-shadow: none;
+}
+/* Onglets : l'onglet de la maquette (cadre + bouton interne) est rendu par un seul bouton de même gabarit */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-tabs {
+  display: flex; gap: var(--kmc-hub-v42-tabs-gap); margin: var(--kmc-hub-v42-tabs-mar-top) 0 var(--kmc-hub-v42-nav-mar-bottom); padding: 0;
+  border: 0; border-bottom: var(--kmc-hub-v42-tabs-border-bottom-width) solid var(--kmc-hub-v42-tabs-border-bottom-color); background: transparent;
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-tabs > button {
+  box-sizing: border-box; min-height: 0; margin: 0; cursor: pointer; font-family: var(--kmc-hub-v42-tab-font-family); font-size: var(--kmc-hub-v42-tab-font-size);
+  font-weight: var(--kmc-hub-v42-tab-font-weight); line-height: var(--kmc-hub-v42-tab-line-height); color: var(--kmc-hub-v42-tab-color);
+  background: var(--kmc-hub-v42-tab-item-bg); border: var(--kmc-hub-v42-tab-item-border-width) solid var(--kmc-hub-v42-tab-item-border-color); border-bottom-width: 0;
+  border-radius: var(--kmc-hub-v42-tab-item-radius); box-shadow: var(--kmc-hub-v42-tab-item-shadow);
+  padding: calc(var(--kmc-hub-v42-tab-item-pad-y) + var(--kmc-hub-v42-tab-pad-y)) calc(var(--kmc-hub-v42-tab-item-pad-x) + var(--kmc-hub-v42-tab-pad-x));
+}
+/* Filtres */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-chrome { margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar { display: flex; align-items: center; gap: var(--kmc-hub-v42-toolbar-gap); margin: 0 0 var(--kmc-hub-v42-toolbar-mar-bottom); padding: 0; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar select,
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar input {
+  box-sizing: border-box; min-height: 0; margin: 0; font-family: var(--kmc-hub-v42-toolbar-input-font-family); font-size: var(--kmc-hub-v42-toolbar-input-font-size);
+  font-weight: var(--kmc-hub-v42-toolbar-input-font-weight); line-height: var(--kmc-hub-v42-toolbar-input-line-height); color: var(--kmc-hub-v42-toolbar-input-color);
+  background: var(--kmc-hub-v42-toolbar-input-bg); border: var(--kmc-hub-v42-toolbar-input-border-width) solid var(--kmc-hub-v42-toolbar-input-border-color);
+  border-radius: var(--kmc-hub-v42-toolbar-input-radius); padding: var(--kmc-hub-v42-toolbar-input-pad-y) var(--kmc-hub-v42-toolbar-input-pad-x); box-shadow: none;
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-toolbar input { width: var(--kmc-hub-v42-toolbar-input-width); flex: 0 0 auto; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board-controls { display: flex; gap: var(--kmc-hub-v42-toolbar-gap); margin: 0 0 0 auto; padding: 0; }
+/* Tableau : six colonnes */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--kmc-hub-v42-board-gap); margin: 0; padding: 0; }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-lane {
+  box-sizing: border-box; min-height: 0; min-width: 0; background: var(--kmc-hub-v42-lane-bg); border: var(--kmc-hub-v42-lane-border-width) solid var(--kmc-hub-v42-lane-border-color);
+  border-radius: var(--kmc-hub-v42-lane-radius); padding: var(--kmc-hub-v42-lane-pad-y) var(--kmc-hub-v42-lane-pad-x); box-shadow: none;
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-lanehead {
+  position: static; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 0; min-height: 0; box-sizing: border-box;
+  margin: 0 0 var(--kmc-hub-v42-lane-title-mar-bottom); padding: var(--kmc-hub-v42-lane-title-pad-y) 0 var(--kmc-hub-v42-lane-title-pad-b);
+  background: transparent; border: 0; border-bottom: var(--kmc-hub-v42-lane-title-border-bottom-width) solid var(--kmc-hub-v42-lane-title-border-bottom-color);
+  font-family: var(--kmc-hub-v42-lane-title-font-family); font-size: var(--kmc-hub-v42-lane-title-font-size); font-weight: var(--kmc-hub-v42-lane-title-font-weight);
+  line-height: var(--kmc-hub-v42-lane-title-line-height); color: var(--kmc-hub-v42-lane-title-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-count {
+  font-size: var(--kmc-hub-v42-lane-count-font-size); font-weight: var(--kmc-hub-v42-lane-count-font-weight); line-height: var(--kmc-hub-v42-lane-count-line-height);
+  color: var(--kmc-hub-v42-lane-count-color); background: var(--kmc-hub-v42-lane-count-bg); border-radius: var(--kmc-hub-v42-lane-count-radius);
+  padding: var(--kmc-hub-v42-lane-count-pad-y) var(--kmc-hub-v42-lane-count-pad-x); border: 0;
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-lane-role {
+  margin: 0 0 var(--kmc-hub-v42-lane-owner-mar-bottom); padding: 0; font-size: var(--kmc-hub-v42-lane-owner-font-size); font-weight: var(--kmc-hub-v42-lane-owner-font-weight);
+  line-height: var(--kmc-hub-v42-lane-owner-line-height); color: var(--kmc-hub-v42-lane-owner-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-empty {
+  margin: 0; padding: var(--kmc-hub-v42-lane-empty-pad-y) var(--kmc-hub-v42-lane-empty-pad-x); font-size: var(--kmc-hub-v42-lane-empty-font-size);
+  font-weight: var(--kmc-hub-v42-lane-empty-font-weight); line-height: var(--kmc-hub-v42-lane-empty-line-height); color: var(--kmc-hub-v42-lane-empty-color); background: transparent; border: 0;
+}
+/* Cartes */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-card {
+  display: block; box-sizing: border-box; width: 100%; margin: 0 0 var(--kmc-hub-v42-ticket-mar-bottom); text-align: left; cursor: pointer; min-height: 0;
+  font-family: var(--kmc-hub-v42-ticket-font-family); font-size: var(--kmc-hub-v42-ticket-font-size); font-weight: var(--kmc-hub-v42-ticket-font-weight);
+  line-height: var(--kmc-hub-v42-ticket-line-height); color: var(--kmc-hub-v42-ticket-color); background: var(--kmc-hub-v42-ticket-bg);
+  border: var(--kmc-hub-v42-ticket-border-width) solid var(--kmc-hub-v42-ticket-border-color); border-left: var(--kmc-hub-v42-ticket-border-left-width) solid var(--kmc-hub-v42-ticket-border-left-color);
+  border-radius: var(--kmc-hub-v42-ticket-radius); box-shadow: var(--kmc-hub-v42-ticket-shadow); padding: var(--kmc-hub-v42-ticket-pad-y) var(--kmc-hub-v42-ticket-pad-x);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-card.kmc-hub-tone-attention {
+  background: var(--kmc-hub-v42-ticket-amber-bg); border-color: var(--kmc-hub-v42-ticket-amber-border-top-color); border-left-color: var(--kmc-hub-v42-ticket-amber-border-left-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-card-ref { display: block; font-size: var(--kmc-hub-v42-ticket-title-font-size); font-weight: var(--kmc-hub-v42-ticket-title-font-weight); line-height: var(--kmc-hub-v42-ticket-title-line-height); color: var(--kmc-hub-v42-ticket-title-color); }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-card .kmc-hub-po-v8-muted {
+  display: block; margin: var(--kmc-hub-v42-ticket-meta-mar-top) 0 0; font-size: var(--kmc-hub-v42-ticket-meta-font-size); font-weight: var(--kmc-hub-v42-ticket-meta-font-weight);
+  line-height: var(--kmc-hub-v42-ticket-meta-line-height); color: var(--kmc-hub-v42-ticket-meta-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-card-supplier,
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-card-amount {
+  display: block; font-size: var(--kmc-hub-v42-ticket-fact-font-size); font-weight: var(--kmc-hub-v42-ticket-fact-font-weight);
+  line-height: var(--kmc-hub-v42-ticket-fact-line-height); color: var(--kmc-hub-v42-ticket-fact-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-card-supplier { margin-top: var(--kmc-hub-v42-ticket-facts-mar-top); }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-card-amount { margin-top: var(--kmc-hub-v42-ticket-facts-gap); }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--kmc-hub-v42-ticket-row-gap); }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-card-row strong { font-size: var(--kmc-hub-v42-ticket-title-font-size); font-weight: var(--kmc-hub-v42-ticket-title-font-weight); line-height: var(--kmc-hub-v42-ticket-title-line-height); color: var(--kmc-hub-v42-ticket-title-color); }
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-card-row .kmc-hub-po-v8-muted { margin: 0; font-size: var(--kmc-hub-v42-ticket-muted-font-size); font-weight: var(--kmc-hub-v42-ticket-muted-font-weight); line-height: var(--kmc-hub-v42-ticket-muted-line-height); color: var(--kmc-hub-v42-ticket-muted-color); }
+/* Gouttière du poste : la maquette place le contenu à la marge du shell ; le conteneur de l'app en apporte déjà une part. */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual { --kmc-hub-v42-app-gutter: 9px; padding-left: calc(var(--kmc-hub-v42-shell-pad-x) - var(--kmc-hub-v42-app-gutter)); padding-right: calc(var(--kmc-hub-v42-shell-pad-x) - var(--kmc-hub-v42-app-gutter)); }
+/* Première colonne : compteur sans pastille, comme la maquette */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-lane[data-hub-v8-lane="0"] .kmc-hub-po-v8-count {
+  background: transparent; padding: 0; border-radius: 0; font-size: var(--kmc-hub-v42-lane-count-free-font-size); font-weight: var(--kmc-hub-v42-lane-count-free-font-weight);
+  line-height: var(--kmc-hub-v42-lane-count-free-line-height); color: var(--kmc-hub-v42-lane-count-free-color);
+}
+/* Note de pied de tableau */
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-visual .kmc-hub-po-v8-footnote {
+  margin: var(--kmc-hub-v42-footer-mar-top) 0 0; padding: var(--kmc-hub-v42-footer-pad-y) 0 0; border: 0; border-top: var(--kmc-hub-v42-footer-border-width) solid var(--kmc-hub-v42-footer-border-color);
+  font-size: var(--kmc-hub-v42-footer-font-size); font-weight: var(--kmc-hub-v42-footer-font-weight); line-height: var(--kmc-hub-v42-footer-line-height); color: var(--kmc-hub-v42-footer-color);
+}
+.kmc-hub-app.is-v42-chrome .kmc-hub-po-v8-manage { min-width: var(--kmc-hub-v42-manage-width); }

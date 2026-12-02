@@ -18,7 +18,8 @@ const ROLES = [
   ['toolbar-select', '.toolbar select'], ['toolbar-input', '.toolbar input'], ['button', '.toolbar button'], ['button-primary', 'button.primary'], ['button-ghost', 'button.ghost'],
   ['lane', 'section.lane'], ['lane-title', 'section.lane h3'], ['lane-count', 'section.lane .count'], ['lane-owner', '.v14lane-owner'], ['lane-empty', 'section.lane .empty'],
   ['ticket', 'button.ticket'], ['ticket-title', 'button.ticket strong'], ['ticket-meta', 'button.ticket .meta'], ['ticket-warn', 'button.ticket:has(.dot.amber)'],
-  ['footer', '.footer'],
+  ['footer', '.footer'], ['shell', 'main.shell'], ['nav', '.v22nav'], ['nav-top', '.v22nav .top'], ['tabs', 'nav.tabs'], ['tab-item', '.tabs .tab'], ['tab-item-active', '.tabs .tab.active'], ['toolbar', '.toolbar'], ['board', '.board'],
+  ['ticket-amber', 'button.ticket.v32-amber'], ['ticket-red', 'button.ticket.v32-red'], ['ticket-row', 'button.ticket .row'], ['ticket-facts', '.v14cardfacts'], ['ticket-fact', '.v14cardfacts span'], ['ticket-fact-last', '.v14cardfacts span:last-child'], ['manage', 'button.v20manage'], ['lane-count-free', 'section.lane.v36-lane .v36-count'], ['ticket-muted', 'button.ticket .muted'], ['board-note', '.footer'],
   ['dossier-head', '.v41-head'], ['dossier-identity', '.v41-identity'], ['dossier-meta', '.v41-meta'], ['dossier-eyebrow', '.eyebrow'], ['dossier-actions', '.v41-actions'],
   ['flow', '.v34-dossier-flow'], ['step', '.v34-step'], ['step-done', '.v34-step.done'], ['step-warn', '.v34-step.warn'], ['step-future', '.v34-step.future'],
   ['banner-attention', '.v32-banner'], ['banner-attention-reason', '.v32-reason'],
@@ -33,7 +34,7 @@ const ROLES = [
 const PROPS = {
   'font-family': 'fontFamily', 'font-size': 'fontSize', 'font-weight': 'fontWeight', 'line-height': 'lineHeight', 'letter-spacing': 'letterSpacing',
   color: 'color', bg: 'backgroundColor', 'border-width': 'borderTopWidth', 'border-style': 'borderTopStyle', 'border-color': 'borderTopColor',
-  radius: 'borderTopLeftRadius', shadow: 'boxShadow', 'pad-y': 'paddingTop', 'pad-x': 'paddingLeft', gap: 'rowGap',
+  radius: 'borderTopLeftRadius', 'mar-top': 'marginTop', 'mar-bottom': 'marginBottom', 'col-gap': 'columnGap', 'pad-b': 'paddingBottom', 'pad-r': 'paddingRight', 'text-transform': 'textTransform', 'border-bottom-width': 'borderBottomWidth', 'border-left-width': 'borderLeftWidth', 'border-left-color': 'borderLeftColor', 'grid-cols': 'gridTemplateColumns', 'max-width': 'maxWidth', 'width': 'width', 'display': 'display', 'row-gap': 'rowGap', 'flex-dir': 'flexDirection', 'mar-left': 'marginLeft', 'pad-t': 'paddingTop', 'pad-l': 'paddingLeft', 'border-top-color': 'borderTopColor', 'border-bottom-color': 'borderBottomColor', shadow: 'boxShadow', 'pad-y': 'paddingTop', 'pad-x': 'paddingLeft', gap: 'rowGap',
 };
 
 const VIEWS = [
