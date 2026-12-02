@@ -171,7 +171,7 @@ describe('routes/finance', () => {
       const prevKey = process.env.STRIPE_SECRET_KEY;
       process.env.STRIPE_SECRET_KEY = 'sk_test_123';
       try {
-        mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '61', total_eur: '610.00' }] });
+        mockDbQuery.mockResolvedValueOnce({ rows: [{ total_count: '27', total_eur: '270.00' }] });
         mockDbQuery.mockResolvedValueOnce({ rows: [
           { reference: 'CMD-026', stripe_payment_id: 'pi_026', total_eur: '10.00', total_kmf: '4919.67' },
           { reference: 'CMD-027', stripe_payment_id: 'pi_027', total_eur: '10.00', total_kmf: '4919.67' },
@@ -180,7 +180,7 @@ describe('routes/finance', () => {
         mockGetRates.mockResolvedValueOnce(fxj({ eur_kmf: 492, aed_kmf: 138 }));
         const res = await request(buildApp()).get('/api/finance/stripe-proofs').query({ month: 3, year: 2026, page: 2, limit: 25 });
         expect(res.status).toBe(200);
-        expect(res.body).toMatchObject({ count: 2, page: 2, limit: 25, total_count: 61, total_pages: 3, total_eur: 610, total_kmf: 300120 });
+        expect(res.body).toMatchObject({ count: 2, page: 2, limit: 25, total_count: 27, total_pages: 2, total_eur: 270, total_kmf: 132840 });
         expect(mockDbQuery.mock.calls[1][0]).toMatch(/ORDER BY o\.created_at DESC, o\.id DESC/);
         expect(mockDbQuery.mock.calls[1][1].slice(2)).toEqual([25, 25]);
         expect(mockRetrieveIntent.mock.calls).toEqual([['pi_026'], ['pi_027']]);
