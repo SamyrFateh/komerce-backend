@@ -10,27 +10,28 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { openMaquette, FROZEN } = require('./pixel-v43/maquette-hub');
-const { mountRelay, relayRowsFromMaquette, apiFromRows } = require('./pixel-v43/app-relay');
+const { mountRelay, relayRowsFromMaquette, apiFromRows, RELAY } = require('./pixel-v43/app-relay');
 const { compare } = require('./pixel-v42/diff');
 
 const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}header,#scanDock{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
-let rows;
+let rows, eyebrow;
 test.beforeAll(async ({ browser }) => {
   const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await openMaquette(p, { actor: 'relay', market: 'KM', consultation: false });
-  rows = await relayRowsFromMaquette(p); await p.close();
+  rows = await relayRowsFromMaquette(p); eyebrow = (await p.locator('.eyebrow').first().innerText()).trim(); await p.close();
 });
+test('fixture dérivée du seed : le relais de la maquette est celui de la fixture (marché · nom)', () => { expect(eyebrow).toBe('POSTE RELAIS · ' + RELAY.market_code + ' · ' + RELAY.name); });
 const tab = (page, label) => page.locator('#app .v43-nav button', { hasText: new RegExp('^' + label) }).click();
 
 test('agent relais affecté : commandes du relais, tri et remise lus, aucune écriture', async ({ page }) => {
   const writes = [];
-  await mountRelay(page, { api: apiFromRows(rows), writes });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await expect(page.locator('#app')).toContainText('Client KM-021');
-  await expect(page.locator('#app')).toContainText('POSTE RELAIS · Relais AJ01');
+  await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
   await expect(page.locator('#app')).toContainText('Non attesté');
@@ -42,14 +43,14 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   expect(writes).toEqual([]);
 });
 test('encaissements : commandes cash à encaisser lues sur le serveur, montant du tableau de bord', async ({ page }) => {
-  await mountRelay(page, { api: apiFromRows(rows) });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }) });
   await tab(page, 'Encaissements');
   await expect(page.locator('#app')).toContainText('K6U1N52');
   await expect(page.locator('#app')).toContainText('Paiements en espèces à la commande · jamais lors du retrait');
 });
 test('geste non relié : « Indisponible », rien n\'est modifié, aucune écriture', async ({ page }) => {
   const writes = [];
-  await mountRelay(page, { api: apiFromRows(rows), writes });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes });
   await tab(page, 'Encaissements');
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.do = 'v43-confirm-cash'; b.dataset.id = 'K6U1N52'; b.id = 'probe'; document.querySelector('#app').append(b); });
   await page.locator('#probe').click();
@@ -59,7 +60,7 @@ test('geste non relié : « Indisponible », rien n\'est modifié, aucune écrit
 test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, mini-tableau — aucun « Indisponible », aucune écriture', async ({ page }) => {
   const writes = [];
   const rr = JSON.parse(JSON.stringify(rows)); rr[0].facts.ready = 2; rr[0].facts.total = Math.max(rr[0].facts.total, 2);
-  const api = apiFromRows(rr);
+  const api = apiFromRows(rr, { collected: true });
   await mountRelay(page, { api, writes });
   const noToast = async () => expect(page.locator('#toast')).not.toContainText('Indisponible');
   await page.locator('#v43Search').fill('K6U1N52'); await page.locator('[data-do="v43-search"]').click();
@@ -90,7 +91,7 @@ test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, m
 test('garde cash du marché : habilités et destinations finales lus (finance.read) ; compte jamais affiché', async ({ page }) => {
   const custody = { market: { code: 'KM' }, limits: { max_holding_kmf: 500000, market_max_days: 7 }, recipients: [{ full_name: 'Habilité Un', role: 'market_operator', holding_limit_kmf: 100000 }],
     destinations: [{ label: 'Banque KM', kind: 'BANK', currency: 'KMF', status: 'ACTIVE', account_ref: 'SECRET-123' }], can_manage: false };
-  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows), custody });
+  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }), custody });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await tab(page, 'Caisse');
   await expect(page.locator('#app')).toContainText('Habilité Un');
@@ -99,7 +100,7 @@ test('garde cash du marché : habilités et destinations finales lus (finance.re
 });
 test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
   const writes = [], reads = [];
-  await mountRelay(page, { api: apiFromRows(rows), writes, reads, ops: { deny: true } });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, ops: { deny: true } });
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app [data-projection="non-projete"]').first()).toContainText('Expéditions : Non projeté');
   await tab(page, 'Remise client');
@@ -108,7 +109,7 @@ test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zér
 });
 test('scan consulté en lecture : contenu attendu du serveur, aucune attestation ; code inconnu = Non projeté', async ({ page }) => {
   const writes = [], reads = [];
-  await mountRelay(page, { api: apiFromRows(rows), writes, reads });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads });
   await tab(page, 'Réception & tri');
   await page.locator('#v43LookupCode').fill('KB-TEST-1'); await page.locator('[data-do="v43-lookup"]').click();
   await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
@@ -119,7 +120,7 @@ test('scan consulté en lecture : contenu attendu du serveur, aucune attestation
   expect(writes).toEqual([]);
 });
 test('admin : expéditions lues, pas de consultation de scan (agent relais seul)', async ({ page }) => {
-  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows) });
+  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }) });
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
   await expect(page.locator('#v43LookupCard')).toHaveCount(0);
@@ -144,7 +145,7 @@ test('refus : autre relais ou autre marché — lignes hors périmètre jamais a
   await expect(page.locator('#app')).not.toContainText('Client AUTRE');
   await expect(page.locator('#app')).not.toContainText('X9OTHER');
   const op = await page.context().newPage();
-  await mountRelay(op, { role: 'market_operator', markets: ['KM'], relay: null, api: apiFromRows(rows, { relayName: 'Relais AJ01', extra: [other] }) });
+  await mountRelay(op, { role: 'market_operator', markets: ['KM'], relay: null, api: apiFromRows(rows, { relayName: 'AJ01', extra: [other] }) });
   await expect(op.locator('#app')).toContainText('Client KM-021');
   await expect(op.locator('#app')).not.toContainText('Client AUTRE');
 });

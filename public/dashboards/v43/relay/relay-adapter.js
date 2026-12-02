@@ -75,7 +75,7 @@
     const cashLabel = kpi ? (kpi.montant_cash_par_devise || []).map($c => `${new Intl.NumberFormat('fr-FR').format($c.amount)} ${$c.currency}`).join(' + ')
       + (kpi.cash_sans_montant_local ? `${(kpi.montant_cash_par_devise || []).length ? ' + ' : ''}${kpi.cash_sans_montant_local} sans montant local` : '') || '0' : null;
     const relayNames = [...new Set(scoped.map($o => $o.relais_nom).filter(Boolean))];
-    const label = $caps.role === 'agent_relais' ? $caps.relay.name : relayNames.length === 1 ? relayNames[0] : 'Relais du périmètre autorisé';
+    const label = $caps.role === 'agent_relais' ? ($caps.relay.market_code ? $caps.relay.market_code + ' · ' : '') + $caps.relay.name : relayNames.length === 1 ? relayNames[0] : 'Relais du périmètre autorisé';
     return { actor: 'relay', pos: [], units: [], boxes: [], ships: [], exceptions: [], seq: 0, boxseq: 0, shipseq: 0, exseq: 0, notesDraft: {}, supplierModes: {}, deliveries: [], deliverySeq: 0, dirV2: {},
       v43: { orders: [], cash, deposits, cases, messages: [], sequence: 0 }, relayTab: 'desk',
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],

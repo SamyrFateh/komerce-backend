@@ -9,7 +9,9 @@
 - **Finance** `finance/` : `finance-adapter.js` lit `/api/admin/workspaces/accounting/market/:code` (+ `/journal/*`), `/api/admin/market-settlements/markets/:code/{settlements,hub-invoices}`, `/api/admin/finance/stripe-proofs` (PSP : noms/e-mails non projetés). Onglets lus à la demande. Agent relais : cash de son marché seul.
 - Tests : `tests/unit/v43-{eco,finance}-adapter-contract.test.js` (contrat AST champ à champ, refus, Non projeté), `tests/e2e/v43-{eco,finance}.spec.js` (+ `PIXEL_V43=1`), shell mis à jour.
 - Parité pixel (structurelle : la maquette rend ses données fictives) : ECO ensemble 46,4 % ; centres 57,4 % ; activité 63,6 % ; rentabilité 61,6 % ; règles 88,8 % ; Finance synthèse 64,0 % ; garde 61,9 % ; PSP 84,1 % ; rapprochements 64,7 % ; factures Hub 65,5 %.
-## B2-bis (en cours) : PSP prouvé (1 lecture stripe-proofs, admin, à l'onglet) ; matrice ECO = 67 gestes (script `V43_MATRIX_MERGE=1`) ; fixtures seed->contrat : voir ci-dessous
+## B2-bis (en cours) : PSP prouvé (1 lecture stripe-proofs, admin, à l'onglet) ; matrice ECO = 67 gestes (script `V43_MATRIX_MERGE=1`) ; 
+- Relais (fixture dérivée du seed : 0 KOMBOX, 0 encaissement, relais `KM · AJ01`, client = code C0xx via téléphone) : écart avant->après accueil 50,3->0,5 ; caisse 35,6->0,7 ; historique 24,2->0 ; tri 66,6->0,002 ; remise 61,1->0,003 ; encaissements 0,8->0. Résidus nommés : « À venir » (transit/attendus par unité : pas de champ serveur), En garde/Remises en attente/Disponible (pas de lecture pour agent_relais), « Encaissements et reçus · total », « Périmètre de démonstration » (libellé démo retiré), options du destinataire (« · démo » retiré).
+- tri/remise : sans KOMBOX la page de la maquette (`v43BaseRelay`) est rendue telle quelle ; avec KOMBOX serveur, vues V35 (tests : `apiFromRows(rows,{kombox:true})`).
 ## Outils
 - Build `node scripts/v43-front-build.js` ; unit `npx jest tests/unit/v43-*.test.js tests/unit/session-capabilities.test.js` ; e2e `NODE_PATH=/home/claude/pxdeps/node_modules npx playwright test v43-shell v43-hub v43-relay v43-eco v43-finance` (+ `PIXEL_V43=1`).
 ## Écarts à arbitrer

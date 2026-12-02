@@ -7,7 +7,7 @@ const path = require('path');
 const { capsResponse } = require('../v43-capabilities-fixture');
 const V43 = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
-const RELAY = { relais_id: '9b1f0000-0000-4000-8000-0000000000a1', name: 'Relais AJ01', market_code: 'KM' };
+const RELAY = { relais_id: '9b1f0000-0000-4000-8000-0000000000a1', name: 'AJ01', market_code: 'KM' };
 
 /** Dans la page de la maquette (acteur relais) : commandes du relais, clients, articles et faits calculés par la maquette. */
 const relayRowsFromMaquette = page => page.evaluate(() => {
@@ -16,22 +16,22 @@ const relayRowsFromMaquette = page => page.evaluate(() => {
   return rows;
 });
 
-/** Réponses API dérivées des lignes de la maquette. `extra` permet d'ajouter une ligne d'un autre relais/marché pour les tests de refus. */
-function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [] } = {}) {
+/** Réponses API dérivées des lignes de la maquette. Le seed du relais KM ne contient AUCUNE KOMBOX : `shipments` est vide par défaut (parité) ; `collected: true` ajoute des encaissements (le seed n'en contient aucun : « Aucun encaissement ») ; `kombox: true` ajoute un scénario de test non dérivé du seed (vues avec données). `extra` permet d'ajouter une ligne d'un autre relais/marché pour les tests de refus. */
+function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [], kombox = false, collected = false } = {}) {
   const orders = rows.map((r, i) => ({ id: '00000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'), reference: r.ref, status: r.facts.handed && r.facts.handed === r.facts.total ? 'collected' : r.facts.ready ? 'available' : 'in_transit',
     market_code: market, payment_mode: r.rail === 'cash' ? 'cash_relais' : 'card', payment_status: r.paid ? 'paid' : 'pending', a_encaisser: { amount: r.amount, currency: 'KMF', available: true },
-    total_kmf: r.amount, client_nom: r.name, client_phone: '+269' + r.client.replace(/\D/g, '').padStart(7, '0'), relais_nom: relayName, relay_ready_units: r.facts.ready, relay_handed_units: r.facts.handed,
+    total_kmf: r.amount, client_nom: r.name, client_phone: r.client.replace(/\D/g, ''), relais_nom: relayName, relay_ready_units: r.facts.ready, relay_handed_units: r.facts.handed,
     nb_items: r.items.length, incidents_ouverts: 0, available_at: null, created_at: '2026-11-29T08:00:00Z' }));
   const all = [...orders, ...extra];
   const details = Object.fromEntries(orders.map((o, i) => [o.id, { order: { id: o.id, reference: o.reference }, items: rows[i].items.map(x => ({ produit: x.name, quantity: x.qty, prix_kmf: 0 })) }]));
   const pending = orders.filter(o => o.payment_mode === 'cash_relais' && o.payment_status !== 'paid');
   const dashboard = { kpi: { cash_a_encaisser: pending.length, montant_cash_par_devise: pending.length ? [{ currency: 'KMF', amount: pending.reduce((n, o) => n + o.total_kmf, 0) }] : [], cash_sans_montant_local: 0 }, alertes: [] };
-  const collections = { collections: orders.filter(o => o.payment_mode === 'cash_relais' && o.payment_status === 'paid').map((o, i) => ({ id: 'aaaa' + String(i).padStart(4, '0') + '-0000-4000-8000-000000000000', order_reference: o.reference, amount_kmf: o.total_kmf, confirmed_at: '2026-11-29T10:00:00Z', agent_name: 'Agent relais' })) };
+  const collections = { collections: (!collected ? [] : orders).filter(o => o.payment_mode === 'cash_relais' && o.payment_status === 'paid').map((o, i) => ({ id: 'aaaa' + String(i).padStart(4, '0') + '-0000-4000-8000-000000000000', order_reference: o.reference, amount_kmf: o.total_kmf, confirmed_at: '2026-11-29T10:00:00Z', agent_name: 'Agent relais' })) };
   // Lectures V35 : expéditions > KOMBOX > commandes > articles (clés du sérialiseur relay-shipment-receipt) et files du relais (operations-workspace).
-  const shipments = { market: { id: 'm-' + market, code: market }, shipments: [{ reference: 'EXP-TEST-1', stage: 'local_delivery', forwarder_name: 'Transitaire test', transport_mode: 'air', receivable: true,
+  const shipments = { market: { id: 'm-' + market, code: market }, shipments: !kombox ? [] : [{ reference: 'EXP-TEST-1', stage: 'local_delivery', forwarder_name: 'Transitaire test', transport_mode: 'air', receivable: true,
     boxes: [{ unit_id: 'u-1', reference: 'KB-TEST-1', state: 'ARRIVED', bags: [], orders: orders.map((o, i) => ({ order_id: o.id, reference: o.reference, items: rows[i].items.map((x, k) => ({
       order_item_id: 'i-' + i + '-' + k, product: x.name, ordered: x.qty + 1, expected: x.qty, shipped: x.qty, missing: 1, received: k ? x.qty : null, received_gap: k ? 0 : null, incident_id: null, handed: o.relay_handed_units ? 1 : 0 })) })) }] }] };
-  const workspace = { scope: { code: market, name: 'Marché', currency: 'KMF' }, summary: { relay_to_receive: 1, relay_to_collect: orders.filter(o => o.relay_ready_units).length }, queues: { relay: { to_receive: [],
+  const workspace = { scope: { code: market, name: 'Marché', currency: 'KMF' }, summary: { relay_to_receive: kombox ? 1 : 0, relay_to_collect: orders.filter(o => o.relay_ready_units).length }, queues: { relay: { to_receive: [],
     to_collect: orders.filter(o => o.relay_ready_units).map(o => ({ reference: 'P-' + o.reference, order_ref: o.reference, status: 'available', item_count: o.relay_ready_units, relais_name: relayName })) } } };
   return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
