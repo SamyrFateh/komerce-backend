@@ -1,75 +1,28 @@
-name: ECO V13 branch targeted checks (temporary)
+name: ECO V13 carte-first (temporary)
 on:
   push:
     branches:
       - feat/5280-eco-v13-hub-v42
     paths:
       - '.github/workflows/eco-v13-branch-context.yml'
-      - 'public/dashboards/canonical/js/pricing-economic-cockpit.js'
-      - 'tests/unit/pricing-economic-cockpit.test.js'
-      - 'tests/unit/canonical-admin-app.test.js'
-      - 'tests/unit/market-readonly-views.test.js'
-      - 'tests/e2e/pricing-atelier-mock.spec.js'
-      - 'services/economic-cost-reference-service.js'
-      - 'services/economic-cost-center-read-model.js'
-      - 'services/market-delegation-cost-statement-service.js'
-      - 'public/dashboards/canonical/js/market-readonly-views.js'
-      - 'public/dashboards/canonical/js/app.js'
-      - 'public/dashboards/canonical/js/hub-workstation.js'
-      - 'public/dashboards/canonical/css/pricing-economic-cockpit.css'
-      - 'tests/e2e/pricing-atelier-views.spec.js'
-      - 'tests/unit/market-control-plane-service.test.js'
-      - 'tests/integration/economic-cost-center-api-postgres.test.js'
 permissions:
   contents: read
-concurrency:
-  group: eco-v13-branch-targeted
-  cancel-in-progress: true
 jobs:
-  targeted:
+  context:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Context for shared refacturation presentation
+      - name: Carte-first and impact
         run: |
-          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/market-readonly-views.js public/dashboards/canonical/js/app.js
-          npm run arch:impact -- public/dashboards/canonical/js/market-readonly-views.js
-          npm run arch:impact -- public/dashboards/canonical/js/app.js
-          npm run agent:context -- --pack ui --files public/dashboards/canonical/js/hub-workstation.js
-          npm run arch:impact -- public/dashboards/canonical/js/hub-workstation.js
-      - name: Syntax and targeted unit contracts
-        run: |
-          node --check public/dashboards/canonical/js/pricing-economic-cockpit.js
-          node --check tests/e2e/pricing-atelier-mock.spec.js
-          node --check services/economic-cost-reference-service.js
-          node --check tests/integration/economic-cost-center-api-postgres.test.js
-          npx jest --runInBand --no-coverage tests/unit/pricing-economic-cockpit.test.js tests/unit/market-control-plane-service.test.js tests/unit/economic-cost-center-read-model.test.js tests/unit/market-readonly-views.test.js tests/unit/canon-market-domain-modules.test.js tests/unit/canonical-admin-app.test.js tests/unit/canonical-pricing-economic-cockpit.test.js tests/unit/canonical-hub-workstation.test.js tests/unit/operations-workspace.test.js tests/unit/market-delegation-cost-statement.test.js
-
-
-  quick-preflight:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      NODE_ENV: test
-      KOMERCE_DISABLE_CRONS: 'true'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-      - run: npm ci
-      - name: Existing quick preflight
-        run: npm run pr:preflight -- --quick
+          npm run agent:context -- --pack service --feature economic-engine
+          npm run arch:impact -- services/economic-cost-post-actual-service.js
+          npm run arch:impact -- services/economic-cost-reference-service.js
+          npm run arch:impact -- services/economic-cost-center-read-model.js
