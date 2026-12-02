@@ -27,6 +27,8 @@ const DESTINATION_RULES = Object.freeze({
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
   eco: { roles: ['admin'], delegated: 'pricing.read' },
+  // Vue Transitaire minimale : routes/admin-shipping-customs-workspace.js (GET /market/:code, CENTRAL_TRANSIT_ROLES : tout marché ACTIF, sans membership).
+  shipping: { roles: ['agent_transitaire'] },
 });
 const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients',
   'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
@@ -39,7 +41,7 @@ function contextualFor({ role }) { return Object.entries(CONTEXTUAL_RULES).filte
 
 /** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
 function destinationsFor({ role, markets }) {
-  if (role === 'agent_transitaire' || !role || role === 'client') return [];
+  if (!role || role === 'client') return [];
   const held = new Set(markets.flatMap(m => m.capabilities));
   const out = new Set();
   if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
@@ -89,6 +91,10 @@ async function getSessionCapabilities(db, { userId }) {
       `SELECT m.code AS market_code FROM markets m JOIN market_operating_assignments a ON a.market_id = m.id AND a.status = 'ACTIVE'
         WHERE m.lifecycle_status IN ('ACTIVE','SUSPENDED') ORDER BY m.code`);
     markets = [...new Set(central.map(r => r.market_code))].map(market_code => ({ market_code, capabilities: [] }));
+  } else if (user.role === 'agent_transitaire') {
+    // Acteur de transit CENTRAL (config/central-transit-roles) : tout marché ACTIF, sans membership ni capacité déléguée (même règle que la lecture du workspace).
+    const { rows: active } = await db.query(`SELECT m.code AS market_code FROM markets m WHERE m.lifecycle_status = 'ACTIVE' AND m.is_active = TRUE ORDER BY m.code`);
+    markets = active.map(r => ({ market_code: r.market_code, capabilities: [] }));
   } else {
     markets = await readMembershipCapabilities(db, userId);
   }

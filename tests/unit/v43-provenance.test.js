@@ -209,3 +209,50 @@ describe('Supervision des opérations V43 : rendu extrait de la référence, mod
     const none = reader.make({ ...S, chain: null, kpis: null }, h, 'Comores'); expect(none.count(null, null)).toBe('Non projeté'); expect(none.total()).toBe('Non projeté');
   });
 });
+
+describe('Expéditions & douane V43 : corps final de la maquette extrait, modèle simulé remplacé par des lecteurs E', () => {
+  const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
+  const ship = require('../../scripts/lib/v43-shipping-reference');
+  const prov = JSON.parse(fs.readFileSync(path.join(V43, 'shipping', 'provenance.json'), 'utf8'));
+  const served = fs.readFileSync(path.join(V43, 'shipping', 'shipping-reference.js'), 'utf8');
+  test('provenance : hash de chaque statement (dont le câblage final shippingV4), transformations bornées (occurrence unique), module servi = module du manifeste, page consommatrice', () => {
+    expect(prov.referenceSha256).toBe(sha(html));
+    const regen = ship.extractShippingReference(js, ast);
+    expect(regen.manifest.statements).toEqual(prov.statements);
+    expect(prov.statements.map(s => s.selector).slice(0, ship.STATEMENTS.length)).toEqual(ship.STATEMENTS);
+    expect(prov.statements[prov.statements.length - 1].selector).toBe("expr:shippingV4=()=>lot4ReadOnly('shipping')");
+    expect(regen.manifest.transforms).toEqual(prov.transforms);
+    expect(Object.values(prov.transforms).every(n => n === 1)).toBe(true);
+    expect(sha(served)).toBe(prov.generatedSha256);
+    expect(prov.status).toBe('extracted');
+    expect(require('../../scripts/v43-front/reference-coverage.json').shipping).toMatchObject({ render: 'extracted', provenance: 'shipping/provenance.json' });
+    const page = fs.readFileSync(path.join(V43, 'shipping', 'index.html'), 'utf8');
+    for (const f of ['shipping-reader.js', 'shipping-reference.js', 'shipping-views.js']) expect(page).toContain('/dashboards/v43/shipping/' + f);
+  });
+  test('aucune fonction ni donnée du modèle simulé n’est déclarée ni appelée ; tout identifiant libre est fourni par l’environnement E', () => {
+    for (const f of ship.NOT_CARRIED) expect(new RegExp('(?<![.\\w$])' + f + '\\b').test(served)).toBe(false);
+    expect(served).not.toMatch(/localStorage|Math\.random|\son\w+="|\(mock\)|exemples fictifs|AJ01/);
+    const traverse = require('@babel/traverse').default;
+    const parsed = parse(served.replace(/^\/\*.*\*\/\n/, ''), { sourceType: 'script' });
+    const free = new Set(); traverse(parsed, { Program(p) { for (const n of Object.keys(p.scope.globals)) free.add(n); } });
+    expect([...free].sort()).toEqual(['String', 'globalThis', 'window']);
+    const names = ast.program.body.filter(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration').flatMap(n => n.type === 'FunctionDeclaration' ? [n.id.name] : n.declarations.map(d => d.id.name));
+    for (const f of ['control52', 'lot4PhysicalRows', 'refundRequests']) expect(names).toContain(f);
+  });
+  test('les quatre onglets sont rendus par le module extrait sur les lecteurs E ; absence de lecture = « Non projeté », jamais un zéro ni une valeur de la maquette', () => {
+    require(path.join(V43, 'shipping', 'shipping-reference.js'));
+    const reader = require('../../scripts/v43-front/shipping-reader.js');
+    const h = { esc: x => String(x) };
+    const S = { role: 'admin', market: 'KM', caps: { destinations: ['shipping', 'orders'] }, scope: { name: 'Comores', currency: 'KMF' },
+      transit: { ready: [{ order: 'K1', units: 2 }], inTransit: [{ order: 'K2', units: null }] }, customs: { shipments: [{ ref: 'D1', active: true, held: false, journey: null }], candidates: 0 } };
+    for (const [tab, expected] of [['En transit', 'K1'], ['En douane', 'D1'], ['Manifestes & preuves', 'Jalon observé'], ['Coûts documentés', 'Prix & économie']]) {
+      const E = reader.make(S, h, 'Comores'); E.tab = tab;
+      const out = globalThis.V43ShippingReference(E).body();
+      expect(out).toContain(expected); expect(out).not.toMatch(/exemples fictifs|Jalon de transport à confirmer/);
+    }
+    const E = reader.make(S, h, 'Comores'); E.tab = 'En transit';
+    const out = globalThis.V43ShippingReference(E).body();
+    expect(out).toContain('Non projeté'); expect(out).not.toMatch(/<td>0<\/td>/);
+    expect(reader.make({ ...S, transit: null }, h, 'Comores').rows()).toEqual([]);
+  });
+});

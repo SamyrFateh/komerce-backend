@@ -330,6 +330,66 @@
         1440,
         1396
       ]
+    },
+    {
+      "id": "shipping/En transit",
+      "statut": "mesuré",
+      "diffPixels": 8625,
+      "totalPixels": 492480,
+      "pct": 1.751,
+      "sizeMaquette": [
+        1440,
+        342
+      ],
+      "sizeApp": [
+        1440,
+        342
+      ]
+    },
+    {
+      "id": "shipping/En douane",
+      "statut": "mesuré",
+      "diffPixels": 4111,
+      "totalPixels": 476640,
+      "pct": 0.862,
+      "sizeMaquette": [
+        1440,
+        331
+      ],
+      "sizeApp": [
+        1440,
+        331
+      ]
+    },
+    {
+      "id": "shipping/Manifestes & preuves",
+      "statut": "mesuré",
+      "diffPixels": 9117,
+      "totalPixels": 476640,
+      "pct": 1.913,
+      "sizeMaquette": [
+        1440,
+        331
+      ],
+      "sizeApp": [
+        1440,
+        331
+      ]
+    },
+    {
+      "id": "shipping/Coûts documentés",
+      "statut": "mesuré",
+      "diffPixels": 4108,
+      "totalPixels": 489600,
+      "pct": 0.839,
+      "sizeMaquette": [
+        1440,
+        340
+      ],
+      "sizeApp": [
+        1440,
+        340
+      ]
     }
   ]
 }

@@ -21,4 +21,6 @@ const finCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43Finan
 
 const opsCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43OpsAdapter', adapter: { load, loadDrill: async s => s }, viewsKey: 'V43OpsViews', views, ids: [] });
 
-module.exports = { boot, ecoCfg, finCfg, opsCfg };
+const shippingCfg = (load, views = { render: jest.fn() }) => ({ adapterKey: 'V43ShippingAdapter', adapter: { load }, viewsKey: 'V43ShippingViews', views, ids: [] });
+
+module.exports = { boot, ecoCfg, finCfg, opsCfg, shippingCfg };

@@ -38,9 +38,13 @@ test('rôle relu en base : un jeton admin dont la base dit client est refusé', 
   expect(r.status).toBe(403);
   expect(r.body.code).toBe('NO_BACK_OFFICE_ACCESS');
 });
-test('transitaire : aucune destination Hub/Relais, même avec membership résiduelle', async () => {
-  setDb({ role: 'agent_transitaire', memberships: [{ market_code: 'CM', capability: 'operations.read' }] });
-  expect((await get()).status).toBe(403);
+test('transitaire : Expéditions & douane seule (jamais Hub, Relais, Caisse), tous les marchés ACTIFS sans membership, lecture seule', async () => {
+  setDb({ role: 'agent_transitaire', central: ['CM', 'KM'], memberships: [{ market_code: 'ZZ', capability: 'operations.read' }] });
+  const r = await get();
+  expect(r.status).toBe(200);
+  expect(r.body.destinations).toEqual(['shipping']);
+  expect(r.body.markets).toEqual([{ market_code: 'CM', capabilities: [] }, { market_code: 'KM', capabilities: [] }]);
+  expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
 });
 test('admin : 20 destinations, marchés affectés, en lecture seule', async () => {
   setDb({ role: 'admin', central: ['CM', 'KM'] });
