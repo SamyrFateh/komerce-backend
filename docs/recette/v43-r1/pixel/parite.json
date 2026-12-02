@@ -47,81 +47,6 @@
       ]
     },
     {
-      "id": "finance/Synthèse",
-      "statut": "mesuré",
-      "diffPixels": 767403,
-      "totalPixels": 1199520,
-      "pct": 63.976,
-      "sizeMaquette": [
-        1440,
-        833
-      ],
-      "sizeApp": [
-        1440,
-        587
-      ]
-    },
-    {
-      "id": "finance/Garde cash",
-      "statut": "mesuré",
-      "diffPixels": 532783,
-      "totalPixels": 861120,
-      "pct": 61.871,
-      "sizeMaquette": [
-        1440,
-        519
-      ],
-      "sizeApp": [
-        1440,
-        598
-      ]
-    },
-    {
-      "id": "finance/PSP",
-      "statut": "mesuré",
-      "diffPixels": 891750,
-      "totalPixels": 1059840,
-      "pct": 84.14,
-      "sizeMaquette": [
-        1440,
-        736
-      ],
-      "sizeApp": [
-        1440,
-        319
-      ]
-    },
-    {
-      "id": "finance/Rapprochements",
-      "statut": "mesuré",
-      "diffPixels": 757961,
-      "totalPixels": 1172160,
-      "pct": 64.664,
-      "sizeMaquette": [
-        1440,
-        814
-      ],
-      "sizeApp": [
-        1440,
-        642
-      ]
-    },
-    {
-      "id": "finance/Factures internes Hub",
-      "statut": "mesuré",
-      "diffPixels": 378896,
-      "totalPixels": 578880,
-      "pct": 65.453,
-      "sizeMaquette": [
-        1440,
-        402
-      ],
-      "sizeApp": [
-        1440,
-        319
-      ]
-    },
-    {
       "id": "relais/accueil",
       "statut": "mesuré",
       "diffPixels": 6481,
@@ -299,6 +224,81 @@
       "sizeApp": [
         1370,
         1250
+      ]
+    },
+    {
+      "id": "finance/Synthèse",
+      "statut": "mesuré",
+      "diffPixels": 564013,
+      "totalPixels": 1077120,
+      "pct": 52.363,
+      "sizeMaquette": [
+        1440,
+        748
+      ],
+      "sizeApp": [
+        1440,
+        587
+      ]
+    },
+    {
+      "id": "finance/Garde cash",
+      "statut": "mesuré",
+      "diffPixels": 506326,
+      "totalPixels": 861120,
+      "pct": 58.799,
+      "sizeMaquette": [
+        1440,
+        434
+      ],
+      "sizeApp": [
+        1440,
+        598
+      ]
+    },
+    {
+      "id": "finance/PSP",
+      "statut": "mesuré",
+      "diffPixels": 738913,
+      "totalPixels": 937440,
+      "pct": 78.822,
+      "sizeMaquette": [
+        1440,
+        651
+      ],
+      "sizeApp": [
+        1440,
+        319
+      ]
+    },
+    {
+      "id": "finance/Rapprochements",
+      "statut": "mesuré",
+      "diffPixels": 584778,
+      "totalPixels": 1049760,
+      "pct": 55.706,
+      "sizeMaquette": [
+        1440,
+        729
+      ],
+      "sizeApp": [
+        1440,
+        642
+      ]
+    },
+    {
+      "id": "finance/Factures internes Hub",
+      "statut": "mesuré",
+      "diffPixels": 174432,
+      "totalPixels": 459360,
+      "pct": 37.973,
+      "sizeMaquette": [
+        1440,
+        317
+      ],
+      "sizeApp": [
+        1440,
+        319
       ]
     }
   ]
