@@ -738,7 +738,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
      GROUP BY u.id ORDER BY u.created_at DESC LIMIT 100`, [marketId]);
 
   const { rows: boxRows } = await q.query(`
-    SELECT u.id AS unit_id, u.reference, u.state, u.market_id, u.created_at, sh.reference AS shipment_ref, sh.stage AS shipment_stage,
+    SELECT u.id AS unit_id, u.reference, u.state, u.market_id, u.created_at, u.gross_weight_kg, sh.reference AS shipment_ref, sh.stage AS shipment_stage,
            a.order_id, o.reference AS order_ref, a.purchase_line_id, p.quantity, p.bag_unit_id,
            a.id AS allocation_id, o.relais_id, rl.short_code AS relais_code,
            a.purchase_order_id, oi.requested_transport_rail,
@@ -758,7 +758,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
   for (const r of boxRows) {
     if (!boxes.has(r.unit_id)) {
       boxes.set(r.unit_id, { unit_id: r.unit_id, reference: r.reference, state: r.state, created_at: r.created_at || null, shipment_ref: r.shipment_ref || null,
-        shipment_stage: r.shipment_stage || null, contents: [] });
+        shipment_stage: r.shipment_stage || null, gross_weight_kg: r.gross_weight_kg == null ? null : Number(r.gross_weight_kg), contents: [] });
     }
     boxes.get(r.unit_id).contents.push({ order_id: r.order_id, order_ref: r.order_ref, line_id: r.purchase_line_id, qty: Number(r.quantity), bag_unit_id: r.bag_unit_id || null,
       allocation_id: r.allocation_id, issued_label_count: Number(r.issued_label_count || 0),
@@ -768,14 +768,14 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
 
   // KOM-BOX vides (créées depuis le Hub, pas encore composées) : visibles pour pouvoir être remplies.
   const { rows: emptyBoxRows } = await q.query(`
-    SELECT u.id AS unit_id, u.reference, u.state, u.created_at, COUNT(*) OVER() AS total_count FROM hub_physical_units u
+    SELECT u.id AS unit_id, u.reference, u.state, u.created_at, u.gross_weight_kg, COUNT(*) OVER() AS total_count FROM hub_physical_units u
      WHERE u.unit_type = 'MARKET_PARCEL' AND u.state NOT IN ('DISPATCHED','SUPERSEDED','QUARANTINED')
        AND (u.market_id = $1 OR u.market_id IS NULL)
        AND NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = u.id)
      ORDER BY u.created_at DESC, u.id LIMIT $2 OFFSET $3`, [marketId, emptyBoxWindow.limit, emptyBoxWindow.offset]);
   const emptyBoxesTotal = emptyBoxRows.length ? Number(emptyBoxRows[0].total_count || emptyBoxRows.length) : 0;
   for (const r of emptyBoxRows) {
-    if (!boxes.has(r.unit_id)) boxes.set(r.unit_id, { unit_id: r.unit_id, reference: r.reference, state: r.state, created_at: r.created_at || null, shipment_ref: null, shipment_stage: null, contents: [] });
+    if (!boxes.has(r.unit_id)) boxes.set(r.unit_id, { unit_id: r.unit_id, reference: r.reference, state: r.state, created_at: r.created_at || null, shipment_ref: null, shipment_stage: null, gross_weight_kg: r.gross_weight_kg == null ? null : Number(r.gross_weight_kg), contents: [] });
   }
 
   // Quantités reçues pas encore mises en carton : sources proposées pour composer une KOM-BOX (REPACK), sans ressaisie.

@@ -226,7 +226,7 @@ test('V42 Transitaire : preuve par KOMBOX, chargement distinct de prise en charg
   const root=node('main');
   const ctx={user:{role:'agent_transitaire'},journeyTab:'transport',journeyRef:'INT-KM-1',marketCode:'KM',hideShipmentList:true,reload:jest.fn(),fetch:jest.fn()};
   const shipment={reference:'INT-KM-1',stage:'forwarder_received',hub_draft:true,freight_invoice_kmf:123456};
-  const detail={shipment,hub_units:[{unit_id:'a',reference:'BOX-A',contents:[{quantity:2}]},{unit_id:'b',reference:'BOX-B',contents:[{quantity:1}]}],
+  const detail={shipment,hub_units:[{unit_id:'a',reference:'BOX-A',gross_weight_kg:'1.25',contents:[{quantity:2}]},{unit_id:'b',reference:'BOX-B',gross_weight_kg:null,contents:[{quantity:1}]}],
     box_journey:{boxes:[{unit_id:'a',proofs:[{event_type:'CARRIER_ACCEPTED',occurred_at:'2026-11-30'}]},{unit_id:'b',proofs:[]}]},events:[],charges:[]};
   panel.render({createElement:node},root,ctx,[shipment],detail);
   const manifest=all(root,n=>n.attributes['data-carrier-v42-manifest']!==undefined)[0];
@@ -239,5 +239,28 @@ test('V42 Transitaire : preuve par KOMBOX, chargement distinct de prise en charg
   expect(all(root,n=>n.textContent==='Fret réel')).toHaveLength(0);
   expect(all(root,n=>n.textContent==='Arrivée & douane')).toHaveLength(0);
   expect(all(root,n=>n.textContent==='Vers les relais')).toHaveLength(0);
+  expect(ctx.fetch).not.toHaveBeenCalled();
+});
+
+test('V42 Transitaire : poids réel, progression de réception puis de chargement, inconnu jamais transformé en zéro',()=>{
+  const shipment={reference:'INT-KM-1',stage:'handed_over',hub_draft:true};
+  const boxes=[{unit_id:'a',reference:'BOX-A',gross_weight_kg:1.25,contents:[{quantity:2}]},{unit_id:'b',reference:'BOX-B',gross_weight_kg:2.5,contents:[{quantity:1}]}];
+  const proofs={boxes:[{unit_id:'a',proofs:[{event_type:'CARRIER_ACCEPTED'}]},{unit_id:'b',proofs:[]}]};
+  const ctx={user:{role:'agent_transitaire'},journeyTab:'transport',journeyRef:shipment.reference,marketCode:'KM',hideShipmentList:true,reload:jest.fn(),fetch:jest.fn()};
+  const render=(stage,hub_units,box_journey)=>{
+    const root=node('main'),row={...shipment,stage};
+    panel.render({createElement:node},root,ctx,[row],{shipment:row,hub_units,box_journey,events:[],charges:[]});
+    return all(root,n=>n.attributes['data-carrier-v42-manifest']!==undefined)[0];
+  };
+  const manifest=render('handed_over',boxes,proofs);
+  const values=all(manifest,n=>n.tagName==='STRONG').map(n=>n.textContent);
+  expect(values).toContain('3,75 kg');
+  expect(all(manifest,n=>n.attributes['data-carrier-box-weight']!==undefined).map(n=>n.textContent)).toEqual(['Poids : 1,25 kg','Poids : 2,5 kg']);
+  expect(all(manifest,n=>n.tagName==='PROGRESS')[0]).toMatchObject({max:2,value:1});
+  const loaded=render('forwarder_received',[boxes[0],{...boxes[1],gross_weight_kg:null}],proofs);
+  expect(all(loaded,n=>n.tagName==='PROGRESS')[0].value).toBe(0);
+  expect(all(loaded,n=>n.tagName==='STRONG').map(n=>n.textContent)).toContain('Non projeté');
+  const unknown=render('handed_over',boxes,null);
+  expect(all(unknown,n=>n.tagName==='PROGRESS')).toHaveLength(0);
   expect(ctx.fetch).not.toHaveBeenCalled();
 });

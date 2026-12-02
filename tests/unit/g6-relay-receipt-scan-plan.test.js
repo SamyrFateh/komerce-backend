@@ -23,3 +23,10 @@ describe('plan de scan réception relais (V35)', () => {
     expect(sameBody({ proof_ref: 'X', scanned_labels: ['a'] }, 'P', ['a'])).toBe(false);
   });
 });
+
+test('V42 : recette sur une KOMBOX identifiée, refuse la portée multiple ou inconnue',()=>{
+ const box={box_unit_id:'b1',box_reference:'BOX-A',box_code:'TEST-BOX'};
+ expect(planScans(rows.map(r=>({...r,...box}))).box).toEqual({reference:'BOX-A',code:'TEST-BOX'});
+ expect(planScans(rows).box).toBeNull();
+ expect(planScans(rows.map((r,i)=>({...r,...box,box_unit_id:i===0?'b2':'b1'}))).box).toBeNull();
+});

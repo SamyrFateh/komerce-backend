@@ -35,6 +35,8 @@ test('KOMBOX scannée : contenu attendu et repère affichés en lecture seule, e
   await expect(page.locator('[data-relay-repere]')).toHaveText('K');
   await expect(page.locator('[data-relay-box-item]')).toContainText('Chaise');
   await expect(page.locator('[data-relay-box-item]')).toContainText('À contrôler');
+  await expect(page.locator('[data-relay-box-summary]')).toContainText('2Articles attendus');
+  await expect(page.locator('[data-relay-box-summary]')).toContainText('Non projetéRéception attestée');
   await scan.fill('UNKNOWN'); await scan.press('Enter');
   await expect(page.locator('[data-relay-box-result]')).toContainText('KOMBOX introuvable pour ce relais');
   // Lecture seule : uniquement des GET, aucun champ d'écriture.
@@ -60,4 +62,47 @@ test('En attente et Historique en lecture seule ; la recherche ne filtre que les
   await expect(page.locator('[data-relay-pending-row]')).toBeHidden();
   await page.locator('#q').fill('ab12');
   await expect(page.locator('[data-relay-pending-row]')).toBeVisible();
+});
+
+test('deux scans rapprochés : seule la dernière KOMBOX reste affichée et le rouge disparaît au prochain scan valide',async({page})=>{
+  await page.setContent('<main id="host"></main>');
+  await page.addScriptTag({path:MODULE});
+  await page.evaluate(()=>{
+    let delayed;
+    window.finishOld=()=>delayed({box_reference:'ANCIENNE',items:[]});
+    const jsonRequest=async(_fetch,url)=>{
+      if(url.includes('code=OLD'))return new Promise(resolve=>{delayed=resolve;});
+      if(url.includes('code=BAD'))throw Error('refus');
+      return {box_reference:'NOUVELLE',items:[{order_item_id:'x',product:'Produit',expected_in_box:3,attested:true,received:2}]};
+    };
+    KomerceRelaySpaces.mountBoxReader(document.getElementById('host'),{document,fetch:()=>{},jsonRequest,endpoint:s=>s});
+  });
+  const scan=page.locator('[data-relay-box-scan]'),result=page.locator('[data-relay-box-result]');
+  await scan.fill('OLD');await scan.press('Enter');
+  await scan.fill('NEW');await scan.press('Enter');
+  await expect(result).toContainText('NOUVELLE');
+  await page.evaluate(()=>window.finishOld());
+  await expect(result).not.toContainText('ANCIENNE');
+  await expect(result).toContainText('Réception attestée avec écart · 2 / 3');
+  await scan.fill('BAD');await scan.press('Enter');
+  await expect(result).toHaveAttribute('data-tone','critical');
+  await scan.fill('NEW');await scan.press('Enter');
+  await expect(result).not.toHaveAttribute('data-tone','critical');
+});
+
+test('le lecteur transmet uniquement la dernière lecture et respecte un contrôle en cours',async({page})=>{
+  await page.setContent('<main id="host"></main>');
+  await page.addScriptTag({path:MODULE});
+  await page.evaluate(()=>{
+    window.reads=[];window.locked=false;
+    KomerceRelaySpaces.mountBoxReader(document.getElementById('host'),{document,fetch:()=>{},
+      jsonRequest:async()=>({box_reference:'BOX-A',items:[{order_item_id:'a',expected_in_box:1,attested:false}]}),
+      endpoint:s=>s,beforeRead:()=>!window.locked,onRead:out=>window.reads.push(out.box_reference)});
+  });
+  const input=page.locator('[data-relay-box-scan]');
+  await input.fill('BOX-A');await input.press('Enter');
+  await expect.poll(()=>page.evaluate(()=>window.reads)).toEqual(['BOX-A']);
+  await page.evaluate(()=>{window.locked=true;});
+  await input.fill('BOX-B');await input.press('Enter');
+  expect(await page.evaluate(()=>window.reads)).toEqual(['BOX-A']);
 });

@@ -26,3 +26,9 @@ describe('Route Hub labels — autorité et séparation des gestes',()=>{
     expect(source).toContain("relay/labels/resolve");
   });
 });
+test('placement preview uses the existing private print authorization',()=>{
+  expect(source).toMatch(/'\/market\/:marketCode\/labels\/articles\/:id\/print',\s*attachHubExecutionCapability\('execution.parcel.receive'\),\s*requireHubWorkspaceAction/);
+  expect(source).toContain("marketId:req.workspaceMarket.id");
+  expect(source).toContain("await hubLabels.listArticlePlacementLabels(db,{...scope,placement})");
+  expect(source).toContain("type!=='ARTICLE'||typeof placement!=='string'");
+});

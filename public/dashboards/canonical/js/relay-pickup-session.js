@@ -55,6 +55,8 @@
     const request = (suffix, body) => ctx.jsonRequest(ctx.fetch, API + suffix, { method: 'POST', body: body || {} });
     let session = null; // { id, orders, scanned }
     let feedbackTimer = null;
+    let opening=false, finishing=false, pendingScans=0;
+    let scanChain=Promise.resolve();
 
     const section = el(doc, 'section', 'kmc-relay-pickup-session');
     section.setAttribute('data-relay-pickup-session', '');
@@ -96,6 +98,8 @@
     const sessionZone = el(doc, 'div', 'kmc-relay-pickup-active');
     sessionZone.setAttribute('data-pickup-active-zone', '');
     sessionZone.hidden = true;
+    const authorization=el(doc,'strong','kmc-relay-pickup-authorization','Retrait autorisé');
+    authorization.setAttribute('data-pickup-authorized','');
     const counter = el(doc, 'strong', 'kmc-relay-pickup-counter', '0 article scanné');
     counter.setAttribute('data-pickup-counter', '');
     const orderList = el(doc, 'ul', 'kmc-relay-pickup-orders');
@@ -122,7 +126,9 @@
     scanRow.append(scanInput, refocus);
     const actions = el(doc, 'div', 'kmc-relay-pickup-actions');
     actions.append(confirmButton, cancelButton);
-    sessionZone.append(counter, orderList, scanRow, actions);
+    const remaining=el(doc,'p','kmc-workspace-muted','');
+    remaining.setAttribute('data-pickup-remaining','');
+    sessionZone.append(authorization,counter,remaining,orderList,scanRow,actions);
     section.append(openZone, sessionZone);
     host.appendChild(section);
 
@@ -140,6 +146,10 @@
       const open = Boolean(session);
       openZone.hidden = open;
       sessionZone.hidden = !open;
+      openButton.disabled=opening;
+      credential.disabled=opening;
+      scanInput.disabled=finishing;
+      cancelButton.disabled=finishing||pendingScans>0;
       if (!open) return;
       const scanned = session.orders.reduce((n, o) => n + Number(o.scanned || 0), 0);
       const total = session.orders.reduce((n, o) => n + Number(o.available || 0), 0);
@@ -149,7 +159,11 @@
         li.setAttribute('data-pickup-order', String(o.reference));
         return li;
       }));
-      confirmButton.disabled = scanned < 1;
+      remaining.textContent=pendingScans?'Contrôle des scans en cours…':scanned<total?
+        (total-scanned)+' article(s) disponible(s) non scanné(s) · seule la remise scannée sera confirmée.':
+        'Tous les articles disponibles sont scannés.';
+      confirmButton.disabled=scanned<1||pendingScans>0||finishing;
+      sessionZone.setAttribute('aria-busy',String(pendingScans>0||finishing));
     }
 
     function close(message, tone) {
@@ -162,9 +176,10 @@
     }
 
     async function open() {
+      if(opening||session||finishing)return;
       const value = String(credential.value || '').trim();
       if (!value) { say('Scannez le QR du client ou saisissez son code.', 'critical'); return; }
-      openButton.disabled = true;
+      opening=true;render();
       try {
         const out = await request('/open', { credential: value });
         session = { id: out.sessionId, orders: out.orders || [] };
@@ -175,47 +190,52 @@
       } catch (error) {
         credential.value = '';
         say(messageFor(error), 'critical');
-      } finally { openButton.disabled = false; }
+      } finally { opening=false;render();if(!session)credential.focus(); }
     }
 
-    async function scan() {
-      const code = String(scanInput.value || '').trim();
-      scanInput.value = '';
-      if (!session || !code) { focusReader(); return; }
-      try {
-        const out = await request('/' + encodeURIComponent(session.id) + '/scan', { code });
-        session.orders = out.orders || session.orders;
-        render();
-        say('Article accepté.', 'success');
-      } catch (error) {
-        // Refus : retour rouge, la session reste ouverte, le lecteur est prêt pour le scan suivant.
-        say(messageFor(error), 'critical');
-      }
-      focusReader();
+    function scan() {
+      const code=String(scanInput.value||'').trim();
+      if(!session||!code||finishing){focusReader();return;}
+      scanInput.value='';
+      const current=session;
+      pendingScans++;render();
+      scanChain=scanChain.then(async()=>{
+        if(session!==current)return;
+        try{
+          const out=await request('/'+encodeURIComponent(current.id)+'/scan',{code});
+          if(session!==current)return;
+          current.orders=out.orders||current.orders;
+          say('Article accepté.','success');
+        }catch(error){
+          if(session===current)say(messageFor(error),'critical');
+        }
+      }).finally(()=>{
+        pendingScans--;render();focusReader();
+      });
+      return scanChain;
     }
 
     async function confirm() {
-      if (!session) return;
-      confirmButton.disabled = true;
+      if(!session||finishing||pendingScans||confirmButton.disabled)return;
+      finishing=true;render();
       try {
         const out = await request('/' + encodeURIComponent(session.id) + '/confirm');
         const count = (out.orders || []).reduce((n, o) => n + Number(o.units || 0), 0);
         close('Remise confirmée · ' + count + ' article' + (count > 1 ? 's' : '') + (out.needs_new_credential ? ' · le client obtiendra un nouveau justificatif pour le reste' : ''), 'success');
       } catch (error) {
         say(messageFor(error), 'critical');
-        confirmButton.disabled = false;
-      }
+      } finally { finishing=false;render();if(session)focusReader();else credential.focus(); }
     }
 
     async function cancel() {
-      if (!session) return;
-      cancelButton.disabled = true;
+      if(!session||finishing||pendingScans)return;
+      finishing=true;render();
       try {
         await request('/' + encodeURIComponent(session.id) + '/cancel');
         close('Session annulée : aucune remise enregistrée.', 'success');
       } catch (error) {
         say(messageFor(error), 'critical');
-      } finally { cancelButton.disabled = false; }
+      } finally { finishing=false;render();if(session)focusReader();else credential.focus(); }
     }
 
     openButton.addEventListener('click', () => { open(); });
