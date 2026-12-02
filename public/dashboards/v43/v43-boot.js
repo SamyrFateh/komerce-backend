@@ -1,0 +1,18 @@
+/** Démarrage du back-office V43 : session et marchés lus sur le serveur, puis rendu de la maquette. Rôle non habilité : accès refusé. */
+(async function () {
+  'use strict';
+  const main = document.getElementById('main');
+  const fetchJson = async url => {
+    const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(url + ' -> ' + r.status);
+    return r.json();
+  };
+  try {
+    const state = await window.KomerceV43Data.load(fetchJson);
+    if (state.denied) { main.innerHTML = '<section class="panel" data-v43-denied><h2>Accès refusé</h2><p class="muted">Ce rôle n’a pas accès au back-office V43.</p></section>'; return; }
+    window.V43Render(state);
+  } catch (err) {
+    main.innerHTML = '<section class="panel" data-v43-error><h2>Lecture impossible</h2><p class="muted">La session n’a pas pu être lue. Aucune donnée n’est affichée.</p></section>';
+    console.error('v43', err);
+  }
+})();

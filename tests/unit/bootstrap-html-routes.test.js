@@ -293,6 +293,26 @@ describe('bootstrap/html-routes', () => {
       } finally { if (prev === undefined) delete process.env.HUB_V42_FRONT; else process.env.HUB_V42_FRONT = prev; }
     });
 
+    test('/admin/v43 (+ sous-routes) et /dashboards/v43 : 404 par défaut, page V43 seulement avec V43_FRONT=1, routes V42 inchangées', () => {
+      const prev = process.env.V43_FRONT;
+      const keyOf = frag => [...app._allRegistrations].find(k => String(k).includes(frag));
+      const staticKey = keyOf('dashboards\\/v43'), pageKey = keyOf('admin\\/v43');
+      expect(staticKey).toBeDefined(); expect(pageKey).toBeDefined();
+      expect(pageKey.test('/admin/v43')).toBe(true); expect(pageKey.test('/admin/v43/hub/PO-1')).toBe(true);
+      expect(pageKey.test('/admin/v430')).toBe(false); expect(pageKey.test('/admin/hub-v42')).toBe(false); expect(staticKey.test('/dashboards/v43x/a')).toBe(false);
+      try {
+        delete process.env.V43_FRONT;
+        const off = { status: jest.fn().mockReturnThis(), end: jest.fn(), sendFile: jest.fn(), setHeader: jest.fn() }, next = jest.fn();
+        app._routes[String(pageKey)]({}, off); app._routes[String(staticKey)]({}, off, next);
+        expect(off.status).toHaveBeenCalledTimes(2); expect(off.status).toHaveBeenCalledWith(404); expect(off.sendFile).not.toHaveBeenCalled(); expect(next).not.toHaveBeenCalled();
+        process.env.V43_FRONT = '1';
+        const on = fakeRes(), next2 = jest.fn();
+        app._routes[String(pageKey)]({}, on); app._routes[String(staticKey)]({}, on, next2);
+        expect(on.sendFile).toHaveBeenCalledWith(require('path').join(PUBLIC_DIR, 'dashboards', 'v43', 'index.html'), expect.any(Function));
+        expect(next2).toHaveBeenCalled();
+      } finally { if (prev === undefined) delete process.env.V43_FRONT; else process.env.V43_FRONT = prev; }
+    });
+
     test('/admin/relais-live et /admin/hub-live (cockpits Live) servent le runtime Canonical', () => {
       expect(app._allRegistrations).toContain('/admin/relais-live');
       app._routes['/admin/relais-live']({}, fakeRes());

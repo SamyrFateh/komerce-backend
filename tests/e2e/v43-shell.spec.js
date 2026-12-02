@@ -1,0 +1,86 @@
+/**
+ * @e2e v43-shell.spec.js
+ * @feature dashboard
+ * @brief Candidat V43 R1 (/admin/v43, API simulée) : shell horizontal unique (6 domaines), navigation entre destinations avec retour de
+ * contexte (marché, période, destination), Hub hébergé (iframe same-origin alimenté par l'adaptateur V42), rôle non habilité refusé,
+ * destinations sans lecture raccordée = « Non projeté ». Lecture seule : toute écriture reçoit 405.
+ */
+'use strict';
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const { seedToApi } = require('./pixel-v42/api-fixture');
+const baseSeed = require('./pixel-v42/fixtures/maquette-seed.json');
+
+const V43 = path.join(__dirname, '..', '..', 'public', 'dashboards', 'v43');
+const ORIGIN = 'http://komerce.test';
+test.use({ viewport: { width: 1440, height: 900 } });
+
+async function mount(page, { me, authorized = { market_codes: ['CM', 'KM'] }, writes = [] }) {
+  const api = seedToApi(baseSeed);
+  await page.route(ORIGIN + '/**', async route => {
+    const u = new URL(route.request().url());
+    if (route.request().method() !== 'GET') { writes.push(route.request().method() + ' ' + u.pathname); return route.fulfill({ status: 405, body: 'readonly' }); }
+    if (u.pathname === '/admin/v43' || u.pathname.startsWith('/admin/v43/')) return route.fulfill({ contentType: 'text/html', path: path.join(V43, 'index.html') });
+    if (u.pathname.startsWith('/dashboards/v43/')) return route.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
+    if (u.pathname === '/api/auth/me') return route.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me, full_name: 'Test Session' } });
+    if (u.pathname === '/api/market-delegation/catalog/authorized-markets') return authorized ? route.fulfill({ json: authorized }) : route.fulfill({ status: 503, body: '' });
+    if (u.pathname === '/api/hub/board') return route.fulfill({ json: api.board });
+    if (u.pathname === '/api/hub/dossier') return route.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(ORIGIN + '/admin/v43', { waitUntil: 'domcontentloaded' });
+}
+const domains = page => page.locator('#nav .km-domains button');
+const dests = page => page.locator('#nav .km-destinations button');
+
+test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', async ({ page }) => {
+  const writes = [];
+  await mount(page, { me: 'admin', writes });
+  await expect(domains(page)).toHaveText(['Pilotage', 'Opérations', 'Offre', 'Dossiers', 'Gestion', 'Administration']);
+  await expect(page.locator('#session-label')).toContainText('Test Session');
+  await expect(page.locator('#nav')).toHaveCount(1);
+  await expect(page.locator('select#role, #actor, #resetPanel')).toHaveCount(0);
+  await expect(page.locator('#market option')).toHaveText(['Tous les marchés autorisés', 'Marché CM', 'Marché KM']);
+  await expect(page.locator('[data-projection="non-projete"]')).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test('navigation entre 3 destinations puis retour avec contexte conservé (marché, période, destination)', async ({ page }) => {
+  await mount(page, { me: 'admin' });
+  await page.selectOption('#market', 'KM');
+  await page.selectOption('#period', '90 jours');
+  await domains(page).filter({ hasText: 'Gestion' }).click();
+  await expect(dests(page)).toHaveText(['Prix & économie', 'Finance & comptabilité', 'Marchés & responsables']);
+  await dests(page).filter({ hasText: 'Finance & comptabilité' }).click();
+  await expect(page.locator('#main h1')).toHaveText('Finance & comptabilité');
+  await expect(page.locator('#main .pill').first()).toHaveText('Marché KM');
+  await domains(page).filter({ hasText: 'Dossiers' }).click();
+  await expect(page.locator('#main h1')).toHaveText('Commandes');
+  await expect(page.locator('#main .nav-return')).toContainText('Retour à Finance & comptabilité');
+  await page.locator('#main .nav-return .back').click();
+  await expect(page.locator('#main h1')).toHaveText('Finance & comptabilité');
+  await expect(page.locator('#market')).toHaveValue('KM');
+  await expect(page.locator('#period')).toHaveValue('90 jours');
+  await expect(dests(page).filter({ hasText: 'Finance & comptabilité' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('Hub : iframe same-origin, tableau PO rendu par l\'adaptateur V42 depuis l\'API simulée', async ({ page }) => {
+  await mount(page, { me: 'admin' });
+  await domains(page).filter({ hasText: 'Opérations' }).click();
+  await dests(page).filter({ hasText: /^Hub$/ }).click();
+  const frame = page.frameLocator('iframe.integrated-frame');
+  await expect(frame.locator('#app [data-do="open"]').first()).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#main')).toBeHidden();
+});
+
+test('rôle non habilité (client) : accès refusé, aucune navigation', async ({ page }) => {
+  await mount(page, { me: 'client' });
+  await expect(page.locator('[data-v43-denied]')).toBeVisible();
+  await expect(domains(page)).toHaveCount(0);
+});
+
+test('agent Hub : seulement ses destinations, périmètre non projeté si les marchés sont indisponibles', async ({ page }) => {
+  await mount(page, { me: 'agent_hub', authorized: null });
+  await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
+  await expect(page.locator('#market-label')).toHaveText('Périmètre · Non projeté');
+});

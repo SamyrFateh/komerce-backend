@@ -49,6 +49,8 @@ const DASHBOARD_SPECS = [
   'hub-v42-direction-form',
   'hub-v42-pixel',
   'hub-v42-pilot',
+  'v43-shell',
+  'v43-shell-pixel',
   'relay-pickup-session',
   'relay-spaces',
   'hub-context-actions',

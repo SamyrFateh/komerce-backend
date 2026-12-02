@@ -1,0 +1,35 @@
+{
+ "viewport": "1440x900@1",
+ "resultats": [
+  {
+   "id": "shell/admin-pilotage",
+   "statut": "mesuré",
+   "diffPixels": 0,
+   "totalPixels": 190080,
+   "pct": 0,
+   "sizeMaquette": [
+    1440,
+    132
+   ],
+   "sizeApp": [
+    1440,
+    132
+   ]
+  },
+  {
+   "id": "hub/direction-tableau",
+   "statut": "mesuré",
+   "diffPixels": 44476,
+   "totalPixels": 1048288,
+   "pct": 4.243,
+   "sizeMaquette": [
+    1394,
+    752
+   ],
+   "sizeApp": [
+    1394,
+    752
+   ]
+  }
+ ]
+}
