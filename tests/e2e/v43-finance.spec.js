@@ -29,7 +29,7 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await tab(page, 'Garde cash'); await expect(page.locator('#main')).toContainText('Agent 1'); await expect(page.locator('#main')).toContainText('En retard');
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test');
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant');
-  await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('150');
+  await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('19');
   await tab(page, 'Clôtures & exports'); await expect(page.locator('#main [data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });

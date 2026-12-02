@@ -91,11 +91,11 @@ describe('Prix & économie V43 : périmètre, refus, Non projeté', () => {
   });
   test('valeurs serveur reprises telles quelles : six centres, résultat, FX, activité, Hub, consolidation, règles', () => {
     const s = adapter.build({ caps: caps('admin'), scope: 'GROUP', period: '2026-11-01', model: fx.costCenters('GROUP') });
-    expect(s.centers.map(c => c.code)).toEqual(['PUR', 'LOG', 'MKT', 'OPS', 'SAV', 'STR']);
-    expect(s.result).toMatchObject({ status: 'PROVISIONAL', result: '1200.00', currency: 'EUR', fxStatus: 'GOVERNED_FIXED_PARITY_PROJECTION', coveragePercent: '200.00' });
-    expect(s.activity.transport).toEqual({ kmf: '30000.00', shown: '45.73' });
+    expect(s.centers.map(c => c.code)).toEqual(['PUR', 'LOG', 'MKT', 'SAL', 'SAV', 'STR']);
+    expect(s.result).toMatchObject({ status: 'PROVISIONAL', result: '-3230.39', currency: 'EUR', fxStatus: 'GOVERNED_FIXED_PARITY_PROJECTION', coveragePercent: '56.03' });
+    expect(s.activity.transport.shown).toBe(fx.costCenters('GROUP').activityCurrencyProjection.amounts[s.activity.transport.kmf]);
     expect(s.hub.posts[0].label).toBe('Personnel Hub'); expect(s.consolidation.centers).toHaveLength(6); expect(s.rules.rules[0].post).toBe('Marchandises');
-    expect(s.centers[1].balance.availableEur).toBeNull();
+    expect(s.centers[1].balance.availableEur).toBe('3646.00');
   });
   test('résultat non établi : jamais converti en zéro, motifs conservés', () => {
     const m = fx.costCenters('KM'); m.profitability.marketPeriodResult = { status: 'NOT_RECONCILED', reasons: ['SALES_INCOMPLETE'], resultKmf: null, display: { currency: 'KMF', fxStatus: 'NO_RESULT', result: null } };
@@ -111,7 +111,7 @@ describe('Prix & économie V43 : périmètre, refus, Non projeté', () => {
     const st = adapter.build({ caps: caps('admin'), scope: 'GROUP', period: '2026-11-01', model: fx.costCenters('GROUP') });
     const calls = []; const b = await adapter.loadBilling(async u => { calls.push(u); if (u.includes('/KM/')) return fx.hubInvoices('KM'); const e = new Error('x'); e.status = 403; throw e; }, st);
     expect(calls).toEqual(['/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01', '/api/admin/market-settlements/markets/KM/hub-invoices?from=2026-11-01&to=2026-12-01']);
-    expect(b.KM).toMatchObject({ totalKmf: '150000.00', eur: '304.90', xaf: '200000' }); expect(b.CM).toBeNull();
+    expect(b.KM).toMatchObject({ totalKmf: '23614.45', eur: '48.00', xaf: '31486' }); expect(b.CM).toBeNull();
     const op = adapter.build({ caps: caps('market_operator'), scope: 'CM', period: '2026-11-01', model: fx.costCenters('CM') });
     expect(op.canBilling).toBe(false); expect(await adapter.loadBilling(async () => { throw new Error('appel interdit'); }, op)).toEqual({});
   });

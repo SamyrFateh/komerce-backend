@@ -1,0 +1,1900 @@
+{
+ "period": "2026-11",
+ "markets": [
+  {
+   "code": "KM",
+   "name": "Comores",
+   "currency": "KMF",
+   "rate": 491.96775
+  },
+  {
+   "code": "CM",
+   "name": "Cameroun",
+   "currency": "XAF",
+   "rate": 655.957
+  },
+  {
+   "code": "CG",
+   "name": "Congo",
+   "currency": "XAF",
+   "rate": 655.957
+  },
+  {
+   "code": "DJ",
+   "name": "Djibouti",
+   "currency": "DJF",
+   "rate": 190
+  },
+  {
+   "code": "YT",
+   "name": "Mayotte",
+   "currency": "EUR",
+   "rate": 1
+  }
+ ],
+ "version": "IMP-2 · arbitrages des six centres · recette",
+ "centers": [
+  {
+   "code": "PUR",
+   "label": "Achats de marchandises",
+   "families": [
+    "Achats fournisseurs",
+    "Sourcing"
+   ]
+  },
+  {
+   "code": "LOG",
+   "label": "Logistique",
+   "families": [
+    "Hub",
+    "Transport et douane",
+    "Relais"
+   ]
+  },
+  {
+   "code": "MKT",
+   "label": "Marketing et acquisition",
+   "families": [
+    "Campagnes",
+    "Ressources"
+   ]
+  },
+  {
+   "code": "SAL",
+   "label": "Commercialisation et encaissement",
+   "families": [
+    "Paiements",
+    "Commandes"
+   ]
+  },
+  {
+   "code": "SAV",
+   "label": "Service après-vente",
+   "families": [
+    "Incidents",
+    "Support"
+   ]
+  },
+  {
+   "code": "STR",
+   "label": "Structure et fonctionnement",
+   "families": [
+    "Administration",
+    "Informatique",
+    "Locaux communs"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "center": "PUR",
+   "family": "Achats fournisseurs",
+   "post": "Marchandises",
+   "mode": "DIRECT",
+   "target": "Article",
+   "basis": "Quantité et prix net des remises réellement attribués",
+   "source": "Lignes PO et réception"
+  },
+  {
+   "center": "PUR",
+   "family": "Achats fournisseurs",
+   "post": "Collecte fournisseur",
+   "mode": "DIRECT",
+   "target": "PO / expédition",
+   "basis": "PO directe ; collecte commune selon poids ou volume taxable documenté",
+   "source": "Facture et références PO"
+  },
+  {
+   "center": "PUR",
+   "family": "Sourcing",
+   "post": "Prestations sourcing",
+   "mode": "HYBRID",
+   "target": "Marché / période",
+   "basis": "Achat identifiable si possible ; sinon marché bénéficiaire ou période centrale",
+   "source": "Contrat et facture"
+  },
+  {
+   "center": "LOG",
+   "family": "Hub",
+   "post": "Personnel Hub",
+   "mode": "CAPACITY",
+   "target": "Hub / période",
+   "basis": "Fixe : capacité normale ; variable : activité ou prestation mesurée",
+   "source": "Activité Hub et données de capacité"
+  },
+  {
+   "center": "LOG",
+   "family": "Hub",
+   "post": "Étiquettes et emballages",
+   "mode": "CONSUMPTION",
+   "target": "Expédition",
+   "basis": "Consommation mesurée et valorisée par ressource",
+   "source": "Quantités consommées et coût source"
+  },
+  {
+   "center": "LOG",
+   "family": "Hub",
+   "post": "Équipements Hub",
+   "mode": "CAPACITY",
+   "target": "Hub / période",
+   "basis": "Amortissement si applicable ; usage ou capacité normale documentée",
+   "source": "Registre équipements et activité"
+  },
+  {
+   "center": "LOG",
+   "family": "Transport et douane",
+   "post": "Fret",
+   "mode": "DIRECT",
+   "target": "Expédition / article",
+   "basis": "Facture par expédition ; poids ou volume taxable pour ventilation article",
+   "source": "Facture transport et poids taxable"
+  },
+  {
+   "center": "LOG",
+   "family": "Transport et douane",
+   "post": "Douane",
+   "mode": "DIRECT",
+   "target": "Expédition / article",
+   "basis": "Droits attribuables et assiette douanière",
+   "source": "Déclaration et justificatif douane"
+  },
+  {
+   "center": "LOG",
+   "family": "Transport et douane",
+   "post": "Transport local",
+   "mode": "DIRECT",
+   "target": "Expédition",
+   "basis": "Direct ; transport partagé selon poids ou volume taxable documenté",
+   "source": "Facture de livraison"
+  },
+  {
+   "center": "LOG",
+   "family": "Relais",
+   "post": "Personnel relais",
+   "mode": "CAPACITY",
+   "target": "Relais / période",
+   "basis": "Fixe : capacité normale ; variable : activité ou prestation mesurée",
+   "source": "Activité relais et données de capacité"
+  },
+  {
+   "center": "LOG",
+   "family": "Relais",
+   "post": "Locaux relais",
+   "mode": "CAPACITY",
+   "target": "Relais / période",
+   "basis": "Capacité normale documentée",
+   "source": "Bail et activité relais"
+  },
+  {
+   "center": "MKT",
+   "family": "Campagnes",
+   "post": "Publicité",
+   "mode": "PERIOD",
+   "target": "Campagne / marché / période",
+   "basis": "Marché bénéficiaire ou ventilation documentée par campagne ; sinon groupe",
+   "source": "Campagne et facture"
+  },
+  {
+   "center": "MKT",
+   "family": "Campagnes",
+   "post": "Prestations marketing",
+   "mode": "PERIOD",
+   "target": "Campagne / marché / période",
+   "basis": "Périmètre contractuel ; ventilation documentée sinon période centrale",
+   "source": "Contrat et facture"
+  },
+  {
+   "center": "MKT",
+   "family": "Ressources",
+   "post": "Personnel marketing",
+   "mode": "PERIOD",
+   "target": "Marché / période",
+   "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+   "source": "Paie et affectation"
+  },
+  {
+   "center": "MKT",
+   "family": "Ressources",
+   "post": "Outils marketing",
+   "mode": "PERIOD",
+   "target": "Marché / période",
+   "basis": "Usage ou périmètre contractuel ; sinon période",
+   "source": "Abonnement et facture"
+  },
+  {
+   "center": "SAL",
+   "family": "Paiements",
+   "post": "Frais PSP",
+   "mode": "DIRECT",
+   "target": "Transaction",
+   "basis": "Frais réellement facturés par rail, y compris frais conservés au remboursement",
+   "source": "Journal PSP"
+  },
+  {
+   "center": "SAL",
+   "family": "Paiements",
+   "post": "Commissions",
+   "mode": "DIRECT",
+   "target": "Transaction / commande",
+   "basis": "Commission réellement attribuée",
+   "source": "Journal et contrat"
+  },
+  {
+   "center": "SAL",
+   "family": "Commandes",
+   "post": "Traitement commandes",
+   "mode": "HYBRID",
+   "target": "Marché / période",
+   "basis": "Fixe : période ; variable par commande : affectation directe",
+   "source": "Journal et données de période"
+  },
+  {
+   "center": "SAV",
+   "family": "Incidents",
+   "post": "Pertes documentées",
+   "mode": "DIRECT",
+   "target": "Article / incident",
+   "basis": "Coût résiduel non déjà reconnu ; reprise stock si récupérable",
+   "source": "Incident et mouvements"
+  },
+  {
+   "center": "SAV",
+   "family": "Incidents",
+   "post": "Frais de retour",
+   "mode": "DIRECT",
+   "target": "Commande / incident",
+   "basis": "Dépense directement liée au retour",
+   "source": "Dossier SAV et facture"
+  },
+  {
+   "center": "SAV",
+   "family": "Support",
+   "post": "Personnel SAV",
+   "mode": "PERIOD",
+   "target": "Marché / période",
+   "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+   "source": "Paie et affectation"
+  },
+  {
+   "center": "STR",
+   "family": "Administration",
+   "post": "Direction",
+   "mode": "PERIOD",
+   "target": "Groupe / période",
+   "basis": "Charge de période ; aucune ventilation expédition forcée",
+   "source": "Paie et justificatifs"
+  },
+  {
+   "center": "STR",
+   "family": "Administration",
+   "post": "Services administratifs",
+   "mode": "PERIOD",
+   "target": "Groupe / période",
+   "basis": "Marché bénéficiaire documenté, sinon périmètre source",
+   "source": "Facture et période"
+  },
+  {
+   "center": "STR",
+   "family": "Informatique",
+   "post": "Plateforme",
+   "mode": "PERIOD",
+   "target": "Groupe / période",
+   "basis": "Abonnement fixe, consommation variable ; investissement distinct",
+   "source": "Facture et période"
+  },
+  {
+   "center": "STR",
+   "family": "Informatique",
+   "post": "Abonnements",
+   "mode": "PERIOD",
+   "target": "Groupe / période",
+   "basis": "Période contractuelle couverte",
+   "source": "Contrat et facture"
+  },
+  {
+   "center": "STR",
+   "family": "Locaux communs",
+   "post": "Loyer commun",
+   "mode": "PERIOD",
+   "target": "Groupe / période",
+   "basis": "Période couverte, sans clé expédition forcée",
+   "source": "Bail et justificatif"
+  }
+ ],
+ "scopes": {
+  "GROUP": {
+   "profit": {
+    "sales": 20540,
+    "purchase": 11292.75,
+    "shipVar": 3477.64,
+    "otherVar": 1654,
+    "fixed": 7346,
+    "variable": 16424.39,
+    "contribution": 4115.61,
+    "result": -3230.39,
+    "base": 13830,
+    "cohortCost": 18089,
+    "coef": 1.3079537237888648,
+    "stock": 3318.61
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 17289,
+     "commit": 0,
+     "actual": 13830
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 3804,
+     "commit": 0,
+     "actual": 3042
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 1524,
+     "commit": 0,
+     "actual": 1217
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 2118,
+     "commit": 0,
+     "actual": 1328
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 1205,
+     "commit": 0,
+     "actual": 719
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 1619,
+     "commit": 250,
+     "actual": 995
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 249
+    },
+    {
+     "id": "LOG-Hub-0",
+     "center": "LOG",
+     "family": "Hub",
+     "name": "Personnel Hub",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 1800,
+     "commit": 0,
+     "actual": 1200
+    },
+    {
+     "id": "LOG-Hub-1",
+     "center": "LOG",
+     "family": "Hub",
+     "name": "Étiquettes et emballages",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 120,
+     "actual": 160
+    },
+    {
+     "id": "LOG-Hub-2",
+     "center": "LOG",
+     "family": "Hub",
+     "name": "Équipements Hub",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 400,
+     "commit": 80,
+     "actual": 90
+    },
+    {
+     "id": "STR-Administration-0",
+     "center": "STR",
+     "family": "Administration",
+     "name": "Direction",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 600,
+     "commit": 0,
+     "actual": 450
+    },
+    {
+     "id": "STR-Administration-1",
+     "center": "STR",
+     "family": "Administration",
+     "name": "Services administratifs",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 400,
+     "commit": 0,
+     "actual": 260
+    },
+    {
+     "id": "STR-Informatique-0",
+     "center": "STR",
+     "family": "Informatique",
+     "name": "Plateforme",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 450,
+     "commit": 0,
+     "actual": 300
+    },
+    {
+     "id": "STR-Informatique-1",
+     "center": "STR",
+     "family": "Informatique",
+     "name": "Abonnements",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 200,
+     "commit": 0,
+     "actual": 110
+    },
+    {
+     "id": "STR-Locaux communs-0",
+     "center": "STR",
+     "family": "Locaux communs",
+     "name": "Loyer commun",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 500,
+     "commit": 0,
+     "actual": 400
+    }
+   ],
+   "pending": 1494,
+   "totals": {
+    "budget": 21120,
+    "commit": 450,
+    "actual": 13259,
+    "available": 7411
+   },
+   "shipments": [
+    {
+     "ref": "EXP-KM-202611",
+     "scope": "KM",
+     "rail": "Maritime",
+     "n": 105,
+     "kg": 209,
+     "boxes": 5,
+     "sold": 86,
+     "sales": 5590,
+     "purchase": 3738,
+     "freight": 822,
+     "customs": 329
+    },
+    {
+     "ref": "EXP-CM-202611",
+     "scope": "CM",
+     "rail": "Maritime",
+     "n": 91,
+     "kg": 182,
+     "boxes": 4,
+     "sold": 74,
+     "sales": 4810,
+     "purchase": 3252,
+     "freight": 715,
+     "customs": 286
+    },
+    {
+     "ref": "EXP-CG-202611",
+     "scope": "CG",
+     "rail": "Maritime",
+     "n": 77,
+     "kg": 155,
+     "boxes": 4,
+     "sold": 63,
+     "sales": 4095,
+     "purchase": 2766,
+     "freight": 608,
+     "customs": 243
+    },
+    {
+     "ref": "EXP-DJ-202611",
+     "scope": "DJ",
+     "rail": "Aérien",
+     "n": 64,
+     "kg": 128,
+     "boxes": 3,
+     "sold": 52,
+     "sales": 3380,
+     "purchase": 2280,
+     "freight": 502,
+     "customs": 201
+    },
+    {
+     "ref": "EXP-YT-202611",
+     "scope": "YT",
+     "rail": "Maritime",
+     "n": 50,
+     "kg": 100,
+     "boxes": 2,
+     "sold": 41,
+     "sales": 2665,
+     "purchase": 1794,
+     "freight": 395,
+     "customs": 158
+    }
+   ],
+   "hubBase": null
+  },
+  "KM": {
+   "profit": {
+    "sales": 5590,
+    "purchase": 3061.6,
+    "shipVar": 942.72,
+    "otherVar": 450,
+    "fixed": 1224,
+    "variable": 4454.32,
+    "contribution": 1135.68,
+    "result": -88.32,
+    "base": 3738,
+    "cohortCost": 4889,
+    "coef": 1.3079186730872123,
+    "stock": 884.68
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 4673,
+     "commit": 0,
+     "actual": 3738
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 1028,
+     "commit": 0,
+     "actual": 822
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 412,
+     "commit": 0,
+     "actual": 329
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 564,
+     "commit": 0,
+     "actual": 359
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 316,
+     "commit": 0,
+     "actual": 194
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 429,
+     "commit": 50,
+     "actual": 269
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 126,
+     "commit": 0,
+     "actual": 67
+    }
+   ],
+   "pending": 402,
+   "totals": {
+    "budget": 4261,
+    "commit": 50,
+    "actual": 2777,
+    "available": 1434
+   },
+   "shipments": [
+    {
+     "ref": "EXP-KM-202611",
+     "scope": "KM",
+     "rail": "Maritime",
+     "n": 105,
+     "kg": 209,
+     "boxes": 5,
+     "sold": 86,
+     "sales": 5590,
+     "purchase": 3738,
+     "freight": 822,
+     "customs": 329
+    }
+   ],
+   "hubBase": 48
+  },
+  "CM": {
+   "profit": {
+    "sales": 4810,
+    "purchase": 2644.48,
+    "shipVar": 814,
+    "otherVar": 394,
+    "fixed": 1069,
+    "variable": 3852.48,
+    "contribution": 957.52,
+    "result": -111.48,
+    "base": 3252,
+    "cohortCost": 4253,
+    "coef": 1.3078105781057812,
+    "stock": 794.52
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 4065,
+     "commit": 0,
+     "actual": 3252
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 894,
+     "commit": 0,
+     "actual": 715
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 358,
+     "commit": 0,
+     "actual": 286
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 493,
+     "commit": 0,
+     "actual": 312
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 279,
+     "commit": 0,
+     "actual": 169
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 376,
+     "commit": 50,
+     "actual": 234
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 114,
+     "commit": 0,
+     "actual": 59
+    }
+   ],
+   "pending": 354,
+   "totals": {
+    "budget": 3768,
+    "commit": 50,
+    "actual": 2424,
+    "available": 1294
+   },
+   "shipments": [
+    {
+     "ref": "EXP-CM-202611",
+     "scope": "CM",
+     "rail": "Maritime",
+     "n": 91,
+     "kg": 182,
+     "boxes": 4,
+     "sold": 74,
+     "sales": 4810,
+     "purchase": 3252,
+     "freight": 715,
+     "customs": 286
+    }
+   ],
+   "hubBase": 40
+  },
+  "CG": {
+   "profit": {
+    "sales": 4095,
+    "purchase": 2263.09,
+    "shipVar": 696.27,
+    "otherVar": 332,
+    "fixed": 909,
+    "variable": 3291.36,
+    "contribution": 803.64,
+    "result": -105.36,
+    "base": 2766,
+    "cohortCost": 3617,
+    "coef": 1.3076644974692697,
+    "stock": 657.64
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 3458,
+     "commit": 0,
+     "actual": 2766
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 760,
+     "commit": 0,
+     "actual": 608
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 304,
+     "commit": 0,
+     "actual": 243
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 424,
+     "commit": 0,
+     "actual": 266
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 241,
+     "commit": 0,
+     "actual": 144
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 324,
+     "commit": 50,
+     "actual": 199
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 100,
+     "commit": 0,
+     "actual": 50
+    }
+   ],
+   "pending": 300,
+   "totals": {
+    "budget": 3253,
+    "commit": 50,
+    "actual": 2060,
+    "available": 1143
+   },
+   "shipments": [
+    {
+     "ref": "EXP-CG-202611",
+     "scope": "CG",
+     "rail": "Maritime",
+     "n": 77,
+     "kg": 155,
+     "boxes": 4,
+     "sold": 63,
+     "sales": 4095,
+     "purchase": 2766,
+     "freight": 608,
+     "customs": 243
+    }
+   ],
+   "hubBase": 32
+  },
+  "DJ": {
+   "profit": {
+    "sales": 3380,
+    "purchase": 1852.5,
+    "shipVar": 571.19,
+    "otherVar": 270,
+    "fixed": 748,
+    "variable": 2693.69,
+    "contribution": 686.31,
+    "result": -61.69,
+    "base": 2280,
+    "cohortCost": 2983,
+    "coef": 1.3083333333333333,
+    "stock": 559.31
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 2850,
+     "commit": 0,
+     "actual": 2280
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 628,
+     "commit": 0,
+     "actual": 502
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 252,
+     "commit": 0,
+     "actual": 201
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 354,
+     "commit": 0,
+     "actual": 219
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 204,
+     "commit": 0,
+     "actual": 119
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 271,
+     "commit": 50,
+     "actual": 164
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 87,
+     "commit": 0,
+     "actual": 41
+    }
+   ],
+   "pending": 246,
+   "totals": {
+    "budget": 2753,
+    "commit": 50,
+    "actual": 1697,
+    "available": 1006
+   },
+   "shipments": [
+    {
+     "ref": "EXP-DJ-202611",
+     "scope": "DJ",
+     "rail": "Aérien",
+     "n": 64,
+     "kg": 128,
+     "boxes": 3,
+     "sold": 52,
+     "sales": 3380,
+     "purchase": 2280,
+     "freight": 502,
+     "customs": 201
+    }
+   ],
+   "hubBase": 24
+  },
+  "YT": {
+   "profit": {
+    "sales": 2665,
+    "purchase": 1471.08,
+    "shipVar": 453.46,
+    "otherVar": 208,
+    "fixed": 586,
+    "variable": 2132.54,
+    "contribution": 532.46,
+    "result": -53.54,
+    "base": 1794,
+    "cohortCost": 2347,
+    "coef": 1.3082497212931996,
+    "stock": 422.46
+   },
+   "posts": [
+    {
+     "id": "PUR-Achats fournisseurs-0",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Marchandises",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 2243,
+     "commit": 0,
+     "actual": 1794
+    },
+    {
+     "id": "PUR-Achats fournisseurs-1",
+     "center": "PUR",
+     "family": "Achats fournisseurs",
+     "name": "Collecte fournisseur",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "PUR-Sourcing-0",
+     "center": "PUR",
+     "family": "Sourcing",
+     "name": "Prestations sourcing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "LOG-Transport et douane-0",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Fret",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 494,
+     "commit": 0,
+     "actual": 395
+    },
+    {
+     "id": "LOG-Transport et douane-1",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Douane",
+     "nature": "variable",
+     "mode": "auto",
+     "budget": 198,
+     "commit": 0,
+     "actual": 158
+    },
+    {
+     "id": "LOG-Transport et douane-2",
+     "center": "LOG",
+     "family": "Transport et douane",
+     "name": "Transport local",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "LOG-Relais-0",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Personnel relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 283,
+     "commit": 0,
+     "actual": 172
+    },
+    {
+     "id": "LOG-Relais-1",
+     "center": "LOG",
+     "family": "Relais",
+     "name": "Locaux relais",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 165,
+     "commit": 0,
+     "actual": 93
+    },
+    {
+     "id": "MKT-Campagnes-0",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Publicité",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 219,
+     "commit": 50,
+     "actual": 129
+    },
+    {
+     "id": "MKT-Campagnes-1",
+     "center": "MKT",
+     "family": "Campagnes",
+     "name": "Prestations marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "MKT-Ressources-0",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Personnel marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "MKT-Ressources-1",
+     "center": "MKT",
+     "family": "Ressources",
+     "name": "Outils marketing",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAL-Paiements-0",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Frais PSP",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAL-Paiements-1",
+     "center": "SAL",
+     "family": "Paiements",
+     "name": "Commissions",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAL-Commandes-0",
+     "center": "SAL",
+     "family": "Commandes",
+     "name": "Traitement commandes",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAV-Incidents-0",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Pertes documentées",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAV-Incidents-1",
+     "center": "SAV",
+     "family": "Incidents",
+     "name": "Frais de retour",
+     "nature": "variable",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    },
+    {
+     "id": "SAV-Support-0",
+     "center": "SAV",
+     "family": "Support",
+     "name": "Personnel SAV",
+     "nature": "fixe",
+     "mode": "manual",
+     "budget": 73,
+     "commit": 0,
+     "actual": 32
+    }
+   ],
+   "pending": 192,
+   "totals": {
+    "budget": 2235,
+    "commit": 50,
+    "actual": 1331,
+    "available": 854
+   },
+   "shipments": [
+    {
+     "ref": "EXP-YT-202611",
+     "scope": "YT",
+     "rail": "Maritime",
+     "n": 50,
+     "kg": 100,
+     "boxes": 2,
+     "sold": 41,
+     "sales": 2665,
+     "purchase": 1794,
+     "freight": 395,
+     "customs": 158
+    }
+   ],
+   "hubBase": 16
+  }
+ }
+}

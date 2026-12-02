@@ -115,7 +115,7 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     for (const tab of ['À valider', 'PSP', 'Factures internes Hub']) s = await adapter.loadTab(route(c, calls), s, tab, NOW);
     expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
     expect(s.settlements.rows[0]).toMatchObject({ status: 'PAID', amount: { amount: '100000', currency: 'XAF' } });
-    expect(s.hubInvoice.statement.totalKmf).toBe('150000.00');
+    expect(s.hubInvoice.statement.totalKmf).toBe('19678.71');
   });
   test('PSP : ni nom, ni e-mail, ni identifiant PSP projetés ; aucun écart calculé', async () => {
     const s = adapter.build({ caps: caps('admin'), market: 'CM', data: { psp: fx.stripeProofs() } });

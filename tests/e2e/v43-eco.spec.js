@@ -25,15 +25,15 @@ test('admin : six centres, résultat et FX du serveur, consolidation, Hub, aucun
   await expect(page.locator('#root')).toContainText('Situation économique');
   await expect(page.locator('#root')).toContainText('Provisoire');
   await tab(page, 'Centres de coûts');
-  for (const c of ['Achats de marchandises', 'Logistique', 'Marketing et acquisition', 'Opérations commerciales', 'Service client et risques', 'Structure et administration']) await expect(page.locator('#root')).toContainText(c);
+  for (const c of ['Achats de marchandises', 'Logistique', 'Marketing et acquisition', 'Commercialisation et encaissement', 'Service après-vente', 'Structure et fonctionnement']) await expect(page.locator('#root')).toContainText(c);
   await expect(page.locator('#root')).toContainText('Activité du Hub');
   await expect(page.locator('#root [data-projection="non-projete"]').first()).toBeVisible();
   await tab(page, 'Rentabilité');
   await expect(page.locator('#root')).toContainText('Taux de change et consolidation');
   await expect(page.locator('#root')).toContainText('Parité fixe gouvernée');
   await tab(page, 'Refacturation marchés');
-  await expect(page.locator('#root')).toContainText('150');
-  await expect(page.locator('#root')).toContainText('304');
+  await expect(page.locator('#root')).toContainText('48');
+  await expect(page.locator('#root')).toContainText('31');
   await tab(page, 'Règles d’imputation');
   await expect(page.locator('#root')).toContainText('Marchandises');
   expect(writes).toEqual([]);
