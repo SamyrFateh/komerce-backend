@@ -721,6 +721,15 @@ describe('redistribute - repartition des couts monthly/weekly', () => {
 // ── buildExecutiveSummary ───────────────────────────────────────────────────
 
 describe('buildExecutiveSummary', () => {
+  it('ne consulte ni ne crée de snapshot, même après des lectures répétées', async () => {
+    mockRedistribute({ varValue: 100, hasRecentSnapshot: false });
+    await ecoQueries.buildExecutiveSummary();
+    await ecoQueries.buildExecutiveSummary();
+    expect(db.query.mock.calls.every(([sql]) => /^SELECT\b/i.test(sql.trim()))).toBe(true);
+    expect(db.query.mock.calls.some(([sql]) => sql.includes('economic_snapshots'))).toBe(false);
+    expect(db.query.mock.calls.filter(([sql]) => sql.includes('FROM charges WHERE is_active'))).toHaveLength(2);
+  });
+
   it('agrege les charges par famille/type et trie les alertes par severite', async () => {
     const charges = [
       { family: 'operationnelle', amount_kmf: 200, recurrence_period: 'per_order', is_active: true },
@@ -765,13 +774,16 @@ describe('buildExecutiveSummary', () => {
 // ── getCoherence ─────────────────────────────────────────────────────────────
 
 describe('getCoherence', () => {
-  it('combine redistribute + checkSOVDrift et retourne le statut agrege', async () => {
+  it('retourne le statut agrégé sans lire ni écrire les snapshots et sans dupliquer les dérives', async () => {
     mockRedistribute({ varValue: 100 });
     const result = await ecoQueries.getCoherence();
     expect(result).toHaveProperty('status');
     expect(result).toHaveProperty('status_label');
     expect(result).toHaveProperty('alerts');
     expect(result).toHaveProperty('checked_at');
+    expect(db.query.mock.calls.every(([sql]) => /^SELECT\b/i.test(sql.trim()))).toBe(true);
+    expect(db.query.mock.calls.some(([sql]) => sql.includes('economic_snapshots'))).toBe(false);
+    expect(db.query.mock.calls.filter(([sql]) => sql.includes('ABS(value_observed - value_supposed)'))).toHaveLength(1);
   });
 });
 
