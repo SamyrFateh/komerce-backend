@@ -12,11 +12,25 @@ const { test } = require('@playwright/test');
 const { openMaquette } = require('./pixel-v42/maquette');
 const { MOUNTS, ROOTS } = require('./pixel-v42/app');
 const { compare } = require('./pixel-v42/diff');
+const { measure, diff: geomDiff } = require('./pixel-v42/geom');
 const { SCENARIOS } = require('./pixel-v42/scenarios');
-const seed = require('./pixel-v42/fixtures/maquette-seed.json');
+const baseSeed = require('./pixel-v42/fixtures/maquette-seed.json');
+const { applyEtat } = require('./pixel-v42/etats-avances');
 
 const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'responsable-hub-v35', 'pixel-v42');
 const MASK_CSS = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}';
+// Exclusions (décision 1) : shell et bandeau prototype ; barres de défilement neutralisées des deux côtés.
+const NEUTRAL_CSS = '::-webkit-scrollbar{display:none}html{scrollbar-width:none}[data-hub-focus-toggle],.kmc-hub-global-toolbar,[data-hub-scanner-dock]{display:none!important}';
+// Racine de contenu : le cadre comparé est l'union des rectangles de ses enfants (même origine des deux côtés).
+const MAQ_CONTENT = '#app', APP_CONTENT = { hub: '.kmc-hub-po-visual', relay: '.kmc-relay-v42', transit: '[data-transit-v42]' };
+async function shoot(page, sel) {
+  const clip = await page.evaluate(s => {
+    const rs = [...document.querySelector(s).children].map(c => c.getBoundingClientRect()).filter(r => r.width && r.height);
+    const x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top));
+    return { x: x + scrollX, y: y + scrollY, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y };
+  }, sel);
+  return page.screenshot({ fullPage: true, clip });
+}
 const only = process.env.PIXEL_V42_ONLY;
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.describe.configure({ mode: 'serial' });
@@ -32,16 +46,18 @@ test.afterAll(() => {
 
 for (const sc of SCENARIOS.filter(s => !only || s.id.startsWith(only))) {
   test(sc.id, async ({ browser }) => {
-    const rec = { id: sc.id, statut: 'mesuré' };
+    const rec = { id: sc.id, statut: 'mesuré', etat: sc.etat || 'départ' };
+    const seed = applyEtat(baseSeed, sc.etat);
     const slug = sc.id.replace('/', '--');
     const ctx1 = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     try {
       const pm = await ctx1.newPage(), pa = await ctx2.newPage();
-      const root = await openMaquette(pm, sc.actor, { state: { ...seed, actor: sc.actor } });
+      await openMaquette(pm, sc.actor, { state: { ...seed, actor: sc.actor } });
       await sc.maq(pm);
       await pm.addStyleTag({ content: MASK_CSS });
-      const bufM = await root.screenshot();
+      await pm.addStyleTag({ content: NEUTRAL_CSS });
+      const bufM = await shoot(pm, MAQ_CONTENT);
       try {
         const kind = sc.mount || 'hub', APP_ROOT = ROOTS[kind];
         await MOUNTS[kind](pa, sc.role, seed, sc);
@@ -50,10 +66,12 @@ for (const sc of SCENARIOS.filter(s => !only || s.id.startsWith(only))) {
         await sc.app(pa);
         await pa.waitForTimeout(500);
         await pa.addStyleTag({ content: MASK_CSS });
-        const bufA = await pa.locator(APP_ROOT).screenshot();
+        await pa.addStyleTag({ content: NEUTRAL_CSS });
+        const bufA = await shoot(pa, APP_CONTENT[kind]);
         const key = kind + ':' + sc.role;
         if (sc.id.endsWith('/tableau') || sc.id.endsWith('/reception-tri')) baseline[key] = sha(bufA);
-        else if (baseline[key] === sha(bufA)) throw new Error('navigation sans effet : le rendu est identique au tableau');
+        else if (!sc.etat && baseline[key] === sha(bufA)) throw new Error('navigation sans effet : le rendu est identique au tableau');
+        rec.geometrie = geomDiff(await measure(pm, null, MAQ_CONTENT, 'maq'), await measure(pa, null, APP_CONTENT[kind], 'app'));
         Object.assign(rec, compare(bufM, bufA, path.join(OUT, slug + '.diff.png')));
         fs.writeFileSync(path.join(OUT, slug + '.maquette.png'), bufM);
         fs.writeFileSync(path.join(OUT, slug + '.app.png'), bufA);

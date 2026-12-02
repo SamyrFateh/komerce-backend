@@ -24,6 +24,14 @@ const WHAT = {
   'historique-po': ['Historique PO', 'bouton Historique PO', 'bouton Historique PO'],
   gestion: ['Gestion (page unique dans la maquette ; 4 rubriques dans l’app)', 'bouton Gestion', '[data-hub-v8-manage]'],
   'scanner-actif': ['Scanner téléphone activé', 'bouton Activer le scanner', 'bouton du panneau Scanner téléphone'],
+  'expedition-kombox-scellee': ['Tableau, KOMBOX scellée (Expédition)', 'état S : KM-AJ01-M-001 scellée', 'projection logistics_work (boxes_to_attach)'],
+  'expedition-confiee': ['Expédition confiée au transitaire', 'état S : EXP-001 handed', 'projection logistics_work / shipping-customs'],
+  'expedition-acceptee': ['Expédition acceptée, chargée', 'état S : EXP-001 accepted + carrierLoaded', 'shipping-customs/.../international'],
+  'relais-recu': ['Tableau, Réception Relais', 'état S : KOMBOX départ attesté, arrivée', 'projection relay_reception'],
+  'exceptions-ouvertes': ['Exceptions, une ouverte', 'état S : EX-001 todo', 'bouton Exceptions'],
+  'po-anomalie': ['Dossier PO avec défaut signalé (KM-PO-0090)', 'état S : EX-001 todo', 'clic carte'],
+  'kombox-arrivee': ['Relais · KOMBOX arrivée à contrôler', 'état S : départ attesté + arrival', 'relay-shipments'],
+  'remise-client-prete': ['Relais · Remise client, articles triés', 'état S : relaySorted + relayDone', 'relay ?tab=handover'],
   'reception-tri': ['Relais · Réception & tri', 'acteur relay (onglet par défaut)', 'relay : /admin/relais-live?market=KM'],
   'remise-client': ['Relais · Remise client', 'onglet Remise client', 'relay : ?tab=handover'],
 };
@@ -35,24 +43,18 @@ const rows = SCENARIOS.map(s => {
   return `| ${s.id} | ${ROLE[r]} | ${w[0]} | ${w[1]} | ${w[2]} | ${res} |`;
 });
 const ADV = [
-  ['Arrivage partiel accepté', 'PO reçue en partie puis « accepter l’arrivage partiel » ; absent de main'],
-  ['Point d’attention (bandeau)', 'PO avec ligne en défaut/manquant ; absent de main'],
-  ['Atelier / Constitution : KOMBOX scellée, expédition créée, remise transitaire', 'S avancé : boxes sealed, ships building/handed'],
-  ['Relais : KOMBOX arrivée, tri unitaire, remise client avec QR de retrait', 'S avancé : ships accepted/departed, relayReceipt'],
-  ['Transitaire : expédition confiée, manifeste, attestations de départ', 'S avancé : ships handed/accepted'],
-  ['Exceptions : une exception ouverte par catégorie (5 colonnes)', 'S avancé : exceptions[] non vide'],
-  ['Dossier PO : récapitulatif (tiroir), 3 vues', 'clic « Récapitulatif » puis onglets'],
-];
-fs.writeFileSync(path.join(DIR, 'INVENTAIRE.md'), `# Inventaire V42 : écran x rôle x état (pixel)
+  ['Dossier PO : récapitulatif (tiroir), 3 vues', 'clic « Récapitulatif » puis onglets : non joué (tiroir)'],
+  ['Gestion', 'en attente d’arbitrage propriétaire (page unique maquette, 4 rubriques app)'],
+];fs.writeFileSync(path.join(DIR, 'INVENTAIRE.md'), `# Inventaire V42 : écran x rôle x état (pixel)
 
 Généré par \`node tests/e2e/pixel-v42/inventory-md.js\` (scénarios : \`tests/e2e/pixel-v42/scenarios.js\`). Viewport 1440x900, deviceScaleFactor 1, horloge de la maquette figée. Le shell admin et le bandeau prototype sont exclus ; seul le contenu du poste est comparé. Les captures sont recadrées sur la racine du poste (maquette : \`#app\` ; app : racine du poste).
 
-## États du jeu de départ (mesurés)
+## États (départ et avancés, mesurés)
 | Id | Rôle | Écran | Chemin maquette | Route / état app | Écart pixel |
 |---|---|---|---|---|---|
 ${rows.join('\n')}
 
-## États avancés (fixture d'état à construire en P1, non mesurés)
+## Reste à couvrir
 | État | Chemin maquette / besoin |
 |---|---|
 ${ADV.map(a => `| ${a[0]} | ${a[1]} |`).join('\n')}

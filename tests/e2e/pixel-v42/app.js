@@ -32,10 +32,17 @@ function seedToBoard(seed) {
     if (u.state === 'labelled' && !u.box) g.to_pack++;
     groups.set(k, g);
   }
-  for (const b of seed.boxes) { const g = groups.get(b.group); if (g && b.state === 'open') g.boxes_in_progress++; }
+  for (const b of seed.boxes) {
+    const g = groups.get(b.group); if (!g) continue;
+    if (b.state === 'open') g.boxes_in_progress++;
+    if (b.state === 'sealed' && !b.ship) g.boxes_to_attach++;
+    if (b.state === 'sealed' && b.ship) g.boxes_to_handover++;
+  }
   return {
     scope: 'HUB_GLOBAL', markets: ['KM', 'CM', 'CG'], orders: [], purchase_orders,
+    relay_reception: seed.ships.filter(s => s.state === 'accepted').map(s => ({ market: 'KM', relay_code: 'AJ01', shipment_ref: s.id, boxes_waiting: seed.boxes.filter(b => b.ship === s.id && !b.relayReceipt).length, boxes_received: seed.boxes.filter(b => b.ship === s.id && b.relayReceipt).length })),
     customer_orders_pending: (seed._derived?.customer_orders_pending || []).map(o => ({ market: o.market, order_ref: o.order_ref, articles: o.articles })), relay_reception: [], logistics_work: [...groups.values()],
+    logistics_work: [...groups.values()],
   };
 }
 
@@ -76,14 +83,14 @@ async function mountRelay(page, seed, query = '') {
     if (url.pathname === '/api/relay/dashboard') return { kpi: {}, alertes: [] };
     if (url.pathname === '/api/relay/orders') return { total: 0, orders: [] };
     if (url.pathname === '/api/relay/incidents') return { incidents: [] };
-    if (url.pathname.endsWith('/relay-shipments')) return { shipments: [] };
+    if (url.pathname.endsWith('/relay-shipments')) return { shipments: (seed.ships || []).filter(s => s.state === 'accepted').map(s => ({ reference: s.id, receivable: true, boxes: seed.boxes.filter(b => b.ship === s.id).map(b => ({ reference: b.id, orders: [] })) })) };
     if (url.pathname === '/api/admin/dashboard/context') return { actor: { id: 'f761a3ed-0000-4000-8000-000000000002', role: 'agent_relais' }, access: { mode: 'market', allowedMarkets: ['KM'], defaultMarket: 'KM', capabilities: [] } };
   });
   await page.goto(ORIGIN + '/admin/relais-live?market=KM' + query, { waitUntil: 'domcontentloaded', timeout: 20000 });
 }
 /** Poste Transitaire : expéditions confiées = seed.ships (vide en base). */
 async function mountTransit(page, seed) {
-  const shipments = (seed.ships || []).map(s => ({ reference: s.id, stage: 'hub_ready', forwarder_name: 'Atlas Transit', hub_unit_count: 0 }));
+  const shipments = (seed.ships || []).map(s => ({ reference: s.id, stage: s.state === 'handed' ? 'handed_over' : 'hub_ready', forwarder_name: s.provider, hub_unit_count: seed.boxes.filter(b => b.ship === s.id).length }));
   await mountPage(page, '/admin/workspaces/shipping-customs', 'agent_transitaire', url => {
     if (url.pathname.endsWith('/shipping-customs/market/KM/international')) return { shipments };
     if (url.pathname.endsWith('/shipping-customs/market/KM')) return { scope: { code: 'KM', name: 'Comores' }, summary: {}, queues: {}, transit: { ready: [] } };

@@ -12,17 +12,23 @@ const OUT_JSON = path.join(__dirname, '..', '..', '..', 'docs', 'recette', 'resp
 const OUT_CSS = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'canonical', 'css', 'hub-v42-tokens.css');
 const ROOTS = '.kmc-hub-app.is-v42-chrome,\n.kmc-relay-v42,\n[data-transit-v42]';
 
-// rôle -> sélecteur dans la maquette ; l'état d'écran où il existe est indiqué par `at`.
+// rôle sémantique -> sélecteur dans le DOM de la MAQUETTE (premier élément trouvé dans l'un des écrans échantillonnés).
 const ROLES = [
-  ['page', 'body', 'any'], ['title', 'h1.title', 'board'], ['tab', '.tabs .tab button', 'board'], ['tab-active', '.tabs .tab.active button', 'board'],
-  ['toolbar-select', '.toolbar select', 'board'], ['toolbar-input', '.toolbar input', 'board'],
-  ['button', '.toolbar button', 'board'], ['button-primary', 'button.primary', 'dossier'],
-  ['lane', 'section.lane', 'board'], ['lane-title', 'section.lane h3', 'board'], ['lane-count', 'section.lane .count', 'board'], ['lane-owner', '.v14lane-owner', 'board'],
-  ['ticket', 'button.ticket', 'board'], ['ticket-title', 'button.ticket strong', 'board'], ['ticket-meta', 'button.ticket .meta', 'board'],
-  ['card', 'section.card', 'dossier'], ['card-title', 'section.card h2', 'dossier'], ['tag', '.tag', 'dossier'], ['notice', '.notice', 'dossier'],
-  ['stat', '.stat', 'dossier'], ['stat-value', '.stat b', 'dossier'], ['table-head', 'table th', 'dossier'], ['table-cell', 'table td', 'dossier'],
-  ['footer', '.footer', 'board'], ['empty', '.empty', 'board'], ['step', '.steps .step', 'dossier'], ['step-current', '.steps .step.current', 'dossier'],
-  ['relay-title', 'h2', 'relay'], ['carrier-card', '.card', 'transit'],
+  ['page', 'body'], ['title', 'h1.title'], ['tab', '.tabs .tab button'], ['tab-active', '.tabs .tab.active button'],
+  ['toolbar-select', '.toolbar select'], ['toolbar-input', '.toolbar input'], ['button', '.toolbar button'], ['button-primary', 'button.primary'], ['button-ghost', 'button.ghost'],
+  ['lane', 'section.lane'], ['lane-title', 'section.lane h3'], ['lane-count', 'section.lane .count'], ['lane-owner', '.v14lane-owner'], ['lane-empty', 'section.lane .empty'],
+  ['ticket', 'button.ticket'], ['ticket-title', 'button.ticket strong'], ['ticket-meta', 'button.ticket .meta'], ['ticket-warn', 'button.ticket:has(.dot.amber)'],
+  ['footer', '.footer'],
+  ['dossier-head', '.v41-head'], ['dossier-identity', '.v41-identity'], ['dossier-meta', '.v41-meta'], ['dossier-eyebrow', '.eyebrow'], ['dossier-actions', '.v41-actions'],
+  ['flow', '.v34-dossier-flow'], ['step', '.v34-step'], ['step-done', '.v34-step.done'], ['step-warn', '.v34-step.warn'], ['step-future', '.v34-step.future'],
+  ['banner-attention', '.v32-banner'], ['banner-attention-reason', '.v32-reason'],
+  ['card', 'section.card'], ['card-title', 'section.card h2'], ['stat', '.stat'], ['stat-label', '.stat span'], ['stat-value', '.stat b'],
+  ['notice', '.notice'], ['tag', '.tag'], ['tag-green', '.tag.green'], ['field', '.field'], ['hint', '.hint'],
+  ['table-wrap', '.table-wrap'], ['table-head', 'table th'], ['table-cell', 'table td'], ['article-thumb', '.thumb'], ['article-name', '.article b'], ['article-meta', '.article small'],
+  ['qr-label', '.qr-label'], ['code', '.code'], ['comments', '.comments'], ['message', '.message'], ['avatar', '.avatar'],
+  ['workspace-box', '.workspace-box'], ['workspace-article', '.workspace-article'], ['box-current', '.box-current'], ['pack-head', '.pack-head'],
+  ['exception-lane', '.exception-board .lane'], ['exception-count', '.exception-board .count'],
+  ['scanner-bar', '.scannerbar, .scanner-bar, .scanner'], ['relay-title', 'h2'], ['relay-tab', '.relay-tabs button, .tabs button'],
 ];
 const PROPS = {
   'font-family': 'fontFamily', 'font-size': 'fontSize', 'font-weight': 'fontWeight', 'line-height': 'lineHeight', 'letter-spacing': 'letterSpacing',
@@ -30,26 +36,28 @@ const PROPS = {
   radius: 'borderTopLeftRadius', shadow: 'boxShadow', 'pad-y': 'paddingTop', 'pad-x': 'paddingLeft', gap: 'rowGap',
 };
 
+const VIEWS = [
+  ['direction', async p => {}], ['direction', p => p.evaluate(() => open('CM-PO-0143'))], ['direction', p => p.evaluate(() => open('KM-PO-0142'))],
+  ['direction', p => p.evaluate(() => open('KM-PO-0090'))], ['direction', p => p.evaluate(() => open('pack:all'))], ['direction', p => p.evaluate(() => setView('exceptions'))],
+  ['relay', async p => {}], ['transit', async p => {}],
+];
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const found = {}, missing = [];
-  const sample = async (screen) => {
-    const rows = await page.evaluate(([roles, props, screen]) => roles.filter(r => r[2] === screen || r[2] === 'any').map(([role, sel]) => {
-      const el = document.querySelector(sel); if (!el) return [role, null];
+  const found = {};
+  for (const [actor, go] of VIEWS) {
+    await openMaquette(page, actor); await go(page);
+    const rows = await page.evaluate(([roles, props]) => roles.map(([role, sel]) => {
+      let el = null; try { el = document.querySelector(sel); } catch {}
+      if (!el) return [role, null];
       const cs = getComputedStyle(el), out = {};
       for (const [k, p] of Object.entries(props)) out[k] = cs[p];
       return [role, out];
-    }), [ROLES, PROPS, screen]);
-    for (const [role, v] of rows) v ? (found[role] = v) : missing.push(role + '@' + screen);
-  };
-  await openMaquette(page, 'direction'); await sample('board');
-  await page.evaluate(() => open('KM-PO-0142')); await sample('dossier');
-  await page.evaluate(() => open('CM-PO-0143')); await sample('dossier');
-  await openMaquette(page, 'relay'); await sample('relay');
-  await openMaquette(page, 'transit'); await sample('transit');
+    }), [ROLES, PROPS]);
+    for (const [role, v] of rows) if (v && !found[role]) found[role] = v;
+  }
   await browser.close();
-
+  const missing = ROLES.map(r => r[0]).filter(r => !found[r]);
   fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
   fs.writeFileSync(OUT_JSON, JSON.stringify({ source: 'komerce-hub-kanban-unique-v42.html', roles: found, missing }, null, 1) + '\n');
   const decl = [];

@@ -28,4 +28,17 @@ HUB.push({ id: 'relais/remise-client', mount: 'relay', query: '&tab=handover', r
 HUB.push({ id: 'relais/scanner-actif', mount: 'relay', role: 'agent_relais', actor: 'relay', maq: p => p.locator('#app').getByText('Activer le scanner').first().click(), app: p => p.locator('[data-hub-scanner] [data-hub-scanner-toggle]').first().click() });
 HUB.push({ id: 'transitaire/tableau', mount: 'transit', role: 'agent_transitaire', actor: 'transit', maq: async () => {}, app: async () => {} });
 HUB.push({ id: 'transitaire/scanner-actif', mount: 'transit', role: 'agent_transitaire', actor: 'transit', maq: p => p.locator('#app').getByText('Activer le scanner').first().click(), app: p => p.locator('[data-hub-scanner] [data-hub-scanner-toggle]').first().click() });
+// États avancés : fixture S muté (etats-avances.js) ; l'app reçoit la projection correspondante.
+const ADV = [
+  ['direction/expedition-kombox-scellee', 'admin', 'direction', 'kombox-scellee', 'hub'],
+  ['direction/expedition-confiee', 'admin', 'direction', 'expedition-confiee', 'hub'],
+  ['direction/relais-recu', 'admin', 'direction', 'relais-arrivee', 'hub'],
+  ['direction/exceptions-ouvertes', 'admin', 'direction', 'exception-ouverte', 'hub', p => p.evaluate(() => setView('exceptions')), clickText('button', 'Exceptions')],
+  ['direction/po-anomalie', 'admin', 'direction', 'exception-ouverte', 'hub', p => p.evaluate(() => open('KM-PO-0090')), clickCard('KM-PO-0090')],
+  ['relais/kombox-arrivee', 'agent_relais', 'relay', 'relais-arrivee', 'relay'],
+  ['relais/remise-client-prete', 'agent_relais', 'relay', 'relais-remise', 'relay', async () => {}, async () => {}, '&tab=handover'],
+  ['transitaire/expedition-confiee', 'agent_transitaire', 'transit', 'expedition-confiee', 'transit'],
+  ['transitaire/expedition-acceptee', 'agent_transitaire', 'transit', 'expedition-acceptee', 'transit'],
+];
+for (const [id, role, actor, etat, mount, maq, app, query] of ADV) HUB.push({ id, role, actor, etat, mount, query, maq: maq || (async () => {}), app: app || (async () => {}) });
 module.exports = { SCENARIOS: HUB };
