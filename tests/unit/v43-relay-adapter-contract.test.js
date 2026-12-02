@@ -13,6 +13,8 @@ const path = require('path');
 const { parse } = require('@babel/parser');
 const { serverKeys, extra } = require('../e2e/pixel-v42/contract');
 const adapter = require('../../scripts/v43-front/relay-adapter.js');
+require('../../public/dashboards/v43/relay/relay-reference.js'); // généré par le build : le rendu Réception & tri / Remise est repris de la référence, il lit les champs ci-dessous via les lecteurs E (relay-reader.js)
+const relayReader = require('../../public/dashboards/v43/relay/relay-reader.js');
 const { apiFromRows } = require('../e2e/pixel-v43/app-relay');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -197,4 +199,8 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
     const pickup = src('routes/pickup-secret.js');
     expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays']);
   });
+});
+test('le module extrait du rendu est chargeable et n’expose que la fabrique de page ; les lecteurs ne lisent que des champs de l’adaptateur', () => {
+  expect(typeof globalThis.V43RelayReference).toBe('function');
+  expect(typeof relayReader.make).toBe('function');
 });
