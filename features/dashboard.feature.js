@@ -783,6 +783,7 @@ module.exports = {
       'tests/unit/v43-relay-adapter-contract.test.js',
       'tests/unit/v43-eco-adapter-contract.test.js',
       'tests/unit/v43-finance-adapter-contract.test.js',
+      'tests/unit/v43-eco-finance-boot.test.js',
       'tests/e2e/v43-eco.spec.js',
       'tests/e2e/v43-finance.spec.js',
       'tests/unit/relay-boot.test.js',
