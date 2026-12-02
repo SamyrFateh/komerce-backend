@@ -3800,6 +3800,11 @@
 
   // Relais live — contenu réellement expédié, déroulable Expédition → COMBOX → commandes → articles.
   // Le reçu n'est jamais prérempli : il n'existe que par attestation du relais, article par article.
+  function relayScanTarget(inputs,label) {
+    if(label?.target_type!=='ARTICLE'||!label.label_id||!label.box_unit_id||!label.order_item_id)return null;
+    const matches=inputs.filter(entry=>String(entry.boxUnitId)===String(label.box_unit_id)&&String(entry.item.order_item_id)===String(label.order_item_id));
+    return matches.length===1?matches[0]:null;
+  }
   function renderRelayShipmentsSection(rootNode, ui, doc, context) {
     const slot = createSection(rootNode, ui, 'Arrivages importés',
       'Choisissez une expédition à réceptionner. Les expéditions sans intervention sont dans les archives ci-dessous.');
@@ -3905,7 +3910,7 @@
               counter.setAttribute('aria-live', 'polite');
               counter.textContent = '0 / ' + item.expected + ' scanné(s)';
               receivedCell.appendChild(counter);
-              inputs.push({ item, counter });
+              inputs.push({ item, counter, boxUnitId:box.unit_id });
             } else {
               receivedCell.textContent = 'Non attesté';
             }
@@ -3926,6 +3931,7 @@
         form.className = 'kmc-relay-receipt-form';
         form.noValidate = true;
         const scanned = [];
+        const scannedLabelIds=new Set();
         let scanChain = Promise.resolve();
         const scanLine = doc.createElement('div');
         scanLine.className = 'kmc-relay-receipt-scan';
@@ -3954,13 +3960,12 @@
           try {
             const data = await jsonRequest(context.fetch, endpointFor(context.marketCode, 'relay/labels/resolve') + '?code=' + encodeURIComponent(code));
             const row = data && data.label;
-            const itemId = row && row.order_item_id;
-            // Une même ligne peut figurer dans plusieurs KOMBOX : le compteur avance sur la première KOMBOX non complète.
-            const rowsOfItem = inputs.filter(entry => String(entry.item.order_item_id) === String(itemId));
-            if (!rowsOfItem.length) throw new Error('Cette étiquette n’appartient pas à cette expédition.');
-            const target = rowsOfItem.find(entry => (entry.item.scanCount || 0) < Number(entry.item.expected));
-            if (!target) throw new Error('Plus d’article attendu pour cette ligne.');
-            target.item.scanCount = (target.item.scanCount || 0) + 1;
+            const target=relayScanTarget(inputs,row);
+            if(!target)throw new Error('Cette étiquette n’appartient pas à cette expédition ou à une KOMBOX à contrôler.');
+            if(scannedLabelIds.has(String(row.label_id)))throw new Error('Étiquette déjà scannée.');
+            if((target.item.scanCount||0)>=Number(target.item.expected))throw new Error('Plus d’article attendu pour cette ligne dans cette KOMBOX.');
+            target.item.scanCount=(target.item.scanCount||0)+1;
+            scannedLabelIds.add(String(row.label_id));
             scanned.push(code);
             setFeedback(context.root, 'Article scanné.', 'success');
           } catch (error) {
@@ -4368,6 +4373,7 @@
     mountDepartureActions,
     departureBoxes,
     departureManifestTotals,
+    relayScanTarget,
     departureReady,
     departureGroups,
     departureShipmentRefs,

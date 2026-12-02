@@ -89,8 +89,9 @@ async function mount(page, posts = [], { shipments = RELAY_SHIPMENTS, focus = ''
     if (url.pathname === `${API}/relay-shipments`) return json(shipments);
     if (url.pathname === `${API}/relay/labels/resolve`) {
       const code = url.searchParams.get('code');
-      if (/^KQ1_A\d$/.test(code)) return json({ ok: true, label: { label_id: code, order_item_id: ITEM_A } });
-      if (code === 'KQ1_X1') return json({ ok: true, label: { label_id: code, order_item_id: '99999999-9999-4999-8999-999999999999' } });
+      if (/^KQ1_A\d$/.test(code)) return json({ ok: true, label: { target_type:'ARTICLE',label_id:code,order_item_id:ITEM_A,box_unit_id:'box-1' } });
+      if (code === 'KQ1_X1') return json({ ok:true,label:{target_type:'ARTICLE',label_id:code,order_item_id:'99999999-9999-4999-8999-999999999999',box_unit_id:'box-1'} });
+      if (code === 'KQ1_B1'||code === 'ALIAS_B1') return json({ok:true,label:{target_type:'ARTICLE',label_id:'label-b1',order_item_id:ITEM_A,box_unit_id:'box-2'}});
       return json({ code: 'HUB_LABEL_NOT_FOUND', error: 'Étiquette inconnue' }, 404);
     }
     if (url.pathname === CASH_API) return json(CASH);
@@ -432,5 +433,23 @@ test('Relais guidé : la seule file active explique le prochain geste sans POST 
     await expect(guide).toContainText('À faire maintenant · '+title);
     await expect(guide).toContainText(count+' dossier(s)');
   }
+  expect(posts).toEqual([]);
+});
+
+test('V42 : deux KOMBOX même ligne, compteur par placement et doublon QR/alias refusé',async({page})=>{
+  const posts=[],shipments=JSON.parse(JSON.stringify(RELAY_SHIPMENTS));
+  const shipment=shipments.shipments[0];
+  shipment.boxes[0].orders[0].items[0].expected=2;
+  shipment.boxes.push({unit_id:'box-2',reference:'BOX-KM-2',state:'DISPATCHED',orders:[{order_id:'o1',reference:'K-ORDER-1',items:[{...shipment.boxes[0].orders[0].items[0],expected:1}]}]});
+  await mount(page,posts,{shipments});
+  const first=page.locator('[data-relay-box="BOX-KM-1"] [data-relay-received]');
+  const second=page.locator('[data-relay-box="BOX-KM-2"] [data-relay-received]');
+  const scan=page.locator('[data-relay-scan]');
+  await scan.fill('KQ1_B1');await scan.press('Enter');
+  await expect(second).toHaveText('1 / 1 scanné(s)');
+  await expect(first).toHaveText('0 / 2 scanné(s)');
+  await scan.fill('ALIAS_B1');await scan.press('Enter');
+  await expect(page.locator('[data-workspace-feedback]')).toContainText('déjà scannée');
+  await expect(first).toHaveText('0 / 2 scanné(s)');
   expect(posts).toEqual([]);
 });

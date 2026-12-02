@@ -537,8 +537,11 @@ router.get(
       const result=await hubLabels.resolveLabel(db,{
         code:req.query.code,marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,
       });
+      const box_unit_id=await require('../services/relay-shipment-receipt').readArticleBoxAssociation({
+        marketId:req.workspaceMarket.id,relaisId:req.user.relais_id,label:result,
+      });
       res.set('Cache-Control','private, no-store');
-      return res.json({ok:true,label:result});
+      return res.json({ok:true,label:{...result,box_unit_id}});
     }catch(err){return sendWorkspaceError(err,res,next);}
   }
 );

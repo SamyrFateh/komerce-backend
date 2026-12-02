@@ -257,7 +257,7 @@ describe('Hub: no old SAC and QR/PDF immediately reachable',()=>{
   });
   test('new script and CSS version IDs are different from the stale November 13 immutable assets',()=>{
     expect(html).toContain('hub-label-center.js?v=261124-hub-domain-2');
-    expect(html).toContain('operations-workspace.js?v=261202-v42-departure-summary');
+    expect(html).toContain('operations-workspace.js?v=261202-v42-relay-box-counter');
     expect(html).not.toContain('operations-workspace.js?v=261124-hub-po-inline-2');
     expect(html).toContain('hub-live-cockpit.js?v=261201-v42-dossiers');
     expect(html).toContain('operations-workspace.css?v=261201-v42-lot2');
@@ -390,3 +390,14 @@ test('V42 départ : quantités réelles, poids absent non inventé, deux formes 
 });
 
 test('V42 Transitaire : version du manifeste mise à jour',()=>{expect(fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/index.html'),'utf8')).toContain('international-journey-panel.js?v=261202-v42-carrier-manifest');});
+
+test('V42 relais : une ligne répartie entre deux KOMBOX ne peut avancer que sur sa boîte physique',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/operations-workspace');
+  const first={boxUnitId:'b1',item:{order_item_id:'i1'}};
+  const second={boxUnitId:'b2',item:{order_item_id:'i1'}};
+  const label={target_type:'ARTICLE',label_id:'l1',order_item_id:'i1',box_unit_id:'b2'};
+  expect(workspace.relayScanTarget([first,second],label)).toBe(second);
+  for(const extra of [{box_unit_id:null},{box_unit_id:'b3'},{order_item_id:'other'},{target_type:'COMBOX'},{label_id:null}])
+    expect(workspace.relayScanTarget([first,second],{...label,...extra})).toBeNull();
+  expect(workspace.relayScanTarget([second,second],label)).toBeNull();
+});
