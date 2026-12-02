@@ -24,3 +24,10 @@ test('le contrat Pilotage marché expose le résumé control_chain', () => {
     "fields: ['scope','kpis_global','view_blocks','economic_flow','principles','control_chain','system_alerts','data_quality']"
   );
 });
+
+test.each(["/api/admin/workspaces/pricing/cost-centers/period-expense-review","/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/period-expense-review"])('V13 review operation %s exposes creation and idempotent replay',route=>{
+ const operation=contract.paths[route].post;
+ expect(operation['x-route-file']).toBe('routes/admin-pricing-workspace.js');
+ for(const code of ['200','201'])expect(Object.keys(operation.responses[code].content['application/json'].schema.properties)).toEqual(['outcome','periodStart']);
+ for(const code of ['400','403','409'])expect(operation.responses[code]).toBeDefined();
+});

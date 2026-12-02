@@ -156,12 +156,14 @@ test('period expense dispatch preserves exact decimal strings and proof referenc
 
 test('period reversal and reviewed period keep server-owned scope', async () => {
   mockReversePeriodActual.mockResolvedValue({outcome:'replayed'});
-  mockReviewPeriodExpenses.mockResolvedValue({outcome:'created'});
+  mockReviewPeriodExpenses.mockResolvedValue({outcome:'created',periodStart:'2026-01-01'});
   const root='/api/admin/workspaces/pricing/cost-centers';
   expect((await request(app()).post(root+'/posts/post-1/actuals').send({kind:'PERIOD_REVERSAL',periodStart:'2026-01-01',adjustsId:'fact-1',evidenceRef:'credit-1'})).status).toBe(200);
   expect(mockReversePeriodActual).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),expect.objectContaining({marketCode:null,postId:'post-1',adjustsId:'fact-1'}));
   const body={periodStart:'2026-01-01',evidenceHash:'hash-1',evidenceRef:'review-1',attested:true};
-  expect((await request(app()).post(root+'/period-expense-review').send(body)).status).toBe(201);
+  const response=await request(app()).post(root+'/period-expense-review').send(body);
+  expect(response.status).toBe(201);
+  expect(response.body).toEqual({outcome:'created',periodStart:body.periodStart});
   expect(mockReviewPeriodExpenses).toHaveBeenCalledWith(expect.objectContaining({id:'admin-1'}),{...body,marketCode:null});
 });
 

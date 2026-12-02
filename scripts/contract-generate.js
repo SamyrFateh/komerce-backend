@@ -388,6 +388,8 @@ const KNOWN_RESPONSES = {
   // ECO — real PostgreSQL HTTP proof: economic-cost-center-api-postgres.test.js.
   // Both routes share the read-only payload; GROUP is explicitly not all markets.
   '/api/admin/workspaces/pricing/cost-centers/close-period': { post: { fields: ['outcome','periodStart'], source: 'test' } },
+  '/api/admin/workspaces/pricing/cost-centers/period-expense-review': { post: { fields: ['outcome','periodStart'], source: 'test' } },
+  '/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/period-expense-review': { post: { fields: ['outcome','periodStart'], source: 'test' } },
   '/api/admin/workspaces/pricing/cost-centers': {
     get: { fields: ['scope','marketCode','periodStart','central','readOnly','centers','families','resources','posts','budgetSummary','commitmentSummary','structureEvidence','activity','profitability','actualCoverage','available'], source: 'test' }
   },
@@ -2934,6 +2936,8 @@ const SUCCESS_STATUS_OVERRIDES = Object.freeze({
   'POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/references': '201',
   'POST /api/admin/workspaces/pricing/cost-centers/families/{familyId}/posts': '201',
   'POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/families/{familyId}/posts': '201',
+  'POST /api/admin/workspaces/pricing/cost-centers/period-expense-review': '201',
+  'POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/period-expense-review': '201',
   'POST /api/admin/workspaces/pricing/cost-centers/posts/{postId}/actuals': '201',
   'POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/posts/{postId}/actuals': '201',
   'POST /api/admin/workspaces/pricing/cost-centers/posts/{postId}/commitments': '201',
@@ -2963,6 +2967,18 @@ const SUCCESS_STATUS_OVERRIDES = Object.freeze({
 // KNOWN_RESPONSES (pas un schéma de corps, juste un code de statut documenté en plus).
 // Format : "METHOD /chemin/{param}" → { [code]: { description } }
 const RESPONSE_OVERRIDES = {
+  'POST /api/admin/workspaces/pricing/cost-centers/period-expense-review': {
+    '200': { description: 'Revue identique déjà enregistrée', content: { 'application/json': { schema: buildResponseSchema('/api/admin/workspaces/pricing/cost-centers/period-expense-review', 'post') } } },
+    '400': { description: 'Période ou attestation invalide' },
+    '403': { description: 'Périmètre ou habilitation refusé' },
+    '409': { description: 'Période ouverte, preuves modifiées ou chevauchement de sources' },
+  },
+  'POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/period-expense-review': {
+    '200': { description: 'Revue identique déjà enregistrée', content: { 'application/json': { schema: buildResponseSchema('/api/admin/workspaces/pricing/market/{marketCode}/cost-centers/period-expense-review', 'post') } } },
+    '400': { description: 'Période ou attestation invalide' },
+    '403': { description: 'Périmètre ou habilitation refusé' },
+    '409': { description: 'Période ouverte, preuves modifiées ou chevauchement de sources' },
+  },
   'GET /api/client-requests/{ref}/attachments/{id}': {
     '200': { description: 'Photo privée du dossier', content: {
       'image/jpeg': { schema: { type: 'string', format: 'binary', 'x-contract-status': 'route-read' } },

@@ -22,5 +22,16 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Required quick preflight against integrated main
-        run: npm run pr:preflight -- --quick --base 61f4090158c70d8141b100c14d581de6915631d7
+      - name: Regenerate official contract and report exact changed operations
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret
+          STRIPE_SECRET_KEY: sk_test_ci_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+          KOMERCE_DISABLE_CRONS: 'true'
+        run: |
+          cp docs/contract/openapi.json /tmp/eco-before.json
+          node scripts/gen-route-registry.js
+          npm run contract:generate
+          node -e 'const fs=require("fs"),a=JSON.parse(fs.readFileSync("/tmp/eco-before.json")),b=JSON.parse(fs.readFileSync("docs/contract/openapi.json"));console.log("ECO_CONTRACT_META "+JSON.stringify(b["x-contract-debt"]));console.log("ECO_CONTRACT_ORDER "+JSON.stringify(Object.keys(b.paths)));for(const k of Object.keys(b.paths))if(JSON.stringify(a.paths[k])!==JSON.stringify(b.paths[k]))console.log("ECO_CONTRACT_PATH "+JSON.stringify([k,b.paths[k]]));for(const k of Object.keys(a.paths))if(!b.paths[k])console.log("ECO_CONTRACT_REMOVED "+JSON.stringify(k));console.log("ECO_CONTRACT_SHA "+require("crypto").createHash("sha256").update(fs.readFileSync("docs/contract/openapi.json")).digest("hex"));console.log("ECO_DEBT_SHA "+require("crypto").createHash("sha256").update(fs.readFileSync("docs/contract/DEBT.md")).digest("hex"))'
+          npx jest --runInBand tests/unit/contract-generate.test.js tests/unit/admin-pricing-workspace-route.test.js
