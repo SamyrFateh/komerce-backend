@@ -468,11 +468,15 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     const receipt=root.querySelector('[data-hub-po-receipt]');
     expect(receipt).not.toBeNull();
-    expect(walk(receipt,n=>n.textContent==='Consultation · Lecture seule')).toHaveLength(1);
+    expect(walk(receipt,n=>n.textContent==='Lecture seule')).toHaveLength(1);
     expect(walk(receipt,n=>n.textContent==='Article CM')).toHaveLength(1);
     const rows=walk(receipt,n=>n.tagName==='TR');
     expect(rows).toHaveLength(2);
-    expect(rows[1].children.slice(1).map(n=>n.textContent)).toEqual(['2','1','Non projeté','Non projeté','1']);
+    expect(walk(rows[1],n=>n.textContent==='à contrôler')).toHaveLength(1);
+    expect(rows[1].children[2].textContent).toBe('Lecture seule');
+    expect(walk(receipt,n=>n.textContent==='1 reçu(s)'||/2 commandé\(s\) · 1 reçu\(s\)/.test(n.textContent)).length).toBeGreaterThan(0);
+    const stats=root.querySelector('[data-hub-po-stats]');
+    expect(walk(stats,n=>n.tagName==='B').map(n=>n.textContent)).toEqual(['2','Non projeté','1','Non projeté']);
     expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
     expect(root.querySelector('[data-hub-phase-header]').className).toContain('is-compact');
     for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();

@@ -6,7 +6,7 @@
 const STYLES = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopColor', 'borderTopLeftRadius', 'paddingTop', 'paddingLeft', 'rowGap', 'boxShadow'];
 /** [rôle, sélecteur maquette, sélecteur app] */
 const ROLES = [
-  ['titre', 'h1.title', '.kmc-hub-po-v8-title'], ['onglet', '.tabs .tab > button:not(.x)', '.kmc-hub-po-v8-tabs > button:not([aria-label^="Fermer"])'],
+  ['titre', 'h1.title', '.kmc-hub-po-v8-title'], ['onglet', '.tabs .tab > button:not(.x)', '.kmc-hub-po-v8-tabs .kmc-hub-po-v8-tab > button:not([aria-label^="Fermer"])'],
   ['filtre-select', '.toolbar select', '.kmc-hub-po-v8-toolbar select'], ['filtre-champ', '.toolbar input', '.kmc-hub-po-v8-toolbar input'],
   ['colonne', 'section.lane', '.kmc-hub-po-v8-lane'], ['colonne-titre', 'section.lane > h3', '.kmc-hub-po-v8-lanehead'],
   ['colonne-role', '.v14lane-owner', '.kmc-hub-po-v8-lane-role'], ['carte', 'button.ticket', '.kmc-hub-po-v8-card'], ['colonne-vide', 'section.lane .empty', '.kmc-hub-po-v8-empty'],
