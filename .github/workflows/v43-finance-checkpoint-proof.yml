@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '626d3863027edcc88bd3ebdb6dc60d61051fd6a5'
+          ref: 'b2610e67a3afc472b4a2a4a9bff64badcbbb9124'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate, context and impact
         run: |
-          test "$(git rev-parse HEAD)" = "626d3863027edcc88bd3ebdb6dc60d61051fd6a5"
+          test "$(git rev-parse HEAD)" = "b2610e67a3afc472b4a2a4a9bff64badcbbb9124"
           npm run agent:context -- --pack ui --feature dashboard
           npm run arch:impact -- scripts/v43-front/finance-adapter.js
           npm run arch:impact -- scripts/v43-front/finance-views.js
