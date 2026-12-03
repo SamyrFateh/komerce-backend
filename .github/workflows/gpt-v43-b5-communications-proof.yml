@@ -36,7 +36,8 @@ jobs:
           diff -u /tmp/first /tmp/second
       - run: npx playwright install --with-deps chromium
       - name: Targeted Chromium
-        run: npx playwright test v43-b5 --grep 'Communications : documents' --workers=1
+        run: |
+          npx playwright test v43-b5 --grep 'Communications : documents' --workers=1
       - name: Generated B5 bytes for API integration (public static code only)
         run: |
           for f in public/dashboards/v43/b5-adapter.js public/dashboards/v43/b5-boot.js public/dashboards/v43/v43-render.js; do
