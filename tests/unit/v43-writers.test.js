@@ -19,6 +19,19 @@ describe('W expéditions', () => {
       .toEqual({ method: 'POST', url: SH + '/international/INT%201/box-scan', body: { event_type: 'HUB_HANDOVER', qr_code: 'KB-1', confirmed: true, proof_ref: 'P1' } });
     expect(S.boxScan('KM', 'I', { event_type: 'CARRIER_LOADED', qr_code: 'x' }).body).toEqual({ event_type: 'CARRIER_LOADED', qr_code: 'x', confirmed: false });
   });
+  test('C15 et C17 transmettent uniquement les champs du geste', () => {
+    const fields = { forwarder_name: ' Transit Pro ', transport_mode: 'sea', container_sealed: true, proof_ref: 'P1' };
+    expect(S.transition('KM', 'I', { ...fields, to_stage: 'handed_over' }).body).toEqual({
+      to_stage: 'handed_over', forwarder_name: 'Transit Pro', transport_mode: 'sea', proof_ref: 'P1'
+    });
+    expect(S.transition('KM', 'I', { ...fields, to_stage: 'in_transit' }).body).toEqual({
+      to_stage: 'in_transit', container_sealed: true, proof_ref: 'P1'
+    });
+    expect(S.tracking('KM', 'I / 1', { ...fields, tracking_reference: ' T1 ', container_reference: '', bill_of_lading_ref: ' B1 ' })).toEqual({
+      method: 'POST', url: SH + '/international/I%20%2F%201/tracking',
+      body: { tracking_reference: 'T1', bill_of_lading_ref: 'B1', proof_ref: 'P1' }
+    });
+  });
   test('transition et confirmTransit', () => {
     expect(S.transition('KM', 'I', { to_stage: 'in_transit', proof_ref: '' })).toEqual({ method: 'POST', url: SH + '/international/I/transition', body: { to_stage: 'in_transit' } });
     expect(S.transition('KM', 'I', { to_stage: 'arrived', proof_ref: 'Q' }).body).toEqual({ to_stage: 'arrived', proof_ref: 'Q' });
@@ -39,7 +52,8 @@ describe('W relais', () => {
   test('receiveShipment : champs renseignés seulement, booléens vrais seulement, étiquettes découpées', () => {
     expect(R.receiveShipment('KM', 'EXP-1', { scanned_labels: 'A1\nB2, C3', box_reference: '', confirm_whole_shipment: false, close_with_gap: true, proof_ref: ' PR ' }))
       .toEqual({ method: 'POST', url: OP + '/relay-shipments/EXP-1/receive', body: { scanned_labels: ['A1', 'B2', 'C3'], close_with_gap: true, proof_ref: 'PR' } });
-    expect(R.receiveShipment('KM', 'EXP-1', { box_reference: 'KB-1', declare_unreceived: true }).body).toEqual({ box_reference: 'KB-1', declare_unreceived: true });
+    expect(R.receiveShipment('KM', 'EXP-1', { box_reference: 'KB-1', declare_unreceived: true }).body).toEqual({ scanned_labels: [], box_reference: 'KB-1', declare_unreceived: true });
+    expect(R.receiveShipment('KM', 'EXP-1', { confirm_whole_shipment: true, declare_unreceived: true, proof_ref: 'PR' }).body).toEqual({ scanned_labels: [], confirm_whole_shipment: true, declare_unreceived: true, proof_ref: 'PR' });
     expect(R.receiveShipment('KM', 'EXP-1', { confirm_whole_shipment: true }).body).toEqual({ confirm_whole_shipment: true });
   });
   test('receiveParcel, session de retrait V35, confirmCash : routes et corps exacts ; plus de circuit hérité scans/collect', () => {
@@ -61,7 +75,7 @@ describe('W relais', () => {
 describe('formulaires', () => {
   test('aucune balise form ni gestionnaire inline (CSP) ; Relais : gestes réservés à l\'agent relais', () => {
     const SV = require('../../scripts/v43-front/shipping-views.js'), RV = require('../../scripts/v43-front/relay-views.js');
-    const g = SV.gestures({ transit: { ready: [{ parcel: 'P-1' }], inTransit: [] }, customs: null });
+    const g = SV.gestures({ role: 'admin', transit: { ready: [{ parcel: 'P-1' }], inTransit: [] }, customs: null });
     const r = RV.gestures('tri', { canScan: true, kombox: { markets: { KM: { shipments: [{ reference: 'EXP-1', receivable: true }] } } }, workspace: { markets: {} }, orders: [] });
     for (const h of [g, r, RV.gestures('pickup', { canScan: true, orders: [{ ref: 'O1', rail: 'cash', market: 'KM' }] })]) expect(h).not.toMatch(/<form|\son\w+=/);
     expect(g).toContain('data-w="boxScan"'); expect(r).toContain('value="KM|EXP-1"'); expect(RV.gestures('tri', { canScan: false })).toBe('');

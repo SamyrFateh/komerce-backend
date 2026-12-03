@@ -26,3 +26,10 @@ describe('rendu du Hub V43', () => {
     expect(html).not.toContain('/dashboards/v42/');
   });
 });
+
+test('le rendu généré reprend les décisions serveur jusque dans le suivi d’une PO confirmée', () => {
+  const served = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/hub/hub-render.js'), 'utf8');
+  expect(served).toContain('return window.V43HubViews.purchaseActions(INIT._hub,p.id)');
+  expect(served).toContain("v14PurchaseFocus=a==='v14-purchase'?id:null");
+  expect(served).toContain("window.V43HubGestures.run(a,id,b");
+});

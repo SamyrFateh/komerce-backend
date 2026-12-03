@@ -18,6 +18,9 @@ function fixture(stage='hub_ready',other={}) {
   const shipment={...base,stage,...other};
   const client={query:jest.fn(async(sql,params)=>{
     executed.push({sql:String(sql),params});
+    if(String(sql).includes("event_type='CARRIER_DEPARTED') AS departed"))return {rows:[{departed:other.departureCoverage!==undefined}]};
+    if(String(sql).includes('COUNT(*)::int AS total')&&params?.[1]==='CARRIER_DEPARTED')
+      return {rows:[{total:2,missing:other.departureCoverage}]};
     if(String(sql).startsWith('SELECT * FROM international_shipments'))return {rows:[shipment]};
     if(String(sql).startsWith('SELECT status,customs_paid_kmf FROM customs_shipments'))
       return {rows:[{status:'declared',customs_paid_kmf:'1500'}]};
@@ -242,4 +245,14 @@ test('V42 — détail expédition : poids mesuré conservé par unité, sans inv
   expect(d.hub_units[0]).toMatchObject({gross_weight_kg:2.125,contents:[{quantity:2},{quantity:3}]});
   expect(d.hub_units[1].gross_weight_kg).toBeNull();
   expect(database.query.mock.calls.some(([sql])=>sql.includes('u.gross_weight_kg'))).toBe(true);
+});
+
+
+test('le départ du dossier reste bloqué tant qu’un carton attend après un premier départ individuel',async()=>{
+  const partial=fixture('forwarder_received',{departureCoverage:1});
+  const payload={to_stage:'in_transit',proof_ref:'CLOTURE-1'};
+  await expectError(journey.transition(market,forwarder,'INT-KM-001',payload,partial.db),'CUSTODY_MANIFEST_INCOMPLETE');
+  expect(partial.executed.some(q=>q.sql.includes('UPDATE international_shipments'))).toBe(false);
+  const complete=fixture('forwarder_received',{departureCoverage:0});
+  expect(await journey.transition(market,forwarder,'INT-KM-001',payload,complete.db)).toMatchObject({stage:'in_transit'});
 });

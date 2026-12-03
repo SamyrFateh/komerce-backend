@@ -9,13 +9,13 @@ const USER='44444444-4444-4444-8444-444444444444';
 const MARKET='55555555-5555-4555-8555-555555555555';
 const RELAY='66666666-6666-4666-8666-666666666666';
 const QR='KQ1_'+'A'.repeat(32);
-function fakeDb(stage='hub_ready',prior=false) {
+function fakeDb(stage='hub_ready',prior=false,transport={}) {
   const queries=[];
   return {
     queries,
     async withTransaction(fn){return fn({query:async(sql,args)=>{
       queries.push({sql,args});
-      if(sql.includes('FROM international_shipments WHERE reference='))return {rows:[{id:SHIP,stage}]};
+      if(sql.includes('FROM international_shipments WHERE reference='))return {rows:[{id:SHIP,stage,...transport}]};
       if(sql.includes('FROM hub_scan_labels l'))return {rows:[{
         id:LABEL,target_type:'COMBOX',physical_unit_id:BOX,market_id:MARKET,relais_id:RELAY
       }]};
@@ -73,3 +73,26 @@ test.each([[false,'historique sans QR'],[true,'COMBOX ou article QR attribué']]
     expect(query.mock.calls[0][0]).toContain("l.target_type='COMBOX'");
     expect(query.mock.calls[0][0]).toContain("l.target_type='ARTICLE'");
   });
+
+
+test('le départ est attesté pour la KomBox chargée sans faire partir le dossier',async()=>{
+  const db=fakeDb('forwarder_received',true,{transport_mode:'sea',container_reference:'CONT-1',tracking_reference:'TRACK-1'});
+  const request={...input('CARRIER_DEPARTED'),container_sealed:true};
+  const result=await service.confirmBoxScan(market,actor('agent_transitaire'),'KM-SHIP-01',request,db);
+  expect(result.event_type).toBe('CARRIER_DEPARTED');
+  expect(db.queries.find(q=>q.sql.includes('SELECT actor_id')).args).toEqual([SHIP,BOX,'CARRIER_LOADED']);
+  expect(db.queries.find(q=>q.sql.includes('INSERT INTO')).args.at(-1)).toMatchObject({
+    transport_mode:'sea',container_reference:'CONT-1',tracking_reference:'TRACK-1',container_sealed:true
+  });
+  expect(db.queries.some(q=>q.sql.includes('COUNT(*)')||q.sql.includes('UPDATE international_shipments'))).toBe(false);
+});
+test.each([
+  [{transport_mode:'sea',tracking_reference:'T'},true,'JOURNEY_CONTAINER_REQUIRED'],
+  [{transport_mode:'sea',tracking_reference:'T',container_reference:'C'},false,'JOURNEY_CONTAINER_SEAL_REQUIRED'],
+  [{transport_mode:'air'},false,'JOURNEY_TRACKING_REQUIRED']
+])('un départ individuel conserve les gardes de transport',async(transport,sealed,code)=>{
+  const db=fakeDb('forwarder_received',true,transport);
+  await expect(service.confirmBoxScan(market,actor('agent_transitaire'),'KM-SHIP-01',
+    {...input('CARRIER_DEPARTED'),container_sealed:sealed},db)).rejects.toMatchObject({code});
+  expect(db.queries.some(q=>q.sql.includes('INSERT INTO'))).toBe(false);
+});

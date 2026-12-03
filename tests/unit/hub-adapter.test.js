@@ -71,3 +71,23 @@ describe('droits d\'autorisation lus du serveur (jamais figés)', () => {
     expect(fs.readFileSync(path.join(ROOT, 'routes', 'hub.js'), 'utf8')).toMatch(/router\.get\('\/administration', authenticate, requireRole\(\['admin', 'agent_hub'\]\)/);
   });
 });
+
+test('manifeste : poids et lignes projetés, désignation jointe seulement sur PO et ligne exactes',()=>{
+ const board={purchase_orders:[{id:'P1',reference:'PO-1',market:'KM'},{id:'P2',reference:'PO-2',market:'KM'}]};
+ const dossiers={KM:{purchase_orders:[{id:'P1',lines:[{line_id:'L1',product:'Lampe'},{line_id:'L2',product:'Câble'}]},{id:'P2',lines:[{line_id:'L1',product:'Autre'}]}],boxes:[{unit_id:'BU',reference:'BOX',state:'PACKED',gross_weight_kg:4.5,contents:[{allocation_id:'AL',purchase_order_id:'P1',line_id:'L2',order_ref:'K000001',qty:2,relais_code:'AJ01',requested_transport_rail:'SEA'},{allocation_id:'AL2',purchase_order_id:'P1',line_id:'absent',order_ref:'K000001',qty:1}]}]}};
+ const h=adapter.writeTargets(board,dossiers,caps('agent_hub',['hub']),null);
+ expect(h.boxes[0]).toMatchObject({gross_weight_kg:4.5,contents:[{order:'K000001',quantity:2,po:'PO-1',product:'Câble',relay:'AJ01',rail:'SEA'},{order:'K000001',quantity:1,po:'PO-1',product:null}]});
+});
+
+test('C14 : dossier vide et état de rattachement lus dans leur marché',()=>{
+ const h=adapter.writeTargets({}, {KM:{open_shipments:[{reference:'EXP-1',box_count:0}],boxes:[{unit_id:'U',reference:'BOX',state:'PACKED',shipment_ref:'EXP-2',shipment_stage:'hub_ready'}]},CM:{open_shipments:[{reference:'HORS'}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));
+ expect(h.shipments).toEqual([{market:'KM',reference:'EXP-1',forwarder:null,mode:null,boxCount:0}]);
+ expect(h.boxes[0]).toMatchObject({shipment:'EXP-2',shipmentStage:'hub_ready'});
+});
+
+test('C10 : nombre de QR émis projeté sans le confondre avec la quantité à placer',()=>{
+ const h=adapter.writeTargets({}, {KM:{fillable:[{allocation_id:'A',purchase_order_id:'P',quantity:1,issued_label_count:3,relais_code:'AJ01',requested_transport_rail:'SEA'}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));
+ expect(h.fillable[0]).toMatchObject({issuedLabelCount:3,quantity:1,relay:'AJ01',rail:'SEA'});
+});
+
+test('anomalies : seules les lignes exactes des PO du marché autorisé',()=>{const h=adapter.writeTargets({purchase_orders:[{id:'P',reference:'PO',market:'KM'}]},{KM:{purchase_orders:[{id:'P',lines:[{line_id:'L',product:'Lampe',order_ref:'O'},{product:'Sans id'}]},{id:'HORS',lines:[{line_id:'X'}]}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));expect(h.anomalyLines).toEqual([{market:'KM',poId:'P',line:'L',product:'Lampe',order:'O'}]);});

@@ -83,3 +83,34 @@ describe('Expéditions & douane V43 : périmètre, refus, Non projeté, lecture 
     expect(src('scripts/v43-front/shipping-adapter.js')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage/);
   });
 });
+
+test('C15 : la session Hub peut ouvrir le marché du dossier uniquement via le workspace autorisé', async () => {
+  const calls = [];
+  const session = { role: 'agent_hub', destinations: ['hub'], markets: [] };
+  const fetchJson = async url => {
+    calls.push(url);
+    if (url.endsWith('/capabilities')) return session;
+    return { transit: { ready: [], in_transit: [] } };
+  };
+  expect(await adapter.load(fetchJson, { market: 'KM' })).toMatchObject({ denied: true });
+  expect(await adapter.load(fetchJson, { market: '../CM', fromHub: true })).toMatchObject({ denied: true });
+  expect(await adapter.load(fetchJson, { market: 'KM', fromHub: true })).toMatchObject({
+    market: 'KM', scopes: ['KM'], caps: session, fromHub: true, transit: { ready: [] }
+  });
+  expect(calls.filter(url => !url.endsWith('/capabilities'))).toEqual(['/api/admin/workspaces/shipping-customs/market/KM']);
+  const denied = Object.assign(new Error('Marché interdit'), { status: 403 });
+  await expect(adapter.load(async url => {
+    if (url.endsWith('/capabilities')) return session;
+    throw denied;
+  }, { market: 'KM', fromHub: true })).rejects.toBe(denied);
+});
+
+test('C15–C18 : liste et dossier international relus dans le marché exact', async () => {
+  const fetchJson = jest.fn(async () => ({}));
+  await adapter.loadJourneys(fetchJson, 'KM');
+  await adapter.loadJourney(fetchJson, 'KM', 'INT/77');
+  expect(fetchJson.mock.calls.flat()).toEqual([
+    '/api/admin/workspaces/shipping-customs/market/KM/international',
+    '/api/admin/workspaces/shipping-customs/market/KM/international/INT%2F77'
+  ]);
+});

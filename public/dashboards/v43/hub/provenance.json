@@ -75,6 +75,8 @@
    "T21-info-tag": 1,
    "T22-team-states": 3,
    "T23-kc-legacy": 1,
+   "T26-purchase-navigation": 1,
+   "T25-purchase-actions": 1,
    "T24-gesture-dispatch": 1
   },
   "comments": 3,
@@ -111,8 +113,8 @@
   "removedRanges": 89,
   "replacedBodies": 9,
   "inputSha256": "2bb09f0a2b98626974b02eca6fbf745123b2080dd58fa582b0328841b58f19d2",
-  "outputSha256": "aa826459dfb6b43a59d8ca775377eaf30d9ec48106bd98ba0099419a5b2ac0c8"
+  "outputSha256": "d4244bfb682101071a715b1d885cece46ea3997a0ae7ff9ba30eddfec125f435"
  },
- "hubRenderSha256": "ea600ff0697ac4282c875bcfafb1919b82068f6a717013633c3c6f714178046d",
+ "hubRenderSha256": "334b4f53df0a739c7059a983dbfb7a8b161230724f685e7a0808d8bb91caad7d",
  "note": "moteur servi = actions de lecture seule ; gestes = hub-writer.js (W.*), formulaires hub-views.js"
 }
