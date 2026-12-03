@@ -1,0 +1,37 @@
+name: V43 C downstream — isolated proof
+on:
+  push:
+    branches: [wip/gpt-v43-c-aval-proof]
+    paths: ['.github/workflows/v43-c-aval-proof.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CI: 'true'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '47b1125baa00de44044d5fa9c787c94ce528f156'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact candidate and generated files
+        run: |
+          test "$(git rev-parse HEAD)" = "47b1125baa00de44044d5fa9c787c94ce528f156"
+          node scripts/v43-front-build.js
+          git diff --exit-code
+      - name: Targeted downstream unit contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-shipping-boot.test.js tests/unit/v43-writers.test.js tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-session.test.js tests/unit/v43-relay-adapter-contract.test.js tests/unit/v43-shipping-adapter-contract.test.js
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted Chromium downstream technical fixtures
+        run: npx playwright test v43-shipping-write v43-relay --workers=1
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick --base ef13ab63ba70326b4fccf68f29f9fc21500a5baf
