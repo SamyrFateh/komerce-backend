@@ -210,6 +210,48 @@ describe('Supervision des opérations V43 : rendu extrait de la référence, mod
   });
 });
 
+describe('Alertes & exceptions V43 : rendu extrait de la référence, modèle simulé remplacé par des lecteurs E', () => {
+  const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
+  const act = require('../../scripts/lib/v43-action-reference');
+  const prov = JSON.parse(fs.readFileSync(path.join(V43, 'action', 'provenance.json'), 'utf8'));
+  const served = fs.readFileSync(path.join(V43, 'action', 'action-reference.js'), 'utf8');
+  test('provenance : hash de chaque statement, transformations bornées (occurrence unique), module servi = module du manifeste, page consommatrice', () => {
+    expect(prov.referenceSha256).toBe(sha(html));
+    const regen = act.extractActionReference(js, ast);
+    expect(regen.manifest.statements).toEqual(prov.statements);
+    expect(prov.statements.map(s => s.selector)).toEqual(act.STATEMENTS);
+    expect(regen.manifest.transforms).toEqual(prov.transforms);
+    expect(Object.values(prov.transforms).every(n => n === 1)).toBe(true);
+    expect(sha(served)).toBe(prov.generatedSha256);
+    expect(prov.status).toBe('extracted');
+    expect(require('../../scripts/v43-front/reference-coverage.json').action).toMatchObject({ render: 'extracted', provenance: 'action/provenance.json' });
+    const page = fs.readFileSync(path.join(V43, 'action', 'index.html'), 'utf8');
+    for (const f of ['action-reader.js', 'action-reference.js', 'action-views.js']) expect(page).toContain('/dashboards/v43/action/' + f);
+  });
+  test('aucune fonction ni donnée du modèle simulé n’est déclarée ni appelée ; tout identifiant libre est fourni par l’environnement E', () => {
+    for (const f of act.NOT_CARRIED) expect(new RegExp('(?<![.\\w$])' + f + '\\b').test(served)).toBe(false);
+    expect(served).not.toMatch(/localStorage|Math\.random|\son\w+="|\(mock\)|simulé|AJ01/);
+    const traverse = require('@babel/traverse').default;
+    const parsed = parse(served.replace(/^\/\*.*\*\/\n/, ''), { sourceType: 'script' });
+    const free = new Set(); traverse(parsed, { Program(p) { for (const n of Object.keys(p.scope.globals)) free.add(n); } });
+    expect([...free].sort()).toEqual(['String', 'globalThis', 'window']);
+    const names = ast.program.body.filter(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration').flatMap(n => n.type === 'FunctionDeclaration' ? [n.id.name] : n.declarations.map(d => d.id.name));
+    for (const f of ['exceptions', 'owners', 'scopeEx', 'myEx']) expect(names).toContain(f);
+  });
+  test('le corps est rendu par le module extrait sur les lecteurs E : onglets, totaux serveur, rien d’inventé', () => {
+    require(path.join(V43, 'action', 'action-reference.js'));
+    const reader = require('../../scripts/v43-front/action-reader.js');
+    const h = { esc: x => String(x) };
+    const rows = [{ ref: 'KSG-000001', severity: 'critical', title: 'Retard', owner: 'customs', status: 'open' }, { ref: 'KSG-000002', severity: 'urgent', title: 'Dépôt', owner: 'finance', status: 'acknowledged' }];
+    const S = { role: 'admin', market: 'KM', scope: { name: 'Comores', currency: 'KMF' }, active: { total: 2, rows }, history: { total: 0, rows: [] } };
+    const E = reader.make(S, h, 'Comores'); const ref = globalThis.V43ActionReference(E);
+    let out = ref.body();
+    expect(out).toContain('2 exception(s) · En cours'); expect(out).toContain('KSG-000001'); expect(out).toContain('Transitaire'); expect(out).not.toMatch(/INC-|4 j|6 h/);
+    E.tab = 'En retard'; out = globalThis.V43ActionReference(E).body(); expect(out).toContain('1 exception(s) · En retard'); expect(out).not.toContain('KSG-000002');
+    const none = reader.make({ ...S, active: null, history: null }, h, 'Comores'); expect(none.count('En cours', 0)).toBe('Non projeté');
+  });
+});
+
 describe('Expéditions & douane V43 : corps final de la maquette extrait, modèle simulé remplacé par des lecteurs E', () => {
   const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
   const ship = require('../../scripts/lib/v43-shipping-reference');

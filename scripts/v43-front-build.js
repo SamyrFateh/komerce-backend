@@ -215,6 +215,27 @@ const opsProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documen
 const opsPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Supervision des opérations V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
   + '<script src="/dashboards/v43/ops/ops-adapter.js"></script><script src="/dashboards/v43/ops/ops-reader.js"></script><script src="/dashboards/v43/ops/ops-reference.js"></script><script src="/dashboards/v43/ops/ops-views.js"></script><script src="/dashboards/v43/ops/ops-boot.js"></script></body></html>\n';
+// ---- Alertes & exceptions : corps `exContent` extrait ; modèle simulé (exceptions, owners, scopeEx) remplacé par E (action-reader.js). ----
+const { extractActionReference, extractActionPage, NOT_CARRIED: ACTION_NOT_CARRIED } = require('./lib/v43-action-reference');
+const actionRef = extractActionReference(js, ast);
+const actionPageInfo = extractActionPage(js, ast, finFrame.heading);
+const actionReferenceJs = '/* Généré par scripts/v43-front-build.js depuis la référence gelée V43 R1 (statements repris par nom, transformations bornées : voir provenance.json). Ne pas éditer à la main. */\n'
+  + "(function(root){\n'use strict';\nroot.V43ActionReference=function(E){\n"
+  + "let role=E.role,market=E.market,page='action',period=E.period,tab=E.tab||'';\n"
+  + 'const scopeName=()=>E.scopeLabel();\n'
+  + 'const pages={action:' + JSON.stringify([actionPageInfo.title, actionPageInfo.sub]) + '};\n'
+  + actionRef.code + '\n'
+  + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>exContent(),tab:()=>tab};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+if (/\son\w+="|localStorage/.test(actionReferenceJs)) throw new Error('action-reference : résidu');
+const actionProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'action', status: 'extracted',
+  bodies: ['Alertes & exceptions'], statements: actionRef.manifest.statements, transforms: actionRef.manifest.transforms, notCarried: ACTION_NOT_CARRIED,
+  frame: { headingSha256: actionPageInfo.headingSha256 },
+  consumption: { page: 'action/index.html', scripts: ['/dashboards/v43/action/action-reference.js', '/dashboards/v43/action/action-views.js', '/dashboards/v43/action/action-boot.js'], rendersWith: 'V43ActionReference' },
+  handWritten: ['action-reader.js : lecteurs E (aucun corps de page)', 'action-views.js : refus, sélecteur de marché, Autres actions'],
+  generatedSha256: sha256(actionReferenceJs) }, null, 1) + '\n';
+const actionPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Alertes & exceptions V43</title>'
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
+  + ['adapter', 'reader', 'reference', 'views', 'boot'].map(f => '<script src="/dashboards/v43/action/action-' + f + '.js"></script>').join('') + '</body></html>\n';
 // ---- Expéditions & douane : corps final de la maquette (shippingV4 = lot4ReadOnly('shipping')) extrait ; modèle simulé remplacé par E (shipping-reader.js). ----
 const { extractShippingReference, extractShippingPage, NOT_CARRIED: SHIPPING_NOT_CARRIED } = require('./lib/v43-shipping-reference');
 const shipRef = extractShippingReference(js, ast);
@@ -260,13 +281,14 @@ for (const [id, Name, title, fn] of [['pilot', 'Pilot', 'Pilotage', 'pilotV4'], 
     + ['adapter', 'reader', 'reference', 'views', 'boot'].map(f => '<script src="/dashboards/v43/' + id + '/' + id + '-' + f + '.js"></script>').join('') + '</body></html>\n';
   kpiModules[id] = { [id + '/provenance.json']: prov, [id + '/' + id + '-reference.js']: refJs, [id + '/index.html']: pg };
 }
-const writes = { ...kpiModules.pilot, ...kpiModules.commerce, 'shipping/provenance.json': shippingProvenance, 'shipping/shipping-reference.js': shippingReferenceJs, 'shipping/index.html': shippingPage, 'ops/provenance.json': opsProvenance, 'ops/ops-reference.js': opsReferenceJs, 'ops/index.html': opsPage, 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
+const writes = { 'action/provenance.json': actionProvenance, 'action/action-reference.js': actionReferenceJs, 'action/index.html': actionPage, ...kpiModules.pilot, ...kpiModules.commerce, 'shipping/provenance.json': shippingProvenance, 'shipping/shipping-reference.js': shippingReferenceJs, 'shipping/index.html': shippingPage, 'ops/provenance.json': opsProvenance, 'ops/ops-reference.js': opsReferenceJs, 'ops/index.html': opsPage, 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) writes[id + '/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['action-adapter.js', 'action-reader.js', 'action-views.js', 'action-boot.js']) writes['action/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
@@ -275,7 +297,7 @@ for (const [id, row] of Object.entries(coverage)) {
   const prov = row.provenance && writes[row.provenance];
   if (!prov) throw new Error('destination ' + id + ' déclarée extraite sans preuve de provenance générée');
   const m = JSON.parse(prov);
-  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
+  const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'action' ? 'action-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
 }
 for (const [rel, data] of Object.entries(writes)) {

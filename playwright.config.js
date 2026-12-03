@@ -56,6 +56,7 @@ const DASHBOARD_SPECS = [
   'v43-eco',
   'v43-finance',
   'v43-ops',
+  'v43-action',
   'v43-shipping',
   'v43-pilot',
   'v43-commerce',
