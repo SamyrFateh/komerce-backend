@@ -241,6 +241,19 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
     const reporting = require('../services/financial-journal-reporting');
     if (req.params.view === 'summary') return res.json(await reporting.projection(db, scope));
     if (req.params.view === 'movements') {
+      if (req.query.format === 'csv') {
+        // L'export historique est admin-only ; ne pas élargir cette autorité.
+        if (req.user.role !== 'admin') return res.status(403).json({ code: 'JOURNAL_EXPORT_FORBIDDEN', error: 'Export réservé à l’administrateur.' });
+        if (Object.keys(req.query).some(k => !['format','from','to'].includes(k))) {
+          return res.status(400).json({ code: 'JOURNAL_EXPORT_QUERY_INVALID', error: 'Seule une période explicite est autorisée.' });
+        }
+        const { from, to } = req.query;
+        const code = req.workspaceMarket.code;
+        const csv = await reporting.exportMovementsCsv(db, { marketId: scope.marketId, marketCode: code, from, to });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="komerce-journal-' + code + '-' + from + '-' + to + '.csv"');
+        return res.send(csv);
+      }
       return res.json(await reporting.listMovements(db, { ...scope, state: req.query.state, direction: req.query.direction, limit: req.query.limit, offset: req.query.offset }));
     }
     if (req.params.view === 'documents') return res.json(await reporting.listDocuments(db, scope));

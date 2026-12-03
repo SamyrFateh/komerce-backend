@@ -112,6 +112,26 @@
       ? panel('Opérations de remboursement', '<p class="muted">Parcours administrateur global, tous marchés. Les actes sont soumis aux habilitations et activations serveur ; aucune sortie automatique depuis Finance.</p><a class="primary" data-g8-refund-link="true" href="/g8-remboursements.html" target="_top">Ouvrir les opérations de remboursement</a>')
       : '';
   }
+  function closing(s, now = new Date()) {
+    if (!s.rights.journal || s.market === 'ALL') return panel('Clôtures & exports', np('journal non accessible pour ce périmètre.'));
+    const rc = s.journal?.reconciliation;
+    const eco = s.economicClosing;
+    const labels = { CLOSED: 'Clôturé (ECO)', PROVISIONAL: 'Provisoire (ECO)', REOPENED: 'Réouvert (ECO)' };
+    const close = panel('Clôtures', '<p class="muted">Aucune clôture comptable autonome attestée par ce poste. Le résultat et la décision économique restent dans ECO.</p>'
+      + (eco ? '<p>État économique · période ' + esc(eco.periodStart) + ' : ' + esc(labels[eco.status] || eco.status) + '</p>' : np('état économique non fourni.'))
+      + (s.caps?.destinations?.includes('eco') ? '<button data-km-nav="eco">Consulter Prix & économie</button>' : ''));
+    const control = panel('Journal contre sources · historique du marché', rc && rc.checks.length
+      ? '<p class="muted">Contrôle des sources, toutes périodes. Un rapprochement concordant ne vaut pas clôture.</p>'
+        + tbl(['Contrôle','Journal','Source','Résultat'], rc.checks.map(c => [esc(c.name || '—'),num(c.journal),num(c.source),c.ok?'Concordant':'Écart à traiter']))
+      : np('rapprochement non disponible.'));
+    const admin = s.role === 'admin' && s.caps?.role === 'admin' && s.caps?.destinations?.includes('cash') && /^[A-Z]{2}$/.test(s.market);
+    const y=now.getUTCFullYear(),m=now.getUTCMonth(),from=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10),to=new Date(Date.UTC(y,m+1,1)).toISOString().slice(0,10);
+    const exp = panel('Export du journal', admin
+      ? '<p class="muted">CSV des mouvements de '+esc(s.market)+' uniquement, toutes natures et états. Montants natifs et EUR attestés, sans calcul. Période UTC, fin exclue, 366 jours / 10 000 mouvements maximum. Ce fichier n’est pas un bilan ni une clôture.</p>'
+        + '<form class="v4-form" method="get" target="_blank" action="/api/admin/workspaces/accounting/market/'+esc(s.market)+'/journal/movements"><input type="hidden" name="format" value="csv"><label>Du (inclus) <input name="from" type="date" required value="'+from+'"></label><label>Au (exclu) <input name="to" type="date" required value="'+to+'"></label><button class="primary" type="submit">Exporter le journal CSV</button></form>'
+      : '<p class="muted">Export réservé à l’administrateur. Les lectures du journal restent accessibles suivant les droits du marché.</p>');
+    return close+control+exp;
+  }
   function tabExtras(s, tab) {
     return tab === 'À valider' ? refundHistory(s) + refundActions(s) : '';
   }
@@ -151,11 +171,11 @@
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    const body = tab === 'Clôtures & exports' ? components.tabs(TABS, tab) + closing(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     el.innerHTML = heading + ref.context() + body;
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env, refundHistory, refundActions };
+  const api = { render, TABS, env, refundHistory, refundActions, closing };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
