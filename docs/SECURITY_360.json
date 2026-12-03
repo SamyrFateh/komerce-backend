@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T16:42:44.790Z",
+  "generatedAt": "2026-12-03T01:40:13.346Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 932,
-    "protected": 875,
+    "total": 934,
+    "protected": 877,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -493,6 +493,21 @@
       "level": "PROTECTED",
       "roles": [
         "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/communications/{id}/download",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/communications",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
       ]
     },
     {
