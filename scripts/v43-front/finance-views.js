@@ -107,12 +107,18 @@
         + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
       : np('lecture des remboursements finalisés indisponible pour ce marché.'));
   }
+  function refundEligible(s) {
+    return s.caps?.role===s.role&&s.caps?.destinations?.includes('cash')&&
+      (s.role==='admin'||s.role==='agent_relais'&&s.workspace?.relayScoped===true);
+  }
   function refundActions(s) {
-    // Même accès contextuel que dans le poste comptable canonique. Le parcours
-    // G8 conserve ses gardes admin/staging/PSP et les preuves de chaque writer.
-    return s.role === 'admin' && s.caps?.role === 'admin' && s.caps?.destinations?.includes('cash')
-      ? panel('Opérations de remboursement', '<p class="muted">Parcours administrateur global, tous marchés. Les actes sont soumis aux habilitations et activations serveur ; aucune sortie automatique depuis Finance.</p><a class="primary" data-g8-refund-link="true" href="/g8-remboursements.html" target="_top">Ouvrir les opérations de remboursement</a>')
-      : '';
+    return refundEligible(s)?panel('Opérations de remboursement','<p class="muted">'+(s.role==='admin'?'Parcours administrateur global, tous marchés.':'Remises d’espèces affectées à votre identité au relais.')+' Les actes restent soumis aux habilitations et activations serveur.</p><button class="primary" data-tab="Gérer les remboursements">Ouvrir les opérations de remboursement</button>'):'';
+  }
+  function refundWorkspace(s){
+    if(!refundEligible(s))return panel('Remboursements',np('accès au parcours de remboursement non autorisé.'));
+    return '<section class="panel" id="v43-refund-actions"><h2>Opérations de remboursement · '+(s.role==='admin'?'groupe':'mon relais')+'</h2><p class="muted">Les réservations, décisions et règlements sont distincts. Aucune relance aveugle après une réponse incertaine. Le virement Mobile Money se réalise dans le portail officiel.</p><p id="g8-env" class="muted">Vérification…</p><p id="g8-status" role="status">Chargement de la session…</p>'+
+      (s.role==='admin'?'<a data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html" target="_top">Décisions SAV après reprise</a>':'')+
+      '<div class="toolbar"><h3 id="g8-title">Obligations en attente</h3><button id="g8-refresh" type="button">Actualiser</button></div><div id="g8-list" aria-label="Remboursements disponibles"></div></section>';
   }
   function closing(s, now = new Date()) {
     if (!s.rights.journal || s.market === 'ALL') return panel('Clôtures & exports', np('journal non accessible pour ce périmètre.'));
@@ -132,7 +138,10 @@
       ? '<p class="muted">CSV des mouvements de '+esc(s.market)+' uniquement, toutes natures et états. Montants natifs et EUR attestés, sans calcul. Période UTC, fin exclue, 366 jours / 10 000 mouvements maximum. Ce fichier n’est pas un bilan ni une clôture.</p>'
         + '<form class="v4-form" method="get" target="_blank" action="/api/admin/workspaces/accounting/market/'+esc(s.market)+'/journal/movements"><input type="hidden" name="format" value="csv"><label>Du (inclus) <input name="from" type="date" required value="'+from+'"></label><label>Au (exclu) <input name="to" type="date" required value="'+to+'"></label><button class="primary" type="submit">Exporter le journal CSV</button></form>'
       : '<p class="muted">Export réservé à l’administrateur. Les lectures du journal restent accessibles suivant les droits du marché.</p>');
-    return close+control+exp;
+    const commercial = admin?panel('Exports commerciaux historiques · groupe',
+      '<p class="muted">Tous marchés, indépendamment du marché affiché. Commandes créées durant le mois UTC, hors simulation. Le CSV contient les données de commande et les coordonnées client autorisées aux administrateurs. Le PDF est une synthèse commerciale, pas un résultat ECO ni une clôture.</p>'+
+      '<form class="v4-form" method="get" target="_blank" action="/api/admin/finance/export"><input type="hidden" name="scope" value="global"><label>Mois (1–12) <input name="month" type="number" min="1" max="12" required value="'+(m+1)+'"></label><label>Année <input name="year" type="number" min="2024" max="2099" required value="'+y+'"></label><button class="primary" type="submit">Exporter les commandes CSV · groupe</button><button type="submit" formaction="/api/admin/finance/report">Synthèse commerciale PDF · groupe</button></form>'):'';
+    return close+control+exp+commercial;
   }
   function tabExtras(s, tab) {
     return tab === 'À valider' ? refundHistory(s) + refundActions(s) : '';
@@ -163,6 +172,7 @@
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
     'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<div id="v43-custody-actions"><p class="muted">Lecture des habilitations de garde…</p></div>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
+    'Gérer les remboursements': refundWorkspace,
     'Détail de la refacturation': factures,
     'Contre-écritures de garde': s => root.V43CustodyReversalActions?.eligible(s) ? '<section class="panel" id="v43-custody-reversal-actions"><p class="muted">Lecture des preuves de garde…</p></section>' : panel('Contre-écritures de garde', np('décision centrale requise.')),
     'Gérer les règlements marché': s => root.V43MarketSettlementActions?.eligible(s) ? '<section class="panel" id="v43-market-settlement-actions"><p class="muted">Lecture des règlements…</p></section>' : panel('Règlements marché', np('marché et habilitation requis.')),
@@ -171,7 +181,7 @@
   function render(el, s, tab, period) {
     const ref = root.V43FinanceReference(env(s, tab, period));
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const body = tab === 'Clôtures & exports' ? components.tabs(TABS, tab) + closing(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
@@ -180,6 +190,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env, refundHistory, refundActions, closing };
+  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

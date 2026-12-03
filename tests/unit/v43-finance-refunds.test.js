@@ -24,7 +24,7 @@ test('refus distinct de zéro ; relais ne reçoit aucune projection ni accès op
  expect(views.refundActions(relay)).toBe('');
 });
 test('accès contextuel au parcours canonique seulement admin ; pas de formulaire monétaire dupliqué',()=>{
- const html=views.refundActions(state());expect(html).toContain('href="/g8-remboursements.html"');expect(html).toContain('tous marchés');
- expect(html.includes('<form')).toBe(false);expect(views.refundActions(state(base,'market_operator'))).toBe('');
+ const html=views.refundActions(state());expect(html).toContain('data-tab="Gérer les remboursements"');expect(html).toContain('tous marchés');
+ expect(html.includes('<form')).toBe(false);expect(html.includes('/g8-remboursements.html')).toBe(false);expect(views.refundWorkspace(state())).toContain('id="g8-list"');expect(views.refundActions(state(base,'market_operator'))).toBe('');
  expect(views.refundActions({...state(),caps:{role:'finance',destinations:['cash']}})).toBe('');
 });

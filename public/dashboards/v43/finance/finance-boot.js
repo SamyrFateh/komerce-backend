@@ -37,6 +37,15 @@
       }
       return;
     }
+    if(tab==='Gérer les remboursements'){
+      const host=main.querySelector('#v43-refund-actions'),controller=window.KomerceG8RefundOperator;
+      if(host&&controller&&window.V43FinanceViews.refundEligible(state)){
+        void controller.mount({root:host,document,fetch,expectedRole:state.role,onBusyChange:v=>{posting=v;}}).catch(()=>{
+          if(host.isConnected)host.textContent='Opérations de remboursement indisponibles.';
+        });
+      }
+      return;
+    }
     if (tab === 'Gérer les factures Hub') {
       const host=main.querySelector('#v43-hub-invoice-actions'),actions=window.V43FinanceInvoiceActions;
       if(host && actions?.eligible(state))void actions.mount({root:host,document,fetch,state,
