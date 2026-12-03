@@ -1,0 +1,115 @@
+'use strict';
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @komerce-arch v43-front
+ */
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {parse}=require('@babel/parser');
+const {extractB5}=require('../../scripts/lib/v43-b5-reference');
+const a=require('../../scripts/v43-front/b5-adapter');
+const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+const V43=path.join(__dirname,'../../public/dashboards/v43');
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','communications','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+test('B5 provenance : source gelée, manifestes, corps réellement consommés, pas de prototype',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html'),'utf8');
+ const js=html.slice(html.indexOf('</style><script>')+'</style><script>'.length,html.lastIndexOf('</script>'));
+ const generated=extractB5(js,parse(js,{sourceType:'script'}),sha);
+ for(const [id,v] of Object.entries(generated)){
+  const source=fs.readFileSync(path.join(V43,id,'b5-reference.js'),'utf8'),manifest=JSON.parse(fs.readFileSync(path.join(V43,id,'provenance.json'),'utf8'));
+  expect(source).toBe(v.out);expect(manifest).toEqual(v.manifest);expect(manifest.referenceSha256).toBe(sha(html));
+  require(path.join(V43,id,'b5-reference.js'));
+  const r=globalThis.V43B5Reference({...a.build({caps,id}),title:'Titre',subtitle:'Sous-titre'});
+  if(id==='markets')expect(r.body()).toContain('class="mk43"');else if(id==='communications'){expect(r.body()).toContain('Documents & notifications');expect(r.body()).toContain('Non projeté');}else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
+ }
+});
+test('refus de destination et de marché avant toute lecture métier',async()=>{
+ const fetch=jest.fn();expect(await a.load(fetch,{caps:{...caps,destinations:[]},id:'settings'})).toEqual({denied:true});
+ expect(await a.load(fetch,{caps,id:'settings',market:'CG'})).toEqual({denied:true});expect(fetch).not.toHaveBeenCalled();
+});
+test('configuration : champs exacts, aucun zéro de remplacement, réponse autre marché refusée',async()=>{
+ const read=jest.fn(async()=>({market_code:'KM',name:'Comores',created_at:'2025-01-01'}));
+ const delegated={...caps,role:'market_operator',central:false,markets:[{market_code:'KM',capabilities:['market_config.read']}]};
+ const s=await a.load(read,{caps:delegated,id:'settings',market:'KM'});expect(read).toHaveBeenCalledWith('/api/market-delegation/markets/KM/config');expect(s.configRows).toEqual([['KM','Comores','2025-01-01']]);
+ const wrong=await a.load(async()=>({market_code:'CG',name:'Hors périmètre'}),{caps:delegated,id:'settings',market:'KM'});expect(wrong.configRows).toEqual([['KM','Non projeté','Non projeté']]);
+});
+test('certifications : lecture admin directe selon la surcharge finale, décision du serveur',async()=>{
+ const read=jest.fn(async()=>({providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}));
+ const state=await a.load(read,{caps,id:'providers'});expect(read).toHaveBeenCalledWith('/api/admin/providers/capabilities');expect(state.certificationRows).toEqual([['p','x','E2E','Refusé · GAP']]);
+ read.mockClear();await a.load(read,{caps:{...caps,role:'market_operator',central:false},id:'providers',tab:'Certifications'});expect(read).not.toHaveBeenCalled();
+});
+test('Documentation : uniquement les destinations réellement autorisées',async()=>{
+ const read=jest.fn();const state=await a.load(read,{caps,id:'docs'});jest.isolateModules(()=>require(path.join(V43,'docs','b5-reference.js')));
+ const body=globalThis.V43B5Reference(state).body();expect(body).toContain('data-km-nav="hub"');expect(body).not.toContain('data-km-nav="shipping"');expect(body).toContain('data-b5-golden');expect(read).not.toHaveBeenCalled();
+});
+
+test('Paramètres centraux : les trois renvois propriétaires du rendu final, aucune lecture redondante',async()=>{
+ const fetch=jest.fn();const s=await a.load(fetch,{caps,id:'settings',market:'KM'});
+ expect(fetch).not.toHaveBeenCalled();expect(s.configRows).toBeNull();
+ jest.isolateModules(()=>require(path.join(V43,'settings','b5-reference.js')));
+ const out=globalThis.V43B5Reference(s).body();expect(out).toContain('Politiques et paiements');expect(out).toContain('Référentiel de devises et autorité FX');expect(out).not.toContain('data-b5-tab');
+});
+
+test('Utilisateurs : identités internes et équipes du périmètre, refus avant lecture',async()=>{
+ const denied=jest.fn();expect(await a.load(denied,{caps:{...caps,central:false,role:'market_operator'},id:'users'})).toEqual({denied:true});expect(denied).not.toHaveBeenCalled();
+ const read=jest.fn(async url=>{
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE'}]},{market:{code:'CG'},members:[{full_name:'Secret CG'}]}]};
+  const role=new URL(url,'http://test').searchParams.get('role');
+  return role==='agent_hub'?{total:1,users:[{full_name:'Agent test',email:'agent@example.test',role,account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]};
+ });
+ const s=await a.load(read,{caps,id:'users',market:'KM'});
+ expect(s.users).toEqual([{name:'Agent test',email:'agent@example.test',role:'agent_hub',scopes:['KM'],state:'Activation requise'}]);
+ expect(s.localRows).toEqual([['Equipe KM','market_operator','KM','ACTIVE']]);
+ expect(read.mock.calls.every(([u])=>!u.includes('role=client')&&!u.includes('role=support'))).toBe(true);
+ jest.isolateModules(()=>require(path.join(V43,'users','b5-reference.js')));
+ const h=globalThis.V43B5Reference(s).body();expect(h).toContain('Agent test');expect(h).toContain('Equipe KM');expect(h).not.toContain('Secret CG');expect(h).toContain('disabled');
+});
+test('Utilisateurs : réponse de rôle inattendu, registre non projeté',async()=>{
+ const s=await a.load(async url=>url.endsWith('/central/team-matrix')?null:{total:1,users:[{role:'client',email:'secret@example.test'}]},{caps,id:'users'});
+ expect(s.users).toBeNull();expect(s.localRows).toBeNull();
+});
+
+test('Marchés : registre central, mandat et cycle de vie, aucun état de préparation inventé',async()=>{
+ const reads=[];
+ const read=async url=>{
+  reads.push(url);
+  if(url==='/api/admin/markets')return{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]};
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Responsable KM',is_operating_lead:true}]}]};
+  if(url.endsWith('/control-plane'))return{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}};
+  if(url.endsWith('/team'))return{market:{code:'KM'},members:[]};
+  throw Error(url);
+ };
+ const list=await a.load(read,{caps,id:'markets'});expect(list.marketRows.map(x=>x.code)).toEqual(['KM','DJ']);expect(list.marketRows[0].lead).toBe('Responsable KM');expect(list.marketRows[1].leadKnown).toBe(false);expect(list.selected).toBeNull();
+ jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
+ let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non projeté');
+ const detail=await a.load(read,{caps,id:'markets',selected:'KM'});expect(detail.selected.ready).toBe(true);
+ h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('disabled');
+ h=globalThis.V43B5Reference({...detail,detailTab:'access'}).body();expect(h).toContain('Équipe et accès au marché');expect(h).toContain('Responsable KM');expect(h).toContain('Équipe locale · collaborateurs et agents');
+ h=globalThis.V43B5Reference({...detail,detailTab:'network'}).body();expect(h).toContain('Réseau de relais');expect(h).toContain('Non projeté');
+});
+test('Marchés : autorité locale explicite et refus inter-marchés avant lectures',async()=>{
+ const delegated={...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['team.read']}]};
+ const read=jest.fn(async()=>({market:{code:'KM',name:'Comores',currency:'KMF'},members:[{full_name:'Equipe KM'}]}));
+ expect(await a.load(read,{caps:delegated,id:'markets',market:'CG'})).toEqual({denied:true});expect(read).not.toHaveBeenCalled();
+ const s=await a.load(read,{caps:delegated,id:'markets',market:'KM'});expect(s.selected.code).toBe('KM');expect(s.selected.leadKnown).toBe(false);
+ expect(read.mock.calls.every(([u])=>u==='/api/market-delegation/markets/KM/team')).toBe(true);
+});
+
+test('B5 communications : stable identity, exact scope and source projection',async()=>{
+ const id='invoice:11111111-1111-4111-8111-111111111111';
+ const record={id,kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'};
+ const fetch=jest.fn(async()=>({records:[record],total:1,market_code:'KM'}));
+ const delegated={...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]};
+ expect(await a.load(fetch,{caps:delegated,id:'communications',market:'CG'})).toEqual({denied:true});expect(fetch).not.toHaveBeenCalled();
+ const s=await a.load(fetch,{caps:delegated,id:'communications',market:'KM'});
+ expect(s.communicationRows[0]).toMatchObject({id,reference:'FAC-1',pdfReady:false});
+ jest.isolateModules(()=>require(path.join(V43,'communications','b5-reference.js')));
+ const h=globalThis.V43B5Reference({...s,communicationSelected:id}).body();
+ expect(h).toContain('FAC-1');expect(h).not.toContain('data-b5-cc-download=');
+ const central=await a.load(fetch,{caps,id:'communications',market:'KM'});
+ expect(globalThis.V43B5Reference({...central,communicationSelected:id}).body()).toContain('Télécharger le PDF privé');
+ const wrong=await a.load(async()=>({records:[{...record,market_code:'CG'}],total:1,market_code:'KM'}),{caps:delegated,id:'communications',market:'KM'});
+ expect(wrong.communicationRows).toBeNull();
+ const incomplete=await a.load(async()=>({records:[],total:1,market_code:'KM'}),{caps,id:'communications',market:'KM'});
+ expect(incomplete.communicationRows).toBeNull();
+});

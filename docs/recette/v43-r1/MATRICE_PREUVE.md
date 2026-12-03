@@ -518,3 +518,16 @@ Les lignes `Gestion › Prix & économie (ECO V13)` de l'inventaire ci-dessus so
 | Hors maquette (sous « Autres actions ») | même GET | fenêtre et fuseau de la cohorte, panier moyen, produits actifs vendus, achats sans compte, signaux de décision du serveur ; marge et signaux de rentabilité NON lus | — | admin | — | tests/unit/v43-commerce-boot.test.js | lecture raccordée |
 | Paiements en attente ; prix LOCAL_ACTIVE manquant (nombre) | aucun compteur dans la lecture commerce | « Non certifié » / « Non projeté » | — | — | — | v43-kpi-provenance.test.js | écart nommé |
 | GET à effet d'écriture | aucun parmi les lectures retenues | recherche INSERT/UPDATE/DELETE sur le chemin des services appelés : aucun (closeGroupPeriod, seul INSERT d'ECO, n'est pas appelé) | — | — | — | v43-pilot-adapter-contract.test.js (garde) | vérifié |
+
+## B5 — preuves de lecture, état du report candidat
+
+| Destination | Contrat serveur / preuve | Résidus ouverts |
+|---|---|---|
+| Documentation | 46996569336 / lecture sans écriture | Pixel 5,13 % |
+| Paramètres | 46996569336 / session et config | Pixel 9,855 % |
+| Certifications | 46996569336 / providers capabilities | Pixel 62,357 % |
+| Utilisateurs | 47006535130 / identité + matrice équipes | Pixel, writers lot C |
+| Marchés & responsables | 47008504535 / registre, dossier, équipe, réseau, capacités | Pixel, préparation fine, création agents |
+| Documents & notifications | 47010278863 SQL/contrats ; 47010682738 Chromium | Pixel, grands registres, contexte B4, notifications historiques non liées |
+
+Aucun geste de mutation B5 certifié ; les preuves ci-dessus portent sur les lecteurs et la navigation. Report isolé, sans bascule.

@@ -66,8 +66,9 @@
   },
   "communications": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "communications/provenance.json"
   },
   "eco": {
     "lot": "B2",
@@ -83,27 +84,32 @@
   },
   "markets": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "markets/provenance.json"
   },
   "users": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "users/provenance.json"
   },
   "settings": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "settings/provenance.json"
   },
   "providers": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "providers/provenance.json"
   },
   "docs": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected",
+    "provenance": "docs/provenance.json"
   }
 }

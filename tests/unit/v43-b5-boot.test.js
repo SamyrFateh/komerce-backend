@@ -1,0 +1,29 @@
+'use strict';
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief B5 : boot réel, contexte parent, refus et protection contre lectures obsolètes.
+ */
+const fs=require('fs'),path=require('path');
+const src=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/b5-boot.js'),'utf8');
+const flush=()=>new Promise(r=>setImmediate(r));
+function mount(load){
+ const main={innerHTML:''},listeners={},parent={postMessage:jest.fn()};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'settings',title:'Paramètres',subtitle:'Configuration'}},addEventListener:jest.fn()};
+ const win={parent,V43B5Adapter:{load},V43B5Reference:()=>({body:()=>'<section>Lecture</section>',heading:()=>'<h1>Paramètres</h1>',tab:()=> 'Marchés'}),addEventListener:(k,fn)=>{listeners[k]=fn;}};
+ new Function('window','document','location','fetch',src)(win,doc,{origin:'http://komerce.test'},jest.fn());
+ const message=(market,origin='http://komerce.test',source=parent)=>listeners.message({origin,source,data:{type:'km-v43-b5-market',market}});
+ return{main,parent,message};
+}
+test('aucune lecture avant contexte authentique du shell ; refus du message étranger',async()=>{
+ const load=jest.fn(async()=>({denied:false,caps:{}})),h=mount(load);
+ expect(h.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-b5-ready',destination:'settings'},'http://komerce.test');
+ h.message('KM','http://evil.test');h.message('KM','http://komerce.test',{});h.message('x');
+ expect(load).not.toHaveBeenCalled();
+ h.message('KM');await flush();expect(load).toHaveBeenCalledWith(expect.any(Function),expect.objectContaining({id:'settings',market:'KM'}));expect(h.main.innerHTML).toContain('Lecture');
+});
+test('changement de marché : une ancienne réponse ne peut réafficher le premier marché',async()=>{
+ let resolveOld;const load=jest.fn().mockImplementationOnce(()=>new Promise(r=>{resolveOld=r;})).mockResolvedValueOnce({denied:true});
+ const h=mount(load);h.message('KM');h.message('CG');await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
+ resolveOld({denied:false,caps:{}});await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
+});

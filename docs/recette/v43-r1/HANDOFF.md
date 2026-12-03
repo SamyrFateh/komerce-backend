@@ -23,3 +23,15 @@ Pixel (%) : chaîne 0,898 ; phase Relais 0,998. Résidus nommés : KPI « Comman
 ## Décisions Opus (02/12) restant à faire
 (4) FAIT (`contextual` dans session/capabilities). (ECO) extraction des fonctions de rendu + calcul remplacé par l'adaptateur V13 + test « aucune fonction de calcul de la référence appelée » ; (Relais) provenance de `relay-views.js`. Convergence : Finance reportée (8e0c5b278) ; disque de la machine saturé (35 Mo libres) en fin de session.
 
+
+## B5 — GPT-1 / sous-lot initial
+Extraction Documentation, Paramètres, Prestataires et raccordement des lecteurs canoniques. Candidat `3e8bb68f` : [prévol 46993487267](https://github.com/SamyrFateh/komerce-backend/actions/runs/46993487267) vert, 70 tests unitaires, 4 parcours Chromium fonctionnels acquis, 3 mesures pixel. Écarts 5,13 / 40,38 / 51,628 % : pas de GO visuel. Report préparé sur `cb1cf628b4ea5b5e9252a873bd7d81263ed76b3b` avec préservation des ajouts Sonnet Supervision/Expéditions. Contexte marché B5 transmis à chaque ouverture et retour. Ne pas toucher B3/B4/GPT-3. GPT-2 : #5406 séparée, prévol vert.
+
+### B5 : priorité à la surcharge finale du HTML gelé
+Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` sont réassignées après leur déclaration : côté central, Paramètres contient uniquement les trois liens propriétaires, Prestataires ouvre directement les certifications. Extraction de ces deux expressions AST et hash, suppression des onglets/lectures redondants pour central, fallback délégué conservé. Pas de modification du mock. Pixel à remesurer ; pas de GO sur la mesure initiale. La sélection des autres destinations reste intacte.
+
+### B5 — six destinations, report candidat (03/12)
+- Utilisateurs : 87 unitaires + 2 Chromium, [47006535130](https://github.com/SamyrFateh/komerce-backend/actions/runs/47006535130).
+- Marchés : 106 unitaires + 3 Chromium, [47008504535](https://github.com/SamyrFateh/komerce-backend/actions/runs/47008504535).
+- Communications : 118 unitaires + 2 PostgreSQL isolés, [47010278863](https://github.com/SamyrFateh/komerce-backend/actions/runs/47010278863) ; correction locator seule et Chromium vert [47010682738](https://github.com/SamyrFateh/komerce-backend/actions/runs/47010682738).
+- Artefacts publics exacts issus de ce dernier build, commit 6c091b2 ; candidat reporté sur fc960f975 sans modification de B3/B4. À prouver : prévol rapide du report, parité visuelle, délégation création agents, grands registres, contexte depuis dossiers B4. Les accès PDF délégués restent fermés. Aucun GO de bascule.

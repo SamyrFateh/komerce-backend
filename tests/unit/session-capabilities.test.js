@@ -114,3 +114,23 @@ test('destination contextuelle « purchase » (Achats administratifs) : admin se
   for (const role of ['agent_hub', 'market_operator', 'agent_relais', 'agent_transitaire', 'client', null]) expect(contextualFor({ role })).toEqual([]);
   expect(destinationsFor({ role: 'admin', markets: [] })).not.toContain('purchase');
 });
+
+test('B5: Mon marché et Paramètres suivent les capacités READ existantes sans administration centrale', async () => {
+ setDb({role:'market_operator',memberships:[{market_code:'KM',capability:'team.read'},{market_code:'CG',capability:'market_config.read'}]});
+ const result=await get();
+ expect(result.status).toBe(200);
+ expect(result.body.central).toBe(false);
+ expect(result.body.destinations).toEqual(['markets','settings']);
+ expect(result.body.markets).toEqual([{market_code:'KM',capabilities:['team.read']},{market_code:'CG',capabilities:['market_config.read']}]);
+ for (const role of ['agent_hub','agent_relais','finance','agent_transitaire','client']) {
+  expect(destinationsFor({role,markets:[{market_code:'KM',capabilities:['team.read','market_config.read']}]})).not.toContain('markets');
+  expect(destinationsFor({role,markets:[{market_code:'KM',capabilities:['team.read','market_config.read']}]})).not.toContain('settings');
+ }
+ expect(result.body.destinations).not.toContain('users');
+ expect(db.query.mock.calls.every(([sql])=>/^\s*SELECT/i.test(sql))).toBe(true);
+});
+
+test('B5 communications: métadonnées uniquement par capacité client.read et rôle de marché',()=>{
+ expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]})).toEqual(['communications']);
+ expect(destinationsFor({role:'agent_relais',markets:[{market_code:'KM',capabilities:['client.read']}]})).not.toContain('communications');
+});
