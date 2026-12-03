@@ -1,0 +1,48 @@
+{
+ "destination": "orders",
+ "status": "partial",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:table",
+   "sha256": "95e3fb26f70c1f87c88bab9165f040f0a0439d53dfe130f8eb672e1b81617632"
+  },
+  {
+   "selector": "fn:tabs",
+   "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:infoRows",
+   "sha256": "77daabcfb1e0a16a8d0226008e2f81e5d78a9004c427b19fa9f2e2ab882bf129"
+  },
+  {
+   "selector": "fn:recordContent",
+   "sha256": "c0a6a18e5dceb49d80fcf0812658c3a2a0d20aa987e440385d624b389e7b3070"
+  },
+  {
+   "selector": "expr:table=list",
+   "sha256": "383dc11a255612ca047b0401592dc1f2dbf3816db9d76638096a0af0c1840032"
+  },
+  {
+   "selector": "fragment:render/list-search",
+   "sha256": "294b49ec02c3cacd3c10b430be7757d3b3dc08c39ed578a0ae5e014fd6534c93"
+  },
+  {
+   "selector": "var:businessViews.clients",
+   "sha256": "d3756f4aabc7b2113e5699c789abee11521ee6cb66f51ca86f334150e0a801ff"
+  }
+ ],
+ "transforms": {
+  "tab-csp": 1,
+  "remove-prototype-drawer": 1,
+  "escape-headings": 1
+ },
+ "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
+ "titlesSha256": "7aac60320c7ab19f39a3146e79a21effcfe15c17c55238b68492da26fb484613",
+ "generatedSha256": "7c890184ca1ad7f1547f4fcca933b40d1fdc2a0a662e752b02c598b75f292188",
+ "readerSha256": "639ca26c63901b092469f59519636aca59ace87830c7cd6878fde13f73bd52cc"
+}

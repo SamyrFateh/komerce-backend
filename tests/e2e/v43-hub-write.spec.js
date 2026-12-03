@@ -41,6 +41,7 @@ test('agent Hub : boutons de la maquette, remplir (scan saisi) et impression GET
   const writes = [], reads = []; let allocation;
   await mountHub(page, { role: 'agent_hub', seed, writes, reads, patch,
     onLabel: (u, api) => {
+      if(u.searchParams.get('code')==='KQ1_'+'B'.repeat(32))return {status:200,json:{label:{target_type:'COMBOX',physical_unit_id:'box-KM-AJ01-M-001'}}};
       if (u.searchParams.get('code') !== 'KQ1_' + 'A'.repeat(32)) return { status: 404, json: { code: 'HUB_LABEL_NOT_FOUND' } };
       allocation = api.dossiers.KM.fillable.find(f => f.from_unit_id && Number(f.quantity) > 0);
       if (!allocation) throw Error('fixture sans allocation');
@@ -49,7 +50,11 @@ test('agent Hub : boutons de la maquette, remplir (scan saisi) et impression GET
     onWrite: async () => ({ status: 200, json: { ok: true } }) });
   await pack(page);
   await page.evaluate(() => document.querySelectorAll('details.manual-scan').forEach(d => { d.open = true; }));
-  await page.locator('#boxScan').fill('KM-AJ01-M-001'); await page.locator('[data-do=identify-box]').click();
+  await page.locator('#boxScan').fill('QR-INCONNU'); await page.locator('[data-do=identify-box]').click();
+  await expect(page.locator('#toast')).toContainText('HUB_LABEL_NOT_FOUND');
+  await expect(page.locator('#unitScan')).toHaveCount(0);
+  await page.locator('#boxScan').fill('KQ1_'+'B'.repeat(32)); await page.locator('[data-do=identify-box]').click();
+  await expect(page.locator('#toast')).toContainText('KOMBOX reconnue');
   await page.evaluate(() => document.querySelectorAll('details.manual-scan').forEach(d => { d.open = true; }));
   await page.locator('#unitScan').fill('QR-INCONNU');
   await page.locator('[data-do=scan-unit]').first().click();
@@ -61,9 +66,9 @@ test('agent Hub : boutons de la maquette, remplir (scan saisi) et impression GET
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   expect(writes.length).toBe(1);
   expect(writes[0].method).toBe('POST'); expect(writes[0].path).toMatch(new RegExp('^' + OPS + 'KM/boxes/box-KM-AJ01-M-001/fill$'));
-  expect(writes[0].body).toMatchObject({ box_reference_scan: 'KM-AJ01-M-001', evidence_method: 'SCAN', evidence_code: 'KQ1_' + 'A'.repeat(32), quantity: 1 });
+  expect(writes[0].body).toMatchObject({ box_reference_scan: 'KQ1_'+'B'.repeat(32), evidence_method: 'SCAN', evidence_code: 'KQ1_' + 'A'.repeat(32), quantity: 1 });
   expect(writes[0].body.allocation_id).toBe(allocation.allocation_id); expect(writes[0].body.from_unit_id).toBe(allocation.from_unit_id);
-  expect(reads.filter(x => x === OPS + 'KM/labels/resolve')).toHaveLength(2);
+  expect(reads.filter(x => x === OPS + 'KM/labels/resolve')).toHaveLength(4);
   const unit = await page.locator('[data-wform="issueBoxLabel"] [name=target] option').first().getAttribute('value'), [m, id] = unit.split('|');
   await page.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
   await page.locator('[data-wform="issueBoxLabel"] [data-print=boxes]').click();

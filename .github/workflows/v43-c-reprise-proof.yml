@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '39de25594dd7547f0cbc603c7761d2eea8e28690'
+          ref: '4cb3cb3c4ee2df63f63c905c0ee3a6ed7e54edbb'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,7 +25,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "39de25594dd7547f0cbc603c7761d2eea8e28690"
+          test "$(git rev-parse HEAD)" = "4cb3cb3c4ee2df63f63c905c0ee3a6ed7e54edbb"
           node scripts/v43-front-build.js
           git diff --exit-code
       - name: Targeted C12 and existing label contracts
@@ -34,4 +34,4 @@ jobs:
       - name: Hub gestures Chromium (technical fixtures only)
         run: npx playwright test v43-hub-write --workers=1
       - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick
+        run: npm run pr:preflight -- --quick --base ef13ab63ba70326b4fccf68f29f9fc21500a5baf

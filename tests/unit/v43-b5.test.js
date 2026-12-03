@@ -103,7 +103,7 @@ test('B5 communications : stable identity, exact scope and source projection',as
  expect(await a.load(fetch,{caps:delegated,id:'communications',market:'CG'})).toEqual({denied:true});expect(fetch).not.toHaveBeenCalled();
  const s=await a.load(fetch,{caps:delegated,id:'communications',market:'KM'});
  expect(s.communicationRows[0]).toMatchObject({id,reference:'FAC-1',pdfReady:false});
- jest.isolateModules(()=>require(path.join(V43,'communications','b5-reference.js')));
+ jest.isolateModules(()=>require('../../public/dashboards/v43/communications/b5-reference.js'));
  const h=globalThis.V43B5Reference({...s,communicationSelected:id}).body();
  expect(h).toContain('FAC-1');expect(h).not.toContain('data-b5-cc-download=');
  const central=await a.load(fetch,{caps,id:'communications',market:'KM'});
@@ -112,4 +112,66 @@ test('B5 communications : stable identity, exact scope and source projection',as
  expect(wrong.communicationRows).toBeNull();
  const incomplete=await a.load(async()=>({records:[],total:1,market_code:'KM'}),{caps,id:'communications',market:'KM'});
  expect(incomplete.communicationRows).toBeNull();
+});
+
+test('B5 communications : registre complet après 2000 émissions',async()=>{
+ const records=Array.from({length:2101},(_,i)=>({
+  id:'invoice:11111111-1111-4111-8111-'+String(i).padStart(12,'0'),
+  kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-'+i
+ }));
+ const read=jest.fn(async url=>{
+  const {searchParams}=new URL(url,'https://komerce.test');
+  expect(searchParams.get('market')).toBe('KM');
+  const limit=Number(searchParams.get('limit'));
+  const offset=Number(searchParams.get('offset'));
+  return{records:records.slice(offset,offset+limit),total:records.length,market_code:'KM'};
+ });
+ const result=await a.load(read,{caps,id:'communications',market:'KM'});
+ expect(result.communicationRows).toHaveLength(2101);
+ expect(result.communicationRows.at(-1).reference).toBe('FAC-2100');
+ expect(read).toHaveBeenCalledTimes(11);
+});
+
+test('B5 communications : référence documentaire échappée dans le titre',()=>{
+ const id='invoice:11111111-1111-4111-8111-111111111111';
+ const state=a.build({caps,id:'communications',market:'KM',data:{communications:[
+  {id,kind:'doc',category:'Facture',market_code:'KM',reference:'FACT <A> & B'}
+ ]}});
+ jest.isolateModules(()=>require('../../public/dashboards/v43/communications/b5-reference.js'));
+ const html=globalThis.V43B5Reference({...state,communicationSelected:id}).body();
+ expect(html).toContain('<h2>Détail · FACT &lt;A&gt; &amp; B</h2>');
+});
+
+test('B5 Communications filtre par identifiant de compte et refuse une réponse hors dossier',async()=>{
+ const clientId='11111111-1111-4111-8111-111111111111';
+ const record={id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',client_id:clientId};
+ const read=jest.fn(async()=>({records:[record],total:1,market_code:'KM'}));
+ const args={caps,id:'communications',market:'KM',clientId};
+ expect((await a.load(read,args)).communicationRows).toHaveLength(1);
+ expect(new URL(read.mock.calls[0][0],'https://komerce.test').searchParams.get('client_id')).toBe(clientId);
+ const outside=await a.load(async()=>({records:[{...record,client_id:null}],total:1,market_code:'KM'}),args);
+ expect(outside.communicationRows).toBeNull();
+ read.mockClear();
+ expect((await a.load(read,{...args,clientId:'+2693210000'})).communicationRows).toBeNull();
+ expect(read).not.toHaveBeenCalled();
+});
+
+test('B5 utilisateurs : annuaire complet au-delà de 2 000 comptes pour un rôle',async()=>{
+ const users=Array.from({length:2101},(_,i)=>({id:String(i),role:'agent_hub',full_name:'Agent '+i}));
+ const read=jest.fn(async url=>{
+  if(url.endsWith('/central/team-matrix'))return null;
+  const {searchParams}=new URL(url,'https://komerce.test');
+  const limit=Number(searchParams.get('limit')),offset=Number(searchParams.get('offset'));
+  return searchParams.get('role')==='agent_hub'?{total:users.length,users:users.slice(offset,offset+limit)}:{total:0,users:[]};
+ });
+ const result=await a.load(read,{caps,id:'users'});
+ expect(result.users).toHaveLength(2101);
+ expect(result.users.at(-1).name).toBe('Agent 2100');
+});
+
+test('B5 utilisateurs : une page répétée est refusée',async()=>{
+ const users=Array.from({length:100},(_,i)=>({id:String(i),role:'admin',full_name:'Compte '+i}));
+ const read=async url=>url.endsWith('/central/team-matrix')?null:{total:200,users};
+ const result=await a.load(read,{caps,id:'users'});
+ expect(result.users).toBeNull();
 });

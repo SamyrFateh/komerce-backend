@@ -39,3 +39,29 @@ Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` so
 
 - Alertes & exceptions (B3) : reportée sur la convergence (`850138f8f`) après #5407.
 - Lot C (Opus, 03/12) : groupes 1, 2, H1-H4 reportés depuis le WIP Sonnet ; 8/24 gestes par les boutons de la maquette, 18 sous « Autres actions » avec motif (matrice H1-H4).
+
+## B4 et B5 — candidat en lecture sur la convergence Opus
+- Catalogue et Sourcing : parcours de lecture centraux raccordés sur les lecteurs canoniques, provenance générée. Réglages, filtres avancés, liens inter-dossiers et parité pixel B4 restent ouverts.
+- Stock : quantités physiques et état commercial par marché ; maximum de 200 lignes provenant du lecteur existant. Les invendus sont consultables au global : le lecteur ne fournit pas de preuve de ventilation par marché. Aucun contact client projeté.
+- Commandes : priorités et dossier 360, articles, paiement et historique. Clients : annuaire paginé et dossier central ; la fiche sélectionnée par téléphone n'a pas de variante du lecteur bornée au marché choisi dans le shell.
+- Commande 360 → Documents & notifications : filtre serveur sur la référence exacte et sur le marché choisi. Retour au dossier avec onglet conservé. Client 360 → Communications : filtre par compte canonique, sur projection centrale explicite ; lien absent si aucun compte n’est résolu. La délégation de création Hub/relais et la recette staging restent ouvertes.
+
+### B4 — comparaison Chromium desktop du candidat
+Mesures sur fixtures issues de la référence gelée à 1440 × 900. Capture de `#main` et du bloc correspondant, sans masque de contenu. Rejouer avec `PIXEL_V43=1 npx playwright test v43-b4-pixel`. La comparaison porte sur les entrées de rubrique et les deux onglets Stock. Les dossiers et autres sous-vues restent à mesurer.
+
+| Vue | Écart écran | Écart du bloc | Résidus |
+| --- | ---: | ---: | --- |
+| Catalogue global | 25,596 % | 2,059 % | Bandeau prototype, icônes de produit, trois décomptes de la maquette sans correspondance exacte côté registre et filtres de taxonomie inertes. |
+| Sourcing · Suivi | 49,588 % | 52,106 % | Référence et horodatage canoniques, raccourcis et étapes sans navigation raccordée, libellés de disponibilité et intégrité. Actions signalées lues dans `action_items`, dossier consultable par identifiant fournisseur. |
+| Stock · Disponible | 62,668 % | 1,251 % | Bandeau et pied du prototype, unités de stock issues de l’API, périmètre et plafond du lecteur affichés. |
+| Stock · Invendus | 64,116 % | 0,881 % | Bandeau et pied du prototype, canal et état serveur, périmètre global. |
+| Commandes | 36,612 % | 9,403 % | Population des priorités serveur, onglets et aperçu de la maquette absents, unités non projetées et états serveur. |
+| Clients | 62,364 % | 15,993 % | État du compte non projeté, dernière commande issue du lecteur, pagination serveur, pied du prototype retiré. |
+
+Sourcing · Suivi avant raccordement des actions signalées : 56,070 % sur l'écran. En-têtes issus de la référence rétablis sur Stock, Commandes et Clients. Les mesures sont diagnostiques. La parité visuelle B4 reste ouverte.
+
+
+### B4 structures et finitions B5
+- B4 : source de liste et barre de recherche reprises de la surcharge finale de la maquette. Stock filtre la population effectivement chargée et son détail ne projette ni coordonnées client ni geste d’écriture. Clients utilise le lecteur paginé et le tri canonique Récent ; l’état du compte reste non projeté. Commandes reste sur la population prioritaire ; nombre d’unités et aperçu/onglets non raccordés. Catalogue envoie recherche et états supportés au serveur ; classification fine et catégorie restent ouvertes. Sourcing indique le nombre de lignes d’action servies quand le serveur tronque la liste.
+- B5 : annuaire par rôle et Communications chargés jusqu’au total annoncé, sans plafond client à 2 000. Refus de pagination incohérente. Liens Commande et Client 360 contextualisés et retour au dossier conservé.
+- Délégations B5 : le WIP relais requiert encore une preuve PostgreSQL et un geste intégré. Les grants Hub existants concernent les engagements et paiements fournisseurs ; aucun mandat de création d’agents Hub identifié. Aucune délégation supplémentaire activée par ce candidat.

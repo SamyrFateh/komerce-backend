@@ -6,19 +6,59 @@
  */
 (function (root) {
   'use strict';
-  let deps = null, busy = false;
+  let deps = null, busy = false, activeScan = null;
   const val = (c, sel) => { const e = c.$(sel); return e && e.value != null ? String(e.value).trim() : ''; };
   const need = (v, m) => { if (!v) throw new Error(m); return v; };
   const poRow = (H, ref) => need((H.pos || []).find(p => p.reference === ref), 'Commande fournisseur introuvable dans la lecture serveur.');
   const marketOfGroup = g => String(g || '').split('|')[0];
   const srvBox = (H, bx) => need((H.boxes || []).find(b => b.reference === bx.id && b.market === marketOfGroup(bx.group)), 'KOMBOX absente de la lecture serveur.');
+  // Preuve de sélection du poste, en mémoire uniquement. Le writer vérifie de nouveau le QR.
+  function boxEvidence(H,c,bx) {
+    const sb=srvBox(H,bx), active=c.activeBox?.();
+    if(!activeScan||!active||active.id!==bx.id||activeScan.market!==sb.market||activeScan.unit!==sb.id)
+      throw Error('Scanner d’abord la KOMBOX active.');
+    const group=val(c,'#packFilter');
+    if(group&&group!=='ALL'&&marketOfGroup(group)!==sb.market)throw Error('KOMBOX hors du flux sélectionné.');
+    return activeScan.code;
+  }
+  async function identify(W,H,c,send){
+    activeScan=null;
+    const code=need(val(c,'#boxScan'),'Scanner le QR ou l’alias de la KOMBOX.');
+    const control=c.$('#packFilter'), group=val(c,'#packFilter');
+    const scopes=group&&group!=='ALL'?[marketOfGroup(group)]:[...new Set(Array.from(control?.options||[]).map(o=>marketOfGroup(o.value)).filter(m=>m!=='ALL'&&m))];
+    const markets=scopes.filter(m=>(H.markets||[]).includes(m));
+    if(!markets.length)throw Error('Aucun marché autorisé dans le flux courant.');
+    const matches=[];
+    for(const market of markets){
+      const result=await W.run(send,W.resolveLabel(market,code));
+      if(!result.ok){
+        if(result.status===404&&markets.length>1)continue;
+        throw Error((result.code?result.code+' · ':'')+result.message);
+      }
+      const label=result.data?.label;
+      if(label?.target_type!=='COMBOX'||!label.physical_unit_id)throw Error('Ce scan ne correspond pas à une étiquette KOMBOX.');
+      const rows=(H.boxes||[]).filter(x=>x.market===market&&String(x.id)===String(label.physical_unit_id));
+      if(rows.length!==1)throw Error('KOMBOX absente ou ambiguë dans la lecture serveur.');
+      const sb=rows[0], bx=c.box(sb.reference);
+      if(!bx||bx.state!=='open'||marketOfGroup(bx.group)!==market)throw Error('KOMBOX ouverte hors du flux courant ou indisponible.');
+      matches.push({sb,bx});
+    }
+    if(matches.length!==1)throw Error('KOMBOX inconnue ou ambiguë dans les marchés autorisés.');
+    // Ne pas activer un scan si l'opérateur a changé de champ/flux pendant la lecture.
+    if(val(c,'#boxScan')!==code||val(c,'#packFilter')!==group)throw Error('Le poste a changé : scanner de nouveau la KOMBOX.');
+    const {sb,bx}=matches[0];
+    activeScan={market:sb.market,unit:sb.id,code};
+    c.select(bx);
+    c.tell('KOMBOX reconnue ; scanner les articles.');
+  }
   /** Le scan résout l'allocation réelle dans le marché de la KOMBOX ; jamais de rapprochement par nom, commande ou identifiant de maquette. */
   async function move(W, H, c, a, id, fill, send) {
     const code = need(val(c, '#unitScan'), 'Scanner l’étiquette ARTICLE Komerce.');
     const bx = need(a.startsWith('scan-') ? c.box(id) : c.activeBox(), 'Aucune KOMBOX active.');
-    const sb = srvBox(H, bx), m = sb.market;
+    const sb = srvBox(H, bx), m = sb.market, boxScan = boxEvidence(H,c,bx);
     const result = await W.run(send, W.resolveLabel(m, code));
     if (!result.ok) throw new Error((result.code ? result.code + ' · ' : '') + result.message);
+    if(val(c,'#unitScan')!==code||boxEvidence(H,c,bx)!==boxScan)throw Error('Le poste a changé : scanner de nouveau l’article.');
     const label = result.data?.label;
     if (label?.target_type !== 'ARTICLE' || !label.allocation_id) throw new Error('Ce scan ne correspond pas à une étiquette ARTICLE.');
     const matches = (fill ? H.fillable || [] : sb.contents || []).filter(x =>
@@ -27,7 +67,7 @@
     const target = matches[0];
     if (fill && !target.from_unit_id) throw new Error('Réception source non projetée.');
     if (Number(target.quantity) < 1 || !Number.isFinite(Number(target.quantity))) throw new Error('Quantité disponible non projetée ou insuffisante.');
-    const payload = { allocation_id: target.allocation_id, box_reference_scan: bx.id, evidence_method: 'SCAN', evidence_code: code, quantity: 1 };
+    const payload = { allocation_id: target.allocation_id, box_reference_scan: boxScan, evidence_method: 'SCAN', evidence_code: code, quantity: 1 };
     return fill ? [W.boxFill(m, sb.id, { ...payload, from_unit_id: target.from_unit_id })] : [W.boxUnfill(m, sb.id, payload)];
   }
   const GESTURES = {
@@ -55,22 +95,21 @@
     seal: (W, H, c, a, id) => {
       const bx = need(c.box(id), 'KOMBOX inconnue.'), c0 = c.$('#sealChecked');
       if (!c0 || !c0.checked) throw new Error('Confirmer le contrôle physique avant fermeture.');
-      return [W.boxClose(marketOfGroup(bx.group), srvBox(H, bx).id, { box_reference_scan: bx.id, weight_kg: val(c, '#weight') })];
+      return [W.boxClose(marketOfGroup(bx.group), srvBox(H, bx).id, { box_reference_scan: boxEvidence(H,c,bx), weight_kg: val(c, '#weight') })];
     },
   };
-  /** Sélection de poste (aucune écriture, aucun W.*) : la KOMBOX scannée devient la KOMBOX active de l'agent ; état d'affichage seulement. */
+  /** Sélection de poste : aucune écriture ni persistance, le scan est résolu sur le serveur. */
   const SELECTION = {
-    'identify-box': (c) => { const code = val(c, '#boxScan'), bx = c.box(code); if (!bx) throw new Error('KOMBOX inconnue : scanner la référence d’une KOMBOX lue.'); c.select(bx); },
-    'fill-box': (c, id) => { const f = c.$('#boxScan'); if (f) f.value = id; SELECTION['identify-box'](c); },
+    'identify-box': (W,H,c,id,send) => identify(W,H,c,send),
+    'release-box': (W,H,c) => { activeScan=null; const bx=c.activeBox?.(); if(bx)c.select({id:null,group:bx.group}); c.tell('Poste libéré. Scanner une KOMBOX.'); },
   };
   /** Droits serveur (H.rights, lus de /api/hub/administration) : engagement et paiement = autorisations Hub ; false = non détenue (aucun envoi) ; null = non lu (le serveur tranche). Achat = rôle admin ou agent Hub. */
   const GATE = { engage: 'commitment', 'dir-pay': 'payment', buy: 'po', 'v4-launch': 'po', 'v11-confirm': 'po' };
   const NOGRANT = { commitment: 'Autorisation d’engagement non détenue : elle est attribuée par l’Admin central (lecture serveur).', payment: 'Autorisation de paiement non détenue : elle est attribuée par l’Admin central (lecture serveur).', po: 'Consultation : ce rôle ne peut pas écrire les achats.' };
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */
-  function configure(d) { deps = d; }
+  function configure(d) { deps = d; activeScan = null; }
   async function run(a, id, b, c) {
-    if (SELECTION[a]) { try { SELECTION[a](c, id); } catch (e) { c.tell(e.message, true); } return; }
     if (!deps) return c.tell('Geste indisponible : module non initialisé.', true);
     const H = deps.hub();
     const gate = GATE[a];
@@ -79,9 +118,11 @@
     if (busy) return c.tell('Un envoi est déjà en cours.', true);
     busy = true; if (b) b.disabled = true;
     try {
+      if(SELECTION[a]){try{await SELECTION[a](deps.W,H,c,id,deps.send);}catch(e){c.tell(e.message,true);}return;}
       let reqs;
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
+      if(a==='seal')activeScan=null;
       try { await deps.reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }

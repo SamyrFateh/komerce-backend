@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 test('opérateur CM résout le client uniquement dans ses marchés client.read', async () => {
-  const res = await request(app()).get('/api/admin/entities/clients/%2B2691234567');
+  const res = await request(app()).get('/api/admin/entities/clients/%2B2691234567').query({ include_communications_context: '1' });
 
   expect(res.status).toBe(200);
   expect(res.headers['cache-control']).toContain('no-store');
@@ -137,4 +137,14 @@ test('téléphone invalide est refusé avant accès aux données', async () => {
   expect(res.body.code).toBe('invalid_client_phone');
   expect(mockResolveClient).not.toHaveBeenCalled();
   expect(mockLoadClient360).not.toHaveBeenCalled();
+});
+
+test('seule une demande explicite sur un dossier central active le contexte Communications', async () => {
+  mockRole = 'admin';
+  const res = await request(app()).get('/api/admin/entities/clients/%2B2691234567').query({ include_communications_context: '1' });
+  expect(res.status).toBe(200);
+  expect(mockLoadClient360).toHaveBeenCalledWith(
+    expect.any(Object),
+    { marketIds: null, includeSecurity: true, includeCommunicationsContext: true }
+  );
 });

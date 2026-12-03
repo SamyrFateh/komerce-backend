@@ -74,7 +74,7 @@ describe('build V43 déterministe', () => {
     expect(Object.values(coverage).filter(x=>['B3','B4','B5'].includes(x.lot))).toHaveLength(16);
     for(const [id,row] of Object.entries(coverage)) if(row.render==='extracted'&&id!=='hub') expect(row.provenance).toBe(id==='cash'?'finance/provenance.json':id+'/provenance.json');
     for (const id of ['docs','settings','providers','users','communications']) expect(coverage[id]).toMatchObject({render:'extracted',provenance:id+'/provenance.json'});
-    expect(Object.values(coverage).filter(x=>x.render==='pending')).toHaveLength(5);
+    expect(Object.values(coverage).filter(row=>row.render==='pending')).toHaveLength(0);
   });
   test('cascade : tokens séparés puis les 6 autres feuilles dans l\'ordre d\'origine', () => {
     const html = read(REF), head = html.slice(0, html.indexOf('</style><script>') + 8);
