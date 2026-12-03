@@ -1,0 +1,25 @@
+name: V43 C — isolated GPT context and proof
+on:
+  push:
+    branches: [wip/gpt-v43-c-reprise]
+    paths: ['.github/workflows/v43-c-reprise-proof.yml']
+permissions:
+  contents: read
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b4e8cb84ebfb07fc5d23c252a242ecf36536ff5f
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Carte-first UI dashboard and logistics ownership
+        run: |
+          npm run agent:context -- --pack ui --feature dashboard
+          npm run agent:context -- --pack service --feature logistics
+          npm run arch:impact -- scripts/v43-front/hub-gestures.js
+          npm run arch:impact -- services/hub-opaque-labels.js
