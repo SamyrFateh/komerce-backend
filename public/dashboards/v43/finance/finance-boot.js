@@ -63,6 +63,7 @@
     const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
     if (!mount) { host.textContent = 'File Finance indisponible.'; return; }
     void mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
+      recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,confirm:window.confirm.bind(window)},
       onBusyChange: value => { posting = value; } }).catch(() => {
         if (host.isConnected) host.textContent = 'Lecture de la file Finance impossible.';
       });
