@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'e00bb3aa2b967aaa6f4b31c507bd8b15f3d7d69b'
+          ref: 'c7536f41b2cd488867bcf35ca56cd0c61fe1e4f1'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,24 +25,30 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Feature-first sourcing context
+        run: |
+          npm run agent:context -- --pack service --feature sourcing
+          npm run arch:impact -- routes/admin-sourcing-workspace.js
       - name: Exact candidate and deterministic full reference build
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "e00bb3aa2b967aaa6f4b31c507bd8b15f3d7d69b"
+          test "$(git rev-parse HEAD)" = "c7536f41b2cd488867bcf35ca56cd0c61fe1e4f1"
           V43_OUT=/tmp/v43-first node scripts/v43-front-build.js
           V43_OUT=/tmp/v43-second node scripts/v43-front-build.js
           diff -qr /tmp/v43-first /tmp/v43-second
           node scripts/v43-front-build.js
           node --check public/dashboards/v43/catalog/catalog-surface.js
           node --check public/dashboards/v43/catalog/catalog-boot.js
-          sha256sum public/dashboards/v43/catalog/*
+          node --check public/dashboards/v43/sourcing/sourcing-reference.js
+          node --check public/dashboards/v43/sourcing/sourcing-read.js
+          sha256sum public/dashboards/v43/sourcing/*
           git status --short
       - name: Existing canonical builder and provenance gates
         run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js
       - run: npx playwright install --with-deps chromium
       - name: Targeted Catalogue read-only journeys
-        run: npx playwright test v43-catalogue v43-shell --workers=1
+        run: npx playwright test v43-sourcing v43-shell --workers=1
       - name: Retain generated candidate (no commit, no deployment)
         if: always()
         uses: actions/upload-artifact@v4
@@ -50,6 +56,7 @@ jobs:
           name: v43-catalogue-generated
           path: |
             public/dashboards/v43/catalog/
+            public/dashboards/v43/sourcing/
             public/dashboards/v43/v43-render.js
           if-no-files-found: warn
           retention-days: 7
