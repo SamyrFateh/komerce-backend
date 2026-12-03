@@ -1,4 +1,4 @@
-/* B5 : navigation et lectures serveur, aucun writer. */
+/* B5 : lectures et gestes canoniques bornés au contexte. */
 (async function(){'use strict';
 const main=document.getElementById('main'),id=document.body.dataset.destination;
 const fetchJson=async url=>{const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture refusée');return r.json();};
@@ -6,10 +6,105 @@ let caps=null,market='ALL',tab='',version=0,state=null,query='',selected='',filt
 function emptyCommunicationFilter(){return{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};}
 const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Accès indisponible</h2><p class="muted">Lecture non autorisée ou indisponible.</p></section>';};
 async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();}catch(e){if(v===version){state=null;denied();}}}
-function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='users'&&state.canManageUsers&&window.KomerceCanonicalUsersAdmin){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}}
+function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='markets'&&state.central&&state.selected&&window.KomerceMarketsManagement){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><button class="button" data-b5-market-control="prepare">Préparation, livrabilité et cycle de vie</button></details>');}if(id==='users'&&state.canManageUsers&&window.KomerceCanonicalUsersAdmin){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}}
 document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
 document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
 async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
+let controlOpening=false;
+async function openCentralMarket(action){
+ if(id!=='markets'||!state?.central||controlOpening||main.querySelector('dialog[open]'))return;
+ const adapter=window.V43B5Adapter,component=window.KomerceMarketsManagement;
+ const row=state.selected;
+ const scope=action==='new'?'ALL':row?.code;
+ if(!scope||!['new','prepare','ACTIVE','SUSPENDED'].includes(action))return;
+ if(action==='new'&&market!=='ALL')return;
+ if(action!=='new'&&(!/^[A-Z]{2}$/.test(scope)||!state.marketRows?.some(m=>m.code===scope)))return;
+ if(!component?.mount)return;
+ const v=version;
+ controlOpening=true;
+ const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
+ root.className='kmc-access-panel kmc-markets-mgmt';status.setAttribute('role','status');
+ close.type='button';close.className='button';close.textContent='Fermer';
+ let active=true,busy=false,uncertain=false;
+ const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
+ const base='/api/admin/markets';
+ const read=async url=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const body=await response.json().catch(()=>null);
+  if(!current())throw Error('Contexte modifié');
+  return {response,body};
+ };
+ const checked=async url=>{
+  const {response,body}=await read(url);
+  if(!response.ok||!body)throw Object.assign(Error(body?.error||'Lecture refusée'),{status:response.status,code:body?.code});
+  return body;
+ };
+ const authority=async()=>{
+  const caps=await checked('/api/market-delegation/session/capabilities');
+  if(caps.role!=='admin'||caps.central!==true||!caps.destinations?.includes('markets'))throw Error('Autorité centrale indisponible.');
+ };
+ const allowedRead=url=>url===base||url===base+'/central-authority'||/^\/api\/admin\/markets\/[A-Z]{2}\/(?:control-plane|exit-readiness)$/.test(url)&&(scope==='ALL'||url.split('/')[4]===scope);
+ const guardedFetch=async(url,options={})=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const method=options.method||'GET';
+  if(method==='GET'){
+   if(!allowedRead(url))throw Error('Lecture hors périmètre.');
+   const {response,body}=await read(url);
+   if(response.ok&&url.endsWith('/control-plane')&&body?.market?.code!==url.split('/')[4])throw Error('Marché divergent.');
+   return {ok:response.ok,status:response.status,json:async()=>body};
+  }
+  let body;try{body=JSON.parse(options.body);}catch{throw Error('Données invalides.');}
+  const plan=adapter.centralMarketPlan(scope,url,method,body);
+  if(!plan||busy||uncertain)throw Error('Décision indisponible : relire avant reprise.');
+  busy=true;close.disabled=true;
+  try{
+   await authority();
+   let before=null;
+   if(plan.kind==='provision'){
+    const list=await checked(base);
+    if(!Array.isArray(list.markets)||list.markets.some(m=>m.code===plan.code))throw Error('Marché déjà existant ou liste incomplète.');
+   }else before=await checked(plan.url);
+   if(!adapter.centralMarketAllowed(plan,before,body))throw Error('Préparation ou transition non autorisée.');
+   if(plan.kind==='assignment'&&body.status==='ENDED'){
+    const exit=await checked(base+'/'+plan.code+'/exit-readiness');
+    if(exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
+   }
+   if(!current())throw Error('Contexte modifié');
+   uncertain=true;
+   const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store'});
+   const receipt=await response.json().catch(()=>null);
+   if(!current())throw Error('Contexte modifié');
+   if(!response.ok)throw Object.assign(Error(receipt?.error||'Décision refusée'),{status:response.status,code:receipt?.code});
+   const proof=adapter.centralMarketPlan(scope,url,method,body,receipt);
+   if(!proof||!proof.verify(await checked(proof.url),before))throw Error('Accusé reçu, résultat non confirmé par le contrôle serveur.');
+   uncertain=false;status.textContent='État confirmé par relecture du marché '+plan.code+'.';
+   return {ok:true,status:response.status,json:async()=>receipt};
+  }catch(e){if(current())status.textContent=uncertain?'Décision non confirmée. Fermez puis relisez avant toute reprise.':e.message;throw e;}
+  finally{busy=false;close.disabled=false;}
+ };
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+ dialog.append(close,status,root);main.append(dialog);dialog.showModal();
+ try{
+  await authority();
+  if(['ACTIVE','SUSPENDED'].includes(action)){
+   const currentMarket=await checked(base+'/'+scope+'/control-plane');
+   const target=action;
+   if(adapter.centralMarketAllowed({code:scope,kind:'lifecycle'},currentMarket,{status:target})&&window.confirm(component.confirmMessage(currentMarket.market,{target}))){
+    await guardedFetch(base+'/'+scope+'/lifecycle',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({status:target})});
+   }else status.textContent='Transition non exécutée. Consultez les prérequis.';
+  }
+ }catch(e){if(current()&&!uncertain)status.textContent=e.message;}
+ try{if(current())await component.mount(root,{document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new'});}
+ catch(e){if(current())status.textContent=e.message;}
+ finally{controlOpening=false;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-market-control]');
+ if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl);
+});
 let openingUsers=false;
 async function openCentralUsers(){
  if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;

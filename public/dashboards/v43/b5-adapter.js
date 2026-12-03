@@ -79,13 +79,17 @@ function marketDetail(row,raw,team,network,agents){
    network?.actor_capabilities?.includes(cap));
  return {...row,relays,relayAgents,localTeam,teamActions,networkActions,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,ready:typeof raw?.readiness?.ready_for_activation==='boolean'?raw.readiness.ready_for_activation:null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
 }
-function marketButtonAttrs(act,disabled){
+function marketButtonAttrs(act,disabled,canControl=false){
  if(disabled)return 'disabled';
  const open=/^mkOpen\('([A-Z]{2})'\)$/.exec(act);
  if(open)return 'data-b5-market-open="'+open[1]+'"';
  if(act==='mkBack()')return 'data-b5-market-back';
  if(act==='mkSearch()')return 'data-b5-market-search';
  if(act==="mkTab('access')")return 'data-b5-market-tab="access"';
+ if(canControl&&act==='mkStart()')return 'data-b5-market-control="new"';
+ if(canControl&&/^mkStart\('[A-Z]{2}'\)$/.test(act))return 'data-b5-market-control="prepare"';
+ if(canControl&&act==="mkAsk('ACTIVE')")return 'data-b5-market-control="ACTIVE"';
+ if(canControl&&act==="mkAsk('SUSPENDED')")return 'data-b5-market-control="SUSPENDED"';
  return 'disabled title="Action non raccordée"';
 }
 function projectCommunications(raw,market,codes,isCentral){
@@ -140,7 +144,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
   const configRows=Array.isArray(data.config)?data.config.map(({code,result})=>result?.market_code===code?[code,result.name??NP,result.created_at??NP]:[code,NP,NP]):null;
   const networkRows=Array.isArray(data.network)?data.network.flatMap(({code,result})=>result?.market?.code===code&&Array.isArray(result.relais)?result.relais.map(r=>[r.name??NP,code,r.address??NP,r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP]):[[NP,code,NP,NP]]):null;
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
-  return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,canManageUsers:id==='users'&&central(caps)&&Array.isArray(data.usersManagement?.markets)&&data.usersManagement.markets.length>0,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?(central(caps)?projectTeams(data.teams,codes):projectLocalTeams(data.localTeams)):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,providerMarkets:projectProviders(data.providers),certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
+  return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,canManageUsers:id==='users'&&central(caps)&&Array.isArray(data.usersManagement?.markets)&&data.usersManagement.markets.length>0,buttonAttrs:(act,disabled)=>marketButtonAttrs(act,disabled,id==='markets'&&central(caps)),readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?(central(caps)?projectTeams(data.teams,codes):projectLocalTeams(data.localTeams)):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,providerMarkets:projectProviders(data.providers),certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference='',clientId=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
@@ -222,5 +226,48 @@ function managementPlan(market,kind,url,method,body,receipt){
  }
  return null;
 }
-const api={build,load,managementPlan};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;
+// Central control-plane: closed action vocabulary, exact independent control read.
+function centralMarketPlan(scope,url,method,body,receipt){
+ const base='/api/admin/markets',uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x);
+ if(method!=='POST'||!body||typeof url!=='string')return null;
+ const fresh=(code,kind,verify)=>({code,kind,url:base+'/'+code+'/control-plane',verify:(after,before)=>after?.market?.code===code&&Boolean(verify(after,before))});
+ const p=url===base?[]:url.startsWith(base+'/')?url.slice(base.length+1).split('/'):null;
+ if(!p)return null;
+ const code=p.length?p[0]:body.code;
+ if(!/^[A-Z]{2}$/.test(code)||scope!=='ALL'&&scope!==code)return null;
+ if(!p.length||p.length===2&&p[1]==='reprovision'){
+  if(p.length&&body.operation==='complete_timezone')
+   return fresh(code,'timezone',after=>after.market.business_timezone===body.business_timezone&&receipt?.market?.code===code&&receipt.market.business_timezone===body.business_timezone);
+  if(body.code!==code||body.operation||!body.lead||!uuid(body.central_referent_user_id))return null;
+  return fresh(code,p.length?'reprovision':'provision',after=>{
+   const lead=receipt?.lead;
+   return receipt?.market?.code===code&&after.market.id===receipt.market.id&&after.market.lifecycle_status==='PROVISIONING'&&after.market.is_active===false
+    &&after.market.business_timezone===body.business_timezone&&after.market.currency===body.currency
+    &&after.assignment?.id===receipt.assignment_id&&after.assignment.status==='ACTIVE'
+    &&after.assignment.central_referent_user_id===body.central_referent_user_id
+    &&lead?.kind==='membership'&&after.team?.some(m=>m.membership_id===lead.membership?.id&&m.user_id===lead.user?.id&&m.is_operating_lead===true);
+  });
+ }
+ if(p.length===2&&p[1]==='lifecycle'&&['ACTIVE','SUSPENDED'].includes(body.status))
+  return fresh(code,'lifecycle',after=>receipt?.after?.code===code&&receipt.after.lifecycle_status===body.status&&after.market.id===receipt.after.id&&after.market.lifecycle_status===body.status&&after.market.is_active===(body.status==='ACTIVE'));
+ if(p.length===2&&p[1]==='assignment/status' )return null;
+ if(p.length===3&&p[1]==='assignment'&&p[2]==='status'&&['ACTIVE','SUSPENDED','ENDED'].includes(body.status))
+  return fresh(code,'assignment',after=>uuid(receipt?.assignment_id)&&after.assignment?.id===receipt.assignment_id&&after.assignment.status===body.status&&receipt.status===body.status);
+ if(p.length===2&&p[1]==='delivery-attestations')
+  return fresh(code,'attest',after=>uuid(receipt?.id)&&after.market.id===receipt.market_id&&after.deliveryProof?.proven===true&&after.deliveryProof.attestation?.id===receipt.id&&after.deliveryProof.attestation.evidence_ref===receipt.evidence_ref);
+ if(p.length===4&&p[1]==='delivery-attestations'&&uuid(p[2])&&p[3]==='revoke')
+  return fresh(code,'revoke',(after,before)=>receipt?.id===p[2]&&receipt.market_id===after.market.id&&Boolean(receipt.revoked_at)&&before?.deliveryProof?.attestation?.id===p[2]&&after.deliveryProof?.attestation?.id!==p[2]);
+ return null;
+}
+function centralMarketAllowed(plan,before,body){
+ if(!plan)return false;
+ if(plan.kind==='provision')return before===null;
+ if(before?.market?.code!==plan.code)return false;
+ if(plan.kind==='reprovision')return before.market.lifecycle_status==='PROVISIONING'&&(!before.assignment||before.assignment.status==='ENDED');
+ if(plan.kind==='timezone')return before.market.lifecycle_status==='PROVISIONING'&&before.assignment?.status==='ACTIVE'&&before.market.business_timezone===null;
+ if(plan.kind==='lifecycle')return body.status==='ACTIVE'?['PROVISIONING','SUSPENDED'].includes(before.market.lifecycle_status)&&before.readiness?.ready_for_activation===true:before.market.lifecycle_status==='ACTIVE';
+ if(plan.kind==='assignment')return ['ACTIVE','SUSPENDED'].includes(before.assignment?.status)&&before.assignment.status!==body.status;
+ return ['attest','revoke'].includes(plan.kind);
+}
+const api={build,load,managementPlan,centralMarketPlan,centralMarketAllowed};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;
 })(typeof window!=='undefined'?window:globalThis);

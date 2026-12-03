@@ -276,3 +276,16 @@ test('modification réseau : relecture du même objet et des champs modifiés',(
  expect(plan.verify({market:{code:'KM'},relais:[{id,name:'Ancien'}]})).toBe(false);
  expect(a.managementPlan('KM','network',p,'PUT',{is_active:true})).toBeNull();
 });
+
+test('cycle de vie central : préparation et relecture exacte, pas de fermeture irréversible',()=>{
+ const base='/api/admin/markets/KM/lifecycle',market={id:'m1',code:'KM',lifecycle_status:'PROVISIONING',is_active:false};
+ const body={status:'ACTIVE'},before={market,readiness:{ready_for_activation:true}};
+ const after={...market,lifecycle_status:'ACTIVE',is_active:true};
+ const p=a.centralMarketPlan('KM',base,'POST',body,{after});
+ expect(a.centralMarketAllowed(p,before,body)).toBe(true);
+ expect(a.centralMarketAllowed(p,{...before,readiness:{ready_for_activation:false}},body)).toBe(false);
+ expect(p.verify({market:after})).toBe(true);
+ expect(p.verify({market:{...after,code:'CG'}})).toBe(false);
+ expect(a.centralMarketPlan('CG',base,'POST',body)).toBeNull();
+ expect(a.centralMarketPlan('KM',base,'POST',{status:'CLOSED'})).toBeNull();
+});

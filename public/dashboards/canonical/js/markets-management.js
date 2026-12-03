@@ -361,7 +361,7 @@
     create.type = 'button';
     create.disabled = Boolean(state.wizard?.busy);
     create.addEventListener('click', () => options.onWizardOpen());
-    host.appendChild(create);
+    if(!options.marketCode)host.appendChild(create);
     renderInitialisation(doc, host, state, options);
 
     if (!state.markets.length) {
@@ -446,16 +446,16 @@
     const confirmImpl = options.confirm || ((message) => global.confirm(message));
     const state = { markets: [], gaps: null, feedback: '', feedbackTone: '', pending:false };
     let gapsSeq=0;
-    const ctx = { document: options.document || global.document };
+    const ctx = { document: options.document || global.document,marketCode:options.marketCode||null };
 
     async function load() {
       const payload = await request(fetchImpl, '/api/admin/markets');
-      state.markets = Array.isArray(payload.markets) ? payload.markets : [];
+      state.markets = Array.isArray(payload.markets) ? payload.markets.filter(m=>!ctx.marketCode||m.code===ctx.marketCode) : [];
     }
     function paint() { render(host, state, ctx); }
 
     ctx.onWizardOpen = async () => {
-      if (state.wizard) return;
+      if (state.wizard||ctx.marketCode) return;
       try {
         const authority = await request(fetchImpl, '/api/admin/markets/central-authority');
         state.wizard = { step: 0, values: { minor_unit: '0' }, authority, error: '', busy: false };
@@ -600,6 +600,8 @@
       state.feedbackTone = 'critical';
     }
     paint();
+    if(options.openWizard&&!ctx.marketCode)await ctx.onWizardOpen();
+    if(ctx.marketCode&&state.markets.length===1)await ctx.onGaps(state.markets[0]);
     return state;
   }
 

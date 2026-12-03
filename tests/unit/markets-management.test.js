@@ -247,3 +247,9 @@ test('historical market resumes its original identity in the wizard without crea
   expect(form.fields.minor_unit.value).toBe('0');
   expect(fetchImpl.mock.calls.every(([,options])=>options.method==='GET')).toBe(true);
 });
+
+test('la surface embarquée permet un dossier marché unique et un assistant explicite',()=>{
+ const src=require('fs').readFileSync(require('path').join(__dirname,'../../public/dashboards/canonical/js/markets-management.js'),'utf8');
+ expect(src).toContain('payload.markets.filter(m=>!ctx.marketCode||m.code===ctx.marketCode)');
+ expect(src).toContain('if(options.openWizard&&!ctx.marketCode)await ctx.onWizardOpen()');
+});
