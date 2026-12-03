@@ -157,6 +157,7 @@ test('projection marché filtre toutes les facettes transactionnelles et masque 
   const payload = await client360.loadClient360(resolvedClient(), {
     marketIds: [MARKET_CM],
     includeSecurity: false,
+    includeCommunicationsContext: true,
   });
 
   expect(payload.scope).toEqual({
@@ -164,6 +165,7 @@ test('projection marché filtre toutes les facettes transactionnelles et masque 
     markets: [{ code: 'CM', name: 'Cameroun', currency: 'XAF' }],
   });
   expect(payload.shared_lists).toEqual([]);
+  expect(payload.communications).toBeUndefined();
   expect(payload.security).toEqual({ visibility: 'restricted' });
   expect(payload.summary.shared_lists).toBe(0);
   expect(payload.orders[0].reference).toBe('CMD-CM-001');
@@ -208,4 +210,13 @@ test('marketFilter échoue fermé quand aucun marché n’est autorisé', () => 
   // L2 : vue réelle par défaut ; périmètre de recette explicite = inverse.
   expect(client360.marketFilter('o', null, 2)).toEqual({ sql: ' AND o.simulation_scope IS NULL', params: [] });
   expect(client360.marketFilter('o', null, 2, 'RCT1')).toEqual({ sql: ' AND o.simulation_scope = $2', params: ['RCT1'] });
+});
+
+test('le contexte Communications est explicite et borné au compte central résolu', async () => {
+  installLoadFixtures();
+  const options = { marketIds: null, includeSecurity: true, includeCommunicationsContext: true };
+  const payload = await client360.loadClient360(resolvedClient(), options);
+  expect(payload.communications).toEqual({ client_id: USER_ID });
+  const guest = await client360.loadClient360({ ...resolvedClient(), user_id: null }, options);
+  expect(guest.communications).toBeUndefined();
 });

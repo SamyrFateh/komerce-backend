@@ -141,3 +141,17 @@ test('B5 communications : référence documentaire échappée dans le titre',()=
  const html=globalThis.V43B5Reference({...state,communicationSelected:id}).body();
  expect(html).toContain('<h2>Détail · FACT &lt;A&gt; &amp; B</h2>');
 });
+
+test('B5 Communications filtre par identifiant de compte et refuse une réponse hors dossier',async()=>{
+ const clientId='11111111-1111-4111-8111-111111111111';
+ const record={id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',client_id:clientId};
+ const read=jest.fn(async()=>({records:[record],total:1,market_code:'KM'}));
+ const args={caps,id:'communications',market:'KM',clientId};
+ expect((await a.load(read,args)).communicationRows).toHaveLength(1);
+ expect(new URL(read.mock.calls[0][0],'https://komerce.test').searchParams.get('client_id')).toBe(clientId);
+ const outside=await a.load(async()=>({records:[{...record,client_id:null}],total:1,market_code:'KM'}),args);
+ expect(outside.communicationRows).toBeNull();
+ read.mockClear();
+ expect((await a.load(read,{...args,clientId:'+2693210000'})).communicationRows).toBeNull();
+ expect(read).not.toHaveBeenCalled();
+});

@@ -97,6 +97,8 @@ router.get(
       const payload = await client360.loadClient360(req.client360Client, {
         marketIds: req.client360Access.marketIds,
         includeSecurity: req.client360Access.includeSecurity,
+        ...(req.client360Access.mode === 'global' && req.query.include_communications_context === '1'
+          ? { includeCommunicationsContext: true } : {}),
         simulationScope: req.client360Access.simulationScope,
       });
       return res.json(payload);

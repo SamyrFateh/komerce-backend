@@ -23,7 +23,7 @@ const MODULES={action:['Alertes & exceptions','/dashboards/v43/action/index.html
 MODULES.stock=['Stock local & invendus','/dashboards/v43/stock/index.html'];
 const RECORD_MODULES={orders:['Commandes','/dashboards/v43/orders/index.html'],clients:['Clients','/dashboards/v43/clients/index.html']};
 Object.assign(MODULES,RECORD_MODULES);
-let communicationOrder='';
+let communicationContext={};
 function sendRecordsMarket(kind){
   if(RECORD_MODULES[kind])frames[kind]?.contentWindow?.postMessage({type:'km-v43-records-market',market},location.origin);
 }
@@ -31,12 +31,15 @@ window.addEventListener('message',event=>{
   if(event.origin!==location.origin)return;
   const target=event.data?.destination;
   if(event.data?.type==='km-v43-records-ready'&&RECORD_MODULES[target]&&event.source===frames[target]?.contentWindow)sendRecordsMarket(target);
-  const reference=event.data?.orderReference;
-  if(event.data?.type==='km-v43-order-communications'&&page==='orders'&&event.source===frames.orders?.contentWindow&&
-    S.destinations.includes('communications')&&typeof reference==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(reference)){
-    communicationOrder=reference;
-    changePage('communications');
-  }
+  if(event.data?.type!=='km-v43-record-communications'||!RECORD_MODULES[page]||event.source!==frames[page]?.contentWindow||
+    !S.destinations.includes('communications'))return;
+  const {orderReference,clientId}=event.data;
+  if(page==='orders'&&typeof orderReference==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(orderReference)){
+    communicationContext={orderReference};
+  }else if(page==='clients'&&typeof clientId==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(clientId)){
+    communicationContext={clientId};
+  }else return;
+  changePage('communications');
 });
 
 const frames={};
@@ -68,17 +71,17 @@ function render(){
   }
   kmNavRender();
 }
-$('market').onchange=e=>{communicationOrder='';market=e.target.value;closeDrawer();render()};
+$('market').onchange=e=>{communicationContext={};market=e.target.value;closeDrawer();render()};
 $('period').onchange=e=>{period=e.target.value;render();sendPeriod()};
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closeDrawer()};
 new ResizeObserver(()=>document.documentElement.style.setProperty('--km-shell-height',($('nav').getBoundingClientRect().height+document.querySelector('body>header').getBoundingClientRect().height)+'px')).observe($('nav'));
 // ---- B5 : destinations et contexte du shell (section dédiée) ----
 const B5_MODULES={docs:['Documentation','/dashboards/v43/docs/index.html'],settings:['Paramètres','/dashboards/v43/settings/index.html'],providers:['Prestataires','/dashboards/v43/providers/index.html'],users:['Utilisateurs & équipes','/dashboards/v43/users/index.html'],markets:['Marchés & responsables','/dashboards/v43/markets/index.html'],communications:['Documents & notifications','/dashboards/v43/communications/index.html']};
 Object.assign(MODULES,B5_MODULES);
-function sendB5Market(kind){if(B5_MODULES[kind]&&frames[kind]?.contentWindow)frames[kind].contentWindow.postMessage({type:'km-v43-b5-market',market,orderReference:kind==='communications'?communicationOrder:''},location.origin);}
+function sendB5Market(kind){if(B5_MODULES[kind]&&frames[kind]?.contentWindow)frames[kind].contentWindow.postMessage({type:'km-v43-b5-market',market,...(kind==='communications'?communicationContext:{})},location.origin);}
 window.addEventListener('message',e=>{const k=e.data?.destination;if(e.origin===location.origin&&e.data?.type==='km-v43-b5-ready'&&B5_MODULES[k]&&frames[k]?.contentWindow===e.source)sendB5Market(k);});
 // Le même contexte est transmis aussi lors d'un retour depuis un autre module.
 const showModuleBeforeB5=showModule;
-showModule=function(kind){if(kind!=='communications')communicationOrder='';showModuleBeforeB5(kind);sendB5Market(kind);};
+showModule=function(kind){if(kind!=='communications')communicationContext={};showModuleBeforeB5(kind);sendB5Market(kind);};
 
 render();

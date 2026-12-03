@@ -402,6 +402,8 @@ async function loadClient360(client, options = {}) {
       days_since_last_order: p.days_since_last_order == null ? null : Number(p.days_since_last_order),
     }),
     scope: publicScope(mode, marketsResult.rows),
+    ...(includeAccountFacets && options.includeCommunicationsContext === true
+      ? { communications: Object.freeze({ client_id: client.user_id }) } : {}),
     simulation: simulationView(options.simulationScope),
     // Fuseau métier de la fiche = marché de la dernière commande (chaque commande porte aussi le sien).
     business_timezone: orders[0] ? orders[0].business_timezone : resolveBusinessTimezone(null).timezone,

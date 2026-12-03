@@ -89,17 +89,23 @@ function projectCommunications(raw,market,codes,isCentral){
  }
  return rows;
 }
-async function loadCommunications(fetchJson,market,orderReference){
+async function loadCommunications(fetchJson,market,{orderReference,clientId}){
+ if(typeof orderReference!=='string'||!/^[A-Za-z0-9_-]{0,80}$/.test(orderReference)||
+    typeof clientId!=='string'||(clientId&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(clientId))||(orderReference&&clientId))return null;
  const rows=[];
  const limit=200;
- const scope=(market==='ALL'?'':'&market='+encodeURIComponent(market))+(orderReference?'&order_reference='+encodeURIComponent(orderReference):'');
+ const scope=new URLSearchParams({limit:String(limit),offset:'0'});
+ if(market!=='ALL')scope.set('market',market);
+ if(orderReference)scope.set('order_reference',orderReference);
+ if(clientId)scope.set('client_id',clientId.toLowerCase());
  let total=null;
  do {
   const offset=rows.length;
-  const result=await fetchJson('/api/admin/communications?limit='+limit+'&offset='+offset+scope);
+  scope.set('offset',String(offset));
+  const result=await fetchJson('/api/admin/communications?'+scope);
   if(!Array.isArray(result?.records)||!Number.isSafeInteger(result.total)||result.total<0||result.market_code!==(market==='ALL'?null:market))return null;
   if(total!==null&&total!==result.total)return null;
-  if(orderReference&&result.records.some(row=>row.order_reference!==orderReference))return null;
+  if(result.records.some(row=>(orderReference&&row.order_reference!==orderReference)||(clientId&&row.client_id!==clientId.toLowerCase())))return null;
   if(result.records.length!==Math.min(limit,result.total-offset))return null;
   total=result.total;
   rows.push(...result.records);
@@ -116,7 +122,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
   return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
-async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference=''}){
+async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference='',clientId=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
   const first=build({caps,id,market,tab});if(first.denied)return first;
   const safe=async u=>{try{return await fetchJson(u);}catch{return null;}};
@@ -142,7 +148,7 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderRefe
     if(networkAllowed)[data.networkDetail,data.relayAgents]=await Promise.all([safe('/api/market-delegation/markets/'+target+'/network/relais'),safe('/api/market-delegation/markets/'+target+'/network/relais-agents')]);
    }
   }
-  if(id==='communications')data.communications=typeof orderReference==='string'&&/^[A-Za-z0-9_-]{0,80}$/.test(orderReference)?await loadCommunications(fetchJson,market,orderReference).catch(()=>null):null;
+  if(id==='communications')data.communications=await loadCommunications(fetchJson,market,{orderReference,clientId}).catch(()=>null);
   return{...build({caps,id,market,tab,data}),caps};
 }
 const api={build,load};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;

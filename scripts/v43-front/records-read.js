@@ -18,6 +18,7 @@
   const marketCodes=(caps.markets??[]).map(entry=>entry.market_code).filter(code=>/^[A-Z]{2}$/.test(code));
   const indexEndpoint=orders?'/api/admin/dashboard/orders':'/api/admin/entities/clients';
   const allowedReference=ref=>typeof ref==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(ref);
+  const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
   let market='ALL',rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',pending;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path){
@@ -73,11 +74,15 @@
     if(tab==='Historique')return view.table(['Événement','Date'],(payload.timeline??[]).map(row=>[row.title??row.type,row.at??row.created_at]));
     return view.infoRows([['Compte',payload.client.name],['Commandes',payload.summary?.orders_total],['Première commande',payload.client.first_order_at],['Dernière commande',payload.client.last_order_at]]);
   }
+  function communicationsContext(){
+    if(orders&&allowedReference(record?.order?.reference))return {orderReference:record.order.reference};
+    if(!orders&&allowedClientId(record?.communications?.client_id))return {clientId:record.communications.client_id};
+    return null;
+  }
   function recordView(){
     const view=window.V43RecordsView({esc,tab,list:false});
     const title=orders?'Commande 360':'Client 360';
-    const reference=record.order?.reference;
-    const communications=orders&&allowedReference(reference)&&caps.destinations.includes('communications')&&window.parent!==window
+    const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
       view.tabs(view.labels[id])+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications;
@@ -85,7 +90,8 @@
   async function open(i){
     if(!canOpen(i))return;
     const key=orders?rows[i].reference:rows[i].phone;
-    const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key));
+    const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
+    const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
     if(!result)return;
     const valid=orders?result.order?.reference===key&&(market==='ALL'||result.order.market?.code===market):result.client?.phone===key&&result.scope?.mode==='global';
     if(!valid){main.innerHTML=notProjected+'<button class="link" data-record-command="back">Retour à la liste</button>';return;}
@@ -103,8 +109,9 @@
     if(action==='back'){pending?.abort();record=null;listView();}
     if(action==='previous'&&page>1){page--;loadList();}
     if(action==='next'&&page<totalPages){page++;loadList();}
-    if(action==='communications'&&record?.order&&allowedReference(record.order.reference)){
-      window.parent.postMessage({type:'km-v43-order-communications',orderReference:record.order.reference},location.origin);
+    if(action==='communications'){
+      const context=communicationsContext();
+      if(context)window.parent.postMessage({type:'km-v43-record-communications',...context},location.origin);
     }
   });
   main.addEventListener('submit',event=>{
