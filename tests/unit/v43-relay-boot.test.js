@@ -48,3 +48,28 @@ test('poste en consultation : aucune écriture ni préparation',async()=>{
   const t=await mount(false);await t.receive();await t.gestures.run('pickup-auth','K1',null,t.c);await t.gestures.run('pickup-open','K1',null,t.c);
   expect(t.calls).toEqual([]);expect(t.SES.prepare).not.toHaveBeenCalled();
 });
+
+test('GET de session en échec : suspend et reprend par GET seul, sans réémission du secret',async()=>{
+  const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js'); S.clear();
+  Object.assign(t.SES,S); t.W.sessionRead=id=>({op:'read',id}); t.W.sessionScan=id=>({op:'scan',id}); t.W.sessionConfirm=id=>({op:'confirm',id});
+  await t.gestures.run('pickup-open','K1',null,t.c);
+  const p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();
+  t.finish({ok:true,data:{sessionId:'S1',orders:[{reference:'K1',available:3,scanned:1}]}});await flush();
+  expect(t.calls).toEqual(['open','read']);t.finish({ok:false,status:503,code:'READ_DOWN',message:'Lecture impossible'});await p;
+  expect(S.id()).toBe('S1');expect(S.authorized()).toBe(false);expect(S.scanned()).toBe(0);
+  await t.gestures.run('phone-submit','',null,t.c);await t.gestures.run('pickup-finish','K1',null,t.c);
+  expect(t.calls).toEqual(['open','read']);
+  const retry=t.gestures.run('pickup-auth','K1',null,t.c);await flush();
+  expect(t.calls).toEqual(['open','read','read']);
+  t.finish({ok:true,data:{sessionId:'S1',status:'OPEN',orders:[{reference:'K1',available:3,scanned:2}]}});await retry;
+  expect(S.authorized()).toBe(true);expect(S.scanned()).toBe(2);expect(t.tells.at(-1)).toEqual(['Session relue par le serveur.']);S.clear();
+});
+test('refus de périmètre à la relecture : la session est supprimée',async()=>{
+  const t=await mount(); const S=require('../../scripts/v43-front/relay-session.js');S.clear();Object.assign(t.SES,S);
+  t.W.sessionRead=id=>({op:'read',id});
+  await t.gestures.run('pickup-open','K1',null,t.c);
+  const p=t.gestures.run('pickup-auth','K1',null,t.c);await flush();
+  t.finish({ok:true,data:{sessionId:'S1',orders:[{reference:'K1',available:1,scanned:0}]}});await flush();
+  t.finish({ok:false,status:403,code:'FORBIDDEN',message:'Refus'});await p;
+  expect(S.id()).toBeNull();expect(S.active()).toBe(false);expect(t.calls).toEqual(['open','read']);S.clear();
+});
