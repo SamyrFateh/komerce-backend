@@ -1,0 +1,260 @@
+/* V43 compact chrome. Native controls remain the source of options and change events. */
+(() => {
+  const marketCodes = new Set(['KM', 'CG', 'CM', 'DJ', 'YT']);
+  const marketControls = new WeakMap();
+  const isShell = Boolean(document.getElementById('km-global-navigation'));
+  const embedded = window.parent !== window;
+  let context = {};
+  let listId = 0;
+  let lastPresentation = '';
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function marketLabel(node, code, label) {
+    node.replaceChildren();
+    if (marketCodes.has(code)) {
+      const flag = element('img', '');
+      flag.src = '/dashboards/canonical/assets/flags/' + code + '.svg';
+      flag.alt = '';
+      flag.setAttribute('aria-hidden', 'true');
+      node.append(flag);
+    }
+    node.append(document.createTextNode(code === 'ALL' ? 'Tous les marchés autorisés' : label));
+  }
+
+  function enhanceMarket(select) {
+    let control = marketControls.get(select);
+    if (!control) {
+      const wrapper = element('span', 'km-market');
+      const trigger = element('button', 'km-market-trigger');
+      trigger.type = 'button';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      if (select.closest('header')) trigger.setAttribute('aria-label', 'Périmètre global');
+      trigger.setAttribute('aria-expanded', 'false');
+      const list = element('div', 'km-market-list');
+      list.id = 'km-market-options-' + (++listId);
+      list.setAttribute('popover', 'auto');
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', 'Marché');
+      trigger.setAttribute('aria-controls', list.id);
+
+      function close(restoreFocus) {
+        if (list.matches(':popover-open')) list.hidePopover();
+        if (restoreFocus && trigger.isConnected) trigger.focus();
+      }
+
+      function open() {
+        const options = [...select.options].filter(option => !option.hidden && !option.disabled);
+        if (!options.length || select.disabled) return;
+        list.replaceChildren(...options.map(option => {
+          const choice = element('button', 'km-market-option');
+          choice.type = 'button';
+          choice.tabIndex = -1;
+          choice.setAttribute('role', 'option');
+          choice.setAttribute('aria-selected', String(option.selected));
+          marketLabel(choice, option.value, option.text);
+          choice.addEventListener('click', () => {
+            close(true);
+            if (select.value === option.value) return;
+            select.value = option.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          return choice;
+        }));
+        list.showPopover();
+        const rect = trigger.getBoundingClientRect();
+        const below = window.innerHeight - rect.bottom;
+        const above = rect.top;
+        const upwards = below < list.scrollHeight + 8 && above > below;
+        list.style.maxHeight = Math.max(0, (upwards ? above : below) - 8) + 'px';
+        list.style.maxWidth = 'calc(100vw - 16px)';
+        list.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - list.offsetWidth - 8)) + 'px';
+        list.style.top = (upwards ? rect.top - list.offsetHeight - 4 : rect.bottom + 4) + 'px';
+        (list.querySelector('[aria-selected="true"]') || list.firstElementChild).focus();
+      }
+
+      trigger.addEventListener('click', () => list.matches(':popover-open') ? close(true) : open());
+      trigger.addEventListener('keydown', event => {
+        if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+        event.preventDefault();
+        open();
+      });
+      list.addEventListener('keydown', event => {
+        if (event.key === 'Escape' || event.key === 'Tab') {
+          if (event.key === 'Escape') event.preventDefault();
+          close(true);
+          return;
+        }
+        const keys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const options = [...list.children];
+        const index = options.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+        options[next].focus();
+      });
+      list.addEventListener('toggle', () => trigger.setAttribute('aria-expanded', String(list.matches(':popover-open'))));
+      select.before(wrapper);
+      wrapper.append(select, trigger, list);
+      select.tabIndex = -1;
+      select.setAttribute('aria-hidden', 'true');
+      control = { wrapper, trigger, close, signature: '' };
+      marketControls.set(select, control);
+      select.addEventListener('change', refresh);
+    }
+    const option = select.selectedOptions[0];
+    const signature = JSON.stringify([option?.value, option?.text, select.hidden, select.disabled,
+      Array.from(select.options, item => [item.value, item.text, item.disabled, item.hidden])]);
+    if (signature === control.signature) return;
+    control.signature = signature;
+    control.close(false);
+    control.wrapper.hidden = select.hidden || !option;
+    control.trigger.disabled = select.disabled;
+    if (option) {
+      marketLabel(control.trigger, option.value, option.text);
+      if (select.closest('header')) control.trigger.setAttribute('aria-label', 'Périmètre global · ' + control.trigger.textContent);
+    }
+  }
+
+  function contextControl(type, spec) {
+    const select = element('select', '');
+    select.dataset.compact = type;
+    select.setAttribute('aria-label', spec.label);
+    for (const { value, text } of spec.options) select.add(new Option(text, value));
+    select.value = spec.value;
+    select.addEventListener('change', () => send(type, select.value));
+    return select;
+  }
+
+  function send(action, value) {
+    window.parent.postMessage({ type: 'km-v43-compact-action', action, value }, location.origin);
+  }
+
+  function getHero(main) {
+    const declared = main.querySelector('.cg-detail-head');
+    if (declared) return declared;
+    const title = main.querySelector('h1');
+    if (!title) {
+      let header = main.querySelector(':scope > .km-compact-return');
+      if (!context.back) {
+        header?.remove();
+        return null;
+      }
+      if (!header) {
+        header = element('div', 'km-compact-return');
+        main.prepend(header);
+      }
+      return header;
+    }
+    main.querySelector(':scope > .km-compact-return')?.remove();
+    const existing = title.closest('.heading, .v41-head, .pack-head, .hub-review-header, .top, .row.spread');
+    if (existing) return existing;
+    const parent = title.parentElement;
+    if (parent.matches('.km-compact-hero')) return parent;
+    const header = element('div', 'km-compact-hero');
+    title.before(header);
+    const previous = header.previousElementSibling;
+    if (previous?.matches('button[data-record-command="back"], .eyebrow')) header.append(previous);
+    const subtitle = title.nextElementSibling;
+    header.append(title);
+    if (subtitle?.matches('.sub')) header.append(subtitle);
+    return header;
+  }
+
+  function addContext(hero, main) {
+    if (!embedded || isShell) return;
+    const localMarket = main.querySelector('select:is(#market, #scope):not([data-compact])');
+    const localPeriod = main.querySelector('select#period');
+    const returnOnly = hero.classList.contains('km-compact-return');
+    const data = { back: context.back, label: localMarket || returnOnly ? '' : context.label,
+      market: localMarket || returnOnly ? null : context.market, period: localPeriod || returnOnly ? null : context.period };
+    let slot = hero.querySelector(':scope > .km-compact-context');
+    const signature = JSON.stringify(data);
+    const presentation = JSON.stringify([Boolean(data.market), Boolean(data.period)]);
+    if (presentation !== lastPresentation) {
+      lastPresentation = presentation;
+      window.parent.postMessage({
+        type: 'km-v43-compact-presentation',
+        market: Boolean(data.market),
+        period: Boolean(data.period),
+      }, location.origin);
+    }
+    if (slot?.dataset.context === signature) return;
+    if (!slot) {
+      slot = element('div', 'km-compact-context');
+      hero.append(slot);
+    }
+    slot.dataset.context = signature;
+    slot.replaceChildren();
+    hero.querySelector(':scope > [data-compact-back]')?.remove();
+    if (data.back) {
+      const back = element('button', 'back', '←');
+      back.type = 'button';
+      back.dataset.compactBack = '';
+      back.title = 'Retour à ' + data.back;
+      back.setAttribute('aria-label', back.title);
+      back.addEventListener('click', () => send('back'));
+      hero.prepend(back);
+    }
+    if (data.market) slot.append(contextControl('market', data.market));
+    else if (data.label && !hero.querySelector('.pill')) slot.append(element('span', 'pill', data.label));
+    for (const pill of hero.querySelectorAll(':scope > span.pill')) {
+      pill.toggleAttribute('data-compact-period-label', pill.textContent === data.period?.value);
+    }
+    if (data.period) slot.append(contextControl('period', data.period));
+  }
+
+  function updateMarketLabels() {
+    document.querySelectorAll('#market-label, .km-compact-hero .pill').forEach(label => {
+      if (label.childElementCount) return;
+      const text = label.textContent.trim();
+      const hero = label.closest('.km-compact-hero');
+      const code = /^Marché ([A-Z]{2})$/.exec(text)?.[1] ||
+        (hero?.querySelector(':scope > .pill') === label ? hero.closest('main')?.dataset.compactMarket : '');
+      if (!marketCodes.has(code)) return;
+      label.classList.add('km-market-label');
+      marketLabel(label, code, text);
+    });
+  }
+
+  function refresh() {
+    const main = document.querySelector('main');
+    if (!isShell && main) {
+      document.body.classList.add('km-compact-module');
+      const hero = getHero(main);
+      if (hero) {
+        if (!hero.classList.contains('km-compact-return')) {
+          hero.classList.add('km-compact-hero');
+          const shortcuts = hero.nextElementSibling;
+          if (shortcuts?.matches('.tabs') && !hero.querySelector('.km-compact-shortcuts')) {
+            shortcuts.classList.add('km-compact-shortcuts');
+            hero.append(shortcuts);
+          }
+        }
+        addContext(hero, main);
+      }
+    }
+    document.querySelectorAll('select:is(#market, #scope, [data-compact="market"])').forEach(select => {
+      if ([...select.options].some(option => marketCodes.has(option.value)) || marketControls.has(select)) enhanceMarket(select);
+    });
+    updateMarketLabels();
+  }
+
+  if (embedded && !isShell) {
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'km-v43-compact-context') return;
+      context = event.data;
+      lastPresentation = '';
+      refresh();
+    });
+    window.parent.postMessage({ type: 'km-v43-compact-ready' }, location.origin);
+  }
+  new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
+  refresh();
+})();

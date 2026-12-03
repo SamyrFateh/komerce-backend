@@ -29,14 +29,16 @@ const scriptStart = html.indexOf('</style><script>') + '</style>'.length;
 const head = html.slice(0, scriptStart);
 const styles = [...head.matchAll(/<style([^>]*)>([\s\S]*?)<\/style>/g)];
 if (styles.length !== 7 || !/id="komerce-design-tokens"/.test(styles[0][1])) throw new Error('structure CSS inattendue : ' + styles.length + ' blocs');
-const tokensCss = styles[0][2];
+const compactSource = name => fs.readFileSync(path.join(__dirname, 'v43-front', name), 'utf8');
+const tokensCss = styles[0][2] + compactSource('compact-tokens.css');
 const css = styles.slice(1).map(m => m[2]).join('\n');
 
 // ---- Shell : markup de l'en-tête, du nav, de main et du tiroir, sans sélecteur d'acteur ni mention « simulé » -------------------------
 const bodyFrom = html.indexOf('<header>');
 let shell = html.slice(bodyFrom, html.indexOf('<style>', bodyFrom));
 function repShell(from, to, label) { const b = shell; shell = shell.split(from).join(to); if (shell === b) throw new Error('cible shell introuvable : ' + label); }
-repShell('<span class="tag">BACK-OFFICE · MAQUETTE INTÉGRÉE</span>', '<span class="tag">BACK-OFFICE · V43 R1 · CANDIDAT</span>', 'tag');
+repShell('<span class="brand">komerce<b>.</b></span><span class="tag">BACK-OFFICE · MAQUETTE INTÉGRÉE</span>',
+  '<img class="km-brand" src="/images/Logo_Komerce_white.png" alt="Komerce"><div id="km-global-navigation"></div>', 'identité et navigation');
 repShell('<span class="profile">Profil simulé</span><select id="role"></select>', '<span class="profile" id="session-label"></span>', 'acteur');
 repShell('onclick="changePage(\'action\')"', 'data-km-click="changePage(\'action\')"', 'raccourci');
 if (/id="role"|simulé|MAQUETTE|onclick=/.test(shell)) throw new Error('résidu de prototype dans le shell');
@@ -69,6 +71,7 @@ for (const sel of KEEP) {
 let kept = ast.program.body.filter(n => taken.has(n)).map(n => js.slice(n.start, n.end)).join('\n');
 // Les gestionnaires inline sont interdits par la CSP (script-src-attr 'none') : réécrits en attribut de données, relayés par l'épilogue.
 kept = kept.split(' onclick="').join(' data-km-click="');
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="/.test(kept)) throw new Error('gestionnaire inline résiduel');
 
 const prelude = fs.readFileSync(path.join(__dirname, 'v43-front', 'shell-prelude.js'), 'utf8');
@@ -164,6 +167,7 @@ const financeReferenceJs = '/* Généré par scripts/v43-front-build.js depuis l
   + 'if(E.kpiVisible===false)cards=()=>\'\';\n'
   + 'const ctxActions=()=>{let actions=[];' + finFrame.context + 'return actions;};\n'
   + 'return {tab:()=>tab,heading:()=>`' + finFrame.heading + '`,context:()=>{const actions=ctxActions();return actions.length?\'<div class="km-context-links">\'+(' + finFrame.items + ')+\'</div>\':\'\';},kpi:()=>cards([\'cash\']),body:()=>financeV4()};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(financeReferenceJs)) throw new Error('finance-reference : résidu');
 const financeBodies = /const options=\[([^\]]*)\]/.exec(finRef.code)[1].split(',').map(x => x.trim().slice(1, -1));
 const financeProvenance = JSON.stringify({ bodies: financeBodies, reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'cash', statements: finRef.manifest.statements, transforms: finRef.manifest.transforms, frame: { headingSha256: finFrame.headingSha256, contextSha256: finFrame.contextSha256, itemsSha256: finFrame.itemsSha256 }, generatedSha256: require('crypto').createHash('sha256').update(financeReferenceJs).digest('hex') }, null, 1) + '\n';
@@ -179,6 +183,7 @@ const ecoReferenceJs = '/* Généré par scripts/v43-front-build.js depuis le mo
   + 'const state=E.state,profile=E.profile,money=E.money,eur=E.eur,RULE_VERSION=E.ruleVersion,ruleDefs=E.ruleDefs;\n'
   + ecoRef.code + '\n'
   + 'return {scope:()=>(' + ecoFrame.scope + '),tabs:()=>(' + ecoFrame.tabs + '),extra:()=>(' + ecoFrame.extra + '),context:()=>(' + ecoFrame.context + '),root:()=>(' + ecoFrame.root + ')};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(ecoReferenceJs)) throw new Error('eco-reference : résidu');
 const ecoProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'eco', embedded: 'integratedEcoHtml',
   embeddedEcoSha256: require('crypto').createHash('sha256').update(ecoSrc).digest('hex'), bodies: ['Vue d’ensemble', 'Centres de coûts', 'Activité', 'Rentabilité', 'Refacturation marchés', 'Activité du Hub', 'Règles d’imputation'],
@@ -192,6 +197,7 @@ const hubRawScript = hubRawJs.slice(hubRawJs.indexOf('<script>') + 8, hubRawJs.l
 const relayRef = extractRelayReference(hubRawScript, parse(hubRawScript, { sourceType: 'script' }));
 const relayReferenceJs = '/* Généré par scripts/v43-front-build.js depuis le module Hub embarqué de la référence gelée V43 R1 (rendu Réception & tri / Remise repris par nom, modèle de la maquette remplacé par E : voir provenance.json). Ne pas éditer. */\n'
   + "(function (root) {\n'use strict';\nroot.V43RelayReference = function (E) {\nconst esc = E.esc, btn = E.btn, stateTag = E.stateTag;\n" + relayRef.code + '\nreturn { page: () => relayPage() };\n};\n})(typeof window !== \'undefined\' ? window : globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(relayReferenceJs)) throw new Error('relay-reference : résidu');
 const relayProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'relay', status: 'extracted', embedded: 'integratedHubHtml',
   embeddedHubSha256: sha256(hubRawJs), bodies: ['Réception & tri', 'Remise client'], statements: relayRef.manifest.statements, transforms: relayRef.manifest.transforms, notCarried: RELAY_NOT_CARRIED,
@@ -210,6 +216,7 @@ const opsReferenceJs = '/* Généré par scripts/v43-front-build.js depuis la r�
   + 'const pages={ops:' + JSON.stringify([opsPageInfo.title, opsPageInfo.sub]) + '};\nconst metrics={' + opsRef.metrics + '};\n'
   + opsRef.code + '\n'
   + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>opsV4(),select:(p,h)=>{opsFilter52={phase:p||null,health:h||null};},phases:()=>phase52};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(opsReferenceJs)) throw new Error('ops-reference : résidu');
 const opsProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'ops', status: 'extracted',
   bodies: ['Supervision des opérations'], statements: opsRef.manifest.statements, transforms: opsRef.manifest.transforms, metricsSha256: opsRef.manifest.metricsSha256, notCarried: OPS_NOT_CARRIED,
@@ -231,6 +238,7 @@ const actionReferenceJs = '/* Généré par scripts/v43-front-build.js depuis la
   + 'const pages={action:' + JSON.stringify([actionPageInfo.title, actionPageInfo.sub]) + '};\n'
   + actionRef.code + '\n'
   + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>exContent(),tab:()=>tab};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(actionReferenceJs)) throw new Error('action-reference : résidu');
 const actionProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'action', status: 'extracted',
   bodies: ['Alertes & exceptions'], statements: actionRef.manifest.statements, transforms: actionRef.manifest.transforms, notCarried: ACTION_NOT_CARRIED,
@@ -252,6 +260,7 @@ const shippingReferenceJs = '/* Généré par scripts/v43-front-build.js depuis 
   + 'const pages={shipping:' + JSON.stringify([shipPageInfo.title, shipPageInfo.sub]) + '};\n'
   + shipRef.code + '\n'
   + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>lot4ReadOnly(\'shipping\'),tab:()=>tab};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
+kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
 if (/\son\w+="|localStorage/.test(shippingReferenceJs)) throw new Error('shipping-reference : résidu');
 const shippingProvenance = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: 'shipping', status: 'extracted',
   bodies: ['Expéditions & douane'], statements: shipRef.manifest.statements, transforms: shipRef.manifest.transforms, notCarried: SHIPPING_NOT_CARRIED,
@@ -274,7 +283,8 @@ for (const [id, Name, title, fn] of [['pilot', 'Pilot', 'Pilotage', 'pilotV4'], 
     + 'const pages={' + id + ':' + JSON.stringify([pageInfo.title, pageInfo.sub]) + '};\nconst metrics={' + ref.metrics + '};\n'
     + ref.code + '\n'
     + 'return {heading:()=>`' + finFrame.heading + '`,body:()=>' + fn + '()};\n};\n})(typeof window!==\'undefined\'?window:globalThis);\n';
-  if (/\son\w+="|localStorage/.test(refJs)) throw new Error(id + '-reference : résidu');
+  kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
+if (/\son\w+="|localStorage/.test(refJs)) throw new Error(id + '-reference : résidu');
   const prov = JSON.stringify({ reference: 'Komerce_V43_R1_centre_documents_notifications.html', referenceSha256: SRC_SHA256, destination: id, status: 'extracted',
     bodies: [title], statements: ref.manifest.statements, transforms: ref.manifest.transforms, metricsSha256: ref.manifest.metricsSha256, notCarried: lib.NOT_CARRIED,
     frame: { headingSha256: pageInfo.headingSha256 },
@@ -351,6 +361,16 @@ for (const [id, row] of Object.entries(coverage)) {
   }
   const moduleSrc = writes[row.provenance.replace('provenance.json', id === 'pilot' || id === 'commerce' ? id + '-reference.js' : id === 'eco' ? 'eco-reference.js' : id === 'relay' ? 'relay-reference.js' : id === 'action' ? 'action-reference.js' : id === 'ops' ? 'ops-reference.js' : id === 'shipping' ? 'shipping-reference.js' : 'finance-reference.js')];
   if (m.referenceSha256 !== SRC_SHA256 || !m.bodies.length || !m.statements.length || m.generatedSha256 !== require('crypto').createHash('sha256').update(moduleSrc).digest('hex')) throw new Error('preuve de provenance invalide : ' + id);
+}
+writes['v43-compact.css'] = compactSource('compact.css');
+writes['v43-compact.js'] = compactSource('compact.js');
+writes['v43.css'] = writes['v43.css'].replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)');
+for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html'))) {
+  const tokensLink = '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css">';
+  const tokens = writes[rel].includes(tokensLink) ? '' : tokensLink;
+  writes[rel] = writes[rel].replace('</head>', tokens
+    + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
+    + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
 }
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);

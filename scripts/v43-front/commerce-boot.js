@@ -9,7 +9,10 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Commerce non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès à Commerce.</p></section>'; };
   let state = null, busy = false;
-  const draw = () => window.V43CommerceViews.render(main, state);
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43CommerceViews.render(main, state);
+  };
   try {
     state = await window.V43CommerceAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }

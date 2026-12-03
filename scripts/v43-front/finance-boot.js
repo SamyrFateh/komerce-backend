@@ -10,7 +10,10 @@
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Finance non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux lectures financières.</p></section>'; };
   let tab = 'Synthèse', state = null, busy = false;
   let pspMonth = new Date().toISOString().slice(0, 7);
-  const draw = () => window.V43FinanceViews.render(main, state, tab, pspMonth);
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43FinanceViews.render(main, state, tab, pspMonth);
+  };
   async function loadCurrent(page = 1) {
     try {
       state = await window.V43FinanceAdapter.loadTab(fetchJson, state, tab, ['PSP', 'Détail PSP'].includes(tab) ? new Date(pspMonth + '-01T00:00:00Z') : undefined, { page });

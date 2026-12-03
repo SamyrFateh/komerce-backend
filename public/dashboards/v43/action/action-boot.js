@@ -9,7 +9,10 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Alertes & exceptions non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès au centre d’actions.</p></section>'; };
   let state = null, tab = '', busy = false;
-  const draw = () => { tab = window.V43ActionViews.render(main, state, tab); };
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    tab = window.V43ActionViews.render(main, state, tab);
+  };
   try {
     state = await window.V43ActionAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }

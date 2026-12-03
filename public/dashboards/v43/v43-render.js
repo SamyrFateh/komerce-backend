@@ -24,7 +24,7 @@ function forwardPage(k){if(!rights[role].includes(k))return;trail.push(snapshot(
 changePage=function(k){if(k===page&&!record){closeDrawer();return;}forwardPage(k);};
 chooseTab=function(k){tab=k;listQuery='';selectedIndex=-1;render();};
 function originLabel(){const prev=trail[trail.length-1];if(!prev)return pages[page][0];return prev.record?prev.record.ref:pages[prev.page][0]+(prev.tab?' · '+prev.tab:'');}
-function navReturn(){return trail.length?`<div class="nav-return"><button class="back" data-km-click="back()">← Retour à ${esc(originLabel())}</button><span class="muted">Marché, période, onglet, recherche et position conservés.</span></div>`:'';}
+function navReturn(){return trail.length?`<div class="nav-return"><button class="back" data-km-click="back()">← Retour à ${esc(originLabel())}</button></div>`:'';}
 pages.action[1]='Exceptions attribuées, prochaine action et preuve de clôture.';
 pages.ops[1]='Flux physiques, ancienneté et jalons.';
 pages.purchase[1]='Suivi fournisseurs et reliquats administratifs. Décisions dans le Kanban Hub, exécution du paiement dans Finance.';
@@ -48,7 +48,7 @@ function scopeName(){return market==='ALL'?'Tous les marchés autorisés':'March
 const KM_CALLS={changePage:(...a)=>changePage(...a),chooseTab:(...a)=>chooseTab(...a),back:()=>back(),kmOpenDomain:(...a)=>kmOpenDomain(...a)};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-km-click]');if(!el)return;const m=/^(\w+)\((.*)\)$/.exec(el.getAttribute('data-km-click'));if(!m||!KM_CALLS[m[1]])return;KM_CALLS[m[1]](...[...m[2].matchAll(/'([^']*)'|"([^"]*)"/g)].map(x=>x[1]??x[2]));});
 const stage=document.createElement('section');stage.id='integrated-stage';stage.className='hub-direct';stage.hidden=true;
-stage.innerHTML='<div class="integrated-toolbar"><b id="integrated-label"></b><small id="integrated-description"></small><button id="integrated-return" class="link" hidden></button></div><div id="integrated-host"></div>';
+stage.innerHTML='<div id="integrated-host"></div>';
 $('main').after(stage);
 let hubFrame=null;
 function sendPeriod(){for(const k of ['pilot','commerce'])if(frames[k]&&frames[k].contentWindow)frames[k].contentWindow.postMessage({type:'km-v43-period',period},location.origin);}
@@ -94,31 +94,83 @@ window.addEventListener('message',event=>{
   if(event.origin===location.origin&&event.source===frames.stock?.contentWindow&&event.data?.type==='km-v43-stock-ready')sendStockMarket();
 });
 
+function compactOptions(select, label){
+  if(select.hidden)return null;
+  return {label,value:select.value,options:Array.from(select.options,({value,text})=>({value,text}))};
+}
+function sendCompactContext(){
+  frames[page]?.contentWindow?.postMessage({
+    type:'km-v43-compact-context',
+    back:trail.length?originLabel():'',
+    market:compactOptions($('market'),'Périmètre global'),
+    label:$('market-label').hidden?'':$('market-label').textContent,
+    period:compactOptions($('period'),'Période'),
+  },location.origin);
+}
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.source!==frames[page]?.contentWindow)return;
+  if(event.data?.type==='km-v43-compact-ready'){sendCompactContext();return;}
+  if(event.data?.type==='km-v43-compact-presentation'){
+    shellHeader.classList.toggle('km-market-in-module',event.data.market===true);
+    shellHeader.classList.toggle('km-period-in-module',event.data.period===true);
+    return;
+  }
+  if(event.data?.type!=='km-v43-compact-action')return;
+  const {action,value}=event.data;
+  if(action==='back'){if(trail.length)back();return;}
+  if(!['market','period'].includes(action))return;
+  const select=$(action);
+  if(select.hidden||!Array.from(select.options).some(option=>option.value===value&&!option.disabled))return;
+  select.value=value;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+});
+
+let compactDestination;
 function showModule(kind){
-  $('main').hidden=true;stage.hidden=false;$('integrated-label').innerHTML=navReturn();
+  if(compactDestination!==kind){
+    shellHeader.classList.remove('km-market-in-module','km-period-in-module');
+    compactDestination=kind;
+  }
+  $('main').hidden=true;stage.hidden=false;
   if(!frames[kind]){const f=document.createElement('iframe');f.title=MODULES[kind][0];f.className='integrated-frame';f.src=MODULES[kind][1];frames[kind]=f;$('integrated-host').append(f);if(kind==='hub')hubFrame=f;}
   for(const [k,f] of Object.entries(frames))f.hidden=k!==kind;
   if(kind==='hub')sendHubMarket();
   if(kind==='catalog')sendCatalogMarket();
   if(kind==='stock')sendStockMarket();
   sendRecordsMarket(kind);
+  sendCompactContext();
 }
 function render(){
   options();
-  $('period').value=period;$('period').hidden=!['pilot','commerce','cash'].includes(page);
-  $('exception-shortcut').hidden=!rights[role].includes('action');$('exception-shortcut').textContent='Alertes & exceptions · Non projeté';
+  $('period').value=period;$('period').hidden=!['pilot','commerce'].includes(page);
+  $('exception-shortcut').hidden=!rights[role].includes('action');$('exception-shortcut').textContent='Alertes & exceptions';
   if(MODULES[page]&&S.destinations.includes(page)){showModule(page);}
   else{
     stage.hidden=true;$('main').hidden=false;
+    compactDestination=null;
+    shellHeader.classList.remove('km-market-in-module','km-period-in-module');
     $('main').innerHTML=navReturn()+`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`
       +(missions[page]?missionStrip():'')+panel('Lecture serveur','<div class="note" data-projection="non-projete">Non projeté : la lecture serveur de cette destination n’est pas encore raccordée. Aucune valeur n’est affichée plutôt qu’un zéro.</div>');
   }
+  const focused = document.activeElement;
+  const navFocus = focused.closest('#nav, #km-global-navigation') && focused.dataset.kmClick;
   kmNavRender();
+  const domains = $('nav').querySelector('.km-domains');
+  if (domains) $('km-global-navigation').replaceChildren(domains);
+  if(navFocus)Array.from(document.querySelectorAll('#nav button, #km-global-navigation button'))
+    .find(button=>button.dataset.kmClick===navFocus)?.focus();
 }
 $('market').onchange=e=>{communicationContext={};market=e.target.value;closeDrawer();render()};
 $('period').onchange=e=>{period=e.target.value;render();sendPeriod()};
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closeDrawer()};
-new ResizeObserver(()=>document.documentElement.style.setProperty('--km-shell-height',($('nav').getBoundingClientRect().height+document.querySelector('body>header').getBoundingClientRect().height)+'px')).observe($('nav'));
+const shellHeader=document.querySelector('body>header');
+const shellSize=new ResizeObserver(()=>{
+  const height=shellHeader.getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--km-shell-rendered-height',height+'px');
+  document.documentElement.style.setProperty('--km-shell-stack-height',(height+$('nav').getBoundingClientRect().height)+'px');
+});
+shellSize.observe($('nav'));
+shellSize.observe(shellHeader);
 // ---- B5 : destinations et contexte du shell (section dédiée) ----
 const B5_MODULES={docs:['Documentation','/dashboards/v43/docs/index.html'],settings:['Paramètres','/dashboards/v43/settings/index.html'],providers:['Prestataires','/dashboards/v43/providers/index.html'],users:['Utilisateurs & équipes','/dashboards/v43/users/index.html'],markets:['Marchés & responsables','/dashboards/v43/markets/index.html'],communications:['Documents & notifications','/dashboards/v43/communications/index.html']};
 Object.assign(MODULES,B5_MODULES);

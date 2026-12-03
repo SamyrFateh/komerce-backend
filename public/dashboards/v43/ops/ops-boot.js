@@ -9,7 +9,10 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Supervision non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès à la supervision des opérations.</p></section>'; };
   let state = null, filter = { phase: null, health: null }, busy = false;
-  const draw = () => window.V43OpsViews.render(main, state, filter);
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43OpsViews.render(main, state, filter);
+  };
   try {
     state = await window.V43OpsAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }

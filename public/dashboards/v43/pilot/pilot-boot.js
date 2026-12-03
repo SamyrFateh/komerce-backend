@@ -9,7 +9,10 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Pilotage non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès au pilotage.</p></section>'; };
   let state = null, busy = false;
-  const draw = () => window.V43PilotViews.render(main, state);
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43PilotViews.render(main, state);
+  };
   try {
     state = await window.V43PilotAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }

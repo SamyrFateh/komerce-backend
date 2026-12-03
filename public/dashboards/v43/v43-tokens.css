@@ -445,3 +445,12 @@
   --km-space-xs:4px; --km-space-sm:8px; --km-space-md:12px; --km-space-lg:16px; --km-space-xl:24px;
   --km-control-height:32px;
 }
+
+:root {
+  --km-shell-height: 52px;
+  --km-subnav-height: 40px;
+  --km-hero-min-height: 64px;
+  --km-content-gap: 12px;
+  --km-page-gutter: 24px;
+  --km-control-height: 34px;
+}

@@ -29,7 +29,10 @@
     }
     return next;
   }
-  const draw = () => window.V43ShippingViews.render(main, state, tab);
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43ShippingViews.render(main, state, tab);
+  };
   async function reread(market, journeyRef) {
     const fresh = await load(market);
     if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');

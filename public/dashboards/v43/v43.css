@@ -41,10 +41,10 @@ body>header .brand{font-size:23px}body>header .tag{font-size:10px;letter-spacing
 #nav .km-destinations button.active{border-bottom-color:var(--km-color-brand);color:var(--km-color-brand);font-weight:700;background:transparent}
 #nav .km-destinations button:hover{background:var(--km-color-canvas);color:var(--km-color-ink)}
 body>main#main,body>#integrated-stage{margin-left:0!important;max-width:none;width:100%;padding:16px 22px;min-width:0}
-body>#integrated-stage:not([hidden]){height:calc(100dvh - var(--km-shell-height,134px));padding:6px 12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+body>#integrated-stage:not([hidden]){height:calc(100dvh - var(--km-shell-stack-height,92px));padding:6px 12px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #integrated-stage .integrated-toolbar{flex:0 0 auto}#integrated-stage .integrated-toolbar:has(.km-context-links){display:flex!important;margin-bottom:4px}#integrated-host{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
 #integrated-stage .integrated-frame,#integrated-stage.hub-direct .integrated-frame,#integrated-stage.relay-direct .integrated-frame{width:100%;height:100%;min-height:0;flex:1;border:0;border-radius:0}
-#overlay{inset:var(--km-shell-height,134px) 0 0;z-index:40}.cg-detail-head{top:var(--km-shell-height,134px)}
+#overlay{inset:var(--km-shell-stack-height,92px) 0 0;z-index:40}.cg-detail-head{top:var(--km-shell-stack-height,92px)}
 .km-context-links{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:0 0 8px}.km-context-links:empty{display:none}.integrated-toolbar .km-context-links{margin:0;align-items:center;justify-content:flex-end}.km-context-links button{font-size:12px;font-weight:650}
 @media(max-width:1100px){body>header .tag,body>header .profile{display:none}body>header{gap:7px;padding:0 12px}body>main#main{padding:12px 14px}#nav .km-domains,#nav .km-destinations{padding-inline:10px}}
 @media(max-width:760px){body>header{overflow-x:auto}body>header select{flex:none}#nav button{padding-inline:9px}}

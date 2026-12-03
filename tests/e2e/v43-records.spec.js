@@ -38,7 +38,7 @@ async function mount(page,session=core,open='/admin/v43'){
 test('Commande 360 vers le registre exact et retour au même dossier',async({page})=>{
   const queries=await mount(page);
   await page.locator('#market').selectOption('KM');
-  await page.locator('#nav .km-domains').getByRole('button',{name:'Dossiers'}).click();
+  await page.locator('#km-global-navigation .km-domains').getByRole('button',{name:'Dossiers'}).click();
   const orders=page.frameLocator('iframe[title="Commandes"]');
   await orders.getByRole('button',{name:'Ouvrir ↗'}).click();
   await orders.getByRole('button',{name:'Articles',exact:true}).click();
@@ -49,7 +49,7 @@ test('Commande 360 vers le registre exact et retour au même dossier',async({pag
   const request=queries.find(url=>url.pathname==='/api/admin/communications');
   expect(request.searchParams.get('market')).toBe('KM');
   expect(request.searchParams.get('order_reference')).toBe(ref);
-  await page.locator('#integrated-label .nav-return .back').click();
+  await comm.getByRole('button', { name: /^Retour à / }).click();
   await expect(orders.getByText('Article A')).toBeVisible();
   await expect(page.locator('#market')).toHaveValue('KM');
 });
@@ -73,7 +73,7 @@ test('Dossiers : accès refusé sans capacité, aucune lecture métier',async({p
 
 test('Client 360 ouvre les émissions du compte et conserve le dossier au retour',async({page})=>{
   const queries=await mount(page);
-  await page.locator('#nav .km-domains').getByRole('button',{name:'Dossiers'}).click();
+  await page.locator('#km-global-navigation .km-domains').getByRole('button',{name:'Dossiers'}).click();
   await page.locator('#nav .km-destinations').getByRole('button',{name:'Clients',exact:true}).click();
   const clients=page.frameLocator('iframe[title="Clients"]');
   await clients.getByRole('button',{name:'Ouvrir ↗'}).click();
@@ -83,7 +83,7 @@ test('Client 360 ouvre les émissions du compte et conserve le dossier au retour
   await expect(comm.getByText('Client sélectionné',{exact:true})).toBeVisible();
   const request=queries.find(url=>url.pathname==='/api/admin/communications');
   expect(Object.fromEntries(request.searchParams)).toEqual({limit:'200',offset:'0',client_id:clientId});
-  await page.locator('#integrated-label .nav-return .back').click();
+  await comm.getByRole('button', { name: /^Retour à / }).click();
   await expect(clients.getByRole('heading',{name:'Client 360'})).toBeVisible();
   await expect(clients.getByRole('button',{name:'Historique',exact:true})).toHaveClass('on');
 });

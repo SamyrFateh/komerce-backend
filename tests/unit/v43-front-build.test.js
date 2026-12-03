@@ -19,7 +19,7 @@ const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
 // B5 : artefacts inclus dans les deux builds.
 const B5_GENERATED = ['b5-adapter.js','b5-boot.js', ...['docs','settings','providers','users','markets','communications'].flatMap(id=>['index.html','b5-reference.js','provenance.json'].map(f=>id+'/'+f))];
-const GENERATED = [...B5_GENERATED, 'action/action-reference.js', 'action/provenance.json', 'action/index.html', 'action/action-adapter.js', 'action/action-reader.js', 'action/action-views.js', 'action/action-boot.js', 'pilot/pilot-reference.js', 'pilot/provenance.json', 'pilot/index.html', 'pilot/pilot-adapter.js', 'pilot/pilot-reader.js', 'pilot/pilot-views.js', 'pilot/pilot-boot.js', 'commerce/commerce-reference.js', 'commerce/provenance.json', 'commerce/index.html', 'commerce/commerce-adapter.js', 'commerce/commerce-reader.js', 'commerce/commerce-views.js', 'commerce/commerce-boot.js', 'shipping/shipping-reference.js', 'shipping/provenance.json', 'shipping/index.html', 'shipping/shipping-adapter.js', 'shipping/shipping-reader.js', 'shipping/shipping-views.js', 'shipping/shipping-boot.js', 'ops/ops-reference.js', 'ops/provenance.json', 'ops/index.html', 'ops/ops-adapter.js', 'ops/ops-reader.js', 'ops/ops-views.js', 'ops/ops-boot.js', 'eco/eco-reference.js', 'eco/provenance.json', 'relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
+const GENERATED = [...B5_GENERATED, 'v43-compact.js', 'v43-compact.css', 'action/action-reference.js', 'action/provenance.json', 'action/index.html', 'action/action-adapter.js', 'action/action-reader.js', 'action/action-views.js', 'action/action-boot.js', 'pilot/pilot-reference.js', 'pilot/provenance.json', 'pilot/index.html', 'pilot/pilot-adapter.js', 'pilot/pilot-reader.js', 'pilot/pilot-views.js', 'pilot/pilot-boot.js', 'commerce/commerce-reference.js', 'commerce/provenance.json', 'commerce/index.html', 'commerce/commerce-adapter.js', 'commerce/commerce-reader.js', 'commerce/commerce-views.js', 'commerce/commerce-boot.js', 'shipping/shipping-reference.js', 'shipping/provenance.json', 'shipping/index.html', 'shipping/shipping-adapter.js', 'shipping/shipping-reader.js', 'shipping/shipping-views.js', 'shipping/shipping-boot.js', 'ops/ops-reference.js', 'ops/provenance.json', 'ops/index.html', 'ops/ops-adapter.js', 'ops/ops-reader.js', 'ops/ops-views.js', 'ops/ops-boot.js', 'eco/eco-reference.js', 'eco/provenance.json', 'relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -76,11 +76,23 @@ describe('build V43 déterministe', () => {
     for (const id of ['docs','settings','providers','users','communications']) expect(coverage[id]).toMatchObject({render:'extracted',provenance:id+'/provenance.json'});
     expect(Object.values(coverage).filter(row=>row.render==='pending')).toHaveLength(0);
   });
+  test('le shell et les 20 destinations chargent le même standard compact une seule fois', () => {
+    const coverage = require('../../scripts/v43-front/reference-coverage.json');
+    const pages = ['index.html', ...Object.keys(coverage).map(id => (id === 'cash' ? 'finance' : id) + '/index.html')];
+    for (const file of pages) {
+      const first = read(a, file);
+      expect(read(b, file)).toBe(first);
+      expect(read(V43, file)).toBe(first);
+      expect(first.match(/v43-compact\.css/g)).toHaveLength(1);
+      expect(first.match(/v43-compact\.js/g)).toHaveLength(1);
+      expect(first.match(/v43-tokens\.css/g)).toHaveLength(1);
+    }
+  });
   test('cascade : tokens séparés puis les 6 autres feuilles dans l\'ordre d\'origine', () => {
     const html = read(REF), head = html.slice(0, html.indexOf('</style><script>') + 8);
     const blocks = [...head.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]);
-    expect(read(V43, 'v43-tokens.css')).toBe(blocks[0]);
-    expect(read(V43, 'v43.css')).toBe(blocks.slice(1).join('\n'));
+    expect(read(V43, 'v43-tokens.css')).toBe(blocks[0] + read(ROOT, 'scripts', 'v43-front', 'compact-tokens.css'));
+    expect(read(V43, 'v43.css')).toBe(blocks.slice(1).join('\n').replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)'));
   });
   test('Hub : feuille et rendu issus du module embarqué de la référence ; adaptateur V42 repris à l\'identique', () => {
     const mod = Buffer.from(/const integratedHubHtml="([^"]+)"/.exec(read(REF))[1], 'base64').toString('utf8');

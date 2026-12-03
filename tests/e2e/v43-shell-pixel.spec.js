@@ -57,7 +57,7 @@ test('shell : en-tête + navigation horizontale (admin, Pilotage)', async ({ bro
       const pm = await c1.newPage(), pa = await c2.newPage();
       await pm.clock.setFixedTime(new Date(FROZEN)); await pm.goto('file://' + REF);
       await route(pa, 'admin', '/admin/v43');
-      await pa.locator('#nav .km-domains button').first().waitFor();
+      await pa.locator('#km-global-navigation .km-domains button').first().waitFor();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); }
       const clip = await pm.evaluate(() => { const h = document.querySelector('body>header').getBoundingClientRect(), n = document.querySelector('#nav').getBoundingClientRect(); return { x: 0, y: 0, width: 1440, height: Math.ceil(n.bottom) }; });
       const bufM = await pm.screenshot({ clip }), bufA = await pa.screenshot({ clip });
