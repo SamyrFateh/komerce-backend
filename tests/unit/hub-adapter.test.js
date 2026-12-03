@@ -78,3 +78,9 @@ test('manifeste : poids et lignes projetés, désignation jointe seulement sur P
  const h=adapter.writeTargets(board,dossiers,caps('agent_hub',['hub']),null);
  expect(h.boxes[0]).toMatchObject({gross_weight_kg:4.5,contents:[{order:'K000001',quantity:2,po:'PO-1',product:'Câble',relay:'AJ01',rail:'SEA'},{order:'K000001',quantity:1,po:'PO-1',product:null}]});
 });
+
+test('C14 : dossier vide et état de rattachement lus dans leur marché',()=>{
+ const h=adapter.writeTargets({}, {KM:{open_shipments:[{reference:'EXP-1',box_count:0}],boxes:[{unit_id:'U',reference:'BOX',state:'PACKED',shipment_ref:'EXP-2',shipment_stage:'hub_ready'}]},CM:{open_shipments:[{reference:'HORS'}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));
+ expect(h.shipments).toEqual([{market:'KM',reference:'EXP-1',forwarder:null,mode:null,boxCount:0}]);
+ expect(h.boxes[0]).toMatchObject({shipment:'EXP-2',shipmentStage:'hub_ready'});
+});

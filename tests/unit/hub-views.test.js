@@ -44,3 +44,12 @@ describe('réception V3 : observations physiques par variante',()=>{
   expect(V.receiptPanel(rows)).toContain('data-quality-submit disabled');
  });
 });
+
+test('C14 : ne pas inventer de flux, de remise ou de données dans un dossier vide',()=>{
+ const {departurePanel}=require('../../public/dashboards/v43/hub/hub-views');
+ const h={canWrite:true,shipments:[{market:'KM',reference:'<EXP>',boxCount:0},{market:'CM',reference:'HORS'}],boxes:[]};
+ const p=departurePanel(h,'KM','<EXP>');
+ expect(p.nav).toContain('&lt;EXP&gt;');expect(p.nav).not.toContain('HORS');
+ expect(p.current).toContain('aucune remise physique attestée');expect(p.current).toContain('disabled>Attester la remise Hub');
+ expect(departurePanel({...h,canWrite:false},'KM','<EXP>').create).toBe('');
+});
