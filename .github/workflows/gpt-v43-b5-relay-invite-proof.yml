@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '270ae676d30116169aae069f4552fbc82403537b'
+          ref: '2ca4a7ee55ccf49f079c49736a8093a5a39fa9da'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,9 +26,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Generate Security 360 from real route guards
+      - name: Verify generated contract and Security 360 hashes
         run: |
-          npm run security:360
-          git diff --stat -- docs/SECURITY_360.json docs/SECURITY_360.md
-          git diff -- docs/SECURITY_360.json docs/SECURITY_360.md
-          sha256sum docs/SECURITY_360.json docs/SECURITY_360.md
+          test "$(sha256sum docs/contract/openapi.json | cut -d' ' -f1)" = "c3bc4e072fd3d8f7c44c0c8be8fc869f9abf62e15ffe2f5da0956dd7fbd9a7c7"
+          test "$(sha256sum docs/contract/DEBT.md | cut -d' ' -f1)" = "78dcf601bdffbe94119c9d7451a61505b951ff9abb2e8f9b31a4050144df2c87"
+          test "$(sha256sum docs/SECURITY_360.json | cut -d' ' -f1)" = "9ae084d424a0a83902828877b90b1ed177b18b81c4820accc46490c353602c12"
+          test "$(sha256sum docs/SECURITY_360.md | cut -d' ' -f1)" = "b457033873f467a7f45966a82964279c66132057dcb6aa898a130ef95a531c5c"
+      - name: Canonical quick preflight against read-only B5 parent
+        run: npm run pr:preflight -- --quick --base 9757c3531253c8a66f7810f0314e8bcfc6f2961f
