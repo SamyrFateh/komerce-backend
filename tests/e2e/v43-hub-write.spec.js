@@ -139,7 +139,15 @@ test('fermeture KOMBOX : contrôle et poids obligatoires, refus sans perte des c
   await expect(page.locator('#toast')).toHaveText('HUB_BOX_SCAN_MISMATCH · Scan refusé');
   await expect(check).toBeChecked();await expect(weight).toHaveValue('4.5');await expect(btn).toBeEnabled();
   expect(writes).toEqual([{method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/close',body:{box_reference_scan:code,weight_kg:4.5}}]);
-  refuse=false;await btn.click();await expect(page.locator('#toast')).toHaveText('KOMBOX fermée ; contenu relu. Document manifeste non disponible.');
+  await expect(page.locator('[data-kombox-manifest]')).toHaveCount(0);
+  refuse=false;await btn.click();await expect(page.locator('#toast')).toHaveText('KOMBOX fermée ; manifeste disponible.');
+  const doc=page.getByRole('dialog',{name:'Manifeste · KM-AJ01-M-001'});
+  await expect(doc).toBeVisible();await expect(doc).toContainText('4.5 kg');await expect(doc.locator('tbody tr').first()).toBeVisible();
+  await page.evaluate(()=>{window.open=()=>{const doc=document.implementation.createHTMLDocument();return {document:doc,opener:window,focus(){},print(){window.__manifestPrinted=doc.body.textContent;}};};});
+  await doc.getByRole('button',{name:'Imprimer le manifeste'}).click();
+  expect(await page.evaluate(()=>window.__manifestPrinted)).toContain('Manifeste · KM-AJ01-M-001');
+  await doc.getByRole('button',{name:'Fermer',exact:true}).click();
+  await expect(doc).toHaveCount(0);
   await expect(page.locator('[data-do=seal]')).toHaveCount(0);expect(writes).toHaveLength(2);
   expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
 });

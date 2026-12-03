@@ -71,3 +71,10 @@ describe('droits d\'autorisation lus du serveur (jamais figés)', () => {
     expect(fs.readFileSync(path.join(ROOT, 'routes', 'hub.js'), 'utf8')).toMatch(/router\.get\('\/administration', authenticate, requireRole\(\['admin', 'agent_hub'\]\)/);
   });
 });
+
+test('manifeste : poids et lignes projetés, désignation jointe seulement sur PO et ligne exactes',()=>{
+ const board={purchase_orders:[{id:'P1',reference:'PO-1',market:'KM'},{id:'P2',reference:'PO-2',market:'KM'}]};
+ const dossiers={KM:{purchase_orders:[{id:'P1',lines:[{line_id:'L1',product:'Lampe'},{line_id:'L2',product:'Câble'}]},{id:'P2',lines:[{line_id:'L1',product:'Autre'}]}],boxes:[{unit_id:'BU',reference:'BOX',state:'PACKED',gross_weight_kg:4.5,contents:[{allocation_id:'AL',purchase_order_id:'P1',line_id:'L2',order_ref:'K000001',qty:2,relais_code:'AJ01',requested_transport_rail:'SEA'},{allocation_id:'AL2',purchase_order_id:'P1',line_id:'absent',order_ref:'K000001',qty:1}]}]}};
+ const h=adapter.writeTargets(board,dossiers,caps('agent_hub',['hub']),null);
+ expect(h.boxes[0]).toMatchObject({gross_weight_kg:4.5,contents:[{order:'K000001',quantity:2,po:'PO-1',product:'Câble',relay:'AJ01',rail:'SEA'},{order:'K000001',quantity:1,po:'PO-1',product:null}]});
+});

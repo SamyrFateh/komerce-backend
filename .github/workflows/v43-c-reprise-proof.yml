@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '377b576214555f62dcb25831deded9344dd6bc60'
+          ref: '7521957b499664ed6fad03c0b7bd30da4be88540'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,11 +25,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "377b576214555f62dcb25831deded9344dd6bc60"
+          test "$(git rev-parse HEAD)" = "7521957b499664ed6fad03c0b7bd30da4be88540"
           node scripts/v43-front-build.js
           git diff --exit-code
       - name: Targeted C12 and existing label contracts
-        run: npx jest --runInBand --no-coverage tests/unit/hub-boot.test.js tests/unit/v43-hub-gestures.test.js tests/unit/v43-hub-writers.test.js tests/unit/v43-hub-adapter.test.js tests/unit/v43-hub-prune.test.js tests/unit/hub-opaque-label-ui-contract.test.js tests/unit/hub-opaque-labels.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/hub-boot.test.js tests/unit/hub-adapter.test.js tests/unit/hub-views.test.js tests/unit/v43-hub-gestures.test.js tests/unit/v43-hub-writers.test.js tests/unit/v43-hub-adapter.test.js tests/unit/v43-hub-prune.test.js tests/unit/hub-opaque-label-ui-contract.test.js tests/unit/hub-opaque-labels.test.js
       - run: npx playwright install --with-deps chromium
       - name: Hub gestures Chromium (technical fixtures only)
         run: npx playwright test v43-hub-write --workers=1

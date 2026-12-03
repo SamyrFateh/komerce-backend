@@ -49,3 +49,9 @@ test('poste refusé : ni rendu opérationnel ni handlers',async()=>{
  expect(handlers).toEqual({});
  expect(app.innerHTML).toContain('Poste non disponible');
 });
+
+test('le boot branche le manifeste uniquement au geste et conserve le contrôle serveur',async()=>{
+ const {G,fetch}=await mount();
+ expect(G.configure).toHaveBeenCalledWith(expect.objectContaining({showManifest:expect.any(Function),reread:expect.any(Function)}));
+ expect(fetch).not.toHaveBeenCalled();
+});

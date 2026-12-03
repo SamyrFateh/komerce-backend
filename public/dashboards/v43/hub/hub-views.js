@@ -41,6 +41,21 @@
       + block('boxShipment', 'Expédition : rattacher ou détacher un carton', sel('box', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('shipment_reference', 'Référence du dossier') + go('boxAttach', 'Rattacher') + go('boxDetach', 'Détacher'))
       + '</section>' + closed;
   }
-  const api = { gestures, CLOSED };
+  /** Document de consultation imprimable, issu de la dernière relecture du dossier Hub.
+   * Pas de numéro/version de manifeste, auteur ou date de fermeture inventés ; pas de QR, UUID ni données client.
+   */
+  function boxManifest(box) {
+    if(!box||!['PACKED','DISPATCHED'].includes(box.state)||!/^[A-Z]{2}$/.test(box.market||'')||!box.reference||
+      !Number.isFinite(box.gross_weight_kg)||box.gross_weight_kg<=0||
+      !Array.isArray(box.contents)||!box.contents.length||
+      box.contents.some(x=>!x.order||!Number.isSafeInteger(x.quantity)||x.quantity<=0))return null;
+    const value=x=>E(x??NP);
+    const cells=box.contents.map(x=>'<tr>'+[x.order,x.po,x.product,x.relay,x.rail,x.quantity].map(v=>'<td>'+value(v)+'</td>').join('')+'</tr>').join('');
+    return '<article data-kombox-manifest><h2 id="kombox-manifest-title">Manifeste · '+E(box.reference)+'</h2>'+
+      '<p>Marché : '+E(box.market)+' · Poids brut réel : '+E(box.gross_weight_kg)+' kg</p>'+
+      '<p class="muted">Contenu de la KOMBOX fermée, relu auprès du serveur. Document de consultation ; version et date de fermeture non projetées.</p>'+
+      '<div class="table-wrap"><table class="table"><thead><tr>'+['Commande','PO','Article','Relais','Rail','Quantité'].map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+cells+'</tbody></table></div></article>';
+  }
+  const api = { gestures, CLOSED, boxManifest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
