@@ -25,6 +25,7 @@
       Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh);
       window.V43HubApi.refresh(); paint();
     };
+    let otherBusy=false;
     const REQ = {
       preparePo: f => W.preparePo(f), sentPo: f => W.sentPo(f.po, f), authorize: f => W.authorize(f.po, f.kind, f), confirmPo: f => W.confirmPo(f.po, f), receivePackage: f => W.receivePackage(f),
       receiptQuality: f => { const [m, po] = split(f.target); return W.receiptQuality(m, f.unit_id, { ...f, purchase_order_id: po }); },
@@ -48,16 +49,19 @@
         return;
       }
       const b = ev.target.closest && ev.target.closest('[data-w]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || otherBusy || window.V43HubGestures.isBusy()) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const out = b.nextElementSibling;
+      otherBusy=true;
+      try {
       b.disabled = true; out.textContent = 'Envoi en cours…';
       const r = await W.run(fetch, REQ[kind](f));
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       let msg = 'Enregistré par le serveur ; lecture rafraîchie.';
       try { await reread(); } catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
+      }finally{otherBusy=false;}
     });
     let manifestDialog=null, selectedMarket=state._context?.market||'ALL';
     function closeManifest(){if(manifestDialog){manifestDialog.close();manifestDialog.remove();manifestDialog=null;}}
@@ -84,7 +88,7 @@
       document.body.appendChild(dlg);manifestDialog=dlg;dlg.showModal();
       return true;
     }
-    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest });
+    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest, otherBusy:()=>otherBusy });
     window.V43HubRender(state);
     // Le poste réel remplace uniquement le contenu du bloc de réception existant.
     // Aucun changement du rendu partagé Hub/Relais ni deuxième formulaire de contrôle.
@@ -136,7 +140,7 @@
       }
       for(const type of ['input','change'])panel.addEventListener(type,sync);
       submit.addEventListener('click',async()=>{
-        if(sending||!current()||G.isBusy())return;
+        if(sending||!current()||G.isBusy()||otherBusy)return;
         let f;try{f=payload();}catch(e){status.textContent=e.message;return;}
         sending=true;for(const el of panel.querySelectorAll('input,select'))el.disabled=true;sync();
         await G.run('receive-quality',po.reference,submit,{receipt:{market:po.market,id:po.id,payload:f,current},tell:(msg,err)=>{

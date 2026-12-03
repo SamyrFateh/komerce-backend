@@ -134,7 +134,7 @@
     const gate = GATE[a];
     if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
     if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
-    if (busy) return c.tell('Un envoi est déjà en cours.', true);
+    if (busy||deps.otherBusy?.()) return c.tell('Un envoi est déjà en cours.', true);
     busy = true; if (b) b.disabled = true;
     try {
       if(SELECTION[a]){try{await SELECTION[a](deps.W,H,c,id,deps.send);}catch(e){c.tell(e.message,true);}return;}
