@@ -205,6 +205,7 @@ router.get('/market/:marketCode', requireWorkspaceReadAccess, async (req, res, n
       from: req.query.from,
       to: req.query.to,
       hours: req.query.hours,
+      ...(req.user.role==='agent_relais'?{relayActorId:req.user.id}:{}),
     });
     return res.json(payload);
   } catch (err) {

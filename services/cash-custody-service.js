@@ -265,12 +265,12 @@ async function holdingOf(db, userId, marketId) {
  * Qui détient quoi dans ce Market : solde, depuis quand (FIFO : les sorties déchargent les plus
  * anciennes entrées), plafond, délai de garde, dépassements. Les soldes nuls ne sont pas listés.
  */
-async function holdings(db, marketId, limits = null) {
+async function holdings(db, marketId, limits = null, actorId = null) {
   const lim = limits || await centralLimits();
   const days = await marketCustodyDays(db, marketId, lim);
   const { rows } = await db.query(
     `WITH m AS (
-       SELECT holder_id, delta_kmf, occurred_at, ref_id FROM cash_custody_movements WHERE market_id = $1::uuid
+       SELECT holder_id, delta_kmf, occurred_at, ref_id FROM cash_custody_movements WHERE market_id = $1::uuid${actorId?' AND holder_id = $2::uuid':''}
      ), bal AS (
        SELECT holder_id, SUM(delta_kmf) AS balance, COALESCE(SUM(-delta_kmf) FILTER (WHERE delta_kmf < 0), 0) AS out_kmf
          FROM m GROUP BY holder_id HAVING SUM(delta_kmf) > 0
@@ -282,7 +282,7 @@ async function holdings(db, marketId, limits = null) {
      SELECT b.holder_id, u.full_name, u.role, b.balance::text AS balance_kmf,
             (SELECT MIN(i.occurred_at) FROM inflow i WHERE i.holder_id = b.holder_id AND i.cum > b.out_kmf) AS since
        FROM bal b JOIN users u ON u.id = b.holder_id
-      ORDER BY b.balance DESC, u.full_name`, [marketId]
+      ORDER BY b.balance DESC, u.full_name`, [marketId,...(actorId?[actorId]:[])]
   );
   const recipients = await listRecipients(db, marketId, lim);
   const now = Date.now();
@@ -323,7 +323,7 @@ async function overdueHoldings(db) {
 }
 
 /** Remises historiques vérifiées : à régulariser (jamais clôturées automatiquement). */
-async function legacyToRegularize(db, marketId) {
+async function legacyToRegularize(db, marketId, actorId = null) {
   const { rows } = await db.query(
     `SELECT d.id, d.deposit_ref, d.agent_id, u.full_name AS agent_name, d.amount_kmf::text AS amount_kmf,
             d.verified_at, d.amount_kmf - COALESCE((
@@ -331,7 +331,8 @@ async function legacyToRegularize(db, marketId) {
                WHERE x.regularizes_deposit_id = d.id AND x.status = 'verified'), 0) AS remaining_kmf
        FROM cash_deposits d JOIN users u ON u.id = d.agent_id
       WHERE d.market_id = $1::uuid AND d.movement_kind = 'LEGACY' AND d.status = 'verified'
-      ORDER BY d.verified_at NULLS FIRST, d.id`, [marketId]
+        ${actorId?'AND d.agent_id = $2::uuid':''}
+      ORDER BY d.verified_at NULLS FIRST, d.id`, [marketId,...(actorId?[actorId]:[])]
   );
   return rows.map(r => ({ ...r, amount_kmf: Number(r.amount_kmf), remaining_kmf: Number(r.remaining_kmf) }))
     .filter(r => r.remaining_kmf > 0);
@@ -348,7 +349,7 @@ function custodyState(row) {
   return Number(row.received_net_kmf) < Number(row.amount_kmf) ? 'ACCEPTED_PARTIAL' : 'ACCEPTED';
 }
 
-async function transferRows(db, marketId, limit = 200) {
+async function transferRows(db, marketId, limit = 200, actorId = null) {
   const { rows } = await db.query(
     `SELECT d.id, d.deposit_ref, d.movement_kind, d.status, d.amount_kmf::text AS amount_kmf,
             d.declared_amount::text AS declared_amount, d.declared_currency, d.fx_rate_to_kmf::text AS fx_rate_to_kmf,
@@ -373,8 +374,9 @@ async function transferRows(db, marketId, limit = 200) {
        LEFT JOIN cash_custody_receipts ct ON ct.deposit_id = d.id AND ct.kind = 'CONTROL'
        LEFT JOIN users ctu ON ctu.id = ct.actor_id
       WHERE d.market_id = $1::uuid AND d.movement_kind <> 'LEGACY'
+        ${actorId?'AND (d.agent_id = $3::uuid OR d.recipient_user_id = $3::uuid OR rc.actor_id = $3::uuid OR rf.actor_id = $3::uuid OR ct.actor_id = $3::uuid)':''}
       ORDER BY d.deposited_at DESC, d.id
-      LIMIT $2`, [marketId, limit]
+      LIMIT $2`, [marketId, limit,...(actorId?[actorId]:[])]
   );
   return rows.map(row => {
     const amount = Number(row.amount_kmf);

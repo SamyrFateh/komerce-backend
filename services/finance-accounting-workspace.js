@@ -71,7 +71,7 @@ function normalizeFilters({ from, to, hours } = {}) {
   };
 }
 
-async function queryCollections(marketId, filters) {
+async function queryCollections(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            cc.amount_kmf,
@@ -85,13 +85,14 @@ async function queryCollections(marketId, filters) {
      WHERE o.market_id = $1
        AND cc.confirmed_at::date BETWEEN $2 AND $3
        AND (r.id IS NULL OR r.market_id = $1)
+       ${relayId?'AND cc.relais_id = $4 AND o.relais_id = $4':''}
      ORDER BY cc.confirmed_at DESC
      LIMIT 100
-  `, [marketId, filters.from, filters.to]);
+  `, [marketId, filters.from, filters.to, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
-async function queryDeposits(marketId) {
+async function queryDeposits(marketId, actorId = null) {
   const { rows } = await db.query(`
     SELECT cd.deposit_ref,
            cd.amount_kmf,
@@ -113,14 +114,15 @@ async function queryDeposits(marketId) {
       JOIN relais r ON r.id = u.relais_id AND r.market_id = $1
       LEFT JOIN users v ON v.id = cd.verified_by
      WHERE cd.movement_kind = 'LEGACY'
+       ${actorId?'AND cd.agent_id = $2 AND (cd.market_id IS NULL OR cd.market_id = $1)':''}
      ORDER BY CASE cd.status WHEN 'pending' THEN 0 WHEN 'disputed' THEN 1 ELSE 2 END,
               cd.deposited_at DESC
      LIMIT 200
-  `, [marketId]);
+  `, [marketId, ...(actorId?[actorId]:[])]);
   return rows;
 }
 
-async function queryUncollected(marketId, filters) {
+async function queryUncollected(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            o.total_kmf,
@@ -140,13 +142,14 @@ async function queryUncollected(marketId, filters) {
        AND NOT EXISTS (
          SELECT 1 FROM cash_collections cc WHERE cc.order_id = o.id
        )
+       ${relayId?'AND o.relais_id = $3':''}
      ORDER BY o.created_at ASC
      LIMIT 100
-  `, [marketId, filters.hours]);
+  `, [marketId, filters.hours, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
-async function queryInvoices(marketId) {
+async function queryInvoices(marketId, relayId = null) {
   const { rows } = await db.query(`
     SELECT i.invoice_number,
            o.reference AS order_ref,
@@ -159,9 +162,10 @@ async function queryInvoices(marketId) {
       FROM invoices i
       JOIN orders o ON o.id = i.order_id
      WHERE o.market_id = $1
+       ${relayId?"AND o.relais_id = $2 AND o.payment_mode = 'cash_relais'":''}
      ORDER BY i.created_at DESC
      LIMIT 100
-  `, [marketId]);
+  `, [marketId, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
@@ -230,9 +234,55 @@ async function queryReconciliation(marketId, filters) {
   };
 }
 
-async function buildWorkspace({ market, from, to, hours } = {}) {
+// Relay cash orders/collections belong to the relay; custody belongs to the
+// authenticated holder. Never combine these different perimeters into a
+// market closure or infer a closure from a transfer out.
+async function buildRelayWorkspace(market, filters, binding){
+  const actorId=binding?.user_id,relayId=binding?.relais_id;
+  if(!actorId||!relayId)throw new FinanceAccountingWorkspaceError('relay_scope_required','Rattachement serveur du relais requis.',403);
+  const mid=market.id;
+  const [expectedResult,collectedResult,collections,depositRows,uncollected,invoices,snapshot,holders,transfers,legacy,held,awaitingResult]=await Promise.all([
+    db.query(`SELECT COALESCE(SUM(o.total_kmf),0)::numeric AS expected_kmf,COUNT(*)::int AS expected_count
+       FROM orders o JOIN relais r ON r.id=o.relais_id AND r.market_id=$1
+      WHERE o.market_id=$1 AND o.relais_id=$4 AND o.payment_mode='cash_relais'
+        AND o.status IN ('available','collected') AND o.created_at::date BETWEEN $2 AND $3`,[mid,filters.from,filters.to,relayId]),
+    db.query(`SELECT COALESCE(SUM(cc.amount_kmf),0)::numeric AS collected_kmf,COUNT(*)::int AS collection_count
+       FROM cash_collections cc JOIN orders o ON o.id=cc.order_id
+       JOIN relais r ON r.id=cc.relais_id AND r.market_id=$1
+      WHERE o.market_id=$1 AND cc.relais_id=$4 AND o.relais_id=$4 AND cc.confirmed_at::date BETWEEN $2 AND $3`,[mid,filters.from,filters.to,relayId]),
+    queryCollections(mid,filters,relayId),queryDeposits(mid,actorId),queryUncollected(mid,filters,relayId),queryInvoices(mid,relayId),
+    custody.snapshot(db,mid),custody.holdings(db,mid,null,actorId),custody.transferRows(db,mid,200,actorId),custody.legacyToRegularize(db,mid,actorId),
+    custody.holdingOf(db,actorId,mid),
+    db.query(`SELECT COALESCE(SUM(d.amount_kmf),0)::numeric AS awaiting_kmf FROM cash_deposits d
+      WHERE d.market_id=$1 AND d.agent_id=$2 AND d.movement_kind<>'LEGACY' AND d.status='pending'`,[mid,actorId]),
+  ]);
+  const expected=expectedResult.rows[0]||{},collected=collectedResult.rows[0]||{};
+  const expectedKmf=Number(expected.expected_kmf||0),collectedKmf=Number(collected.collected_kmf||0);
+  const reconciliation={period:{from:filters.from,to:filters.to},expected_kmf:expectedKmf,expected_count:Number(expected.expected_count||0),
+    collected_kmf:collectedKmf,collection_count:Number(collected.collection_count||0),gap_collection_kmf:expectedKmf-collectedKmf,
+    held_kmf:held,awaiting_reply_kmf:Number(awaitingResult.rows[0]?.awaiting_kmf||0),
+    transferred_kmf:null,closed_kmf:null,lost_kmf:null,gap_closure_kmf:null};
+  return {
+    scope:{...publicMarket(market),name:binding.relais_name||market.code,relay_scoped:true},filters,
+    summary:{expected_kmf:expectedKmf,collected_kmf:collectedKmf,held_kmf:held,closed_kmf:null,
+      transfers_to_act:transfers.filter(r=>['DECLARED','AWAITING_PROOF','TO_CONTROL'].includes(r.state)).length,
+      holders_over_ceiling:holders.filter(r=>r.over_ceiling).length,holders_overdue:holders.filter(r=>r.overdue).length,
+      legacy_to_regularize:legacy.length,legacy_to_regularize_kmf:legacy.reduce((n,r)=>n+r.remaining_kmf,0),
+      pending_deposits:depositRows.filter(r=>r.status==='pending').length,disputed_deposits:depositRows.filter(r=>r.status==='disputed').length,
+      uncollected_orders:uncollected.length,uncollected_kmf:uncollected.reduce((n,r)=>n+Number(r.total_kmf||0),0),invoices:invoices.length},
+    reconciliation,deposits:depositRows,uncollected,collections,invoices,
+    custody:{limits:snapshot.limits,
+      // Only the authorised handoff directory is shared, not other holders' balances or internal destination metadata.
+      recipients:snapshot.recipients.map(({user_id,full_name,role,holding_limit_kmf})=>({user_id,full_name,role,holding_limit_kmf})),
+      destinations:snapshot.destinations.filter(d=>d.status==='ACTIVE').map(({id,kind,label,currency,status})=>({id,kind,label,currency,status})),
+      holders,transfers,legacy_to_regularize:legacy},
+  };
+}
+
+async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
   const resolved = requireMarket(market);
   const filters = normalizeFilters({ from, to, hours });
+  if(relayActorId!==undefined)return buildRelayWorkspace(resolved,filters,await resolveActorRelaisInMarket(relayActorId,resolved.id));
   const [reconciliation, collections, depositRows, uncollected, invoices, custodySnapshot, holders, transfers, legacy] = await Promise.all([
     queryReconciliation(resolved.id, filters),
     queryCollections(resolved.id, filters),

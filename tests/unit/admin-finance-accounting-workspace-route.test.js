@@ -168,6 +168,7 @@ test.each(['admin', 'finance', 'agent_relais', 'market_operator'])('%s peut lire
     from: '2026-08-20',
     to: '2026-08-26',
     hours: '72',
+    ...(role==='agent_relais'?{relayActorId:'agent_relais-1'}:{}),
   });
   if (role === 'agent_relais') {
     expect(mockResolveActorRelaisInMarket).toHaveBeenCalledWith('agent_relais-1', 'market-cm-id');
