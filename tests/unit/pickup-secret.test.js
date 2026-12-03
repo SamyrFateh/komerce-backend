@@ -81,6 +81,8 @@ jest.mock('../../routes/purchasing', () => ({
 }));
 
 const mockQuery = jest.fn();
+const mockReadSession = jest.fn();
+jest.mock('../../services/verify-qr-collection', () => ({ ...jest.requireActual('../../services/verify-qr-collection'), readClientSession: (...args) => mockReadSession(...args) }));
 jest.mock('../../db', () => {
   const query = jest.fn((...args) => mockQuery(...args));
   return {
@@ -656,12 +658,42 @@ describe('GET /api/pickup/status/:orderId', () => {
     expect(res.status).toBe(404);
   });
 
+  function appAs(user) {
+    const a = express();
+    a.use(express.json());
+    a.use((req, res, next) => { req.user = user; next(); });
+    jest.isolateModules(() => { a.use('/api/pickup', require('../../routes/pickup-secret')); });
+    return a;
+  }
+  const ORDER_R1 = { id: 'O1', reference: 'ORD1', status: 'available', total_kmf: 5000, relais_id: 'R1',
+    tracking_phone: '+2690000000', payer_name: 'Payeur', client_name: 'Client' };
+
+  test('agent relais : 403 si la commande appartient à un autre relais (aucune donnée renvoyée)', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [ORDER_R1] });
+    const res = await request(appAs({ id: 'a2', role: 'agent_relais', relais_id: 'R2' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(403);
+    expect(res.body).not.toHaveProperty('tracking');
+    expect(res.body).not.toHaveProperty('client_name');
+  });
+
+  test('agent relais sans relais affecté : 403', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...ORDER_R1, relais_id: null }] });
+    const res = await request(appAs({ id: 'a3', role: 'agent_relais' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(403);
+  });
+
+  test('admin : lecture autorisée quel que soit le relais', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [ORDER_R1] });
+    const res = await request(appAs({ id: 'adm', role: 'admin' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(200);
+  });
+
   test('masque le last4, ne renvoie jamais le code complet', async () => {
     mockQuery.mockResolvedValueOnce({
-      rows: [{ reference: 'ORD1', status: 'available', total_kmf: 5000, pickup_secret_last4: 'XY12', pickup_secret_created_at: '2026-06-01' }],
+      rows: [{ reference: 'ORD1', status: 'available', total_kmf: 5000, relais_id: 'R1', pickup_secret_last4: 'XY12', pickup_secret_created_at: '2026-06-01' }],
     });
 
-    const res = await request(app).get('/api/pickup/status/O1');
+    const res = await request(appAs({ id: 'a1', role: 'agent_relais', relais_id: 'R1' })).get('/api/pickup/status/O1');
 
     expect(res.status).toBe(200);
     expect(res.body.secret.last4).toBe('XY12');
@@ -758,5 +790,25 @@ describe('V35 routes de session de retrait client x relais', () => {
   test('émission du justificatif : relais invalide refusé', async () => {
     const res = await request(app).post('/api/pickup/client-session/credential').send({ relais_id: 'nope' });
     expect([400, 401, 403]).toContain(res.status);
+  });
+});
+
+
+describe('GET /api/pickup/client-session/:id', () => {
+  test('UUID invalide refusé sans lecture', async () => {
+    const r = await request(app).get('/api/pickup/client-session/invalid');
+    expect(r.status).toBe(400); expect(mockReadSession).not.toHaveBeenCalled();
+    expect(r.headers['cache-control']).toBe('private, no-store');
+  });
+  test('propage uniquement la projection du service et no-store', async () => {
+    mockReadSession.mockResolvedValueOnce({ status:200, body:{ sessionId:EXCEPTIONAL_ORDER_ID, status:'OPEN', orders:[] } });
+    const r = await request(app).get('/api/pickup/client-session/'+EXCEPTIONAL_ORDER_ID);
+    expect(r.status).toBe(200); expect(r.body.status).toBe('OPEN'); expect(r.headers['cache-control']).toBe('private, no-store');
+    expect(mockReadSession).toHaveBeenCalledWith({ sessionId:EXCEPTIONAL_ORDER_ID, agent:expect.objectContaining({role:'agent_relais'}) });
+  });
+  test('hors périmètre : 404 opaque', async () => {
+    mockReadSession.mockResolvedValueOnce({ status:404, body:{code:'PICKUP_SESSION_UNKNOWN'} });
+    const r = await request(app).get('/api/pickup/client-session/'+EXCEPTIONAL_ORDER_ID);
+    expect(r.status).toBe(404); expect(r.body).toEqual({code:'PICKUP_SESSION_UNKNOWN'});
   });
 });

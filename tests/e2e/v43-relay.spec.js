@@ -213,17 +213,47 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   expect(writes.length).toBe(2);
   expect(writes[1]).toEqual({ method: 'POST', path: '/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive', body: { scanned_labels: ['LBL-1', 'LBL-2'], proof_ref: 'PR-1' } });
   expect(reads.filter(u => u.endsWith('/relay-shipments')).length).toBe(before + 1);
+  await expect(page.locator('[data-wform="session"]')).toHaveCount(0); // remise : boutons de la maquette (test dédié)
+});
+
+test('22-23 remise V35 par les boutons de la maquette : préparer (sans écriture) -> code (open) -> scan par article -> confirmer ; refus tel quel, saisie conservée, relecture', async ({ page }) => {
+  const writes = [], reads = []; let n = 0;
+  const api = apiFromRows(rows, { kombox: true });
+  const ship = api.shipments || Object.values(api).find(v => v && v.shipments);
+  const sh0 = (ship.shipments || ship)[0]; sh0.stage = 'relay_received'; sh0.receivable = false; sh0.boxes.forEach(b => b.orders.forEach(o => o.items.forEach(i => { i.received = 1; i.received_gap = 0; i.handed = 0; })));
+  const SID = '3f2b8c1e-0000-4000-8000-000000000001', ORD = [{ id: 'o1', reference: rows[0].ref, available: 1, scanned: 0 }];
+  const onWrite = async (m, p) => {
+    n++; await new Promise(r => setTimeout(r, 150));
+    if (p.endsWith('/open')) return n === 1 ? { status: 404, json: { code: 'PICKUP_SESSION_UNKNOWN' } } : { status: 200, json: { sessionId: SID, orders: ORD } };
+    if (p.endsWith('/scan')) return { status: 200, json: { refused: false, orders: [{ ...ORD[0], scanned: 1 }], scanned: 1 } };
+    return { status: 200, json: { success: true, orders: [], needs_new_credential: false } };
+  };
+  await mountRelay(page, { api, writes, reads, onWrite });
+  let scanned = 0; const sessionReads = [];
+  await page.route('**/api/pickup/client-session/' + SID, r => { if (r.request().method() !== 'GET') return r.fallback(); sessionReads.push(1); return r.fulfill({ json: { sessionId: SID, status: 'OPEN', orders: [{ ...ORD[0], scanned }] } }); });
+  await page.route('**/api/pickup/client-session/' + SID + '/scan', r => { scanned = 1; return r.fallback(); });
   await tab(page, 'Remise client');
-  await expect(page.locator('[data-wform="collect"]')).toHaveCount(0);
-  const se = page.locator('[data-wform="session"]');
-  await se.locator('[name=credential]').fill('TOK-1');
-  await se.locator('[data-w=sessionOpen]').click();
-  await expect(page.locator('[data-wform="session"] [data-w=sessionOpen] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  await page.locator('[data-wform="session"] [name=code]').fill('ART-1');
-  await page.locator('[data-wform="session"] [data-w=sessionScan]').click();
-  await expect(page.locator('[data-wform="session"] [data-w=sessionScan] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  await page.locator('[data-wform="session"] [data-w=sessionConfirm]').click();
-  await expect(page.locator('[data-wform="session"] [data-w=sessionConfirm] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  expect(writes.slice(2).map(w => [w.path, w.body])).toEqual([['/api/pickup/client-session/open', { credential: 'TOK-1' }],
-    ['/api/pickup/client-session/sess-1/scan', { code: 'ART-1' }], ['/api/pickup/client-session/sess-1/confirm', {}]]);
+  await page.locator('[data-do="pickup-open"]').first().click();
+  await expect(page.locator('#pickupCode')).toBeVisible(); expect(writes).toEqual([]);
+  await page.locator('#pickupCode').fill('123456');
+  await page.locator('[data-do="pickup-auth"]').click();
+  await expect(page.locator('#toast')).toHaveText('PICKUP_SESSION_UNKNOWN · Refusé par le serveur (404).');
+  await expect(page.locator('#pickupCode')).toHaveValue('123456');
+  await page.locator('[data-do="pickup-auth"]').dblclick();
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes.length).toBe(2); expect(writes[1]).toEqual({ method: 'POST', path: '/api/pickup/client-session/open', body: { credential: '123456' } });
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
+  await page.locator('[data-do="phone-toggle"]').click();
+  await page.locator('#phoneScan').fill('ART-1'); await page.locator('[data-do="phone-submit"]').click();
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes[2]).toEqual({ method: 'POST', path: '/api/pickup/client-session/' + SID + '/scan', body: { code: 'ART-1' } });
+  await expect.poll(() => sessionReads.length).toBe(2); // relecture GET (#5406) après l'ouverture puis après le scan
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeEnabled();
+  await page.locator('[data-do="pickup-finish"]').click();
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes[3]).toEqual({ method: 'POST', path: '/api/pickup/client-session/' + SID + '/confirm', body: {} });
+  expect(writes.length).toBe(4);
+  await expect(page.locator('#pickupActive')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify([localStorage.length, sessionStorage.length]))).toBe('[0,0]');
 });

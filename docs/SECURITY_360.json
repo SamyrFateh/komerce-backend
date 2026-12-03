@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T16:42:44.790Z",
+  "generatedAt": "2026-12-02T23:09:59.662Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 932,
@@ -4896,11 +4896,6 @@
       "roles": []
     },
     {
-      "key": "GET /api/market-delegation/session/capabilities",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
       "key": "POST /api/market-delegation/team/invitations/{token}/accept",
       "level": "PROTECTED",
       "roles": []
@@ -5341,6 +5336,11 @@
     },
     {
       "key": "POST /api/pickup/client-session/{id}/scan",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/client-session/{id}",
       "level": "PROTECTED",
       "roles": []
     },

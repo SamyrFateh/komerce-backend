@@ -27,10 +27,7 @@
       + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local (aucun bouton de maquette)</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
       + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
       + inp('note', 'Précision') + go('receiveParcel', 'Réceptionner le colis') + '</div></section>';
-    return '<section class="card" data-v43-gestures><h2>Gestes de remise</h2>'
-      + '<div data-wform="session"><h3>Session de retrait client (« Préparer la remise » est inerte dans la maquette : branche de session non reprise, aucun état de session lisible)</h3>' + inp('credential', 'Code ou QR de la session client') + go('sessionOpen', 'Ouvrir la session')
-      + inp('code', 'Code de l’article scanné (un scan par article)') + go('sessionScan', 'Scanner l’article') + go('sessionConfirm', 'Confirmer la remise') + '</div>'
-      + '</section>';
+    return ''; // remise client : gestes portés par les boutons de la maquette (relay-boot.js) ; aucun formulaire manuel
   }
 
   function lookupForm(R) {

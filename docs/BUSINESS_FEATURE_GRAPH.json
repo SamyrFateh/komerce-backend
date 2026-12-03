@@ -39000,6 +39000,14 @@
                 "targetFile": "services/radar-queries.js"
               },
               {
+                "sourceFileId": "tests/integration/signal-simulation-scope-postgres.test.js",
+                "targetFile": "services/signal-admin-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/signal-simulation-scope-postgres.test.js",
+                "targetFile": "services/action-center-workspace.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-radar.test.js",
                 "targetFile": "services/radar-queries.js"
               }

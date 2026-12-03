@@ -76,6 +76,13 @@ function executorOrDefault(executor) {
   return executor && typeof executor.query === 'function' ? executor : db;
 }
 
+// A snooze that has reached its deadline is logically open. Reads never
+// persist that transition; a subsequent lifecycle writer can do so atomically.
+const ELAPSED_SNOOZE_SQL = "(s.status = 'snoozed' AND s.snoozed_until IS NOT NULL AND s.snoozed_until <= NOW())";
+const ACTIVE_SIGNAL_SQL = "(s.status IN ('open','acknowledged') OR " + ELAPSED_SNOOZE_SQL + ")";
+const EFFECTIVE_STATUS_SQL = "(CASE WHEN " + ELAPSED_SNOOZE_SQL + " THEN 'open' ELSE s.status END)";
+const ELAPSED_WRITER_SQL = "(status = 'snoozed' AND snoozed_until IS NOT NULL AND snoozed_until <= NOW())";
+
 async function listSignals(filters = {}) {
   const status = filters.status ? String(filters.status) : null;
   // Accepte une valeur unique ('critical') ou une liste séparée par virgules
@@ -97,10 +104,10 @@ async function listSignals(filters = {}) {
   const filterParams = [status, severityList, signalType, ownerRole, familyTypes, marketId];
 
   const { rows } = await db.query(
-    `SELECT s.*
+    `SELECT s.*, ${ELAPSED_SNOOZE_SQL} AS snooze_elapsed
        FROM signals s
       WHERE
-        (($1::text IS NULL AND s.status IN ('open','acknowledged')) OR s.status = $1)
+        (($1::text IS NULL AND ${ACTIVE_SIGNAL_SQL}) OR ${EFFECTIVE_STATUS_SQL} = $1)
         AND ($2::text[] IS NULL OR s.severity = ANY($2::text[]))
         AND ($3::text IS NULL OR s.signal_type = $3)
         AND ($4::text IS NULL OR s.owner_role = $4)
@@ -123,7 +130,7 @@ async function listSignals(filters = {}) {
     `SELECT COUNT(*)
        FROM signals s
       WHERE
-        (($1::text IS NULL AND s.status IN ('open','acknowledged')) OR s.status = $1)
+        (($1::text IS NULL AND ${ACTIVE_SIGNAL_SQL}) OR ${EFFECTIVE_STATUS_SQL} = $1)
         AND ($2::text[] IS NULL OR s.severity = ANY($2::text[]))
         AND ($3::text IS NULL OR s.signal_type = $3)
         AND ($4::text IS NULL OR s.owner_role = $4)
@@ -134,7 +141,9 @@ async function listSignals(filters = {}) {
   );
 
   return {
-    signals: rows,
+    signals: rows.map(({ snooze_elapsed, ...signal }) => snooze_elapsed
+      ? { ...signal, status: 'open', snoozed_until: null }
+      : signal),
     total: parseInt(countResult.rows[0]?.count || '0', 10),
     limit,
     offset,
@@ -147,14 +156,14 @@ async function getStats(options = {}) {
     db.query(`
       SELECT severity, COUNT(*) AS count
         FROM signals s
-       WHERE status IN ('open','acknowledged')
+       WHERE ${ACTIVE_SIGNAL_SQL}
          AND market_id IS NOT DISTINCT FROM $1::uuid
          AND ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL}
        GROUP BY severity`, [marketId]),
     db.query(`
       SELECT signal_type, COUNT(*) AS count
         FROM signals s
-       WHERE status IN ('open','acknowledged')
+       WHERE ${ACTIVE_SIGNAL_SQL}
          AND market_id IS NOT DISTINCT FROM $1::uuid
          AND ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL}
        GROUP BY signal_type
@@ -170,7 +179,7 @@ async function getStats(options = {}) {
         END AS family,
         COUNT(*) AS count
         FROM signals s
-       WHERE status IN ('open','acknowledged')
+       WHERE ${ACTIVE_SIGNAL_SQL}
          AND market_id IS NOT DISTINCT FROM $5::uuid
          AND ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL}
        GROUP BY family
@@ -190,10 +199,10 @@ async function acknowledgeById(id, marketId = null, executor = db) {
   const q = executorOrDefault(executor);
   const result = await q.query(
     `UPDATE signals
-        SET status = 'acknowledged', updated_at = NOW()
+        SET status = 'acknowledged', snoozed_until = NULL, updated_at = NOW()
       WHERE id = $1
         AND market_id IS NOT DISTINCT FROM $2::uuid
-        AND status = 'open'
+        AND (status = 'open' OR ${ELAPSED_WRITER_SQL})
       RETURNING id, signal_ref, status`,
     [id, exactMarketId(marketId)]
   );
@@ -204,10 +213,10 @@ async function acknowledgeByRef(signalRef, marketId = null, executor = db) {
   const q = executorOrDefault(executor);
   const result = await q.query(
     `UPDATE signals
-        SET status = 'acknowledged', updated_at = NOW()
+        SET status = 'acknowledged', snoozed_until = NULL, updated_at = NOW()
       WHERE signal_ref = $1
         AND market_id IS NOT DISTINCT FROM $2::uuid
-        AND status = 'open'
+        AND (status = 'open' OR ${ELAPSED_WRITER_SQL})
       RETURNING id, signal_ref, status`,
     [signalRef, exactMarketId(marketId)]
   );
@@ -229,7 +238,7 @@ async function snoozeById(id, rawHours, marketId = null, executor = db) {
             updated_at = NOW()
       WHERE id = $1
         AND market_id IS NOT DISTINCT FROM $3::uuid
-        AND status IN ('open','acknowledged')
+        AND (status IN ('open','acknowledged') OR ${ELAPSED_WRITER_SQL})
       RETURNING id, signal_ref, status, snoozed_until`,
     [id, hours.toString(), exactMarketId(marketId)]
   );
@@ -246,7 +255,7 @@ async function snoozeByRef(signalRef, rawHours, marketId = null, executor = db) 
             updated_at = NOW()
       WHERE signal_ref = $1
         AND market_id IS NOT DISTINCT FROM $3::uuid
-        AND status IN ('open','acknowledged')
+        AND (status IN ('open','acknowledged') OR ${ELAPSED_WRITER_SQL})
       RETURNING id, signal_ref, status, snoozed_until`,
     [signalRef, hours.toString(), exactMarketId(marketId)]
   );

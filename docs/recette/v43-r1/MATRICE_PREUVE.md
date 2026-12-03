@@ -645,3 +645,16 @@ Règle : un bouton de maquette = un writer = une réponse = une relecture ; sans
 | 22, 23 session de remise V35 (open, scan par article, confirm) | Autres actions | « Préparer la remise » (inerte : `E.gesture`) | résidu : la branche de session de la maquette (code, scan, confirmation) n'est pas reprise (plage R01) et aucun état de session n'est lisible côté serveur (#5406) ; open exige un code client que la maquette saisit à l'étape suivante : à décider (reprise de la branche de session avec état en mémoire de page) |
 
 Pixel (recadrage identique des deux côtés, aucun masque de contenu) : Expéditions, zone onglets + panneau : 1,589 / 0,016 / 1,864 / 0,011 % (en transit, en douane, manifestes, coûts), entête 0,018 % ; résidus de zone non analysés ligne à ligne pour en transit et manifestes. Hors zone, listés : bandeau « MAQUETTE INTÉGRÉE », lanceur « Tester le poste Transitaire », pied « #5315 · L3 ». Hub agent 8,214 % : résidus nommés d'après l'image de différence : bloc « Scan téléphone / QR de test » remplacé par « Indisponible ici », dock de scan fixe en bas à droite, carte PO KM-PO-0142 (statut et fournisseur lus), carte suivante et libellés de l'atelier d'emballage (décomptes lus), contrôle de la zone de recherche. Hub direction 4,245, relais tri 2,366, remise 3,25, accueil 0,518, caisse 0,742.
+
+### Lot C — groupe H4 : remise V35 par les boutons de la maquette (04/12, Sonnet ; SHA = commit, voir HANDOFF)
+
+Branche de session de la référence reprise (ancienne plage R01 supprimée ; transformations bornées S01-S10 + T12/T18/T21-T23 recomptées, provenance hachée). Session et compteurs = réponses serveur (open, scan, puis relecture GET `client-session/:id` de #5406 après chaque geste), en mémoire de page (`relay-session.js`), jamais de stockage navigateur ; le code client est lu dans le champ de la maquette, jamais affiché, journalisé ni conservé (champ vidé après succès, conservé au refus).
+
+| Geste | Verdict | Élément de maquette déclencheur | Requête |
+|---|---|---|---|
+| 22 open | écriture raccordée (unit + e2e) | « Préparer la remise » (`pickup-open`, affichage seul, aucune écriture) puis « Vérifier le code » (`pickup-auth`, champ `#pickupCode`) | POST /api/pickup/client-session/open `{credential}` |
+| 23 scan par article | écriture raccordée (unit + e2e) | champ de scan « Scanner téléphone » `#phoneScan` + « Valider » (`phone-submit`) | POST …/client-session/:id/scan `{code}` (un scan = un article) |
+| 23 confirm | écriture raccordée (unit + e2e) | « Confirmer la remise · n article(s) » (`pickup-finish`) | POST …/client-session/:id/confirm `{}` |
+| (annulation) | écriture raccordée | « Quitter la remise » (`pickup-cancel`) | POST …/client-session/:id/cancel (si une session serveur existe ; sinon affichage seul) |
+
+Résidus nommés : état « scanné » par article non lisible (le serveur ne donne que des compteurs par commande) : les articles restent « À scanner pour remise », la progression est en compteurs ; « Annuler les scans » retiré (aucun writer) ; l'identifiant de session n'est jamais stocké : un rechargement de page ne peut pas reprendre la session (elle expire ou se ferme côté serveur) ; QR client à scanner : le champ accepte le code saisi ou transmis par le lecteur clavier. Pixel remise : 3,246 % (3,25 avant).

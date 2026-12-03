@@ -33,27 +33,26 @@ const TRANSFORMS = [
   ['T09-box-done', 'box(u.box)?.relayDone', 'u.boxDone', 2],
   ['T10-contents', 'flatMap(boxContents)', 'flatMap(E.boxContents)', 1],
   ['T11-contents-active', 'boxContents(active)', 'E.boxContents(active)', 5],
-  ['T12-order', 'relayOrder(u)', 'E.relayOrder(u)', 3],
+  ['T12-order', 'relayOrder(u)', 'E.relayOrder(u)', 7],
   ['T13-order-map', 'units.map(relayOrder)', 'units.map(E.relayOrder)', 1],
   ['T14-order-ready', 'ready.map(relayOrder)', 'ready.map(E.relayOrder)', 1],
   ['T15-order-set', 'ready.filter(u=>!u.relayPickup).map(relayOrder)', 'ready.filter(u=>!u.relayPickup).map(E.relayOrder)', 1],
   ['T16-label', 'POSTE RELAIS · KM · AJ01', 'POSTE RELAIS · ${esc(E.label())}', 1],
   ['T17-qr-box', '${qrButton(b.id)}', '${E.qrBox(b.id)}', 1],
-  ['T18-qr-unit', '${qrButton(u.id)}', '${E.qrUnit(u)}', 2],
+  ['T18-qr-unit', '${qrButton(u.id)}', '${E.qrUnit(u)}', 3],
   ['T19-weight', "${Number(b.weight||0).toFixed(2).replace('.',',')} kg", '${E.weight(b)}', 1],
   ['T20-departed', 'boxDeparted(ship(b.ship),b)', 'E.departed(b)', 1],
-  ['T21-article', 'article(u.sku)', 'E.article(u)', 2],
-  ['T22-sort-hint', '${sortHint(u)}', '${E.sortHint(u)}', 2],
-  ['T23-unit-code', 'esc(u.id)', 'esc(E.unitCode(u))', 2],
+  ['T21-article', 'article(u.sku)', 'E.article(u)', 3],
+  ['T22-sort-hint', '${sortHint(u)}', '${E.sortHint(u)}', 3],
+  ['T23-unit-code', 'esc(u.id)', 'esc(E.unitCode(u))', 3],
   ['T24-qr-note', ' Les QR visibles simulent les étiquettes collées.', '', 1],
   ['T25-finish-gesture', "btn('Confirmer le contrôle de cette KOMBOX','relay-finish',active.id,'good',!E.boxContents(active).length||!E.boxContents(active).every(u=>u.relaySorted))", "E.gesture('Confirmer le contrôle de cette KOMBOX')", 1],
   ['T26-open-pickup', "btn('Ouvrir Remise client','relay-tab','pickup','primary')", "btn('Ouvrir Remise client','v43-tab','pickup','primary')", 1],
-  ['T27-session', 'p=pickupSession,', 'p=null,', 1],
+  ['T27-session', 'p=pickupSession,', 'p=E.session(),', 1],
   ['T28-count', 'units.filter(pickupEligible).length', 'units.filter(E.available).length', 1],
   ['T29-orders', 'expected=S.pos.filter(p=>p.market===\'KM\').flatMap(p=>p.lines).filter(l=>l.order===ref&&l.relay===\'AJ01\').reduce((n,l)=>n+l.qty,0),available=mine.filter(pickupEligible),handed=mine.filter(u=>u.relayPickup),missing=Math.max(0,expected-mine.length);',
     'expected=E.expected(ref),available=mine.filter(E.available),handed=mine.filter(u=>u.relayPickup);', 1],
   ['T30-arrival-tag', "stateTag(missing?'Arrivée partielle':'Arrivée complète',missing?'orange':'green')", 'E.arrival(ref)', 1],
-  ['T31-prepare', "btn('Préparer la remise','pickup-open',ref,'primary',!available.length||!!p)", "E.gesture('Préparer la remise')", 1],
   ['T32-missing-class', '<div class="${missing?\'missing-count\':\'\'}"><strong>${missing}</strong>', '<div><strong>${E.missingLabel(ref)}</strong>', 1],
   ['T33-paid-card', "${expected>0&&handed.length===expected&&!missing?'v34-done':!pickupPaid(ref)?'v34-error':''}", "${E.blocked(ref)?'v34-error':''}", 1],
   ['T34-paid-unit', "!pickupPaid(E.relayOrder(u))?'v34-error':''}", "E.blocked(E.relayOrder(u))?'v34-error':''}", 1],
@@ -62,8 +61,20 @@ const TRANSFORMS = [
   ['T37-local-note', 'Recette locale : justificatifs fictifs. ', '', 1],
   ['T38-no-box', "'<p>Aucun départ confié.</p>'", 'E.noBoxes()', 1],
 ];
-// Plages (début et fin ancrés, une occurrence) : branche de session de remise (writers, lot C).
-const RANGES = [['R01-pickup-session-branch', '\nif(p){\n', '\n}\nreturn `<section class="card relay-orders">', '\nreturn `<section class="card relay-orders">']];
+// Branche de session de remise (plage R01 d'origine, reprise lot C) : transformations BORNÉES appliquées AVANT les autres ; session, articles et compteurs = réponses serveur (E.session, E.sessionUnits, E.scanned), jamais le modèle simulé.
+const SESSION = [
+  ['S01-units', 'available=pickupUnits(p.ref),refs=[...new Set(available.map(relayOrder))],left=available.length-p.ids.length;', 'available=E.sessionUnits(),refs=[...new Set(available.map(E.relayOrder))],left=available.length>E.scanned()?available.length-E.scanned():0;', 1],
+  ['S02-missing', "const expected=S.pos.filter(po=>po.market==='KM').flatMap(po=>po.lines).filter(l=>l.relay==='AJ01'&&pickupOwner(l.order)===p.ref).reduce((n,l)=>n+l.qty,0),missing=Math.max(0,expected-units.filter(u=>pickupOwner(relayOrder(u))===p.ref).length);", 'const missing=E.missingLabel(p.ref);', 1],
+  ['S03-item-class', "${!pickupPaid(relayOrder(u))?'v34-error':p.ids.includes(u.id)?'v34-done scanned':''}", "${E.blocked(relayOrder(u))?'v34-error':''}", 1],
+  ['S04-item-state', "${!pickupPaid(relayOrder(u))?'Remise bloquée · contacter le responsable':p.ids.includes(u.id)?'✓ Scanné pour remise':'À scanner pour remise'}", "${E.blocked(relayOrder(u))?'Remise bloquée · contacter le responsable':'À scanner pour remise'}", 1],
+  ['S05-item-order', '<span class="muted">Commande ${esc(relayOrder(u))}</span>', '<span class="muted">Commande ${esc(relayOrder(u))}</span>', 1],
+  ['S06-group', 'available.filter(u=>relayOrder(u)===ref)', 'available.filter(u=>relayOrder(u)===ref)', 1],
+  ['S07-eyebrow', 'SESSION CLIENT · RELAIS AJ01', 'SESSION CLIENT · ${esc(E.label())}', 1],
+  ['S08-clear', "${p.ids.length?btn('Annuler les scans','pickup-clear',p.ref):''}", '', 1],
+  ['S09-finish', "${btn('Confirmer la remise · '+p.ids.length+' article(s)','pickup-finish',p.ref,'good',!p.ids.length||p.ids.some(id=>!pickupPaid(relayOrder(unit(id)))))}", "${btn('Confirmer la remise · '+E.scanned()+' article(s)','pickup-finish',p.ref,'good',!E.scanned())}", 1],
+  ['S10-count', 'p.ids.length', 'E.scanned()', 4],
+];
+const RANGES = [];
 
 function extractRelayReference(js, ast) {
   const picked = [];
@@ -81,7 +92,7 @@ function extractRelayReference(js, ast) {
     if (j < 0) throw new Error('Relais : plage ' + id + ' : fin absente');
     code = code.slice(0, i) + rep + code.slice(j + b.length); applied[id] = 1;
   }
-  for (const [id, from, to, expected] of TRANSFORMS) {
+  for (const [id, from, to, expected] of SESSION.concat(TRANSFORMS)) {
     const n = count(code, from);
     if (n !== expected) throw new Error('Relais : transformation ' + id + ' : ' + n + ' occurrence(s), ' + expected + ' attendue(s)');
     code = code.split(from).join(to); applied[id] = n;

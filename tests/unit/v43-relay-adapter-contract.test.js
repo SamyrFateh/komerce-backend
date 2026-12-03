@@ -191,13 +191,13 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
     expect(calls.length).toBe(n);
     expect(await adapter.lookup(async () => { const e = new Error('x'); e.status = 404; throw e; }, agent, 'box', { market: 'KM', code: 'Q' })).toEqual({ unavailable: true, status: 404 });
   });
-  test('frontière serveur : le relais vient de la session (jamais de la requête), scans en GET sans écriture, aucune lecture d\'état de session de retrait', () => {
+  test('frontière serveur : le relais vient de la session (jamais de la requête), scans en GET sans écriture, lecture d\'état de session en GET seule (#5406)', () => {
     const route = src('routes/admin-operations-workspace.js');
     expect(route).toContain("req.user && req.user.role === 'agent_relais' ? req.user.relais_id || null : null");
     for (const p of ['relay/labels/resolve', 'relay/boxes/scan', 'relay-shipments', 'relay-shipments/:reference/bags/:bagRef']) expect(route).toMatch(new RegExp("router\\.get\\(\\s*'/market/:marketCode/" + p.replace(/[/:]/g, m => '\\' + m) + "'"));
     for (const fn of ['readBoxExpectation', 'listRelayShipments', 'readArticleBoxAssociation']) expect(fnText(RSR, fn)).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
     const pickup = src('routes/pickup-secret.js');
-    expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays']);
+    expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays', ':id']); // « :id » = lecture d'état de session (#5406, GET en lecture seule)
   });
 });
 test('le module extrait du rendu est chargeable et n’expose que la fabrique de page ; les lecteurs ne lisent que des champs de l’adaptateur', () => {
