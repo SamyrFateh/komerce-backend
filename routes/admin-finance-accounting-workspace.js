@@ -338,8 +338,19 @@ router.post('/market/:marketCode/custody/:depositRef/control', requireVerificati
 router.post('/market/:marketCode/custody/:depositRef/reversal', requireCentralAuthority, custodyHandler('reverse_custody_receipt',
   req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
 
+router.get('/market/:marketCode/custody/losses/:lossId', requireCentralAuthority, async (req, res, next) => {
+  try {
+    const custody = require('../services/cash-custody-service');
+    const proof = await custody.lossProof(db, req.workspaceMarket.id, req.params.lossId);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: req.workspaceMarket.code, actor_id: req.user.id, proof });
+  } catch (error) {
+    return sendWorkspaceError(error, res, next);
+  }
+});
+
 router.post('/market/:marketCode/custody/losses', requireCentralAuthority, custodyHandler('decide_custody_loss',
-  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
 
 router.post('/market/:marketCode/custody/losses/:lossId/reversal', requireCentralAuthority, custodyHandler('reverse_custody_loss',
   req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));

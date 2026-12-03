@@ -414,10 +414,11 @@ const reverseReceipt = (depositRef, body = {}, market, actor = {}, recovery = {}
     operationKey: recovery.key, expectedActor: recovery.actor,
   }), recovery.key != null);
 
-const decideLoss = (body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const decideLoss = (body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.decideLoss(client, {
     actorId: actor.id, marketId, holderId: body.holder_id, amountKmf: body.amount_kmf, reason: body.reason, depositRef: body.deposit_ref,
-  }));
+    operationKey: recovery.key, expectedActor: recovery.actor,
+  }), recovery.key != null);
 
 const reverseLoss = (lossId, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseLoss(client, {

@@ -443,6 +443,23 @@ async function reversalProof(db, marketId, reversalId) {
   return rows[0];
 }
 
+// Une perte reste un fait original immuable, même après contre-écriture.
+async function lossProof(db, marketId, lossId) {
+  if (!marketId) throw new CashCustodyError('custody_market_required', 'Market requis.', 403);
+  if (typeof lossId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(lossId)) {
+    throw new CashCustodyError('custody_loss_id_invalid', 'Identifiant de perte invalide.', 400);
+  }
+  const { rows } = await db.query(
+    `SELECT l.id AS loss_id, l.holder_id, l.decided_by AS actor_id, l.kind,
+            d.deposit_ref, l.amount_kmf::text, l.reason, l.created_at
+       FROM cash_custody_losses l
+       LEFT JOIN cash_deposits d ON d.id = l.deposit_id AND d.market_id = l.market_id
+      WHERE l.market_id = $1::uuid AND l.id = $2::uuid AND l.kind = 'LOSS'`, [marketId, lossId]
+  );
+  if (rows.length !== 1) throw new CashCustodyError('custody_loss_not_found', 'Perte introuvable dans ce Market.', 404);
+  return rows[0];
+}
+
 async function lockDeposit(db, marketId, depositRef) {
   const { rows } = await db.query(
     `SELECT id, deposit_ref, movement_kind, agent_id, recipient_user_id, amount_kmf FROM cash_deposits
@@ -530,6 +547,7 @@ async function recordControl(db, { actorId, marketId, depositRef, controlledKmf 
 // Le caller détient une transaction READ COMMITTED ; le verrou est pris avant
 // la lecture et les autres verrous métier. La preuve et la mutation sont atomiques.
 async function reversalRetry(db, { actorId, marketId, operationKey, expectedActor, action, targetId, depositRef, amount, reason }) {
+  const declaration = action === 'CASH_LOSS_DECIDED';
   if (expectedActor != null && expectedActor !== actorId) throw new CashCustodyError('custody_actor_changed', 'Acteur modifié depuis la préparation.', 409);
   if (operationKey == null) return { replay: null, evidence: {} };
   if (!actorId || expectedActor !== actorId || typeof operationKey !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(operationKey)) {
@@ -537,19 +555,27 @@ async function reversalRetry(db, { actorId, marketId, operationKey, expectedActo
   }
   // numeric(14,2) : pas d'arrondi implicite d'un montant de correction.
   if (!Number.isFinite(amount) || amount <= 0 || amount >= 1e12 || Number(amount.toFixed(2)) !== amount ||
-      typeof reason !== 'string' || reason !== reason.trim() || reason.length < (action === 'CASH_LOSS_REVERSED' ? 10 : 3)) {
+      typeof reason !== 'string' || reason !== reason.trim() || reason.length < (declaration || action === 'CASH_LOSS_REVERSED' ? 10 : 3)) {
     throw new CashCustodyError('custody_reversal_payload_invalid', 'Montant ou motif de contre-écriture invalide.', 400);
   }
   const exact = { actor: actorId, market: marketId, action, target: targetId, deposit_ref: depositRef || null, amount_kmf: amount.toFixed(2), reason };
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['cash-custody-reversal:' + operationKey]);
   const { rows } = await db.query(
-    `SELECT (payload_after->'reversal_request' = $2::jsonb AND actor_user_id = $3::uuid AND market_id = $4::uuid AND action = $5) AS same_request,
-            payload_after->>'reversal_id' AS reversal_id
+    `SELECT (COALESCE(payload_after->'reversal_request', payload_after->'loss_request') = $2::jsonb AND actor_user_id = $3::uuid AND market_id = $4::uuid AND action = $5) AS same_request,
+            COALESCE(payload_after->>'reversal_id', payload_after->>'loss_id') AS reversal_id
        FROM market_delegation_audit
-      WHERE payload_after->>'reversal_operation_key' = $1 LIMIT 2`, [operationKey, JSON.stringify(exact), actorId, marketId, action]);
+      WHERE payload_after->>'reversal_operation_key' = $1 OR payload_after->>'loss_operation_key' = $1 LIMIT 2`, [operationKey, JSON.stringify(exact), actorId, marketId, action]);
   if (rows.length) {
     if (rows.length !== 1 || rows[0].same_request !== true || !rows[0].reversal_id) {
       throw new CashCustodyError('custody_operation_conflict', 'Clé de reprise déjà utilisée pour une autre correction.', 409);
+    }
+    if (declaration) {
+      const proof = await lossProof(db, marketId, rows[0].reversal_id);
+      if (proof.kind !== 'LOSS' || proof.holder_id !== targetId || proof.actor_id !== actorId ||
+          proof.deposit_ref !== (depositRef || null) || Number(proof.amount_kmf) !== amount || proof.reason !== reason) {
+        throw new CashCustodyError('custody_operation_proof_mismatch', 'Preuve de perte incohérente.', 409);
+      }
+      return { replay: { loss_id: proof.loss_id, holder_id: proof.holder_id, amount_kmf: amount }, evidence: {} };
     }
     const proof = await reversalProof(db, marketId, rows[0].reversal_id);
     const kind = action === 'CASH_LOSS_REVERSED' ? 'LOSS_REVERSAL' : 'REVERSAL';
@@ -559,7 +585,9 @@ async function reversalRetry(db, { actorId, marketId, operationKey, expectedActo
     }
     return { replay: { ...(depositRef ? { deposit_ref: depositRef } : {}), reversal_id: proof.reversal_id, amount_kmf: amount }, evidence: {} };
   }
-  return { replay: null, evidence: { reversal_operation_key: operationKey, reversal_request: exact } };
+  return { replay: null, evidence: declaration
+    ? { loss_operation_key: operationKey, loss_request: exact }
+    : { reversal_operation_key: operationKey, reversal_request: exact } };
 }
 
 /** Contre-écriture centrale motivée d'une réception ou d'un contrôle (jamais de suppression). */
@@ -593,14 +621,16 @@ async function insertLoss(db, { marketId, holderId, kind, amountKmf, reason, dec
 }
 
 /** Perte : décision centrale motivée et tracée, distincte des montants reçus. */
-async function decideLoss(db, { actorId, marketId, holderId, amountKmf, reason, depositRef = null, correlationId = null }) {
+async function decideLoss(db, { actorId, marketId, holderId, amountKmf, reason, depositRef = null, correlationId = null, operationKey = null, expectedActor = null }) {
   const amount = Number(amountKmf);
+  const retry = await reversalRetry(db, { actorId, marketId, operationKey, expectedActor, action: 'CASH_LOSS_DECIDED', targetId: holderId, depositRef, amount, reason });
+  if (retry.replay) return retry.replay;
   if (!Number.isFinite(amount) || amount <= 0) throw new CashCustodyError('custody_loss_amount_invalid', 'Montant de perte requis et > 0.');
   let depositId = null;
   if (depositRef) depositId = (await lockDeposit(db, marketId, depositRef)).id;
   const row = await insertLoss(db, { marketId, holderId, kind: 'LOSS', amountKmf: amount, reason: String(reason || '').trim(), decidedBy: actorId, depositId });
   await audit(db, { actorUserId: actorId, marketId, capability: AUDIT_CAPABILITY, action: 'CASH_LOSS_DECIDED',
-    after: { loss_id: row.id, holder_id: holderId, amount_kmf: amount, reason, deposit_ref: depositRef }, correlationId });
+    after: { loss_id: row.id, holder_id: holderId, amount_kmf: amount, reason, deposit_ref: depositRef, ...retry.evidence }, correlationId });
   return { loss_id: row.id, holder_id: holderId, amount_kmf: amount };
 }
 
@@ -641,6 +671,7 @@ module.exports = {
   transferRows,
   reversalTargets,
   reversalProof,
+  lossProof,
   legacyToRegularize,
   overdueHoldings,
   mapDbError,
