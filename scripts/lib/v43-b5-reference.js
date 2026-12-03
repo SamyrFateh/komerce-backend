@@ -124,8 +124,8 @@ function extractMarkets(js,ast,sha){
  t("overview-confirm","Cette action est simulée et ne touche aucun marché réel.","Action non raccordée.");
  t("overview-langue","['Langue initiale','Français']","['Langue initiale',m.language??'Non projeté']");
  t("checklist-ready","Conforme (scénario)","Conforme");
- t("access-demo-name","Nom du compte (démo)","Nom du compte");
- t("access-demo-placeholder","Nom du compte de démonstration","Nom du compte");
+ t("access-prototype-name","Nom du compte (démo)","Nom du compte");
+ t("access-prototype-placeholder","Nom du compte de démonstration","Nom du compte");
  t("access-limits","Plafonds non projetés dans ce scénario.","Plafonds non projetés.");
  t("access-level","p.level==='manager'?'Manager':'Viewer'","p.level??'Non projeté'");
  t("access-responsable","p.name===m.lead?'Responsable opérationnel':'Membre de l’équipe'","p.isLead===true?'Responsable opérationnel':'Membre de l’équipe'");
