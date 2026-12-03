@@ -80,7 +80,7 @@ test('C15–C18 : scan en vol, transition concurrente refusée et marché verrou
 test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ puis fermeture attestée', async ({ page }) => {
   const reads = [], writes = [];
   let tracking, container, stage = 'handed_over';
-  const boxes = ['KB-1', 'KB-2'].map(reference => ({ reference, proofs: [
+  const boxes = ['KB-1', 'KB-2'].map(reference => ({ reference, unit_id: 'UNIT-' + reference, status: { key: 'hub_handed_over' }, proofs: [
     { event_type: 'HUB_HANDOVER', proof_ref: 'REMISE-' + reference, actor_id: 'hub-1' }
   ] }));
   const covers = event => boxes.every(box => box.proofs.some(proof => proof.event_type === event));
@@ -89,12 +89,13 @@ test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ 
     role: 'agent_transitaire', markets: ['KM'], models, reads, writes,
     onJourney: async (market, ref) => ref ? { json: {
       shipment: { reference: ref, stage, tracking_reference: tracking },
-      box_journey: { boxes }
+      box_journey: { boxes }, hub_units: boxes.map(box => ({ unit_id: box.unit_id, gross_weight_kg: 12.5 }))
     } } : onJourney(market, ref),
     onWrite: async (_method, path, body) => {
       if (path.endsWith('/box-scan')) {
         const box = boxes.find(item => 'QR-' + item.reference === body.qr_code);
         if (!box || !body.confirmed) return refuse('CUSTODY_QR_INVALID');
+        box.status.key = body.event_type === 'CARRIER_ACCEPTED' ? 'carrier_accepted' : 'loaded_awaiting_departure';
         box.proofs.push({ event_type: body.event_type, proof_ref: body.proof_ref, actor_id: 'carrier-1' });
       } else if (path.endsWith('/tracking')) {
         tracking = body.tracking_reference;
@@ -115,6 +116,9 @@ test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ 
   await expect(reader).toContainText('REMISE-KB-1 · Acteur hub-1');
   await expect(reader).toContainText('REMISE-KB-2 · Acteur hub-1');
   await expect(reader).not.toContainText('CHARGE-KB-1');
+  const manifest = page.locator('#main').getByRole('region', { name: 'Manifeste des KomBox' });
+  await expect(manifest.locator('[data-carrier-box]')).toHaveCount(2);
+  await expect(manifest.locator('[data-carrier-box="KB-1"]')).toContainText('Poids brut 12.5 kg');
   await expect(page.locator('[name=event_type] option[value=HUB_HANDOVER]')).toHaveCount(0);
   const box = page.locator('[data-wform="boxScan"]');
   async function scan(event, reference, proof) {
@@ -126,6 +130,8 @@ test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ 
     await expect(reader).toContainText(proof + ' · Acteur carrier-1');
   }
   await scan('CARRIER_ACCEPTED', 'KB-1', 'PRISE-KB-1');
+  await expect(manifest.locator('[data-carrier-box="KB-1"]')).toContainText('Prise en charge confirmée');
+  await expect(manifest.locator('[data-carrier-box="KB-2"]')).toContainText('Remise par le Hub');
   const transition = page.locator('[data-wform="transition"]');
   await transition.locator('[name=proof_ref]').fill('RECU-77');
   await transition.getByRole('button').click();

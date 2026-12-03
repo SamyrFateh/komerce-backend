@@ -20,17 +20,31 @@
   const checkbox = (name, label) => '<label class="field"><input type="checkbox" name="' + name + '"> ' + label + '</label>';
   const readOnly = role => !['admin', 'agent_hub', 'agent_transitaire'].includes(role);
   const proof = () => inp('proof_ref', 'Référence de preuve', ' maxlength="240"');
+  const boxStatuses = {
+    not_started: 'En attente de remise', hub_handed_over: 'Remise par le Hub',
+    carrier_accepted: 'Prise en charge confirmée', loaded_awaiting_departure: 'Chargée · départ du dossier à confirmer',
+    in_transit: 'En transit', arrived_awaiting_relay: 'Arrivée · en attente du relais', relay_received: 'Reçue au relais'
+  };
   function journeyProofs(detail) {
     if (!detail) return '';
     const ship = detail.shipment;
     const boxes = detail.box_journey.boxes;
-    return '<p>' + esc(ship.reference) + ' · ' + esc(ship.stage) + '</p>'
+    const units = new Map((detail.hub_units || []).map(unit => [unit.unit_id, unit]));
+    const count = event => boxes.filter(box => box.proofs.some(proof => proof.event_type === event)).length;
+    return '<section class="panel" aria-label="Manifeste des KomBox">'
+      + '<h3>' + esc(ship.reference) + '</h3><p>' + v(ship.forwarder_name) + ' · ' + esc(ship.stage) + '</p>'
       + '<p>Suivi ' + v(ship.tracking_reference) + ' · Conteneur ' + v(ship.container_reference)
       + ' · Connaissement ' + v(ship.bill_of_lading_ref) + '</p>'
-      + (boxes.length ? '<ul>' + boxes.map(box => '<li><strong>' + esc(box.reference) + '</strong>'
+      + '<div class="grid" aria-label="Progression des scans"><div class="panel">Au manifeste <strong class="value">' + boxes.length + '</strong></div>'
+      + '<div class="panel">Prises en charge <strong class="value">' + count('CARRIER_ACCEPTED') + '</strong></div>'
+      + '<div class="panel">Chargées <strong class="value">' + count('CARRIER_LOADED') + '</strong></div></div>'
+      + (boxes.length ? '<div class="grid">' + boxes.map(box => '<article class="panel" data-carrier-box="' + esc(box.reference) + '"><h4>' + esc(box.reference) + '</h4>'
+        + '<p>Poids brut ' + v(units.get(box.unit_id)?.gross_weight_kg, 'kg') + '</p>'
+        + '<p class="pill">' + v(boxStatuses[box.status?.key]) + '</p>'
         + (box.proofs.length ? '<ul>' + box.proofs.map(p => '<li>' + esc(p.event_type) + ' · ' + esc(p.proof_ref)
           + ' · Acteur ' + esc(p.actor_id) + ' · ' + esc(p.occurred_at) + '</li>').join('') + '</ul>'
-          : ' · Aucun scan confirmé') + '</li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>');
+          : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KomBox dans le manifeste.</p>')
+      + '</section>';
   }
   function gestures(s) {
     if (!s.transit || readOnly(s.role)) return '';
@@ -63,7 +77,8 @@
   }
   function others(s) {
     const g = gestures(s);
-    if (!s.customs || s.role === 'agent_transitaire' || s.fromHub) return g ? '<details open><summary>Autres actions</summary>' + g + '</details>' : '';
+    if (s.role === 'agent_transitaire') return '';
+    if (!s.customs || s.fromHub) return g ? '<details open><summary>Autres actions</summary>' + g + '</details>' : '';
     const rows = s.customs.shipments.map(d => '<tr><td>' + v(d.ref) + '</td><td>' + v(d.transitaire) + '</td><td>' + v(d.mode) + '</td><td>' + v(d.cif, 'KMF') + '</td><td>' + v(d.customs, 'KMF') + '</td><td>' + v(d.freight, 'KMF') + '</td><td>' + v(d.parcels) + '</td><td>' + (d.active ? v(d.status) : 'Inactif') + '</td></tr>').join('');
     return '<details' + (g ? ' open' : '') + '><summary>Autres actions</summary>' + g + '<section class="panel"><h2>Dossiers de douane du marché</h2><p class="muted" data-shipping-candidates>Colis sans dossier : ' + esc(s.customs.candidates) + '</p>'
       + '<div class="sheet"><table class="table"><thead><tr><th>Dossier</th><th>Transitaire</th><th>Mode</th><th>Valeur CIF</th><th>Droits payés</th><th>Fret</th><th>Colis liés</th><th>État</th></tr></thead><tbody>'
@@ -73,7 +88,7 @@
     const { E, ref } = instance(s, tab);
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    el.innerHTML = s.fromHub ? '<h1>Expédition · ' + esc(s.market) + '</h1>' : heading + (s.transit ? ref.body() : '<div class="panel"><h2>Expéditions</h2>' + NPT + '</div>');
+    el.innerHTML = s.fromHub ? '<h1>Expédition · ' + esc(s.market) + '</h1>' : heading + (s.transit ? (s.role === 'agent_transitaire' ? gestures(s) : '') + ref.body() : '<div class="panel"><h2>Expéditions</h2>' + NPT + '</div>');
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     if (slot) slot.innerHTML = others(s);
     return E;

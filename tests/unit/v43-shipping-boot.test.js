@@ -55,7 +55,7 @@ describe('vues d\'Expéditions & douane V43 : rendu par le module extrait', () =
   });
   test('Transitaire : onglets En transit et En douane seuls, aucun montant', () => {
     const el = out(); views.render(el, { ...base, role: 'agent_transitaire', scopes: ['KM'] }, '');
-    expect(el.innerHTML).not.toContain('Manifestes'); expect(el.innerHTML).not.toContain('Coûts documentés'); expect(slot.innerHTML).not.toContain('Dossiers de douane'); expect(slot.innerHTML).toContain('data-wform="boxScan"');
+    expect(el.innerHTML).not.toContain('Manifestes'); expect(el.innerHTML).not.toContain('Coûts documentés'); expect(slot.innerHTML).not.toContain('Dossiers de douane'); expect(slot.innerHTML).toBe(''); expect(el.innerHTML).toContain('data-wform="boxScan"');
   });
   test('marché refusé par le serveur : « Non projeté », jamais un compteur ; aucune valeur absente affichée comme zéro', () => {
     const el = out(); views.render(el, { ...base, scopes: ['KM'], transit: null, customs: null }, '');
