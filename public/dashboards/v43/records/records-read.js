@@ -151,6 +151,10 @@
       ? allowedReference(row.reference)&&(central||orderDetailMarkets.has(market))
       : (central?market==='ALL':marketCodes.includes(market))&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
   }
+  function exactReference(){
+    const ref=search.trim();
+    return orders&&allowedReference(ref)&&(central||orderDetailMarkets.has(market))?ref:null;
+  }
   function listView({preserveList=false}={}){
     const visible=visibleRows();
     const label=visible.length+' dossier(s) affiché(s)';
@@ -158,7 +162,9 @@
     const cols=orders?['Référence','Marché','État','Unités']:view.clientConfig.cols;
     const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
-    const body=view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    const exact=exactReference();
+    const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
+    const body=direct+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -240,10 +246,11 @@
     return openRecord(orders?row.reference:row.phone);
   }
   async function openRecord(key){
+    record=null;
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
     if(!result)return;
-    const valid=orders?result.order?.reference===key&&(market==='ALL'||result.order.market?.code===market):result.client?.phone===key&&result.scope?.mode===(central?'global':'market');
+    const valid=orders?result.order?.reference===key&&/^[A-Z]{2}$/.test(result.order.market?.code||'')&&(market==='ALL'?central:result.order.market.code===market):result.client?.phone===key&&result.scope?.mode===(central?'global':'market');
     if(!valid){main.innerHTML=notProjected+'<button class="link" data-record-command="back">Retour à la liste</button>';return;}
     record=result;
     tab='Synthèse';
@@ -265,6 +272,7 @@
       listTab=next;page=1;loadList();return;
     }
     const action=event.target.closest('[data-record-command]')?.dataset.recordCommand;
+    if(action==='exact'){const ref=exactReference();if(ref)void openRecord(ref);return;}
     if(action==='retry')loadList();
     if(action==='back'){pending?.abort();record=null;loadList();}
     if(action==='previous'&&page>1){page--;loadList();}

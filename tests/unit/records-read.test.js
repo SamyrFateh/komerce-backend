@@ -101,3 +101,22 @@ test('observation autonome : référence exacte, lectures simultanées, avant/ap
  revoked=true;click('[data-observe-refresh]');await new Promise(setImmediate);
  expect(main.innerHTML).not.toContain('pending → paid');expect(main.innerHTML).toContain('effacées');
 });
+
+test('une commande hors liste prioritaire reste accessible par référence exacte sans élargir le marché',async()=>{
+ const events={},listeners={},parent={postMessage(){}},region={innerHTML:''},count={textContent:''};
+ const main={addEventListener:(k,f)=>events[k]=f,querySelector:s=>s==='[data-record-results]'?region:count};
+ const window={parent,addEventListener:(k,f)=>listeners[k]=f,V43RecordsView:()=>({heading:()=>'',searchToolbar:()=>'',panel:(_,body)=>body,listTable:()=>'',tabs:()=>'',labels:{orders:[]},infoRows:()=>''})};
+ const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
+ let foreign=false;const calls=[];
+ const fetch=async url=>{calls.push(url);return{ok:true,json:async()=>url.endsWith('capabilities')?caps:url.includes('/dashboard/orders')?{scope:{mode:'market',market:{code:'KM'}},priority_orders:[]}:{order:{reference:'K123456',market:{code:foreign?'CG':'KM'}}}};};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await vm.runInNewContext(code,{window,document:doc,fetch,location:{origin:'https://test'},AbortController,URLSearchParams,clearTimeout});
+ listeners.message({origin:'https://test',source:parent,data:{type:'km-v43-records-market',market:'KM'}});await new Promise(setImmediate);
+ events.input({target:{id:'list-search',value:'K123456'}});
+ expect(region.innerHTML).toContain('Ouvrir la commande par référence exacte');
+ const click=action=>events.click({target:{closest:s=>s==='[data-record-command]'?{dataset:{recordCommand:action}}:null}});
+ click('exact');await new Promise(setImmediate);expect(main.innerHTML).toContain('Commande 360');
+ foreign=true;click('back');await new Promise(setImmediate);click('exact');await new Promise(setImmediate);
+ expect(main.innerHTML).toContain('Lecture indisponible');expect(main.innerHTML).not.toContain('Commande 360');
+ expect(calls.filter(u=>u.includes('/entities/orders/'))).toEqual(['/api/admin/entities/orders/K123456','/api/admin/entities/orders/K123456']);
+});
