@@ -93,7 +93,7 @@ function extractOpsReference(js, ast) {
   code = code.replace(popLen, 'E.count($1)'); applied['T20-counts'] = popN;
   const inline = (code.match(/\sonclick="/g) || []).length;
   if (inline) throw new Error('Ops : gestionnaire inline résiduel : ' + inline);
-  if (/localStorage|indexedDB|sample\(|Math\.random|control52|position52|extra52|orderState52|\(mock\)|données fictives|AJ01/.test(code + metricSrc)) throw new Error('Ops : résidu de prototype dans le rendu extrait');
+  if (/localStorage|indexedDB|QR de test|simulation|\(simulé\)|sample\(|Math\.random|control52|position52|extra52|orderState52|\(mock\)|données fictives|AJ01/.test(code + metricSrc)) throw new Error('Ops : résidu de prototype dans le rendu extrait');
   return { code, metrics: metricSrc, manifest: { statements: picked.map(p => ({ selector: p.sel.slice(0, 80), referenceSha256: sha(p.src), length: p.src.length })), transforms: applied, metricsSha256: sha(METRIC_KEYS.map(k => props[k]).join(',\n')) } };
 }
 

@@ -1,4 +1,4 @@
-/** Démarrage d'Expéditions & douane V43 (lectures seules) : capacités serveur, lecture du marché (GET). Refus : message neutre, rien de simulé. Gestes inertes (lot C). */
+/** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
 (async function () {
   'use strict';
   const main = document.getElementById('main');
@@ -19,6 +19,23 @@
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const t = ev.target.closest && ev.target.closest('[data-tab]');
       if (t && main.contains(t)) { tab = t.getAttribute('data-tab'); draw(); }
+    });
+    // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest && ev.target.closest('[data-w]');
+      if (!b || b.disabled) return;
+      const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');
+      const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
+      const req = kind === 'boxScan' ? W.boxScan(state.market, f.reference, f) : kind === 'transition' ? W.transition(state.market, f.reference, f) : W.confirmTransit(state.market, f.reference, f);
+      b.disabled = true; out.textContent = 'Envoi en cours…';
+      const r = await W.run(fetch, req);
+      let msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
+      if (r.ok) {
+        try { state = await window.V43ShippingAdapter.load(fetchJson, { market: state.market }); draw(); msg = 'Enregistré par le serveur ; lecture rafraîchie.'; }
+        catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
+        const again = document.querySelector('[data-wform="' + kind + '"] [data-w-out]'); if (again) again.textContent = msg; return;
+      }
+      out.textContent = msg; b.disabled = false;
     });
     document.addEventListener('change', async ev => {
       if (busy || !ev.target || ev.target.id !== 'market') return;

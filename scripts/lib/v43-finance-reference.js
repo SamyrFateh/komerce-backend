@@ -108,7 +108,7 @@ function extractFinanceReference(js, ast) {
   code = code.split(' onclick="').join(' data-km-click="');
   applied['T19-inert-gestures'] = inline;
   if (/\son\w+="/.test(code)) throw new Error('Finance : gestionnaire inline résiduel');
-  if (/localStorage|indexedDB|sample\(|money\(|Math\.random|simAction|\(mock\)|PSP-00\d|FAC-001|AJ01 ·/.test(code)) throw new Error('Finance : résidu de prototype dans le rendu extrait : ' + (code.match(/.{40}(localStorage|indexedDB|sample\(|money\(|Math\.random|simAction|\(mock\)|PSP-00\d|FAC-001|AJ01 ·).{20}/g) || []).join(' // '));
+  if (/localStorage|indexedDB|QR de test|simulation|\(simulé\)|sample\(|money\(|Math\.random|simAction|\(mock\)|PSP-00\d|FAC-001|AJ01 ·/.test(code)) throw new Error('Finance : résidu de prototype dans le rendu extrait : ' + (code.match(/.{40}(localStorage|indexedDB|sample\(|money\(|Math\.random|simAction|\(mock\)|PSP-00\d|FAC-001|AJ01 ·).{20}/g) || []).join(' // '));
 
   // En-tête de page et raccourci propriétaire repris de la fonction render()/kmContextRender de la référence (gabarits exacts).
   return { code, manifest: { statements: manifestStatements, transforms: applied } };

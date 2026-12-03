@@ -45,7 +45,7 @@ test('admin : quatre onglets de la référence, lignes lues sur le workspace ser
 test('transitaire : vue minimale, onglets En transit et En douane seuls, aucun montant ni dossier de coûts', async ({ page }) => {
   await mountShipping(page, { role: 'agent_transitaire', markets: ['KM'], models });
   await expect(page.locator('#main .tabs button')).toHaveText(['En transit', 'En douane']);
-  await expect(page.locator('#other-actions')).toBeEmpty();
+  await expect(page.locator('#other-actions')).not.toContainText('Dossiers de douane du marché');
   await expect(page.locator('body')).not.toContainText('Valeur CIF');
 });
 test('responsable marché et agent relais : accès refusé, aucune lecture du workspace', async ({ page }) => {

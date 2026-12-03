@@ -1,0 +1,43 @@
+/**
+ * Adaptateur d'ÉCRITURE du Comptoir Relais V43 (lot C) : fonctions pures `W.*` qui construisent la requête d'un writer serveur EXISTANT (aucun nouvel endpoint), à côté des lecteurs `E.*`
+ * (relay-reader.js). Le rendu n'appelle que `W.*`. Aucun calcul : garde (rôle, capacité, marché physique, attestation) = serveur ; 2xx -> RELECTURE du module, jamais de mise à jour locale ;
+ * refus = statut, `code` et message du serveur tels quels. Routes :
+ *   receiveShipment POST /api/admin/workspaces/operations/market/:m/relay-shipments/:ref/receive {scanned_labels | box_reference/confirm_whole_shipment/close_with_gap/declare_unreceived, proof_ref?}
+ *   receiveParcel   POST …/operations/market/:m/parcels/:ref/receive {reason, note?}  (confirmation manuelle ; colis local seulement, sinon 409 serveur)
+ *   sessionOpen     POST /api/pickup/client-session/open {credential} ; sessionScan POST …/:id/scan {code} ; sessionConfirm POST …/:id/confirm {}
+ *   collect         POST /api/scans/collect {pickup_code}  (writer canonique ; …/parcels/:ref/collect répond toujours 409 PICKUP_CODE_REQUIRED, non utilisé)
+ *   confirmCash     POST …/operations/market/:m/orders/:ref/confirm-cash {}
+ */
+(function (root) {
+  'use strict';
+  const OPS = '/api/admin/workspaces/operations/market/';
+  const s = x => (x == null ? '' : String(x).trim());
+  const e = encodeURIComponent;
+  const ops = (m, kind, ref, verb) => OPS + e(s(m)) + '/' + kind + '/' + e(s(ref)) + '/' + verb;
+  const codes = x => (Array.isArray(x) ? x : String(x == null ? '' : x).split(/[\s,;]+/)).map(s).filter(Boolean);
+  /** Attestation de réception d'une expédition : seuls les champs renseignés partent ; les booléens ne partent que vrais (le serveur arbitre les combinaisons). */
+  function receiveShipment(market, ref, f) {
+    const body = {}, labels = codes(f.scanned_labels);
+    if (labels.length) body.scanned_labels = labels;
+    if (s(f.box_reference)) body.box_reference = s(f.box_reference);
+    for (const k of ['confirm_whole_shipment', 'close_with_gap', 'declare_unreceived']) if (f[k] === true) body[k] = true;
+    if (s(f.proof_ref)) body.proof_ref = s(f.proof_ref);
+    return { method: 'POST', url: ops(market, 'relay-shipments', ref, 'receive'), body };
+  }
+  const receiveParcel = (market, ref, f) => ({ method: 'POST', url: ops(market, 'parcels', ref, 'receive'), body: s(f.note) ? { reason: s(f.reason), note: s(f.note) } : { reason: s(f.reason) } });
+  const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential) } });
+  const sessionScan = (id, f) => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/scan', body: { code: s(f.code) } });
+  const sessionConfirm = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/confirm', body: {} });
+  const collect = f => ({ method: 'POST', url: '/api/scans/collect', body: { pickup_code: s(f.pickup_code) } });
+  const confirmCash = (market, ref) => ({ method: 'POST', url: ops(market, 'orders', ref, 'confirm-cash'), body: {} });
+  async function run(send, req) {
+    let r;
+    try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req.body) }); }
+    catch (x) { return { ok: false, status: 0, code: null, message: 'Réseau indisponible : l’opération n’a pas été confirmée.' }; }
+    let j = null; try { j = await r.json(); } catch (x) { j = null; }
+    if (r.ok) return { ok: true, status: r.status, data: j };
+    return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
+  }
+  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, collect, confirmCash, run };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayWriter = api;
+})(typeof window !== 'undefined' ? window : globalThis);

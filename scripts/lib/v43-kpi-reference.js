@@ -52,7 +52,7 @@ function extract(js, ast, cfg) {
   }
   const inline = (code.match(/\sonclick="/g) || []).length;
   if (inline) throw new Error(cfg.label + ' : gestionnaire inline résiduel : ' + inline);
-  if (/localStorage|indexedDB|sample\(|Math\.random|money\(|myEx\(|\(mock\)|exemple|fictive|AJ01/.test(code + metricSrc)) throw new Error(cfg.label + ' : résidu de prototype dans le rendu extrait');
+  if (/localStorage|indexedDB|QR de test|simulation|\(simulé\)|sample\(|Math\.random|money\(|myEx\(|\(mock\)|exemple|fictive|AJ01/.test(code + metricSrc)) throw new Error(cfg.label + ' : résidu de prototype dans le rendu extrait');
   return { code, metrics: metricSrc, manifest: { statements: picked.map(p => ({ selector: p.sel.slice(0, 80), referenceSha256: sha(p.src), length: p.src.length })), transforms: applied, metricsSha256: sha(cfg.metricKeys.map(k => props[k]).join(',\n')) } };
 }
 function extractPage(js, ast, heading, key) {
