@@ -34,16 +34,24 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
   expect(load).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ mode: 'market', market: 'KM' }));
   expect(elements.main.innerHTML).toBe('Catalogue');
   viewEvents.submit({preventDefault:jest.fn(),target:{
-    matches:selector=>selector==='[data-catalog-price-search]',
+    matches:selector=>selector==='[data-catalog-queue-search]',dataset:{catalogQueueSearch:'price'},
     elements:{namedItem:()=>({value:' lampe '})},
   }});
   await new Promise(setImmediate);
   expect(load).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({
-    market:'KM',filters:{page:1,search:'lampe'},
+    market:'KM',filters:expect.objectContaining({page:1,search:'lampe'}),
   }));
-  viewEvents.click({target:{closest:selector=>selector==='[data-catalog-price-page]'?{dataset:{catalogPricePage:'2'}}:null}});
+  viewEvents.click({target:{closest:selector=>selector==='[data-catalog-queue-page]'?{dataset:{catalogQueue:'price',catalogQueuePage:'2'}}:null}});
   await new Promise(setImmediate);
   expect(load).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({
-    market:'KM',filters:{page:2,search:'lampe'},
+    market:'KM',filters:expect.objectContaining({page:2,search:'lampe'}),
+  }));
+  viewEvents.submit({preventDefault:jest.fn(),target:{
+    matches:selector=>selector==='[data-catalog-queue-search]',dataset:{catalogQueueSearch:'review'},
+    elements:{namedItem:()=>({value:' chemise '})},
+  }});
+  await new Promise(setImmediate);
+  expect(load).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({
+    market:'KM',filters:{page:2,search:'lampe',reviewPage:1,reviewSearch:'chemise'},
   }));
 });

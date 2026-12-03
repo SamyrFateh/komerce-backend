@@ -87,3 +87,13 @@ test('le lecteur Catalogue transmet recherche et page à la file de prix serveur
  expect(read.mock.calls.at(-1)[0]).toContain('/KM/catalog/exposure?price_page=2&price_search=lampe');
  expect(result.ready.page).toMatchObject({offset:100,limit:100,has_more:true});
 });
+
+test('la recherche entrante utilise des paramètres distincts de la file de prix',async()=>{
+ const caps={role:'market_operator',destinations:['catalog'],markets:[{market_code:'KM',capabilities:['catalog.read']}]};
+ const read=jest.fn().mockResolvedValueOnce(caps).mockResolvedValueOnce({market_codes:['KM']})
+   .mockResolvedValueOnce({market:{code:'KM'},review_queue:{total:150,items:[],
+     pagination:{offset:100,limit:100,total:150,has_more:false}}});
+ const state=await adapter.loadMarket(read,'KM',{page:3,search:'lampe',reviewPage:2,reviewSearch:'chemise'});
+ expect(read.mock.calls.at(-1)[0]).toContain('price_page=3&price_search=lampe&review_page=2&review_search=chemise');
+ expect(state.review.page).toMatchObject({offset:100,total:150,has_more:false});
+});

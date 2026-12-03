@@ -23,18 +23,18 @@ function marketDecisions(state){
  if(!rows.length&&!incoming.length)return '';
  return panel('Décisions du catalogue marché','<p role="status" data-catalog-decision-feedback></p><ul>'+items(incoming)+items(rows)+'</ul>');
 }
-function priceControls(page,search){
+function queueControls(page,search,kind,label){
  if(!page||!Number.isSafeInteger(page.limit)||page.limit<1||!Number.isSafeInteger(page.offset)
     ||page.offset<0||page.offset%page.limit)return '';
  const current=page.offset/page.limit+1;
- return '<form data-catalog-price-search><label>Rechercher un prix <input name="priceSearch" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
-   +'<div aria-label="Pagination des prix">'
-   +(current>1?'<button type="button" data-catalog-price-page="'+(current-1)+'">Précédente</button>':'')
+ return '<form data-catalog-queue-search="'+kind+'"><label>'+label+' <input name="search" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
+   +'<div aria-label="Pagination">'
+   +(current>1?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current-1)+'">Précédente</button>':'')
    +'<span>Page '+current+'</span>'
-   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-price-page="'+(current+1)+'">Suivante</button>':'')
+   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current+1)+'">Suivante</button>':'')
    +'</div>';
 }
-function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',priceControls(d.readyPage,ui.priceSearch)+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
+function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',queueControls(d.readyPage,ui.priceSearch,'price','Rechercher un prix')+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',queueControls(d.incomingPage,ui.reviewSearch,'review','Rechercher un produit entrant')+table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
 async function load(fetchJson,req={}){
  if(req.mode==='market'){const s=await A.loadMarket(fetchJson,req.market,req.filters);return renderMarket(s,{...req.ui,canGlobal:false});}
  const s=await A.loadGlobal(fetchJson,req.filters);if(s.denied||!s.available)return {body:refuse(),others:''};

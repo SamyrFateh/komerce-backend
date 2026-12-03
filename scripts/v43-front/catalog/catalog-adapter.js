@@ -51,7 +51,7 @@
     return {denied:false, scope:'market', market:pick(data.market,['code','name','currency']), available:true,
       canExpose:Array.isArray(data.actor_capabilities)&&data.actor_capabilities.includes('catalog.expose'),
       summary:section(data.summary,['catalog_products','exposed_products','hidden_products','decided_products','undecided_products','explicit_hidden_products','exposed_needs_review','exposure_pct','incoming_products']),
-      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),items:rows(data.review_queue.items,reviewRow)} : null,
+      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),page:section(data.review_queue.pagination,['offset','limit','total','has_more']),items:rows(data.review_queue.items,reviewRow)} : null,
       ready:scopedReady ? { items:rows(scopedReady.items,readyRow), page:section(scopedReady.pagination,['offset','limit','total','has_more']), pageCounts:section(scopedReady.summary,['total','ready','review','blocked','bulk_eligible']) } : null };
   }
   function buildDossier(caps, ref, d) {
@@ -107,6 +107,8 @@
       const params=new URLSearchParams();
       if(Number.isSafeInteger(filters.page)&&filters.page>=1) params.set('price_page',String(Math.min(10000,filters.page)));
       if(typeof filters.search==='string'&&filters.search.trim()) params.set('price_search',filters.search.trim().slice(0,120));
+      if(Number.isSafeInteger(filters.reviewPage)&&filters.reviewPage>=1) params.set('review_page',String(Math.min(10000,filters.reviewPage)));
+      if(typeof filters.reviewSearch==='string'&&filters.reviewSearch.trim()) params.set('review_search',filters.reviewSearch.trim().slice(0,120));
       const data = await fetchJson(MARKET+encodeURIComponent(market)+'/catalog/exposure'+(params.size?'?'+params:''));
       return buildMarket(market,data);
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }

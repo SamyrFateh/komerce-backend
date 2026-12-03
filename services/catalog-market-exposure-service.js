@@ -99,7 +99,9 @@ async function listExposureForMarket(marketId, executor = db) {
  * @param {object} [options]
  * @returns {Promise<{total:number,items:object[]}>}
  */
-async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 100 } = {}) {
+async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 100, offset = 0, search = '', includeBaseline = false } = {}) {
+  const safeOffset = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+  const needle = typeof search === 'string' ? search.trim().slice(0, 120).toLocaleLowerCase('fr') : '';
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
   const { rows } = await executor.query(
     `SELECT p.*,
@@ -123,7 +125,7 @@ async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 
         AND p.content_source = 'manual'
         AND p.needs_review = FALSE
         AND pme.product_id IS NULL
-      ORDER BY p.updated_at DESC NULLS LAST, p.created_at DESC`,
+      ORDER BY p.updated_at DESC NULLS LAST, p.created_at DESC, p.id ASC`,
     [marketId]
   );
 
@@ -136,24 +138,31 @@ async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 
     },
   }).ok);
 
-  return {
-    total: ready.length,
-    items: ready.slice(0, safeLimit).map(row => ({
-      product_id: row.id,
-      product_ref: row.product_ref,
-      product_name: row.name,
-      description: row.description || null,
-      sku: row.sku || null,
-      category: row.category || null,
-      subcategory: row.subcategory || null,
-      image_url: row.image_url || null,
-      price_kmf: row.price_kmf == null ? null : Number(row.price_kmf),
-      stock: row.stock == null ? null : Number(row.stock),
-      is_available: Boolean(row.is_available),
-      media_count: Number(row.active_media || 0),
-      updated_at: row.updated_at || null,
-    })),
-  };
+  function page(rows, offset) {
+    return {
+      total: rows.length,
+      pagination: { offset, limit: safeLimit, total: rows.length, has_more: offset + safeLimit < rows.length },
+      items: rows.slice(offset, offset + safeLimit).map(row => ({
+        product_id: row.id,
+        product_ref: row.product_ref,
+        product_name: row.name,
+        description: row.description || null,
+        sku: row.sku || null,
+        category: row.category || null,
+        subcategory: row.subcategory || null,
+        image_url: row.image_url || null,
+        price_kmf: row.price_kmf == null ? null : Number(row.price_kmf),
+        stock: row.stock == null ? null : Number(row.stock),
+        is_available: Boolean(row.is_available),
+        media_count: Number(row.active_media || 0),
+        updated_at: row.updated_at || null,
+      })),
+    };
+  }
+  const matches = needle ? ready.filter(row => [row.product_ref, row.name, row.sku].some(value =>
+    typeof value === 'string' && value.toLocaleLowerCase('fr').includes(needle))) : ready;
+  const filtered = page(matches, safeOffset);
+  return includeBaseline ? { ...filtered, baseline: page(ready, 0) } : filtered;
 }
 
 /**

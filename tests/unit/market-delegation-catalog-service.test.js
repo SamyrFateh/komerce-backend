@@ -201,3 +201,11 @@ describe('Catalogue pays — Admin central (portée strictement catalog)', () =>
     })).rejects.toMatchObject({code:'MARKET_MEMBERSHIP_REQUIRED'});
   });
 });
+
+test('le service délégué transmet la pagination au lecteur canonique des entrants', async () => {
+ const db=executor();
+ db.query.mockResolvedValueOnce({rows:[]});
+ const result=await catalog.listReviewQueue(db,{marketId:'mkt-cm',limit:10,offset:20,search:'robe'});
+ expect(result.pagination).toMatchObject({offset:20,limit:10,total:0});
+ expect(db.query.mock.calls[0][1]).toEqual(['mkt-cm']);
+});

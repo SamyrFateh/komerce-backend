@@ -75,3 +75,9 @@ describe('L13 — garde Q2 sur la nouvelle exposition', () => {
     expect(src).toMatch(/body\.commercial_exposure === 'ENABLED'\) await assertMarketOperationAllowed/);
   });
 });
+
+test('la file entrante filtrée ne remplace pas la population de référence des prix', () => {
+ expect(routeSource).toContain('reviewQueue: reviewPageData');
+ expect(routeSource).toMatch(/capabilities: authz.capabilities,\s+reviewQueue,\s+exposure/);
+ expect(routeSource).toContain('marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100');
+});

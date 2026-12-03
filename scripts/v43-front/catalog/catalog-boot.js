@@ -9,6 +9,9 @@
     if(!r.ok){const e=new Error('Lecture indisponible');e.status=r.status;throw e;}
     return r.json();
   };
+  function marketFilters(){
+    return {page:view.pricePage,search:view.priceSearch,reviewPage:view.reviewPage,reviewSearch:view.reviewSearch};
+  }
   async function show(market,nextView={}){
     const current=++generation;
     // Clear previous scope before any async request. Ignore stale responses.
@@ -17,7 +20,7 @@
     try{
       scope=market;view=nextView;
       const statuses={work:'arbitration',approved:'validated'};
-      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen},filters:{page:view.pricePage,search:view.priceSearch}};
+      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen,reviewSearch:view.reviewSearch},filters:marketFilters()};
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
@@ -64,7 +67,7 @@
     };
     let feedback;
     try{
-      const result=await adapter.decide(fetchJson,requestJson,{market:selected,id,action,filters:{page:view.pricePage,search:view.priceSearch}});
+      const result=await adapter.decide(fetchJson,requestJson,{market:selected,id,action,filters:marketFilters()});
       if(current!==generation)return;
       const rendered=surface.renderMarket(result.current,view);
       main.innerHTML=rendered.body;others.innerHTML=rendered.others;
@@ -85,18 +88,22 @@
   others.addEventListener('click',event=>{
     const button=event.target.closest?.('[data-market-decision]');
     if(button&&!button.disabled){void decide(button);return;}
-    const pageButton=event.target.closest?.('[data-catalog-price-page]');
+    const pageButton=event.target.closest?.('[data-catalog-queue-page]');
     if(!pageButton||pageButton.disabled||deciding||!scope||scope==='ALL')return;
-    const page=Number(pageButton.dataset.catalogPricePage);
+    const {catalogQueue:kind,catalogQueuePage}=pageButton.dataset;
+    if(!['price','review'].includes(kind))return;
+    const page=Number(catalogQueuePage);
     if(Number.isSafeInteger(page)&&page>=1&&page<=10000)
-      void show(scope,{...view,pricePage:page,priceOpen:true});
+      void show(scope,{...view,[kind+'Page']:page,priceOpen:true});
   });
   others.addEventListener('submit',event=>{
-    if(!event.target.matches('[data-catalog-price-search]'))return;
+    if(!event.target.matches('[data-catalog-queue-search]'))return;
     event.preventDefault();
     if(deciding||!scope||scope==='ALL')return;
-    const search=event.target.elements.namedItem('priceSearch').value.trim().slice(0,120);
-    void show(scope,{...view,priceSearch:search,pricePage:1,priceOpen:true});
+    const kind=event.target.dataset.catalogQueueSearch;
+    if(!['price','review'].includes(kind))return;
+    const search=event.target.elements.namedItem('search').value.trim().slice(0,120);
+    void show(scope,{...view,[kind+'Search']:search,[kind+'Page']:1,priceOpen:true});
   });
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-catalog-read]');

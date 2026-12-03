@@ -65,11 +65,11 @@ async function listExposure(executor, { marketId }) {
   return exposureService.listExposureForMarket(marketId, requireExecutor(executor));
 }
 
-async function listReviewQueue(executor, { marketId, limit = 100 }) {
+async function listReviewQueue(executor, { marketId, limit = 100, offset = 0, search = '', includeBaseline = false }) {
   return exposureService.listReviewCandidatesForMarket(
     marketId,
     requireExecutor(executor),
-    { limit }
+    { limit, offset, search, includeBaseline }
   );
 }
 

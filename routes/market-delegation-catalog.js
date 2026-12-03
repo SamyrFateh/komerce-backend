@@ -106,6 +106,9 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
   try {
     const requestedPage = Number(req.query.price_page || 1);
     const pricePage = Number.isSafeInteger(requestedPage) && requestedPage >= 1 ? Math.min(requestedPage, 10000) : 1;
+    const requestedReviewPage = Number(req.query.review_page || 1);
+    const reviewPage = Number.isSafeInteger(requestedReviewPage) && requestedReviewPage >= 1 ? Math.min(requestedReviewPage, 10000) : 1;
+    const reviewSearch = typeof req.query.review_search === 'string' ? req.query.review_search.trim().slice(0, 120) : '';
     const result = await withTransaction(async (client) => {
       // Lecture = catalog.read (universel, viewer inclus). L'écriture reste
       // gardée par catalog.expose sur la route PUT ci-dessous — voir
@@ -118,10 +121,13 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
         marketCode: req.params.marketCode,
         requiredCapability: 'catalog.read',
       });
-      const [exposure, reviewQueue] = await Promise.all([
+      const [exposure, reviewResult] = await Promise.all([
         listExposure(client, { marketId: authz.market_id }),
-        listReviewQueue(client, { marketId: authz.market_id, limit: 100 }),
+        listReviewQueue(client, { marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100,
+          search: reviewSearch, includeBaseline: reviewPage !== 1 || Boolean(reviewSearch) }),
       ]);
+      const { baseline, ...reviewPageData } = reviewResult;
+      const reviewQueue = baseline || reviewPageData;
       const readyToSell = await listReadyToSell(client, {
         market: {
           id: authz.market_id,
@@ -139,7 +145,7 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
       return {
         authz,
         exposure,
-        reviewQueue,
+        reviewQueue: reviewPageData,
         readyToSell,
         summary: {
           ...summarizeExposure(exposure),

@@ -56,7 +56,7 @@ const factories={
     return {denied:false, scope:'market', market:pick(data.market,['code','name','currency']), available:true,
       canExpose:Array.isArray(data.actor_capabilities)&&data.actor_capabilities.includes('catalog.expose'),
       summary:section(data.summary,['catalog_products','exposed_products','hidden_products','decided_products','undecided_products','explicit_hidden_products','exposed_needs_review','exposure_pct','incoming_products']),
-      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),items:rows(data.review_queue.items,reviewRow)} : null,
+      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),page:section(data.review_queue.pagination,['offset','limit','total','has_more']),items:rows(data.review_queue.items,reviewRow)} : null,
       ready:scopedReady ? { items:rows(scopedReady.items,readyRow), page:section(scopedReady.pagination,['offset','limit','total','has_more']), pageCounts:section(scopedReady.summary,['total','ready','review','blocked','bulk_eligible']) } : null };
   }
   function buildDossier(caps, ref, d) {
@@ -112,6 +112,8 @@ const factories={
       const params=new URLSearchParams();
       if(Number.isSafeInteger(filters.page)&&filters.page>=1) params.set('price_page',String(Math.min(10000,filters.page)));
       if(typeof filters.search==='string'&&filters.search.trim()) params.set('price_search',filters.search.trim().slice(0,120));
+      if(Number.isSafeInteger(filters.reviewPage)&&filters.reviewPage>=1) params.set('review_page',String(Math.min(10000,filters.reviewPage)));
+      if(typeof filters.reviewSearch==='string'&&filters.reviewSearch.trim()) params.set('review_search',filters.reviewSearch.trim().slice(0,120));
       const data = await fetchJson(MARKET+encodeURIComponent(market)+'/catalog/exposure'+(params.size?'?'+params:''));
       return buildMarket(market,data);
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }
@@ -228,7 +230,7 @@ function make(s,{tab,canGlobal=false}={}) {
  rows:t=>Array.isArray(list(t))?list(t).map(r=>[val(r.product_ref),val(r.product_name),code,state(r,t)]):[],
  empty:t=>Array.isArray(list(t))?'Aucun dossier dans ce périmètre.':NP+' : lecture indisponible pour cet onglet.',
  // The additional server facts are outside the mock. No relabelling a proposal as an active price.
- other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incoming:s.review?.items,incomingTotal:s.review?.total})};
+ other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incomingPage:s.review?.page,incoming:s.review?.items,incomingTotal:s.review?.total})};
 }
 module.exports={make,NP,esc,tabs};
 
@@ -259,18 +261,18 @@ function marketDecisions(state){
  if(!rows.length&&!incoming.length)return '';
  return panel('Décisions du catalogue marché','<p role="status" data-catalog-decision-feedback></p><ul>'+items(incoming)+items(rows)+'</ul>');
 }
-function priceControls(page,search){
+function queueControls(page,search,kind,label){
  if(!page||!Number.isSafeInteger(page.limit)||page.limit<1||!Number.isSafeInteger(page.offset)
     ||page.offset<0||page.offset%page.limit)return '';
  const current=page.offset/page.limit+1;
- return '<form data-catalog-price-search><label>Rechercher un prix <input name="priceSearch" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
-   +'<div aria-label="Pagination des prix">'
-   +(current>1?'<button type="button" data-catalog-price-page="'+(current-1)+'">Précédente</button>':'')
+ return '<form data-catalog-queue-search="'+kind+'"><label>'+label+' <input name="search" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
+   +'<div aria-label="Pagination">'
+   +(current>1?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current-1)+'">Précédente</button>':'')
    +'<span>Page '+current+'</span>'
-   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-price-page="'+(current+1)+'">Suivante</button>':'')
+   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current+1)+'">Suivante</button>':'')
    +'</div>';
 }
-function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',priceControls(d.readyPage,ui.priceSearch)+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
+function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',queueControls(d.readyPage,ui.priceSearch,'price','Rechercher un prix')+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',queueControls(d.incomingPage,ui.reviewSearch,'review','Rechercher un produit entrant')+table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
 async function load(fetchJson,req={}){
  if(req.mode==='market'){const s=await A.loadMarket(fetchJson,req.market,req.filters);return renderMarket(s,{...req.ui,canGlobal:false});}
  const s=await A.loadGlobal(fetchJson,req.filters);if(s.denied||!s.available)return {body:refuse(),others:''};
