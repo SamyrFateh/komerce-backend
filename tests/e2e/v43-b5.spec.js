@@ -3,7 +3,7 @@
 const path=require('path');const {test,expect}=require('@playwright/test');
 const V43=path.join(__dirname,'../../public/dashboards/v43');
 const ORIGIN='http://komerce.test';
-const caps={role:'admin',central:true,destinations:['docs','settings','providers','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
 async function mount(page,id,session=caps,reads=[]){
  await page.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
@@ -11,6 +11,8 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
  if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
+ if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE'}]}]}});
+ if(u.pathname==='/api/admin/users'){const role=u.searchParams.get('role');return r.fulfill({json:role==='agent_hub'?{total:1,users:[{role,full_name:'Agent test',email:'agent@example.test',account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]}});}
  if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:{providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}});
  return r.fulfill({status:404});});
  await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');}
@@ -55,3 +57,18 @@ for(const [id,tab] of [['docs',''],['settings',''],['providers','']]){
   }finally{await c1.close();await c2.close();}
  });
 }
+
+test('Utilisateurs : registre central, équipes locales, recherche et mutations désactivées',async({page})=>{
+ const reads=[];await mount(page,'users',caps,reads);
+ await expect(page.getByText('Agent test')).toBeVisible();
+ await expect(page.getByText('Equipe KM')).toBeVisible();
+ await expect(page.getByRole('button',{name:'+ Nouvel utilisateur'})).toBeDisabled();
+ await page.locator('#l5-query').fill('absent');await page.locator('#l5-query').press('Tab');
+ await expect(page.getByText('Aucun utilisateur dans ce périmètre.')).toBeVisible();
+ expect(reads.filter(x=>x==='/api/admin/users')).toHaveLength(7);
+});
+test('Utilisateurs : responsable local refusé sans lecture centrale',async({page})=>{
+ const reads=[];await mount(page,'users',{...caps,role:'market_operator',central:false},reads);
+ await expect(page.locator('[data-v43-denied]')).toBeVisible();
+ expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
+});

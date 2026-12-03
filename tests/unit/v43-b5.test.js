@@ -10,7 +10,7 @@ const {extractB5}=require('../../scripts/lib/v43-b5-reference');
 const a=require('../../scripts/v43-front/b5-adapter');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const V43=path.join(__dirname,'../../public/dashboards/v43');
-const caps={role:'admin',central:true,destinations:['docs','settings','providers','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
 test('B5 provenance : source gelée, manifestes, corps réellement consommés, pas de prototype',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html'),'utf8');
  const js=html.slice(html.indexOf('</style><script>')+'</style><script>'.length,html.lastIndexOf('</script>'));
@@ -48,4 +48,23 @@ test('Paramètres centraux : les trois renvois propriétaires du rendu final, au
  expect(fetch).not.toHaveBeenCalled();expect(s.configRows).toBeNull();
  jest.isolateModules(()=>require(path.join(V43,'settings','b5-reference.js')));
  const out=globalThis.V43B5Reference(s).body();expect(out).toContain('Politiques et paiements');expect(out).toContain('Référentiel de devises et autorité FX');expect(out).not.toContain('data-b5-tab');
+});
+
+test('Utilisateurs : identités internes et équipes du périmètre, refus avant lecture',async()=>{
+ const denied=jest.fn();expect(await a.load(denied,{caps:{...caps,central:false,role:'market_operator'},id:'users'})).toEqual({denied:true});expect(denied).not.toHaveBeenCalled();
+ const read=jest.fn(async url=>{
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE'}]},{market:{code:'CG'},members:[{full_name:'Secret CG'}]}]};
+  const role=new URL(url,'http://test').searchParams.get('role');
+  return role==='agent_hub'?{total:1,users:[{full_name:'Agent test',email:'agent@example.test',role,account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]};
+ });
+ const s=await a.load(read,{caps,id:'users',market:'KM'});
+ expect(s.users).toEqual([{name:'Agent test',email:'agent@example.test',role:'agent_hub',scopes:['KM'],state:'Activation requise'}]);
+ expect(s.localRows).toEqual([['Equipe KM','market_operator','KM','ACTIVE']]);
+ expect(read.mock.calls.every(([u])=>!u.includes('role=client')&&!u.includes('role=support'))).toBe(true);
+ jest.isolateModules(()=>require(path.join(V43,'users','b5-reference.js')));
+ const h=globalThis.V43B5Reference(s).body();expect(h).toContain('Agent test');expect(h).toContain('Equipe KM');expect(h).not.toContain('Secret CG');expect(h).toContain('disabled');
+});
+test('Utilisateurs : réponse de rôle inattendu, registre non projeté',async()=>{
+ const s=await a.load(async url=>url.endsWith('/central/team-matrix')?null:{total:1,users:[{role:'client',email:'secret@example.test'}]},{caps,id:'users'});
+ expect(s.users).toBeNull();expect(s.localRows).toBeNull();
 });

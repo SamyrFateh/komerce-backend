@@ -3,10 +3,15 @@
 function extractB5(js,ast,sha){
   const one=(s,a,b)=>{if(s.split(a).length!==2)throw Error("B5 anchor: "+a.slice(0,100));return s.replace(a,b);};
   const get=n=>{const hits=ast.program.body.filter(x=>x.type==='FunctionDeclaration'&&x.id.name===n);if(hits.length!==1)throw Error('B5 statement '+n);return js.slice(hits[0].start,hits[0].end);};
-  const specs={docs:['l5Docs'],settings:['l5Settings'],providers:['l5ProvidersPage']};
+  const specs={docs:['l5Docs'],settings:['l5Settings'],providers:['l5ProvidersPage'],users:['l5Button','l5IdentityTable','l5UsersPage']};
   const results={};
   for(const [id,names] of Object.entries(specs)){
     const parts=['panel','link','tabs','simpleTable',...names].map(n=>({name:n,source:get(n)}));
+    if(id==='users'){
+      const hit=ast.program.body.filter(n=>n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name==='l5RoleLabels'));
+      if(hit.length!==1)throw Error('B5 role label source');
+      parts.push({name:'var:l5RoleLabels',source:js.slice(hit[0].start,hit[0].end)});
+    }
     // La dernière surcharge réellement exécutée prime sur le premier corps.
     if(id==='settings'||id==='providers'){
       const name=names[0], matches=ast.program.body.filter(n=>n.type==='ExpressionStatement'&&n.expression.type==='AssignmentExpression'&&n.expression.left.name===name);
@@ -19,6 +24,24 @@ function extractB5(js,ast,sha){
     t('link-rights','rights[role].includes(to)','E.allowed(to)');
     t('link-csp',"onclick=\"changePage('${to}')\"",'data-km-nav="${to}"');
     t('tabs-csp',"onclick=\"chooseTab('${t}')\"",'data-b5-tab="${t}"');
+    if(id==='users'){
+      t("users-central","l5Central()","E.central");
+      t("users-query","l5Query.toLowerCase()","E.query.toLowerCase()");
+      t("users-source","l5UserList().filter","(E.users||[]).filter");
+      t("users-local-source","Object.entries(auditTeams).filter(([m])=>market==='ALL'||m===market).flatMap(([m,rs])=>rs.map(r=>[r.name,r.profile,m,r.state]))","E.localRows");
+      t("users-query-value","esc(l5Query)","esc(E.query)");
+      t("users-query-event","onchange=\"l5Query=this.value;render()\"","data-b5-user-query");
+      t("users-create-inert","onclick=\"l5Start('create')\"","disabled title=\"Action non raccordée\"");
+      t("users-action-inert","onclick=\"l5Start('${a}','${u.id}')\"","disabled title=\"Action non raccordée\"");
+      t("users-central-label","Identités centrales · simulation","Identités centrales");
+      t("users-local-label","Équipes locales · lecture du même scénario","Équipes locales");
+      t("users-missing","'Identités centrales',l5IdentityTable(rows)","'Identités centrales',(E.users===null?E.notProjected():l5IdentityTable(rows))");
+      t("users-local-missing","simpleTable(['Nom','Profil','Marché','État'],local)","(local===null?E.notProjected():simpleTable(['Nom','Profil','Marché','État'],local))");
+      t("users-form","${l5Form()}","");
+      t("users-message","${l5Message?`<p role=\"status\" class=\"note\">${esc(l5Message)}</p>`:''}","");
+      t("users-delete-state","u.state==='Suppression préparée'?'—':","");
+      t("users-invite-state","+(u.state==='Invitation préparée'?l5Button('Réinviter','invite',u):'')","");
+    }
     if(id==='docs'){
       t('docs-rights','rights[role].includes(x[0])','E.allowed(x[0])');
       t('docs-central','l5Central()','E.central');
@@ -49,12 +72,12 @@ function extractB5(js,ast,sha){
         t('final-provider-source','Les états effectifs proviendront du registre /api/admin/providers/capabilities.','Décisions du registre serveur /api/admin/providers/capabilities.');
       }
     }
-    const headerSource=id==='providers'?'<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${[\'pilot\',\'commerce\',\'cash\'].includes(page)?period:\'Maintenant\'}</span></div>':'<div class="heading"><div><h1>${esc(pages[page][0])}</h1><div class="sub">${esc(pages[page][1])}</div></div></div>';
+    const headerSource=(id==='providers'||id==='users')?'<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${[\'pilot\',\'commerce\',\'cash\'].includes(page)?period:\'Maintenant\'}</span></div>':'<div class="heading"><div><h1>${esc(pages[page][0])}</h1><div class="sub">${esc(pages[page][1])}</div></div></div>';
     if(!js.includes(headerSource))throw Error('B5 header reference missing');
-    const heading=id==='providers'?headerSource.replace('${pages[page][0]}','${esc(E.title)}').replace('${pages[page][1]}','${esc(E.subtitle)}').replace('${scopeName()}','${esc(E.scopeLabel)}').replace("${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}",'Maintenant'):headerSource.replace('pages[page][0]','E.title').replace('pages[page][1]','E.subtitle');
-    const out="/* Généré depuis V43 R1 gelée : B5. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;let tab=E.tab;\n"+code+"\nreturn {heading:()=>`"+heading+"`,body:()=>"+names[0]+"(),tab:()=>tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
+    const heading=(id==='providers'||id==='users')?headerSource.replace('${pages[page][0]}','${esc(E.title)}').replace('${pages[page][1]}','${esc(E.subtitle)}').replace('${scopeName()}','${esc(E.scopeLabel)}').replace("${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}",'Maintenant'):headerSource.replace('pages[page][0]','E.title').replace('pages[page][1]','E.subtitle');
+    const out="/* Généré depuis V43 R1 gelée : B5. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;let tab=E.tab;\n"+code+"\nreturn {heading:()=>`"+heading+"`,body:()=>"+names[names.length-1]+"(),tab:()=>tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
     if(/\son\w+="|localStorage|auditRelays|visibleMarkets\(|l5Central\(|role===|role!==|Exemple transporteur|simul/i.test(out))throw Error('B5 résidu '+id);
-    results[id]={out,manifest:{destination:id,referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:id==='docs'?['Procédures par responsabilité','Recette guidée']:id==='settings'?['Politiques et paiements (central)','Marché et politiques (délégué)']:['Certifications (central)','Fournisseurs (délégué)'],statements:parts.map(p=>({selector:p.name.startsWith('final:')?'expr:'+p.name.slice(6):'fn:'+p.name,sha256:sha(p.source)})),transforms,headingSha256:sha(headerSource),generatedSha256:sha(out)}};
+    results[id]={out,manifest:{destination:id,referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:id==='users'?['Identités centrales','Équipes locales']:id==='docs'?['Procédures par responsabilité','Recette guidée']:id==='settings'?['Politiques et paiements (central)','Marché et politiques (délégué)']:['Certifications (central)','Fournisseurs (délégué)'],statements:parts.map(p=>({selector:p.name.startsWith('final:')?'expr:'+p.name.slice(6):p.name.startsWith('var:')?p.name:'fn:'+p.name,sha256:sha(p.source)})),transforms,headingSha256:sha(headerSource),generatedSha256:sha(out)}};
   }
   return results;
 }
