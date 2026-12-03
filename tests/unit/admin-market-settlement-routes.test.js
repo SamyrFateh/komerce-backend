@@ -11,7 +11,7 @@ const bootstrap = fs.readFileSync(path.join(ROOT, 'bootstrap', 'api-routes.js'),
 
 describe('admin settlement routes — central-only boundary', () => {
   test('READY et PAID exigent authenticate + rôle central admin/finance', () => {
-    expect(source).toMatch(/const centralFinance = \[authenticate, requireRole\(\['admin', 'finance'\]\)\]/);
+    expect(source).toMatch(/const centralFinance = \[authenticate, requireRole\(\['admin', 'finance'\]\), requireCentralFinanceGrant\]/);
     expect(source).toMatch(/settlements\/ready', \.\.\.centralFinance/);
     expect(source).toMatch(/settlements\/:settlementId\/paid', \.\.\.centralFinance/);
   });

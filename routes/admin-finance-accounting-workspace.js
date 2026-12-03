@@ -47,6 +47,9 @@ const requireFinanceAct = requireMarketDelegatedCapability('finance.act');
 // Garde : recevoir, refuser et déclarer une remise de garde exigent l'habilitation du Market
 // (le relais est borné par son rattachement serveur) ; le contrôle final exige finance.act.
 const requireCustodyReceive = requireMarketDelegatedCapability('cash.custody.receive');
+// A proof GET checks the same capability, without the mutation's authorization audit.
+const requireFinanceActRead = requireMarketDelegatedCapability('finance.act', {audit:false});
+const requireCustodyReceiveRead = requireMarketDelegatedCapability('cash.custody.receive', {audit:false});
 
 async function requireRelayMarketBinding(req, res, next) {
   try {
@@ -92,6 +95,11 @@ function requireDepositMarketAccess(req, res, next) {
     return requireRelayMarketBinding(req, res, next);
   }
   return requireCustodyReceive(req, res, next);
+}
+
+function requireDepositProofMarketAccess(req,res,next) {
+  if(req.user?.role==='agent_relais')return requireRelayMarketBinding(req,res,next);
+  return requireCustodyReceiveRead(req,res,next);
 }
 
 // Décision centrale (pertes, contre-écritures) : rôle admin ET autorité dashboard globale ;
@@ -282,7 +290,7 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
 });
 
 // Lecture de sa propre déclaration, avec exactement la même autorité que le POST.
-router.get('/market/:marketCode/deposits/operation/:operationKey', requireDepositAction, requireDepositMarketAccess, async (req,res,next)=>{
+router.get('/market/:marketCode/deposits/operation/:operationKey', requireDepositAction, requireDepositProofMarketAccess, async (req,res,next)=>{
   try {
     const deposits=require('../services/cash-deposit-service');
     const proof=await deposits.declarationProof(db,{agentId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey});
@@ -301,7 +309,7 @@ router.post('/market/:marketCode/deposits', requireDepositAction, rejectClientAg
   }
 });
 
-router.get('/market/:marketCode/deposits/review/operation/:operationKey', requireVerificationAction, requireFinanceAct, async(req,res,next)=>{
+router.get('/market/:marketCode/deposits/review/operation/:operationKey', requireVerificationAction, requireFinanceActRead, async(req,res,next)=>{
   try{
     const proof=await workspace.reviewOperationProof(db,{marketId:req.workspaceMarket.id,actorId:req.user.id,operationKey:req.params.operationKey});
     if(!proof)return res.status(404).json({code:'deposit_review_operation_not_found',error:'Revue introuvable.'});
@@ -361,8 +369,8 @@ function readReceiptOperation(type) {
     }catch(error){return sendWorkspaceError(error,res,next);}
   };
 }
-router.get('/market/:marketCode/custody/receipt/operation/:operationKey', requireCustodyAction, requireCustodyReceive, readReceiptOperation('receipt'));
-router.get('/market/:marketCode/custody/control/operation/:operationKey', requireVerificationAction, requireFinanceAct, readReceiptOperation('control'));
+router.get('/market/:marketCode/custody/receipt/operation/:operationKey', requireCustodyAction, requireCustodyReceiveRead, readReceiptOperation('receipt'));
+router.get('/market/:marketCode/custody/control/operation/:operationKey', requireVerificationAction, requireFinanceActRead, readReceiptOperation('control'));
 
 router.post('/market/:marketCode/custody/:depositRef/receipt', requireCustodyAction, requireCustodyReceive, custodyHandler('record_custody_receipt',
   req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')})));

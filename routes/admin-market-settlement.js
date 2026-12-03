@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        central finance actor, canonical market code, attested amount, payment reference
  * @outputs       READY creation and central PAID transition
- * @depends       middleware/auth.js, services/market-delegation-service.js, services/market-settlement-service.js, services/hub-internal-invoice-service.js
+ * @depends       middleware/auth.js, middleware/require-dashboard-global-authority.js, services/market-delegation-service.js, services/market-settlement-service.js, services/hub-internal-invoice-service.js
  * @used-by       bootstrap/api-routes.js, central finance workspace
  * @db-read       none
  * @db-write      none
@@ -27,7 +27,19 @@ const { resolveActiveAssignmentByMarketCode } = require('../services/market-dele
 const settlement = require('../services/market-settlement-service');
 const hubInvoices = require('../services/hub-internal-invoice-service');
 
-const centralFinance = [authenticate, requireRole(['admin', 'finance'])];
+const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
+
+// Preserve the historic central administrator's authority. A Finance role
+// alone is not a global grant; delegated finance.read/act is not central.
+async function requireCentralFinanceGrant(req,res,next) {
+  try {
+    if(req.user?.role==='admin')return next();
+    if(req.user?.role!=='finance'||!(await hasDashboardGlobalAuthority(req.user.id)))
+      return res.status(403).json({code:'FINANCE_CENTRAL_AUTHORITY_REQUIRED',error:'Autorité Finance centrale explicite requise'});
+    return next();
+  } catch(error){return next(error);}
+}
+const centralFinance = [authenticate, requireRole(['admin', 'finance']), requireCentralFinanceGrant];
 
 function correlationId(req) {
   const raw = req.headers['x-correlation-id'];
