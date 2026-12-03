@@ -183,6 +183,9 @@ module.exports = {
       'wallet',
       'refunds',
       'auth-identity',
+      'market (périmètre du registre de communications)',
+      'market-delegation (autorité client.read résolue côté serveur)',
+      'notifications (lecture du journal d’émission et des états in-app)',
     ],
   },
 
