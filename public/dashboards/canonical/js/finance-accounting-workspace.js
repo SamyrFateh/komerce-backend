@@ -218,7 +218,7 @@
     const b=op?.body;
     const decimal=(v,zero)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&(zero||v>0)&&v<1e12&&Number(v.toFixed(2))===v;
     const reason=v=>typeof v==='string'&&v.trim().length>=3&&v.length<=2000;
-    if(!op||op.actor!==actor||op.market!==market||!cashUuid(op.key)||!['receipt','control'].includes(op.type)||
+    if(!op||op.actor!==actor||op.market!==market||!cashUuid(op.key)||!['receipt','control','verify','dispute'].includes(op.type)||
        typeof op.depositRef!=='string'||!op.depositRef||op.depositRef.length>200||!b||typeof b!=='object'||Array.isArray(b))return false;
     const fields=Object.keys(b).sort().join(',');
     if(op.type==='receipt'){
@@ -226,12 +226,17 @@
         if(!['outcome,received_amount','outcome,proof_ref,received_amount'].includes(fields)||!decimal(b.received_amount,false)||
            (b.proof_ref!==undefined&&(typeof b.proof_ref!=='string'||b.proof_ref.length>200)))return false;
       }else if(b.outcome!=='refused'||fields!=='outcome,reason'||!reason(b.reason))return false;
-    }else if(!['controlled_kmf','controlled_kmf,reason'].includes(fields)||!decimal(b.controlled_kmf,true)||
+    }else if(op.type==='control'){
+      if(!['controlled_kmf','controlled_kmf,reason'].includes(fields)||!decimal(b.controlled_kmf,true)||
         (b.controlled_kmf===0?!reason(b.reason):b.reason!==undefined&&!reason(b.reason)))return false;
+    }else if(!/^KDP-\d{6,}$/.test(op.depositRef)||
+      (op.type==='verify'?!(fields===''||fields==='notes'&&typeof b.notes==='string'&&b.notes.length<=2000):
+      fields!=='reason'||typeof b.reason!=='string'||!b.reason.trim()||b.reason.length>2000))return false;
     return op.receipt===null||receiptResultValid(op.receipt,op);
   }
   function receiptResultValid(r,op){
     if(!r||r.deposit_ref!==op.depositRef)return false;
+    if(['verify','dispute'].includes(op.type))return r.status===(op.type==='verify'?'verified':'disputed')&&typeof r.verified_at==='string'&&Number.isFinite(Date.parse(r.verified_at));
     if(op.type==='control')return cashUuid(r.control_id)&&r.controlled_kmf===op.body.controlled_kmf&&r.state===(r.controlled_kmf>0?'CLOSED':'CONTROL_REJECTED');
     if(!cashUuid(r.receipt_id))return false;
     if(op.body.outcome==='refused')return r.state==='REFUSED';
@@ -240,6 +245,7 @@
   }
   function receiptExpected(op,marketId){
     const b=op.body;
+    if(['verify','dispute'].includes(op.type))return {actor:op.actor,market:marketId,deposit_ref:op.depositRef,target:op.type==='verify'?'verified':'disputed',note:(op.type==='verify'?b.notes:b.reason)||null};
     return {actor:op.actor,market:marketId,type:op.type,deposit_ref:op.depositRef,...(op.type==='control'
       ? {controlled_kmf:b.controlled_kmf,reason:b.reason??null}
       : {outcome:b.outcome,received_amount:b.received_amount??null,proof_ref:b.proof_ref??null,proof_url:null,reason:b.reason??null})};
@@ -270,8 +276,9 @@
       const valid=p=>p.type?receiptOperationValid(p,actor,market):declarationValid(p,actor,market);
       if(!valid(op)||centralPending()||stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée ou autre opération en attente.');
       await authorize(op);
-      const postUrl=op.type?endpointFor(market,'custody/'+encodeURIComponent(op.depositRef)+'/'+op.type):url;
-      const proofUrl=(op.type?endpointFor(market,'custody/'+op.type):url)+'/operation/'+encodeURIComponent(op.key);
+      const review=['verify','dispute'].includes(op.type);
+      const postUrl=op.type?endpointFor(market,(review?'deposits/':'custody/')+encodeURIComponent(op.depositRef)+'/'+op.type):url;
+      const proofUrl=(review?endpointFor(market,'deposits/review'):op.type?endpointFor(market,'custody/'+op.type):url)+'/operation/'+encodeURIComponent(op.key);
       if(!op.receipt){
         const result=await jsonRequest(fetchFn,postUrl,{method:'POST',body:op.body,headers:{'Idempotency-Key':op.key,'X-Custody-Actor':actor}});
         const receipt=cashReceipt({url:postUrl,body:op.body},result);
@@ -303,13 +310,11 @@
         }
         const prefix=endpointFor(context.marketCode,'custody')+'/';
         const tail=options.url.startsWith(prefix)?options.url.slice(prefix.length).split('/'):null;
-        const detail=tail?.length===2&&['receipt','control'].includes(tail[1])?{type:tail[1],depositRef:decodeURIComponent(tail[0])}:null;
-        if(!detail&&options.url!==endpointFor(context.marketCode,'deposits')){
-          // Les autres gestes restent sous leurs gardes actuelles. Ne pas
-          // les présenter comme idempotents ; conserver leur blocage historique.
-          context.pending=false;context.lock(false);
-          return runSecureCashActionLegacy(context,button,{...options,confirmMessage:null});
-        }
+        const reviewPrefix=endpointFor(context.marketCode,'deposits')+'/';
+        const reviewTail=options.url.startsWith(reviewPrefix)?options.url.slice(reviewPrefix.length).split('/'):null;
+        const detail=tail?.length===2&&['receipt','control'].includes(tail[1])?{type:tail[1],depositRef:decodeURIComponent(tail[0])}:
+          reviewTail?.length===2&&['verify','dispute'].includes(reviewTail[1])?{type:reviewTail[1],depositRef:decodeURIComponent(reviewTail[0])}:null;
+        if(!detail&&options.url!==endpointFor(context.marketCode,'deposits'))throw Error('Geste de garde sans contrat de reprise.');
         await context.authorizeDeclaration(detail||{});
         if(!context.current())return null;
         const op=context.recovery.create(options.body,detail);
@@ -935,7 +940,7 @@
     };
     context.authorizeDeclaration=async(op={})=>{
       const a=await jsonRequest(fetchFn,url+'/custody/actions');
-      const capability=op.type==='receipt'?'receive':op.type==='control'?'review':'declare';
+      const capability=op.type==='receipt'?'receive':['control','verify','dispute'].includes(op.type)?'review':'declare';
       if(!current()||a?.market!==marketCode||a.actor?.id!==context.user.id||a.actor?.role!==context.user.role||a.actions?.[capability]!==true)throw Error('Autorité du geste de garde modifiée.');
     };
     context.reload=async({readOnly=false,message=''}={})=>{
@@ -971,7 +976,7 @@
       else if(saved){
         const displayed=stableJson(saved);
         const description=saved.type
-          ? (saved.type==='control'?'Contrôle':saved.body.outcome==='refused'?'Refus':'Réception')+' conservé · '+saved.depositRef+' · '+(saved.body.controlled_kmf??saved.body.received_amount??'—')+' · Preuve '+(saved.body.proof_ref||'—')+' · Motif '+(saved.body.reason||'—')
+          ? ({control:'Contrôle',verify:'Vérification',dispute:'Contestation'}[saved.type]||(saved.body.outcome==='refused'?'Refus':'Réception'))+' conservé · '+saved.depositRef+' · '+(saved.body.controlled_kmf??saved.body.received_amount??'—')+' · Preuve '+(saved.body.proof_ref||'—')+' · Motif '+(saved.body.reason||saved.body.notes||'—')
           : 'Déclaration conservée : '+saved.body.declared_amount+' '+saved.body.declared_currency+' · '+(saved.body.recipient_user_id||saved.body.destination_id)+' · Référence '+(saved.body.reference||'—')+' · Régularisation '+(saved.body.regularizes_deposit_ref||'—');
         const summary=text(doc,'p','muted',description);
         root.appendChild(summary);
