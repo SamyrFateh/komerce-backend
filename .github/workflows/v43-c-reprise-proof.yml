@@ -6,20 +6,32 @@ on:
 permissions:
   contents: read
 jobs:
-  context:
-    runs-on: ubuntu-latest
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CI: 'true'
+      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b4e8cb84ebfb07fc5d23c252a242ecf36536ff5f
+          ref: '39de25594dd7547f0cbc603c7761d2eea8e28690'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - name: Carte-first UI dashboard and logistics ownership
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact candidate and generated files
         run: |
-          npm run agent:context -- --pack ui --feature dashboard
-          npm run agent:context -- --pack service --feature logistics
-          npm run arch:impact -- scripts/v43-front/hub-gestures.js
-          npm run arch:impact -- services/hub-opaque-labels.js
+          test "$(git rev-parse HEAD)" = "39de25594dd7547f0cbc603c7761d2eea8e28690"
+          node scripts/v43-front-build.js
+          git diff --exit-code
+      - name: Targeted C12 and existing label contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-hub-gestures.test.js tests/unit/v43-hub-writers.test.js tests/unit/v43-hub-adapter.test.js tests/unit/v43-hub-prune.test.js tests/unit/hub-opaque-label-ui-contract.test.js tests/unit/hub-opaque-labels.test.js
+      - run: npx playwright install --with-deps chromium
+      - name: Hub gestures Chromium (technical fixtures only)
+        run: npx playwright test v43-hub-write --workers=1
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick
