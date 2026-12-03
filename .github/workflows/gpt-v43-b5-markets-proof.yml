@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '23821e3ae74eea83d9dc596b5f252ab1ec3b0c89'
+          ref: '492bc3a7b093379c600dd5757425113e125c25ce'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,14 +28,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Deterministic reference extraction
         run: |
-          test "$(git rev-parse HEAD)" = "23821e3ae74eea83d9dc596b5f252ab1ec3b0c89"
+          test "$(git rev-parse HEAD)" = "492bc3a7b093379c600dd5757425113e125c25ce"
           node scripts/v43-front-build.js
           find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/first
           node scripts/v43-front-build.js
           find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/second
           diff -u /tmp/first /tmp/second
       - name: B5 contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-b5-boot.test.js tests/unit/v43-front-build.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-b5-boot.test.js tests/unit/v43-front-build.test.js tests/unit/session-capabilities.test.js
       - run: npx playwright install --with-deps chromium
       - name: Targeted Chromium
         run: npx playwright test v43-b5 --grep 'Marchés :|Utilisateurs :' --workers=1
