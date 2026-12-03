@@ -39,3 +39,9 @@ Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` so
 
 - Alertes & exceptions (B3) : reportée sur la convergence (`850138f8f`) après #5407.
 - Lot C (Opus, 03/12) : groupes 1, 2, H1-H4 reportés depuis le WIP Sonnet ; 8/24 gestes par les boutons de la maquette, 18 sous « Autres actions » avec motif (matrice H1-H4).
+
+## B4 et B5 — candidat en lecture sur la convergence Opus
+- Catalogue et Sourcing : parcours de lecture centraux raccordés sur les lecteurs canoniques, provenance générée. Réglages, filtres avancés, liens inter-dossiers et parité pixel B4 restent ouverts.
+- Stock : quantités physiques et état commercial par marché ; maximum de 200 lignes provenant du lecteur existant. Les invendus sont consultables au global : le lecteur ne fournit pas de preuve de ventilation par marché. Aucun contact client projeté.
+- Commandes : priorités et dossier 360, articles, paiement et historique. Clients : annuaire paginé et dossier central ; la fiche sélectionnée par téléphone n'a pas de variante du lecteur bornée au marché choisi dans le shell.
+- Commande 360 → Documents & notifications : filtre serveur sur la référence exacte et sur le marché choisi. Retour au dossier avec onglet conservé. Le lien Client 360 reste ouvert faute d'identifiant client canonique dans la projection actuelle. La délégation de création Hub/relais et la recette staging restent ouvertes.

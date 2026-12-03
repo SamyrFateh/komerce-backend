@@ -65,9 +65,9 @@ test('navigation entre 3 destinations puis retour avec contexte conservé (march
   await expect(marketFrame.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
   await expect(page.locator('#market')).toHaveValue('KM');
   await domains(page).filter({ hasText: 'Dossiers' }).click();
-  await expect(page.locator('#main h1')).toHaveText('Commandes');
-  await expect(page.locator('#main .nav-return')).toContainText('Retour à Marchés & responsables');
-  await page.locator('#main .nav-return .back').click();
+  await expect(page.locator('iframe[title="Commandes"]')).toBeVisible();
+  await expect(page.locator('#integrated-label .nav-return')).toContainText('Retour à Marchés & responsables');
+  await page.locator('#integrated-label .nav-return .back').click();
   await expect(page.locator('iframe[title="Marchés & responsables"]')).toBeVisible();
   await expect(marketFrame.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
   await expect(page.locator('#main')).toBeHidden();

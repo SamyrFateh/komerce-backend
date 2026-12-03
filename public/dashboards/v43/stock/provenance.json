@@ -1,0 +1,35 @@
+{
+ "destination": "stock",
+ "status": "partial",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:table",
+   "sha256": "95e3fb26f70c1f87c88bab9165f040f0a0439d53dfe130f8eb672e1b81617632"
+  },
+  {
+   "selector": "fn:tabs",
+   "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:businessTable",
+   "sha256": "f530bbe2e964c809dbf6c54727e70e270cf476b25bead3a1ff8a9e32cb292285"
+  },
+  {
+   "selector": "var:businessViews.stock",
+   "sha256": "9933bfdd1cb922e8169a7d0e8e2a27d08018236eda73b927eb6960ecb091b1cf"
+  }
+ ],
+ "transforms": {
+  "tab-csp": 1,
+  "remove-prototype-detail": 1,
+  "model-reader": 1,
+  "rows-and-notice": 1
+ },
+ "generatedSha256": "56f51eb6907aff02099dc8a852a8c4a141d4d1d212dabe531118560b90ce5856",
+ "readerSha256": "9ed7926284994658a02c5fc8cc75d40d93090e47f05ce0c6547203ac374bed0b"
+}

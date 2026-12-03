@@ -1,0 +1,48 @@
+'use strict';
+/** @e2e v43-stock.spec.js — scope marché, familles de lecture, refus. */
+const path=require('node:path');
+const {test,expect}=require('@playwright/test');
+const origin='http://komerce.test';
+const files=path.join(__dirname,'../../public/dashboards/v43');
+
+async function mount(page,session,reads){
+  await page.route(origin+'/**',async route=>{
+    const {pathname}=new URL(route.request().url());
+    if(route.request().method()!=='GET')return route.fulfill({status:405});
+    if(pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(files,pathname.slice('/dashboards/v43/'.length))});
+    reads.push(pathname);
+    if(pathname==='/api/market-delegation/session/capabilities')return route.fulfill({json:session});
+    if(pathname==='/api/markets/KM/local-stock')return route.fulfill({json:{market:{code:'KM'},stock:[{name:'Casque',commercial_exposure:'LOCAL_ACTIVE',qty_physical:3}]}});
+    if(pathname==='/api/markets/CG/local-stock')return route.fulfill({json:{market:{code:'CG'},stock:[{name:'Lampe',commercial_exposure:'LOCAL_ACTIVE',qty_physical:1}]}});
+    if(pathname==='/api/unsold')return route.fulfill({json:[{product_name:'Câble',status:'available',channel:'reseller',client_phone:'information non projetée'}]});
+    return route.fulfill({status:404});
+  });
+  await page.goto(origin+'/dashboards/v43/stock/index.html');
+}
+const central={role:'admin',central:true,destinations:['stock'],markets:[{market_code:'KM'},{market_code:'CG'}]};
+async function selectMarket(page,market){
+  await page.evaluate(code=>window.postMessage({type:'km-v43-stock-market',market:code},location.origin),market);
+}
+
+test('Stock local : un seul marché après sélection et registre invendus borné',async({page})=>{
+  const reads=[];
+  await mount(page,central,reads);
+  await expect(page.getByText('Lampe · CG')).toBeVisible();
+  await selectMarket(page,'KM');
+  await expect(page.getByText('Lampe · CG')).toHaveCount(0);
+  await expect(page.getByText('3 unité(s) physiques')).toBeVisible();
+  await page.getByRole('button',{name:'Invendus'}).click();
+  await expect(page.getByText('Lecture indisponible pour ce périmètre.')).toBeVisible();
+  expect(reads).not.toContain('/api/unsold');
+  await selectMarket(page,'ALL');
+  await expect(page.getByText('Câble')).toBeVisible();
+  await expect(page.getByText('information non projetée')).toHaveCount(0);
+  expect(reads.at(-1)).toBe('/api/unsold');
+});
+
+test('Stock local : un rôle non ouvert ne déclenche aucune lecture de données',async({page})=>{
+  const reads=[];
+  await mount(page,{...central,role:'market_operator',central:false},reads);
+  await expect(page.getByText('Accès indisponible.')).toBeVisible();
+  expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
+});

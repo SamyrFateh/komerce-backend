@@ -42,28 +42,33 @@
   },
   "sourcing": {
     "lot": "B4",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "sourcing/provenance.json"
   },
   "catalog": {
     "lot": "B4",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "catalog/provenance.json"
   },
   "stock": {
     "lot": "B4",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "stock/provenance.json"
   },
   "orders": {
     "lot": "B4",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "orders/provenance.json"
   },
   "clients": {
     "lot": "B4",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "clients/provenance.json"
   },
   "communications": {
     "lot": "B5",

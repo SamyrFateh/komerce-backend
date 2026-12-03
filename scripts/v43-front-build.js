@@ -318,6 +318,11 @@ for (const [id, value] of Object.entries(b5Outputs)) {
 }
 for (const f of ['b5-adapter.js','b5-boot.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
 
+// B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
+Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
+Object.assign(writes, require('./lib/v43-sourcing-build').buildSourcing({html,js,ast}));
+Object.assign(writes, require('./lib/v43-stock-build').buildStock({html,js,ast}));
+Object.assign(writes, require('./lib/v43-records-build').buildRecords({html,js,ast}));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;
