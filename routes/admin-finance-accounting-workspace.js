@@ -170,6 +170,12 @@ async function resolveRequestedMarket(req, res, next) {
   }
 }
 
+// Keep the legacy call shape when no recovery header is present.
+function recoveryArgs(req) {
+  const key=req.get('Idempotency-Key'),actor=req.get('X-Custody-Actor');
+  return key===undefined&&actor===undefined?[]:[{key,actor}];
+}
+
 function actionActor(req) {
   return {
     id: req.user && req.user.id,
@@ -303,7 +309,7 @@ router.get('/market/:marketCode/deposits/operation/:operationKey', requireDeposi
 
 router.post('/market/:marketCode/deposits', requireDepositAction, rejectClientAgentAuthority, requireDepositMarketAccess, async (req, res, next) => {
   try {
-    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')});
+    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req));
     return res.status(201).json({ ok: true, action: 'create_cash_deposit', result });
   } catch (err) {
     return sendWorkspaceError(err, res, next);
@@ -325,7 +331,7 @@ router.post('/market/:marketCode/deposits/:depositRef/verify', requireVerificati
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')}
+      actionActor(req), ...recoveryArgs(req)
     );
     return res.json({ ok: true, action: 'verify_cash_deposit', result });
   } catch (err) {
@@ -339,7 +345,7 @@ router.post('/market/:marketCode/deposits/:depositRef/dispute', requireVerificat
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')}
+      actionActor(req), ...recoveryArgs(req)
     );
     return res.json({ ok: true, action: 'dispute_cash_deposit', result });
   } catch (err) {
@@ -374,13 +380,13 @@ router.get('/market/:marketCode/custody/receipt/operation/:operationKey', requir
 router.get('/market/:marketCode/custody/control/operation/:operationKey', requireVerificationAction, requireFinanceActRead, readReceiptOperation('control'));
 
 router.post('/market/:marketCode/custody/:depositRef/receipt', requireCustodyAction, requireCustodyReceive, custodyHandler('record_custody_receipt',
-  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')})));
+  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/:depositRef/control', requireVerificationAction, requireFinanceAct, custodyHandler('control_final_reception',
-  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')})));
+  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/:depositRef/reversal', requireCentralAuthority, custodyHandler('reverse_custody_receipt',
-  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
+  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.get('/market/:marketCode/custody/losses/:lossId', requireCentralAuthority, async (req, res, next) => {
   try {
@@ -394,10 +400,10 @@ router.get('/market/:marketCode/custody/losses/:lossId', requireCentralAuthority
 });
 
 router.post('/market/:marketCode/custody/losses', requireCentralAuthority, custodyHandler('decide_custody_loss',
-  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
+  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/losses/:lossId/reversal', requireCentralAuthority, custodyHandler('reverse_custody_loss',
-  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
+  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 module.exports = router;
 module.exports._test = {

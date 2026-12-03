@@ -419,11 +419,14 @@ function asWorkspaceError(err) {
 
 // Remise de garde : le remettant est la session ; relais lié au Market, ou personne habilitée
 // (cash.custody.receive, vérifiée par la route et la base). Le Market vient de la route.
+function recoveryFields(recovery) {
+  return recovery.key===undefined&&recovery.actor===undefined?{}:{operationKey:recovery.key,expectedActor:recovery.actor};
+}
 async function createDeposit(payload, market, actor = {}, recovery = {}) {
   const resolved = requireMarket(market);
   if (actor.role === 'agent_relais') await resolveActorRelaisInMarket(actor.id, resolved.id);
   try {
-    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload, operationKey: recovery.key, expectedActor: recovery.actor });
+    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload, ...recoveryFields(recovery) });
     return {
       deposit_ref: deposit.deposit_ref,
       kind: deposit.movement_kind,
@@ -450,30 +453,30 @@ async function custodyAction(market, work, keyed = false) {
 const receiveTransfer = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordReceipt(client, {
     actorId: actor.id, marketId, depositRef, outcome: body.outcome, receivedAmount: body.received_amount,
-    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason, operationKey: recovery.key, expectedActor: recovery.actor,
+    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason, ...recoveryFields(recovery),
   }), recovery.key != null);
 
 const controlFinal = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordControl(client, {
-    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason, operationKey: recovery.key, expectedActor: recovery.actor,
+    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason, ...recoveryFields(recovery),
   }), recovery.key != null);
 
 const reverseReceipt = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseReceipt(client, {
     actorId: actor.id, marketId, depositRef, receiptId: body.receipt_id, amountKmf: body.amount_kmf, reason: body.reason,
-    operationKey: recovery.key, expectedActor: recovery.actor,
+    ...recoveryFields(recovery),
   }), recovery.key != null);
 
 const decideLoss = (body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.decideLoss(client, {
     actorId: actor.id, marketId, holderId: body.holder_id, amountKmf: body.amount_kmf, reason: body.reason, depositRef: body.deposit_ref,
-    operationKey: recovery.key, expectedActor: recovery.actor,
+    ...recoveryFields(recovery),
   }), recovery.key != null);
 
 const reverseLoss = (lossId, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseLoss(client, {
     actorId: actor.id, marketId, lossId, amountKmf: body.amount_kmf, reason: body.reason,
-    operationKey: recovery.key, expectedActor: recovery.actor,
+    ...recoveryFields(recovery),
   }), recovery.key != null);
 
 // La revue historique est un événement d'audit, pas le statut courant du
