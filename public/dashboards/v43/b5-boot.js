@@ -6,10 +6,50 @@ let caps=null,market='ALL',tab='',version=0,state=null,query='',selected='',filt
 function emptyCommunicationFilter(){return{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};}
 const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Accès indisponible</h2><p class="muted">Lecture non autorisée ou indisponible.</p></section>';};
 async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();}catch(e){if(v===version){state=null;denied();}}}
-function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;}
+function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='users'&&state.canManageUsers&&window.KomerceCanonicalUsersAdmin){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}}
 document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
 document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
 async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
+let openingUsers=false;
+async function openCentralUsers(){
+ if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;
+ const component=window.KomerceCanonicalUsersAdmin;
+ if(typeof component?.render!=='function')return;
+ const v=version;
+ openingUsers=true;
+ let dialog,active=false;
+ try{
+  // Revalidate the canonical global grant before mounting; cached role is not authority.
+  const allowed=await fetchJson('/api/admin/users/markets');
+  if(v!==version||!state?.central||!state.canManageUsers)return;
+  if(!Array.isArray(allowed?.markets)||!allowed.markets.length){await draw();return;}
+  dialog=document.createElement('dialog');
+  const root=document.createElement('div'),close=document.createElement('button');
+  close.type='button';close.className='button';close.textContent='Fermer';
+  const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
+  let pendingWrites=0;
+  const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
+  const guardedFetch=async(url,options={})=>{
+   if(!current())throw Error('Contexte fermé ou modifié');
+   const write=(options.method||'GET').toUpperCase()!=='GET';
+   if(write){pendingWrites++;close.disabled=true;}
+   try{return await fetch(url,options);}
+   finally{if(write){pendingWrites--;close.disabled=pendingWrites>0;}}
+  };
+  close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
+  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
+  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+  dialog.append(heading,close,root);main.append(dialog);dialog.showModal();active=true;
+  await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch});
+ }catch{
+  if(dialog&&active){dialog.close();}
+  else if(v===version&&state){await draw();}
+ }finally{openingUsers=false;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-central-users]');
+ if(button&&main.contains(button))void openCentralUsers();
+});
 function openMarketManager(kind,code){
  const marketDetails=kind==='provider'&&id==='providers'
   ?state?.providerMarkets?.find(entry=>entry.code===code):id==='markets'?state?.selected:null;

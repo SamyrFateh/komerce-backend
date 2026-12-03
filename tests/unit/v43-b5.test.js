@@ -237,3 +237,18 @@ test('Prestataires délégués : registre marché et droit de gestion distincts'
  expect(html).toContain('data-market-code="CG"');
  expect(html).not.toContain('data-market-code="KM"');
 });
+
+test('gestion centrale des invitations : autorité explicite et absence de lecture globale pour le délégué',async()=>{
+ const read=async url=>{
+  if(url==='/api/admin/users/markets')return{markets:[{code:'KM'}]};
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[]};
+  return{total:0,users:[]};
+ };
+ expect((await a.load(read,{caps,id:'users'})).canManageUsers).toBe(true);
+ expect((await a.load(url=>url==='/api/admin/users/markets'?Promise.reject(Error('403')):read(url),{caps,id:'users'})).canManageUsers).toBe(false);
+ const calls=[];
+ const delegated={role:'market_operator',central:false,destinations:['users'],markets:[{market_code:'KM',capabilities:['team.read']}]};
+ const result=await a.load(async url=>{calls.push(url);return{market:{code:'KM'},members:[]};},{caps:delegated,id:'users'});
+ expect(result.canManageUsers).toBe(false);
+ expect(calls).not.toContain('/api/admin/users/markets');
+});

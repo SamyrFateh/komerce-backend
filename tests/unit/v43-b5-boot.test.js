@@ -35,3 +35,12 @@ test('les gestionnaires montés dans le dossier marché réutilisent les dépend
  }
  expect(src).toContain('component.mount({root,marketCode:marketDetails.code})');
 });
+
+test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
+ expect(html).toContain('/dashboards/canonical/js/users-admin.js');
+ expect(html).toContain('/dashboards/canonical/js/decision-primitives.js');
+ expect(src).toContain("await fetchJson('/api/admin/users/markets')");
+ expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch})');
+ expect(src).toContain('root.isConnected');
+});
