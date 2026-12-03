@@ -84,20 +84,25 @@ function extractB5(js,ast,sha){
 }
 
 function extractMarkets(js,ast,sha){
- const names=['mkStatus','mkFlags','mkChecks','mkLimitLabels','mkB','mkCard','mkChip','mkLifecycle','mkFacts','mkIdentity','mkSelect','mkChecklist','mkRegistry','mkOverview','mkAccess','mkDossier'];
+ const names=['mkStatus','mkFlags','mkChecks','mkLimitLabels','mkB','mkCard','mkChip','mkLifecycle','mkFacts','mkIdentity','mkSelect','mkChecklist','mkRegistry','mkOverview','mkAccess','mkDossier','auditNetwork'];
  const parts=names.map(name=>{
   const hits=ast.program.body.filter(n=>n.type==='FunctionDeclaration'&&n.id.name===name||n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name===name));
   if(hits.length!==1)throw Error('B5 market source '+name);
   return {selector:(hits[0].type==='FunctionDeclaration'?'fn:':'var:')+name,source:js.slice(hits[0].start,hits[0].end)};
  });
  const final=ast.program.body.filter(n=>n.type==='ExpressionStatement'&&n.expression.type==='AssignmentExpression'&&n.expression.left.name==='mkDossier');
- if(final.length!==1)throw Error('B5 market dossier final source');
- parts.push({selector:'expr:mkDossier',source:js.slice(final[0].start,final[0].end)});
- let code=parts.slice(0,-1).map(p=>p.source).join('\n');
+ if(final.length!==2)throw Error('B5 market dossier overrides');
+ final.forEach((n,i)=>parts.push({selector:'expr:mkDossier:'+i,source:js.slice(n.start,n.end)}));
+ const access=ast.program.body.filter(n=>n.type==='ExpressionStatement'&&n.expression.type==='AssignmentExpression'&&n.expression.left.name==='mkAccess');
+ if(access.length!==1)throw Error('B5 market access override');
+ parts.push({selector:'expr:mkAccess',source:js.slice(access[0].start,access[0].end)});
+ let code=parts.filter(p=>!p.selector.startsWith('expr:')).map(p=>p.source).join('\n')+'\nconst auditOldAccess=mkAccess;\n'+parts[parts.length-1].source;
  const transforms={};
  function t(name,a,b,count=1){if(code.split(a).length!==count+1)throw Error('B5 market anchor '+name);code=code.split(a).join(b);transforms[name]=count;}
  // The final reference removes the shortcuts-only operations tab. Apply its exact semantic removal before the CSP transform.
  t('final-remove-operations',",['operations','Espaces de travail']", '');
+ t('final-network-tab',"['access','Responsable & accès']","['access','Équipe & accès'],['network','Réseau & relais']");
+ t('final-local-back',"${mkB('← Marchés','mkBack()')}","${!E.central&&mkScope().length===1?'':mkB('← Marchés','mkBack()')}");
  t("registry-query","mk.q.toLowerCase()","E.query.toLowerCase()");
  t("registry-metric-event","onclick=\"mkFilter('${k}')\"","data-b5-market-filter=\"${k}\"");
  t("registry-search-event","onkeydown=\"if(event.key==='Enter')mkSearch()\"","data-b5-market-query");
@@ -108,7 +113,7 @@ function extractMarkets(js,ast,sha){
  t("registry-lead-warning","m.status!=='PLANNED'&&!m.lead","m.leadKnown&&m.status!=='PLANNED'&&!m.lead",2);
  t("registry-footer","<p class=\"muted-line\">Données de démonstration — les états, droits, preuves et readiness seront relus auprès du serveur. Aucun marché de recette n’est présenté comme un marché commercial réel.</p>","");
  t("dossier-tab-event","onclick=\"mkTab('${k}')\"","data-b5-market-tab=\"${k}\"");
- t("dossier-op","mk.tab==='overview'?mkOverview(m):mk.tab==='access'?mkAccess(m):mkOperations(m)","mk.tab==='overview'?mkOverview(m):mkAccess(m)");
+ t("dossier-op","mk.tab==='overview'?mkOverview(m):mk.tab==='access'?mkAccess(m):mkOperations(m)","mk.tab==='overview'?mkOverview(m):mk.tab==='access'?mkAccess(m):auditNetwork(m)");
  t("overview-readiness","${mkN(m)}/6 contrôles conformes","${E.readinessLabel(m)}");
  t("overview-ready","mkReady(m)?'Prêt dans le scénario':'Contrôles incomplets'","m.ready===true?'Prêt':m.ready===false?'Contrôles incomplets':'Non vérifié'");
  t("overview-progress","<div class=\"progress\"><span style=\"width:${mkN(m)/6*100}%\"></span></div>","${E.readinessProgress(m)}");
@@ -127,13 +132,24 @@ function extractMarkets(js,ast,sha){
  t("access-authorities","La création des comptes, invitations, réinitialisations et délégations fines seront raccordées aux services d’identité et d’équipe existants.","Création des comptes, invitations, réinitialisations et délégations fines : actions non raccordées.");
  t("overview-lead","m.lead||'Non désigné'","m.lead??'Non projeté'");
  t("access-lead","m.lead?esc(m.lead):'Aucun responsable désigné.'","m.leadKnown?(m.lead?esc(m.lead):'Aucun responsable désigné.'):'Non projeté'");
+ t("local-team-form-writers","${can&&['agent','invite'].includes(auditForm)?`<form id=\"audit-team-form\" class=\"sectiongap\" onsubmit=\"event.preventDefault();auditSubmitProfile()\"><div class=\"fields\">${mkField('name','Nom complet','','text','required')}${mkField('email','Email professionnel','','email','required')}${auditForm==='agent'?mkSelect('relay','Relais de rattachement',[['','Choisir…'],...auditRelayRows(m).filter(r=>r.state==='Actif').map(r=>[r.ref,r.name+' · '+r.ref])],'').replace('<select ','<select required '):''}</div>${auditForm==='invite'?auditCapFields(['dashboard.market.read']):''}<p class=\"hint\">${auditForm==='agent'?'Délégation de création des identités terrain à implémenter : préparation seulement, aucun droit activé.':'Invitation existante à raccorder aux capacités réellement délégables par le serveur ; aucun email envoyé ici.'}</p><button class=\"button primary\">${auditForm==='agent'?'Préparer le profil':'Préparer l’invitation'}</button> ${mkB('Annuler',\"auditForm='';render()\")}</form>`:''}${can?auditMemberEditor(m):''}${auditMessage?`<p role=\"status\" class=\"hint\">${esc(auditMessage)}</p>`:''}","");
+ t("network-form-writers","${can&&auditForm==='relay'?`<form id=\"audit-relay-form\" class=\"sectiongap\" onsubmit=\"event.preventDefault();auditAddRelay()\"><div class=\"fields\">${mkField('ref','Référence (démo)','','text','required pattern=\"[A-Za-z0-9-]+\"')}${mkField('name','Nom du relais','','text','required')}${mkField('agent','Agent responsable (nom affiché)','','text','required')}${mkField('phone','Téléphone','','tel','required')}${mkField('address','Adresse','','text','required')}</div><p><button class=\"button primary\">Créer le relais</button> ${mkB('Annuler',\"auditForm='';render()\")}</p></form>`:''}${can&&auditForm==='assign'?`<form id=\"audit-assign-form\" class=\"sectiongap\" onsubmit=\"event.preventDefault();auditAssignRelay()\"><div class=\"fields\">${mkSelect('agent','Agent actif',[['','Choisir…'],...as.map(a=>[a.email,a.name])],'').replace('<select ','<select required ')}${mkSelect('relay','Relais actif',[['','Choisir…'],...rs.filter(r=>r.state==='Actif').map(r=>[r.ref,r.name])],'').replace('<select ','<select required ')}</div><p><button class=\"button primary\">Rattacher</button> ${mkB('Annuler',\"auditForm='';render()\")}</p></form>`:''}${can?auditRelayEditor(m):''}${auditMessage?`<p role=\"status\" class=\"hint\">${esc(auditMessage)}</p>`:''}","");
+ t("local-team-read","auditTeamRows(m).map((p,i)=>","(m.localTeam||[]).map((p,i)=>");
+ t("local-team-empty","'<tr><td colspan=\"5\">Aucun agent projeté.</td></tr>'","'<tr><td colspan=\"5\">'+(m.localTeam===null?'Non projeté':'Aucun agent projeté.')+'</td></tr>'");
+ t("local-team-authority","auditCanLocal(m)","E.central||E.canLocal",2);
+ t("local-invitation-state","p.state==='Invitation simulée'","p.state==='PENDING'");
+ t("network-relay-source","auditRelayRows(m)","(m.relays||[])");
+ t("network-agent-source","auditTeamRows(m).filter(p=>p.profile==='Agent relais'&&p.state==='Actif')","(m.relayAgents||[])");
+ t("network-empty","'<tr><td colspan=\"5\">Aucun relais projeté.</td></tr>'","'<tr><td colspan=\"5\">'+(m.relays===null?'Non projeté':'Aucun relais projeté.')+'</td></tr>'");
+ t("network-agent-names","as.filter(a=>a.relay===r.ref).map(a=>esc(a.name)).join(', ')||'—'","m.relayAgents===null?'Non projeté':as.filter(a=>a.relayId===r.id).map(a=>esc(a.name)).join(', ')||'—'");
+ t("network-provider-right","rights[role].includes('providers')","E.allowed('providers')");
  t('registry-lead-label','Sans responsable actif','Sans responsable actif · vérifiés');
  // Keep the native button markup; only known local navigation is enabled, never a business writer.
  t('buttons-csp','onclick="${esc(act)}" ${disabled?\'disabled\':\'\'}','${E.buttonAttrs(act,disabled)}');
  // The remaining unrendered mutation confirmation branches are never entered in the local state.
  const out="/* Généré depuis V43 R1 gelée : B5 marchés. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;const mk={q:E.query,filter:E.filter||'all',tab:E.detailTab||'overview',confirm:null,assign:false};const mkAdmin=()=>E.central,mkScope=()=>E.marketRows||[],mkReady=m=>m.ready===true;\n"+code+"\nreturn {heading:()=>'',body:()=>'<div class=\"mk43\">'+(E.marketRows===null?E.notProjected():E.selected?mkDossier(E.selected):mkRegistry())+'</div>',tab:()=>E.tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
  if(/\son\w+="|localStorage|simulation|démonstration|scénario/i.test(out))throw Error('B5 market residue');
- return {out,manifest:{destination:'markets',referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:['Registre des marchés','Vue d’ensemble','Responsable & accès'],statements:parts.map(p=>({selector:p.selector,sha256:sha(p.source)})),transforms,generatedSha256:sha(out)}};
+ return {out,manifest:{destination:'markets',referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:['Registre des marchés','Vue d’ensemble','Équipe & accès','Réseau & relais'],statements:parts.map(p=>({selector:p.selector,sha256:sha(p.source)})),transforms,generatedSha256:sha(out)}};
 }
 
 module.exports={extractB5};

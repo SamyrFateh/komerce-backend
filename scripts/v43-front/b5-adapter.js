@@ -48,14 +48,24 @@ function projectMarkets(raw,teams,centralScope,codes){
   return {code:m.code,name:m.name??NP,currency:m.currency??NP,tz:m.business_timezone??null,status:m.lifecycle_status??NP,lead:lead?.full_name??null,leadKnown:known,assignment:m.assignment_status??null,checks:{},history:[],team:known?team.members.map(u=>({name:u.full_name??NP,isLead:u.is_operating_lead===true,level:null})):[],limits:null,ready:null,payment:NP,referent:NP};
  });
 }
-function marketDetail(row,raw,team){
+function marketDetail(row,raw,team,network,agents){
  if(!row)return null;
  if(raw&&raw.market?.code!==row.code)return null;
  if(team&&team.market?.code!==row.code)return null;
+ if(network&&network.market?.code!==row.code)return null;
  const members=Array.isArray(team?.members)?team.members:null;
  const checks={};
+ const relays=Array.isArray(network?.relais)?network.relais.map(r=>({id:r.id,ref:NP,name:r.name??NP,address:r.address??NP,state:r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP})):null;
+ // The network reader establishes market membership and current relay binding, not account activation.
+ const relayAgents=Array.isArray(agents?.agents)?agents.agents.map(u=>({name:u.full_name??NP,email:u.email??NP,relayId:u.relais_id??null})):null;
+ const byRelay=new Map((relays||[]).map(r=>[r.id,r.name]));
+ const localTeam=members===null?null:[
+   ...members.map(u=>({name:u.full_name??NP,email:u.email??NP,profile:u.user_role==='market_operator'?'Collaborateur marché':u.user_role==='agent_relais'?'Agent relais':u.user_role??NP,relay:NP,state:u.status??NP})),
+   ...(Array.isArray(team?.invitations)?team.invitations.map(u=>({name:NP,email:u.email??NP,profile:'Collaborateur marché',relay:NP,state:u.status??NP})):[]),
+   ...(relayAgents||[]).filter(u=>!members.some(m=>m.email===u.email)).map(u=>({name:u.name,email:u.email,profile:'Agent relais',relay:byRelay.get(u.relayId)??NP,state:'Membership active'}))
+ ];
  // The readiness contract is not identical to the six checks in the mock: do not infer missing fields.
- return {...row,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,ready:typeof raw?.readiness?.ready_for_activation==='boolean'?raw.readiness.ready_for_activation:null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
+ return {...row,relays,relayAgents,localTeam,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,ready:typeof raw?.readiness?.ready_for_activation==='boolean'?raw.readiness.ready_for_activation:null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
 }
 function marketButtonAttrs(act,disabled){
  if(disabled)return 'disabled';
@@ -74,7 +84,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
   const configRows=Array.isArray(data.config)?data.config.map(({code,result})=>result?.market_code===code?[code,result.name??NP,result.created_at??NP]:[code,NP,NP]):null;
   const networkRows=Array.isArray(data.network)?data.network.flatMap(({code,result})=>result?.market?.code===code&&Array.isArray(result.relais)?result.relais.map(r=>[r.name??NP,code,r.address??NP,r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP]):[[NP,code,NP,NP]]):null;
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
-  return{denied:false,id,market,tab,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team),buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
+  return{denied:false,id,market,tab,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
@@ -98,6 +108,8 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected=''}){
     data.selected=target;
     if(first.central)data.control=await safe('/api/admin/markets/'+target+'/control-plane');
     if(!first.central||first.codes.includes(target))data.team=await safe('/api/market-delegation/markets/'+target+'/team');
+    const networkAllowed=first.central?first.codes.includes(target):(caps.markets||[]).some(m=>m.market_code===target&&m.capabilities.includes('network.read'));
+    if(networkAllowed)[data.networkDetail,data.relayAgents]=await Promise.all([safe('/api/market-delegation/markets/'+target+'/network/relais'),safe('/api/market-delegation/markets/'+target+'/network/relais-agents')]);
    }
   }
   return{...build({caps,id,market,tab,data}),caps};

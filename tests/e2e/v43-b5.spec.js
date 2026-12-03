@@ -84,10 +84,11 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
  await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
- await page.getByRole('button',{name:'Responsable & accès'}).click();
+ await page.getByRole('button',{name:'Équipe & accès'}).click();
  await expect(page.getByRole('heading',{name:'Équipe et accès au marché'})).toBeVisible();
  await expect(page.getByText('Equipe KM').first()).toBeVisible();
  expect(reads).toContain('/api/admin/markets/KM/control-plane');
+ await page.getByRole('button',{name:'Réseau & relais'}).click();await expect(page.getByRole('heading',{name:'Réseau de relais'})).toBeVisible();
  await page.getByRole('button',{name:'← Marchés'}).click();
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
 });
