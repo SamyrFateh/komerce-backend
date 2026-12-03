@@ -53,6 +53,7 @@ const DASHBOARD_SPECS = [
   'v43-shell-pixel',
   'v43-hub',
   'v43-relay',
+  'v43-c24-cash',
   'v43-eco',
   'v43-finance',
   // B5

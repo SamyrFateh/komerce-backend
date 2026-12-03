@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '4398c3838cb0e05aed588443a178d118f2760f3d'
+          ref: '37c085b9b9b1ce098183c37bb18475ccf12e3cc0'
           fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-      - run: test "$(git rev-parse HEAD)" = '4398c3838cb0e05aed588443a178d118f2760f3d'
+      - run: test "$(git rev-parse HEAD)" = '37c085b9b9b1ce098183c37bb18475ccf12e3cc0'
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tests/e2e/v43-c24-cash.spec.js --workers=1
