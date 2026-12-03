@@ -41,6 +41,11 @@
     'add-unit': (W, H, c, a, id) => move(W, H, c, a, id, true),
     'scan-remove': (W, H, c, a, id) => move(W, H, c, a, id, false),
     'remove-unit': (W, H, c, a, id) => move(W, H, c, a, id, false),
+    /** « Vérifier QR » (KOMBOX fermée) : la seule transition serveur après la fermeture est PACKED -> DISPATCHED (NEXT_OPERATOR_STATE, hub-operations.js), qui exige le scan de l'étiquette définitive et sa pose confirmée (hub-physical-identity.js). Scan = champ de scan de la maquette (#boxScan) ; le clic atteste la pose. */
+    'verify-box': (W, H, c, a, id) => {
+      const bx = need(c.box(id), 'KOMBOX inconnue.'), scan = need(val(c, '#boxScan'), 'Scanner l’étiquette définitive de la KOMBOX dans le champ de scan.');
+      return [W.boxAdvance(marketOfGroup(bx.group), srvBox(H, bx).id, { box_qr_scan: scan, label_applied_confirmed: true, to_state: 'DISPATCHED' })];
+    },
     seal: (W, H, c, a, id) => {
       const bx = need(c.box(id), 'KOMBOX inconnue.'), c0 = c.$('#sealChecked');
       if (!c0 || !c0.checked) throw new Error('Confirmer le contrôle physique avant fermeture.');
@@ -52,6 +57,9 @@
     'identify-box': (c) => { const code = val(c, '#boxScan'), bx = c.box(code); if (!bx) throw new Error('KOMBOX inconnue : scanner la référence d’une KOMBOX lue.'); c.select(bx); },
     'fill-box': (c, id) => { const f = c.$('#boxScan'); if (f) f.value = id; SELECTION['identify-box'](c); },
   };
+  /** Droits serveur (H.rights, lus de /api/hub/administration) : engagement et paiement = autorisations Hub ; false = non détenue (aucun envoi) ; null = non lu (le serveur tranche). Achat = rôle admin ou agent Hub. */
+  const GATE = { engage: 'commitment', 'dir-pay': 'payment', buy: 'po' };
+  const NOGRANT = { commitment: 'Autorisation d’engagement non détenue : elle est attribuée par l’Admin central (lecture serveur).', payment: 'Autorisation de paiement non détenue : elle est attribuée par l’Admin central (lecture serveur).', po: 'Consultation : ce rôle ne peut pas écrire les achats.' };
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */
   function configure(d) { deps = d; }
@@ -59,7 +67,9 @@
     if (SELECTION[a]) { try { SELECTION[a](c, id); } catch (e) { c.tell(e.message, true); } return; }
     if (!deps) return c.tell('Geste indisponible : module non initialisé.', true);
     const H = deps.hub();
-    if (!H || !H.canWrite) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
+    const gate = GATE[a];
+    if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
+    if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
     if (busy) return c.tell('Un envoi est déjà en cours.', true);
     let reqs;
     try { reqs = GESTURES[a](deps.W, H, c, a, id, b); } catch (e) { return c.tell(e.message, true); }
@@ -69,6 +79,6 @@
       try { await deps.reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }
-  const api = { has, run, configure, GESTURES };
+  const api = { has, run, configure, GESTURES, GATE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubGestures = api;
 })(typeof window !== 'undefined' ? window : globalThis);
