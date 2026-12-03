@@ -64,8 +64,8 @@
       statement: $t ? { totalKmf: nz($t.total_kmf), coverage: $t.coverage ? nz($t.coverage.status) : null, truncated: $t.truncated === true } : null, canIssue: $b.can_issue === true };
   }
   /** Preuves PSP : on ne conserve que la référence, les montants et l'état déclaré par le PSP ; noms, e-mails et derniers chiffres de carte ne sont pas projetés. */
-  function psp($p) {
-    if (!$p) return null;
+  function psp($p, market) {
+    if (!$p || $p.market!==market || $p.period_basis!=='order_created_at_utc' || $p.amount_basis!=='stored_order_amounts') return null;
     return { month: nz($p.month), year: nz($p.year), count: nz($p.count), page: nz($p.page), limit: nz($p.limit), totalCount: nz($p.total_count), totalPages: nz($p.total_pages), totalEur: nz($p.total_eur), totalKmf: nz($p.total_kmf), rows: ($p.transactions || []).map($tx => ({ reference: nz($tx.komerce_reference), eur: nz($tx.amount_eur), kmf: nz($tx.amount_kmf), at: nz($tx.created_at), status: nz($tx.stripe_status), pspEur: nz($tx.stripe_amount_eur), error: $tx.stripe_error ? true : false })) };
   }
   // Journal propriétaire : sous-total documenté, jamais assimilé au cash gardé.
@@ -101,7 +101,7 @@
     if (!scopes.length && !queueOnly) return { denied: true };
     if (!queueOnly && !scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const d = data || {};
-    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, economicClosing: !queueOnly && rightsOf($caps.role).journal ? economicClosing(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
+    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, economicClosing: !queueOnly && rightsOf($caps.role).journal ? economicClosing(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: $caps.role==='admin'?psp(d.psp,market):null, loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   const monthBounds = now => { const y = now.getUTCFullYear(), m = now.getUTCMonth(); const f = d => d.toISOString().slice(0, 10); return { from: f(new Date(Date.UTC(y, m, 1))), to: f(new Date(Date.UTC(y, m + 1, 1))), month: m + 1, year: y }; };
@@ -136,7 +136,7 @@
     }
     if (tab === 'À valider' && r.central) data.settlements = await optional(fetchJson, SETTLE + code + '/settlements');
     if (tab === 'Factures internes Hub' && r.central) { const b = monthBounds(now || new Date()); data.hubInvoice = await optional(fetchJson, SETTLE + code + '/hub-invoices?from=' + b.from + '&to=' + b.to); }
-    if (tab === 'PSP' && r.central) { const b = monthBounds(now || new Date()); data.psp = await optional(fetchJson, '/api/admin/finance/stripe-proofs?month=' + b.month + '&year=' + b.year + '&page=' + page + '&limit=25'); }
+    if (tab === 'PSP' && r.central) { const b = monthBounds(now || new Date()); data.psp = null; const p = await optional(fetchJson, '/api/admin/finance/stripe-proofs?month=' + b.month + '&year=' + b.year + '&page=' + page + '&limit=25&market='+code); if(p?.month===b.month&&p.year===b.year&&p.page===page)data.psp=p; }
     return { ...build({ caps: rs.caps, market: rs.market, data }), caps: rs.caps, data };
   }
   const api = { build, load, loadTab, scopesFor, rightsOf, refundRead, economicClosing };

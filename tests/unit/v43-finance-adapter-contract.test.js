@@ -131,7 +131,7 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     const calls = [], c = caps('admin');
     let s = await adapter.load(route(c, calls), { market: 'CM' });
     for (const tab of ['À valider', 'PSP', 'Factures internes Hub']) s = await adapter.loadTab(route(c, calls), s, tab, NOW);
-    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting') && !u.includes('/dashboard/finance/market/'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026&page=1&limit=25', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
+    expect(calls.filter(u => !u.includes('capabilities') && !u.includes('accounting') && !u.includes('/dashboard/finance/market/'))).toEqual(['/api/admin/market-settlements/markets/CM/settlements', '/api/admin/finance/stripe-proofs?month=11&year=2026&page=1&limit=25&market=CM', '/api/admin/market-settlements/markets/CM/hub-invoices?from=2026-11-01&to=2026-12-01']);
     expect(s.settlements.rows[0]).toMatchObject({ status: 'PAID', amount: { amount: '100000', currency: 'XAF' } });
     expect(s.hubInvoice.statement.totalKmf).toBe('19678.71');
   });
@@ -153,7 +153,7 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     let s = await adapter.load(fetchJson, { market: 'CM' });
     expect(calls.filter(u => u.includes('stripe-proofs'))).toEqual([]);
     s = await adapter.loadTab(fetchJson, s, 'PSP', NOW, { page: 2 });
-    expect(calls.filter(u => u.includes('stripe-proofs'))).toEqual(['/api/admin/finance/stripe-proofs?month=11&year=2026&page=2&limit=25']);
+    expect(calls.filter(u => u.includes('stripe-proofs'))).toEqual(['/api/admin/finance/stripe-proofs?month=11&year=2026&page=2&limit=25&market=CM']);
     expect(s.psp).toMatchObject({ page: 2, totalCount: 26, totalPages: 2, totalEur: 123, totalKmf: 60516 });
     const nodes = { innerHTML: '' }; views.render(nodes, s, 'PSP', '2026-11');
     expect(nodes.innerHTML).toContain('data-psp-page="1"');

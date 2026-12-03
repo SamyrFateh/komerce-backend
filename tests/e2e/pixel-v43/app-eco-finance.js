@@ -25,7 +25,7 @@ const journalMovements = () => ({ total: 1, limit: 50, offset: 0, rows: [{ id: '
 const journalDocuments = () => ({ documents: [{ doc_kind: 'receipt', doc_ref: 'REC-1', doc_url: null, movement_id: 'm1', category: 'order_payment', state: 'settled', amount_native: '30000', currency: 'KMF', occurred_at: '2026-11-18T10:00:00Z', label: 'Encaissement client' }], missing_documents: [] });
 const journalReconciliation = () => ({ ok: true, checks: [{ name: 'order_payments', label: 'Paiements de commandes', journal: 78000, source: 78000, ok: true }] });
 const settlements = code => ({ market: { code, name: 'Marché ' + code, currency: 'XAF' }, assignment_id: 'a1', settlements: [{ id: 's1', amount: '100000', currency: 'XAF', source: 'HUB', source_reference: 'REF', status: 'PAID', requested_at: '2026-11-05T10:00:00Z', paid_at: '2026-11-06T10:00:00Z', payment_reference: 'PAY-1', received_at: null }] });
-const stripeProofs = () => ({ month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
+const stripeProofs = (market='CM') => ({ market, period_basis:'order_created_at_utc', amount_basis:'stored_order_amounts', month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
 
 async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null } = {}) {
   const ms = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['pricing.read', 'finance.read'] })) : null);
@@ -49,7 +49,7 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
       if (role === 'agent_relais') return r.fulfill({ status: 403, json: { error: 'Le journal financier n’est pas accessible à ce rôle.' } });
       return r.fulfill({ json: { summary: journalSummary, movements: journalMovements, documents: journalDocuments, reconciliation: journalReconciliation }[m[2]]() });
     }
-    if (p === '/api/admin/finance/stripe-proofs') return role === 'admin' ? r.fulfill({ json: proofs || stripeProofs() }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
+    if (p === '/api/admin/finance/stripe-proofs') return role === 'admin' ? r.fulfill({ json: {...(proofs || stripeProofs(u.searchParams.get('market'))),market:u.searchParams.get('market'),month:Number(u.searchParams.get('month')),year:Number(u.searchParams.get('year'))} }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
   await page.goto(ORIGIN + '/dashboards/v43/' + kind + '/index.html', { waitUntil: 'domcontentloaded' });
