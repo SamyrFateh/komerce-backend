@@ -58,6 +58,7 @@ const DASHBOARD_SPECS = [
   // B5
   'v43-b5',
   'v43-ops',
+  'v43-action',
   'v43-shipping',
   'v43-pilot',
   'v43-commerce',

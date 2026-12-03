@@ -35,3 +35,6 @@ Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` so
 - Marchés : 106 unitaires + 3 Chromium, [47008504535](https://github.com/SamyrFateh/komerce-backend/actions/runs/47008504535).
 - Communications : 118 unitaires + 2 PostgreSQL isolés, [47010278863](https://github.com/SamyrFateh/komerce-backend/actions/runs/47010278863) ; correction locator seule et Chromium vert [47010682738](https://github.com/SamyrFateh/komerce-backend/actions/runs/47010682738).
 - Artefacts publics exacts issus de ce dernier build, commit 6c091b2 ; candidat reporté sur fc960f975 sans modification de B3/B4. À prouver : prévol rapide du report, parité visuelle, délégation création agents, grands registres, contexte depuis dossiers B4. Les accès PDF délégués restent fermés. Aucun GO de bascule.
+
+- Alertes & exceptions (B3) reportée après fusion de #5407 : lecture action-center sans écriture, module `public/dashboards/v43/action/` extrait (pixel en cours 4,44 
+- Alertes & exceptions (B3) reportée après fusion de #5407 : lecture action-center sans écriture, module `public/dashboards/v43/action/` extrait (pixel en cours 4,44 %, en retard 1,93 %, résidus nommés dans le WIP Sonnet).

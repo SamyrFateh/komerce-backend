@@ -13,8 +13,9 @@
   },
   "action": {
     "lot": "B3",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "provenance": "action/provenance.json",
+    "read": "connected_with_gaps"
   },
   "ops": {
     "lot": "B3",
