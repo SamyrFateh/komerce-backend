@@ -23,6 +23,9 @@
  * routes/cash.js requireRelaisOrAdmin ; Finance : routes/admin-finance-accounting-workspace.js requireFinanceRead ; Prix & économie : routes/admin-pricing-workspace.js requirePricingReadCapability('pricing.read'). Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
  */
 const DESTINATION_RULES = Object.freeze({
+  // B5 : only the existing read authorities, no delegated writer or central role.
+  markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
+  settings: { roles: ['admin'], delegated: 'market_config.read', delegatedRoles: ['market_operator'] },
   hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
@@ -46,7 +49,7 @@ function destinationsFor({ role, markets }) {
   const out = new Set();
   if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
   for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
-    if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated))) out.add(dest);
+    if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated) && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
   }
   return DESTINATION_ORDER.filter(d => out.has(d));
 }
