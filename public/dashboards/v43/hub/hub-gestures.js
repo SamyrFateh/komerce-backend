@@ -58,6 +58,7 @@
     const sb = srvBox(H, bx), m = sb.market, boxScan = boxEvidence(H,c,bx);
     const result = await W.run(send, W.resolveLabel(m, code));
     if (!result.ok) throw new Error((result.code ? result.code + ' · ' : '') + result.message);
+    if(val(c,'#unitScan')!==code||boxEvidence(H,c,bx)!==boxScan)throw Error('Le poste a changé : scanner de nouveau l’article.');
     const label = result.data?.label;
     if (label?.target_type !== 'ARTICLE' || !label.allocation_id) throw new Error('Ce scan ne correspond pas à une étiquette ARTICLE.');
     const matches = (fill ? H.fillable || [] : sb.contents || []).filter(x =>
