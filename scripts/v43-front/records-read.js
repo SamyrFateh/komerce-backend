@@ -6,13 +6,13 @@
   const orders=id==='orders';
   const esc=value=>String(value??'Non projeté').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const request=async(url,signal)=>{
-    const response=await fetch(url,{headers:{Accept:'application/json'},credentials:'same-origin',signal});
+    const response=await fetch(url,{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal});
     if(!response.ok)throw Error('Lecture indisponible');
     return response.json();
   };
   const caps=await request('/api/market-delegation/session/capabilities').catch(()=>null);
   const central=caps?.role==='admin'&&caps.central===true;
-  if((!central&&caps?.role!=='market_operator')||!caps.destinations?.includes(id)){
+  if((!central&&caps?.role!=='market_operator')||!caps?.destinations?.includes(id)){
     main.textContent='Accès indisponible.';
     return;
   }
@@ -25,6 +25,108 @@
   const indexEndpoint=orders?'/api/admin/dashboard/orders':'/api/admin/entities/clients';
   const allowedReference=ref=>typeof ref==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(ref);
   const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+  // Independent, read-only observation window. No fixture creation, no business writer.
+  function observationAllowed(session,code){
+    return session?.destinations?.includes('orders')&&
+      (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
+  }
+  async function observe(reference,code){
+    let before=null,latest=null,busy=false,closed=false,controller=null,message='';
+    const valid=(order)=>order?.reference===reference&&order.market?.code===code;
+    const field=(name,value)=>[name,value??'Non projeté'];
+    const table=(rows)=>'<dl>'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
+    const lines=(rows,keys)=>rows.length?rows.map(row=>keys.map(key=>esc(row[key]??'Non projeté')).join(' · ')).map(line=>'<li>'+line+'</li>').join(''):'<li>Aucun élément dans la projection lue.</li>';
+    const card=(title,result,render)=>{
+      if(result?.state!=='read')return '<section class="panel"><h2>'+esc(title)+'</h2><p class="note">'+esc(result?.state==='forbidden'?'Lecture non autorisée.':result?.state==='skipped'?'Non applicable à ce périmètre de recette.':'Lecture indisponible ou divergente.')+'</p></section>';
+      return '<section class="panel"><h2>'+esc(title)+'</h2><p class="muted">Lu le '+esc(result.at)+'</p>'+render(result.value)+'</section>';
+    };
+    const delta=()=>{
+      if(!before||!latest)return '';
+      const pairs=[];
+      const b=before.order.value,a=latest.order.value;
+      for(const [name,x,y] of [['État commande',b.order.status,a.order.status],['Paiement',b.order.payment?.status,a.order.payment?.status],['Jalon canonique',b.control_position?.stage,a.control_position?.stage],['Santé',b.control_position?.health,a.control_position?.health]])pairs.push([name,String(x??'Non projeté')+' → '+String(y??'Non projeté')]);
+      const eventKey=n=>JSON.stringify([n.event_key,n.created_at,n.title,n.status,n.acknowledged_at,n.resolved_at]);
+      if(Array.isArray(a.notifications)&&Array.isArray(b.notifications)){
+        const old=new Map();for(const n of b.notifications)old.set(eventKey(n),(old.get(eventKey(n))||0)+1);
+        const changed=[];for(const n of a.notifications){const k=eventKey(n),count=old.get(k)||0;if(count)old.set(k,count-1);else changed.push(n);}
+        pairs.push(['Notifications nouvelles ou modifiées',changed.length?changed.map(n=>n.event_key+' · '+n.status+' · '+n.created_at).join(' / '):'Aucune différence observée']);
+      }
+      if(before.hub.state==='read'&&latest.hub.state==='read')pairs.push(['Étape Hub',(before.hub.value?.current_phase??'Non visible')+' → '+(latest.hub.value?.current_phase??'Non visible')]);
+      if(before.ops.state==='read'&&latest.ops.state==='read')pairs.push(['Étape Opérations',(before.ops.value.order?.stage??'Non visible')+' → '+(latest.ops.value.order?.stage??'Non visible')]);
+      return '<section class="panel"><h2>Comparaison avant / après</h2><p>Avant : '+esc(before.at)+' · Après : '+esc(latest.at)+'. Différences observées, sans attribution automatique au geste exécuté.</p>'+table(pairs)+'</section>';
+    };
+    function draw(){
+      main.innerHTML='<div class="heading"><div><h1>Observation systémique · '+esc(reference)+'</h1><p>Marché '+esc(code)+' · lecture seule · projections indépendantes</p></div></div>'
+        +'<p class="note">Gardez cette fenêtre ouverte à côté du poste métier. Figez l’état avant, réalisez le geste dans son vrai poste, puis relisez. Les lectures ne constituent pas une transaction atomique ni une certification. Une absence dans une file bornée ne prouve pas une absence d’événement.</p>'
+        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-observe-before '+(!latest||busy?'disabled':'')+'>Figer l’état avant</button></div><p role="status">'+esc(message)+'</p>'
+        +(latest?'<p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
+        +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
+        +card('Notifications client (enregistrées)',latest.order,d=>Array.isArray(d.notifications)?'<ul>'+lines(d.notifications,['event_key','title','status','created_at'])+'</ul><p>Un enregistrement ne prouve pas la réception sur le téléphone du client.</p>':'<p>Non projeté.</p>')
+        +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
+        +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
+        +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
+        +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
+        +'</div>'+delta():'');
+    }
+    const result=async(fn)=>{
+      try{return {state:'read',at:new Date().toISOString(),value:await fn()};}
+      catch{return {state:'unavailable'};}
+    };
+    const statusResult=state=>Promise.resolve({state});
+    async function refresh(){
+      if(busy||closed)return;
+      busy=true;latest=null;message='Relecture des sources autorisées…';draw();
+      controller=new AbortController();const {signal}=controller;
+      try{
+        const session=await request('/api/market-delegation/session/capabilities',signal);
+        if(!observationAllowed(session,code))throw Error('Accès retiré.');
+        const order=await result(async()=>{
+          const d=await request('/api/admin/entities/orders/'+encodeURIComponent(reference),signal);
+          if(!valid(d.order))throw Error('Commande divergente');
+          return d;
+        });
+        if(order.state!=='read')throw Error('Commande indisponible.');
+        const simulation=order.value.order.simulation_scope;
+        const isCentral=session.role==='admin'&&session.central===true;
+        const marketCaps=session.markets?.find(m=>m.market_code===code)?.capabilities||[];
+        const [hub,ops,comms]=await Promise.all([
+          session.destinations.includes('hub')?result(async()=>{
+            const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
+            if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error('Périmètre Hub divergent');
+            return d.orders.find(row=>row.reference===reference&&row.market===code)||null;
+          }):statusResult('forbidden'),
+          session.destinations.includes('ops')&&(isCentral||marketCaps.includes('operations.read'))?result(async()=>{
+            const suffix=simulation?'?simulation_scope='+encodeURIComponent(simulation):'';
+            const d=await request('/api/admin/dashboard/operations/market/'+encodeURIComponent(code)+suffix,signal);
+            const c=d.control_chain;
+            if(d.scope?.mode!=='market'||d.scope.market?.code!==code||!Array.isArray(c?.orders)||c.population?.simulation_scope!==(simulation||'real_only'))throw Error('Périmètre opérations divergent');
+            return {order:c.orders.find(row=>row.order_reference===reference)||null,population:c.population};
+          }):statusResult('forbidden'),
+          session.destinations.includes('communications')&&(isCentral||marketCaps.includes('client.read'))?result(async()=>{
+            const d=await request('/api/admin/communications?market='+encodeURIComponent(code)+'&order_reference='+encodeURIComponent(reference)+'&limit=100&offset=0',signal);
+            if(d.market_code!==code||!Array.isArray(d.records)||!Number.isSafeInteger(d.total)||d.total<d.records.length||d.records.some(row=>row.market_code!==code||row.order_reference!==reference))throw Error('Registre divergent');
+            return {records:d.records,total:d.total};
+          }):statusResult('forbidden')
+        ]);
+        if(signal.aborted||closed)return;
+        // Final session check prevents retaining a prior snapshot when the role or
+        // relevant capabilities changed during the independent reads.
+        const end=await request('/api/market-delegation/session/capabilities',signal);
+        const fingerprint=s=>JSON.stringify([s.role,s.central,[...(s.destinations||[])].sort(),[...(s.markets?.find(m=>m.market_code===code)?.capabilities||[])].sort()]);
+        if(!observationAllowed(end,code)||fingerprint(end)!==fingerprint(session))throw Error('Autorité modifiée.');
+        if(signal.aborted||closed)return;
+        latest={at:new Date().toISOString(),order,hub,ops,comms};
+        message='Sources relues. Les lectures indisponibles restent signalées.';
+      }catch{latest=null;before=null;message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
+      finally{busy=false;if(!closed)draw();}
+    }
+    main.addEventListener('click',event=>{
+      if(event.target.closest('[data-observe-refresh]')){void refresh();return;}
+      if(event.target.closest('[data-observe-before]')&&latest&&!busy){before=latest;message='État avant conservé dans cette fenêtre. Exécutez le geste dans son poste puis relisez.';draw();}
+    });
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();before=null;latest=null;});
+    await refresh();
+  }
   let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
@@ -121,14 +223,16 @@
       +(canOpenPurchase&&allowedClientId(po.id)?'<button class="link" data-record-po="'+esc(po.id)+'">Ouvrir le dossier fournisseur</button>':'')
       +'</div>').join(''));
   }
+  function validObservationLink(order){return allowedReference(order?.reference)&&/^[A-Z]{2}$/.test(order?.market?.code||'')&&observationAllowed(caps,order.market.code);}
   function recordView(){
     const view=window.V43RecordsView({esc,tab,list:false});
     const title=orders?'Commande 360':'Client 360';
     const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
+    const observation=orders&&validObservationLink(record?.order)?view.panel('Recette guidée · observation','<p>Observer les effets de cette commande dans les postes autorisés, avant et après un geste réel.</p><a class="link" target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(record.order.reference)+'&amp;market='+encodeURIComponent(record.order.market.code)+'">Ouvrir la fenêtre d’observation</a>'):'';
     const scopeNote=!orders&&!central?'<p class="note">Fiche consolidée sur tous mes marchés autorisés. Retour à la liste du marché '+esc(market)+'.</p>':'';
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
-      view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view);
+      view.tabs(view.labels[id])+scopeNote+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view)+observation;
   }
   async function open(i){
     if(!canOpen(i))return;
@@ -204,6 +308,13 @@
     page=1;
     loadList();
   });
+  if(window.parent===window&&orders&&typeof location!=='undefined'&&location.search){
+    const params=new URLSearchParams(location.search),reference=params.get('observe'),code=params.get('market');
+    if(params.has('observe')){
+      if(!allowedReference(reference)||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){main.textContent='Observation non autorisée.';return;}
+      await observe(reference,code);return;
+    }
+  }
   if(window.parent===window)await loadList();
   else window.parent.postMessage({type:'km-v43-records-ready',destination:id},location.origin);
 })();

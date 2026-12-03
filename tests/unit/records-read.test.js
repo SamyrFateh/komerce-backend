@@ -84,3 +84,20 @@ test('Client 360 annonce le périmètre consolidé et revient au marché de dép
  handlers.click({target:{closest:key=>key==='[data-record-command]'?{dataset:{recordCommand:'back'}}:null}});
  expect(fetch.mock.calls.at(-1)[0]).toContain('/clients/market/KM');
 });
+
+test('observation autonome : référence exacte, lectures simultanées, avant/après sans writer',async()=>{
+ const events={},main={addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener(){}};window.parent=window;
+ const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
+ let status='pending',revoked=false;const calls=[];
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:'RCT1'},notifications:[],history:[]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:'RCT1',total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await vm.runInNewContext(code,{window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ expect(main.innerHTML).toContain('Observation systémique');expect(main.innerHTML).toContain('RCT1');
+ const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+ click('[data-observe-before]');status='paid';click('[data-observe-refresh]');await new Promise(setImmediate);
+ expect(main.innerHTML).toContain('pending → paid');
+ expect(calls.every(([,method])=>!method||method==='GET')).toBe(true);
+ revoked=true;click('[data-observe-refresh]');await new Promise(setImmediate);
+ expect(main.innerHTML).not.toContain('pending → paid');expect(main.innerHTML).toContain('effacées');
+});
