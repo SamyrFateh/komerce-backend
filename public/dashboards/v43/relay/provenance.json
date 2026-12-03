@@ -143,7 +143,10 @@
   "T35-blocked-note": 1,
   "T36-client-sim": 1,
   "T37-local-note": 1,
-  "T38-no-box": 1
+  "T38-no-box": 1,
+  "T39-active-receipt": 1,
+  "T40-receipt-label": 1,
+  "T41-transfer-label": 1
  },
  "notCarried": [
   "relayBoxes",
@@ -182,5 +185,5 @@
  "handWritten": [
   "relay-views.js : « Autres actions » (consultation de scan, détail V35) hors maquette ; relay-reader.js : lecteurs E (aucun corps de page)"
  ],
- "generatedSha256": "ad2e4a5e4926f6dcba494e4fa76dd4ec2ea6eacf33f1d565834c9ef6c1e527ce"
+ "generatedSha256": "3f32b8b368d35be88159587920c8411fea2a29aad637dd475b823d3aafd68fea"
 }

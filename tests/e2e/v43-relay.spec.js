@@ -315,3 +315,28 @@ test('C22 : relecture indisponible après ouverture, reprise GET seule sans réu
   expect(n).toBe(2);expect(writes).toHaveLength(1);expect(writes[0].body).toEqual({credential:qr});
   expect(await page.evaluate(()=>JSON.stringify([localStorage.length,sessionStorage.length]))).toBe('[0,0]');
 });
+
+test('C19 physique : scanner KOMBOX puis articles, conserver le refus, attester une fois et relire',async({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true}), sh=api.shipments.shipments[0], box=sh.boxes[0];
+  const item=box.orders[0].items[0];item.expected=2;item.received=null;item.received_gap=null;box.orders=[{...box.orders[0],items:[item]}];
+  sh.boxes.push({unit_id:'u-2',reference:'KB-TEST-2',state:'ARRIVED',orders:[{...box.orders[0],items:[{...item,order_item_id:'i-2',received:null}]}]});
+  let first=true;
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>{if(first){first=false;return {status:409,json:{code:'RECEIPT_REFUSED',error:'Attestation refusée'}};}item.received=2;item.received_gap=0;return {status:201,json:{ok:true}};}});
+  await page.route(/\/relay\/labels\/resolve\?/,r=>{
+    const code=new URL(r.request().url()).searchParams.get('code');
+    return r.fulfill({json:{ok:true,label:{target_type:'ARTICLE',label_id:code==='ALIAS1'?'L1':code,order_item_id:item.order_item_id,box_unit_id:code==='WRONG'?'u-2':'u-1'}}});
+  });
+  await tab(page,'Réception & tri');await page.locator('[data-do="phone-toggle"]').click();
+  async function scan(code){await page.locator('#phoneScan').fill(code);await page.locator('#phoneScan').press('Enter');}
+  await scan('KB-TEST-1');await expect(page.locator('#toast')).toContainText('KOMBOX reconnue');
+  await expect(page.locator('#app')).toContainText('Tri physique · KB-TEST-1');
+  await scan('WRONG');await expect(page.locator('#toast')).toContainText('hors de la KOMBOX');
+  await scan('L1');await expect(page.locator('#app')).toContainText('1 / 2 scanné(s)');
+  await scan('ALIAS1');await expect(page.locator('#toast')).toContainText('déjà scannée');
+  await page.locator('#v43ReceiptProof').fill('BORD-1');await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('Scan incomplet');expect(writes).toHaveLength(0);
+  await scan('L2');await expect(page.locator('#app')).toContainText('2 / 2 scanné(s)');
+  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('RECEIPT_REFUSED');await expect(page.locator('#v43ReceiptProof')).toHaveValue('BORD-1');
+  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:['L1','L2'],proof_ref:'BORD-1'}});
+  await expect(page.locator('#app')).toContainText('Réception attestée');await expect(page.locator('#app')).toContainText('KB-TEST-2');await expect(page.locator('#app [data-receipt-draft]')).toHaveCount(0);
+});

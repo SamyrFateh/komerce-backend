@@ -70,7 +70,62 @@
       if (q.data.status === 'OPEN') SES.restore(q.data.orders);
       else { SES.clear(); throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu')); }
     };
+    const currentTab = () => app.querySelector('.v43-nav .tab.active button')?.dataset.id || '';
+    // C19 : le scan ouvre un manifeste serveur (GET) ; les scans suivants constituent une saisie locale,
+    // sans attester ni rendre disponibles les articles avant le POST unique de réception.
+    const receiptScan = async c => {
+      const code = val(c, '#phoneScan');
+      if (!code) throw new Error('Scanner une KOMBOX arrivée ou son article.');
+      const R = state._relay;
+      if (SES.active()) throw new Error('Quitter la session de remise avant de réceptionner.');
+      if (R.marketCodes?.length !== 1) throw new Error('Marché physique du relais non déterminé.');
+      const market = R.marketCodes[0], A = window.V43RelayAdapter;
+      let d = R.receiptDraft;
+      if (!d) {
+        const x = await A.lookup(fetchJson, R, 'box', { market, code });
+        if (x.denied || x.unavailable || !x.box || x.stage !== 'local_delivery') throw new Error('KOMBOX non réceptionnable dans ce relais.');
+        const shipment = R.kombox?.markets?.[market]?.shipments?.find(s => s.reference === x.shipment && s.receivable);
+        const box = shipment?.boxes?.find(b => b.ref === x.box);
+        if (!box?.unitId || !x.items?.length || x.items.some(i => !i.itemId || i.attested || !Number.isSafeInteger(i.expected) || i.expected < 1)) throw new Error('Manifeste non disponible ou déjà attesté. Consulter le dossier.');
+        const lines = box.orders.flatMap(o => o.items.map(i => ({ ...i, order: o.ref })));
+        const items = x.items.map(i => {
+          const line = lines.find(l => l.itemId === i.itemId);
+          if (!line || line.expected !== i.expected || line.received != null) throw new Error('Le manifeste a changé. Actualiser le poste.');
+          return { ...i, order: line.order };
+        });
+        if (items.length !== lines.length || new Set(items.map(i => i.itemId)).size !== items.length) throw new Error('Manifeste incomplet. Actualiser le poste.');
+        R.receiptDraft = { market, ship: x.shipment, box: x.box, unitId: box.unitId, items, scans: [], proof: '', gap: false };
+        wipe(c, '#phoneScan'); c.render(); c.tell('KOMBOX reconnue ; scanner les articles du manifeste.');
+        return;
+      }
+      if (d.market !== market) throw new Error('Marché de la KOMBOX hors périmètre.');
+      const x = await A.lookup(fetchJson, R, 'label', { market, code });
+      if (x.denied || x.unavailable || x.type !== 'ARTICLE' || !x.labelId || x.boxUnitId !== d.unitId) throw new Error('Étiquette hors de la KOMBOX active.');
+      const line = d.items.find(i => i.itemId === x.itemId);
+      if (!line) throw new Error('Article absent du manifeste.');
+      if (d.scans.some(i => i.labelId === x.labelId)) throw new Error('Étiquette déjà scannée.');
+      if (d.scans.filter(i => i.itemId === x.itemId).length >= line.expected) throw new Error('Quantité attendue déjà atteinte.');
+      d.proof = val(c, '#v43ReceiptProof');
+      d.gap = c.$('#v43ReceiptGap')?.checked === true;
+      d.scans.push({ labelId: x.labelId, itemId: x.itemId, code });
+      wipe(c, '#phoneScan'); c.render(); c.tell('Article reconnu ; réception non encore attestée.');
+    };
+    document.addEventListener('keydown', ev => {
+      // Ne pas modifier le moteur Hub partagé : capter Entrée sur le scanner du poste relais.
+      if (ev.key !== 'Enter' || ev.target?.id !== 'phoneScan') return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      document.querySelector('[data-do="phone-submit"]')?.click();
+    }, true);
     const GESTURES = {
+      'relay-finish': (c, id) => {
+        const d = state._relay.receiptDraft;
+        if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
+        const proof = val(c, '#v43ReceiptProof'), gap = c.$('#v43ReceiptGap')?.checked === true;
+        if (!proof) throw new Error('Renseigner la référence de preuve.');
+        if (!d.scans.length) throw new Error('Scanner au moins un article ; utiliser la déclaration de non-réception si aucun article reçu.');
+        if (!gap && d.items.some(i => d.scans.filter(x => x.itemId === i.itemId).length !== i.expected)) throw new Error('Scan incomplet : terminer le contrôle ou déclarer explicitement l’écart.');
+        return { req: W0().receiveShipment(d.market, d.ship, { scanned_labels: d.scans.map(x => x.code), close_with_gap: gap, proof_ref: proof }), done: () => { delete state._relay.receiptDraft; } };
+      },
       'v43-confirm-cash': (c, id) => {
         const o = ((state._relay && state._relay.orders) || []).find(x => x.ref === id), chk = c.$('#v43CashConfirmed');
         if (!o || !o.market) throw new Error('Commande absente de la lecture serveur.');
@@ -86,11 +141,18 @@
       'pickup-finish': () => { if (!SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.'); if (!SES.scanned()) throw new Error('Scanner au moins un article avant confirmation.'); return { req: W0().sessionConfirm(SES.id()), done: () => SES.clear() }; },
     };
     window.V43HubGestures = {
-      has: a => Object.prototype.hasOwnProperty.call(GESTURES, a) || a === 'pickup-open' || a === 'pickup-cancel',
+      has: a => Object.prototype.hasOwnProperty.call(GESTURES, a) || a === 'pickup-open' || a === 'pickup-cancel' || a === 'relay-receipt-cancel',
       run: async (a, id, b, c) => {
         if (busy) return c.tell('Un envoi est déjà en cours.', true);
         if (state._relay?.canScan !== true) return c.tell('Poste en consultation.', true);
-        if (a === 'pickup-open') { if (SES.active()) return c.tell('Une session est déjà active.', true); SES.prepare(id); c.render(); return; }
+        if (a === 'relay-receipt-cancel') { delete state._relay.receiptDraft; c.render(); return; }
+        if (a === 'phone-submit' && currentTab() === 'tri') {
+          busy = true; if (b) b.disabled = true;
+          try { await receiptScan(c); } catch (e) { c.tell(e.message, true); }
+          finally { busy = false; if (b && b.isConnected) b.disabled = false; }
+          return;
+        }
+        if (a === 'pickup-open') { if (SES.active()) return c.tell('Une session est déjà active.', true); if (state._relay.receiptDraft) return c.tell('Terminer ou quitter le contrôle de la KOMBOX.', true); SES.prepare(id); c.render(); return; }
         if (a === 'pickup-cancel' && !SES.id()) { SES.clear(); c.render(); return; }
         if (a === 'pickup-auth' && SES.id()) {
           busy = true; if (b) b.disabled = true;

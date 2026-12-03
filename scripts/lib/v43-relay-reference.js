@@ -60,6 +60,9 @@ const TRANSFORMS = [
   ['T36-client-sim', '+pickupClientDemo(orders);}', ';}', 1],
   ['T37-local-note', 'Recette locale : justificatifs fictifs. ', '', 1],
   ['T38-no-box', "'<p>Aucun départ confié.</p>'", 'E.noBoxes()', 1],
+  ["T39-active-receipt", "active=received.find(", "active=boxes.find(", 1],
+  ["T40-receipt-label", "'✓ Tri confirmé'", "'✓ Réception attestée'", 1],
+  ["T41-transfer-label", "Articles transférés automatiquement vers Remise client.", "Articles attestés disponibles selon le serveur de remise.", 1],
 ];
 // Branche de session de remise (plage R01 d'origine, reprise lot C) : transformations BORNÉES appliquées AVANT les autres ; session, articles et compteurs = réponses serveur (E.session, E.sessionUnits, E.scanned), jamais le modèle simulé.
 const SESSION = [

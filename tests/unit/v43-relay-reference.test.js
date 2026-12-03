@@ -24,3 +24,12 @@ test('progression de la session sur trois unités serveur pour une ligne, et pas
   expect(html).toContain('2 / 3');expect(html).toContain('1 restant(s) à scanner');expect(html).toContain('Suivi individuel non projeté');
   expect(html).toContain('Confirmer la remise · 2 article(s)');S.suspend();const blocked=render();expect(blocked).not.toContain('Retrait autorisé');expect(blocked).not.toContain('data-do="pickup-finish"');
 });
+
+test('C19 : réception par KOMBOX, les autres cartons restent à réceptionner et le zéro attesté n’est pas disponible',()=>{
+  const data={canScan:true,orders:[],kombox:{read:true,markets:{KM:{shipments:[{reference:'EXP',stage:'local_delivery',receivable:true,boxes:[
+    {ref:'KB1',orders:[{ref:'K1',items:[{product:'A',received:1,handed:0},{product:'B',received:0,handed:0}]}]},
+    {ref:'KB2',orders:[{ref:'K2',items:[{product:'C',received:null,handed:0}]}]}]}]}}}};
+  const E=R.make(data,h,'tri');const [done,todo]=E.boxes();expect(done.relayDone).toBe(true);expect(todo.relayDone).toBe(false);expect(E.available(done.units[0])).toBe(true);expect(E.available(done.units[1])).toBe(false);
+  data.receiptDraft={market:'KM',ship:'EXP',box:'KB2',items:[{itemId:'I',product:'C',expected:2,order:'K2'}],scans:[{labelId:'L',itemId:'I'}],proof:'BORD',gap:false};
+  const D=R.make(data,h,'tri');expect(D.active()).toBe('KB2');expect(D.unitCode(D.boxContents(D.boxes()[1])[0])).toBe('1 / 2 scanné(s)');expect(D.gesture('Confirmer')).toContain('data-do="relay-finish"');
+});
