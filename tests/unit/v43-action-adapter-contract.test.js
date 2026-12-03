@@ -141,3 +141,15 @@ describe('preuve du signal après mutation', () => {
     await expect(adapter.verifySignal(denied,request)).resolves.toBe('refused');
   });
 });
+
+test('un report relu avec une autre échéance ne confirme pas l’accusé reçu', async () => {
+  const role = 'market_operator';
+  const read = jest.fn().mockResolvedValueOnce({ role, destinations: ['action'], markets: [
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] }).mockResolvedValueOnce({scope:{market:{code:'KM'}},pagination:{offset:0,total:1},signals:[
+    {signal_ref:'KSG-000001',status:'snoozed',snoozed_until:'2026-12-04T21:00:00Z'},
+  ]});
+  await expect(adapter.verifySignal(read,{market:'KM',role,ref:'KSG-000001',expected:'snoozed',
+    snoozedUntil:'2026-12-04T22:00:00Z'})).resolves.toBe('different');
+  expect(read.mock.calls[1][0]).toContain('status=snoozed');
+});

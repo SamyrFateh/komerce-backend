@@ -65,3 +65,10 @@ test('un accusé POST et une relecture restent deux étapes distinctes', () => {
  expect(bootSource).toContain('Relecture refusée. État incertain.');
  expect(bootSource).toContain('unresolved.has(state.market');
 });
+
+test('le report compare l’échéance de l’accusé et l’incertitude conserve son libellé causal', () => {
+ const source=read(file);
+ expect(source).toContain('snoozedUntil = receipt.result.snoozed_until');
+ expect(source).toContain('role, snoozedUntil,');
+ expect(source).toContain('L’état observé ne permet pas d’attribuer le changement');
+});

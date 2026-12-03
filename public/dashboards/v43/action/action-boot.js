@@ -74,7 +74,7 @@
       const role = state.role;
       const attemptKey = market + ':' + row.ref;
       unresolved.add(attemptKey);
-      let feedback;
+      let feedback, snoozedUntil;
       try {
         const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
         const response = await fetch('/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/' + encodeURIComponent(row.ref) + '/' + action, {
@@ -86,12 +86,13 @@
         if (!response.ok) feedback = receipt.error || 'Action refusée.';
         else if (receipt.ok === true && receipt.result?.signal_ref === row.ref && receipt.result.status === expectedStatus[action]) {
           feedback = 'Accusé de réception reçu.';
+          snoozedUntil = receipt.result.snoozed_until;
         }
       } catch {
-        feedback = 'Résultat incertain. Vérifiez le signal avant une nouvelle action.';
+        feedback = 'Accusé indisponible. L’état observé ne permet pas d’attribuer le changement à cette demande.';
       }
       const verification = await window.V43ActionAdapter.verifySignal(fetchJson, {
-        market, ref: row.ref, expected: expectedStatus[action], role,
+        market, ref: row.ref, expected: expectedStatus[action], role, snoozedUntil,
       });
       const outcomes = {
         confirmed: 'État relu : ' + window.V43ActionReader.STATUS[expectedStatus[action]] + '.',

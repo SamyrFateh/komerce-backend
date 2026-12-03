@@ -42,19 +42,27 @@
     const data = { active, history };
     return { ...build({ caps, market: code, data }), caps, data };
   }
-  async function verifySignal(fetchJson, { market, ref, expected, role }) {
+  async function verifySignal(fetchJson, { market, ref, expected, role, snoozedUntil }) {
     try {
       const session = await fetchJson('/api/market-delegation/session/capabilities');
       if (session.role !== role || !scopesFor(session).includes(market)) return 'refused';
       const endpoint = AC + encodeURIComponent(market);
       for (let offset = 0; offset < 1000;) {
         const query = new URLSearchParams({ limit: '100', offset: String(offset) });
-        if (expected === 'resolved') query.set('status', 'resolved');
+        query.set('status', expected);
         const page = await fetchJson(endpoint + '?' + query);
         if (page?.scope?.market?.code !== market || !Array.isArray(page.signals)
           || page.pagination?.offset !== offset || !Number.isSafeInteger(page.pagination.total)) return 'uncertain';
         const found = page.signals.find(signal => signal.signal_ref === ref);
-        if (found) return found.status === expected ? 'confirmed' : 'different';
+        if (found) {
+          if (found.status !== expected) return 'different';
+          if (expected === 'snoozed') {
+            const deadline = Date.parse(found.snoozed_until);
+            if (!Number.isFinite(deadline)) return 'uncertain';
+            if (snoozedUntil != null && deadline !== Date.parse(snoozedUntil)) return 'different';
+          }
+          return 'confirmed';
+        }
         if (!page.signals.length || offset + page.signals.length >= page.pagination.total) return 'absent';
         offset += page.signals.length;
       }
