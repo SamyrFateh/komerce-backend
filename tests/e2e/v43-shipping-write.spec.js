@@ -56,3 +56,20 @@ test('étape du dossier et transit d\'un colis : routes et corps exacts, relectu
     { method: 'POST', path: WS + '/parcels/P-COL-1/confirm-transit', body: { notes: 'RAS' } }]);
   expect(wsReads(reads)).toBe(3);
 });
+
+test('C15–C18 : scan en vol, transition concurrente refusée et marché verrouillé', async ({ page }) => {
+  const writes=[], reads=[];let release;
+  const gate=new Promise(r=>{release=r;});
+  await mountShipping(page,{role:'admin',markets:['KM','CM'],models:{...models,CM:{...models.KM,name:'Marché CM',currency:'XAF'}},writes,reads,onWrite:async()=>{await gate;return {status:409,json:{code:'CUSTODY_REFUSED',error:'Refus serveur'}};}});
+  const box=page.locator('[data-wform="boxScan"]'),tr=page.locator('[data-wform="transition"]');
+  await box.locator('[name=reference]').fill('INT-77');await box.locator('[name=qr_code]').fill('KB-1');await box.locator('[name=confirmed]').check();
+  await tr.locator('[name=reference]').fill('INT-77');
+  try {
+    await box.locator('[data-w=boxScan]').click();await expect.poll(()=>writes.length).toBe(1);
+    await expect(page.locator('#market')).toBeDisabled();
+    await tr.locator('[data-w=transition]').click();await expect(tr.locator('[data-w-out]')).toHaveText('Un envoi est déjà en cours.');
+    expect(writes.length).toBe(1);
+  } finally { release(); }
+  await expect(box.locator('[data-w-out]')).toHaveText('CUSTODY_REFUSED · Refus serveur');
+  await expect(box.locator('[name=qr_code]')).toHaveValue('KB-1');await expect(page.locator('#market')).toBeEnabled();
+});
