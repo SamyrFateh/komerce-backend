@@ -195,3 +195,18 @@ describe('market-ready-to-sell-projection', () => {
   });
 
 });
+
+test('la lecture des prix ne charge les décisions que pour la page sélectionnée',async()=>{
+ mockBuildCorridor.mockResolvedValue(corridorFor('KPR-100'));
+ mockShape.mockResolvedValue(true);
+ const db=executor([], [{id:'p100',product_ref:'KPR-100',name:'Chemise'}]);
+ const result=await projection.buildReadyToSell({
+  executor:db,market:{id:'mkt-km',code:'KM',currency:'KMF'},
+  reviewQueue:{items:Array.from({length:101},(_,i)=>({product_id:'p'+i,product_ref:'KPR-'+i}))},
+  offset:100,limit:100,
+ });
+ expect(result.pagination).toMatchObject({offset:100,total:101,has_more:false});
+ expect(result.items.map(row=>row.product_id)).toEqual(['p100']);
+ const priceCall=db.query.mock.calls.find(([sql])=>sql.includes('FROM product_market_price_drafts'));
+ expect(priceCall[1]).toEqual(['mkt-km',['p100']]);
+});

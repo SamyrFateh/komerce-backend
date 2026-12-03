@@ -124,10 +124,10 @@ router.get('/markets/:marketCode/catalog/exposure', authenticate, async (req, re
       const [exposure, reviewResult] = await Promise.all([
         listExposure(client, { marketId: authz.market_id }),
         listReviewQueue(client, { marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100,
-          search: reviewSearch, includeBaseline: reviewPage !== 1 || Boolean(reviewSearch) }),
+          search: reviewSearch, includePricingPopulation: true }),
       ]);
-      const { baseline, ...reviewPageData } = reviewResult;
-      const reviewQueue = baseline || reviewPageData;
+      const { pricingPopulation, ...reviewPageData } = reviewResult;
+      const reviewQueue = pricingPopulation;
       const readyToSell = await listReadyToSell(client, {
         market: {
           id: authz.market_id,

@@ -204,3 +204,19 @@ test('recherche et pagination n’avancent que sur les candidats publiables du m
  expect(db.query).toHaveBeenCalledTimes(1);
  expect(db.query.mock.calls[0][1]).toEqual(['mkt-km']);
 });
+
+test('la population interne de prix inclut les entrants au-delà de la page et exclut les produits bloqués',async()=>{
+ const db=executor();
+ const ready={name:'Chemise Oxford homme',description:'Chemise en coton à manches longues pour un usage quotidien.',
+  category:'Mode',subcategory:'Chemises',price_kmf:14900,stock:12,content_source:'manual',
+  source_locale:'en',lifecycle_status:'candidate',is_active:false,is_available:false,active_media:3};
+ db.query.mockResolvedValueOnce({rows:[...Array.from({length:101},(_,i)=>({...ready,id:'p'+i,product_ref:'KPR-'+i})),
+  {...ready,id:'blocked',product_ref:'KPR-BLOCKED',price_kmf:0}]});
+ const result=await exposureService.listReviewCandidatesForMarket('mkt-km',db,{limit:100,search:'KPR-100',includePricingPopulation:true});
+ expect(result.items.map(row=>row.product_id)).toEqual(['p100']);
+ expect(result.pricingPopulation.total).toBe(101);
+ expect(result.pricingPopulation.items).toHaveLength(101);
+ expect(result.pricingPopulation.items[100].product_id).toBe('p100');
+ expect(result.pricingPopulation.items.some(row=>row.product_id==='blocked')).toBe(false);
+ expect(db.query).toHaveBeenCalledTimes(1);
+});

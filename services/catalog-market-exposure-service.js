@@ -99,7 +99,7 @@ async function listExposureForMarket(marketId, executor = db) {
  * @param {object} [options]
  * @returns {Promise<{total:number,items:object[]}>}
  */
-async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 100, offset = 0, search = '', includeBaseline = false } = {}) {
+async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 100, offset = 0, search = '', includeBaseline = false, includePricingPopulation = false } = {}) {
   const safeOffset = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
   const needle = typeof search === 'string' ? search.trim().slice(0, 120).toLocaleLowerCase('fr') : '';
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 200);
@@ -162,7 +162,15 @@ async function listReviewCandidatesForMarket(marketId, executor = db, { limit = 
   const matches = needle ? ready.filter(row => [row.product_ref, row.name, row.sku].some(value =>
     typeof value === 'string' && value.toLocaleLowerCase('fr').includes(needle))) : ready;
   const filtered = page(matches, safeOffset);
-  return includeBaseline ? { ...filtered, baseline: page(ready, 0) } : filtered;
+  return {
+    ...filtered,
+    ...(includeBaseline ? { baseline: page(ready, 0) } : {}),
+    // Internal canonical pricing input: independent of the visible review page and search.
+    ...(includePricingPopulation ? { pricingPopulation: {
+      total: ready.length,
+      items: ready.map(row => ({ product_id: row.id, product_ref: row.product_ref, product_name: row.name, sku: row.sku || null })),
+    } } : {}),
+  };
 }
 
 /**

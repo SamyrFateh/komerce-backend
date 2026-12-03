@@ -81,3 +81,10 @@ test('la file entrante filtrée ne remplace pas la population de référence des
  expect(routeSource).toMatch(/capabilities: authz.capabilities,\s+reviewQueue,\s+exposure/);
  expect(routeSource).toContain('marketId: authz.market_id, limit: 100, offset: (reviewPage - 1) * 100');
 });
+
+test('la population interne complète de prix ne fuit pas dans review_queue',()=>{
+ expect(routeSource).toContain('includePricingPopulation: true');
+ expect(routeSource).toContain('const { pricingPopulation, ...reviewPageData } = reviewResult;');
+ expect(routeSource).toContain('const reviewQueue = pricingPopulation;');
+ expect(routeSource).toContain('reviewQueue: reviewPageData');
+});
