@@ -197,10 +197,8 @@ test('C14 : création du dossier vide depuis le poste de constitution, refus san
   api.dossiers.KM.open_shipments=[{reference:body.reference,forwarder_name:null,transport_mode:null,box_count:0}];
   return {status:201,json:{ok:true,result:{reference:body.reference,stage:'hub_ready'}}};
  }});
- await pack(page);
  const ship=page.locator('[data-do=open][data-id="ship:KM|AJ01|SEA"]');
  // Depuis le Kanban opérations, le flux correspondant à la KOMBOX fermée.
- await page.locator('[data-do=view][data-id=board]').click();
  await page.locator('[data-do=hub-review-tab][data-id=operations]').click();
  await ship.first().click();
  await page.locator('[data-c14-reference]').fill('EXP-C14');

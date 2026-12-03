@@ -84,7 +84,7 @@
   }
   function departure(H,c,existing){
     const d=c.departure;
-    if(!d||!d.current()||!(H.markets||[]).includes(d.market))throw Error('Contexte de départ modifié.');
+    if(!H.canWrite||!d||!d.current()||!(H.markets||[]).includes(d.market))throw Error('Contexte de départ modifié.');
     const ref=String(d.reference||'').trim();
     if(!/^[a-z0-9_.:-]{3,96}$/i.test(ref))throw Error('Référence de dossier simple requise (3 à 96 caractères).');
     const matches=(H.shipments||[]).filter(s=>s.market===d.market&&s.reference===ref);
@@ -96,7 +96,8 @@
     if(!d.code)throw Error('Scanner la KOMBOX fermée.');
     const r=await W.run(send,W.resolveLabel(d.market,d.code));
     if(!r.ok)throw Error((r.code?r.code+' · ':'')+r.message);
-    departure(H,c,true);
+    const after=departure(H,c,true);
+    if(after.market!==d.market||after.ref!==d.ref||after.code!==d.code)throw Error('Contexte de départ modifié.');
     if(r.data?.label?.target_type!=='COMBOX'||!r.data.label.physical_unit_id)throw Error('Ce scan ne correspond pas à une KOMBOX.');
     const boxes=(H.boxes||[]).filter(b=>b.market===d.market&&String(b.id)===String(r.data.label.physical_unit_id));
     if(boxes.length!==1)throw Error('KOMBOX absente ou ambiguë dans la lecture serveur.');
@@ -168,6 +169,7 @@
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
       const closed=a==='seal'?{...activeScan}:null;
+      const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
       if(closed)activeScan=null;
       try {
         await deps.reread();
@@ -176,6 +178,13 @@
           if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
           if(deps.showManifest?.(box))return c.tell('KOMBOX fermée ; manifeste disponible.');
           return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.',true);
+        }
+        if(departureReadback){
+          const d=departureReadback,fresh=deps.hub();
+          const ship=(fresh.shipments||[]).filter(s=>s.market===d.market&&s.reference===d.reference);
+          const box=(fresh.boxes||[]).filter(x=>x.market===d.market&&x.id===d.unit);
+          const confirmed=ship.length===1&&(a==='shipment-open'||(box.length===1&&(a==='shipment-attach'?box[0].shipment===d.reference&&box[0].shipmentStage==='hub_ready':box[0].shipment===null)));
+          if(!confirmed)return c.tell('Enregistré par le serveur ; résultat du départ non confirmé par la relecture. Actualisez la page.',true);
         }
         c.tell('Enregistré par le serveur ; lecture rafraîchie.');
       } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }

@@ -224,3 +224,11 @@ describe('C14 constitution du départ : ouverture sans garde attestée, scan ré
   await expect(call('shipment-attach',H,c,send)).rejects.toThrow(/Contexte/);
  });
 });
+
+test('C14 : 2xx sans relecture concordante ne constitue pas un succès de geste',async()=>{
+ const H={markets:['KM'],canWrite:true,shipments:[],boxes:[]};
+ const send=jest.fn(async()=>({ok:true,status:201,json:async()=>({ok:true})})),tell=jest.fn();
+ G.configure({W,send,hub:()=>H,reread:async()=>{}});
+ await G.run('shipment-open','EXP-1',null,{departure:{market:'KM',reference:'EXP-1',current:()=>true},tell});
+ expect(send).toHaveBeenCalledTimes(1);expect(tell).toHaveBeenCalledWith(expect.stringMatching(/non confirmé par la relecture/),true);
+});

@@ -163,7 +163,7 @@
       if(panels.length!==2)return;
       head.dataset.c14Mounted='true';
       const scope=selectedMarket,top=head.querySelector('.top');
-      const old=top.querySelector('[data-do="new-ship"]');if(old)old.remove();
+      const old=top.querySelector('[data-do="new-ship"]'),writable=!!old&&state._hub.canWrite;if(old)old.remove();
       const counts=top.querySelector('.pack-counts');if(counts)counts.remove();
       while(top.nextSibling)top.nextSibling.remove();
       const holder=document.createElement('div');head.appendChild(holder);
@@ -171,7 +171,7 @@
       if(!(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===selection))selection='';
       const current=()=>head.isConnected&&app.querySelector('.dispatch-head')===head&&selectedMarket===scope&&state._hub.markets.includes(market);
       function draw(){
-        const h=V.departurePanel(state._hub,market,selection);
+        const h=V.departurePanel({...state._hub,canWrite:writable},market,selection);
         holder.innerHTML=h.create+h.nav;panels[0].innerHTML=h.current;panels[1].innerHTML=h.available;
         const select=holder.querySelector('[data-c14-select]');
         select.addEventListener('change',()=>{if(G.isBusy()||otherBusy){select.value=selection;return;}selection=select.value;departureSelection.set(market,selection);draw();});
@@ -179,7 +179,7 @@
       draw();
       async function runDeparture(ev){
         const b=ev.target.closest?.('[data-c14]');
-        if(!b||!current()||!state._hub.canWrite||G.isBusy()||otherBusy)return;
+        if(!b||!current()||!writable||!state._hub.canWrite||G.isBusy()||otherBusy)return;
         const action=b.dataset.c14,create=action==='shipment-open';
         const ref=String(create?holder.querySelector('[data-c14-reference]').value:selection).trim();
         const code=panels[1].querySelector('[data-c14-scan]')?.value||'';
@@ -193,7 +193,7 @@
             if(current())panels[1].querySelector('[data-c14-status]').textContent=msg;
             else{const toast=document.getElementById('toast');if(toast){toast.textContent=msg;toast.className='toast'+(err?' bad':'');toast.style.display='block';}}
           }});
-          if(success&&create&&(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===ref)){
+          if(success&&create&&selectedMarket===scope&&(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===ref)){
             departureSelection.set(market,ref);const next=app.querySelector('[data-c14-select]');if(next&&Array.from(next.options).some(o=>o.value===ref)){next.value=ref;next.dispatchEvent(new Event('change'));}
           }
         }finally{if(current())fields.forEach(x=>x.disabled=false);}
