@@ -36,12 +36,14 @@
       const out = b.nextElementSibling;
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
       if (state._relay?.canScan !== true) { out.textContent = 'Poste en consultation.'; return; }
+      if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
       const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f) };
       if (!Object.hasOwn(factory, kind)) return;
       const req = factory[kind]();
       busy = true; b.disabled = true; out.textContent = 'Envoi en cours…';
       try {
       const r = await W.run(fetch, req);
+      if (uncertain(r)) { invalidate(true); return; }
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       try { await reread(); }
       catch (e) { invalidate(); return; }
@@ -55,6 +57,11 @@
     // Session (identifiant, compteurs) = réponses serveur, en mémoire de page (relay-session.js) ; « Préparer la remise » = choix d'affichage sans écriture.
     const SES = window.V43RelaySession, W0 = () => window.V43RelayWriter;
     let blocked = false;
+    const uncertain = r => !r.ok && (r.status === 0 || r.status >= 500);
+    const finishCurrent = () => state._relay.receiptDraft
+      ? 'Terminer ou quitter le contrôle de la KOMBOX.'
+      : 'Terminer ou quitter la session de remise.';
+    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
       const fresh = await window.V43RelayAdapter.load(fetchJson);
@@ -73,16 +80,17 @@
       window.V43HubApi.refresh();
       sync();
     };
-    const invalidate = () => {
+    const invalidate = (unknown = false) => {
       blocked = true;
       app.innerHTML = '<section class="card"><h2>Relecture du comptoir impossible</h2>'
-        + '<p role="status">Enregistré par le serveur. Actualisez la page pour relire le comptoir avant toute autre opération.</p></section>';
+        + '<p role="status">' + (unknown ? 'Résultat non confirmé.' : 'Enregistré par le serveur.')
+        + ' Actualisez la page et vérifiez l’état avant toute autre opération.</p></section>';
       other.innerHTML = '';
     };
     const val = (c, sel) => { const e = c.$(sel); return e && e.value != null ? String(e.value).trim() : ''; };
     const wipe = (c, sel) => { const e = c.$(sel); if (e) e.value = ''; };
     // La réponse du GET prévaut sur les compteurs d'une mutation ; aucun scan/confirm tant que sa lecture n'est pas rétablie.
-    const readSession = async () => {
+    const readSession = async (allowClosed = false) => {
       const q = await W0().run(fetch, W0().sessionRead(SES.id()));
       if (!q.ok) {
         if ([401,403,404,410].includes(q.status)) SES.clear(); else SES.suspend();
@@ -92,7 +100,10 @@
         SES.suspend(); throw new Error('Réponse de session incohérente.');
       }
       if (q.data.status === 'OPEN') SES.restore(q.data.orders);
-      else { SES.clear(); throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu')); }
+      else {
+        SES.clear();
+        if (!allowClosed || !q.data.status) throw new Error('Session de retrait non ouverte : ' + String(q.data.status || 'état inconnu'));
+      }
     };
     const currentTab = () => app.querySelector('.v43-nav .tab.active button')?.dataset.id || '';
     // C19 : le scan ouvre un manifeste serveur (GET) ; les scans suivants constituent une saisie locale,
@@ -170,6 +181,10 @@
         if (blocked) return;
         if (busy) return c.tell('Un envoi est déjà en cours.', true);
         if (state._relay?.canScan !== true) return c.tell('Poste en consultation.', true);
+        const isReceipt = a === 'relay-finish' || a === 'relay-receipt-cancel' || (a === 'phone-submit' && currentTab() === 'tri');
+        if ((state._relay.receiptDraft && !isReceipt) || (SES.active() && (isReceipt || !pickupActions.has(a)))) {
+          return c.tell(finishCurrent(), true);
+        }
         if (a === 'relay-receipt-cancel') { delete state._relay.receiptDraft; c.render(); return; }
         if (a === 'phone-submit' && currentTab() === 'tri') {
           busy = true; if (b) b.disabled = true;
@@ -179,11 +194,18 @@
         }
         if (a === 'pickup-open') { if (SES.active()) return c.tell('Une session est déjà active.', true); if (state._relay.receiptDraft) return c.tell('Terminer ou quitter le contrôle de la KOMBOX.', true); SES.prepare(id); c.render(); return; }
         if (a === 'pickup-cancel' && !SES.id()) { SES.clear(); c.render(); return; }
+        if (SES.id() && !SES.authorized() && a === 'pickup-cancel') {
+          return c.tell('Relire la session avant de l’annuler.', true);
+        }
         if (a === 'pickup-auth' && SES.id()) {
           busy = true; if (b) b.disabled = true;
           wipe(c, '#pickupCode');
-          try { await readSession(); await reread(); c.tell('Session relue par le serveur.'); }
-          catch (e) { SES.suspend(); c.render(); c.tell(e.message, true); }
+          try {
+            try { await readSession(true); }
+            catch (e) { SES.suspend(); c.render(); c.tell(e.message, true); return; }
+            try { await reread(); c.tell('Session relue par le serveur.'); }
+            catch (e) { invalidate(true); }
+          }
           finally { busy = false; if (b && b.isConnected) b.disabled = false; }
           return;
         }
@@ -192,6 +214,14 @@
         busy = true; if (b) b.disabled = true;
         try {
           const r = await W0().run(fetch, g.req);
+          if (uncertain(r)) {
+            if (SES.id() && pickupActions.has(a)) {
+              SES.suspend(); wipe(c, '#phoneScan'); c.render();
+              return c.tell('Résultat non confirmé. Utilisez Vérifier le code pour relire la session.', true);
+            }
+            if (a === 'pickup-auth') wipe(c, '#pickupCode');
+            invalidate(true); return;
+          }
           if (!r.ok) return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
           if (g.done) g.done(r, c);
           // Relecture serveur de la session (GET #5406) : les compteurs affichés sont ceux du serveur, jamais une liste gardée en local.

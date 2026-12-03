@@ -115,3 +115,40 @@ test('C24 : une caisse relue sans ses encaissements retire le bouton de confirma
   await t.receive();
   expect(t.calls).toEqual(['cash']);
 });
+
+test('un contrôle KomBox ouvert préserve le brouillon et bloque les autres écritures sans requête', async () => {
+  const receiptDraft = { box: 'KB1' };
+  const t = await mount(true, { tab: 'tri', relay: { receiptDraft } });
+  await t.receive();
+  await t.gestures.run('pickup-auth', '', null, t.c);
+  await t.gestures.run('v43-confirm-cash', 'K1', null, t.c);
+  expect(t.out.textContent).toContain('contrôle de la KOMBOX');
+  expect(t.tells.every(([msg]) => msg.includes('contrôle de la KOMBOX'))).toBe(true);
+  expect(t.calls).toEqual([]);
+  await t.gestures.run('relay-receipt-cancel', '', null, t.c);
+  expect(t.c.render).toHaveBeenCalledTimes(1);
+});
+
+test('une session de retrait active bloque les autres opérations des deux surfaces', async () => {
+  const t = await mount(true, { tab: 'tri' });
+  t.SES.active.mockReturnValue(true);
+  await t.receive();
+  await t.gestures.run('phone-submit', '', null, t.c);
+  await t.gestures.run('v43-confirm-cash', 'K1', null, t.c);
+  expect(t.out.textContent).toContain('session de remise');
+  expect(t.tells.every(([msg]) => msg.includes('session de remise'))).toBe(true);
+  expect(t.calls).toEqual([]);
+});
+
+test.each([0, 503])('ouverture incertaine (%s) retire le code et bloque sa réémission', async status => {
+  const t = await mount();
+  const field = { value: 'SECRET' };
+  t.c.$ = () => field;
+  const first = t.gestures.run('pickup-auth', 'K1', null, t.c); await flush();
+  t.finish({ ok: false, status }); await first;
+  expect(field.value).toBe('');
+  expect(t.app.innerHTML).toContain('Résultat non confirmé');
+  await t.gestures.run('pickup-auth', 'K1', null, t.c);
+  await t.receive();
+  expect(t.calls).toEqual(['open']);
+});

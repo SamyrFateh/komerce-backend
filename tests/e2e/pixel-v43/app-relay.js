@@ -40,7 +40,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
   const memberships = role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null;
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url());
-    if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); return r.fulfill(await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length)); }
+    if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); const reply = await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length); return reply === null ? r.abort('connectionreset') : r.fulfill(reply); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);

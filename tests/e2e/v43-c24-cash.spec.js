@@ -65,3 +65,33 @@ test('C24 : paiement confirmé relu, retrait de la file cash et reçu canonique,
   await expect(entry).toHaveCount(0);
   expect(writes).toHaveLength(1);
 });
+
+test('C24 : réponse perdue après encaissement, actualisation seule avant reprise', async ({ browser, page }) => {
+  const mock = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  let rows;
+  try {
+    await openMaquette(mock, { actor: 'relay', market: 'KM', consultation: false });
+    rows = await relayRowsFromMaquette(mock);
+  } finally { await mock.close(); }
+  const api = apiFromRows(rows, { kombox: true });
+  const ref = 'K6U1N52', order = api.orders.orders.find(o => o.reference === ref);
+  const writes = [], reads = [];
+  await mountRelay(page, { api, writes, reads, onWrite: async () => {
+    order.payment_status = 'paid';
+    return null;
+  } });
+  await tab(page, 'Encaissements');
+  const entry = page.locator('#app [data-do="v43-cash-open"][data-id="' + ref + '"]');
+  await entry.click();
+  await page.locator('#v43CashConfirmed').check();
+  await page.locator('#app [data-do="v43-confirm-cash"][data-id="' + ref + '"]').click();
+  await expect(page.locator('#app [role=status]')).toContainText('Résultat non confirmé');
+  await expect(entry).toHaveCount(0);
+  await expect(page.locator('#other-actions [data-w]')).toHaveCount(0);
+  const before = reads.filter(r => r === '/api/relay/orders').length;
+  await page.reload();
+  await tab(page, 'Encaissements');
+  await expect(entry).toHaveCount(0);
+  expect(reads.filter(r => r === '/api/relay/orders').length).toBeGreaterThan(before);
+  expect(writes).toEqual([{ method: 'POST', path: '/api/admin/workspaces/operations/market/KM/orders/' + ref + '/confirm-cash', body: {} }]);
+});
