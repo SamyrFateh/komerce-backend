@@ -148,7 +148,7 @@ for (const [id, row] of Object.entries(coverage)) {
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/canonical/js/finance-journal-workspace.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/canonical/js/finance-journal-workspace.js"></script><script src="/dashboards/canonical/js/finance-accounting-workspace.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
 // ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
 const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');

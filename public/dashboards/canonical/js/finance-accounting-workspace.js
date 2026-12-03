@@ -145,6 +145,7 @@
   }
 
   async function runAction(context, button, options) {
+    if (context.secureCash) return runSecureCashAction(context, button, options);
     const confirmFn = context.confirm || (() => true);
     if (options.confirmMessage && !confirmFn(options.confirmMessage)) return null;
     const previous = button.textContent;
@@ -162,6 +163,53 @@
       button.textContent = previous;
       return null;
     }
+  }
+
+  // V43: un seul geste à la fois, aucun rejeu aveugle d'une écriture cash
+  // (les déclarations et pertes ne disposent pas d'une clé idempotente).
+  async function runSecureCashAction(context, button, options) {
+    if (!context.current() || context.pending || context.blocked || button.disabled) return null;
+    if (options.confirmMessage && !context.confirm(options.confirmMessage)) return null;
+    context.pending = true;
+    context.lock(true);
+    let receipt = null;
+    try {
+      const result = await jsonRequest(context.fetch, options.url, { method: 'POST', body: options.body });
+      if (result?.ok !== true || typeof result.action !== 'string' || !result.result ||
+          !['deposit_ref', 'loss_id'].some(k => typeof result.result[k] === 'string' && result.result[k]))
+        throw Error('Accusé de garde non exploitable');
+      receipt = result.result;
+      const ref = receipt.deposit_ref || receipt.loss_id;
+      await context.reload({ message: (options.successMessage || 'Action confirmée.') + ' · ' + ref });
+      return result;
+    } catch (error) {
+      // Un refus explicite n'est pas une preuve d'écriture. Une panne
+      // réseau/serveur ou un accusé illisible reste une opération incertaine.
+      if (!receipt && Number.isInteger(error.status) && error.status >= 400 && error.status < 500 && error.status !== 408) {
+        setFeedback(context.root, error.message, 'critical');
+      } else {
+        context.blocked = true;
+        const message = receipt
+          ? 'Action confirmée · ' + (receipt.deposit_ref || receipt.loss_id) + '. Relecture indisponible.'
+          : 'Résultat non confirmé. Ne pas renouveler cette opération. Faire vérifier la remise ou la décision dans le journal.';
+        setFeedback(context.root, message, 'critical');
+        const retry = text(context.document, 'button', 'back', receipt ? 'Relire la garde' : 'Consulter la garde sans écrire');
+        retry.type = 'button';
+        retry.addEventListener('click', async () => {
+          if (!context.current() || context.pending) return;
+          context.pending = true; retry.disabled = true;
+          try {
+            await context.reload({ readOnly: !receipt, message: receipt ? message + ' Lecture rétablie.' : message });
+            // Une lecture globale ne permet pas de confirmer une déclaration
+            // ou une perte sans identifiant. Le mode incertain reste fermé.
+            context.blocked = !receipt;
+          } catch (_) { setFeedback(context.root, message + ' Lecture indisponible.', 'critical'); }
+          finally { context.pending = false; context.lock(context.blocked); retry.disabled = false; }
+        });
+        context.root.appendChild(retry);
+      }
+      return null;
+    } finally { context.pending = false; context.lock(context.blocked); }
   }
 
   function filterControls(doc, payload, context) {
@@ -242,6 +290,7 @@
     const custody = payload.custody || {};
     const isHolder = (custody.holders || []).some(row => String(row.holder_id) === String(user.id));
     const isRecipient = (custody.recipients || []).some(row => String(row.user_id) === String(user.id));
+    if (context.secureCash && !context.actions.declare) return;
     if (user.role !== 'agent_relais' && !isHolder && !isRecipient) return;
     const slot = createSection(rootNode, ui, 'Remettre des espèces', 'Le remettant est la session authentifiée. La déclaration ne décharge personne : la garde ne change qu’à l’acceptation du destinataire ; seule une réception finale prouvée et contrôlée clôt.');
     const button = makeButton(doc, 'Déclarer une remise', 'create-cash-deposit');
@@ -304,7 +353,7 @@
       });
       const actionCell = doc.createElement('td');
       // Le serveur reste l'autorité (finance.act sur le Market) : l'UI n'affiche que les gestes de revue possibles.
-      if (context.user && (context.user.role === 'admin' || context.user.role === 'market_operator')) {
+      if (context.user && (context.user.role === 'admin' || context.user.role === 'market_operator') && (!context.secureCash || context.actions.review)) {
         if (row.status !== 'verified') {
           const verify = makeButton(doc, 'Vérifier', 'verify-cash-deposit');
           verify.addEventListener('click', () => runAction(context, verify, {
@@ -368,7 +417,7 @@
     const prompt = context.prompt || (() => null);
     const canReceive = row.state === 'DECLARED' && String(row.recipient_user_id) === String(user.id);
     const canProve = row.state === 'AWAITING_PROOF' && String(row.remitter_id) !== String(user.id);
-    if (canReceive || canProve) {
+    if ((canReceive || canProve) && (!context.secureCash || context.actions.receive)) {
       const receive = makeButton(doc, 'Enregistrer la réception', 'record-custody-receipt');
       receive.addEventListener('click', () => {
         const amount = prompt(`Montant réellement reçu (${row.declared_currency}) — annoncé : ${row.declared_amount}`, row.declared_amount);
@@ -396,7 +445,7 @@
       });
       cell.appendChild(refuse);
     }
-    if (row.state === 'TO_CONTROL' && (user.role === 'admin' || user.role === 'market_operator')
+    if (row.state === 'TO_CONTROL' && (!context.secureCash || context.actions.review) && (user.role === 'admin' || user.role === 'market_operator')
         && String(row.remitter_id) !== String(user.id) && String(row.received_by) !== String(user.id)) {
       const control = makeButton(doc, 'Contrôler et clôturer', 'control-final-reception');
       control.addEventListener('click', () => {
@@ -475,7 +524,7 @@
       emptyText: 'Personne ne détient d’espèces non clôturées.',
     });
     renderTransfers(slot, doc, context, custody.transfers || []);
-    if (context.user && context.user.role === 'admin' && (custody.holders || []).length) {
+    if (context.user && context.user.role === 'admin' && (!context.secureCash || context.actions.loss) && (custody.holders || []).length) {
       const loss = makeButton(doc, 'Décider une perte (décision centrale)', 'decide-custody-loss');
       loss.addEventListener('click', async () => {
         const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${formatKmf(row.balance_kmf)}`, id: row.holder_id })));
@@ -697,5 +746,61 @@
     return context.reload();
   }
 
-  return Object.freeze({ endpointFor, metricItems, mount });
+  // Adaptation de présentation : mêmes sections/actions canoniques, sans
+  // réintroduire le shell historique ni ses lectures automatiques.
+  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onBusyChange=()=>{}}) {
+    const url = endpointFor(marketCode);
+    const identity={}; root.__cashIdentity=identity;
+    const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
+    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,secureCash:true,current,pending:false,blocked:false,actions:{},user:{}};
+    const controls=()=>Array.from(root.querySelectorAll('[data-workspace-action]'));
+    context.lock=value=>{
+      controls().forEach(b=>{b.disabled=value;});
+      onBusyChange(value);
+    };
+    const ui={
+      Section:{create({title,description}){
+        const element=doc.createElement('section');element.className='panel';
+        element.appendChild(text(doc,'h2','',title));
+        if(description)element.appendChild(text(doc,'p','muted',description));
+        const slot=doc.createElement('div');element.appendChild(slot);return {element,slot};
+      }},
+      DataTable:{render(slot,{columns,rows,emptyText}){
+        slot.replaceChildren();
+        if(!rows.length){slot.appendChild(text(doc,'p','muted',emptyText));return;}
+        const wrap=doc.createElement('div');wrap.className='sheet';
+        const table=doc.createElement('table');table.className='table';
+        const thead=doc.createElement('thead'),hr=doc.createElement('tr');
+        for(const c of columns)hr.appendChild(text(doc,'th','',c.label));
+        thead.appendChild(hr);table.appendChild(thead);
+        const tbody=doc.createElement('tbody');
+        for(const row of rows){const tr=doc.createElement('tr');for(const c of columns)tr.appendChild(text(doc,'td','',c.format?c.format(row[c.key]):row[c.key]??'—'));tbody.appendChild(tr);}
+        table.appendChild(tbody);wrap.appendChild(table);slot.appendChild(wrap);
+      }}
+    };
+    context.reload=async({readOnly=false,message=''}={})=>{
+      const [payload,authority]=await Promise.all([jsonRequest(fetchFn,url),jsonRequest(fetchFn,url+'/custody/actions')]);
+      if(!current())return;
+      if(payload?.scope?.code!==marketCode||authority?.market!==marketCode||!authority.actor?.id||
+         !['admin','finance','agent_relais','market_operator'].includes(authority.actor.role)||
+         !['declare','receive','review','loss'].every(k=>typeof authority.actions?.[k]==='boolean')||
+         !Array.isArray(payload.custody?.transfers)||!Array.isArray(payload.custody?.holders)||!Array.isArray(payload.deposits))
+        throw Error('Périmètre de garde non projeté.');
+      context.user=authority.actor;
+      context.actions=readOnly?{declare:false,receive:false,review:false,loss:false}:authority.actions;
+      root.replaceChildren();
+      const feedback=text(doc,'p','v4-status',message);feedback.setAttribute('data-workspace-feedback','');feedback.setAttribute('role','status');root.appendChild(feedback);
+      renderDepositCreation(root,ui,doc,payload,context);
+      renderDeposits(root,ui,doc,payload,context);
+      renderCustody(root,ui,doc,payload,context);
+      root.querySelectorAll('.kmc-workspace-table').forEach(n=>{n.className='table';});
+      root.querySelectorAll('.kmc-workspace-table-wrap').forEach(n=>{n.className='sheet';});
+      root.querySelectorAll('.kmc-workspace-empty').forEach(n=>{n.className='muted';});
+      controls().forEach(n=>{n.className='primary';n.disabled=context.pending||context.blocked;});
+    };
+    await context.reload();
+    return {readOnly:()=>context.blocked};
+  }
+
+  return Object.freeze({ endpointFor, metricItems, mount, mountCustodyActions });
 });

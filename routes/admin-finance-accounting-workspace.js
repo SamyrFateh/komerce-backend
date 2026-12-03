@@ -24,6 +24,7 @@ const { authenticate, requireRole } = require('../middleware/auth');
 const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
 const { requireMarketDelegatedCapability } = require('../middleware/require-market-delegated-capability');
 const workspace = require('../services/finance-accounting-workspace');
+const { resolveAuthorization } = require('../services/market-delegation-service');
 const log = require('../utils/logger').child({ module: 'admin-finance-accounting-workspace' });
 
 const router = express.Router();
@@ -204,6 +205,29 @@ router.get('/market/:marketCode', requireWorkspaceReadAccess, async (req, res, n
   }
 });
 
+// Projection du geste, sans audit ni écriture. Les POST conservent leurs gardes.
+async function cashActionAuthority(req, res, next) {
+  try {
+    const user = req.user, market = req.workspaceMarket;
+    const allows = async capability => {
+      try {
+        const grant = await resolveAuthorization(db, { userId: user.id, marketCode: market.code, requiredCapability: capability });
+        return String(grant.market_id) === String(market.id);
+      } catch (error) {
+        if ([403, 404, 409].includes(error.status)) return false;
+        throw error;
+      }
+    };
+    const receive = await allows('cash.custody.receive');
+    const review = ['admin', 'market_operator'].includes(user.role) && await allows('finance.act');
+    const loss = user.role === 'admin' && await hasDashboardGlobalAuthority(user.id);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: market.code, actor: { id: user.id, role: user.role },
+      actions: { declare: user.role === 'agent_relais' || receive, receive, review, loss } });
+  } catch (error) { return next(error); }
+}
+router.get('/market/:marketCode/custody/actions', requireWorkspaceReadAccess, cashActionAuthority);
+
 // Journal financier (Lot 5) : mêmes gardes de lecture que le workspace ; toujours borné au marché résolu côté serveur.
 function journalScope(req) {
   return { marketId: req.workspaceMarket.id, from: req.query.from, to: req.query.to };
@@ -299,6 +323,7 @@ module.exports._test = {
   requireWorkspaceReadAccess,
   requireDepositMarketAccess,
   requireCentralAuthority,
+  cashActionAuthority,
   actionActor,
   sendWorkspaceError,
 };

@@ -119,6 +119,7 @@
     'Journal & pièces': journal,
     'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
     'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<div id="v43-custody-actions"><p class="muted">Lecture des habilitations de garde…</p></div>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Détail de la refacturation': factures,
   };

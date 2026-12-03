@@ -13,6 +13,16 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (tab === 'Gérer les remises' && state.workspace && state.market !== 'ALL') {
+      const host=main.querySelector('#v43-custody-actions');
+      const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
+      if(host && mount)void mount({root:host,document,fetch,marketCode:state.market,
+        confirm:window.confirm.bind(window),prompt:window.prompt.bind(window),
+        onBusyChange:value=>{posting=value;}}).catch(()=>{
+          if(host.isConnected)host.textContent='Garde non disponible ou accès refusé.';
+        });
+      return;
+    }
     if (tab !== 'À valider' || state.role !== 'finance' || state.caps?.financePosting !== true) return;
     const host = main.querySelector('#v43-supplier-payments');
     if (!host) return;
@@ -56,7 +66,8 @@
       } finally { busy = false; }
     });
     document.addEventListener('change', async ev => {
-      if (busy || posting || !ev.target) return;
+      if (!ev.target) return;
+      if (busy || posting) { if(ev.target.id==='market')ev.target.value=state.market; return; }
       if (ev.target.id === 'psp-month') {
         const m = ev.target.value;
         if (!['PSP', 'Détail PSP'].includes(tab) || !state.rights.central || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return;
