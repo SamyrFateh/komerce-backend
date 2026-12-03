@@ -74,13 +74,28 @@
     if (!$net || $net.available !== true) return null;
     return { native: ($net.native_net || []).map($nn => money($nn.total, $nn.currency)), eur: nz($net.eur_net), partial: $net.eur_partial === true, coverage: nz($net.coverage) };
   }
+  // Les remboursements finalisés ne sont ni des demandes ni des obligations
+  // réservées. Les montants KMF sont la base diagnostique du serveur, pas la
+  // devise native du paiement. Ne jamais convertir ni totaliser dans le front.
+  function refundRead(fin, market) {
+    if (fin?.scope?.mode !== 'market' || fin.scope.market?.code !== market || fin.data_quality?.scope_enforced !== true) return null;
+    const r = fin.refunds, p = fin.period_definition;
+    const validMoney = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    if (!r || !p || p.days !== 30 || typeof p.from !== 'string' || typeof p.to !== 'string' ||
+      !Number.isInteger(r.count) || r.count < 0 || !validMoney(r.total_kmf) ||
+      !Array.isArray(r.recent) || r.recent.length > 20 || r.recent.length > r.count ||
+      r.recent.some(x => !x || typeof x.order_reference !== 'string' || !validMoney(x.amount_kmf) ||
+        typeof x.refund_method !== 'string' || typeof x.completed_at !== 'string')) return null;
+    return { count: r.count, total: money(r.total_kmf, 'KMF'), from: p.from, to: p.to, timezone: p.timezone || null,
+      rows: r.recent.map(x => ({ order: x.order_reference, amount: money(x.amount_kmf, 'KMF'), method: x.refund_method, at: x.completed_at })) };
+  }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
     const queueOnly = scopes.length === 0 && market === 'ALL' && canPost($caps);
     if (!scopes.length && !queueOnly) return { denied: true };
     if (!queueOnly && !scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const d = data || {};
-    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
+    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   const monthBounds = now => { const y = now.getUTCFullYear(), m = now.getUTCMonth(); const f = d => d.toISOString().slice(0, 10); return { from: f(new Date(Date.UTC(y, m, 1))), to: f(new Date(Date.UTC(y, m + 1, 1))), month: m + 1, year: y }; };
@@ -115,6 +130,6 @@
     if (tab === 'PSP' && r.central) { const b = monthBounds(now || new Date()); data.psp = await optional(fetchJson, '/api/admin/finance/stripe-proofs?month=' + b.month + '&year=' + b.year + '&page=' + page + '&limit=25'); }
     return { ...build({ caps: rs.caps, market: rs.market, data }), caps: rs.caps, data };
   }
-  const api = { build, load, loadTab, scopesFor, rightsOf };
+  const api = { build, load, loadTab, scopesFor, rightsOf, refundRead };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

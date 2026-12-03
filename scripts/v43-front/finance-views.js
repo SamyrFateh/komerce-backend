@@ -94,7 +94,27 @@
     // Table de la référence d'abord (même position) ; contrôles propres au serveur (mois, totaux, pagination) sous la table.
     return simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total mensuel : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
   }
-  function tabExtras() { return ''; }
+  function refundHistory(s) {
+    if (!s.rights.journal || s.market === 'ALL') return '';
+    const r = s.refunds;
+    return panel('Remboursements finalisés · 30 jours', r
+      ? '<p class="muted">Événements de remboursement finalisés · ' + day(r.from) + ' au ' + day(r.to)
+        + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants de diagnostic KMF du serveur, pas des montants natifs du payeur.</p>'
+        + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (base KMF)', mon(r.total)) + '</div>'
+        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [esc(x.order), mon(x.amount), esc(x.method), day(x.at)]))
+        + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
+      : np('lecture des remboursements finalisés indisponible pour ce marché.'));
+  }
+  function refundActions(s) {
+    // Même accès contextuel que dans le poste comptable canonique. Le parcours
+    // G8 conserve ses gardes admin/staging/PSP et les preuves de chaque writer.
+    return s.role === 'admin' && s.caps?.role === 'admin' && s.caps?.destinations?.includes('cash')
+      ? panel('Opérations de remboursement', '<p class="muted">Parcours administrateur global, tous marchés. Les actes sont soumis aux habilitations et activations serveur ; aucune sortie automatique depuis Finance.</p><a class="primary" data-g8-refund-link="true" href="/g8-remboursements.html" target="_top">Ouvrir les opérations de remboursement</a>')
+      : '';
+  }
+  function tabExtras(s, tab) {
+    return tab === 'À valider' ? refundHistory(s) + refundActions(s) : '';
+  }
   function reconciliationState(s, tab) {
     if (tab === 'Clôtures & exports') return npText;
     const rc = s.journal && s.journal.reconciliation;
@@ -136,6 +156,6 @@
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }
-  const api = { render, TABS, env };
+  const api = { render, TABS, env, refundHistory, refundActions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
