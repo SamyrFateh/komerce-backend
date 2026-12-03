@@ -23,3 +23,24 @@ test('le document contient uniquement les références et faits relus, échappé
 test('refus de document pour un état ouvert, contenu incomplet ou poids non projeté',()=>{
  for(const bad of [{state:'OPEN'},{gross_weight_kg:null},{gross_weight_kg:0},{contents:[]},{contents:[{quantity:1}]},{contents:[{order:'K000001',quantity:0}]}])expect(boxManifest({...box,...bad})).toBeNull();
 });
+
+describe('réception V3 : observations physiques par variante',()=>{
+ const V=require('../../public/dashboards/v43/hub/hub-views');
+ const sku='11111111-1111-4111-8111-111111111111',sku2='22222222-2222-4222-8222-222222222222';
+ const po={id:'P',market:'KM'};
+ const supply={market:{code:'KM'},supplier_quality_v3_enabled:true,purchase_orders:[{id:'P',lines:[{product_sku_id:sku,product:'Lampe',missing:2},{product_sku_id:sku,product:'Lampe',missing:1},{product_sku_id:sku2,product:'Lampe',missing:1}]}]};
+ test('agrégation SKU exact, jamais par libellé, refus de marché ou activation',()=>{
+  expect(V.receiptRows(supply,po)).toEqual([{sku,product:'Lampe',quantity:3},{sku:sku2,product:'Lampe',quantity:1}]);
+  expect(()=>V.receiptRows(supply,{...po,market:'CM'})).toThrow(/non disponible/);
+  expect(()=>V.receiptRows({...supply,supplier_quality_v3_enabled:false},po)).toThrow(/non disponible/);
+  expect(()=>V.receiptRows({...supply,purchase_orders:[{id:'P',lines:[{product:'Lampe',missing:1}]}]},po)).toThrow(/Variante/);
+ });
+ test('quantités entières, preuve réelle, défaut distinct du reliquat',()=>{
+  const rows=V.receiptRows(supply,po),good={good:'1',bad:'1',confirmed:true,mode:'SCAN',proof:'CODE'},missing={choice:'missing'};
+  expect(V.receiptPayload(rows,[good,missing],'SCAN-1',true)).toEqual({reference:'SCAN-1',physical_confirmed:true,observations:[{product_sku_id:sku,received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'CODE'},{product_sku_id:sku2,received_quantity:0,rejected_quantity:0,quantity_confirmed:true}]});
+  for(const x of [{...good,good:''},{...good,good:'-1'},{...good,good:'4'},{...good,good:'1.5'},{...good,confirmed:false},{...good,proof:''}])expect(()=>V.receiptPayload(rows,[x,missing],'SCAN-1',true)).toThrow();
+  expect(()=>V.receiptPayload(rows,[good,missing],'SCAN-1',false)).toThrow();
+  expect(()=>V.receiptPayload(rows,[good,{}],'SCAN-1',true)).toThrow();
+  expect(V.receiptPanel(rows)).toContain('data-quality-submit disabled');
+ });
+});

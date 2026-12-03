@@ -28,7 +28,12 @@
     { proof_ref: s(f.proof_ref), amount: s(f.amount) !== '' && Number.isFinite(Number(s(f.amount).replace(',', '.'))) ? Number(s(f.amount).replace(',', '.')) : s(f.amount), currency: s(f.currency) });
   const confirmPo = (id, f) => post(po(id, 'confirm'), only({}, f, ['supplier_order_id', 'tracking_url', 'tracking_number', 'notes', 'purchase_proof_ref', 'seller_label']));
   const receivePackage = f => post('/api/scans/hub/receive', only({ reference: s(f.reference) }, f, ['tracking_ref', 'komerce_inbound_tag', 'location_ref']));
-  const receiptCheck = (m, f) => post(ops(m, 'supply/receipt-checks'), only({ purchase_order_id: s(f.purchase_order_id), reference: s(f.reference), physical_confirmed: f.physical_confirmed === true }, f, ['observations']));
+  const readSupply = m => ({method:'GET',url:ops(m,'supply')});
+  const readReceiptChecks = (m,id) => ({method:'GET',url:ops(m,'supply/receipt-checks')+'?'+new URLSearchParams({purchase_order_id:s(id)})});
+  const receiptCheck = (m,f) => {
+    if(!Array.isArray(f.observations))throw Error('Observations physiques structurées requises.');
+    return post(ops(m,'supply/receipt-checks'),{purchase_order_id:s(f.purchase_order_id),reference:s(f.reference),physical_confirmed:f.physical_confirmed===true,observations:f.observations});
+  };
   const receiptQuality = (m, unit, f) => post(ops(m, 'supply/receipts/' + e(s(unit)) + '/quality'), { purchase_order_id: s(f.purchase_order_id), to_state: s(f.to_state) });
   const physicalCode = f => post('/api/hub/physical-codes/confirm', { code: s(f.code), code_type: s(f.code_type), product_sku_id: s(f.product_sku_id), purchase_order_id: s(f.purchase_order_id), proof_ref: s(f.proof_ref) });
   const issueArticleLabels = (m, allocation) => post(ops(m, 'labels/articles/' + e(s(allocation)) + '/issue'), {});
@@ -58,6 +63,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, receiptCheck, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, readSupply, readReceiptChecks, receiptCheck, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -188,3 +188,12 @@ test('KOMBOX déjà affectée à un autre relais/rail : ne pas changer de flux a
   expect(ctx.select).not.toHaveBeenCalled();
   expect(ctx.tell).toHaveBeenCalledWith('KOMBOX hors du flux sélectionné.',true);
 });
+
+test('réception qualité : PO exacte, observations structurées, contexte périmé refusé',()=>{
+ const H={pos:[{id:'P',reference:'PO-1',market:'KM'}]};
+ const payload={reference:'R',physical_confirmed:true,observations:[{product_sku_id:'SKU',received_quantity:1,rejected_quantity:0,quantity_confirmed:true,evidence_code:'QR',evidence_method:'SCAN'}]};
+ const receipt={market:'KM',id:'P',payload,current:()=>true};
+ expect(G.GESTURES['receive-quality'](W,H,{receipt},'receive-quality','PO-1')).toEqual([W.receiptCheck('KM',{...payload,purchase_order_id:'P'})]);
+ expect(()=>G.GESTURES['receive-quality'](W,H,{receipt:{...receipt,current:()=>false}},'receive-quality','PO-1')).toThrow(/Contexte/);
+ expect(()=>G.GESTURES['receive-quality'](W,H,{receipt:{...receipt,market:'CM'}},'receive-quality','PO-1')).toThrow(/Contexte/);
+});

@@ -6,7 +6,7 @@ const { capsResponse } = require('../v43-capabilities-fixture');
 const V43 = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
 
-async function mountHub(page, { role, seed, writes = [], market = null, markets = ['CM', 'KM'], onWrite = null, patch = null, reads = [], grants = null, onLabel = null }) {
+async function mountHub(page, { role, seed, writes = [], market = null, markets = ['CM', 'KM'], onWrite = null, patch = null, reads = [], grants = null, onLabel = null, onSupply = null }) {
   const api = seedToApi(seed);
   if (patch) patch(api);
   await page.route(ORIGIN + '/**', async r => {
@@ -19,6 +19,7 @@ async function mountHub(page, { role, seed, writes = [], market = null, markets 
     if (u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role, full_name: 'Test Session' } });
     if (u.pathname === '/api/hub/administration' && grants) return r.fulfill({ json: { viewer_grants: grants } });
     if (onLabel && u.pathname.endsWith('/labels/resolve')) { const o = await onLabel(u, api); return r.fulfill({ status: o.status, json: o.json }); }
+    if(onSupply&&/\/supply(?:\/receipt-checks)?$/.test(u.pathname)){const o=await onSupply(u,api);return r.fulfill({status:o.status,json:o.json});}
     if (u.pathname === '/api/hub/board') return r.fulfill({ json: api.board });
     if (u.pathname === '/api/hub/dossier') return r.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
     return r.fulfill({ status: 404, body: '' });

@@ -94,6 +94,11 @@
       const p = poRow(H, id), al = [...new Set((H.fillable || []).filter(f => f.purchase_order_id === p.id && f.market === p.market).map(f => f.allocation_id))];
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
     },
+    'receive-quality':(W,H,c,a,id)=>{
+      const p=poRow(H,id),r=c.receipt;
+      if(!r||!r.current()||r.market!==p.market||r.id!==p.id)throw Error('Contexte de réception modifié.');
+      return [W.receiptCheck(p.market,{...r.payload,purchase_order_id:p.id})];
+    },
     'new-box': (W, H, c, a, id) => [W.createBox(need(marketOfGroup(id), 'Marché inconnu.'), {})],
     'scan-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
     'add-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
@@ -129,7 +134,7 @@
     const gate = GATE[a];
     if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
     if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
-    if (busy) return c.tell('Un envoi est déjà en cours.', true);
+    if (busy||deps.otherBusy?.()) return c.tell('Un envoi est déjà en cours.', true);
     busy = true; if (b) b.disabled = true;
     try {
       if(SELECTION[a]){try{await SELECTION[a](deps.W,H,c,id,deps.send);}catch(e){c.tell(e.message,true);}return;}

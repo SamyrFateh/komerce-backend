@@ -151,3 +151,41 @@ test('fermeture KOMBOX : contrôle et poids obligatoires, refus sans perte des c
   await expect(page.locator('[data-do=seal]')).toHaveCount(0);expect(writes).toHaveLength(2);
   expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
 });
+
+test('réception V3 sur le dossier PO : variantes exactes, quantités et preuve, refus puis relecture',async({page})=>{
+  const writes=[],reads=[];let refuse=true,poRef,poId;
+  const sku='11111111-1111-4111-8111-111111111111';
+  await mountHub(page,{role:'agent_hub',seed,writes,reads,
+    patch:api=>{
+      patch(api);
+      const p=api.board.purchase_orders.find(p=>p.market==='KM'&&p.purchase_step!=='draft'&&p.purchase_step!=='engaged'&&p.confirmed_at&&p.order_lines.some(l=>l.expected>l.received));
+      if(!p)throw Error('fixture PO en réception absente');
+      poId=p.id;poRef=p.reference;
+    },
+    onSupply:async(u,api)=>u.pathname.endsWith('/receipt-checks')?
+      {status:200,json:{eligible:u.searchParams.get('purchase_order_id')===poId,checks:[]}}:
+      {status:200,json:{market:{code:'KM'},supplier_quality_v3_enabled:true,purchase_orders:[{id:poId,lines:[{product_sku_id:sku,product:'Lampe',missing:3}]}]}},
+    onWrite:async(path,body)=>refuse?{status:409,json:{code:'HUB_QUALITY_CONFLICT',error:'Contrôle refusé'}}:{status:201,json:{ok:true}}
+  });
+  await expect(page.locator('#app .lane').first()).toBeVisible();
+  await page.evaluate(id=>{const b=document.createElement('button');b.dataset.do='open';b.dataset.id=id;document.querySelector('#app').appendChild(b);b.click();b.remove();},poRef);
+  const panel=page.locator('.receipt-work'),submit=panel.locator('[data-quality-submit]');
+  await expect(submit).toBeVisible();await expect(submit).toBeDisabled();
+  await panel.locator('[data-quality-reference]').fill('SCAN-COLIS-001');
+  await panel.locator('[data-quality-good]').fill('4');await panel.locator('[data-quality-bad]').fill('1');
+  await expect(panel.locator('[data-quality-totals]')).toHaveText('Quantités à vérifier');
+  await expect(submit).toBeDisabled();
+  await panel.locator('[data-quality-good]').fill('1');
+  await expect(panel.locator('[data-quality-totals]')).toHaveText('1 conformes · 1 en défaut · 1 non reçus');
+  await panel.locator('[data-quality-confirmed]').check();
+  await panel.locator('[data-quality-physical]').check();
+  await expect(submit).toBeDisabled();
+  await panel.locator('[data-quality-code]').fill('CODE-PHYSIQUE');
+  await expect(submit).toBeEnabled();await submit.click();
+  await expect(panel.locator('[data-quality-status]')).toHaveText('HUB_QUALITY_CONFLICT · Contrôle refusé');
+  await expect(panel.locator('[data-quality-good]')).toHaveValue('1');
+  await expect(panel.locator('[data-quality-code]')).toHaveValue('CODE-PHYSIQUE');
+  expect(writes).toEqual([{method:'POST',path:OPS+'KM/supply/receipt-checks',body:{purchase_order_id:poId,reference:'SCAN-COLIS-001',physical_confirmed:true,observations:[{product_sku_id:sku,received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'CODE-PHYSIQUE'}]}}]);
+  refuse=false;await submit.click();await expect(page.locator('#toast')).toContainText('Enregistré par le serveur');
+  expect(writes).toHaveLength(2);expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
+});

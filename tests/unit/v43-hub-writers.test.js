@@ -27,7 +27,11 @@ describe('W Hub : requêtes exactes', () => {
   });
   test('réception 6-7, codes physiques 9', () => {
     expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
-    expect(W.receiptCheck('KM', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true, observations: '' })).toEqual(post(OP + '/supply/receipt-checks', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true }));
+    const observations=[{product_sku_id:'SKU',received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'QR'}];
+    expect(W.receiptCheck('KM',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations})).toEqual(post(OP+'/supply/receipt-checks',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations}));
+    expect(()=>W.receiptCheck('KM',{observations:'texte'})).toThrow(/structurées/);
+    expect(W.readSupply('KM')).toEqual({method:'GET',url:OP+'/supply'});
+    expect(W.readReceiptChecks('KM','P')).toEqual({method:'GET',url:OP+'/supply/receipt-checks?purchase_order_id=P'});
     expect(W.receiptQuality('KM', 'U', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' })).toEqual(post(OP + '/supply/receipts/U/quality', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' }));
     expect(W.physicalCode({ code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' })).toEqual(post('/api/hub/physical-codes/confirm', { code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' }));
   });
@@ -62,8 +66,8 @@ describe('formulaires et adaptateur', () => {
   test('aucune balise form ni gestionnaire inline ; réservés à l\'agent Hub ; gestes fermés toujours listés', () => {
     const h = V.gestures(H);
     expect(h).not.toMatch(/<form|\son\w+=/);
-    for (const k of ['preparePo', 'sentPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
-    expect(h).not.toMatch(/data-w="(authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels|submitPo|boxAdvance)"/); // portés par les boutons de la maquette (hub-gestures)
+    for (const k of ['preparePo', 'sentPo', 'receivePackage', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
+    expect(h).not.toMatch(/data-w="(receiptCheck|authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels|submitPo|boxAdvance)"/); // portés par les boutons de la maquette (hub-gestures)
     const c = V.gestures({ canWrite: false });
     expect(c).not.toContain('data-w=');
     expect(c).toContain('DECLARATIVE_RECEIVE_CLOSED');

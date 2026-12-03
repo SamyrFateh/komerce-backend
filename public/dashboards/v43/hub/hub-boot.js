@@ -25,9 +25,9 @@
       Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh);
       window.V43HubApi.refresh(); paint();
     };
+    let otherBusy=false;
     const REQ = {
       preparePo: f => W.preparePo(f), sentPo: f => W.sentPo(f.po, f), authorize: f => W.authorize(f.po, f.kind, f), confirmPo: f => W.confirmPo(f.po, f), receivePackage: f => W.receivePackage(f),
-      receiptCheck: f => { const [m, po] = split(f.target); return W.receiptCheck(m, { ...f, purchase_order_id: po }); },
       receiptQuality: f => { const [m, po] = split(f.target); return W.receiptQuality(m, f.unit_id, { ...f, purchase_order_id: po }); },
       physicalCode: f => W.physicalCode({ ...f, purchase_order_id: f.purchase_order_id }),
       issueArticleLabels: f => { const [m, alloc] = split(f.target); return W.issueArticleLabels(m, alloc); },
@@ -49,16 +49,19 @@
         return;
       }
       const b = ev.target.closest && ev.target.closest('[data-w]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || otherBusy || window.V43HubGestures.isBusy()) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const out = b.nextElementSibling;
+      otherBusy=true;
+      try {
       b.disabled = true; out.textContent = 'Envoi en cours…';
       const r = await W.run(fetch, REQ[kind](f));
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       let msg = 'Enregistré par le serveur ; lecture rafraîchie.';
       try { await reread(); } catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
+      }finally{otherBusy=false;}
     });
     let manifestDialog=null, selectedMarket=state._context?.market||'ALL';
     function closeManifest(){if(manifestDialog){manifestDialog.close();manifestDialog.remove();manifestDialog=null;}}
@@ -85,8 +88,74 @@
       document.body.appendChild(dlg);manifestDialog=dlg;dlg.showModal();
       return true;
     }
-    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest });
+    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest, otherBusy:()=>otherBusy });
     window.V43HubRender(state);
+    // Le poste réel remplace uniquement le contenu du bloc de réception existant.
+    // Aucun changement du rendu partagé Hub/Relais ni deuxième formulaire de contrôle.
+    const V=window.V43HubViews,G=window.V43HubGestures;
+    const receiptNotice=(panel,msg)=>{panel.innerHTML='<h2>Réception &amp; contrôle des articles</h2><p data-quality-status role="status"></p>';panel.querySelector('[data-quality-status]').textContent=msg;};
+    async function mountReceipt(){
+      const panel=app.querySelector('.receipt-work'),button=panel?.querySelector('[data-do="receive"]');
+      if(!panel||panel.dataset.qualityMounted||!button||!state._hub.canWrite)return;
+      const candidates=(state._hub.pos||[]).filter(p=>p.reference===button.dataset.id&&(selectedMarket==='ALL'||p.market===selectedMarket));
+      panel.dataset.qualityMounted='true';
+      receiptNotice(panel,'Lecture du contrôle qualité…');
+      if(candidates.length!==1)return receiptNotice(panel,'PO absente ou ambiguë dans la lecture serveur.');
+      const po=candidates[0],scope=selectedMarket;
+      const current=()=>panel.isConnected&&app.querySelector('.receipt-work')===panel&&selectedMarket===scope&&state._hub.canWrite;
+      const error=r=>(r.code?r.code+' · ':'')+r.message;
+      const supply=await W.run(fetch,W.readSupply(po.market));
+      if(!current())return;
+      if(!supply.ok)return receiptNotice(panel,error(supply));
+      let rows;
+      try{rows=V.receiptRows(supply.data,po);}catch(e){return receiptNotice(panel,e.message);}
+      if(!rows.length)return receiptNotice(panel,'Aucune quantité supplémentaire à contrôler.');
+      const eligibility=await W.run(fetch,W.readReceiptChecks(po.market,po.id));
+      if(!current())return;
+      if(!eligibility.ok)return receiptNotice(panel,error(eligibility));
+      if(eligibility.data?.eligible!==true)return receiptNotice(panel,'Contrôle V3 réservé aux PO groupées. Réception historique par scan fournisseur dans Autres actions.');
+      panel.innerHTML=V.receiptPanel(rows);
+      const read=(el,s)=>el.querySelector(s),status=read(panel,'[data-quality-status]'),submit=read(panel,'[data-quality-submit]');
+      const collect=()=>rows.map((r,i)=>{
+        const row=read(panel,'[data-quality-row="'+i+'"]'),proof=read(panel,'[data-quality-proof="'+i+'"]');
+        return {choice:read(row,'input[type=radio]:checked')?.value,good:read(row,'[data-quality-good]')?.value,bad:read(row,'[data-quality-bad]')?.value,confirmed:read(proof,'[data-quality-confirmed]')?.checked,mode:read(proof,'[data-quality-mode]').value,proof:read(proof,'[data-quality-code]').value};
+      });
+      const payload=()=>V.receiptPayload(rows,collect(),read(panel,'[data-quality-reference]').value.trim(),read(panel,'[data-quality-physical]').checked);
+      let sending=false;
+      function sync(){
+        let totals=[0,0,0],valid=true;
+        const values=collect();
+        rows.forEach((r,i)=>{
+          const x=values[i],row=read(panel,'[data-quality-row="'+i+'"]');
+          const good=r.quantity===1?(x.choice?Number(x.choice==='good'):NaN):x.good===''?NaN:Number(x.good);
+          const bad=r.quantity===1?(x.choice?Number(x.choice==='bad'):NaN):x.bad===''?NaN:Number(x.bad);
+          const ok=Number.isSafeInteger(good)&&Number.isSafeInteger(bad)&&good>=0&&bad>=0&&good+bad<=r.quantity;
+          const missing=ok?r.quantity-good-bad:0;
+          row.className=!ok?'receipt-defect':bad?'receipt-defect':missing?'receipt-gap':'receipt-complete';
+          read(row,'[data-quality-missing]').textContent=ok?String(missing):'—';
+          if(!ok)valid=false;else{totals[0]+=good;totals[1]+=bad;totals[2]+=missing;}
+        });
+        read(panel,'[data-quality-totals]').textContent=valid?totals[0]+' conformes · '+totals[1]+' en défaut · '+totals[2]+' non reçus':'Quantités à vérifier';
+        try{payload();submit.disabled=sending||G.isBusy();}catch(e){submit.disabled=true;}
+      }
+      for(const type of ['input','change'])panel.addEventListener(type,sync);
+      submit.addEventListener('click',async()=>{
+        if(sending||!current()||G.isBusy()||otherBusy)return;
+        let f;try{f=payload();}catch(e){status.textContent=e.message;return;}
+        sending=true;for(const el of panel.querySelectorAll('input,select'))el.disabled=true;sync();
+        await G.run('receive-quality',po.reference,submit,{receipt:{market:po.market,id:po.id,payload:f,current},tell:(msg,err)=>{
+          if(panel.isConnected)status.textContent=msg;
+          else{const toast=document.getElementById('toast');if(toast){toast.textContent=msg;toast.className='toast'+(err?' bad':'');toast.style.display='block';}}
+        }});
+        sending=false;if(current()){for(const el of panel.querySelectorAll('input,select'))el.disabled=false;sync();}
+      });
+      sync();
+    }
+    if(typeof MutationObserver!=='undefined'){
+      const observer=new MutationObserver(()=>{void mountReceipt();});
+      observer.observe(app,{childList:true});
+    }
+    void mountReceipt();
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
     const updateSeal=()=>{
