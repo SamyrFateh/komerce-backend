@@ -192,7 +192,8 @@ test('Support : accès aux procédures sans accès au cockpit de recette', async
  const state=await a.load(read,{caps:{role:'support',central:false,destinations:['docs'],markets:[]},id:'docs'});
  jest.isolateModules(()=>require(path.join(V43,'docs','b5-reference.js')));
  const body=globalThis.V43B5Reference(state).body();
- expect(body).toContain('href="/admin/documentation"');
+ expect(body).toContain('data-b5-doc-guide');
+ expect(body).not.toContain('target="_top"');
  expect(body).not.toContain('data-b5-golden');
  expect(read).not.toHaveBeenCalled();
 });

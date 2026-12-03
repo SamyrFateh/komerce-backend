@@ -69,7 +69,7 @@ async function openDocumentation(){
  finally{guideOpening=false;}
 }
 document.addEventListener('click',event=>{
- const link=event.target.closest('a[href="/admin/documentation"]');
+ const link=event.target.closest('[data-b5-doc-guide]');
  if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation();}
 });
 let controlOpening=false;

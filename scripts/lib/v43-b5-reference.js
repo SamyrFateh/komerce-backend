@@ -45,7 +45,7 @@ function extractB5(js,ast,sha){
     }
     if(id==='docs'){
       t('docs-rights','rights[role].includes(x[0])','E.allowed(x[0])');
-      t('docs-guide', "panel('Procédures par responsabilité',groups.filter", `panel('Procédures par responsabilité','<p><a class="link" href="/admin/documentation" target="_top">Consulter les procédures Komerce</a></p>'+groups.filter`);
+      t('docs-guide', "panel('Procédures par responsabilité',groups.filter", `panel('Procédures par responsabilité','<p><button type="button" class="link" data-b5-doc-guide>Consulter les procédures Komerce</button></p>'+groups.filter`);
       t('docs-central','l5Central()','E.central');
       t('docs-cockpit', '<p>Accès réservé à l’administration. Le cockpit Golden E2E existant reste la référence ; aucune recette n’est lancée depuis la maquette.</p><button class="link" onclick="$(\\\'l5-recipe\\\').hidden=false">Accès au cockpit de recette</button><div id="l5-recipe" hidden class="note">Route à raccorder : <code>/admin/golden-e2e?guide=hub#extendedRecipe</code></div>', '<p>Accès réservé à l’administration. Le cockpit Golden E2E existant reste la référence ; aucune recette n’est lancée depuis cette page.</p><button class="link" data-b5-golden>Accès au cockpit de recette</button>');
     }
