@@ -116,8 +116,8 @@
     if (!state?.available || state.scope !== 'market' || !state.canExpose || !productId(id)) return null;
     if (action === 'validate') return state.review?.items?.find(row => row.product_id === id) || null;
     if (action !== 'enable' && action !== 'disable') return null;
-    return state.exposure?.find(row => row.product_id === id && row.decision_recorded === true
-      && row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED')) || null;
+    return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
+      || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
   }
   async function decide(fetchJson, requestJson, { market, id, action }) {
     const current = await loadMarket(fetchJson, market);

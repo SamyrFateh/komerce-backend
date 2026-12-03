@@ -42,6 +42,27 @@
     const data = { active, history };
     return { ...build({ caps, market: code, data }), caps, data };
   }
-  const api = { build, load, scopesFor };
+  async function verifySignal(fetchJson, { market, ref, expected, role }) {
+    try {
+      const session = await fetchJson('/api/market-delegation/session/capabilities');
+      if (session.role !== role || !scopesFor(session).includes(market)) return 'refused';
+      const endpoint = AC + encodeURIComponent(market);
+      for (let offset = 0; offset < 1000;) {
+        const query = new URLSearchParams({ limit: '100', offset: String(offset) });
+        if (expected === 'resolved') query.set('status', 'resolved');
+        const page = await fetchJson(endpoint + '?' + query);
+        if (page?.scope?.market?.code !== market || !Array.isArray(page.signals)
+          || page.pagination?.offset !== offset || !Number.isSafeInteger(page.pagination.total)) return 'uncertain';
+        const found = page.signals.find(signal => signal.signal_ref === ref);
+        if (found) return found.status === expected ? 'confirmed' : 'different';
+        if (!page.signals.length || offset + page.signals.length >= page.pagination.total) return 'absent';
+        offset += page.signals.length;
+      }
+    } catch (error) {
+      if ([401, 403, 404].includes(error.status)) return 'refused';
+    }
+    return 'uncertain';
+  }
+  const api = { build, load, scopesFor, verifySignal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43ActionAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

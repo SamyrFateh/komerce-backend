@@ -62,3 +62,25 @@ test('le raccourci de signal ouvre uniquement une commande dans le contexte opé
  expect(fetch.mock.calls.map(([url])=>url)).toContain('/api/admin/entities/orders/K123456');
  expect(main.innerHTML).toContain('Commande 360');
 });
+
+test('Client 360 annonce le périmètre consolidé et revient au marché de départ', async () => {
+ const origin='https://komerce.test', parent={postMessage:jest.fn()}, handlers={}, listeners={};
+ const main={querySelector:()=>null,addEventListener:(name,fn)=>{handlers[name]=fn;}};
+ const phone='+2691234567';
+ const caps={role:'market_operator',destinations:['clients'],markets:['CM','KM'].map(market_code=>({market_code,capabilities:['client.read']}))};
+ const fetch=jest.fn(async url=>({ok:true,json:async()=>url.includes('/session/')?caps:url.includes('/market/')
+  ?{scope:{mode:'market',market:{code:'KM'}},clients:[{phone,name:'Client'}]}
+  :{scope:{mode:'market'},client:{phone},orders:[{market:{code:'CM'}}]}}));
+ const V43RecordsView=()=>({clientConfig:{tabs:[],cols:[]},labels:{clients:[]},panel:()=>'',heading:()=>'',searchToolbar:()=>'',listTable:()=>'',tabs:()=>'',infoRows:()=>''});
+ const document={getElementById:()=>main,body:{dataset:{destination:'clients'}}};
+ const window={parent,V43RecordsView,addEventListener:(name,fn)=>{listeners[name]=fn;}};
+ await vm.runInNewContext(code,{window,document,fetch,location:{origin},AbortController,URLSearchParams,clearTimeout});
+ listeners.message({origin,source:parent,data:{type:'km-v43-records-market',market:'KM'}});
+ await new Promise(setImmediate);
+ handlers.click({target:{closest:key=>key==='[data-b4-open]'?{dataset:{b4Open:'0'}}:null}});
+ await new Promise(setImmediate);
+ expect(main.innerHTML).toContain('tous mes marchés autorisés');
+ expect(main.innerHTML).toContain('marché KM');
+ handlers.click({target:{closest:key=>key==='[data-record-command]'?{dataset:{recordCommand:'back'}}:null}});
+ expect(fetch.mock.calls.at(-1)[0]).toContain('/clients/market/KM');
+});

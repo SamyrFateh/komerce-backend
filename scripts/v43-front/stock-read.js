@@ -23,7 +23,7 @@
   const countLabel=rows=>rows?rows.length+' dossier(s) affiché(s)':'';
   function view(rows){
     return window.V43StockView({tab,esc,rows:rows?.map(entry=>entry.cells)??null,note,search,countLabel:countLabel(rows),
-      canOpen:index=>Boolean(rows?.[index]),scopeLabel:market==='ALL'||(!central&&tab==='Invendus')?'Tous les marchés autorisés':'Marché '+market});
+      canOpen:index=>Boolean(rows?.[index]),scopeLabel:market==='ALL'||tab==='Invendus'?'Tous les marchés autorisés':'Marché '+market});
   }
   function renderList(){main.innerHTML=view(filtered()).list();}
   async function draw(){
@@ -37,16 +37,15 @@
     entries=null;
     main.textContent='Chargement…';
     try{
-      if(unsold&&(market==='ALL'||!central)){
+      if(unsold){
         const data=await read('/api/unsold',signal);
         if(!Array.isArray(data))throw Error('Registre indisponible');
-        if(!central)message='Invendus de tous les marchés autorisés par le serveur.';
+        message='Registre de tous les marchés autorisés. Le sélecteur de marché s’applique au stock disponible.';
         rows=data.map(row=>({id:row.id,cells:[row.product_name,row.status,row.channel],detail:[
           ['Produit',row.product_name],['État',row.status],['Canal',row.channel],
           ['Référence commande',row.order_ref],['Prix proposé (KMF)',row.unsold_price_kmf]
         ]}));
-      }else if(unsold){
-        message='Le registre des invendus est disponible sur l’ensemble des marchés autorisés.';
+
       }else if(scoped.length){
         const pages=await Promise.all(scoped.map(async code=>{
           const page=await read('/api/markets/'+encodeURIComponent(code)+'/local-stock',signal);

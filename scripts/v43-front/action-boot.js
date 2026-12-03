@@ -11,6 +11,7 @@
   const labels = { acknowledge: 'Prendre en charge', snooze: 'Reporter de 24 h', resolve: 'Résoudre' };
   const expectedStatus = { acknowledge: 'acknowledged', snooze: 'snoozed', resolve: 'resolved' };
   let state = null, tab = '', busy = false;
+  const unresolved = new Set();
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
@@ -50,7 +51,7 @@
     close.type = 'button';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
-    const buttons = Object.entries(labels).filter(([action]) => row.actions.includes(action)).map(([action, label]) => {
+    const buttons = Object.entries(labels).filter(([action]) => !unresolved.has(state.market + ':' + row.ref) && row.actions.includes(action)).map(([action, label]) => {
       const button = document.createElement('button');
       button.type = 'submit';
       button.value = action;
@@ -70,6 +71,9 @@
       buttons.forEach(button => { button.disabled = true; });
       close.disabled = true;
       const market = state.market;
+      const role = state.role;
+      const attemptKey = market + ':' + row.ref;
+      unresolved.add(attemptKey);
       let feedback;
       try {
         const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
@@ -81,20 +85,34 @@
         const receipt = await response.json();
         if (!response.ok) feedback = receipt.error || 'Action refusée.';
         else if (receipt.ok === true && receipt.result?.signal_ref === row.ref && receipt.result.status === expectedStatus[action]) {
-          feedback = 'État confirmé : ' + window.V43ActionReader.STATUS[receipt.result.status];
+          feedback = 'Accusé de réception reçu.';
         }
       } catch {
         feedback = 'Résultat incertain. Vérifiez le signal avant une nouvelle action.';
       }
+      const verification = await window.V43ActionAdapter.verifySignal(fetchJson, {
+        market, ref: row.ref, expected: expectedStatus[action], role,
+      });
+      const outcomes = {
+        confirmed: 'État relu : ' + window.V43ActionReader.STATUS[expectedStatus[action]] + '.',
+        refused: 'Relecture refusée. État incertain.',
+        different: 'Le signal relu est dans un autre état.',
+        absent: 'Signal absent de la relecture. État incertain.',
+        uncertain: 'Relecture non concluante.',
+      };
+      feedback = [feedback, outcomes[verification]].filter(Boolean).join(' ');
       try {
         state = await window.V43ActionAdapter.load(fetchJson, { market });
         if (state.denied) denied();
-        else draw();
+        else {
+          draw();
+          if (verification === 'confirmed') unresolved.delete(attemptKey);
+        }
       } catch {
         denied();
         feedback = (feedback ? feedback + ' ' : '') + 'Actualisation impossible.';
       } finally {
-        status.textContent = feedback || 'Accusé de réception incomplet. Vérifiez le signal.';
+        status.textContent = feedback + (unresolved.has(attemptKey) ? ' Actualisez la page pour relire le signal avant de reprendre.' : '');
         close.disabled = false;
         busy = false;
       }

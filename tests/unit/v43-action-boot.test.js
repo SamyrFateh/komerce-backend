@@ -57,3 +57,11 @@ describe('vues d\'Alertes & exceptions V43 : rendu par le module extrait', () =>
     expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(el.innerHTML).not.toContain('exception(s)');
   });
 });
+
+test('un accusé POST et une relecture restent deux étapes distinctes', () => {
+ const bootSource=read(file);
+ expect(bootSource).toContain('Accusé de réception reçu.');
+ expect(bootSource).toMatch(/await window\.V43ActionAdapter\.verifySignal[\s\S]*confirmed: 'État relu/);
+ expect(bootSource).toContain('Relecture refusée. État incertain.');
+ expect(bootSource).toContain('unresolved.has(state.market');
+});

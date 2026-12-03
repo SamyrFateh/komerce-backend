@@ -66,3 +66,13 @@ describe('décision d’exposition sur le marché', () => {
     expect(result).toMatchObject({ confirmed: true, feedback: 'Réponse de la décision indisponible.' });
   });
 });
+
+test('une première décision permet de rendre visible ou de masquer le produit', () => {
+  const id='99afa496-357b-4249-b6a6-467f03a79220';
+  const state={available:true,scope:'market',canExpose:true,exposure:[
+    {product_id:id,commercial_exposure:'DISABLED',decision_recorded:false},
+  ]};
+  expect(adapter.decisionTarget(state,id,'enable')).toBe(state.exposure[0]);
+  expect(adapter.decisionTarget(state,id,'disable')).toBe(state.exposure[0]);
+  expect(adapter.decisionTarget({...state,canExpose:false},id,'enable')).toBeNull();
+});

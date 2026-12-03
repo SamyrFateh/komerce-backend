@@ -28,6 +28,7 @@ test('un responsable délégué lit les invendus par le registre borné par le s
   expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/unsold']);
   expect(window.V43StockView).toHaveBeenCalledWith(expect.objectContaining({ tab:'Invendus', rows:[['Produit','available',null]] }));
   expect(main.innerHTML).toBe('Invendus');
+  expect(window.V43StockView.mock.calls.at(-1)[0]).toMatchObject({scopeLabel:'Tous les marchés autorisés',note:expect.stringContaining('Le sélecteur de marché s’applique au stock disponible')});
 });
 
 test('le prix et le canal central utilisent le writer canonique et sont relus sur le même dossier', async () => {

@@ -16,7 +16,7 @@ function marketDecisions(state){
  if(!state.canExpose)return '';
  const button=(row,action,label)=>A.decisionTarget(state,row.product_id,action)
    ? '<button class="link" data-market-decision="'+action+'" data-product-id="'+esc(row.product_id)+'">'+label+'</button>' : '';
- const rows=(state.exposure||[]).map(row=>[row, row.commercial_exposure==='ENABLED'?'disable':'enable'])
+ const rows=(state.exposure||[]).flatMap(row=>row.decision_recorded===false?[[row,'enable'],[row,'disable']]:[[row,row.commercial_exposure==='ENABLED'?'disable':'enable']])
    .map(([row,action])=>[row,button(row,action,action==='enable'?'Exposer':'Masquer')]).filter(([,control])=>control);
  const incoming=(state.review?.items||[]).map(row=>[row,button(row,'validate','Valider pour le marché')]).filter(([,control])=>control);
  const items=(entries)=>entries.map(([row,control])=>'<li>'+v(row.product_name)+' · '+v(row.product_ref)+' '+control+'</li>').join('');

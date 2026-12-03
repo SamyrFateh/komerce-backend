@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "2d9b17b715595b40319380dfc9b263bf71ba985719ae2a9a9d632340618da40f",
+ "generatedSha256": "e9fdc9e0919eebe787cb17b1f0565c873d5c961aee36d94ad0f58cae98fb7b3e",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,
@@ -240,11 +240,11 @@
   }
  },
  "handwritten": {
-  "catalog-adapter": "0fb2200119318d9ccdcbe582d0d4977bf59c9d418f5dcc372f5e2654eab7eb13",
+  "catalog-adapter": "76d9c55e74c50bb4fa459e3cce3c6097dd1854e141ebf65fab6f076bc32e55b2",
   "catalog-reference-reader": "8c0a6901ba208c61e2b019e0a327d15c8b2b2231f6afd0ebb10191f919ae9107",
   "catalog-dossier-reader": "1ec3651d43a3ffc52ddad654e875a5074b67470adcb0ddbbd0561a74b8e6a852",
   "catalog-market-reader": "c1cc7d6d88c990b70b9aa5be6cf51f6afc59024493716f345f4765fb1cfd3942",
-  "catalog-surface": "73089b142b2b8b17e925d6c40d39c2d28a50d8709efd2164b4bb46da1964c364"
+  "catalog-surface": "53cdfe142d91d27c4e163d36d8d150a0ff7edeccd9981702403522be4e49a5fe"
  },
  "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
  "bootSha256": "db3f8f6a2a0a77667e0599d1756d12514498f19331402d44cf5bda1fa9d1a662",

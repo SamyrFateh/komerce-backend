@@ -108,3 +108,36 @@ test('le périmètre délégué action exige la capacité sur le marché choisi'
   expect(state.denied).toBe(true);
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+describe('preuve du signal après mutation', () => {
+  const request = { role:'market_operator', market:'KM', ref:'KSG-000001', expected:'resolved' };
+  const session = { role:request.role, destinations:['action'], markets:[{market_code:'KM',capabilities:['dashboard.market.read']}] };
+  function page(offset, total, signals) {
+    return { scope:{market:{code:'KM'}}, pagination:{offset,total}, signals };
+  }
+
+  test('relit la référence exacte sur une page suivante', async () => {
+    const read=jest.fn().mockResolvedValueOnce(session)
+      .mockResolvedValueOnce(page(0,2,[{signal_ref:'KSG-000002',status:'resolved'}]))
+      .mockResolvedValueOnce(page(1,2,[{signal_ref:request.ref,status:'resolved'}]));
+    await expect(adapter.verifySignal(read,request)).resolves.toBe('confirmed');
+    expect(read.mock.calls[2][0]).toContain('offset=1&status=resolved');
+  });
+
+  test.each([
+    [page(0,0,[]),'absent'],
+    [page(0,1,[{signal_ref:request.ref,status:'open'}]),'different'],
+    [page(1,1,[{signal_ref:request.ref,status:'resolved'}]),'uncertain'],
+  ])('une lecture incomplète ou divergente ne confirme pas la mutation', async (payload, outcome) => {
+    const read=jest.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(payload);
+    await expect(adapter.verifySignal(read,request)).resolves.toBe(outcome);
+  });
+
+  test('distingue la révocation de session et le refus de la lecture', async () => {
+    const revoked=jest.fn().mockResolvedValue({...session,destinations:[]});
+    await expect(adapter.verifySignal(revoked,request)).resolves.toBe('refused');
+    expect(revoked).toHaveBeenCalledTimes(1);
+    const denied=jest.fn().mockResolvedValueOnce(session).mockRejectedValueOnce(Object.assign(Error('Refus'),{status:403}));
+    await expect(adapter.verifySignal(denied,request)).resolves.toBe('refused');
+  });
+});
