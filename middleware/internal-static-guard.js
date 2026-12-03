@@ -34,6 +34,12 @@ const INTERNAL_STATIC_DIR_SEGMENTS = new Set([
   'k6', 'harnais',
 ]);
 const INTERNAL_STATIC_FILENAMES = new Set(['package.json', 'package-lock.json']);
+// Deux assets applicatifs générés, et eux seuls, portent le nom docs.
+// Le dossier de documentation interne et les manifestes de provenance restent fermés.
+const V43_DOC_ASSETS = new Set([
+  '/dashboards/v43/docs/index.html',
+  '/dashboards/v43/docs/b5-reference.js',
+]);
 
 function isInternalStaticPath(reqPath) {
   const segments = String(reqPath || '').split('/').filter(Boolean);
@@ -54,9 +60,16 @@ function isLegacyDashboardPath(reqPath) {
 }
 
 function internalStaticGuard(req, res, next) {
-  if ((req.method === 'GET' || req.method === 'HEAD') &&
-      (isInternalStaticPath(req.path) ||
-        (isLegacyDashboardPath(req.path) && process.env.ADMIN_LEGACY_ENABLED !== '1'))) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const raw = String(req.path || '');
+  let decoded = raw;
+  try { decoded = decodeURIComponent(raw); } catch { /* Express traite l'URL invalide. */ }
+  const v43 = /^\/dashboards\/v43(?:\/|$)/i.test(decoded);
+  // Ce middleware précède express.static ; le garde de route HTML est trop tardif.
+  if (v43 && process.env.V43_FRONT !== '1') return res.status(404).end();
+  if (v43 && V43_DOC_ASSETS.has(raw)) return next();
+  if (isInternalStaticPath(v43 ? decoded : raw) ||
+      (isLegacyDashboardPath(raw) && process.env.ADMIN_LEGACY_ENABLED !== '1')) {
     return res.status(404).end();
   }
   next();

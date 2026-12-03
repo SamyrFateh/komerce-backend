@@ -313,6 +313,29 @@ describe('bootstrap/html-routes', () => {
       } finally { if (prev === undefined) delete process.env.V43_FRONT; else process.env.V43_FRONT = prev; }
     });
 
+    test('/admin : porte V43 seulement avec le flag, liens historiques et rollback inchangés', () => {
+      const previous = process.env.V43_FRONT;
+      try {
+        delete process.env.V43_FRONT;
+        const off = fakeRes();
+        app._routes['/admin']({ query: {} }, off);
+        expect(off._headers['X-Admin-Generation']).toBe('canonical');
+        process.env.V43_FRONT = '1';
+        const on = fakeRes();
+        app._routes['/admin']({ query: {} }, on);
+        expect(on._headers['X-Admin-Generation']).toBe('v43-r1');
+        expect(on.sendFile).toHaveBeenCalledWith(require('path').join(PUBLIC_DIR, 'dashboards', 'v43', 'index.html'), expect.any(Function));
+        for (const p of ['/admin/pilotage', '/admin/workspaces/accounting', '/admin/import-runtime', '/admin/workspaces/operations', '/admin/workspaces/shipping-customs']) {
+          const deep = fakeRes();
+          app._routes[p]({ query: { market: 'KM' } }, deep);
+          expect(deep._headers['X-Admin-Generation']).toBe('canonical');
+        }
+        const contextual = fakeRes();
+        app._routes['/admin']({ query: { market: 'KM' } }, contextual);
+        expect(contextual._headers['X-Admin-Generation']).toBe('canonical');
+      } finally { if (previous === undefined) delete process.env.V43_FRONT; else process.env.V43_FRONT = previous; }
+    });
+
     test('/admin/relais-live et /admin/hub-live (cockpits Live) servent le runtime Canonical', () => {
       expect(app._allRegistrations).toContain('/admin/relais-live');
       app._routes['/admin/relais-live']({}, fakeRes());

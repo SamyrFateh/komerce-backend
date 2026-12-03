@@ -2,12 +2,37 @@
 (async function () {
   'use strict';
   const main = document.getElementById('main');
+  const portalEntry = /^\/admin\/?$/.test(window.location?.pathname || '');
+  // Ces trois postes ont encore des lectures/gestes non raccordés à V43.
+  // Compatibilité temporaire sur la porte commune uniquement, jamais un droit.
+  const compatibilityLanding = new Map([
+    ['finance', '/admin/workspaces/accounting'],
+    ['sourcing', '/admin/import-runtime'],
+    ['support', '/admin/pilotage'],
+  ]);
+  let entryUser = null;
   const fetchJson = async url => {
+    if (url === '/api/auth/me' && entryUser) return entryUser;
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
     return r.json();
   };
   try {
+    if (portalEntry) {
+      try { entryUser = await fetchJson('/api/auth/me'); }
+      catch (err) {
+        if (err.status === 401) {
+          window.location.replace('/login.html?next=%2Fadmin');
+          return;
+        }
+        throw err;
+      }
+      const compatible = compatibilityLanding.get(entryUser?.role);
+      if (compatible) {
+        window.location.replace(compatible);
+        return;
+      }
+    }
     const state = await window.KomerceV43Data.load(fetchJson);
     if (state.denied) { main.innerHTML = '<section class="panel" data-v43-denied><h2>Accès refusé</h2><p class="muted">Ce rôle n’a pas accès au back-office V43.</p></section>'; return; }
     window.V43Render(state);

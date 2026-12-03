@@ -140,3 +140,31 @@ describe('B3 — legacy 0 inaccessible sans activation explicite', () => {
     expect((await request(buildPublicApp()).get('/dashboards/canonical/index.html')).status).toBe(200);
   });
 });
+
+describe('V43 — garde statique avant express.static et deux assets documentaires publics', () => {
+  const previous = process.env.V43_FRONT;
+  function buildPublicApp() {
+    const app = express();
+    app.use(internalStaticGuard);
+    app.use(express.static(require('path').join(__dirname, '..', '..', 'public')));
+    return app;
+  }
+  afterEach(() => {
+    if (previous === undefined) delete process.env.V43_FRONT;
+    else process.env.V43_FRONT = previous;
+  });
+  test.each(['/dashboards/v43/index.html', '/dashboards/v43/v43-boot.js', '/dashboards/v43/docs/index.html', '/dashboards/%7643/index.html'])('flag inactif : %s est fermé en GET et HEAD', async url => {
+    delete process.env.V43_FRONT;
+    expect((await request(buildPublicApp()).get(url)).status).toBe(404);
+    expect((await request(buildPublicApp()).head(url)).status).toBe(404);
+  });
+  test.each(['/dashboards/v43/index.html', '/dashboards/v43/docs/index.html', '/dashboards/v43/docs/b5-reference.js'])('flag actif : asset applicatif %s servi', async url => {
+    process.env.V43_FRONT = '1';
+    expect((await request(buildPublicApp()).get(url)).status).toBe(200);
+    expect((await request(buildPublicApp()).head(url)).status).toBe(200);
+  });
+  test.each(['/dashboards/v43/docs/provenance.json', '/dashboards/v43/docs/README.md', '/dashboards/v43/%64ocs/provenance.json', '/docs/doctrine/FEATURE_DOCTRINE.md'])('flag actif : %s reste interdit', async url => {
+    process.env.V43_FRONT = '1';
+    expect((await request(buildPublicApp()).get(url)).status).toBe(404);
+  });
+});
