@@ -27,7 +27,11 @@ describe('W Hub : requêtes exactes', () => {
   });
   test('réception 6-7, codes physiques 9', () => {
     expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
-    expect(W.receiptCheck('KM', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true, observations: '' })).toEqual(post(OP + '/supply/receipt-checks', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true }));
+    const observations=[{product_sku_id:'SKU',received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'QR'}];
+    expect(W.receiptCheck('KM',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations})).toEqual(post(OP+'/supply/receipt-checks',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations}));
+    expect(()=>W.receiptCheck('KM',{observations:'texte'})).toThrow(/structurées/);
+    expect(W.readSupply('KM')).toEqual({method:'GET',url:OP+'/supply'});
+    expect(W.readReceiptChecks('KM','P')).toEqual({method:'GET',url:OP+'/supply/receipt-checks?purchase_order_id=P'});
     expect(W.receiptQuality('KM', 'U', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' })).toEqual(post(OP + '/supply/receipts/U/quality', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' }));
     expect(W.physicalCode({ code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' })).toEqual(post('/api/hub/physical-codes/confirm', { code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' }));
   });
@@ -62,16 +66,16 @@ describe('formulaires et adaptateur', () => {
   test('aucune balise form ni gestionnaire inline ; réservés à l\'agent Hub ; gestes fermés toujours listés', () => {
     const h = V.gestures(H);
     expect(h).not.toMatch(/<form|\son\w+=/);
-    for (const k of ['preparePo', 'sentPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
-    expect(h).not.toMatch(/data-w="(authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels|submitPo|boxAdvance)"/); // portés par les boutons de la maquette (hub-gestures)
+    for (const k of ['preparePo', 'sentPo', 'receivePackage', 'receiptQuality', 'physicalCode', 'issueBoxLabel']) expect(h).toContain('data-w="' + k + '"');
+    expect(h).not.toMatch(/data-w="(receiptCheck|authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels|submitPo|boxAdvance|shipmentOpen|boxAttach|boxDetach)"/); // portés par les boutons de la maquette (hub-gestures)
     const c = V.gestures({ canWrite: false });
     expect(c).not.toContain('data-w=');
     expect(c).toContain('DECLARATIVE_RECEIVE_CLOSED');
   });
   test('adaptateur : identifiants serveur projetés sans calcul ; écriture seulement pour agent_hub', () => {
     const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
-    expect(T).toEqual({ canWrite: true, rights: { po: true, commitment: null, payment: null }, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, contents: [] }],
-      fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] });
+    expect(T).toEqual({ canWrite: true, rights: { po: true, commitment: null, payment: null }, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, shipmentStage: null, gross_weight_kg: null, contents: [] }],
+      fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null, issuedLabelCount: null, relay: null, rail: null }], shipments: [], anomalyLines: [] });
     expect(A.writeTargets({}, {}, { role: 'admin', markets: [] }).canWrite).toBe(false);
   });
   test('contrat : champs serveur lus ($d, $b, $f) présents dans le sérialiseur du dossier', () => {
@@ -79,3 +83,15 @@ describe('formulaires et adaptateur', () => {
     for (const k of ['unit_id', 'reference', 'state', 'shipment_ref', 'allocation_id', 'from_unit_id', 'from_unit_ref', 'order_ref', 'product', 'quantity', 'purchase_order_id', 'product_sku_id', 'relais_id']) expect(svc).toContain(k);
   });
 });
+
+test('C14 : dossiers ouverts du marché projetés sans inventer de transitaire, mode ou relais',()=>{
+ const H=A.writeTargets({}, {KM:{open_shipments:[{reference:'EXP-1',forwarder_name:null,transport_mode:null,box_count:0}]},CM:{open_shipments:[{reference:'HORS'}]}},{role:'agent_hub',markets:[{market_code:'KM'}]});
+ expect(H.shipments).toEqual([{market:'KM',reference:'EXP-1',forwarder:null,mode:null,boxCount:0}]);
+ const p=V.departurePanel(H,'KM','EXP-1');expect(p.current).toContain('EXP-1');expect(p.current).toContain('Non projeté');expect(p.nav).not.toContain('HORS');
+ expect(p.available).toContain('data-c14="shipment-attach"');expect(V.departurePanel({...H,canWrite:false},'KM','EXP-1').available).not.toContain('data-c14="shipment-attach"');
+ expect(V.gestures(H)).not.toContain('data-w="shipmentOpen"');
+});
+
+test('retour fournisseur : attestation exacte, sans mouvement ni remboursement',()=>{expect(W.supplierReturn('KM','LINE',{reference:' RET-1 ',quantity:'2',physical_confirmed:true})).toEqual({method:'POST',url:OP+'/supply/receipt-check-lines/LINE/returns',body:{reference:'RET-1',quantity:2,physical_confirmed:true}});});
+
+test('anomalies : lecture PO et writers canoniques, aucune notification implicite',()=>{expect(W.readAnomalies('P')).toEqual({method:'GET',url:'/api/purchasing/po/P/anomalies'});expect(W.reportAnomaly('P','L','Motif')).toEqual({method:'POST',url:'/api/purchasing/po/P/lines/L/anomaly',body:{reason:'Motif',notify_clients:false}});expect(W.resolveAnomaly('P','I',{reference:'PREUVE',action:'close_replacement'})).toEqual({method:'POST',url:'/api/purchasing/po/P/anomalies/I/resolve',body:{reference:'PREUVE',action:'close_replacement'}});});

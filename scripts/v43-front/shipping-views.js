@@ -16,24 +16,54 @@
   }
   const inp = (name, label, extra) => '<label class="field">' + label + '<input name="' + name + '" autocomplete="off"' + (extra || '') + '></label>';
   const btn = (kind, label) => '<button type="button" class="btn" data-w="' + kind + '">' + label + '</button><output data-w-out aria-live="polite"></output>';
-  /** Gestes de transit (lot C) : blocs dont les envois passent par V43ShippingWriter (W.*) ; la garde et le refus sont ceux du serveur (pas de balise form : CSP, pas de soumission native). */
+  const option = (value, label) => '<option value="' + esc(value) + '">' + esc(label) + '</option>';
+  const checkbox = (name, label) => '<label class="field"><input type="checkbox" name="' + name + '"> ' + label + '</label>';
+  const readOnly = role => !['admin', 'agent_hub', 'agent_transitaire'].includes(role);
+  const proof = () => inp('proof_ref', 'Référence de preuve', ' maxlength="240"');
+  function journeyProofs(detail) {
+    if (!detail) return '';
+    const ship = detail.shipment;
+    const boxes = detail.box_journey.boxes;
+    return '<p>' + esc(ship.reference) + ' · ' + esc(ship.stage) + '</p>'
+      + '<p>Suivi ' + v(ship.tracking_reference) + ' · Conteneur ' + v(ship.container_reference)
+      + ' · Connaissement ' + v(ship.bill_of_lading_ref) + '</p>'
+      + (boxes.length ? '<ul>' + boxes.map(box => '<li><strong>' + esc(box.reference) + '</strong>'
+        + (box.proofs.length ? '<ul>' + box.proofs.map(p => '<li>' + esc(p.event_type) + ' · ' + esc(p.proof_ref)
+          + ' · Acteur ' + esc(p.actor_id) + ' · ' + esc(p.occurred_at) + '</li>').join('') + '</ul>'
+          : ' · Aucun scan confirmé') + '</li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>');
+  }
   function gestures(s) {
-    if (!s.transit) return '';
-    const refs = [...new Set((s.customs ? s.customs.shipments : []).map(d => d.journey).filter(x => x != null))];
+    if (!s.transit || readOnly(s.role)) return '';
+    const hub = s.role !== 'agent_transitaire';
+    const carrier = s.role !== 'agent_hub';
+    const refs = (s.journeys || []).map(d => option(d.reference, d.stage)).join('');
     const parcels = s.transit.ready.concat(s.transit.inTransit).map(p => p.parcel).filter(x => x != null);
-    const dl = '<datalist id="v43Journeys">' + refs.map(r => '<option value="' + esc(r) + '">').join('') + '</datalist><datalist id="v43Parcels">' + parcels.map(r => '<option value="' + esc(r) + '">').join('') + '</datalist>';
-    return '<section class="panel" data-v43-gestures><h2>Gestes de transit</h2>' + dl
-      + '<div data-wform="boxScan"><h3>Scanner un carton</h3>' + inp('reference', 'Dossier international', ' list="v43Journeys"')
-      + '<label class="field">Étape<select name="event_type"><option value="HUB_HANDOVER">Remise du Hub (HUB_HANDOVER)</option><option value="CARRIER_ACCEPTED">Pris en charge (CARRIER_ACCEPTED)</option><option value="CARRIER_LOADED">Chargé (CARRIER_LOADED)</option></select></label>'
-      + inp('qr_code', 'Code du carton') + inp('proof_ref', 'Référence de preuve') + '<label class="field"><input type="checkbox" name="confirmed"> Je confirme le geste physique après scan</label>' + btn('boxScan', 'Confirmer le scan') + '</div>'
-      + '<div data-wform="transition"><h3>Changer l’étape du dossier</h3>' + inp('reference', 'Dossier international', ' list="v43Journeys"')
-      + '<label class="field">Nouvelle étape<select name="to_stage"><option value="handed_over">Remis au transitaire</option><option value="forwarder_received">Reçu par le transitaire</option><option value="in_transit">En transit</option><option value="arrived">Arrivé</option><option value="customs_released">Dédouané</option></select></label>'
-      + inp('proof_ref', 'Référence de preuve') + btn('transition', 'Changer l’étape') + '</div>'
+    const ref = () => inp('reference', 'Dossier international', ' list="v43Journeys" value="' + esc(s.journey?.shipment.reference) + '"');
+    return '<section class="panel" data-v43-gestures><h2>' + (hub && !carrier ? 'Remise au transitaire' : 'Poste transitaire') + '</h2>'
+      + '<datalist id="v43Journeys">' + refs + '</datalist><datalist id="v43Parcels">' + parcels.map(r => option(r, '')).join('') + '</datalist>'
+      + (s.journeys === null ? '<p role="status">Liste des dossiers indisponible. Saisissez une référence connue.</p>' : '')
+      + '<div data-wform="readJourney">' + ref() + btn('readJourney', 'Ouvrir le dossier') + journeyProofs(s.journey) + '</div>'
+      + '<div data-wform="boxScan"><h3>Scanner une KomBox</h3>' + ref()
+      + '<label class="field">Geste<select name="event_type">' + (hub ? option('HUB_HANDOVER', 'Remise par le Hub') : '')
+      + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') : '') + '</select></label>'
+      + inp('qr_code', 'Code du carton') + proof() + checkbox('confirmed', 'Je confirme le geste physique après scan') + btn('boxScan', 'Confirmer le scan') + '</div>'
+      + '<div data-wform="transition"><h3>Valider une étape du dossier</h3>' + ref()
+      + '<label class="field">Nouvelle étape<select name="to_stage">' + (hub ? option('handed_over', 'Remis au transitaire') : '')
+      + (carrier ? option('forwarder_received', 'Reçu par le transitaire') + option('in_transit', 'Départ confirmé') + option('arrived', 'Arrivé') : '')
+      + (s.role === 'admin' ? option('customs_released', 'Dédouané') : '') + (hub ? option('local_delivery', 'Acheminement local') : '') + '</select></label>'
+      + (hub ? '<div data-transition-fields="handed_over">' + inp('forwarder_name', 'Transitaire', ' maxlength="180"')
+        + '<label class="field">Transport<select name="transport_mode">' + option('', 'Choisir le mode') + option('sea', 'Maritime')
+        + option('air', 'Aérien') + '</select></label></div>' : '')
+      + (carrier ? '<div data-transition-fields="in_transit" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime et son départ') + '</div>' : '')
+      + proof() + btn('transition', 'Valider l’étape') + '</div>'
+      + (carrier ? '<div data-wform="tracking"><h3>Renseigner le suivi</h3>' + ref()
+        + inp('tracking_reference', 'Référence de suivi', ' maxlength="160"') + inp('container_reference', 'Conteneur', ' maxlength="160"')
+        + inp('bill_of_lading_ref', 'Connaissement', ' maxlength="160"') + proof() + btn('tracking', 'Enregistrer le suivi') + '</div>' : '')
       + '<div data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div></section>';
   }
   function others(s) {
     const g = gestures(s);
-    if (!s.customs || s.role === 'agent_transitaire') return g ? '<details open><summary>Autres actions</summary>' + g + '</details>' : '';
+    if (!s.customs || s.role === 'agent_transitaire' || s.fromHub) return g ? '<details open><summary>Autres actions</summary>' + g + '</details>' : '';
     const rows = s.customs.shipments.map(d => '<tr><td>' + v(d.ref) + '</td><td>' + v(d.transitaire) + '</td><td>' + v(d.mode) + '</td><td>' + v(d.cif, 'KMF') + '</td><td>' + v(d.customs, 'KMF') + '</td><td>' + v(d.freight, 'KMF') + '</td><td>' + v(d.parcels) + '</td><td>' + (d.active ? v(d.status) : 'Inactif') + '</td></tr>').join('');
     return '<details' + (g ? ' open' : '') + '><summary>Autres actions</summary>' + g + '<section class="panel"><h2>Dossiers de douane du marché</h2><p class="muted" data-shipping-candidates>Colis sans dossier : ' + esc(s.customs.candidates) + '</p>'
       + '<div class="sheet"><table class="table"><thead><tr><th>Dossier</th><th>Transitaire</th><th>Mode</th><th>Valeur CIF</th><th>Droits payés</th><th>Fret</th><th>Colis liés</th><th>État</th></tr></thead><tbody>'
@@ -43,7 +73,7 @@
     const { E, ref } = instance(s, tab);
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    el.innerHTML = heading + (s.transit ? ref.body() : '<div class="panel"><h2>Expéditions</h2>' + NPT + '</div>');
+    el.innerHTML = s.fromHub ? '<h1>Expédition · ' + esc(s.market) + '</h1>' : heading + (s.transit ? ref.body() : '<div class="panel"><h2>Expéditions</h2>' + NPT + '</div>');
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     if (slot) slot.innerHTML = others(s);
     return E;

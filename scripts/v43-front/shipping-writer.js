@@ -4,7 +4,8 @@
  * une réponse 2xx est suivie d'une RELECTURE (GET du module), jamais d'une mise à jour locale ; un refus rend le statut, le `code` et le message du serveur tels quels.
  * Routes (routes/admin-shipping-customs-workspace.js) :
  *   boxScan        POST …/market/:m/international/:ref/box-scan   {event_type, qr_code, confirmed:true, proof_ref}  (hub-box-custody-scans.confirmBoxScan)
- *   transition     POST …/market/:m/international/:ref/transition {to_stage, proof_ref?}
+ *   transition     POST …/market/:m/international/:ref/transition {to_stage, proof_ref?, forwarder_name?, transport_mode?, container_sealed?}
+ *   tracking       POST …/market/:m/international/:ref/tracking   {proof_ref?, tracking_reference?, container_reference?, bill_of_lading_ref?}
  *   confirmTransit POST …/market/:m/parcels/:ref/confirm-transit  {notes?}
  */
 (function (root) {
@@ -16,7 +17,22 @@
   /** Scan d'un carton (HUB_HANDOVER, CARRIER_ACCEPTED, CARRIER_LOADED) ; `confirmed` n'est vrai que si la case a été cochée. */
   const boxScan = (market, ref, f) => ({ method: 'POST', url: url(market, 'international', ref, 'box-scan'),
     body: withProof({ event_type: s(f.event_type).toUpperCase(), qr_code: s(f.qr_code), confirmed: f.confirmed === true }, f) });
-  const transition = (market, ref, f) => ({ method: 'POST', url: url(market, 'international', ref, 'transition'), body: withProof({ to_stage: s(f.to_stage) }, f) });
+  function transition(market, ref, f) {
+    const body = withProof({ to_stage: s(f.to_stage) }, f);
+    if (body.to_stage === 'handed_over') {
+      if (s(f.forwarder_name)) body.forwarder_name = s(f.forwarder_name);
+      if (s(f.transport_mode)) body.transport_mode = s(f.transport_mode);
+    }
+    if (body.to_stage === 'in_transit' && f.container_sealed === true) body.container_sealed = true;
+    return { method: 'POST', url: url(market, 'international', ref, 'transition'), body };
+  }
+  function tracking(market, ref, f) {
+    const body = withProof({}, f);
+    for (const field of ['tracking_reference', 'container_reference', 'bill_of_lading_ref']) {
+      if (s(f[field])) body[field] = s(f[field]);
+    }
+    return { method: 'POST', url: url(market, 'international', ref, 'tracking'), body };
+  }
   const confirmTransit = (market, ref, f) => ({ method: 'POST', url: url(market, 'parcels', ref, 'confirm-transit'), body: s(f && f.notes) ? { notes: s(f.notes) } : {} });
   /** Envoi : `send(url, init)` = fetch. Aucun effet local ; refus = { ok:false, status, code, message } du serveur. */
   async function run(send, req) {
@@ -27,6 +43,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { boxScan, transition, confirmTransit, run };
+  const api = { boxScan, transition, tracking, confirmTransit, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43ShippingWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

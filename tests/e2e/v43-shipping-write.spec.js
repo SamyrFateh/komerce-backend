@@ -9,6 +9,9 @@ const { test, expect } = require('@playwright/test');
 const { mountShipping } = require('./pixel-v43/app-shipping');
 const models = { KM: { name: 'Marché KM', currency: 'KMF', rows: [{ ref: 'COL-1', stage: 'FORWARDER', units: 2, health: 'GREEN', cause: null }, { ref: 'EXP-1', stage: 'CUSTOMS', units: 1, health: 'GREEN', cause: null }] } };
 const WS = '/api/admin/workspaces/shipping-customs/market/KM';
+const onJourney = async (_market, ref) => ({ json: ref
+  ? { shipment: { reference: ref, stage: 'forwarder_received' }, box_journey: { boxes: [] } }
+  : { shipments: [{ reference: 'INT-77', stage: 'forwarder_received' }] } });
 const wsReads = reads => reads.filter(u => u === WS).length;
 
 test('scan carton : refus serveur affiché tel quel, saisie conservée ; puis succès, un seul envoi malgré le double clic, relecture', async ({ page }) => {
@@ -18,7 +21,7 @@ test('scan carton : refus serveur affiché tel quel, saisie conservée ; puis su
     await new Promise(r => setTimeout(r, 400));
     return { status: 201, json: { ok: true, result: {} } };
   };
-  await mountShipping(page, { role: 'admin', markets: ['KM'], models, reads, writes, onWrite });
+  await mountShipping(page, { role: 'admin', markets: ['KM'], models, reads, writes, onJourney, onWrite });
   const box = page.locator('[data-wform="boxScan"]');
   await expect(box).toBeVisible();
   await box.locator('[name=reference]').fill('INT-77');
@@ -40,7 +43,7 @@ test('scan carton : refus serveur affiché tel quel, saisie conservée ; puis su
 
 test('étape du dossier et transit d\'un colis : routes et corps exacts, relecture après 2xx', async ({ page }) => {
   const reads = [], writes = [];
-  await mountShipping(page, { role: 'agent_transitaire', markets: ['KM'], models, reads, writes, onWrite: async () => ({ status: 200, json: { ok: true, result: {} } }) });
+  await mountShipping(page, { role: 'agent_transitaire', markets: ['KM'], models, reads, writes, onJourney, onWrite: async () => ({ status: 200, json: { ok: true, result: {} } }) });
   const tr = page.locator('[data-wform="transition"]');
   await tr.locator('[name=reference]').fill('INT-77');
   await tr.locator('[name=to_stage]').selectOption('in_transit');
@@ -72,4 +75,158 @@ test('C15–C18 : scan en vol, transition concurrente refusée et marché verrou
   } finally { release(); }
   await expect(box.locator('[data-w-out]')).toHaveText('CUSTODY_REFUSED · Refus serveur');
   await expect(box.locator('[name=qr_code]')).toHaveValue('KB-1');await expect(page.locator('#market')).toBeEnabled();
+});
+
+test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ puis fermeture attestée', async ({ page }) => {
+  const reads = [], writes = [];
+  let tracking, stage = 'handed_over';
+  await mountShipping(page, {
+    role: 'agent_transitaire', markets: ['KM'], models, reads, writes,
+    onJourney: async (market, ref) => ref ? { json: {
+      shipment: { reference: ref, stage, tracking_reference: tracking },
+      box_journey: { boxes: [{ reference: 'KB-1', proofs: [
+        { event_type: 'HUB_HANDOVER', proof_ref: 'REMISE-77', actor_id: 'hub-1' },
+        { event_type: 'CARRIER_LOADED', proof_ref: 'CHARGE-77', actor_id: 'carrier-1' }
+      ] }] }
+    } } : onJourney(market, ref),
+    onWrite: async (_method, path, body) => {
+      if (path.endsWith('/tracking')) tracking = body.tracking_reference;
+      else if (body.to_stage === 'in_transit' && !body.container_sealed) return { status: 409, json: { code: 'JOURNEY_CONTAINER_SEAL_REQUIRED', error: 'Attestation requise' } };
+      else if (body.to_stage) stage = body.to_stage;
+      return { json: { ok: true } };
+    }
+  });
+  const reader = page.locator('[data-wform="readJourney"]');
+  await reader.locator('[name=reference]').fill('INT-77');
+  await reader.getByRole('button', { name: 'Ouvrir le dossier' }).click();
+  await expect(reader).toContainText('REMISE-77 · Acteur hub-1');
+  await expect(reader).toContainText('CHARGE-77 · Acteur carrier-1');
+  await expect(page.locator('[name=event_type] option[value=HUB_HANDOVER]')).toHaveCount(0);
+  const box = page.locator('[data-wform="boxScan"]');
+  await box.locator('[name=event_type]').selectOption('CARRIER_ACCEPTED');
+  await box.locator('[name=qr_code]').fill('KOMBOX-QR-1');
+  await box.locator('[name=proof_ref]').fill('PRISE-77');
+  await box.locator('[name=confirmed]').check();
+  await box.getByRole('button').click();
+  await expect(box.locator('output')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  const transition = page.locator('[data-wform="transition"]');
+  await transition.locator('[name=proof_ref]').fill('RECU-77');
+  await transition.getByRole('button').click();
+  await expect(reader).toContainText('forwarder_received');
+  const fields = page.locator('[data-wform="tracking"]');
+  await fields.locator('[name=tracking_reference]').fill('SUIVI-77');
+  await fields.locator('[name=container_reference]').fill('CONT-77');
+  await fields.locator('[name=proof_ref]').fill('DOC-77');
+  await fields.getByRole('button').click();
+  await expect(reader).toContainText('SUIVI-77');
+  await box.locator('[name=event_type]').selectOption('CARRIER_LOADED');
+  await box.locator('[name=qr_code]').fill('KOMBOX-QR-1');
+  await box.locator('[name=proof_ref]').fill('CHARGE-77');
+  await box.locator('[name=confirmed]').check();
+  await box.getByRole('button').click();
+  await expect(box.locator('output')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await transition.locator('[name=to_stage]').selectOption('in_transit');
+  await transition.locator('[name=proof_ref]').fill('DEPART-77');
+  await transition.getByRole('button').click();
+  await expect(transition.locator('output')).toHaveText('JOURNEY_CONTAINER_SEAL_REQUIRED · Attestation requise');
+  await expect(transition.locator('[name=proof_ref]')).toHaveValue('DEPART-77');
+  await transition.locator('[name=container_sealed]').check();
+  await transition.getByRole('button').click();
+  await expect(transition.locator('output')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await transition.locator('[name=to_stage]').selectOption('arrived');
+  await transition.locator('[name=proof_ref]').fill('ARRIVEE-77');
+  await transition.getByRole('button').click();
+  await expect(reader).toContainText('arrived');
+  expect(writes.map(x => x.body)).toEqual([
+    { event_type: 'CARRIER_ACCEPTED', qr_code: 'KOMBOX-QR-1', confirmed: true, proof_ref: 'PRISE-77' },
+    { to_stage: 'forwarder_received', proof_ref: 'RECU-77' },
+    { proof_ref: 'DOC-77', tracking_reference: 'SUIVI-77', container_reference: 'CONT-77' },
+    { event_type: 'CARRIER_LOADED', qr_code: 'KOMBOX-QR-1', confirmed: true, proof_ref: 'CHARGE-77' },
+    { to_stage: 'in_transit', proof_ref: 'DEPART-77' },
+    { to_stage: 'in_transit', proof_ref: 'DEPART-77', container_sealed: true },
+    { to_stage: 'arrived', proof_ref: 'ARRIVEE-77' }
+  ]);
+  expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(7);
+});
+
+test('C15 depuis le Hub : chargement du dossier, scan de remise, mode et transitaire, puis relecture', async ({ page }) => {
+  const reads = [], writes = [];
+  let handedOver = false;
+  await mountShipping(page, {
+    role: 'agent_hub', markets: ['KM'], models, reads, writes,
+    query: '?from=hub&market=KM&reference=INT-77',
+    onJourney: async (market, ref) => ref ? { json: {
+      shipment: { reference: ref, stage: handedOver ? 'handed_over' : 'hub_ready' },
+      box_journey: { boxes: [{ reference: 'KB-1', proofs: writes.length ? [
+        { event_type: 'HUB_HANDOVER', proof_ref: 'SCAN-77', actor_id: 'hub-1' }
+      ] : [] }] }
+    } } : onJourney(market, ref),
+    onWrite: async (_method, path, body) => {
+      if (path.endsWith('/transition')) handedOver = body.to_stage === 'handed_over';
+      return { json: { ok: true } };
+    }
+  });
+  const reader = page.locator('[data-wform="readJourney"]');
+  const box = page.locator('[data-wform="boxScan"]');
+  await expect(box.locator('[name=reference]')).toHaveValue('INT-77');
+  await expect(page.locator('[data-wform="tracking"]')).toHaveCount(0);
+  await box.locator('[name=qr_code]').fill('KOMBOX-QR-1');
+  await box.locator('[name=proof_ref]').fill('SCAN-77');
+  await box.locator('[name=confirmed]').check();
+  await box.getByRole('button').click();
+  await expect(reader).toContainText('SCAN-77 · Acteur hub-1');
+
+  const step = page.locator('[data-wform="transition"]');
+  await step.locator('[name=forwarder_name]').fill('Transit Pro');
+  await step.locator('[name=transport_mode]').selectOption('sea');
+  await step.locator('[name=proof_ref]').fill('REMISE-77');
+  await step.getByRole('button').click();
+  await expect(reader).toContainText('handed_over');
+  expect(writes.map(x => x.body)).toEqual([
+    { event_type: 'HUB_HANDOVER', qr_code: 'KOMBOX-QR-1', confirmed: true, proof_ref: 'SCAN-77' },
+    { to_stage: 'handed_over', forwarder_name: 'Transit Pro', transport_mode: 'sea', proof_ref: 'REMISE-77' }
+  ]);
+  expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(3);
+});
+
+test('après écriture confirmée, une relecture du dossier en échec retire les écritures de l’écran', async ({ page }) => {
+  const writes = [];
+  await mountShipping(page, {
+    role: 'agent_transitaire', markets: ['KM'], models, writes,
+    onJourney: (market, ref) => ref && writes.length ? { status: 503, json: {} } : onJourney(market, ref),
+    onWrite: async () => ({ json: { ok: true } })
+  });
+  const step = page.locator('[data-wform="transition"]');
+  await step.locator('[name=reference]').fill('INT-77');
+  await step.locator('[name=to_stage]').selectOption('arrived');
+  await step.locator('[name=proof_ref]').fill('ARRIVEE-77');
+  await step.getByRole('button').click();
+  await expect(page.locator('main [role=status]')).toContainText('Enregistré par le serveur');
+  await expect(page.locator('[data-w]')).toHaveCount(0);
+  expect(writes).toEqual([{ method: 'POST', path: WS + '/international/INT-77/transition',
+    body: { to_stage: 'arrived', proof_ref: 'ARRIVEE-77' } }]);
+});
+
+test('C18 depuis le Hub : retrouver un dossier après la remise et valider l’acheminement local', async ({ page }) => {
+  const writes = [];
+  await mountShipping(page, {
+    role: 'agent_hub', markets: ['KM'], models, writes,
+    query: '?from=hub&market=KM',
+    onJourney: async (_market, ref) => ({ json: ref
+      ? { shipment: { reference: ref, stage: writes.length ? 'local_delivery' : 'customs_released' }, box_journey: { boxes: [] } }
+      : { shipments: [{ reference: 'INT-77', stage: 'customs_released' }] } }),
+    onWrite: async () => ({ json: { ok: true } })
+  });
+  const reader = page.locator('[data-wform="readJourney"]');
+  await expect(page.locator('#v43Journeys option[value=INT-77]')).toHaveCount(1);
+  await reader.locator('[name=reference]').fill('INT-77');
+  await reader.getByRole('button').click();
+  await expect(reader).toContainText('customs_released');
+  const step = page.locator('[data-wform="transition"]');
+  await step.locator('[name=to_stage]').selectOption('local_delivery');
+  await step.locator('[name=proof_ref]').fill('LOCAL-77');
+  await step.getByRole('button').click();
+  await expect(reader).toContainText('local_delivery');
+  expect(writes).toEqual([{ method: 'POST', path: WS + '/international/INT-77/transition',
+    body: { to_stage: 'local_delivery', proof_ref: 'LOCAL-77' } }]);
 });

@@ -4,16 +4,36 @@
   const main = document.getElementById('main');
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
+    if (!r.ok) {
+      const body = await r.json().catch(() => null);
+      const message = body?.error || body?.message || 'Lecture refusée (' + r.status + ').';
+      const e = new Error((body?.code ? body.code + ' · ' : '') + message);
+      e.status = r.status;
+      throw e;
+    }
     return r.json();
   };
   const clearActions = () => { const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
+  const A = window.V43ShippingAdapter;
+  const entry = new URLSearchParams(location.search);
+  const fromHub = entry.get('from') === 'hub';
+  const initialMarket = fromHub ? entry.get('market') : undefined;
+  const initialJourney = fromHub ? entry.get('reference') : null;
+  async function load(market) {
+    const next = await A.load(fetchJson, { market, fromHub });
+    if (next.transit && ['admin', 'agent_hub', 'agent_transitaire'].includes(next.role)) {
+      try { next.journeys = (await A.loadJourneys(fetchJson, next.market)).shipments; }
+      catch (e) { next.journeys = null; }
+    }
+    return next;
+  }
   const draw = () => window.V43ShippingViews.render(main, state, tab);
   try {
-    state = await window.V43ShippingAdapter.load(fetchJson, {});
+    state = await load(initialMarket);
     if (state.denied) { denied(); return; }
+    if (initialJourney && state.transit) state.journey = await A.loadJourney(fetchJson, state.market, initialJourney);
     draw();
     document.addEventListener('click', ev => {
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
@@ -30,19 +50,29 @@
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
       if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const market = state.market;
-      const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
-      if (!Object.hasOwn(factories, kind)) return;
-      const req = factories[kind]();
+      f.reference = f.reference.trim();
+      if (!f.reference) { out.textContent = 'Saisissez une référence.'; return; }
+      const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
+      if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
       out.textContent = 'Envoi en cours…';
       try {
-        const r = await W.run(fetch, req);
+        if (kind === 'readJourney') {
+          try {
+            state.journey = await A.loadJourney(fetchJson, market, f.reference);
+            draw();
+          } catch (e) { out.textContent = e.message; }
+          return;
+        }
+        const r = await W.run(fetch, factories[kind]());
         const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
         if (!r.ok) { out.textContent = msg; return; }
         try {
-          const fresh = await window.V43ShippingAdapter.load(fetchJson, { market });
+          const fresh = await load(market);
           if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');
+          const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
+          if (journeyRef) fresh.journey = await A.loadJourney(fetchJson, market, journeyRef);
           state = fresh; draw();
           const again = document.querySelector('[data-wform="' + kind + '"] [data-w-out]');
           if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
@@ -53,6 +83,13 @@
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
     document.addEventListener('change', async ev => {
+      if (ev.target?.name === 'to_stage') {
+        ev.target.closest('[data-wform]').querySelectorAll('[data-transition-fields]').forEach(fields => {
+          fields.hidden = fields.dataset.transitionFields !== ev.target.value;
+          const seal = fields.querySelector('[name="container_sealed"]');
+          if (seal) seal.checked = false;
+        });
+      }
       if (!ev.target || ev.target.id !== 'market' || !state) return;
       if (busy) { ev.target.value = state.market; return; }
       busy = true;
@@ -60,7 +97,7 @@
         tab = '';
         const market = ev.target.value;
         clearActions();
-        const fresh = await window.V43ShippingAdapter.load(fetchJson, { market });
+        const fresh = await load(market);
         if (fresh.denied || fresh.market !== market) { denied(); return; }
         state = fresh; draw();
       } catch (e) { denied(); } finally { busy = false; }

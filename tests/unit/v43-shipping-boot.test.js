@@ -80,7 +80,7 @@ describe('verrou de poste transit C15–C18', () => {
     const selector={id:'market',value:'KM',disabled:false,isConnected:true}, slot={innerHTML:'actions'};
     h.document.getElementById=id=>id==='market'?selector:id==='other-actions'?slot:h.main;
     function control(kind) {
-      const out={textContent:''}, form={querySelector:()=>out,querySelectorAll:()=>[]};
+      const out={textContent:''}, form={querySelector:()=>out,querySelectorAll:()=>[{name:'reference',value:'INT-77'}]};
       const b={disabled:false,isConnected:true,closest:()=>form,getAttribute:()=>kind};
       return {out,b,click:()=>write({target:{closest:()=>b}})};
     }
@@ -100,7 +100,7 @@ describe('verrou de poste transit C15–C18', () => {
     const t=await start('agent_transitaire',async()=>({denied:true})),a=t.control('boxScan');
     const p=a.click();t.finish({ok:true});await p;
     expect(t.slot.innerHTML).toBe('');expect(t.h.main.innerHTML).toContain('relecture impossible');
-    expect(t.load).toHaveBeenLastCalledWith(expect.any(Function),{market:'KM'});
+    expect(t.load).toHaveBeenLastCalledWith(expect.any(Function),{market:'KM',fromHub:false});
     await t.control('transition').click();expect(t.run).toHaveBeenCalledTimes(1);
   });
   test('responsable marché en consultation : aucune écriture',async()=>{
