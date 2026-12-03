@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'fd9674a578f25ff0222165440a86b94380341592'
+          ref: '9757c3531253c8a66f7810f0314e8bcfc6f2961f'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -41,6 +41,12 @@ jobs:
         run: |
           node scripts/gen-route-registry.js
           npm run contract:generate
-          git diff --stat -- docs/contract
-          git diff -- docs/contract/openapi.json docs/contract/DEBT.md
-          node -e 'const fs=require("fs"),crypto=require("crypto");for(const p of ["docs/contract/openapi.json","docs/contract/DEBT.md"]){const b=fs.readFileSync(p);console.log("CONTRACTSHA",p,crypto.createHash("sha256").update(b).digest("hex"))}'
+          test "$(sha256sum docs/contract/openapi.json | cut -d' ' -f1)" = "7f349836f3744a46fe95bbe654a2a54478c21b6903558ded1d938b72e8b235ed"
+          test "$(sha256sum docs/contract/DEBT.md | cut -d' ' -f1)" = "c25bda726bfef77b3dfaf9a0b560188edf081c36d857b0c5993f613f49b927e3"
+          git diff --exit-code -- docs/contract
+          git restore docs/_generated/route-registry.json
+      - name: Canonical quick preflight against convergence
+        run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted shell and B5 functional paths
+        run: npx playwright test v43-shell v43-b5 --grep-invert 'pixel' --workers=1
