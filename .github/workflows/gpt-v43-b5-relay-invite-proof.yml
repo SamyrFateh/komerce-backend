@@ -1,0 +1,34 @@
+name: B5 delegated relay invitation proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-b5-relay-invite
+    paths:
+      - '.github/workflows/gpt-v43-b5-relay-invite-proof.yml'
+permissions:
+  contents: read
+jobs:
+  relay-invite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f0bf265fbe5272184c01fb8e0e8468cf2b9dabcd'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Delegated invitation and existing network guards
+        run: |
+          test "$(git rev-parse HEAD)" = "f0bf265fbe5272184c01fb8e0e8468cf2b9dabcd"
+          npx jest --runInBand --no-coverage tests/unit/delegated-relay-agent-provisioning.test.js tests/unit/market-delegation-network-routes.test.js tests/unit/market-delegation-network-service.test.js
+      - name: Canonical quick preflight against report parent
+        run: npm run pr:preflight -- --quick --base 8081e26293d6f6f684bc84f5297ec0c3dbb80e31
