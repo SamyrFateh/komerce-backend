@@ -489,20 +489,90 @@ async function insertReceipt(db, columns) {
   }
 }
 
+// Preuve immuable d'une réception, d'un refus ou d'un contrôle. Le résultat
+// initial est conservé même si une contre-écriture modifie ensuite le solde.
+async function receiptOperationProof(db, { actorId, marketId, operationKey, type, expected = null }) {
+  if (!actorId || !marketId || !['receipt','control'].includes(type) || typeof operationKey !== 'string' ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(operationKey)) {
+    throw new CashCustodyError('custody_operation_key_invalid', 'Acteur, marché et clé requis.', 400);
+  }
+  const { rows } = await db.query(
+    `SELECT a.payload_after->'receipt_request' AS request,
+            a.payload_after->'receipt_result' AS result,
+            (a.payload_after->'receipt_request' = $4::jsonb) AS same_request,
+            (a.actor_user_id = $2::uuid AND a.market_id = $3::uuid
+              AND a.action IN ('CASH_TRANSFER_RECEIVED','CASH_TRANSFER_REFUSED','CASH_FINAL_CONTROLLED')) AS same_scope,
+            a.action, r.id AS receipt_id, r.kind, r.actor_id, r.amount_kmf::text,
+            r.received_amount::text, r.received_currency, r.proof_ref, r.proof_url, r.reason,
+            d.deposit_ref, d.amount_kmf::text AS announced_kmf, d.movement_kind
+       FROM market_delegation_audit a
+       LEFT JOIN cash_custody_receipts r ON r.id::text = a.payload_after->>'receipt_fact_id'
+         AND r.actor_id = $2::uuid AND r.market_id = $3::uuid
+       LEFT JOIN cash_deposits d ON d.id = r.deposit_id AND d.market_id = r.market_id
+      WHERE a.payload_after->>'receipt_operation_key' = $1 LIMIT 2`,
+    [operationKey, actorId, marketId, expected===null?null:JSON.stringify(expected)]);
+  if (!rows.length) return null;
+  const r=rows[0], q=r.request, p=r.result;
+  const fail=()=>{throw new CashCustodyError('custody_receipt_operation_conflict','Clé ou preuve de réception/contrôle incohérente.',409);};
+  if(rows.length!==1||r.same_scope!==true||(expected!==null&&r.same_request!==true)||
+     !q||!p||q.type!==type||q.actor!==actorId||q.market!==marketId||r.actor_id!==actorId||
+     !r.receipt_id||r.deposit_ref!==q.deposit_ref||p.deposit_ref!==q.deposit_ref)fail();
+  if(type==='control'){
+    if(r.action!=='CASH_FINAL_CONTROLLED'||r.kind!=='CONTROL'||p.control_id!==r.receipt_id||
+       Number(r.amount_kmf)!==p.controlled_kmf||Number(r.amount_kmf)!==q.controlled_kmf||
+       p.state!==(p.controlled_kmf>0?'CLOSED':'CONTROL_REJECTED')||r.reason!==q.reason)fail();
+  }else if(q.outcome==='refused'){
+    if(r.action!=='CASH_TRANSFER_REFUSED'||r.kind!=='REFUSED'||p.receipt_id!==r.receipt_id||
+       p.state!=='REFUSED'||Number(r.amount_kmf)!==0||r.reason!==q.reason)fail();
+  }else if(q.outcome==='received'){
+    if(r.action!=='CASH_TRANSFER_RECEIVED'||r.kind!=='RECEIVED'||p.receipt_id!==r.receipt_id||
+       Number(r.received_amount)!==q.received_amount||Number(r.amount_kmf)!==p.received_kmf||
+       r.received_currency!==p.received_currency||r.proof_ref!==q.proof_ref||r.proof_url!==q.proof_url||
+       !['FINAL','TRANSFER'].includes(r.movement_kind)||
+       roundToMinorUnit(Number(r.announced_kmf)-Number(r.amount_kmf),2)!==p.discrepancy_kmf||
+       p.state!==(r.movement_kind==='FINAL'?'TO_CONTROL':p.discrepancy_kmf>0?'ACCEPTED_PARTIAL':'ACCEPTED'))fail();
+  }else fail();
+  return {request:q,result:p};
+}
+async function receiptRetry(db, {actorId,marketId,operationKey,expectedActor,type,request}){
+  if(expectedActor!=null&&expectedActor!==actorId)throw new CashCustodyError('custody_actor_changed','Acteur modifié depuis la préparation.',409);
+  if(operationKey==null)return {replay:null,evidence:()=>({})};
+  if(!actorId||!marketId||expectedActor!==actorId||typeof operationKey!=='string'||
+     !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(operationKey))throw new CashCustodyError('custody_operation_key_invalid','Clé et acteur requis.',400);
+  const decimal=(v,allowZero)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&(allowZero||v>0)&&v<1e12&&Number(v.toFixed(2))===v;
+  if(type==='control'?!decimal(request.controlled_kmf,true):
+    !['received','refused'].includes(request.outcome)||(request.outcome==='received'&&!decimal(request.received_amount,false)))throw new CashCustodyError('custody_receipt_payload_invalid','Montant ou geste invalide.',400);
+  const text=v=>v===null||typeof v==='string';
+  if(typeof request.deposit_ref!=='string'||!request.deposit_ref||
+     !text(request.reason)||(type==='receipt'&&(!text(request.proof_ref)||!text(request.proof_url)||
+     (request.outcome==='received'?request.reason!==null:request.received_amount!==null||request.proof_ref!==null||request.proof_url!==null)))) {
+    throw new CashCustodyError('custody_receipt_payload_invalid','Contenu de réception/contrôle invalide.',400);
+  }
+  const exact={actor:actorId,market:marketId,type,...request};
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-custody-receipt:'+operationKey]);
+  const prior=await receiptOperationProof(db,{actorId,marketId,operationKey,type,expected:exact});
+  return {replay:prior?.result||null,evidence:(result,id)=>({receipt_operation_key:operationKey,receipt_request:exact,receipt_result:result,receipt_fact_id:id})};
+}
+
 /**
  * Réception (acceptation totale/partielle) ou refus par le destinataire désigné (TRANSFER) ou par
  * un tiers habilité distinct du remettant (FINAL, preuve obligatoire). Le montant reçu est saisi
  * dans la devise figée de la remise ; le taux et le KMF sont recalculés par la base. Le plafond
  * de détention du receveur est vérifié AVANT que la responsabilité ne lui soit transférée.
  */
-async function recordReceipt(db, { actorId, marketId, depositRef, outcome, receivedAmount = null, proofRef = null, proofUrl = null, reason = null, correlationId = null }) {
+async function recordReceipt(db, { actorId, marketId, depositRef, outcome, receivedAmount = null, proofRef = null, proofUrl = null, reason = null, correlationId = null, operationKey = null, expectedActor = null }) {
+  const retry=await receiptRetry(db,{actorId,marketId,operationKey,expectedActor,type:'receipt',request:{
+    deposit_ref:depositRef,outcome,received_amount:receivedAmount==null?null:Number(receivedAmount),proof_ref:proofRef,proof_url:proofUrl,reason
+  }});
+  if(retry.replay)return retry.replay;
   const deposit = await lockDeposit(db, marketId, depositRef);
   if (!['received', 'refused'].includes(outcome)) throw new CashCustodyError('custody_outcome_invalid', 'outcome : received ou refused.');
   if (outcome === 'refused') {
     const row = await insertReceipt(db, { depositId: deposit.id, marketId, kind: 'REFUSED', actorId, reason });
+    const result={ deposit_ref: depositRef, state: 'REFUSED', receipt_id: row.id };
     await audit(db, { actorUserId: actorId, marketId, capability: RECEIVE_CAPABILITY, action: 'CASH_TRANSFER_REFUSED',
-      after: { deposit_ref: depositRef, reason }, correlationId });
-    return { deposit_ref: depositRef, state: 'REFUSED', receipt_id: row.id };
+      after: { deposit_ref: depositRef, reason, ...retry.evidence(result,row.id) }, correlationId });
+    return result;
   }
   const amount = Number(receivedAmount);
   if (!Number.isFinite(amount) || amount <= 0) throw new CashCustodyError('custody_received_amount_invalid', 'Montant reçu requis et > 0.');
@@ -521,15 +591,20 @@ async function recordReceipt(db, { actorId, marketId, depositRef, outcome, recei
   }
   const row = await insertReceipt(db, { depositId: deposit.id, marketId, kind: 'RECEIVED', actorId, receivedAmount: amount, proofRef, proofUrl });
   const discrepancy = roundToMinorUnit(Number(deposit.amount_kmf) - Number(row.amount_kmf), 2);
+  const result={ deposit_ref: depositRef, state: deposit.movement_kind === 'FINAL' ? 'TO_CONTROL' : (discrepancy > 0 ? 'ACCEPTED_PARTIAL' : 'ACCEPTED'),
+    receipt_id: row.id, received_kmf: Number(row.amount_kmf), received_currency: row.received_currency, discrepancy_kmf: discrepancy };
   await audit(db, { actorUserId: actorId, marketId, capability: RECEIVE_CAPABILITY, action: 'CASH_TRANSFER_RECEIVED',
     after: { deposit_ref: depositRef, received_amount: amount, received_currency: row.received_currency, fx_rate_to_kmf: row.fx_rate_to_kmf,
-      received_kmf: row.amount_kmf, announced_kmf: deposit.amount_kmf, discrepancy_kmf: discrepancy, proof_ref: proofRef }, correlationId });
-  return { deposit_ref: depositRef, state: deposit.movement_kind === 'FINAL' ? 'TO_CONTROL' : (discrepancy > 0 ? 'ACCEPTED_PARTIAL' : 'ACCEPTED'),
-    receipt_id: row.id, received_kmf: Number(row.amount_kmf), received_currency: row.received_currency, discrepancy_kmf: discrepancy };
+      received_kmf: row.amount_kmf, announced_kmf: deposit.amount_kmf, discrepancy_kmf: discrepancy, proof_ref: proofRef, ...retry.evidence(result,row.id) }, correlationId });
+  return result;
 }
 
 /** Contrôle indépendant d'une réception finale : seule étape qui clôture. */
-async function recordControl(db, { actorId, marketId, depositRef, controlledKmf = null, reason = null, correlationId = null }) {
+async function recordControl(db, { actorId, marketId, depositRef, controlledKmf = null, reason = null, correlationId = null, operationKey = null, expectedActor = null }) {
+  const retry=await receiptRetry(db,{actorId,marketId,operationKey,expectedActor,type:'control',request:{
+    deposit_ref:depositRef,controlled_kmf:controlledKmf==null?null:Number(controlledKmf),reason
+  }});
+  if(retry.replay)return retry.replay;
   const deposit = await lockDeposit(db, marketId, depositRef);
   const { rows: [rec] } = await db.query(
     `SELECT rc.amount_kmf - COALESCE((SELECT SUM(x.amount_kmf) FROM cash_custody_receipts x WHERE x.reverses_id = rc.id), 0) AS net
@@ -538,9 +613,10 @@ async function recordControl(db, { actorId, marketId, depositRef, controlledKmf 
   const amount = controlledKmf == null ? Number(rec.net) : Number(controlledKmf);
   if (!Number.isFinite(amount) || amount < 0) throw new CashCustodyError('custody_controlled_amount_invalid', 'Montant contrôlé invalide.');
   const row = await insertReceipt(db, { depositId: deposit.id, marketId, kind: 'CONTROL', actorId, amountKmf: amount, reason });
+  const result={ deposit_ref: depositRef, state: amount > 0 ? 'CLOSED' : 'CONTROL_REJECTED', control_id: row.id, controlled_kmf: amount };
   await audit(db, { actorUserId: actorId, marketId, capability: AUDIT_CAPABILITY, action: 'CASH_FINAL_CONTROLLED',
-    after: { deposit_ref: depositRef, controlled_kmf: amount, received_net_kmf: Number(rec.net), reason }, correlationId });
-  return { deposit_ref: depositRef, state: amount > 0 ? 'CLOSED' : 'CONTROL_REJECTED', control_id: row.id, controlled_kmf: amount };
+    after: { deposit_ref: depositRef, controlled_kmf: amount, received_net_kmf: Number(rec.net), reason, ...retry.evidence(result,row.id) }, correlationId });
+  return result;
 }
 
 // Clé d'opération distincte du correlationId, preuve dans l'audit existant.
@@ -676,6 +752,7 @@ module.exports = {
   overdueHoldings,
   mapDbError,
   recordReceipt,
+  receiptOperationProof,
   recordControl,
   reverseReceipt,
   decideLoss,

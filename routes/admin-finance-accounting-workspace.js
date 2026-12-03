@@ -340,11 +340,26 @@ function custodyHandler(action, run) {
   };
 }
 
+// Lecture de sa propre preuve, sous les mêmes capacités que le geste.
+function readReceiptOperation(type) {
+  return async (req,res,next)=>{
+    try {
+      const custody=require('../services/cash-custody-service');
+      const proof=await custody.receiptOperationProof(db,{actorId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey,type});
+      if(!proof)return res.status(404).json({code:'custody_operation_not_found',error:'Opération introuvable.'});
+      res.set('Cache-Control','private, no-store');
+      return res.json({market:req.workspaceMarket.code,actor_id:req.user.id,proof});
+    }catch(error){return sendWorkspaceError(error,res,next);}
+  };
+}
+router.get('/market/:marketCode/custody/receipt/operation/:operationKey', requireCustodyAction, requireCustodyReceive, readReceiptOperation('receipt'));
+router.get('/market/:marketCode/custody/control/operation/:operationKey', requireVerificationAction, requireFinanceAct, readReceiptOperation('control'));
+
 router.post('/market/:marketCode/custody/:depositRef/receipt', requireCustodyAction, requireCustodyReceive, custodyHandler('record_custody_receipt',
-  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')})));
 
 router.post('/market/:marketCode/custody/:depositRef/control', requireVerificationAction, requireFinanceAct, custodyHandler('control_final_reception',
-  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')})));
 
 router.post('/market/:marketCode/custody/:depositRef/reversal', requireCentralAuthority, custodyHandler('reverse_custody_receipt',
   req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));

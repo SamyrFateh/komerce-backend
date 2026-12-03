@@ -397,16 +397,16 @@ async function custodyAction(market, work, keyed = false) {
   }
 }
 
-const receiveTransfer = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const receiveTransfer = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordReceipt(client, {
     actorId: actor.id, marketId, depositRef, outcome: body.outcome, receivedAmount: body.received_amount,
-    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason,
-  }));
+    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason, operationKey: recovery.key, expectedActor: recovery.actor,
+  }), recovery.key != null);
 
-const controlFinal = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const controlFinal = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordControl(client, {
-    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason,
-  }));
+    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason, operationKey: recovery.key, expectedActor: recovery.actor,
+  }), recovery.key != null);
 
 const reverseReceipt = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseReceipt(client, {
