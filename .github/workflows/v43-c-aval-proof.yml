@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'febab1531d917d54874ce643fc8f100ee5c0472f'
+          ref: '9a26d9896338374978dfa39bc58722602c5c48d5'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -23,11 +23,15 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Verify identical product to Chromium-green candidate
+      - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "febab1531d917d54874ce643fc8f100ee5c0472f"
-          git diff --exit-code 6af08c9726ccd6080cb97271f5c184f342a616ad HEAD -- scripts public
-      - name: New unit regressions only
-        run: npx jest --runInBand --no-coverage tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-reference.test.js
-      - name: Canonical quick preflight against validated downstream candidate
-        run: npm run pr:preflight -- --quick --base 47b1125baa00de44044d5fa9c787c94ce528f156
+          test "$(git rev-parse HEAD)" = "9a26d9896338374978dfa39bc58722602c5c48d5"
+          node scripts/v43-front-build.js
+          git diff --exit-code
+      - name: Targeted relay receipt and projection unit tests
+        run: npx jest --runInBand --no-coverage tests/unit/v43-relay-adapter-contract.test.js tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-reference.test.js tests/unit/v43-relay-session.test.js tests/unit/v43-provenance.test.js tests/unit/relay-shipment-receipt-scan.test.js
+      - run: npx playwright install --with-deps chromium
+      - name: Relay Chromium technical fixtures
+        run: npx playwright test v43-relay --workers=1
+      - name: Canonical quick preflight against validated pickup candidate
+        run: npm run pr:preflight -- --quick --base febab1531d917d54874ce643fc8f100ee5c0472f
