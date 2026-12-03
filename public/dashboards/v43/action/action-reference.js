@@ -11,7 +11,7 @@ function tabs(items){if(!tab||!items.includes(tab))tab=items[0];return `<div cla
 function qtable(cols,rows){return `<div class="sheet"><table class="table v4-queue"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map((v,i)=>`<td>${i===r.length-1?v:esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">Aucun dossier dans ce périmètre.</td></tr>`}</tbody></table></div>`;}
 const isSupervisor=()=>role==='admin';
 const ownerName=o=>E.owner(o);
-function exButton(e){return `<button class="open-row" data-km-click="openException('${e.id}')">Ouvrir ↗</button>`;}
+function exButton(e){return `<button class="open-row" data-v43-signal="${esc(e.id)}">Ouvrir ↗</button>`;}
 function exContent(){let ts=isSupervisor()?['En cours','Déléguées','En retard','Historique']:['Mes exceptions','Historique'];let t=tabs(ts);let a=E.rows().filter(e=>tab==='Historique'?['Résolu','Clos'].includes(e.status):!['Résolu','Clos'].includes(e.status)&& (tab!=='En retard'||e.late)&&(tab!=='Déléguées'||(e.owner&&e.owner!==role)));return t+panel(`${E.count(tab,a.length)} exception(s) · ${tab}`,qtable(['Réf.','Priorité','Marché','Motif','Propriétaire','Âge','État','Poste','Action'],a.map(e=>[e.id,e.priority,e.market,e.motif,ownerName(e.owner),e.age,e.status,E.post(e),exButton(e)])));}
 return {heading:()=>`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`,body:()=>exContent(),tab:()=>tab};
 };

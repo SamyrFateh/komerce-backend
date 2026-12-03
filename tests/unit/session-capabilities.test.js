@@ -38,11 +38,11 @@ test('rôle relu en base : un jeton admin dont la base dit client est refusé', 
   expect(r.status).toBe(403);
   expect(r.body.code).toBe('NO_BACK_OFFICE_ACCESS');
 });
-test('transitaire : Expéditions & douane seule (jamais Hub, Relais, Caisse), tous les marchés ACTIFS sans membership, lecture seule', async () => {
+test('transitaire : Expéditions & douane et Documentation (jamais Hub, Relais, Caisse), tous les marchés ACTIFS sans membership, lecture seule', async () => {
   setDb({ role: 'agent_transitaire', central: ['CM', 'KM'], memberships: [{ market_code: 'ZZ', capability: 'operations.read' }] });
   const r = await get();
   expect(r.status).toBe(200);
-  expect(r.body.destinations).toEqual(['shipping']);
+  expect(r.body.destinations).toEqual(['shipping', 'docs']);
   expect(r.body.markets).toEqual([{ market_code: 'CM', capabilities: [] }, { market_code: 'KM', capabilities: [] }]);
   expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
 });
@@ -58,12 +58,12 @@ test('admin : 20 destinations, marchés affectés, en lecture seule', async () =
 });
 test('agent Hub : Hub seul, jamais Relais ni Caisse', async () => {
   setDb({ role: 'agent_hub' });
-  expect((await get()).body.destinations).toEqual(['hub']);
+  expect((await get()).body.destinations).toEqual(['hub', 'docs']);
 });
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();
-  expect(ok.body.destinations).toEqual(['relay', 'cash']);
+  expect(ok.body.destinations).toEqual(['relay', 'cash', 'docs']);
   expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A', market_code: 'CM' });
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
   expect((await get()).body.relay).toBeNull();
@@ -79,25 +79,25 @@ test('refus inter-marchés : le responsable marché ne voit que les marchés où
   const r = await get();
   expect(r.body.markets).toEqual([
     { market_code: 'CG', capabilities: ['catalog.read'] }, { market_code: 'CM', capabilities: ['operations.read'] }]);
-  expect(r.body.destinations).toEqual(['hub', 'relay']);
+  expect(r.body.destinations).toEqual(['ops', 'hub', 'relay', 'catalog', 'stock', 'docs']);
 });
-test('responsable marché sans operations.read : aucune destination', async () => {
+test('responsable marché avec catalog.read seul : catalogue uniquement', async () => {
   setDb({ role: 'market_operator', memberships: [{ market_code: 'CG', capability: 'catalog.read' }] });
-  expect((await get()).status).toBe(403);
+  expect((await get()).body.destinations).toEqual(['catalog', 'docs']);
 });
 test('Prix & économie et Finance : ouverts par la capacité déléguée du marché, jamais par le rôle seul ; relais = caisse, pas ECO', () => {
   const m = caps => [{ market_code: 'CM', capabilities: caps }];
-  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read']) })).toEqual(['eco']);
-  expect(destinationsFor({ role: 'market_operator', markets: m(['finance.read']) })).toEqual(['cash']);
-  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read', 'finance.read']) })).toEqual(['eco', 'cash']);
+  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read']) })).toEqual(['eco', 'docs']);
+  expect(destinationsFor({ role: 'market_operator', markets: m(['finance.read']) })).toEqual(['cash', 'docs']);
+  expect(destinationsFor({ role: 'market_operator', markets: m(['pricing.read', 'finance.read']) })).toEqual(['eco', 'cash', 'docs']);
   expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('eco');
-  expect(destinationsFor({ role: 'agent_hub', markets: [] })).toEqual(['hub']);
+  expect(destinationsFor({ role: 'agent_hub', markets: [] })).toEqual(['hub', 'docs']);
   expect(destinationsFor({ role: 'admin', markets: [] })).toEqual(expect.arrayContaining(['eco', 'cash']));
 });
 test('fonction pure : refus inter-rôles', () => {
   expect(destinationsFor({ role: 'agent_hub', markets: [] })).not.toContain('relay');
   expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('hub');
-  expect(destinationsFor({ role: 'finance', markets: [] })).toEqual([]);
+  expect(destinationsFor({ role: 'finance', markets: [] })).toEqual(['docs']);
 });
 test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lectures réelles', () => {
   const src = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
@@ -120,17 +120,31 @@ test('B5: Mon marché et Paramètres suivent les capacités READ existantes sans
  const result=await get();
  expect(result.status).toBe(200);
  expect(result.body.central).toBe(false);
- expect(result.body.destinations).toEqual(['markets','settings']);
+ expect(result.body.destinations).toEqual(['markets','users','settings','docs']);
  expect(result.body.markets).toEqual([{market_code:'KM',capabilities:['team.read']},{market_code:'CG',capabilities:['market_config.read']}]);
  for (const role of ['agent_hub','agent_relais','finance','agent_transitaire','client']) {
   expect(destinationsFor({role,markets:[{market_code:'KM',capabilities:['team.read','market_config.read']}]})).not.toContain('markets');
   expect(destinationsFor({role,markets:[{market_code:'KM',capabilities:['team.read','market_config.read']}]})).not.toContain('settings');
  }
- expect(result.body.destinations).not.toContain('users');
  expect(db.query.mock.calls.every(([sql])=>/^\s*SELECT/i.test(sql))).toBe(true);
 });
 
 test('B5 communications: métadonnées uniquement par capacité client.read et rôle de marché',()=>{
- expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]})).toEqual(['communications']);
+ expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]})).toEqual(['clients', 'docs', 'communications']);
  expect(destinationsFor({role:'agent_relais',markets:[{market_code:'KM',capabilities:['client.read']}]})).not.toContain('communications');
+});
+
+test('les destinations A1 reflètent les gardes de lecture par capacité', () => {
+  const market = capabilities => [{ market_code: 'KM', capabilities }];
+  expect(destinationsFor({ role: 'market_operator', markets: market(['dashboard.market.read']) }))
+    .toEqual(['pilot', 'commerce', 'action', 'orders', 'docs']);
+  expect(destinationsFor({ role: 'market_operator', markets: market(['operations.read']) }))
+    .toEqual(['ops', 'hub', 'relay', 'stock', 'docs']);
+  expect(destinationsFor({ role: 'agent_hub', markets: market(['dashboard.market.read']) }))
+    .toEqual(['hub', 'docs']);
+});
+
+test('Support reçoit la Documentation selon la garde HTML, sans autres destinations', () => {
+  expect(destinationsFor({ role: 'support', markets: [] })).toEqual(['docs']);
+  expect(destinationsFor({ role: 'client', markets: [] })).toEqual([]);
 });

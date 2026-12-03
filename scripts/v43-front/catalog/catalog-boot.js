@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'), others=document.getElementById('other-actions');
   const surface=window.V43CatalogSurface;
-  let generation=0, scope=null, view={};
+  let generation=0, scope=null, view={}, shellMarket=null;
   const fetchJson=async url=>{
     const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
     if(!r.ok){const e=new Error('Lecture indisponible');e.status=r.status;throw e;}
@@ -25,7 +25,18 @@
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='km-v43-catalog-market')return;
-    void show(e.data.market,e.data.market===scope?view:{});
+    const requested=e.data.market;
+    const current=++generation;
+    const previous=shellMarket;
+    shellMarket=requested;
+    if(requested!=='ALL'){void show(requested,requested===scope?view:{});return;}
+    main.textContent='Lecture serveur…';others.textContent='';
+    fetchJson('/api/market-delegation/session/capabilities').then(caps=>{
+      if(current!==generation)return;
+      const codes=window.V43CatalogAdapter.scopes(caps);
+      const market=caps.role==='admin'?'ALL':previous===requested&&codes.includes(scope)?scope:codes[0];
+      return show(market,market===scope?view:{});
+    }).catch(()=>{if(current===generation){scope=null;main.textContent='Lecture impossible ou accès refusé.';}});
   });
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-catalog-read]');

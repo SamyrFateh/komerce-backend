@@ -124,6 +124,8 @@
   "access-lead": 1,
   "local-team-form-writers": 1,
   "network-form-writers": 1,
+  "team-component": 1,
+  "network-component": 1,
   "local-team-read": 1,
   "local-team-empty": 1,
   "local-team-authority": 2,
@@ -136,5 +138,5 @@
   "registry-lead-label": 1,
   "buttons-csp": 1
  },
- "generatedSha256": "7a4177777e2f5a6552c499dd33629713ce6dcbd5a8f77f4bbecd6d825b10fe13"
+ "generatedSha256": "970092ed4c67fa20ad8e076e7b626fddf3bfb126bf4dbd4fc71b56c373d82f1e"
 }

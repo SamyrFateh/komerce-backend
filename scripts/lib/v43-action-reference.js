@@ -18,7 +18,7 @@ const TRANSFORMS = [
   ['T01-supervisor', "const isSupervisor=()=>role==='admin'||isMarketRole()||role==='hub';", "const isSupervisor=()=>role==='admin';", 1],
   ['T02-owner', 'const ownerName=o=>roles[o]||o;', 'const ownerName=o=>E.owner(o);', 1],
   ['T03-tab-click', "onclick=\"chooseTab('${t}')\"", 'data-tab="${t}"', 1],
-  ['T04-open-inert', "onclick=\"openException('${e.id}')\"", "data-km-click=\"openException('${e.id}')\"", 1],
+  ['T04-open-signal', "onclick=\"openException('${e.id}')\"", "data-v43-signal=\"${esc(e.id)}\"", 1],
   ['T05-population', 'let a=scopeEx().filter(', 'let a=E.rows().filter(', 1],
   ['T06-late', "(tab!=='En retard'||e.priority==='Critique')", "(tab!=='En retard'||e.late)", 1],
   ['T07-delegated', "(tab!=='Déléguées'||e.owner!==role)", "(tab!=='Déléguées'||(e.owner&&e.owner!==role))", 1],

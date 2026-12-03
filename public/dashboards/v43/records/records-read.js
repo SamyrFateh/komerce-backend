@@ -11,15 +11,21 @@
     return response.json();
   };
   const caps=await request('/api/market-delegation/session/capabilities').catch(()=>null);
-  if(caps?.role!=='admin'||caps.central!==true||!caps.destinations?.includes(id)){
+  const central=caps?.role==='admin'&&caps.central===true;
+  if((!central&&caps?.role!=='market_operator')||!caps.destinations?.includes(id)){
     main.textContent='Accès indisponible.';
     return;
   }
-  const marketCodes=(caps.markets??[]).map(entry=>entry.market_code).filter(code=>/^[A-Z]{2}$/.test(code));
+  const readCapability=orders?'dashboard.market.read':'client.read';
+  const marketCodes=(caps.markets??[])
+    .filter(entry=>central||entry.capabilities?.includes(readCapability))
+    .map(entry=>entry.market_code).filter(code=>/^[A-Z]{2}$/.test(code));
+  const orderDetailMarkets=new Set((caps.markets??[])
+    .filter(entry=>entry.capabilities?.includes('operations.read')).map(entry=>entry.market_code));
   const indexEndpoint=orders?'/api/admin/dashboard/orders':'/api/admin/entities/clients';
   const allowedReference=ref=>typeof ref==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(ref);
   const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
-  let market='ALL',rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
+  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
     pending?.abort();
@@ -39,7 +45,9 @@
   const visibleRows=()=>orders&&search.trim()?rows.filter(row=>[row.reference,row.status,row.market_code].some(value=>String(value??'').toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))):rows;
   function canOpen(i){
     const row=visibleRows()[i];
-    return !!row&&(orders?allowedReference(row.reference):market==='ALL'&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
+    return !!row&&(orders
+      ? allowedReference(row.reference)&&(central||orderDetailMarkets.has(market))
+      : (central?market==='ALL':marketCodes.includes(market))&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
   }
   function listView({preserveList=false}={}){
     const visible=visibleRows();
@@ -49,7 +57,7 @@
     const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const body=view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
-      (!orders&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
+      (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
       main.querySelector('#match-count').textContent=label;
@@ -61,6 +69,12 @@
   }
   async function loadList({preserveList=false}={}){
     record=null;
+    if((!central||market!=='ALL')&&!marketCodes.includes(market)){
+      pending?.abort();
+      rows=[];
+      main.innerHTML=notProjected;
+      return;
+    }
     const suffix=market==='ALL'?'':'/market/'+encodeURIComponent(market);
     const query=orders?'':'?'+new URLSearchParams({page:String(page),search,...(listTab==='Activité récente'?{sort:'recent'}:{})});
     if(preserveList){
@@ -113,7 +127,7 @@
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
     if(!result)return;
-    const valid=orders?result.order?.reference===key&&(market==='ALL'||result.order.market?.code===market):result.client?.phone===key&&result.scope?.mode==='global';
+    const valid=orders?result.order?.reference===key&&(market==='ALL'||result.order.market?.code===market):result.client?.phone===key&&result.scope?.mode===(central?'global':'market');
     if(!valid){main.innerHTML=notProjected+'<button class="link" data-record-command="back">Retour à la liste</button>';return;}
     record=result;
     tab='Synthèse';
@@ -153,9 +167,11 @@
   window.addEventListener('message',event=>{
     const next=event.data?.market;
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='km-v43-records-market')return;
-    if((next!=='ALL'&&!marketCodes.includes(next))||(market===next&&pending))return;
+    if(typeof next!=='string'||(next!=='ALL'&&!/^[A-Z]{2}$/.test(next)))return;
+    const selected=next==='ALL'&&!central?marketCodes[0]:next;
+    if(market===selected&&pending&&!pending.signal.aborted)return;
     clearTimeout(searchTimer);
-    market=next;
+    market=selected;
     page=1;
     loadList();
   });

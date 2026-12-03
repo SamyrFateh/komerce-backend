@@ -10,6 +10,32 @@ function renderState(){const ref=window.V43B5Reference({...state,tab,query,filte
 document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
 document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
 async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
+function openMarketManager(kind){
+ const marketDetails=state?.selected;
+ const canManage=kind==='team'?marketDetails?.teamActions:kind==='network'&&marketDetails?.networkActions;
+ const component=kind==='team'?window.KomerceMarketTeam:window.KomerceMarketNetwork;
+ if(id!=='markets'||!canManage||!component||main.querySelector('dialog[open]'))return;
+ const dialog=document.createElement('dialog');
+ const root=document.createElement('div');
+ root.className='kmc-workspace';
+ root.setAttribute('aria-live','polite');
+ const close=document.createElement('button');
+ close.type='button';
+ close.className='button';
+ close.textContent='Fermer';
+ close.addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('close',()=>{dialog.remove();if(state?.selected?.code===marketDetails.code)draw();},{once:true});
+ dialog.append(close,root);
+ main.append(dialog);
+ dialog.showModal();
+ component.mount({root,marketCode:marketDetails.code}).then(()=>{
+  if(!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
+ }).catch(()=>{root.textContent='Gestion indisponible pour ce marché.';});
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-market-manager]');
+ if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager);
+});
 document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
 window.addEventListener('message',ev=>{
  if(ev.origin!==location.origin||ev.source!==window.parent||ev.data?.type!=='km-v43-b5-market')return;

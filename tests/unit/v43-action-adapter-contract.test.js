@@ -93,3 +93,18 @@ describe('Alertes V43 : périmètre, refus, Non projeté, lecture seule', () => 
     expect(src('scripts/v43-front/action-adapter.js')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage/);
   });
 });
+
+test('le périmètre délégué action exige la capacité sur le marché choisi', async () => {
+  const session = caps('market_operator', { markets: [
+    { market_code: 'CG', capabilities: ['team.read'] },
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] });
+  expect(adapter.scopesFor(session)).toEqual(['KM']);
+  const calls = [];
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    return session;
+  }, { market: 'CG' });
+  expect(state.denied).toBe(true);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+});

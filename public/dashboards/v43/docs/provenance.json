@@ -32,9 +32,10 @@
   "link-csp": 1,
   "tabs-csp": 1,
   "docs-rights": 1,
+  "docs-guide": 1,
   "docs-central": 1,
   "docs-cockpit": 1
  },
  "headingSha256": "4e9a22ba3e6df9c95ad0c38b227879d68c94d8763e1f000cbcd015efc364f462",
- "generatedSha256": "99bb2d712f210a55234e04cabd6087074e52a0364935a8c0232b480cc7452e77"
+ "generatedSha256": "4240fe2bddb7eb321dc6a9fe7bf6d5d8aad8d8dc6f5fa549e0dcc044fd730e2a"
 }

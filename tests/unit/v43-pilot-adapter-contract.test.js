@@ -92,3 +92,18 @@ describe('Pilotage V43 : périmètre, refus, Non projeté, lecture seule', () =>
     expect(s.kpis.paid).toBeNull(); expect(s.kpis.result.value).toBeUndefined(); expect(s.kpis.alerts).toBeNull(); expect(s.cash).toBeNull();
   });
 });
+
+test('le périmètre délégué pilot exige la capacité sur le marché choisi', async () => {
+  const session = caps('market_operator', { markets: [
+    { market_code: 'CG', capabilities: ['team.read'] },
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] });
+  expect(adapter.scopesFor(session)).toEqual(['KM']);
+  const calls = [];
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    return session;
+  }, { market: 'CG' });
+  expect(state.denied).toBe(true);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+});

@@ -12,10 +12,12 @@
   const UNIFIED = '/api/admin/dashboard/unified/market/', COMMERCE = '/api/admin/dashboard/commerce/market/';
   const PERIODS = ['7 jours', '30 jours', '90 jours'];
   const nz = v => (v === undefined || v === '' ? null : v);
-  /** La destination `pilot` est centrale (admin) ; marchés = marchés affectés de la session. */
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('pilot')) return [];
-    return ($caps.markets || []).map($mk => $mk.market_code);
+    return ($caps.markets || [])
+      .filter($mk => $caps.role === 'admin' || ($caps.role === 'market_operator'
+        && ($mk.capabilities || []).includes('dashboard.market.read')))
+      .map($mk => $mk.market_code);
   }
   const find = ($list, key) => ($list || []).find($k => $k && $k.key === key) || null;
   const value = $k => ($k && $k.value != null ? { value: String($k.value), unit: nz($k.unit) } : null);

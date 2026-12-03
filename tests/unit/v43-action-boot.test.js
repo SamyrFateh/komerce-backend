@@ -2,8 +2,8 @@
  * @test-kind unit
  * @test-runner jest
  * @test-requires none
- * @brief Alertes & exceptions V43 : démarrage (action-boot.js : refus neutre, échec « Lecture impossible », succès, GET seuls), vues (action-views.js : refus de lecture par marché,
- * sélecteur de marché, onglet) et module extrait (action-reference.js) consommé par les vues sur des lecteurs E ; aucune écriture.
+ * @brief Alertes & exceptions V43 : démarrage (action-boot.js : refus neutre, échec « Lecture impossible », succès, gestes serveur), vues (action-views.js : refus de lecture par marché,
+ * sélecteur de marché, onglet) et module extrait (action-reference.js) consommé par les vues sur des lecteurs E.
  * @komerce-arch v43-front
  */
 'use strict';
@@ -33,9 +33,13 @@ describe('démarrage d\'Alertes & exceptions V43', () => {
     const r = await boot(file, actionCfg(async () => ({ denied: false, market: 'KM', scopes: ['KM'] }), v));
     expect(v.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-action-ready' }, 'http://x');
   });
-  test('GET same-origin uniquement, aucun stockage navigateur', () => {
+  test('lecture et gestes sur le centre d’actions marché, sans stockage navigateur', () => {
     const t = read(file);
-    expect(t).toMatch(/credentials: 'same-origin'/); expect(t).not.toMatch(/method:|localStorage|sessionStorage|indexedDB/);
+    expect(t).toMatch(/credentials: 'same-origin'/);
+    expect(t).toContain("method: 'POST'");
+    expect(t).toContain("'/api/admin/action-center/market/' + encodeURIComponent(market)");
+    expect(t).toContain("!row.actions.includes(action)");
+    expect(t).not.toMatch(/localStorage|sessionStorage|indexedDB/);
   });
 });
 
@@ -45,7 +49,7 @@ describe('vues d\'Alertes & exceptions V43 : rendu par le module extrait', () =>
   const out = () => ({ innerHTML: '' });
   test('marché lisible : signaux du serveur, sélecteur de marché (plusieurs périmètres), onglet retourné', () => {
     const el = out(); const tab = views.render(el, base, '');
-    expect(el.innerHTML).toContain('KSG-000001'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
+    expect(el.innerHTML).toContain('data-v43-signal="KSG-000001"'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
     const one = out(); views.render(one, { ...base, scopes: ['KM'] }, 'Historique'); expect(one.innerHTML).toContain('Comores · KMF'); expect(one.innerHTML).toContain('0 exception(s) · Historique');
   });
   test('marché refusé par le serveur : « Non projeté », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {

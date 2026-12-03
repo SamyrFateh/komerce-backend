@@ -1,0 +1,33 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const adapter = require('../../scripts/v43-front/catalog/catalog-adapter');
+
+test('le contexte tous marchés initialise le catalogue délégué sur un marché catalog.read', async () => {
+  const origin = 'https://komerce.test';
+  const parent = { postMessage: jest.fn() };
+  const listeners = {};
+  const elements = { main: { addEventListener: jest.fn() }, 'other-actions': {} };
+  const load = jest.fn().mockResolvedValue({ body: 'Catalogue', others: '' });
+  const window = { parent, V43CatalogSurface: { load }, V43CatalogAdapter: adapter,
+    addEventListener: (name, fn) => { listeners[name] = fn; } };
+  const caps = { role: 'market_operator', destinations: ['catalog'], markets: [
+    { market_code: 'CG', capabilities: ['operations.read'] },
+    { market_code: 'KM', capabilities: ['catalog.read'] },
+  ] };
+  const fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => caps });
+  const document = { getElementById: id => elements[id], addEventListener: jest.fn() };
+  const code = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/catalog/catalog-boot.js'), 'utf8');
+  vm.runInNewContext(code, { window, document, fetch, location: { origin } });
+  listeners.message({ origin, source: parent, data: { type: 'km-v43-catalog-market', market: 'ALL' } });
+  await new Promise(setImmediate);
+  expect(load).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ mode: 'market', market: 'KM' }));
+  expect(elements.main.innerHTML).toBe('Catalogue');
+});

@@ -23,6 +23,16 @@
  * routes/cash.js requireRelaisOrAdmin ; Finance : routes/admin-finance-accounting-workspace.js requireFinanceRead ; Prix & économie : routes/admin-pricing-workspace.js requirePricingReadCapability('pricing.read'). Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
  */
 const DESTINATION_RULES = Object.freeze({
+  pilot: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  commerce: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  action: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  ops: { roles: ['admin'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
+  orders: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  clients: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
+  catalog: { roles: ['admin'], delegated: 'catalog.read', delegatedRoles: ['market_operator'] },
+  users: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
+  stock: { roles: ['admin'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
+  docs: { roles: ['admin', 'market_operator', 'finance', 'sourcing', 'agent_hub', 'agent_relais', 'agent_transitaire', 'support'] },
   // B5 : only the existing read authorities, no delegated writer or central role.
   communications: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
   markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
@@ -34,8 +44,8 @@ const DESTINATION_RULES = Object.freeze({
   // Vue Transitaire minimale : routes/admin-shipping-customs-workspace.js (GET /market/:code, CENTRAL_TRANSIT_ROLES : tout marché ACTIF, sans membership).
   shipping: { roles: ['agent_transitaire'] },
 });
-const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients',
-  'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
+const CENTRAL_ONLY = Object.freeze(['shipping', 'sourcing',
+  'markets', 'settings', 'providers', 'communications']);
 const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
   'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
 

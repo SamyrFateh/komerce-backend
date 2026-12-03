@@ -14,7 +14,7 @@ const factories={
   const pick = (obj, keys) => Object.fromEntries(keys.map(k => [k, value(obj && obj[k])]));
   const allowed = caps => !!(caps && (caps.destinations || []).includes('catalog'));
   const globalAllowed = caps => allowed(caps) && caps.role === 'admin';
-  const scopes = caps => allowed(caps) ? (caps.markets || []).map(m => m.market_code) : [];
+  const scopes = caps => allowed(caps) ? (caps.markets || []).filter(m => globalAllowed(caps) || m.capabilities?.includes('catalog.read')).map(m => m.market_code) : [];
   const row = p => pick(p, ['record_kind','product_ref','candidate_ref','name','description','name_source','description_source','image_url','supplier_name','supplier_product_id','supplier_category','economic_category_key','boutique_category_key','boutique_subcategory_key','boutique_category_label','boutique_subcategory_label','lifecycle_status','work_status','operator_group','requires_arbitration','active_media_count','media_status','updated_at','supplier_name_original','supplier_description','source_locale','content_source','candidate_state','sourcing_decision','issues','approval_audited']);
   const taxonomy = c => ({ ...pick(c,['key','label','is_active','customs_category_key']), subcategories: Array.isArray(c.subcategories) ? c.subcategories.map(s => pick(s,['key','label','is_active'])) : null });
   const groups = s => pick(s,['correction','review','validated','processing','excluded']);
@@ -115,7 +115,7 @@ const factories={
       return buildMarket(market,data);
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }
   }
-  const api = {buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
+  const api = {scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
   if(typeof module !== 'undefined' && module.exports) module.exports=api; else root.V43CatalogAdapter=api;
 })(typeof window !== 'undefined' ? window : globalThis);
 

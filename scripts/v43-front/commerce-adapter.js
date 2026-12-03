@@ -13,7 +13,10 @@
   const NOT_MARGIN = ['negative_margin', 'costing_incomplete'];
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('commerce')) return [];
-    return ($caps.markets || []).map($mk => $mk.market_code);
+    return ($caps.markets || [])
+      .filter($mk => $caps.role === 'admin' || ($caps.role === 'market_operator'
+        && ($mk.capabilities || []).includes('dashboard.market.read')))
+      .map($mk => $mk.market_code);
   }
   const find = ($list, key) => ($list || []).find($k => $k && $k.key === key) || null;
   const amount = $k => ($k && $k.value != null ? { value: String($k.value), unit: nz($k.unit) } : null);

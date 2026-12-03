@@ -11,10 +11,12 @@
   const OPS = '/api/admin/dashboard/operations/market/';
   const nz = v => (v === undefined || v === '' ? null : v);
   const HEALTH = ['GREEN', 'ORANGE', 'RED', 'UNKNOWN'];
-  /** Périmètres lisibles : la destination `ops` est centrale (admin) ; marchés = marchés affectés de la session. */
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('ops')) return [];
-    return ($caps.markets || []).map($mk => $mk.market_code);
+    return ($caps.markets || [])
+      .filter($mk => $caps.role === 'admin' || ($caps.role === 'market_operator'
+        && ($mk.capabilities || []).includes('operations.read')))
+      .map($mk => $mk.market_code);
   }
   function chain($c) {
     if (!$c) return null;

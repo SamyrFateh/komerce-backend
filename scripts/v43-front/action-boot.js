@@ -1,4 +1,4 @@
-/** Démarrage d'Alertes & exceptions V43 (lectures seules) : capacités serveur, lecture du marché (GET). Refus : message neutre, rien de simulé. Les gestes (ouvrir, prendre en charge, reporter, résoudre) sont inertes jusqu'au lot C. */
+/** Démarrage du centre d’actions V43. Les gestes disponibles sont projetés par le serveur. */
 (async function () {
   'use strict';
   const main = document.getElementById('main');
@@ -8,16 +8,99 @@
     return r.json();
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Alertes & exceptions non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès au centre d’actions.</p></section>'; };
+  const labels = { acknowledge: 'Prendre en charge', snooze: 'Reporter de 24 h', resolve: 'Résoudre' };
+  const expectedStatus = { acknowledge: 'acknowledged', snooze: 'snoozed', resolve: 'resolved' };
   let state = null, tab = '', busy = false;
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
   };
+  function openSignal(row) {
+    const dialog = document.createElement('dialog');
+    const form = document.createElement('form');
+    const title = document.createElement('h2');
+    title.textContent = row.title || row.ref;
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = row.ref + ' · ' + row.status;
+    const note = document.createElement('textarea');
+    note.setAttribute('aria-label', 'Motif de résolution');
+    note.placeholder = 'Motif de résolution';
+    note.maxLength = 500;
+    form.append(title, status);
+    if (row.actions.includes('resolve')) form.append(note);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Fermer';
+    close.addEventListener('click', () => dialog.close());
+    const buttons = Object.entries(labels).filter(([action]) => row.actions.includes(action)).map(([action, label]) => {
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.value = action;
+      button.textContent = label;
+      return button;
+    });
+    form.append(...buttons, close);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const action = event.submitter?.value;
+      if (busy || !row.actions.includes(action) || !Object.hasOwn(labels, action)) return;
+      if (action === 'resolve' && note.value.trim().length < 3) {
+        status.textContent = 'Saisissez un motif de résolution de 3 à 500 caractères.';
+        return;
+      }
+      busy = true;
+      buttons.forEach(button => { button.disabled = true; });
+      close.disabled = true;
+      const market = state.market;
+      let feedback;
+      try {
+        const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
+        const response = await fetch('/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/' + encodeURIComponent(row.ref) + '/' + action, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const receipt = await response.json();
+        if (!response.ok) feedback = receipt.error || 'Action refusée.';
+        else if (receipt.ok === true && receipt.result?.signal_ref === row.ref && receipt.result.status === expectedStatus[action]) {
+          feedback = 'État confirmé : ' + window.V43ActionReader.STATUS[receipt.result.status];
+        }
+      } catch {
+        feedback = 'Résultat incertain. Vérifiez le signal avant une nouvelle action.';
+      }
+      try {
+        state = await window.V43ActionAdapter.load(fetchJson, { market });
+        if (state.denied) denied();
+        else draw();
+      } catch {
+        denied();
+        feedback = (feedback ? feedback + ' ' : '') + 'Actualisation impossible.';
+      } finally {
+        status.textContent = feedback || 'Accusé de réception incomplet. Vérifiez le signal.';
+        close.disabled = false;
+        busy = false;
+      }
+    });
+    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.append(form);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   try {
     state = await window.V43ActionAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }
     draw();
     document.addEventListener('click', ev => {
+      if (busy) return;
+      const signal = ev.target.closest('[data-v43-signal]');
+      if (signal && main.contains(signal)) {
+        const ref = signal.dataset.v43Signal;
+        const row = [...(state.active?.rows || []), ...(state.history?.rows || [])].find(item => item.ref === ref);
+        if (row) openSignal(row);
+        return;
+      }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const t = ev.target.closest && ev.target.closest('[data-tab]');

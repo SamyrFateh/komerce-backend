@@ -27,3 +27,11 @@ test('changement de marché : une ancienne réponse ne peut réafficher le premi
  const h=mount(load);h.message('KM');h.message('CG');await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
  resolveOld({denied:false,caps:{}});await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
 });
+
+test('les gestionnaires montés dans le dossier marché réutilisent les dépendances canoniques',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/markets/index.html'),'utf8');
+ for(const script of ['admin-context','market-team','market-network']){
+  expect(html).toContain('/dashboards/canonical/js/'+script+'.js');
+ }
+ expect(src).toContain('component.mount({root,marketCode:marketDetails.code})');
+});

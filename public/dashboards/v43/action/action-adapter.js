@@ -9,15 +9,17 @@
   'use strict';
   const AC = '/api/admin/action-center/market/';
   const nz = v => (v === undefined || v === '' ? null : v);
-  /** Périmètres lisibles : la destination `action` est centrale (admin) ; marchés = marchés affectés de la session. */
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('action')) return [];
-    return ($caps.markets || []).map($mk => $mk.market_code);
+    return ($caps.markets || [])
+      .filter($mk => $caps.role === 'admin' || ($caps.role === 'market_operator'
+        && ($mk.capabilities || []).includes('dashboard.market.read')))
+      .map($mk => $mk.market_code);
   }
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;
     const $pg = $w.pagination || {};
-    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: nz($s.title), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), href: $s.work_item ? nz($s.work_item.href) : null })) };
+    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: nz($s.title), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);

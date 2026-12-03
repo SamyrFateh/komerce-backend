@@ -304,7 +304,10 @@ for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js
 const { extractB5 } = require('./lib/v43-b5-reference');
 const b5Outputs = extractB5(js, ast, sha256);
 const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main><script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
+const marketComponents = ['admin-context', 'market-team', 'market-network']
+  .map(name => '<script src="/dashboards/canonical/js/' + name + '.js"></script>').join('');
+const marketComponentsStyle = '<link rel="stylesheet" href="/dashboards/canonical/css/market-team.css">';
+function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">' + (id === 'markets' ? marketComponentsStyle : '') + '</head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>' + (id === 'markets' ? marketComponents : '') + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
 for (const [id, value] of Object.entries(b5Outputs)) {
   const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);
   let pageValue=prop?.value;

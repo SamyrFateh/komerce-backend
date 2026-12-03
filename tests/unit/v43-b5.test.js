@@ -175,3 +175,44 @@ test('B5 utilisateurs : une page répétée est refusée',async()=>{
  const result=await a.load(read,{caps,id:'users'});
  expect(result.users).toBeNull();
 });
+
+test('Utilisateurs délégués : équipe locale relue sur le marché team.read uniquement', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['users','markets'],markets:[
+  {market_code:'KM',capabilities:['team.read']},{market_code:'CG',capabilities:['network.read']},
+ ]};
+ const read=jest.fn().mockResolvedValue({market:{code:'KM'},members:[{full_name:'Agent',user_role:'agent_relais',status:'ACTIVE'}]});
+ const state=await a.load(read,{caps:delegated,id:'users'});
+ expect(state.localRows).toEqual([['Agent','agent_relais','KM','ACTIVE']]);
+ expect(read.mock.calls).toEqual([['/api/market-delegation/markets/KM/team']]);
+ await expect(a.load(read,{caps:delegated,id:'users',market:'CG'})).resolves.toEqual({denied:true});
+});
+
+test('Support : accès aux procédures sans accès au cockpit de recette', async () => {
+ const read=jest.fn();
+ const state=await a.load(read,{caps:{role:'support',central:false,destinations:['docs'],markets:[]},id:'docs'});
+ jest.isolateModules(()=>require(path.join(V43,'docs','b5-reference.js')));
+ const body=globalThis.V43B5Reference(state).body();
+ expect(body).toContain('href="/admin/documentation"');
+ expect(body).not.toContain('data-b5-golden');
+ expect(read).not.toHaveBeenCalled();
+});
+
+test('dossier marché : seuls les gestionnaires projetés accèdent aux formulaires canoniques', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['markets'],markets:[
+  {market_code:'KM',capabilities:['team.read','network.read']},
+ ]};
+ const read=async url=>{
+  if(url.endsWith('/team'))return {market:{code:'KM'},members:[],actor_capabilities:['team.read','team.invite']};
+  if(url.endsWith('/network/relais'))return {market:{code:'KM'},relais:[],actor_capabilities:['network.read','network.update']};
+  if(url.endsWith('/network/relais-agents'))return {agents:[]};
+  throw Error(url);
+ };
+ const state=await a.load(read,{caps:delegated,id:'markets',market:'KM'});
+ expect(state.selected).toMatchObject({code:'KM',teamActions:true,networkActions:true});
+ jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
+ const render=(detailTab,selected=state.selected)=>globalThis.V43B5Reference({...state,selected,detailTab}).body();
+ expect(render('access')).toContain('data-b5-market-manager="team"');
+ expect(render('network')).toContain('data-b5-market-manager="network"');
+ expect(render('access',{...state.selected,teamActions:false})).not.toContain('data-b5-market-manager="team"');
+ expect(render('network',{...state.selected,networkActions:false})).not.toContain('data-b5-market-manager="network"');
+});
