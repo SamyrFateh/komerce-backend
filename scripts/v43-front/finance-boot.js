@@ -13,6 +13,14 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (tab === 'Gérer les factures Hub') {
+      const host=main.querySelector('#v43-hub-invoice-actions'),actions=window.V43FinanceInvoiceActions;
+      if(host && actions?.eligible(state))void actions.mount({root:host,document,fetch,state,
+        confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}}).catch(()=>{
+          if(host.isConnected)host.textContent='Factures Hub non disponibles ou accès refusé.';
+        });
+      return;
+    }
     if (tab === 'Gérer les remises' && state.workspace && state.market !== 'ALL') {
       const host=main.querySelector('#v43-custody-actions');
       const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
