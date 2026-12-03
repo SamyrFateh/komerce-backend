@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
 const referenceSha256 = '0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98';
 
-function buildStock({html, js, ast}) {
+function buildStock({html, js, ast, heading}) {
   if (sha(html) !== referenceSha256) throw Error('Stock : référence non conforme');
   const statements = ['panel','table','tabs','businessTable'].map(name => {
     const matches = ast.program.body.filter(node => node.type === 'FunctionDeclaration' && node.id.name === name);
@@ -39,7 +39,7 @@ function buildStock({html, js, ast}) {
     "return t+panel(tab,E.rows===null?'<p class=\"note\">Lecture indisponible pour ce périmètre.</p>':table(d.cols,E.rows))+(E.note?'<p class=\"domain-note\">'+esc(E.note)+'</p>':'');");
   const source = statements.map(item=>item.output??item.source).join('\n');
   if (/\sonclick=|businessViews|visibleMarkets\(/.test(source)) throw Error('Stock : modèle prototype restant');
-  const generated = "'use strict';\n/* Généré depuis V43 R1. */\nwindow.V43StockView=function(E){let tab=E.tab;const esc=E.esc,config="+JSON.stringify(config)+";\n"+source+"\nreturn businessTable();};\n";
+  const generated = "'use strict';\n/* Généré depuis V43 R1. */\nwindow.V43StockView=function(E){let tab=E.tab;const esc=E.esc,config="+JSON.stringify(config)+";\n"+source+"\nreturn `"+heading.template+"`+businessTable();};\n";
   const runtime = fs.readFileSync(path.join(__dirname,'../v43-front/stock-read.js'),'utf8');
   return {
     'stock/index.html':'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock local &amp; invendus</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><script src="/dashboards/v43/stock/stock-reference.js"></script><script src="/dashboards/v43/stock/stock-read.js"></script></body></html>\n',
@@ -47,7 +47,7 @@ function buildStock({html, js, ast}) {
     'stock/stock-read.js':runtime,
     'stock/provenance.json':JSON.stringify({destination:'stock',status:'partial',referenceSha256,
       statements:[...statements.map(item=>({selector:'fn:'+item.name,sha256:sha(item.source)})),{selector:'var:businessViews.stock',sha256:sha(js.slice(stock.start,stock.end))}],
-      transforms,generatedSha256:sha(generated),readerSha256:sha(runtime)},null,1)+'\n'
+      transforms,headingSha256:heading.sha256,titlesSha256:heading.titlesSha256,generatedSha256:sha(generated),readerSha256:sha(runtime)},null,1)+'\n'
   };
 }
 

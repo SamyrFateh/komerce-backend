@@ -21,6 +21,9 @@ function buildSourcing({html,js,ast}) {
  replace('slOverview','onclick="${v===\'source\'?'+String.fromCharCode(96)+'slPush(\'source\',{source:\'${r.source}\'})'+String.fromCharCode(96)+':v===\'population\'?"slPush(\'population\',{kind:\'received\'})":'+String.fromCharCode(96)+'slPush(\'${v}\')'+String.fromCharCode(96)+'}"','${E.flowAttrs(v,r.source)}');
  replace('slOverview','c.ready>c.handoff','Number.isFinite(c.ready)&&Number.isFinite(c.handoff)&&c.ready>c.handoff');
  replace('slOverview',"c.action?slPanel","c.action&&r.items.length?slPanel");
+ replace('slOverview',
+  "r.items.filter(i=>i.action).map(i=>[esc(i.name),esc(i.reason),i.action==='source'?slBtn('Corriger la donnée source',`slPush('item',{item:'${i.ref}'})`):slBtn('Consulter le dossier',`slPush('item',{item:'${i.ref}'})`)])",
+  "r.items.map(i=>[esc(i.name),esc(i.reason),E.actionLink(i)])");
  replace('slOverview',"esc(slStatus[r.status]||r.status)","esc(slStatus[r.status]||r.status||E.NP)");
  replace('slOverview',"['Certification fournisseur','Non projeté']","['Certification fournisseur',r.runtime]");
  replace('slOverview','Le verdict du serveur ne sera jamais déduit des compteurs de la maquette.','Verdict et compteurs fournis par le serveur.');

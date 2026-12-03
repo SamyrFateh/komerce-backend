@@ -4,7 +4,7 @@ const {test,expect}=require('@playwright/test');
 const ORIGIN='http://komerce.test', V43=path.join(__dirname,'../../public/dashboards/v43');
 const API='/api/admin/workspaces/sourcing',RUN='KIR-000123';
 const caps={role:'admin',destinations:['sourcing'],markets:[{market_code:'KM'}]};
-const selected={run_ref:RUN,provider:'Fournisseur test',source_ref:'SRC-TEST',started_at:'2026-12-01',sourcing_status:'DONE',accounting:{source_total:7,certified:3,deferred:2,duplicates:1,rejected:1,catalogued:2,action_required:1},diagnostics:{provider_runtime_status:'CERTIFIED'},stages:[{key:'SOURCE_CONNECTED',status:'COMPLETED',processed:1,total:1}]};
+const selected={run_ref:RUN,provider:'Fournisseur test',source_ref:'SRC-TEST',started_at:'2026-12-01',sourcing_status:'DONE',accounting:{source_total:7,certified:3,deferred:2,duplicates:1,rejected:1,catalogued:2,action_required:1},action_items:[{supplier_product_id:'ART-TEST',product_name:'Article à examiner',reason:'Donnée fournisseur manquante'}],diagnostics:{provider_runtime_status:'CERTIFIED'},stages:[{key:'SOURCE_CONNECTED',status:'COMPLETED',processed:1,total:1}]};
 const source={source_ref:'SRC-TEST',label:'Source test',state:'ready',autopilot_enabled:false,autopilot_ready:true,connection:{verified:true},auth:{mode:'api_key'}};
 async function mount(page,session=caps,deny=false){
  const calls=[];
@@ -51,4 +51,14 @@ test('403 serveur : refus opaque sans repli',async({page})=>{
  const {f,calls}=await mount(page,caps,true);
  await expect(f.getByRole('alert')).toBeVisible();
  expect(calls.map(c=>c.path)).toEqual(['/api/market-delegation/session/capabilities',API+'/import-cockpit']);
+});
+
+test('les actions signalées ouvrent le dossier source et reviennent au suivi',async({page})=>{
+ const {f,calls}=await mount(page);
+ await expect(f.getByText('Donnée fournisseur manquante',{exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'Consulter le dossier',exact:true}).click();
+ await expect(f.getByText('KSC-TEST',{exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'← Retour',exact:true}).click();
+ await expect(f.getByText('Donnée fournisseur manquante',{exact:true})).toBeVisible();
+ expect(calls.every(call=>call.method==='GET')).toBe(true);
 });

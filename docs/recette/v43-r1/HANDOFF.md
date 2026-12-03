@@ -45,3 +45,17 @@ Le Chromium de la référence démontre que `l5Settings` et `l5ProvidersPage` so
 - Stock : quantités physiques et état commercial par marché ; maximum de 200 lignes provenant du lecteur existant. Les invendus sont consultables au global : le lecteur ne fournit pas de preuve de ventilation par marché. Aucun contact client projeté.
 - Commandes : priorités et dossier 360, articles, paiement et historique. Clients : annuaire paginé et dossier central ; la fiche sélectionnée par téléphone n'a pas de variante du lecteur bornée au marché choisi dans le shell.
 - Commande 360 → Documents & notifications : filtre serveur sur la référence exacte et sur le marché choisi. Retour au dossier avec onglet conservé. Client 360 → Communications : filtre par compte canonique, sur projection centrale explicite ; lien absent si aucun compte n’est résolu. La délégation de création Hub/relais et la recette staging restent ouvertes.
+
+### B4 — comparaison Chromium desktop du candidat
+Mesures sur fixtures issues de la référence gelée à 1440 × 900. Capture de `#main` et du bloc correspondant, sans masque de contenu. Rejouer avec `PIXEL_V43=1 npx playwright test v43-b4-pixel`. La comparaison porte sur les entrées de rubrique et les deux onglets Stock. Les dossiers et autres sous-vues restent à mesurer.
+
+| Vue | Écart écran | Écart du bloc | Résidus |
+| --- | ---: | ---: | --- |
+| Catalogue global | 29,137 % | 2,223 % | Bandeau prototype, icônes de produit, trois décomptes de la maquette sans correspondance exacte côté registre et filtres encore inertes. |
+| Sourcing · Suivi | 49,588 % | 52,106 % | Référence et horodatage canoniques, raccourcis et étapes sans navigation raccordée, libellés de disponibilité et intégrité. Actions signalées lues dans `action_items`, dossier consultable par identifiant fournisseur. |
+| Stock · Disponible | 68,756 % | 11,707 % | Bandeau et pied du prototype, recherche et dossier ligne absents, unités de stock issues de l'API, périmètre et plafond du lecteur affichés. |
+| Stock · Invendus | 68,871 % | 11,538 % | Bandeau et pied du prototype, recherche et dossier ligne absents, canal et état serveur, périmètre global. |
+| Commandes | 38,112 % | 9,327 % | Population des priorités serveur, onglets et aperçu de la maquette absents, colonnes et états différents. |
+| Clients | 76,714 % | 16,082 % | Onglet Activité récente et état de compte non projetés, recherche et pagination serveur, pied du prototype retiré. |
+
+Sourcing · Suivi avant raccordement des actions signalées : 56,070 % sur l'écran. En-têtes issus de la référence rétablis sur Stock, Commandes et Clients. Les mesures sont diagnostiques. La parité visuelle B4 reste ouverte.

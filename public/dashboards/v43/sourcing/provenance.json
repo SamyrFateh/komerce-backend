@@ -55,6 +55,7 @@
   "slOverview:onclick=\"${v==='source'?`slPush('source',{source:'${r.source}'})`:v==='population'?\"slPush('population',{kind:'received'})\":`slPush('${v}')`}\"": 1,
   "slOverview:c.ready>c.handoff": 1,
   "slOverview:c.action?slPanel": 1,
+  "slOverview:r.items.filter(i=>i.action).map(i=>[esc(i.name),esc(i.reason),i.action==='source'?slBtn('Corriger la donnée source',`slPush('item',{item:'${i.ref}'})`):slBtn('Consulter le dossier',`slPush('item',{item:'${i.ref}'})`)])": 1,
   "slOverview:esc(slStatus[r.status]||r.status)": 1,
   "slOverview:['Certification fournisseur','Non projeté']": 1,
   "slOverview:Le verdict du serveur ne sera jamais déduit des compteurs de la maquette.": 1,
@@ -71,7 +72,7 @@
   "slSourceDetail:s.on?'ON':'OFF'": 1,
   "slSourceDetail:aucune capacité fournisseur réelle n’est présumée dans cette maquette.": 1
  },
- "generatedSha256": "3e7f219778599a9c6f3f8cd2ef4be69fa583cae27f5b356d1b55726f524a9668",
- "readerSha256": "b65e8dec320082906f38d76a33ed7b7e21049ad0fb161db20f73f9d4991af689",
+ "generatedSha256": "b0ec367d08109233f7fb21acd98edc55d22dee645c28e2b8d682057ab030eaef",
+ "readerSha256": "6ad214384b12a6ddceae252e5a3b42718b296ef6b5293db80e423c8e4f157870",
  "pageSha256": "eef5ad5f2c90248052073b0fa0a61d62be61d7737a6c4aecad940d88f931e2db"
 }

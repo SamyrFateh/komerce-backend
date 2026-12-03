@@ -868,6 +868,7 @@ module.exports = {
       'tests/unit/v42-front-build.test.js',
       'tests/unit/v43-front-build.test.js',
       // B4 : parcours Chromium
+      'tests/e2e/v43-b4-pixel.spec.js',
       'tests/e2e/v43-catalogue.spec.js',
       'tests/e2e/v43-sourcing.spec.js',
       'tests/e2e/v43-stock.spec.js',

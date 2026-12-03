@@ -15,7 +15,13 @@ async function get(url){const r=await fetch(url,{method:'GET',credentials:'same-
 function counts(a){return {received:num(a?.source_total),ready:num(a?.certified),deferred:num(a?.deferred),discarded:num(a?.duplicates)!==null&&num(a?.rejected)!==null?a.duplicates+a.rejected:null,handoff:num(a?.catalogued),action:num(a?.action_required)};}
 function passage(p){return {ref:p.run_ref,source:p.source_ref,provider:str(p.provider),date:date(p.started_at),status:str(p.sourcing_status),counts:{received:num(p.source_total),ready:num(p.certified),discarded:num(p.discarded),action:num(p.action_required),handoff:num(p.catalogued)}};}
 function source(s){return {ref:s.source_ref,name:str(s.label)||s.source_ref,state:str(s.state),on:typeof s.autopilot_enabled==='boolean'?s.autopilot_enabled:null,ready:s.autopilot_ready===true,verified:typeof s.connection?.verified==='boolean'?s.connection.verified:null,auth:str(s.auth?.mode),last:null};}
-function selected(r){if(!r||!runRef(r.run_ref))return null;const c=counts(r.accounting);c.action=num(r.action_required?.total)??num(r.accounting?.action_required);return {ref:r.run_ref,provider:str(r.provider),source:r.source_ref,date:date(r.started_at),status:str(r.sourcing_status),runtime:str(r.diagnostics?.provider_runtime_status),counts:c,items:[]};}
+function selected(r){
+ if(!r||!runRef(r.run_ref))return null;
+ const c=counts(r.accounting);
+ c.action=num(r.action_required?.total)??num(r.accounting?.action_required);
+ const items=rows(r.action_items).map(i=>({ref:str(i.supplier_product_id),name:str(i.product_name),reason:str(i.reason)}));
+ return {ref:r.run_ref,provider:str(r.provider),source:r.source_ref,date:date(r.started_at),status:str(r.sourcing_status),runtime:str(r.diagnostics?.provider_runtime_status),counts:c,items};
+}
 const attrs=(fn,disabled=false)=>{
  if(disabled||typeof fn!=='string')return 'disabled';
  let m;
@@ -29,8 +35,10 @@ function flowAttrs(v,ref){if(v==='source'&&srcRef(ref))return 'data-sl="source" 
 function render(data){
  const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
  const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,filter:'',status:'',q:'',requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
- const v=window.V43SourcingReference(e);
+
  const btn=(label,action,ref)=>'<button type="button" class="sl-btn" data-sl="'+esc(action)+'"'+(ref==null?'':' data-ref="'+esc(ref)+'"')+'>'+esc(label)+'</button>';
+ e.actionLink=item=>item.ref?btn('Consulter le dossier','action-item',item.ref):'<span class="muted">Non projeté</span>';
+ const v=window.V43SourcingReference(e);
  let body;
  if(state.view==='source')body=v.source();
  else if(state.view==='history')body=run?v.panel('Détail technique du passage',v.kv([['Passage',run.ref],['Source',run.provider],['Date',run.date],['État',run.status],['Certification fournisseur',run.runtime]])+v.table(['Étape','État','Traités','Total'],rows(c.selected?.stages).map(s=>[esc(s.key),esc(s.status),esc(num(s.processed)),esc(num(s.total))]))):'<p>Non projeté</p>';
@@ -42,9 +50,9 @@ function render(data){
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]]));
  }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
  else if(state.tab==='passages')body=v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
- else body=run?v.overview()+(run.counts.action===null?'':v.panel('Actions signalées',v.kv([['Nombre',run.counts.action],['Détail',NP]]))):'<p>Aucun passage sélectionné par le serveur.</p>';
+ else body=run?v.overview()+(run.counts.action>0&&!run.items.length?v.panel('Actions signalées',v.kv([['Nombre',run.counts.action],['Détail',NP]])):''):'<p>Aucun passage sélectionné par le serveur.</p>';
  main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+v.button('Import manuel','',true,true)+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
- snapshot={run:run?.ref||null,sources,passages};
+ snapshot={run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
  const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;
@@ -66,8 +74,9 @@ document.addEventListener('click',e=>{const el=e.target.closest?.('[data-sl]');i
  if(a==='source'&&snapshot.sources.some(s=>s.ref===ref))void load({...state,view:'source',source:ref});
  if(a==='history'&&runRef(snapshot.run))void load({...state,view:'history',run:snapshot.run});
  if(a==='population'&&runRef(snapshot.run)&&['received','ready','deferred','discarded'].includes(ref))void load({...state,view:'population',run:snapshot.run,kind:ref});
- if(a==='item'&&state.view==='population'&&str(ref))void load({...state,view:'item',item:ref});
- if(a==='back')void load({...state,view:state.view==='item'?'population':null});
+ if(a==='item'&&state.view==='population'&&str(ref))void load({...state,view:'item',item:ref,itemFrom:'population'});
+ if(a==='action-item'&&!state.view&&state.tab==='overview'&&runRef(snapshot.run)&&ref&&snapshot.actionItems.some(item=>item.ref===ref))void load({...state,run:snapshot.run,view:'item',item:ref,itemFrom:null});
+ if(a==='back')void load({...state,view:state.view==='item'?state.itemFrom:null});
  if(a==='page'&&state.tab==='passages'&&/^\d+$/.test(ref)&&Number.isSafeInteger(Number(ref)))void load({...state,offset:Number(ref)});
 });
 void load(state);

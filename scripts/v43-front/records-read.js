@@ -38,12 +38,12 @@
     return !!row&&(orders?allowedReference(row.reference):market==='ALL'&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
   }
   function listView(){
-    const view=window.V43RecordsView({esc,list:true,canOpen});
+    const view=window.V43RecordsView({esc,list:true,canOpen,id,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
     const cols=orders?['Commande','État','Paiement','Action']:['Compte','Commandes','Dernière activité','Action'];
     const entries=rows.map(row=>orders?[row.reference,row.status,row.payment_status]:[row.name,row.orders_total,row.last_order_at]);
     const searchForm=orders?'':'<form data-record-search><label>Rechercher un client <input name="search" value="'+esc(search)+'" maxlength="120"></label> <button type="submit">Rechercher</button></form>';
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
-    main.innerHTML=searchForm+view.panel(orders?'Commandes prioritaires':'Comptes',entries.length?view.table(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    main.innerHTML=view.heading()+searchForm+view.panel(orders?'Commandes prioritaires':'Comptes',entries.length?view.table(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
   }
   async function loadList(){

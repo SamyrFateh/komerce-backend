@@ -45,7 +45,7 @@
     }catch(error){
       if(signal.aborted)return;
     }
-    if(!signal.aborted)main.innerHTML=window.V43StockView({tab,esc,rows,note});
+    if(!signal.aborted)main.innerHTML=window.V43StockView({tab,esc,rows,note,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
   }
   main.addEventListener('click',event=>{
     const next=event.target.closest('[data-stock-tab]')?.dataset.stockTab;

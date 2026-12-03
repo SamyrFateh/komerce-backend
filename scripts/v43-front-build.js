@@ -321,8 +321,21 @@ for (const f of ['b5-adapter.js','b5-boot.js']) writes[f] = fs.readFileSync(path
 // B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
 Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
 Object.assign(writes, require('./lib/v43-sourcing-build').buildSourcing({html,js,ast}));
-Object.assign(writes, require('./lib/v43-stock-build').buildStock({html,js,ast}));
-Object.assign(writes, require('./lib/v43-records-build').buildRecords({html,js,ast}));
+const b4HeadingSource = '<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${[\'pilot\',\'commerce\',\'cash\'].includes(page)?period:\'Maintenant\'}</span></div>';
+if (!js.includes(b4HeadingSource)) throw new Error('B4 : en-tête de référence absent');
+const b4Headings = Object.fromEntries(['stock','orders','clients'].map(id=>{
+  const value = pagesNode.properties.find(prop=>(prop.key.name||prop.key.value)===id)?.value;
+  if (value?.type!=='ArrayExpression'||value.elements.length!==2||value.elements.some(node=>node.type!=='StringLiteral')) throw new Error('B4 : titre introuvable '+id);
+  const [title,subtitle]=value.elements.map(node=>node.value);
+  const template=b4HeadingSource
+    .replace('${pages[page][0]}','${esc('+JSON.stringify(title)+')}')
+    .replace('${pages[page][1]}','${esc('+JSON.stringify(subtitle)+')}')
+    .replace('${scopeName()}','${esc(E.scopeLabel)}')
+    .replace("${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}",'Maintenant');
+  return [id,{template,sha256:sha256(b4HeadingSource),titlesSha256:sha256(js.slice(value.start,value.end))}];
+}));
+Object.assign(writes, require('./lib/v43-stock-build').buildStock({html,js,ast,heading:b4Headings.stock}));
+Object.assign(writes, require('./lib/v43-records-build').buildRecords({html,js,ast,headings:b4Headings}));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;

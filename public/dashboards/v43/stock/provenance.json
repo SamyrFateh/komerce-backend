@@ -30,6 +30,8 @@
   "model-reader": 1,
   "rows-and-notice": 1
  },
- "generatedSha256": "56f51eb6907aff02099dc8a852a8c4a141d4d1d212dabe531118560b90ce5856",
- "readerSha256": "9ed7926284994658a02c5fc8cc75d40d93090e47f05ce0c6547203ac374bed0b"
+ "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
+ "titlesSha256": "6ba027a73eeb40d266cec730c06a98c39fa5ec2b6e3fcf1dd7214444fb9b4ad0",
+ "generatedSha256": "474e903eaebf1af05969af24c8ad4b79fbaefab1b13b608090a0d4acb04b51f5",
+ "readerSha256": "d74e8879dea744def0bb0a90bbb33692d25ba599ade17293e427a5f4df40a1eb"
 }

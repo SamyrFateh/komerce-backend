@@ -64,6 +64,7 @@ const DASHBOARD_SPECS = [
   'v43-hub-write',
   'v43-pilot',
   'v43-commerce',
+  'v43-b4-pixel',
   'v43-catalogue',
   'v43-sourcing',
   'v43-stock',
