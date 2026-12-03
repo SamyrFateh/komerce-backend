@@ -92,3 +92,5 @@ test('Exceptions : cinq états, historique serveur et clôture remplacement dist
  expect(anomalyRows({anomalies:[{id:'I',status:'resolved',workflow_stage:'reintegrate'}]},po,[])[0].stage).toBe('closed');
  expect(()=>anomalyRows({},po,[])).toThrow(/non projetés/);
 });
+
+test('Exceptions : décision confirmée par état ET référence de preuve',()=>{const {anomalyDecisionConfirmed}=require('../../public/dashboards/v43/hub/hub-views');const x={stage:'working',history:[{stage:'working',reference:'R'}]};expect(anomalyDecisionConfirmed(x,'take_charge','R')).toBe(true);expect(anomalyDecisionConfirmed(x,'take_charge','AUTRE')).toBe(false);expect(anomalyDecisionConfirmed({stage:'closed',resolution:'RECEP'},'close_replacement','RECEP')).toBe(true);});

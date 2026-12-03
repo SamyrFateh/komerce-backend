@@ -44,12 +44,19 @@
     for(const x of data.anomalies){
       if(!x.id||seen.has(x.id))throw Error('Identifiant d’incident absent ou ambigu.');
       seen.add(x.id);
-      const stage=x.status==='resolved'?'closed':x.workflow_stage||({open:'todo',investigating:'working'})[x.status];
+      const stage=x.status==='resolved'?'closed':['open','investigating'].includes(x.status)?x.workflow_stage||({open:'todo',investigating:'working'})[x.status]:null;
       // A stage not supported by the reference remains explicit, never coerced to todo.
       const line=(lines||[]).filter(l=>l.market===po.market&&l.poId===po.id&&l.line===x.purchase_line_id);
       rows.push({id:x.id,poId:po.id,poRef:po.reference,market:po.market,line:x.purchase_line_id,product:line.length===1?line[0].product:null,order:line.length===1?line[0].order:null,stage:Object.hasOwn(EX_STAGES,stage)?stage:null,reason:x.description??x.title??NP,created:x.created_at??null,history:Array.isArray(x.workflow_history)?x.workflow_history:[],resolution:x.resolution_reference??null,canResolve:data.can_resolve===true});
     }
     return rows;
+  }
+  function anomalyDecisionConfirmed(row,action,reference){
+    const expected={take_charge:'working',await_supplier:'supplier',confirm_replacement:'reintegrate',close_replacement:'closed',resolve:'closed'}[action];
+    if(!row||!expected||row.stage!==expected)return false;
+    if(expected==='closed')return row.resolution===reference;
+    const last=row.history[row.history.length-1];
+    return last?.stage===expected&&last.reference===reference;
   }
   function anomalyBoard(rows){
     return Object.entries(EX_STAGES).map(([k,label])=>{
@@ -197,6 +204,6 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { anomalyRows, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  const api = { anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

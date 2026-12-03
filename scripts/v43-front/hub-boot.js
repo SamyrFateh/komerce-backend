@@ -286,7 +286,7 @@
     }
     // Exceptions : lecteurs canoniques appelés à la demande, par PO connue.
     // Les cinq colonnes de la référence restent ; aucun incident synthétique.
-    const anomalyUncertain=new Set();
+    const anomalyUncertain=new Set(),pendingDecisions=new Map();
     function anomalyScope(){
       const h=state._hub;
       return (h.pos||[]).filter(p=>(h.markets||[]).includes(p.market)&&(selectedMarket==='ALL'||p.market===selectedMarket));
@@ -325,11 +325,12 @@
       }
       function show(x){
         selected=x.id;detail.hidden=false;detail.innerHTML=V.anomalyDetail(x,canResolveAnomalies()&&!anomalyUncertain.has(x.id));
-        if(anomalyUncertain.has(x.id)){detail.querySelector('[data-anomaly-detail-status]').textContent='Écriture précédente non confirmée. Vérifier la preuve avant toute nouvelle décision.';}
+        if(anomalyUncertain.has(x.id)){detail.querySelector('[data-anomaly-detail-status]').textContent='Écriture précédente non confirmée. Vérifier la preuve avant toute nouvelle décision.';const retry=document.createElement('button');retry.type='button';retry.className='btn';retry.setAttribute('data-anomaly-reload','');retry.textContent='Relire le dossier';detail.appendChild(retry);}
       }
       board.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-anomaly-open]');if(!b||G.isBusy()||otherBusy)return;const x=rows.find(x=>x.id===b.dataset.anomalyOpen);if(x)show(x);});
       detail.addEventListener('click',async ev=>{
-        const b=ev.target.closest?.('[data-anomaly-action]');if(!b||!current()||G.isBusy()||otherBusy||!canResolveAnomalies())return;
+        const b=ev.target.closest?.('[data-anomaly-action]'),retry=ev.target.closest?.('[data-anomaly-reload]');if((!b&&!retry)||!current()||G.isBusy()||otherBusy||!canResolveAnomalies())return;
+        if(retry){const x=rows.find(x=>x.id===selected),pending=pendingDecisions.get(selected),po=x&&anomalyScope().find(p=>p.id===x.poId&&p.market===x.market);if(!po||!pending)return;otherBusy=true;retry.disabled=true;try{const fresh=await readAnomalyPo(po),next=fresh.find(z=>z.id===x.id);if(!V.anomalyDecisionConfirmed(next,pending.action,pending.ref))throw Error('Décision toujours non confirmée. Ne pas rejouer le POST.');anomalyUncertain.delete(x.id);pendingDecisions.delete(x.id);if(current()){rows=rows.filter(z=>z.poId!==x.poId||z.market!==x.market).concat(fresh);board.innerHTML=V.anomalyBoard(rows);show(next);detail.querySelector('[data-anomaly-detail-status]').textContent='Décision confirmée par la relecture.';}}catch(e){if(current())detail.querySelector('[data-anomaly-detail-status]').textContent=e.message;}finally{otherBusy=false;if(retry.isConnected)retry.disabled=false;}return;}
         const x=rows.find(x=>x.id===selected),ref=detail.querySelector('[data-anomaly-proof]')?.value.trim(),action=b.dataset.anomalyAction;
         const valid={todo:['take_charge','resolve'],working:['await_supplier','resolve'],supplier:['confirm_replacement','resolve'],reintegrate:['close_replacement']};
         const status=()=>detail.querySelector('[data-anomaly-detail-status]');
@@ -338,18 +339,17 @@
         otherBusy=true;const controls=Array.from(detail.querySelectorAll('input,button'));controls.forEach(z=>z.disabled=true);
         try{
           const r=await W.run(fetch,W.resolveAnomaly(x.poId,x.id,{reference:ref,action}));
-          if(!r.ok){if(r.status===0||r.status>=500)anomalyUncertain.add(x.id);if(current())status().textContent=(r.code?r.code+' · ':'')+r.message;return;}
-          anomalyUncertain.add(x.id);
+          if(!r.ok){if(r.status===0||r.status>=500){anomalyUncertain.add(x.id);pendingDecisions.set(x.id,{action,ref});if(current())show(x);}if(current())status().textContent=(r.code?r.code+' · ':'')+r.message;return;}
+          anomalyUncertain.add(x.id);pendingDecisions.set(x.id,{action,ref});
           const po=anomalyScope().find(p=>p.id===x.poId&&p.market===x.market);
           if(!po||!current())return;
           const fresh=await readAnomalyPo(po),next=fresh.find(z=>z.id===x.id);
-          const expected={take_charge:'working',await_supplier:'supplier',confirm_replacement:'reintegrate',close_replacement:'closed',resolve:'closed'}[action];
-          if(next?.stage!==expected)throw Error('Décision enregistrée ; état non confirmé par la relecture. Ne pas rejouer.');
-          anomalyUncertain.delete(x.id);
+          if(!V.anomalyDecisionConfirmed(next,action,ref))throw Error('Décision enregistrée ; état et référence non confirmés par la relecture. Ne pas rejouer.');
+          anomalyUncertain.delete(x.id);pendingDecisions.delete(x.id);
           if(!current())return;
           rows=rows.filter(z=>z.poId!==x.poId||z.market!==x.market).concat(fresh);
           board.innerHTML=V.anomalyBoard(rows);show(next);status().textContent='Décision enregistrée et relue.';
-        }catch(e){if(current())status().textContent=e.message;}
+        }catch(e){if(current()){if(anomalyUncertain.has(x.id))show(x);status().textContent=e.message;}}
         finally{otherBusy=false;if(current()){controls.forEach(z=>{if(z.isConnected)z.disabled=false;});if(anomalyUncertain.has(x.id))detail.querySelectorAll('[data-anomaly-action]').forEach(z=>z.disabled=true);}}
       });
       await refresh();
