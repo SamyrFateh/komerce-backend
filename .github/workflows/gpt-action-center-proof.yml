@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '39c15a1d24a7f12b54de22612728ce1fa52684de'
+          ref: '93891e7cd1019910cbb97f0e93dd5a1db2497af7'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,9 +26,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Carte-first impact for decision signals test-only repair
+        run: |
+          npm run agent:context -- --pack service --files services/signal-admin-service.js,services/action-center-workspace.js
+          npm run arch:impact -- services/signal-admin-service.js
       - name: Scoped read and lifecycle tests
         run: |
-          test "$(git rev-parse HEAD)" = "39c15a1d24a7f12b54de22612728ce1fa52684de"
-          npx jest --runInBand --no-coverage tests/unit/signal-admin-service.test.js tests/unit/action-center-workspace.test.js tests/unit/admin-action-center-route.test.js tests/unit/canonical-action-center-boundary.test.js tests/unit/parcel-reference-action-center-regression.test.js
+          test "$(git rev-parse HEAD)" = "93891e7cd1019910cbb97f0e93dd5a1db2497af7"
+          npx jest --runInBand --no-coverage tests/unit/signals.test.js tests/unit/signal-admin-service.test.js tests/unit/action-center-workspace.test.js tests/unit/admin-action-center-route.test.js tests/unit/canonical-action-center-boundary.test.js tests/unit/parcel-reference-action-center-regression.test.js
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
