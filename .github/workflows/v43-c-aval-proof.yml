@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '23a55c9bc7a283819f2506bb642b2cb960343045'
+          ref: '6af08c9726ccd6080cb97271f5c184f342a616ad'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,7 +25,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "23a55c9bc7a283819f2506bb642b2cb960343045"
+          test "$(git rev-parse HEAD)" = "6af08c9726ccd6080cb97271f5c184f342a616ad"
           node scripts/v43-front-build.js
           git diff --exit-code
       - name: Targeted pickup unit and provenance contracts
