@@ -19,7 +19,7 @@ const BODY_REPLACE = {
 const DROP_CHAIN = ['relayScan', 'carrierScan'];
 /** [identifiant, fragment exact, remplacement, occurrences attendues] : libellés de simulation et QR de test. */
 const TEXTS = [
-  ['T00-scan-test', "${view==='board'&&!scanCount?`<div class=\"scan-test\">${qrButton('TEST-SCAN-01')}<span>QR de test<br>sans mutation</span></div>`:`<details class=\"scan-test-fold\"><summary>QR de test</summary>${qrButton('TEST-SCAN-01')}</details>`}", '', 1],
+  ['T00-scan-test', "${view==='board'&&!scanCount?`<div class=\"scan-test\">${qrButton('TEST-SCAN-01')}<span>QR de test<br>sans mutation</span></div>`:`<details class=\"scan-test-fold\"><summary>QR de test</summary>${qrButton('TEST-SCAN-01')}</details>`}", "${view==='board'&&!scanCount?`<div class=\"scan-test\"><div class=\"physical-qr\">Indisponible ici</div><span>Scan téléphone<br>non raccordé</span></div>`:`<details class=\"scan-test-fold\"><summary>Scan téléphone</summary>Indisponible ici</details>`}", 1],
   ['T00-scan-idle', ' — scannez le QR de test.', '.', 1],
   ['T00-scan-alias', ', v43BaseScan=relayScan', '', 1],
   ['T01-qr-button', 'title="Agrandir pour scanner">${qrSvg(code)}</button>', 'title="Afficher l’étiquette">${esc(code)}</button>', 1],
@@ -45,6 +45,8 @@ const TEXTS = [
   ['T21-info-tag', ' · Simulé', '', 1],
   ['T22-team-states', " · simulation'", "'", 3],
   ['T23-kc-legacy', 'Anciens dépôts simulés à rapprocher', 'Anciens dépôts à rapprocher', 1],
+  // T24 : point d'appel unique des gestes. Le dispatcher final du module servi délègue les boutons de la MAQUETTE à V43HubGestures (W.* puis relecture) ; ctx = lecteurs seulement + sélection de poste (KOMBOX active, état d'affichage, aucune donnée métier).
+  ['T24-gesture-dispatch', "return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};", "if(window.V43HubGestures&&window.V43HubGestures.has(a))return window.V43HubGestures.run(a,id,b,{po,box,unit,$,tell,activeBox,select:bx=>{activeByActor[S.actor]=bx.id;packFilter=bx.group;render();}});return tell('Indisponible ici : ce geste n’a pas de writer serveur à ce poste.',true);};", 1],
 ];
 
 function pruneHub(js, extra = {}) {
