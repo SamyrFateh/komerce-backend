@@ -3,7 +3,7 @@
 const path=require('path');const {test,expect}=require('@playwright/test');
 const V43=path.join(__dirname,'../../public/dashboards/v43');
 const ORIGIN='http://komerce.test';
-const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','communications','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
 async function mount(page,id,session=caps,reads=[]){
  await page.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
@@ -11,6 +11,7 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
  if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
+ if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:u.searchParams.get('market'),total:2,records:[{id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'},{id:'outbound:33333333-3333-4333-8333-333333333333',kind:'notif',category:'Commandes',market_code:'KM',event:'order_created',channel:'WhatsApp',state:'sent',order_reference:'K000001',emitted_at:'2026-11-29T10:01:00Z'}]}});
  if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]}});
  if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
  if(u.pathname.endsWith('/team'))return r.fulfill({json:{market:{code:'KM'},members:[]}});
@@ -91,4 +92,25 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  await page.getByRole('button',{name:'Réseau & relais'}).click();await expect(page.getByRole('heading',{name:'Réseau de relais'})).toBeVisible();
  await page.getByRole('button',{name:'← Marchés'}).click();
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+});
+
+test('Communications : documents, notifications, filtres et états distincts',async({page})=>{
+ const reads=[];await mount(page,'communications',caps,reads);
+ await expect(page.getByText('FAC-1')).toBeVisible();
+ await page.getByRole('button',{name:'Consulter'}).click();
+ await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toBeVisible();
+ await page.getByRole('button',{name:'Notifications émises'}).click();
+ await expect(page.getByText('order_created')).toBeVisible();
+ await expect(page.getByText('Envoyé',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Suivi des émissions'}).click();
+ await expect(page.getByText('Notifications envoyées')).toBeVisible();
+ await page.locator('#cc-query').fill('absent');
+ await expect(page.getByText('Aucun résultat dans ce périmètre.')).toBeVisible();
+ expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/communications']);
+});
+test('Communications : délégué, aucun bouton PDF',async({page})=>{
+ const reads=[];await mount(page,'communications',{...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]},reads);
+ await expect(page.getByText('FAC-1')).toBeVisible();
+ await page.getByRole('button',{name:'Consulter'}).click();
+ await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toHaveCount(0);
 });

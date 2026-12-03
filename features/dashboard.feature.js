@@ -610,6 +610,7 @@ module.exports = {
       'dashboards/v43/providers/b5-reference.js',
       'dashboards/v43/users/b5-reference.js',
       'dashboards/v43/markets/b5-reference.js',
+      'dashboards/v43/communications/b5-reference.js',
       'dashboards/v43/providers/provenance.json',
       'dashboards/canonical/js/dashboard-freshness.js',
       'dashboards/canonical/css/dashboard-freshness.css',

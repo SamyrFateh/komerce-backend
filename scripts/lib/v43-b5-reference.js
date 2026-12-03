@@ -80,6 +80,7 @@ function extractB5(js,ast,sha){
     results[id]={out,manifest:{destination:id,referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:id==='users'?['Identités centrales','Équipes locales']:id==='docs'?['Procédures par responsabilité','Recette guidée']:id==='settings'?['Politiques et paiements (central)','Marché et politiques (délégué)']:['Certifications (central)','Fournisseurs (délégué)'],statements:parts.map(p=>({selector:p.name.startsWith('final:')?'expr:'+p.name.slice(6):p.name.startsWith('var:')?p.name:'fn:'+p.name,sha256:sha(p.source)})),transforms,headingSha256:sha(headerSource),generatedSha256:sha(out)}};
   }
   results.markets=extractMarkets(js,ast,sha);
+  results.communications=extractCommunications(js,ast,sha);
   return results;
 }
 
@@ -150,6 +151,48 @@ function extractMarkets(js,ast,sha){
  const out="/* Généré depuis V43 R1 gelée : B5 marchés. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;const mk={q:E.query,filter:E.filter||'all',tab:E.detailTab||'overview',confirm:null,assign:false};const mkAdmin=()=>E.central,mkScope=()=>E.marketRows||[],mkReady=m=>m.ready===true;\n"+code+"\nreturn {heading:()=>'',body:()=>'<div class=\"mk43\">'+(E.marketRows===null?E.notProjected():E.selected?mkDossier(E.selected):mkRegistry())+'</div>',tab:()=>E.tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
  if(/\son\w+="|localStorage|simulation|démonstration|scénario/i.test(out))throw Error('B5 market residue');
  return {out,manifest:{destination:'markets',referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:['Registre des marchés','Vue d’ensemble','Équipe & accès','Réseau & relais'],statements:parts.map(p=>({selector:p.selector,sha256:sha(p.source)})),transforms,generatedSha256:sha(out)}};
+}
+
+
+function extractCommunications(js,ast,sha){
+ const names=['panel','infoRows','ccTabs','ccDocTypes','ccNotifTypes','ccStatus','ccScoped','ccFiltered','ccOption','ccRender'];
+ const parts=names.map(name=>{
+  const hits=ast.program.body.filter(n=>n.type==='FunctionDeclaration'&&n.id.name===name||n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name===name));
+  if(hits.length!==1)throw Error('B5 communications statement '+name);
+  return {selector:(hits[0].type==='FunctionDeclaration'?'fn:':'var:')+name,source:js.slice(hits[0].start,hits[0].end)};
+ });
+ let code=parts.map(p=>p.source).join('\n');
+ const transforms={};function t(n,a,b){if(code.split(a).length!==2)throw Error('B5 communications anchor '+n);code=code.replace(a,b);transforms[n]=1;}
+ t("source-scope","ccRows.filter(r=>visibleMarkets().includes(r.m))","(E.communicationRows||[])");
+ t("actor-reset","if(ccRole!==role){ccRole=role;ccFilter={q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};ccSelected='';}","");
+ t("query-input","oninput=\"ccSet('q',this.value)\"","data-b5-cc-filter=\"q\"");
+ t("select-input","onchange=\"ccSet('${k}',this.value)\"","data-b5-cc-filter=\"${k}\"");
+ t("from-input","onchange=\"ccSet('from',this.value)\"","data-b5-cc-filter=\"from\"");
+ t("to-input","onchange=\"ccSet('to',this.value)\"","data-b5-cc-filter=\"to\"");
+ t("reset-button","onclick=\"ccReset()\"","data-b5-cc-reset");
+ t("detail-button","onclick=\"ccOpen('${r.id}')\"","data-b5-cc-open=\"${esc(r.id)}\"");
+ t("tab-button","onclick=\"ccTab('${t}')\"","data-b5-cc-tab=\"${esc(t)}\"");
+ t("context-label","scopeName()","E.scopeLabel");
+ t("record-navigation","navReturn()+","");
+ t("data-notice","Maquette · exemples fictifs distincts des preuves réelles. Aucun envoi, aucune génération.","Émissions journalisées · un envoi ne prouve pas une réception. Rattachements non établis visibles uniquement au central.");
+ t("doc-detail","Exemple de métadonnées. Le PDF original privé sera consultable après raccordement ; aucun fichier fictif n’est émis.","Métadonnées du document transactionnel. Le PDF original est disponible uniquement si déjà matérialisé et vérifiable.");
+ t("notif-detail","Exemple de journal. Aucun contenu sensible, code OTP ou lien d’authentification affiché. Envoi ≠ réception.","Journal d’émission. Client = propriétaire de la commande liée, pas destinataire attesté. Envoi ≠ réception.");
+ t("detail-download","</p>`):'';","</p>${chosen.pdfReady?`<button class=\"link\" data-b5-cc-download=\"${esc(chosen.id)}\">Télécharger le PDF privé</button><span data-b5-cc-download-status role=\"status\"></span>`:''} `):'';");
+ t("doc-status-filter","['generated','delivered','error']","['generated','pending','error','unknown']");
+ t("notif-status-filter","['sent','failed','skipped','logged','open','acknowledged','resolved']","['sent','failed','skipped','logged','pending','link_generated','open','acknowledged','resolved','unknown']");
+ t("summary-missing","const summary=!d&&!n?","const summary=E.communicationRows!==null&&!d&&!n?");
+ t("table-missing","const table=`","const table=E.communicationRows===null?E.notProjected():`");
+ t("count-label","'Registre · '+rows.length+' résultat(s)'","E.communicationRows===null?'Registre · Non projeté':'Registre · '+rows.length+' résultat(s)'");
+ t("state-label","esc(ccStatus[r.state])","esc(ccStatus[r.state]||r.state)");
+ t("category-label","const cats=d?ccDocTypes:n?ccNotifTypes:[...ccDocTypes,...ccNotifTypes];","const cats=d?ccDocTypes:n?[...ccNotifTypes,'Autre événement']:[...ccDocTypes,...ccNotifTypes,'Autre événement'];");
+ t("document-ref","r.event||r.id","r.event||r.reference||r.id");
+ t("detail-ref","'Détail · '+esc(chosen.id)","'Détail · '+(chosen.reference||chosen.id)");
+ t("detail-canonical-id","[['Client',chosen.client]","[['Référence',chosen.reference||chosen.id],['Client',chosen.client]");
+ t("search-ref","[r.id,r.client,r.ord,r.cat,r.event,r.m]","[r.id,r.reference,r.client,r.ord,r.cat,r.event,r.m]");
+ t('statuses',"resolved:'Résolu (in-app)'","resolved:'Résolu (in-app)',pending:'En attente',link_generated:'Lien généré (pas un envoi)',unknown:'Non projeté'");
+ const out="/* Généré depuis V43 R1 gelée : communications. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;let tab=E.tab;const ccFilter=E.communicationFilter||{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};const ccSelected=E.communicationSelected||'';\n"+code+"\nreturn {heading:()=>'',body:()=>ccRender(),tab:()=>tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
+ if(/\son\w+="|localStorage|ccRows|visibleMarkets\(|Maquette|fictif/i.test(out))throw Error('B5 communications residue');
+ return {out,manifest:{destination:'communications',referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:['Documents émis','Notifications émises','Suivi des émissions'],statements:parts.map(p=>({selector:p.selector,sha256:sha(p.source)})),transforms,generatedSha256:sha(out)}};
 }
 
 module.exports={extractB5};

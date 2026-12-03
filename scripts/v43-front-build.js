@@ -251,7 +251,14 @@ const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main><script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
 for (const [id, value] of Object.entries(b5Outputs)) {
   const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);
-  const title = prop.value.elements.map(e => e.value);
+  let pageValue=prop?.value;
+  if(id==='communications'){
+    const final=ast.program.body.filter(n=>n.type==='ExpressionStatement'&&n.expression.type==='AssignmentExpression'&&n.expression.left.type==='MemberExpression'&&n.expression.left.object.name==='pages'&&n.expression.left.property.name===id);
+    if(final.length!==1)throw Error('B5 communications page title provenance');
+    pageValue=final[0].expression.right;
+  }
+  if(pageValue?.type!=='ArrayExpression'||pageValue.elements.some(e=>e.type!=='StringLiteral'))throw Error('B5 page title '+id);
+  const title = pageValue.elements.map(e => e.value);
   writes[id + '/index.html'] = b5Page(id, ...title);
   writes[id + '/b5-reference.js'] = value.out;
   writes[id + '/provenance.json'] = JSON.stringify(value.manifest, null, 1) + '\n';

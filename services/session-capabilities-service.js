@@ -24,6 +24,7 @@
  */
 const DESTINATION_RULES = Object.freeze({
   // B5 : only the existing read authorities, no delegated writer or central role.
+  communications: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
   markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
   settings: { roles: ['admin'], delegated: 'market_config.read', delegatedRoles: ['market_operator'] },
   hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },

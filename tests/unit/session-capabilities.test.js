@@ -129,3 +129,8 @@ test('B5: Mon marché et Paramètres suivent les capacités READ existantes sans
  expect(result.body.destinations).not.toContain('users');
  expect(db.query.mock.calls.every(([sql])=>/^\s*SELECT/i.test(sql))).toBe(true);
 });
+
+test('B5 communications: métadonnées uniquement par capacité client.read et rôle de marché',()=>{
+ expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]})).toEqual(['communications']);
+ expect(destinationsFor({role:'agent_relais',markets:[{market_code:'KM',capabilities:['client.read']}]})).not.toContain('communications');
+});

@@ -64,8 +64,9 @@
   },
   "communications": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "communications/provenance.json"
   },
   "eco": {
     "lot": "B2",

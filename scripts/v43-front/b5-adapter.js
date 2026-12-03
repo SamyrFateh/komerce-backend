@@ -2,12 +2,12 @@
 (function(root){'use strict';
 const NP='Non projeté';
 const esc=x=>String(x==null?NP:x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ids=['docs','settings','providers','users','markets'];
+const ids=['docs','settings','providers','users','markets','communications'];
 const STAFF_ROLES=['admin','agent_hub','agent_relais','agent_transitaire','market_operator','finance','sourcing'];
 const central=c=>c?.role==='admin'&&c.central===true;
 const allowed=(caps,id)=>Array.isArray(caps?.destinations)&&caps.destinations.includes(id);
 function scopes(caps,id,market){
-  const cap=id==='settings'?'market_config.read':id==='markets'?'team.read':'network.read';
+  const cap=id==='settings'?'market_config.read':id==='markets'?'team.read':id==='communications'?'client.read':'network.read';
   const codes=(caps.markets||[]).filter(m=>central(caps)||(m.capabilities||[]).includes(cap)).map(m=>m.market_code).filter(c=>/^[A-Z]{2}$/.test(c));
   if(market==='ALL')return codes;
   return codes.includes(market)?[market]:null;
@@ -76,6 +76,31 @@ function marketButtonAttrs(act,disabled){
  if(act==="mkTab('access')")return 'data-b5-market-tab="access"';
  return 'disabled title="Action non raccordée"';
 }
+function projectCommunications(raw,market,codes,isCentral){
+ if(!Array.isArray(raw))return null;
+ const ids=new Set();
+ const rows=[];
+ for(const r of raw){
+  if(!/^(invoice|transaction|inapp|outbound):[0-9a-f-]{36}$/i.test(r.id||'')||ids.has(r.id)||!['doc','notif'].includes(r.kind)||typeof r.category!=='string')return null;
+  if((market!=='ALL'&&r.market_code!==market)||(!isCentral&&!codes.includes(r.market_code)))return null;
+  ids.add(r.id);
+  const date=typeof r.emitted_at==='string'&&Number.isFinite(Date.parse(r.emitted_at))?new Date(r.emitted_at).toISOString().replace('T',' ').slice(0,19):NP;
+  rows.push({id:r.id,reference:r.reference??null,kind:r.kind,cat:r.category,m:r.market_code??NP,client:r.client_id??NP,ord:r.order_reference??NP,date,event:r.event??null,channel:r.channel??null,state:r.state??'unknown',amount:r.amount??null,pdfReady:isCentral&&r.kind==='doc'&&r.pdf_ready===true});
+ }
+ return rows;
+}
+async function loadCommunications(fetchJson,market){
+ const rows=[];let total=null;
+ for(let page=0;page<20;page++){
+  const result=await fetchJson('/api/admin/communications?limit=100&offset='+rows.length+(market==='ALL'?'':'&market='+encodeURIComponent(market)));
+  if(!Array.isArray(result?.records)||!Number.isSafeInteger(result.total)||result.total<0||result.market_code!==(market==='ALL'?null:market))return null;
+  if(total!==null&&total!==result.total)return null;
+  total=result.total;rows.push(...result.records);
+  if(rows.length===total)return rows;
+  if(rows.length>total||!result.records.length)return null;
+ }
+ return null; // No partial register masquerading as an exhaustive summary.
+}
 function build({caps,id,market='ALL',tab='',data={}}){
   if(!ids.includes(id)||!allowed(caps,id)||(id==='users'&&!central(caps)))return{denied:true};
   const codes=id==='docs'?[]:scopes(caps,id,market);
@@ -84,7 +109,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
   const configRows=Array.isArray(data.config)?data.config.map(({code,result})=>result?.market_code===code?[code,result.name??NP,result.created_at??NP]:[code,NP,NP]):null;
   const networkRows=Array.isArray(data.network)?data.network.flatMap(({code,result})=>result?.market?.code===code&&Array.isArray(result.relais)?result.relais.map(r=>[r.name??NP,code,r.address??NP,r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP]):[[NP,code,NP,NP]]):null;
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
-  return{denied:false,id,market,tab,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
+  return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
@@ -112,6 +137,7 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected=''}){
     if(networkAllowed)[data.networkDetail,data.relayAgents]=await Promise.all([safe('/api/market-delegation/markets/'+target+'/network/relais'),safe('/api/market-delegation/markets/'+target+'/network/relais-agents')]);
    }
   }
+  if(id==='communications')data.communications=await loadCommunications(fetchJson,market).catch(()=>null);
   return{...build({caps,id,market,tab,data}),caps};
 }
 const api={build,load};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;

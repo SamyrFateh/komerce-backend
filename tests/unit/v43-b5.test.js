@@ -10,7 +10,7 @@ const {extractB5}=require('../../scripts/lib/v43-b5-reference');
 const a=require('../../scripts/v43-front/b5-adapter');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const V43=path.join(__dirname,'../../public/dashboards/v43');
-const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','communications','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
 test('B5 provenance : source gelée, manifestes, corps réellement consommés, pas de prototype',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html'),'utf8');
  const js=html.slice(html.indexOf('</style><script>')+'</style><script>'.length,html.lastIndexOf('</script>'));
@@ -20,7 +20,7 @@ test('B5 provenance : source gelée, manifestes, corps réellement consommés, p
   expect(source).toBe(v.out);expect(manifest).toEqual(v.manifest);expect(manifest.referenceSha256).toBe(sha(html));
   require(path.join(V43,id,'b5-reference.js'));
   const r=globalThis.V43B5Reference({...a.build({caps,id}),title:'Titre',subtitle:'Sous-titre'});
-  if(id==='markets')expect(r.body()).toContain('class="mk43"');else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
+  if(id==='markets')expect(r.body()).toContain('class="mk43"');else if(id==='communications'){expect(r.body()).toContain('Documents & notifications');expect(r.body()).toContain('Non projeté');}else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
  }
 });
 test('refus de destination et de marché avant toute lecture métier',async()=>{
@@ -93,4 +93,23 @@ test('Marchés : autorité locale explicite et refus inter-marchés avant lectur
  expect(await a.load(read,{caps:delegated,id:'markets',market:'CG'})).toEqual({denied:true});expect(read).not.toHaveBeenCalled();
  const s=await a.load(read,{caps:delegated,id:'markets',market:'KM'});expect(s.selected.code).toBe('KM');expect(s.selected.leadKnown).toBe(false);
  expect(read.mock.calls.every(([u])=>u==='/api/market-delegation/markets/KM/team')).toBe(true);
+});
+
+test('B5 communications : stable identity, exact scope and source projection',async()=>{
+ const id='invoice:11111111-1111-4111-8111-111111111111';
+ const record={id,kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'};
+ const fetch=jest.fn(async()=>({records:[record],total:1,market_code:'KM'}));
+ const delegated={...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]};
+ expect(await a.load(fetch,{caps:delegated,id:'communications',market:'CG'})).toEqual({denied:true});expect(fetch).not.toHaveBeenCalled();
+ const s=await a.load(fetch,{caps:delegated,id:'communications',market:'KM'});
+ expect(s.communicationRows[0]).toMatchObject({id,reference:'FAC-1',pdfReady:false});
+ jest.isolateModules(()=>require(path.join(V43,'communications','b5-reference.js')));
+ const h=globalThis.V43B5Reference({...s,communicationSelected:id}).body();
+ expect(h).toContain('FAC-1');expect(h).not.toContain('data-b5-cc-download=');
+ const central=await a.load(fetch,{caps,id:'communications',market:'KM'});
+ expect(globalThis.V43B5Reference({...central,communicationSelected:id}).body()).toContain('Télécharger le PDF privé');
+ const wrong=await a.load(async()=>({records:[{...record,market_code:'CG'}],total:1,market_code:'KM'}),{caps:delegated,id:'communications',market:'KM'});
+ expect(wrong.communicationRows).toBeNull();
+ const incomplete=await a.load(async()=>({records:[],total:1,market_code:'KM'}),{caps,id:'communications',market:'KM'});
+ expect(incomplete.communicationRows).toBeNull();
 });

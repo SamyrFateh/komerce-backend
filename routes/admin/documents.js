@@ -8,7 +8,7 @@
  * @outputs       transaction_documents rows + résumé par type
  * @depends       db.js, middleware/auth.js, services/documents/document-reconciliation.js
  * @used-by       routes/admin/index.js
- * @db-read       transaction_documents, users
+ * @db-read       transaction_documents, users, invoices, orders, markets, notification_log, client_notifications
  * @db-write      (none)
  * @db-write-via:document-reconciliation invoices, transaction_documents
  * @db-txn        (none)
@@ -25,6 +25,44 @@ const db      = require('../../db');
 const { authenticate, requireRole } = require('../../middleware/auth');
 
 const guard = [authenticate, requireRole(['admin'])];
+
+// V43 client communications: dedicated read boundary. The historical diagnostic
+// routes below are not consumed by this register.
+const communications = require('../../services/documents/communications-registry');
+const { resolveReadScope } = require('../../middleware/require-market-delegated-capability');
+const communicationGuard = [authenticate, requireRole(['admin','market_operator'])];
+function commQuery(req,res,next){
+ const allowed=new Set(['market','client_id','order_reference','from','to','limit','offset']);
+ if(Object.keys(req.query||{}).some(k=>!allowed.has(k)||typeof req.query[k]!=='string'))return res.status(400).json({code:'COMMUNICATIONS_QUERY_INVALID'});
+ return next();
+}
+async function commAccess(req){
+ const marketIds=await resolveReadScope(req,'client.read');
+ return {marketIds,marketCode:req.query.market||null,canDownload:req.user.role==='admin'};
+}
+function commError(error,res,next){
+ if(error?.status&&error?.code)return res.status(error.status).json({code:error.code});
+ return next(error);
+}
+router.get('/communications', ...communicationGuard, commQuery, async(req,res,next)=>{
+ try{
+  const access=await commAccess(req);
+  const result=await communications.list(db,{...access,clientId:req.query.client_id||null,orderReference:req.query.order_reference||null,
+   from:req.query.from||null,to:req.query.to||null,limit:req.query.limit===undefined?100:Number(req.query.limit),offset:req.query.offset===undefined?0:Number(req.query.offset)});
+  res.set('Cache-Control','private, no-store');return res.json(result);
+ }catch(error){return commError(error,res,next);}
+});
+// Administrative access to already persisted bytes only. No lazy generation,
+// no historical file URL, no bearer token in a link, and no delegated PDF authority.
+router.get('/communications/:id/download', ...guard, commQuery, async(req,res,next)=>{
+ try{
+  const access=await commAccess(req);
+  const pdf=await communications.readPdf(db,{...access,id:req.params.id});
+  if(!pdf)return res.status(404).json({code:'COMMUNICATIONS_DOCUMENT_NOT_FOUND'});
+  res.set({'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="document.pdf"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+  return res.send(pdf);
+ }catch(error){return commError(error,res,next);}
+});
 
 // ─── GET /api/admin/documents ──────────────────────────────────────────────
 // Liste les documents transactionnels avec filtres.
