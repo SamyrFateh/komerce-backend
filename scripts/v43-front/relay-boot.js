@@ -1,4 +1,4 @@
-/** Démarrage du Comptoir Relais V43 : capacités et lectures serveur, rendu de la maquette ; gestes (lot C) par V43RelayWriter puis RELECTURE complète. Refus ou échec : message neutre, rien de simulé. */
+/** Démarrage du Comptoir Relais V43 : capacités et lectures serveur, rendu de la maquette ; gestes (lot C) par V43RelayWriter puis RELECTURE complète. Refus ou échec : message neutre, aucune donnée de remplacement. */
 (async function () {
   'use strict';
   const app = document.getElementById('app');

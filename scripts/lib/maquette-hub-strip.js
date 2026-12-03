@@ -110,8 +110,8 @@ v43Funds=function(){const s=v43State();return v43Head('Caisse','Espèces encaiss
   rep(/\nrender\(\);\s*$/, `
 const READ_ONLY=new Set(['view','open','close-tab','dir-back','dir-jump','drawer','drawer-mode','close-drawer','search','choice','v12-panel','v14-physical','v14-purchase','v21-management','v19-follow','relay-tab','qr-open','qr-close','v11-read','dispatch-mode','pack-withdraw-mode','phone-toggle','phone-resume','working','hub-review-tab','v43-tab','v43-search','v43-clear','v43-client','v43-close-client','v43-order','v43-cash-open','v43-back-client','v43-receipt','v43-receipt-close','v43-info-focus','relay-mini-order']);
 const actionReadOnly=action;
-action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);return tell('Indisponible : ce geste sera relié au serveur au lot C.',true);};
-processPhoneScan=function(){tell('Indisponible : le scan sera relié au serveur au lot C.',true);};
+action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};
+processPhoneScan=function(){tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};
 {const c=INIT._context||{};hubConsultation=!!c.consultation;S.actor=INIT.actor;filter=c.market||'ALL';if(INIT.actor==='relay')S.relayTab='desk';}
 window.V43HubApi={setMarket:m=>{if(['ALL','KM','CM','CG'].includes(m)&&m!==filter){filter=m;render();}},refresh:()=>{render();}};
 render();

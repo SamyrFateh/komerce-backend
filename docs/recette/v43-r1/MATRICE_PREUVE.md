@@ -564,10 +564,32 @@ Corps lus : n° 4 `authorize-commitment|payment` = `{proof_ref (obligatoire), am
 | 19 | écriture raccordée | POST OPS/relay-shipments/:ref/receive `{scanned_labels | box_reference, confirm_whole_shipment, close_with_gap, declare_unreceived, proof_ref}` · agent_relais · 409 écart (e2e) · unit + e2e relay |
 | 21 | écriture raccordée (unit seul) | POST OPS/parcels/:ref/receive `{reason, note?}` · 409 attestation d'expédition (serveur) · e2e non joué (fixture sans file « à réceptionner ») |
 | 22 | écriture raccordée | POST /api/pickup/client-session/open `{credential}` ; /:id/scan `{code}` ; /:id/confirm `{}` · agent relais/admin · unit + e2e (id de session gardé en mémoire de page seulement) |
-| 23 | écriture raccordée | POST /api/scans/collect `{pickup_code}` · unit + e2e |
+| 23 | écriture raccordée (corrigé, groupe 2) | remise client = SESSION de retrait V35 : POST /api/pickup/client-session/open `{credential}` ; /:id/scan `{code}` (un scan par article) ; /:id/confirm `{}` (routes pickup-secret) · agent relais/admin · le circuit hérité POST /api/scans/collect est retiré (writer, formulaire, tests) · unit v43-writers (R.collect absent, aucune mention scans/collect) + e2e v43-relay · état de session : lecture relais existante (la lecture dédiée viendra de #5406) |
 | 24 | écriture raccordée (unit seul) | POST OPS/orders/:ref/confirm-cash `{}` · execution.cash.confirm · e2e non joué |
-| 14 | NON raccordé | rattacher les cartons : `hub_unit_ids` viennent du Hub (groupe 2) |
-| 1-5, 6, 7, 9, 10-13 | NON raccordé (groupe 2) | chaîne Hub = moteur embarqué simulé (hub-render.js) : à brancher avec le retrait des mentions « simulation » |
 | 8, 20 | FERMÉS (sans writer) | réception déclarative 410 non exposée ; tri relais distinct inerte |
 
-Bloquants de certification : `indexedDB` (pièces du Hub, v11Db), « QR de test » et mentions « simulation » (SMS/WhatsApp, PO, KOMBOX) restent dans le moteur Hub embarqué (groupe 2, car les retirer sans fermer/raccorder les gestes laisserait un succès simulé). Garde anti-résidus étendue (indexedDB, QR de test, simulation, (simulé)) aux modules extraits : Finance, ECO, KPI, Ops, Expéditions, Relais.
+### Lot C — verdicts d'écriture, groupe 2 : chaîne Hub (03/12, Sonnet ; SHA = commit du groupe, voir HANDOFF)
+
+Circuit : formulaire « Gestes du Hub » (sous `#app`, agent Hub seulement ; admin/responsable marché = consultation) -> `V43HubWriter` (W.*) -> garde et réponse du serveur, affichés tels quels -> relecture complète (`V43HubAdapter.load` + `V43HubApi.refresh`). Un envoi à la fois, saisie conservée au refus, aucun optimisme. Preuves : unit `v43-hub-writers` (route et corps exacts, refus, formulaires), e2e `v43-hub-write` (garde et refus 409 tel quel, saisie conservée, double-clic = 1 requête, relecture, KOMBOX, impression GET, consultation). Les gardes serveur (rôle, grant, capacité) ne sont pas rejouées avec l'API simulée : preuve staging = lot D.
+
+| # | Verdict | Route · payload (corps lu dans le code) · garde · refus |
+|---|---|---|
+| 1 | écriture raccordée | POST /api/purchasing/po/prepare `{supplier_id, procurement_hub_ref, line_ids}` · admin/agent_hub · 400 / 403 serveur · unit |
+| 2 | écriture raccordée | POST /api/purchasing/po/:id/submit `{}` · 409 statut / PO vide · unit |
+| 3 | écriture raccordée | POST …/po/:id/sent `{channel, supplier_order_id?, note?}` · 400 canal, 409 non soumise · unit |
+| 4 | écriture raccordée | POST …/po/:id/authorize-commitment et /authorize-payment `{proof_ref, amount, currency}` · grant actif (hub-authorization-service), 403 sans grant · unit + e2e (refus 409 simulé tel quel, 201, relecture) |
+| 5 | écriture raccordée | POST …/po/:id/confirm `{supplier_order_id?, tracking_url?, tracking_number?, notes?, purchase_proof_ref?, seller_label?}` · 409 sans ligne · unit |
+| 6 | écriture raccordée | POST /api/scans/hub/receive `{reference, tracking_ref?, komerce_inbound_tag?, location_ref?}` · admin/agent_hub · statut du résultat · unit |
+| 7 | écriture raccordée | POST OPS/supply/receipt-checks `{purchase_order_id, reference, physical_confirmed, observations?}` ; POST OPS/supply/receipts/:unit/quality `{purchase_order_id, to_state}` · execution.parcel.receive · 403 / 409 · unit |
+| 8 | FERMÉ (sans writer) | réception déclarative : 410 DECLARATIVE_RECEIVE_CLOSED, listé sous « Gestes fermés » |
+| 9 | écriture raccordée | POST /api/hub/physical-codes/confirm `{code, code_type, product_sku_id, purchase_order_id, proof_ref}` · périmètre marchés · 403 hors périmètre · unit |
+| 10 | écriture raccordée | POST OPS/labels/articles/:allocation/issue `{}` ; POST OPS/labels/boxes/:unit/issue `{relais_id}` · impression = GET …/print : ouverture de document (lien), pas un writer · unit + e2e (GET, aucune écriture) |
+| 11 | écriture raccordée | POST OPS/boxes `{reference?}` (le serveur fixe MARKET_PARCEL) · execution.parcel.ship · unit |
+| 12 | écriture raccordée | POST OPS/boxes/:unit/fill `{allocation_id, box_reference_scan, evidence_method, evidence_code?, evidence_ref?, quantity, from_unit_id}` ; …/unfill (sans from_unit_id) · 409 scan de carton · unit + e2e (fill) |
+| 13 | écriture raccordée | POST OPS/boxes/:unit/close `{box_reference_scan, weight_kg}` ; …/advance `{box_qr_scan, label_applied_confirmed, to_state}` · 409 transition · unit |
+| 14 | écriture raccordée | POST OPS/boxes/shipment `{hub_unit_ids, reference}` ; …/:unit/shipment `{shipment_reference}` ; …/:unit/detach `{}` · 409 / 403 · unit |
+
+Pièces et preuves : aucun writer serveur de pièces ou de documents de PO n'est raccordé à ce poste -> geste FERMÉ (stockage local `v11Db`/indexedDB retiré). Notifications client (SMS/WhatsApp), invitations d'équipe, simulateur client, assistant de commande à catalogue fictif : fermés (aucun writer), corps retirés.
+
+Bloquants levés dans le module servi (`hub-render.js`, partagé Hub + Relais ; `scripts/lib/v43-hub-prune.js`, `hub/provenance.json`) : indexedDB / v11Db / v11Store / v11Get / v11AddDoc, QR fictif (qrMatrix, qrSvg) et « QR de test », mentions « simulation / simulé / fictif », fonctions de mutation (addUnit, applyReceipt, kcDeclare, relayScan, carrierScan…), `window.kmCashAction`, brouillons locaux, journal local, succès simulés : retirés par l'AST (sélecteurs exacts, comptés), 23 transformations de libellés bornées. Test `v43-hub-prune` : échoue si l'un d'eux subsiste, si une action hors lecture seule est traitée, ou si un identifiant devient libre ; deux builds identiques (hash dans la provenance).
+Écarts nommés : pixel (px) Hub direction 44 476 -> 44 502, agent 65 897 -> 65 897 ; Relais tri 18 -> 6, remise 3 306 -> 3 294, autres inchangés ; la barre scanner (dont le bloc « QR de test » retiré) est masquée des DEUX côtés dans les specs `v43-hub` et `v43-relay` (`.scannerbar`, comme `header` et `#scanDock`) car sa hauteur décalait tout le tableau ; bloc Direction « PO en mode API » réduit au montant prévisionnel (contrôle, transmission et rapprochement simulés retirés) ; scan téléphone inerte (« Indisponible ici ») ; les gestes de la maquette dans le corps restent inertes, les gestes réels sont dans « Gestes du Hub ».

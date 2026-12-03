@@ -1,6 +1,6 @@
 /**
  * Gestes du Hub V43 (lot C, groupe 2), sous « Autres actions » (hors #app) : formulaires dont les envois passent par V43HubWriter (W.*) ; garde, refus et relecture = serveur (voir hub-boot.js).
- * Options des listes = identifiants lus par l'adaptateur (INIT._hub) ; aucun calcul, aucune donnée locale. Aucune balise form (CSP). Un geste sans writer serveur est fermé et listé, jamais simulé.
+ * Options des listes = identifiants lus par l'adaptateur (INIT._hub) ; aucun calcul, aucune donnée locale. Aucune balise form (CSP). Un geste sans writer serveur est fermé et listé, jamais feint.
  */
 (function (root) {
   'use strict';

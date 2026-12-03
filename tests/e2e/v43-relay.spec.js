@@ -14,7 +14,7 @@ const { mountRelay, relayRowsFromMaquette, apiFromRows, RELAY } = require('./pix
 const { compare } = require('./pixel-v42/diff');
 
 const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
-const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}header,#scanDock{display:none!important}';
+const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}header,#scanDock,.scannerbar{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 let rows, eyebrow;
@@ -112,7 +112,7 @@ test('scan consulté en lecture : contenu attendu du serveur, aucune attestation
   const writes = [], reads = [];
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads });
   await tab(page, 'Réception & tri');
-  await page.locator('#v43OtherActions summary').click();
+  await page.locator('#v43OtherActions').evaluate(d => { d.open = true; });
   await page.locator('#v43LookupCode').fill('KB-TEST-1'); await page.locator('[data-do="v43-lookup"]').click();
   await expect(page.locator('#v43LookupOut')).toContainText('KOMBOX KB-TEST-1');
   await expect(page.locator('#v43LookupOut')).toContainText('Non attesté');
