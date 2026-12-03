@@ -43,14 +43,14 @@ beforeEach(() => {
   client = { release: jest.fn(), query: jest.fn(async (sql, p) => {
     if (/FROM relais WHERE id/.test(sql)) return { rows: p[0] === 'r1' ? [{ id: 'r1', market_id: MARKET }] : p[0] === 'r-other' ? [{ id: 'r-other', market_id: 'm-cg' }] : [] };
     if (/FROM products WHERE id/.test(sql)) return { rows: p[0] === 'p-off' ? [{ id: 'p-off', is_active: false }] : [{ id: p[0], is_active: true }] };
-    if (/FROM market_delegation_audit/.test(sql)) return { rows: auditRows.filter(r => r.key === p[1]).map(r => ({ payload_after: r.after })) };
+    if (/FROM market_delegation_audit/.test(sql)) return { rows: auditRows.filter(r => r.key === p[1] && (p.length<3 || r.actor===p[2])).map(r => ({ actor_user_id:r.actor, payload_after: r.after })) };
     return { rows: [] };
   }) };
   db.getClient.mockResolvedValue(client);
   team.resolveAuthorization.mockResolvedValue(authz);
   local.getLocalStock.mockResolvedValue({ qty_physical: 5, commercial_exposure: 'DISABLED' });
   local.setLocalStock.mockImplementation(async ({ qtyPhysical }) => ({ qty_physical: qtyPhysical }));
-  delegation.audit.mockImplementation(async (_c, a) => { auditRows.push({ key: a.correlationId, after: a.after }); });
+  delegation.audit.mockImplementation(async (_c, a) => { auditRows.push({ key: a.correlationId, actor:a.actorUserId, after: a.after }); });
 });
 
 describe('POST receipts — droits', () => {
@@ -172,4 +172,23 @@ describe('CANON-MARKET — lecture centrale du stock, sans écriture W3', () => 
     }));
     expect(local.setLocalStock).not.toHaveBeenCalled();
   });
+});
+
+test('preuve de réception exacte bornée à l’acteur, au marché et à la clé',async()=>{
+ await post();
+ const url='/api/markets/CM/local-stock/receipts/k1';
+ const res=await request(app()).get(url);
+ expect(res.status).toBe(200);
+ expect(res.body).toMatchObject({market:{code:'CM'},idempotency_key:'k1',receipt:{product_id:'p1',qty_received:10,proof_ref:'BL-42'}});
+ expect(local.setLocalStock).toHaveBeenCalledTimes(1);
+ global.__user={id:'u-other',role:'user'};
+ expect((await request(app()).get(url)).status).toBe(404);
+ expect((await post()).status).toBe(409);
+ global.__user={id:'adm',role:'admin'};
+ expect((await request(app()).get(url)).status).toBe(403);
+});
+test('un rejeu avec le même acteur mais un contenu différent est refusé',async()=>{
+ await post();
+ expect((await post({qty_received:12})).status).toBe(409);
+ expect(local.setLocalStock).toHaveBeenCalledTimes(1);
 });

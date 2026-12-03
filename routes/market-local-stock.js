@@ -56,6 +56,16 @@ router.get('/:marketCode/local-stock', authenticate, async (req, res, next) => {
   } catch (e) { if (!sendError(res, e)) next(e); }
 });
 
+router.get('/:marketCode/local-stock/receipts/:key', authenticate, async (req,res,next)=>{
+  try{
+    const out=await withClient(c=>svc.getReceiptProof(c,{
+      actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode,idempotencyKey:req.params.key,
+    }));
+    res.set('Cache-Control','private, no-store');
+    res.json(out);
+  }catch(e){if(!sendError(res,e))next(e);}
+});
+
 router.post('/:marketCode/local-stock/receipts', authenticate, async (req, res, next) => {
   try {
     const b = req.body || {};
