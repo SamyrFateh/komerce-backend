@@ -152,3 +152,25 @@ test.each([0, 503])('ouverture incertaine (%s) retire le code et bloque sa réé
   await t.receive();
   expect(t.calls).toEqual(['open']);
 });
+
+test.each([404,410])('confirmation perdue puis session %s : le comptoir périmé reste bloqué', async status => {
+  const t = await mount();
+  const S = require('../../scripts/v43-front/relay-session.js');
+  S.clear();
+  Object.assign(t.SES, S);
+  t.W.sessionRead = () => ({ op:'read' });
+  t.W.sessionConfirm = () => ({ op:'confirm' });
+  S.prepare('K1');
+  S.opened('S1', [{ reference:'K1', available:1, scanned:1 }]);
+  const confirm = t.gestures.run('pickup-finish', 'K1', null, t.c);
+  await flush();
+  t.finish({ ok:false, status:0 }); await confirm;
+  const recovery = t.gestures.run('pickup-auth', 'K1', null, t.c);
+  await flush();
+  t.finish({ ok:false, status }); await recovery;
+  expect(S.id()).toBeNull();
+  expect(t.app.innerHTML).toContain('Résultat non confirmé');
+  await t.receive();
+  await t.gestures.run('pickup-auth', 'K1', null, t.c);
+  expect(t.calls).toEqual(['confirm','read']);
+});

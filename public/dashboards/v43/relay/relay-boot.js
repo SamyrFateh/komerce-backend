@@ -202,7 +202,10 @@
           wipe(c, '#pickupCode');
           try {
             try { await readSession(true); }
-            catch (e) { SES.suspend(); c.render(); c.tell(e.message, true); return; }
+            catch (e) {
+              if (!SES.id()) { invalidate(true); return; }
+              SES.suspend(); c.render(); c.tell(e.message, true); return;
+            }
             try { await reread(); c.tell('Session relue par le serveur.'); }
             catch (e) { invalidate(true); }
           }
@@ -226,7 +229,11 @@
           if (g.done) g.done(r, c);
           // Relecture serveur de la session (GET #5406) : les compteurs affichés sont ceux du serveur, jamais une liste gardée en local.
           try { if (SES.id()) await readSession(); }
-          catch (e) { c.render(); return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + (SES.id() ? ' Utilisez Vérifier le code sans saisir de nouveau code.' : ''), true); }
+          catch (e) {
+            if (!SES.id()) { invalidate(); return; }
+            c.render();
+            return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
+          }
           try { await reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
           catch (e) { invalidate(); }
         } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
