@@ -20,8 +20,8 @@ function fixture({active=true,replayed=false}={}){
 }
 test('PAID préparé sur affectation remplacée : refus sans mutation',async()=>{
  const x=fixture({active:false});let err;try{await settlement.markPaid(x.db,input);}catch(e){err=e;}
- expect(err.code).toBe('SETTLEMENT_ACTIVE_ASSIGNMENT_REQUIRED');expect(x.calls.length).toBe(4);
- expect(x.calls[3].params).toEqual([market,assignment]);expect(x.calls.some(c=>/INSERT INTO|UPDATE market_settlements/.test(c.sql))).toBe(false);
+ expect(err.code).toBe('SETTLEMENT_ACTIVE_ASSIGNMENT_REQUIRED');expect(x.calls.length).toBe(5);
+ expect(x.calls[4].params).toEqual([market,assignment]);expect(x.calls.some(c=>/INSERT INTO|UPDATE market_settlements/.test(c.sql))).toBe(false);
 });
 test('PAID sur affectation active : une mutation et une preuve ; reprise historique sans mutation',async()=>{
  const x=fixture();expect((await settlement.markPaid(x.db,input)).after.status).toBe('PAID');

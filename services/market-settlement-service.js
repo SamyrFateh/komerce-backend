@@ -8,8 +8,8 @@
  * @outputs       immutable settlement snapshots and append-only lifecycle events
  * @depends       db executor supplied by caller
  * @used-by       routes/admin-market-settlement.js, services/market-delegation-settlement-service.js
- * @db-read       markets, market_operating_assignments, market_settlements, market_settlement_events
- * @db-write      market_settlements, market_settlement_events
+ * @db-read       markets, market_operating_assignments, market_settlements, market_settlement_events, finance_operation_closures
+ * @db-write      market_settlements, market_settlement_events, finance_operation_closures
  * @db-txn        caller-owned
  * @doctrine      ready_is_central_attestation_not_formula, monetary_snapshot_immutable, strict_ready_requested_paid_received_machine
  * @impact-areas  finance, market-delegation, settlement
@@ -167,6 +167,58 @@ function readyKey(value) {
   return value;
 }
 
+
+function operationNamespace(action){return action==='READY'?'market-settlement-ready':'market-settlement-transition';}
+async function assertOperationOpen(db,namespace,key){
+  const {rows}=await db.query('SELECT operation_key FROM finance_operation_closures WHERE namespace=$1 AND operation_key=$2',[namespace,key]);
+  if(rows.length)throw new MarketSettlementError('SETTLEMENT_OPERATION_CLOSED','Cette clé a été définitivement clôturée sans écriture de règlement.',409);
+}
+function closureRequest(action,body,actor,market,assignment,currency){
+  const fail=()=>{throw new MarketSettlementError('SETTLEMENT_CLOSURE_INVALID','Préparation de clôture invalide.',400);};
+  if(!body||Object.keys(body).sort().join(',')!=='acknowledgement,content,currency,settlement_id'||
+     body.acknowledgement!=='EXTERNAL_ACTION_RECONCILED'||body.currency!==currency||
+     !body.content||typeof body.content!=='object'||Array.isArray(body.content))return fail();
+  const c=body.content,k=Object.keys(c).sort().join(',');
+  if(action==='READY'){
+    if(body.settlement_id!==null||k!=='amount,attestation_note,period_end,period_start,source_reference')return fail();
+    const start=optionalDate(c.period_start),end=optionalDate(c.period_end);
+    if(start&&end&&end<start)return fail();
+    return {actor,market,assignment,currency,amount:normalizeAmount(c.amount),source_reference:optionalText(c.source_reference,200),period_start:start,period_end:end,attestation_note:optionalText(c.attestation_note,2000)};
+  }
+  if(!['REQUESTED','PAID','RECEIVED'].includes(action)||typeof body.settlement_id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.settlement_id))return fail();
+  if(action==='REQUESTED'&&k!==''||action==='PAID'&&(k!=='payment_reference'||!optionalText(c.payment_reference,200))||action==='RECEIVED'&&k!=='receipt_note')return fail();
+  return {action,actor,market,assignment,settlement:body.settlement_id,content:action==='REQUESTED'?{}:action==='PAID'?{payment_reference:optionalText(c.payment_reference,200)}:{receipt_note:optionalText(c.receipt_note,2000)}};
+}
+// Caller uses READ COMMITTED and the current authority of the original action.
+// Never lock a settlement row here: transition writers take row THEN key.
+async function closeOperation(executor,{marketId,assignmentId,actorUserId,action,operationKey,expectedContext,body}){
+  const db=requireExecutor(executor),key=readyKey(operationKey);
+  if(!key||!actorUserId||!expectedContext||!['READY','REQUESTED','PAID','RECEIVED'].includes(action))
+    throw new MarketSettlementError('SETTLEMENT_CLOSURE_INVALID','Clé et contexte de clôture requis.',400);
+  assertExpectedContext(expectedContext,actorUserId,assignmentId);
+  const snapshot=await resolveActiveAssignmentSnapshot(db,{marketId,assignmentId});
+  const request=closureRequest(action,body,String(actorUserId),String(marketId),String(assignmentId),snapshot.currency);
+  const namespace=operationNamespace(action);
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',[namespace+':'+key]);
+  // Check all events with this key, not only the caller's scope: no conflicting key can be closed.
+  const prior=await db.query("SELECT 1 FROM market_settlement_events WHERE payload->>($1::text)=$2 LIMIT 1",[action==='READY'?'ready_idempotency_key':'transition_idempotency_key',key]);
+  if(prior.rows.length)throw new MarketSettlementError('SETTLEMENT_OPERATION_HAS_FACT','Un fait existe pour cette clé. Relire sa preuve ; aucune clôture effectuée.',409);
+  const existing=await db.query('SELECT *, request=$3::jsonb AS same_request FROM finance_operation_closures WHERE namespace=$1 AND operation_key=$2',[namespace,key,JSON.stringify(request)]);
+  let terminal=existing.rows[0];
+  if(terminal){
+    if(terminal.same_request!==true||terminal.actor_id!==actorUserId||terminal.market_id!==marketId||terminal.assignment_id!==assignmentId||terminal.action!==action)
+      throw new MarketSettlementError('SETTLEMENT_IDEMPOTENCY_CONFLICT','Clé déjà clôturée dans un autre contexte.',409);
+  }else{
+    if(action!=='READY'){
+      const target=await db.query('SELECT id FROM market_settlements WHERE id=$1::uuid AND market_id=$2::uuid AND assignment_id=$3::uuid AND currency=$4',[request.settlement,marketId,assignmentId,snapshot.currency]);
+      if(target.rows.length!==1)throw new MarketSettlementError('SETTLEMENT_NOT_FOUND','Règlement introuvable dans cette affectation.',404);
+    }
+    const inserted=await db.query('INSERT INTO finance_operation_closures (namespace,operation_key,actor_id,market_id,assignment_id,action,request) VALUES ($1,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7::jsonb) RETURNING *',[namespace,key,actorUserId,marketId,assignmentId,action,JSON.stringify(request)]);
+    terminal=inserted.rows[0];
+  }
+  return {status:'CLOSED_NOT_EXECUTED',operation_key:terminal.operation_key,actor_id:terminal.actor_id,market_id:terminal.market_id,assignment_id:terminal.assignment_id,action:terminal.action,request:terminal.request,closed_at:terminal.closed_at};
+}
+
 // Appelé dans la transaction READ COMMITTED du writer. Le verrou sérialise
 // également deux appels utilisant la même clé sous des acteurs différents.
 async function findReadyReplay(db, key, request) {
@@ -180,7 +232,10 @@ async function findReadyReplay(db, key, request) {
       LIMIT 2`,
     [key, JSON.stringify(request)]
   );
-  if (!rows.length) return null;
+  if (!rows.length) {
+    await assertOperationOpen(db,'market-settlement-ready',key);
+    return null;
+  }
   if (rows.length !== 1 || rows[0].same_request !== true) {
     throw new MarketSettlementError('SETTLEMENT_IDEMPOTENCY_CONFLICT', 'Clé de reprise déjà utilisée pour une autre opération.', 409);
   }
@@ -301,6 +356,7 @@ async function transitionProof(db, row, actorUserId, action, idempotencyKey, con
     const current = publicSettlement(row);
     return { replay: { before: current, after: current, replayed: true }, evidence: {} };
   }
+  await assertOperationOpen(db,'market-settlement-transition',key);
   return { replay: null, evidence: { transition_idempotency_key: key, transition_request: request } };
 }
 
@@ -398,6 +454,7 @@ module.exports = {
   publicSettlement,
   listForAssignment,
   readOperationProof,
+  closeOperation,
   createReadySettlement,
   requestSettlement,
   markPaid,

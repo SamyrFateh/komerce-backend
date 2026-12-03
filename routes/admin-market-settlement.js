@@ -10,7 +10,7 @@
  * @used-by       bootstrap/api-routes.js, central finance workspace
  * @db-read       none
  * @db-write      none
- * @db-write-via:market-settlement-service market_settlements, market_settlement_events
+ * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures
  * @db-write-via:hub-internal-invoice-service hub_internal_invoices
  * @db-txn        explicit
  * @doctrine      ready_is_central_attestation, paid_is_central_only, market_currency_server_derived
@@ -109,6 +109,19 @@ router.get('/markets/:marketCode/settlements/operations/:action/:operationKey', 
     res.set('Cache-Control','private, no-store');
     if(!proof)return res.status(404).json({code:'SETTLEMENT_PROOF_NOT_FOUND'});
     return res.json({market:authz.market_code,actor_id:req.user.id,proof});
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
+router.post('/markets/:marketCode/settlements/operations/:action/:operationKey/close', ...centralFinance, async(req,res,next)=>{
+  try{
+    if(!['READY','PAID'].includes(req.params.action))return res.status(403).json({code:'SETTLEMENT_PROOF_ACTION_FORBIDDEN'});
+    const result=await withTransaction(async client=>{
+      const authz=await resolveActiveAssignmentByMarketCode(client,req.params.marketCode);
+      const terminal=await settlement.closeOperation(client,{marketId:authz.market_id,assignmentId:authz.assignment_id,actorUserId:req.user.id,
+        action:req.params.action,operationKey:req.params.operationKey,expectedContext:req.get('X-Settlement-Context'),body:req.body});
+      return {market:authz.market_code,terminal};
+    },'BEGIN ISOLATION LEVEL READ COMMITTED');
+    res.set('Cache-Control','private, no-store');res.json(result);
   }catch(error){if(!sendKnownError(res,error))next(error);}
 });
 

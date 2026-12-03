@@ -57,3 +57,38 @@ test('affectation remplacée : preuve centrale exacte par GET, sans nouvel envoi
  await walk(root).find(n=>n.textContent==='Confirmer la même opération').listeners.click();
  expect(calls.every(c=>c.method==='GET')).toBe(true);expect(mem.size).toBe(0);expect(mounted.pending()).toBe(false);
 });
+
+const terminal={market:'KM',terminal:{status:'CLOSED_NOT_EXECUTED',operation_key:key,actor_id:actor,market_id:marketId,assignment_id:assignment,action:'READY',request:evidence.proof.request,closed_at:'2026-12-04T00:00:00Z'}};
+test('accusé terminal : clé, acteur, contenu et périmètre exacts',()=>{
+ expect(api.terminalMatches(terminal,op)).toBe(true);
+ expect(api.terminalMatches({...terminal,terminal:{...terminal.terminal,operation_key:id}},op)).toBe(false);
+ expect(api.terminalMatches({...terminal,terminal:{...terminal.terminal,request:{...terminal.terminal.request,amount:'126'}}},op)).toBe(false);
+ expect(api.terminalMatches({...terminal,market:'CM'},op)).toBe(false);
+});
+test('clôture : conflit et réponse perdue gardent la préparation ; seul accusé exact débloque',async()=>{
+ const mem=new Map([['komerce:v43:settlement:'+actor+':KM',JSON.stringify(op)]]),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const posts=[];let attempt=0;
+ const root=mk('div');const fetch=async(url,o)=>{
+  if(o.method==='POST'){
+   posts.push({url,...o});attempt++;
+   if(attempt===1)return {ok:false,status:409,json:async()=>({error:'fact exists'})};
+   if(attempt===2)throw Error('lost closure response');
+   if(attempt===3)return {ok:true,json:async()=>({...terminal,terminal:{...terminal.terminal,actor_id:id}})};
+   return {ok:true,json:async()=>terminal};
+  }
+  return {ok:true,json:async()=>url==='/api/auth/me'?{id:actor,role:'finance'}:url.endsWith('/session/capabilities')?caps:data};
+ };
+ const mounted=await api.mount({root,document:{createElement:mk},fetch,state:{market:'KM',caps},storage,locks:{request:async(k,o,fn)=>fn()},uuid:()=>key,confirm:()=>true});
+ for(let i=0;i<4;i++){await walk(root).find(n=>n.textContent==='Clôturer la clé sans écriture').listeners.click();expect(mem.size).toBe(i===3?0:1);}
+ expect(mounted.pending()).toBe(false);expect(posts.length).toBe(4);
+ expect(posts.every(p=>p.url.endsWith('/operations/READY/'+key+'/close'))).toBe(true);
+ expect(posts.every(p=>p.body===posts[0].body)).toBe(true);
+ expect(JSON.parse(posts[0].body)).toEqual({acknowledgement:'EXTERNAL_ACTION_RECONCILED',currency:'KMF',settlement_id:null,content:op.body});
+ expect(posts[0].headers['X-Settlement-Context']).toBe(actor+':'+assignment);
+});
+test('accusé de paiement connu : aucune décision terminale offerte',async()=>{
+ const mem=new Map([['komerce:v43:settlement:'+actor+':KM',JSON.stringify({...op,receiptId:id})]]);
+ const root=mk('div');await api.mount({root,document:{createElement:mk},fetch:async(url)=>({ok:true,json:async()=>url==='/api/auth/me'?{id:actor,role:'finance'}:url.endsWith('/session/capabilities')?caps:data}),state:{market:'KM',caps},storage:{getItem:k=>mem.get(k)??null},locks:{request:async(k,o,fn)=>fn()},uuid:()=>key,confirm:()=>true});
+ expect(walk(root).some(n=>n.textContent==='Relire le règlement')).toBe(true);
+ expect(walk(root).some(n=>n.textContent==='Clôturer la clé sans écriture')).toBe(false);
+});

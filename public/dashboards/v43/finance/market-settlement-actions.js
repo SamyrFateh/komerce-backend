@@ -54,6 +54,16 @@
     const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
     return stable(q)===stable(expected);
   }
+  function terminalMatches(data,op){
+    const t=data?.terminal,q=t?.request;
+    if(data?.market!==op.market||t?.status!=='CLOSED_NOT_EXECUTED'||t.operation_key!==op.key||
+      t.actor_id!==op.actor||t.assignment_id!==op.assignment||!id(t.market_id)||t.action!==op.action||
+      !q||!Number.isFinite(Date.parse(t.closed_at)))return false;
+    const expected=op.action==='READY'?{actor:op.actor,market:t.market_id,assignment:op.assignment,currency:op.currency,...op.body}:
+      {action:op.action,actor:op.actor,settlement:op.id,market:t.market_id,assignment:op.assignment,content:op.body};
+    const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    return stable(q)===stable(expected);
+  }
   function canAct(view,action,row){
     if(view.mode==='central')return action==='READY'||action==='PAID'&&row?.status==='REQUESTED';
     const caps=view.data.actor_capabilities||[];
@@ -113,6 +123,11 @@
       if(op){
         host.appendChild(make('p','Opération en attente : '+op.action+' · '+(op.id||op.body.amount+' '+op.currency),'muted'));
         host.appendChild(button(op.receiptId?'Relire le règlement':'Confirmer la même opération',()=>submit()));
+        if(!op.receiptId&&view.data.assignment_id===op.assignment&&view.mode===op.mode){
+          const displayed=JSON.stringify(op);
+          host.appendChild(make('p','Clôture de la clé uniquement : si un fait existe, la clôture est refusée. Ce geste ne rembourse ni n’annule un paiement, une dette ou un transfert externe.','muted'));
+          host.appendChild(button('Clôturer la clé sans écriture',()=>closePending(displayed)));
+        }
         return;
       }
       host.appendChild(button('Actualiser',async()=>{view=await read();draw();}));
@@ -143,6 +158,22 @@
       save(next);
       await submit();
     }
+    async function closePending(displayed){
+      if(!op||op.receiptId||JSON.stringify(op)!==displayed){draw('Opération modifiée. Relire le dossier.');return;}
+      try{
+        view=await read();
+        if(view.mode!==op.mode||view.data.assignment_id!==op.assignment||view.data.market.currency!==op.currency||
+          (op.mode==='delegated'&&!view.data.actor_capabilities.includes(op.action==='REQUESTED'?'finance.act':'settlement.receive')))
+          throw Error('Autorité ou affectation modifiée. Clôture interdite.');
+        if(!confirm('Clôturer définitivement cette clé de reprise ? Je confirme avoir rapproché les éventuels faits externes. Aucun paiement, dette ou transfert n’est annulé par ce geste. Ne pas répéter un paiement externe.'))return;
+        const terminal=await request(listUrl(op.mode,op.market)+'/operations/'+op.action+'/'+encodeURIComponent(op.key)+'/close',
+          {...op,body:{acknowledgement:'EXTERNAL_ACTION_RECONCILED',currency:op.currency,settlement_id:op.id,content:op.body}});
+        if(!terminalMatches(terminal,op))throw Error('Accusé terminal incohérent.');
+        view=await read();
+        if(!current()||view.mode!==op.mode||JSON.stringify(loadPending())!==JSON.stringify(op))throw Error('Contexte modifié.');
+        const key=op.key;clear();draw('Clé clôturée sans écriture de règlement · '+key+'. Vérifier le dossier avant toute nouvelle décision.');
+      }catch(e){draw(e.message+' · Opération conservée.');}
+    }
     async function submit(){
       if(!op)return;
       draw('Vérification en cours…');
@@ -171,6 +202,6 @@
     }catch(e){blocked=true;draw(e.message);}
     return {pending:()=>!!op};
   }
-  const api={mode,eligible,validOperation,receiptMatches,proofMatches,canAct,validList,actionUrl,mount};
+  const api={mode,eligible,validOperation,receiptMatches,proofMatches,terminalMatches,canAct,validList,actionUrl,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43MarketSettlementActions=api;
 })(typeof window!=='undefined'?window:globalThis);

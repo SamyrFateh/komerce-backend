@@ -126,12 +126,13 @@ describe('READY : preuve idempotente dans le journal', () => {
 
   test('nouvelle clé : verrou, recherche, une seule écriture, preuve exacte dans le journal', async () => {
     const db = mockDb();
-    db.query.mockResolvedValueOnce({ rows: [baseRow] }).mockResolvedValueOnce({ rows: [] });
+    db.query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [baseRow] }).mockResolvedValueOnce({ rows: [] });
     expect((await service.createReadySettlement(db, input)).id).toBe(baseRow.id);
     expect(db.query.mock.calls[1][0]).toMatch(/pg_advisory_xact_lock/);
     expect(db.query.mock.calls[2][0]).toMatch(/ready_idempotency_key/);
-    expect(db.query.mock.calls[3][0]).toMatch(/INSERT INTO market_settlements/);
-    const evidence = JSON.parse(db.query.mock.calls[4][1][3]);
+    expect(db.query.mock.calls[3][0]).toMatch(/finance_operation_closures/);
+    expect(db.query.mock.calls[4][0]).toMatch(/INSERT INTO market_settlements/);
+    const evidence = JSON.parse(db.query.mock.calls[5][1][3]);
     expect(evidence.ready_idempotency_key).toBe(key);
     expect(evidence.ready_request).toEqual(JSON.parse(db.query.mock.calls[2][1][1]));
     expect(evidence.ready_request).toMatchObject({ actor, market: baseRow.market_id, assignment: baseRow.assignment_id, amount: '125000', currency: 'XAF' });
@@ -176,12 +177,14 @@ describe('Transitions : reprise exacte par événement', () => {
       const db = executor();
       db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: from }] })
         .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [{ ...baseRow, status: to }] }).mockResolvedValueOnce({ rows: [] });
       expect((await service[method](db, input)).after.status).toBe(to);
-      const event = JSON.parse(db.query.mock.calls[4][1][3]);
+      const event = JSON.parse(db.query.mock.calls[5][1][3]);
       expect(event.transition_idempotency_key).toBe(input.idempotencyKey);
       expect(event.transition_request).toMatchObject({ action: to, actor: input.actorUserId, settlement: input.settlementId, market: input.marketId, assignment: input.assignmentId, content });
-      expect(db.query.mock.calls[3][0]).toMatch(/UPDATE market_settlements/);
+      expect(db.query.mock.calls[3][0]).toMatch(/finance_operation_closures/);
+      expect(db.query.mock.calls[4][0]).toMatch(/UPDATE market_settlements/);
     });
     test(to + ' : rejeu exact après RECEIVED sans nouvelle mutation', async () => {
       const db = executor();
@@ -200,9 +203,9 @@ describe('Transitions : reprise exacte par événement', () => {
     test(to + ' : état avancé sans preuve reste refusé', async () => {
       const db = executor();
       db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: 'RECEIVED' }] })
-        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
       await expect(service[method](db, input)).rejects.toMatchObject({ code: 'SETTLEMENT_TRANSITION_INVALID', status: 409 });
-      expect(db.query).toHaveBeenCalledTimes(3);
+      expect(db.query).toHaveBeenCalledTimes(4);
     });
   }
 });

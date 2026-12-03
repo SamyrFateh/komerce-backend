@@ -10,7 +10,7 @@
  * @used-by       routes/market-delegation-settlement.js
  * @db-read       none
  * @db-write      none
- * @db-write-via:market-settlement-service market_settlements, market_settlement_events
+ * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures
  * @db-write-via:market-delegation-service market_delegation_audit
  * @db-txn        caller-owned
  * @doctrine      capability_based_finance_actions, client_market_id_never_authority, monetary_snapshot_never_client_writable
@@ -54,6 +54,14 @@ async function readOperationProof(executor,{marketCode,actorUserId,action,operat
   // Delegated authority is strictly the current assignment; never disclose historical assignments.
   const proof=await settlement.readOperationProof(db,{marketId:authz.market_id,assignmentId:authz.assignment_id,actorUserId,action,operationKey});
   return {market:authz.market_code,actor_id:actorUserId,proof};
+}
+
+async function closeOperation(executor,{marketCode,actorUserId,action,operationKey,expectedContext,body}){
+  const db=requireExecutor(executor);
+  if(!['REQUESTED','RECEIVED'].includes(action))throw new settlement.MarketSettlementError('SETTLEMENT_PROOF_ACTION_FORBIDDEN','Action non déléguée.',403);
+  const authz=await resolveAuthorization(db,{userId:actorUserId,marketCode,requiredCapability:action==='REQUESTED'?'finance.act':'settlement.receive'});
+  const terminal=await settlement.closeOperation(db,{marketId:authz.market_id,assignmentId:authz.assignment_id,actorUserId,action,operationKey,expectedContext,body});
+  return {market:authz.market_code,terminal};
 }
 
 async function requestSettlement(executor, { marketCode, actorUserId, settlementId, correlationId = null, idempotencyKey = null, expectedContext = null }) {
@@ -138,6 +146,7 @@ async function confirmSettlementReceived(executor, {
 module.exports = {
   listSettlements,
   readOperationProof,
+  closeOperation,
   requestSettlement,
   confirmSettlementReceived,
 };
