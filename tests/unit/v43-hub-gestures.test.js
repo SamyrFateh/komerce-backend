@@ -33,14 +33,15 @@ describe('absence de mutation simulée', () => {
 describe('boutons de la maquette -> requêtes', () => {
   const H = { canWrite: true, rights: { po: true, commitment: true, payment: true },
     pos: [{ id: 'P1', reference: 'PO-1', market: 'KM', amount: 120, currency: 'EUR' }],
-    boxes: [{ market: 'KM', id: 'BU', reference: 'KM-BOX-1', contents: [{ allocation_id: 'AL2', order: 'ORD-1' }] }],
-    fillable: [{ market: 'KM', allocation_id: 'AL1', from_unit_id: 'FU1', order: 'ORD-1', product: 'Lampe', purchase_order_id: 'P1' }] };
+    boxes: [{ market: 'KM', id: 'BU', reference: 'KM-BOX-1', contents: [{ allocation_id: 'AL-OTHER', order: 'ORD-1', quantity: 1 }, { allocation_id: 'AL2', order: 'ORD-1', quantity: 1 }] }],
+    fillable: [{ market: 'KM', allocation_id: 'AL-OTHER', from_unit_id: 'FU0', order: 'ORD-1', product: 'Lampe', quantity: 1 }, { market: 'KM', allocation_id: 'AL1', from_unit_id: 'FU1', order: 'ORD-1', product: 'Lampe', purchase_order_id: 'P1', quantity: 1 }] };
   const fields = { '#proof': 'PREUVE', '#tracking': 'TRK', '#weight': '4,5', '#unitScan': 'CODE-1', '#dirPayProof': 'PAY', '#sealChecked': { checked: true }, '#boxScan': 'KQ1_' + 'A'.repeat(32) };
   const ctx = { tell: jest.fn(), $: s => (fields[s] && fields[s].checked !== undefined ? fields[s] : fields[s] === undefined ? null : { value: fields[s] }),
     po: id => (id === 'PO-1' ? { market: 'KM', lines: [{ id: 'PO-1-1', order: 'ORD-1' }] } : null),
     unit: id => (id === 'ART-1' || id === 'CODE-1' ? { id: 'ART-1', po: 'PO-1', line: 'PO-1-1', sku: 'Lampe' } : null),
     box: id => (id === 'KM-BOX-1' ? { id, group: 'KM|R1|SEA' } : null), activeBox: () => ({ id: 'KM-BOX-1', group: 'KM|R1|SEA' }) };
-  const req = (a, id) => G.GESTURES[a](W, H, ctx, a, id);
+  const labelReply = allocation_id => jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, label: { target_type: 'ARTICLE', allocation_id } }) }));
+  const req = (a, id, send) => G.GESTURES[a](W, H, ctx, a, id, null, send);
   test('engage / dir-pay / buy / print', () => {
     expect(req('engage', 'PO-1')).toEqual([{ method: 'POST', url: '/api/purchasing/po/P1/authorize-commitment', body: { proof_ref: 'PREUVE', amount: 120, currency: 'EUR' } }]);
     expect(req('dir-pay', 'PO-1')[0]).toMatchObject({ url: '/api/purchasing/po/P1/authorize-payment', body: { proof_ref: 'PAY' } });
@@ -59,11 +60,17 @@ describe('boutons de la maquette -> requêtes', () => {
     expect(req('v11-confirm', 'PO-1')[0]).toEqual({ method: 'POST', url: '/api/purchasing/po/P1/confirm', body: { supplier_order_id: 'CONF-9' } });
     expect(SERVED).toMatch(/a==='v5-next'/); expect(SERVED).toMatch(/v5PrevAction\('buy'/);
   });
-  test('KOMBOX : créer, remplir, retirer, fermer (poids saisi dans la maquette)', () => {
+  test('KOMBOX : créer, remplir, retirer, fermer (poids saisi dans la maquette)', async () => {
     expect(req('new-box', 'KM|R1|SEA')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes', body: {} });
-    expect(req('scan-unit', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/fill', body: { allocation_id: 'AL1', box_reference_scan: 'KM-BOX-1', evidence_method: 'SCAN', evidence_code: 'CODE-1', quantity: 1, from_unit_id: 'FU1' } });
-    expect(req('remove-unit', 'ART-1')[0]).toMatchObject({ url: '/api/admin/workspaces/operations/market/KM/boxes/BU/unfill', body: { allocation_id: 'AL2', evidence_code: 'CODE-1' } });
+    const lookup = labelReply('AL1');
+    expect((await req('scan-unit', 'KM-BOX-1', lookup))[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/fill', body: { allocation_id: 'AL1', box_reference_scan: 'KM-BOX-1', evidence_method: 'SCAN', evidence_code: 'CODE-1', quantity: 1, from_unit_id: 'FU1' } });
+    expect(lookup).toHaveBeenCalledWith('/api/admin/workspaces/operations/market/KM/labels/resolve?code=CODE-1', expect.objectContaining({ method: 'GET' }));
+    expect((await req('remove-unit', 'ART-1', labelReply('AL2')))[0]).toMatchObject({ url: '/api/admin/workspaces/operations/market/KM/boxes/BU/unfill', body: { allocation_id: 'AL2', evidence_code: 'CODE-1' } });
     expect(req('seal', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/close', body: { box_reference_scan: 'KM-BOX-1', weight_kg: 4.5 } });
+    await expect(req('scan-unit', 'KM-BOX-1', labelReply('UNKNOWN'))).rejects.toThrow(/absent des allocations/);
+    const duplicate = { ...H, fillable: [...H.fillable, { ...H.fillable[1], from_unit_id: 'FU2' }] };
+    await expect(G.GESTURES['scan-unit'](W, duplicate, ctx, 'scan-unit', 'KM-BOX-1', null, labelReply('AL1'))).rejects.toThrow(/Plusieurs sources/);
+    await expect(req('scan-unit', 'KM-BOX-1', jest.fn(async () => ({ok:false,status:404,json:async()=>({code:'HUB_LABEL_NOT_FOUND'})})))).rejects.toThrow(/HUB_LABEL_NOT_FOUND/);
     fields['#sealChecked'] = { checked: false };
     expect(() => req('seal', 'KM-BOX-1')).toThrow(/contrôle physique/);
   });

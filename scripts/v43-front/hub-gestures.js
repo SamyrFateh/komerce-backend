@@ -13,20 +13,23 @@
   const poRow = (H, ref) => need((H.pos || []).find(p => p.reference === ref), 'Commande fournisseur introuvable dans la lecture serveur.');
   const marketOfGroup = g => String(g || '').split('|')[0];
   const srvBox = (H, bx) => need((H.boxes || []).find(b => b.reference === bx.id && b.market === marketOfGroup(bx.group)), 'KOMBOX absente de la lecture serveur.');
-  const unitInfo = (c, u) => { const p = c.po(u.po), l = p && p.lines.find(x => x.id === u.line); return need(p && l, 'Article sans commande lue.') && { market: p.market, order: l.order, sku: u.sku }; };
-  /** Déplacement d'un article de la maquette : l'allocation serveur est retrouvée par commande (+ produit pour le remplissage) ; quantité = 1 article. */
-  function move(W, H, c, a, id, fill) {
-    const code = val(c, '#unitScan');
+  /** Le scan résout l'allocation réelle dans le marché de la KOMBOX ; jamais de rapprochement par nom, commande ou identifiant de maquette. */
+  async function move(W, H, c, a, id, fill, send) {
+    const code = need(val(c, '#unitScan'), 'Scanner l’étiquette ARTICLE Komerce.');
     const bx = need(a.startsWith('scan-') ? c.box(id) : c.activeBox(), 'Aucune KOMBOX active.');
-    const u = need(a.startsWith('scan-') ? c.unit(code) : c.unit(id), 'Article inconnu.');
-    need(code, 'Renseigner le scan de l’article (champ de scan).');
-    const i = unitInfo(c, u), sb = srvBox(H, bx), m = i.market;
-    if (fill) {
-      const f = need((H.fillable || []).find(x => x.market === m && x.order === i.order && (x.product || NP) === i.sku && x.from_unit_id), 'Aucune allocation à remplir lue pour cet article.');
-      return [W.boxFill(m, sb.id, { allocation_id: f.allocation_id, box_reference_scan: bx.id, evidence_method: 'SCAN', evidence_code: code, quantity: 1, from_unit_id: f.from_unit_id })];
-    }
-    const k = need((sb.contents || []).find(x => x.order === i.order && x.allocation_id), 'Aucune allocation en KOMBOX lue pour cet article.');
-    return [W.boxUnfill(m, sb.id, { allocation_id: k.allocation_id, box_reference_scan: bx.id, evidence_method: 'SCAN', evidence_code: code, quantity: 1 })];
+    const sb = srvBox(H, bx), m = sb.market;
+    const result = await W.run(send, W.resolveLabel(m, code));
+    if (!result.ok) throw new Error((result.code ? result.code + ' · ' : '') + result.message);
+    const label = result.data?.label;
+    if (label?.target_type !== 'ARTICLE' || !label.allocation_id) throw new Error('Ce scan ne correspond pas à une étiquette ARTICLE.');
+    const matches = (fill ? H.fillable || [] : sb.contents || []).filter(x =>
+      (!fill || x.market === m) && String(x.allocation_id) === String(label.allocation_id));
+    if (matches.length !== 1) throw new Error(matches.length ? 'Plusieurs sources pour cette allocation : aucune sélection automatique.' : 'Article absent des allocations de ce poste.');
+    const target = matches[0];
+    if (fill && !target.from_unit_id) throw new Error('Réception source non projetée.');
+    if (Number(target.quantity) < 1 || !Number.isFinite(Number(target.quantity))) throw new Error('Quantité disponible non projetée ou insuffisante.');
+    const payload = { allocation_id: target.allocation_id, box_reference_scan: bx.id, evidence_method: 'SCAN', evidence_code: code, quantity: 1 };
+    return fill ? [W.boxFill(m, sb.id, { ...payload, from_unit_id: target.from_unit_id })] : [W.boxUnfill(m, sb.id, payload)];
   }
   const GESTURES = {
     engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
@@ -41,10 +44,10 @@
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
     },
     'new-box': (W, H, c, a, id) => [W.createBox(need(marketOfGroup(id), 'Marché inconnu.'), {})],
-    'scan-unit': (W, H, c, a, id) => move(W, H, c, a, id, true),
-    'add-unit': (W, H, c, a, id) => move(W, H, c, a, id, true),
-    'scan-remove': (W, H, c, a, id) => move(W, H, c, a, id, false),
-    'remove-unit': (W, H, c, a, id) => move(W, H, c, a, id, false),
+    'scan-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
+    'add-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
+    'scan-remove': (W, H, c, a, id, b, send) => move(W, H, c, a, id, false, send),
+    'remove-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, false, send),
     /** « Vérifier QR » (KOMBOX fermée) : la seule transition serveur après la fermeture est PACKED -> DISPATCHED (NEXT_OPERATOR_STATE, hub-operations.js), qui exige le scan de l'étiquette définitive et sa pose confirmée (hub-physical-identity.js). Scan = champ de scan de la maquette (#boxScan) ; le clic atteste la pose. */
     'verify-box': (W, H, c, a, id) => {
       const bx = need(c.box(id), 'KOMBOX inconnue.'), scan = need(val(c, '#boxScan'), 'Scanner l’étiquette définitive de la KOMBOX dans le champ de scan.');
@@ -75,10 +78,10 @@
     if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
     if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
     if (busy) return c.tell('Un envoi est déjà en cours.', true);
-    let reqs;
-    try { reqs = GESTURES[a](deps.W, H, c, a, id, b); } catch (e) { return c.tell(e.message, true); }
     busy = true; if (b) b.disabled = true;
     try {
+      let reqs;
+      try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
       try { await deps.reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
