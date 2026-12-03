@@ -35,7 +35,7 @@
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
       const req = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), sessionOpen: () => W.sessionOpen(f), sessionScan: () => W.sessionScan(sessionId, f),
-        sessionConfirm: () => W.sessionConfirm(sessionId), confirmCash: () => W.confirmCash(mk, ref) }[kind]();
+        sessionConfirm: () => W.sessionConfirm(sessionId) }[kind]();
       b.disabled = true; out.textContent = 'Envoi en cours…';
       const r = await W.run(fetch, req);
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
@@ -47,6 +47,25 @@
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
     });
+    // 24 « Confirmer l'encaissement » (bouton de la maquette `v43-confirm-cash`, case « Espèces reçues et comptées ») = POST …/orders/:ref/confirm-cash {} ; un clic = un writer = une réponse = une relecture. Point d'appel unique : T24 de v43-hub-prune.js.
+    let busy = false;
+    window.V43HubGestures = {
+      has: a => a === 'v43-confirm-cash',
+      run: async (a, id, b, c) => {
+        const o = ((state._relay && state._relay.orders) || []).find(x => x.ref === id);
+        const chk = c.$('#v43CashConfirmed');
+        if (!o || !o.market) return c.tell('Commande absente de la lecture serveur.', true);
+        if (!chk || !chk.checked) return c.tell('Confirmer que les espèces sont reçues et comptées.', true);
+        if (busy) return c.tell('Un envoi est déjà en cours.', true);
+        busy = true; if (b) b.disabled = true;
+        try {
+          const r = await window.V43RelayWriter.run(fetch, window.V43RelayWriter.confirmCash(o.market, o.ref));
+          if (!r.ok) return c.tell((r.code ? r.code + ' · ' : '') + r.message, true);
+          try { const act = app.querySelector('.v43-nav .tab.active button'), fresh = await window.V43RelayAdapter.load(fetchJson); if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id; Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh); window.V43HubApi.refresh(); sync(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
+          catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
+        } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
+      },
+    };
     new MutationObserver(sync).observe(app, { childList: true });
     window.V43HubRender(state);
     sync();

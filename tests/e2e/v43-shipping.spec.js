@@ -75,8 +75,12 @@ for (const sc of [{ id: 'En transit', tab: 'En transit' }, { id: 'En douane', ta
       await pa.locator('#main .tabs').waitFor();
       await pa.locator('[data-tab="' + sc.tab + '"]').click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
-      const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'shipping--' + sc.id.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'shipping/' + sc.id, statut: 'mesuré', ...r });
+      // Recadrage identique des deux côtés : zone de contenu = de l'onglet actif au bas du panneau ; l'entête est mesurée à part. Hors zone (chrome de démonstration, résidus nommés) : bandeau « MAQUETTE INTÉGRÉE », lanceur « Tester le poste Transitaire », pied « #5315 · L3 » (aucun masque de contenu).
+      const zone = p => p.evaluate(() => { const a = document.querySelector('#main .tabs').getBoundingClientRect(), z = document.querySelector('#main .panel:last-of-type, #main .panel').getBoundingClientRect(), panels = [...document.querySelectorAll('#main .panel')], l = panels[panels.length - 1].getBoundingClientRect(); return { x: a.left + scrollX, y: a.top + scrollY, width: a.width, height: l.bottom - a.top }; }).then(clip => p.screenshot({ fullPage: true, clip }));
+      const r = compare(await zone(pm), await zone(pa), path.join(OUT, 'shipping--' + sc.id.replace(/[^\w]+/g, '-') + '.diff.png'));
+      results.push({ id: 'shipping/' + sc.id, statut: 'mesuré (zone de contenu recadrée)', ...r });
+      const rh = compare(await shoot(pm, '#main .heading'), await shoot(pa, '#main .heading'), path.join(OUT, 'shipping--' + sc.id.replace(/[^\w]+/g, '-') + '--entete.diff.png'));
+      results.push({ id: 'shipping/' + sc.id + '/entête', statut: 'mesuré', ...rh });
     } finally { await c1.close(); await c2.close(); }
   });
 }
