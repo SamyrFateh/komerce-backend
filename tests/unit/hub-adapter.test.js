@@ -84,3 +84,8 @@ test('C14 : dossier vide et état de rattachement lus dans leur marché',()=>{
  expect(h.shipments).toEqual([{market:'KM',reference:'EXP-1',forwarder:null,mode:null,boxCount:0}]);
  expect(h.boxes[0]).toMatchObject({shipment:'EXP-2',shipmentStage:'hub_ready'});
 });
+
+test('C10 : nombre de QR émis projeté sans le confondre avec la quantité à placer',()=>{
+ const h=adapter.writeTargets({}, {KM:{fillable:[{allocation_id:'A',purchase_order_id:'P',quantity:1,issued_label_count:3,relais_code:'AJ01',requested_transport_rail:'SEA'}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));
+ expect(h.fillable[0]).toMatchObject({issuedLabelCount:3,quantity:1,relay:'AJ01',rail:'SEA'});
+});

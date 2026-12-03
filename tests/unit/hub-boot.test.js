@@ -69,3 +69,5 @@ test('C14 : les actions du bandeau unifié V41/V42 sont recherchées hors du cor
  expect(source).toContain("head.querySelector('.top')||app.querySelector('.v41-head .v41-actions')");
  expect(source).toContain("if(!top)return;");
 });
+
+test('C10 : aucun chargement d’étiquettes en dehors du dossier PO',async()=>{const {fetch}=await mount();expect(fetch).not.toHaveBeenCalled();});

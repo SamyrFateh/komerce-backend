@@ -53,3 +53,14 @@ test('C14 : ne pas inventer de flux, de remise ou de données dans un dossier vi
  expect(p.current).toContain('aucune remise physique attestée');expect(p.current).toContain('disabled>Attester la remise Hub');
  expect(departurePanel({...h,canWrite:false},'KM','<EXP>').create).toBe('');
 });
+
+test('C10 : agrégation des placements, compte émis unique, aucun identifiant synthétique ni preuve de collage',()=>{
+ const {articleLabelRows,articleLabelPanel}=require('../../public/dashboards/v43/hub/hub-views');
+ const po={market:'KM',id:'P'},x={market:'KM',purchase_order_id:'P',allocation_id:'AL',quantity:1,issuedLabelCount:3,product:'<Lampe>'};
+ const h={fillable:[x,{...x,quantity:2},{...x,market:'CM'},{...x,purchase_order_id:'OTHER'}]};
+ expect(articleLabelRows(h,po)).toEqual([expect.objectContaining({allocation:'AL',quantity:3,issued:3})]);
+ const html=articleLabelPanel(h,po,true);
+ expect(html).toContain('&lt;Lampe&gt;');expect(html).toContain('Imprimer / réimprimer');expect(html).toContain('preuve de collage non enregistrée');expect(html).not.toContain('ART-');
+ expect(articleLabelPanel(h,po,false)).not.toContain('data-c10="article-issue"');
+ expect(articleLabelRows({fillable:[x,{...x,issuedLabelCount:2}]},po)[0].issued).toBeNull();
+});

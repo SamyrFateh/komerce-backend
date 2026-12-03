@@ -224,3 +224,28 @@ test('C14 : création du dossier vide depuis le poste de constitution, refus san
  await expect(page.locator('.dispatch-panel').first()).not.toContainText('KM-AJ01-M-001');
  expect(writes[3]).toEqual({method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/detach',body:{}});
 });
+
+test('C10 : dossier PO, émission réelle puis contrôle d’identité GET sans attestation fictive',async({page})=>{
+ const writes=[],reads=[];let poRef,poId,allocation;
+ await mountHub(page,{role:'agent_hub',seed,writes,reads,patch:api=>{
+  patch(api);
+  const d=api.dossiers.KM, x=d.fillable.find(f=>api.board.purchase_orders.some(p=>p.id===f.purchase_order_id&&p.confirmed_at));
+  if(!x)throw Error('fixture sans allocation reçue');
+  poId=x.purchase_order_id;allocation=x.allocation_id;poRef=api.board.purchase_orders.find(p=>p.id===poId).reference;
+  x.issued_label_count=0;
+ },onLabel:u=>({status:200,json:{label:{target_type:'ARTICLE',label_id:'LABEL',allocation_id:allocation,purchase_order_id:u.searchParams.get('code')==='ABCDEFGH'?poId:'OTHER',product_sku_id:'sku-1'}}}),
+ onWrite:async(path,body,api)=>{for(const f of api.dossiers.KM.fillable)if(f.allocation_id===allocation)f.issued_label_count=1;return {status:201,json:{ok:true,count:1}};}});
+ await expect(page.locator('#app .lane').first()).toBeVisible();
+ await page.evaluate(id=>{const b=document.createElement('button');b.dataset.do='open';b.dataset.id=id;document.querySelector('#app').appendChild(b);b.click();b.remove();},poRef);
+ const panel=page.locator('[data-c10-mounted]');
+ const issue=panel.locator('[data-c10="article-issue"][data-allocation="'+allocation+'"]');
+ await expect(issue).toBeVisible({timeout:5000});await issue.click();
+ await expect(panel.locator('[data-c10="article-print"][data-allocation="'+allocation+'"]')).toBeVisible();
+ expect(writes).toEqual([{method:'POST',path:OPS+'KM/labels/articles/'+allocation+'/issue',body:{}}]);
+ await panel.locator('#c10LabelScan').fill('BCDEFGHJ');await panel.locator('[data-c10="article-check"]').click();
+ await expect(panel.locator('[data-c10-status]')).toContainText('hors du dossier');
+ await expect(panel.locator('#c10LabelScan')).toHaveValue('BCDEFGHJ');
+ await panel.locator('#c10LabelScan').fill('ABCDEFGH');await panel.locator('[data-c10="article-check"]').click();
+ await expect(panel.locator('[data-c10-status]')).toContainText('Preuve de collage non enregistrée');
+ expect(writes).toHaveLength(1);expect(reads.filter(x=>x===OPS+'KM/labels/resolve')).toHaveLength(2);
+});

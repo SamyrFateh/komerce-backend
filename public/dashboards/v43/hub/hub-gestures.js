@@ -106,7 +106,30 @@
       throw Error(remove?'KOMBOX non rattachée à ce dossier ouvert.':'KOMBOX non fermée ou déjà rattachée.');
     return {...d,unit:b.id};
   }
+  function labelTarget(H,c,allocation){
+    const l=c.labelWork;
+    if(!H.canWrite||!l||!l.current()||!(H.markets||[]).includes(l.market))throw Error('Contexte étiquetage modifié.');
+    const po=(H.pos||[]).filter(p=>p.market===l.market&&p.id===l.poId&&p.reference===l.poRef);
+    if(po.length!==1)throw Error('PO absente ou ambiguë dans la lecture serveur.');
+    const rows=(H.fillable||[]).filter(x=>x.market===l.market&&x.purchase_order_id===l.poId&&x.allocation_id&&Number(x.quantity)>0);
+    if(allocation&&!rows.some(x=>x.allocation_id===allocation))throw Error('Allocation absente du dossier courant.');
+    return {l,rows};
+  }
+  async function checkArticleLabel(W,H,c,send){
+    const {l,rows}=labelTarget(H,c);
+    const code=String(l.code||'').trim().toUpperCase();
+    if(!/^KQ1_[A-F0-9]{32}$/.test(code)&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code))throw Error('QR ou alias article invalide.');
+    const r=await W.run(send,W.resolveLabel(l.market,code));
+    if(!r.ok)throw Error((r.code?r.code+' · ':'')+r.message);
+    labelTarget(H,c);
+    if(String(c.labelWork.code||'').trim().toUpperCase()!==code)throw Error('Contexte étiquetage modifié.');
+    const label=r.data?.label, matches=rows.filter(x=>x.allocation_id===label?.allocation_id);
+    if(label?.target_type!=='ARTICLE'||!label.label_id||String(label.purchase_order_id)!==String(l.poId)||!matches.length||
+      matches.some(x=>x.product_sku_id&&String(x.product_sku_id)!==String(label.product_sku_id)))throw Error('QR article hors du dossier courant.');
+    c.tell('QR article reconnu dans ce dossier. Preuve de collage non enregistrée.');
+  }
   const GESTURES = {
+    'article-issue':(W,H,c,a,id)=>{const {l}=labelTarget(H,c,id);return [W.issueArticleLabels(l.market,id)];},
     'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{reference:d.ref,hub_unit_ids:[]})];},
     'shipment-attach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,false);return [W.boxAttach(d.market,d.unit,{shipment_reference:d.ref})];},
     'shipment-detach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,true);return [W.boxDetach(d.market,d.unit)];},
@@ -146,6 +169,7 @@
   };
   /** Sélection de poste : aucune écriture ni persistance, le scan est résolu sur le serveur. */
   const SELECTION = {
+    'article-check':(W,H,c,id,send)=>checkArticleLabel(W,H,c,send),
     'identify-box': (W,H,c,id,send) => identify(W,H,c,send),
     'release-box': (W,H,c) => { activeScan=null; const bx=c.activeBox?.(); if(bx)c.select({id:null,group:bx.group}); c.tell('Poste libéré. Scanner une KOMBOX.'); },
   };
@@ -178,6 +202,11 @@
           if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
           if(deps.showManifest?.(box))return c.tell('KOMBOX fermée ; manifeste disponible.');
           return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.',true);
+        }
+        if(a==='article-issue'){
+          const l=c.labelWork;
+          const rows=(deps.hub().fillable||[]).filter(x=>x.market===l.market&&x.purchase_order_id===l.poId&&x.allocation_id===id);
+          if(!rows.length||rows.some(x=>!Number.isSafeInteger(x.issuedLabelCount)||x.issuedLabelCount<1))return c.tell('Émission enregistrée ; nombre d’étiquettes non confirmé par la relecture. Actualisez la page.',true);
         }
         if(departureReadback){
           const d=departureReadback,fresh=deps.hub();

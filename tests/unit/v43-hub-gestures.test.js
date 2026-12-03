@@ -232,3 +232,24 @@ test('C14 : 2xx sans relecture concordante ne constitue pas un succès de geste'
  await G.run('shipment-open','EXP-1',null,{departure:{market:'KM',reference:'EXP-1',current:()=>true},tell});
  expect(send).toHaveBeenCalledTimes(1);expect(tell).toHaveBeenCalledWith(expect.stringMatching(/non confirmé par la relecture/),true);
 });
+
+describe('C10 : émission réelle et contrôle d’identité sans écriture',()=>{
+ const H={markets:['KM'],canWrite:true,pos:[{market:'KM',id:'P',reference:'PO-1'}],fillable:[{market:'KM',purchase_order_id:'P',allocation_id:'AL',product_sku_id:'SKU',quantity:1,issuedLabelCount:1}]};
+ const ctx=()=>({labelWork:{market:'KM',poId:'P',poRef:'PO-1',code:'ABCDEFGH',current:()=>true},tell:jest.fn()});
+ const label={target_type:'ARTICLE',label_id:'L',allocation_id:'AL',purchase_order_id:'P',product_sku_id:'SKU'};
+ test('scan : GET seul, refus autre PO, autre SKU, COMBOX et contexte changé',async()=>{
+  for(const [data,ok] of [[label,true],[{...label,purchase_order_id:'OTHER'},false],[{...label,product_sku_id:'OTHER'},false],[{...label,target_type:'COMBOX'},false]]){
+   const c=ctx(),send=jest.fn(async()=>({ok:true,status:200,json:async()=>({label:data})})),reread=jest.fn();
+   G.configure({W,send,hub:()=>H,reread});await G.run('article-check','',null,c);
+   expect(send).toHaveBeenCalledTimes(1);expect(send.mock.calls[0][1].method).toBe('GET');expect(reread).not.toHaveBeenCalled();
+   if(ok)expect(c.tell).toHaveBeenCalledWith(expect.stringMatching(/Preuve de collage non enregistrée/));
+   else expect(c.tell).toHaveBeenCalledWith(expect.stringMatching(/hors du dossier/),true);
+  }
+  const c=ctx(),send=jest.fn(async()=>{c.labelWork.current=()=>false;return {ok:true,status:200,json:async()=>({label})};});
+  G.configure({W,send,hub:()=>H});await G.run('article-check','',null,c);expect(c.tell).toHaveBeenCalledWith(expect.stringMatching(/Contexte/),true);
+ });
+ test('émission seulement pour allocation de la PO',()=>{
+  expect(G.GESTURES['article-issue'](W,H,ctx(),'article-issue','AL')).toEqual([W.issueArticleLabels('KM','AL')]);
+  expect(()=>G.GESTURES['article-issue'](W,H,ctx(),'article-issue','OTHER')).toThrow(/Allocation/);
+ });
+});
