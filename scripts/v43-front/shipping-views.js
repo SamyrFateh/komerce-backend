@@ -42,7 +42,9 @@
         + '<p>Poids brut ' + v(units.get(box.unit_id)?.gross_weight_kg, 'kg') + '</p>'
         + '<p class="pill">' + v(boxStatuses[box.status?.key]) + '</p>'
         + (box.proofs.length ? '<ul>' + box.proofs.map(p => '<li>' + esc(p.event_type) + ' · ' + esc(p.proof_ref)
-          + ' · Acteur ' + esc(p.actor_id) + ' · ' + esc(p.occurred_at) + '</li>').join('') + '</ul>'
+          + ' · Acteur ' + esc(p.actor_id) + ' · ' + esc(p.occurred_at)
+          + (p.transport ? ' · Suivi ' + v(p.transport.tracking_reference || p.transport.bill_of_lading_ref)
+            + ' · Conteneur ' + v(p.transport.container_reference) : '') + '</li>').join('') + '</ul>'
           : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KomBox dans le manifeste.</p>')
       + '</section>';
   }
@@ -59,7 +61,8 @@
       + '<div data-wform="readJourney">' + ref() + btn('readJourney', 'Ouvrir le dossier') + journeyProofs(s.journey) + '</div>'
       + '<div data-wform="boxScan"><h3>Scanner une KomBox</h3>' + ref()
       + '<label class="field">Geste<select name="event_type">' + (hub ? option('HUB_HANDOVER', 'Remise par le Hub') : '')
-      + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') : '') + '</select></label>'
+      + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') + option('CARRIER_DEPARTED', 'Départ de cette KomBox') : '') + '</select></label>'
+      + (carrier ? '<div data-transition-fields="CARRIER_DEPARTED" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime de cette KomBox') + '</div>' : '')
       + inp('qr_code', 'Code du carton') + proof() + checkbox('confirmed', 'Je confirme le geste physique après scan') + btn('boxScan', 'Confirmer le scan') + '</div>'
       + '<div data-wform="transition"><h3>Valider une étape du dossier</h3>' + ref()
       + '<label class="field">Nouvelle étape<select name="to_stage">' + (hub ? option('handed_over', 'Remis au transitaire') : '')

@@ -15,8 +15,11 @@
   const url = (market, kind, ref, verb) => WS + encodeURIComponent(s(market)) + '/' + kind + '/' + encodeURIComponent(s(ref)) + '/' + verb;
   const withProof = (body, f) => { if (s(f.proof_ref)) body.proof_ref = s(f.proof_ref); return body; };
   /** Scan d'un carton (HUB_HANDOVER, CARRIER_ACCEPTED, CARRIER_LOADED) ; `confirmed` n'est vrai que si la case a été cochée. */
-  const boxScan = (market, ref, f) => ({ method: 'POST', url: url(market, 'international', ref, 'box-scan'),
-    body: withProof({ event_type: s(f.event_type).toUpperCase(), qr_code: s(f.qr_code), confirmed: f.confirmed === true }, f) });
+  function boxScan(market, ref, f) {
+    const body = withProof({ event_type: s(f.event_type).toUpperCase(), qr_code: s(f.qr_code), confirmed: f.confirmed === true }, f);
+    if (body.event_type === 'CARRIER_DEPARTED' && f.container_sealed === true) body.container_sealed = true;
+    return { method: 'POST', url: url(market, 'international', ref, 'box-scan'), body };
+  }
   function transition(market, ref, f) {
     const body = withProof({ to_stage: s(f.to_stage) }, f);
     if (body.to_stage === 'handed_over') {

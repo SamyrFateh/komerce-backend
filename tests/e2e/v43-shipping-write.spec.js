@@ -286,3 +286,60 @@ test('réponse POST perdue : seul le GET rétablit le dossier et affiche le scan
   expect(writes).toHaveLength(1);
   expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(2);
 });
+
+test('deux KomBox chargées peuvent partir séparément sans faire avancer le dossier au premier départ', async ({ page }) => {
+  const writes = [];
+  let stage = 'forwarder_received';
+  const boxes = ['KB-1', 'KB-2'].map(reference => ({
+    reference, status: { key: 'loaded_awaiting_departure' }, proofs: []
+  }));
+  await mountShipping(page, {
+    role: 'agent_transitaire', markets: ['KM'], models, writes,
+    onJourney: async (market, ref) => ref ? { json: {
+      shipment: { reference: ref, stage, transport_mode: 'sea' },
+      box_journey: { boxes }
+    } } : onJourney(market, ref),
+    onWrite: async (_method, path, body) => {
+      if (path.endsWith('/box-scan')) {
+        const box = boxes.find(b => 'QR-' + b.reference === body.qr_code);
+        box.status.key = 'in_transit';
+        box.proofs.push({ event_type: body.event_type, actor_id: 'carrier-1', proof_ref: body.proof_ref,
+          transport: { tracking_reference: 'SUIVI-1', container_reference: 'CONT-1' } });
+      } else {
+        if (boxes.some(b => b.status.key !== 'in_transit')) {
+          return { status: 409, json: { code: 'CUSTODY_MANIFEST_INCOMPLETE', error: 'Un carton attend encore.' } };
+        }
+        stage = body.to_stage;
+      }
+      return { json: { ok: true } };
+    }
+  });
+  const scan = page.locator('[data-wform="boxScan"]');
+  async function depart(reference) {
+    await scan.locator('[name=reference]').fill('INT-77');
+    await scan.locator('[name=event_type]').selectOption('CARRIER_DEPARTED');
+    await scan.locator('[name=qr_code]').fill('QR-' + reference);
+    await scan.locator('[name=proof_ref]').fill('DEPART-' + reference);
+    await scan.locator('[name=confirmed]').check();
+    await scan.locator('[name=container_sealed]').check();
+    await scan.getByRole('button').click();
+    await expect(page.locator('[data-carrier-box="' + reference + '"]')).toContainText('DEPART-' + reference);
+  }
+  await depart('KB-1');
+  await expect(page.locator('[data-carrier-box="KB-1"]')).toContainText('En transit');
+  await expect(page.locator('[data-carrier-box="KB-2"]')).toContainText('Chargée · départ du dossier à confirmer');
+  const step = page.locator('[data-wform="transition"]');
+  await step.locator('[name=to_stage]').selectOption('in_transit');
+  await step.locator('[name=proof_ref]').fill('CLOTURE-1');
+  await step.getByRole('button').click();
+  await expect(step.locator('output')).toContainText('CUSTODY_MANIFEST_INCOMPLETE');
+  await depart('KB-2');
+  await step.locator('[name=to_stage]').selectOption('in_transit');
+  await step.locator('[name=proof_ref]').fill('CLOTURE-1');
+  await step.getByRole('button').click();
+  await expect(page.locator('[data-wform="readJourney"]')).toContainText('in_transit');
+  expect(writes.filter(w => w.path.endsWith('/box-scan')).map(w => w.body)).toEqual([
+    { event_type:'CARRIER_DEPARTED', qr_code:'QR-KB-1', confirmed:true, proof_ref:'DEPART-KB-1', container_sealed:true },
+    { event_type:'CARRIER_DEPARTED', qr_code:'QR-KB-2', confirmed:true, proof_ref:'DEPART-KB-2', container_sealed:true }
+  ]);
+});

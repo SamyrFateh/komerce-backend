@@ -104,7 +104,7 @@
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
     document.addEventListener('change', async ev => {
-      if (ev.target?.name === 'to_stage') {
+      if (['to_stage', 'event_type'].includes(ev.target?.name)) {
         ev.target.closest('[data-wform]').querySelectorAll('[data-transition-fields]').forEach(fields => {
           fields.hidden = fields.dataset.transitionFields !== ev.target.value;
           const seal = fields.querySelector('[name="container_sealed"]');

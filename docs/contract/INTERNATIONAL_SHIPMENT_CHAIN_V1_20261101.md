@@ -14,6 +14,16 @@ Hub : réception, contrôle, repack, volume final. Remise au transitaire prouvé
 
 ## États et acteurs
 hub_ready → handed_over → forwarder_received → in_transit → arrived → customs_released → local_delivery → relay_received.
+
+Une KomBox chargée peut quitter le transitaire avant les autres. Le scan confirmé
+`CARRIER_DEPARTED` enregistre une preuve immuable pour ce seul carton avec le suivi,
+le connaissement et le conteneur tels qu'ils sont connus au moment du départ. Pour
+le maritime, la fermeture du conteneur est attestée explicitement. Les autres
+KomBox restent à leur état relu. Dès qu'un départ individuel est attesté, la
+transition du dossier vers `in_transit` requiert une preuve de départ pour chaque
+KomBox du manifeste. Le départ groupé reste disponible avant tout départ
+individuel, avec ses gardes existantes. L'arrivée, la douane et l'acheminement
+local restent des étapes du dossier.
 Chaque transition exige preuve et acteur. Pas de saut. Référence conteneur facultative si le connaissement permet le suivi LCL. ETA révisable avec historique.
 - Admin : création, facture de fret, frais, liaison douane, mainlevée.
 - Agent hub : remise au transitaire et gestes de transport local/remise relais selon autorisation.
