@@ -1,0 +1,51 @@
+name: V43 Catalogue integration proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-b4-catalogue
+    paths:
+      - '.github/workflows/v43-catalogue-wip-proof.yml'
+permissions:
+  contents: read
+jobs:
+  catalogue-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd2f4e46a72e1609b074cb543f2a7ad47159f7e61'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact candidate and deterministic full reference build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "d2f4e46a72e1609b074cb543f2a7ad47159f7e61"
+          V43_OUT=/tmp/v43-first node scripts/v43-front-build.js
+          V43_OUT=/tmp/v43-second node scripts/v43-front-build.js
+          diff -qr /tmp/v43-first /tmp/v43-second
+          node scripts/v43-front-build.js
+          node --check public/dashboards/v43/catalog/catalog-surface.js
+          node --check public/dashboards/v43/catalog/catalog-boot.js
+          sha256sum public/dashboards/v43/catalog/*
+          git status --short
+      - name: Existing canonical builder and provenance gates
+        run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js
+      - name: Retain generated candidate (no commit, no deployment)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v43-catalogue-generated
+          path: |
+            public/dashboards/v43/catalog/
+            public/dashboards/v43/v43-render.js
+          if-no-files-found: warn
+          retention-days: 7
