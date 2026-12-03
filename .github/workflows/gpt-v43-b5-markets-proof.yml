@@ -1,0 +1,52 @@
+name: B5 market governance proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-b5-markets
+    paths:
+      - '.github/workflows/gpt-v43-b5-markets-proof.yml'
+permissions:
+  contents: read
+jobs:
+  markets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'd05201f491c11cb5bc70389c91ed03c44c5f0946'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Deterministic reference extraction
+        run: |
+          test "$(git rev-parse HEAD)" = "d05201f491c11cb5bc70389c91ed03c44c5f0946"
+          node scripts/v43-front-build.js
+          find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/first
+          node scripts/v43-front-build.js
+          find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/second
+          diff -u /tmp/first /tmp/second
+      - name: B5 contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-b5-boot.test.js tests/unit/v43-front-build.test.js
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted Chromium
+        run: npx playwright test v43-b5 --grep 'Marchés :|Utilisateurs :' --workers=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generated-b5-candidate
+          path: |
+            public/dashboards/v43/markets/
+            public/dashboards/v43/users/
+            public/dashboards/v43/b5-adapter.js
+            public/dashboards/v43/b5-boot.js
+            public/dashboards/v43/v43-render.js
+          retention-days: 7
