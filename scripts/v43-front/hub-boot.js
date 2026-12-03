@@ -11,21 +11,44 @@
     const state = await window.V43HubAdapter.load(fetchJson);
     if (state.denied) { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle n’a pas accès au Hub.</p></section>'; return; }
     if (state.boardOnly) {
-      let market = 'ALL', query = '';
-      const draw = () => { app.innerHTML = window.V43HubViews.boardConsultation(state, market, query); };
-      app.addEventListener('change', event => {
-        if (event.target.id === 'hub-consultation-market') market = event.target.value;
-        else if (event.target.id === 'hub-consultation-reference') query = event.target.value;
+      let board=state,market='ALL',query='',busy=false,denied=false,detail='',notice='';
+      const draw=()=>{
+        app.innerHTML=denied?'<section class="card"><h2>Consultation Hub indisponible</h2><p role="status">Accès refusé ou lecture impossible. Aucune ancienne donnée conservée.</p><button type="button" data-hub-consult-refresh>Relire le tableau</button></section>':window.V43HubViews.boardConsultation(board,market,query,{busy,detail,notice});
+      };
+      async function refresh(){
+        if(busy)return;
+        busy=true;notice='';draw();
+        try{
+          const next=await window.V43HubAdapter.boardConsultation(fetchJson);
+          if(next.denied||!next.boardOnly)throw Error('Accès indisponible');
+          board=next;denied=false;
+          if(market!=='ALL'&&!board.markets.includes(market)){market='ALL';detail='';}
+          if(detail&&!board.rows.some(row=>row.market+'|'+row.reference===detail))detail='';
+          notice='Tableau relu auprès du serveur.';
+        }catch{board={markets:[],rows:[]};detail='';denied=true;}
+        finally{busy=false;draw();}
+      }
+      app.addEventListener('change',event=>{
+        if(denied||busy)return;
+        if(event.target.id==='hub-consultation-market')market=event.target.value;
+        else if(event.target.id==='hub-consultation-reference')query=event.target.value;
         else return;
-        draw();
+        detail='';draw();
       });
-      window.addEventListener('message', event => {
-        const requested = event.data?.market;
-        if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'km-v43-market') return;
-        if (requested === 'ALL' || state.markets.includes(requested)) { market = requested; draw(); }
+      app.addEventListener('click',event=>{
+        if(event.target.closest('[data-hub-consult-refresh]')){void refresh();return;}
+        const target=event.target.closest('[data-hub-consult-detail]');
+        if(target&&!denied&&!busy&&board.rows.some(row=>row.market+'|'+row.reference===target.dataset.hubConsultDetail)){
+          detail=detail===target.dataset.hubConsultDetail?'':target.dataset.hubConsultDetail;draw();
+        }
+      });
+      window.addEventListener('message',event=>{
+        const requested=event.data?.market;
+        if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='km-v43-market')return;
+        if(requested==='ALL'||board.markets.includes(requested)){market=requested;detail='';draw();}
       });
       draw();
-      window.parent.postMessage({ type: 'km-v43-hub-ready' }, location.origin);
+      window.parent.postMessage({type:'km-v43-hub-ready'},location.origin);
       return;
     }
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.

@@ -238,19 +238,23 @@
     }
     return '';
   }
-  function boardConsultation(state, market = 'ALL', query = '') {
-    const rows = state.rows.filter(order => (market === 'ALL' || market === order.market)
-      && String(order.reference ?? '').toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')));
-    const columns = ['Référence', 'Marché', 'Étape', 'État', 'Attendu'];
-    const values = rows.map(order => [order.reference, order.market, order.phase, order.status, order.expected]);
-    return '<section class="card"><h2>Suivi des commandes au Hub</h2>'
-      + '<div><label>Marché <select id="hub-consultation-market">'
-      + [['ALL','Tous les marchés'],...state.markets.map(code => [code,'Marché ' + code])]
-        .map(([code,label]) => '<option value="' + E(code) + '"' + (code === market ? ' selected' : '') + '>' + E(label) + '</option>').join('')
-      + '</select></label> <label>Référence <input id="hub-consultation-reference" value="' + E(query) + '"></label></div>'
-      + '<table><thead><tr>' + columns.map(column => '<th>' + E(column) + '</th>').join('')
-      + '</tr></thead><tbody>' + (values.length ? values.map(cells => '<tr>' + cells.map(cell => '<td>' + E(cell ?? 'Non projeté') + '</td>').join('') + '</tr>').join('')
-        : '<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>') + '</tbody></table></section>';
+  function boardConsultation(state, market = 'ALL', query = '', options={}) {
+    const rows=state.rows.filter(order=>(market==='ALL'||market===order.market)
+      &&String(order.reference??'').toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')));
+    const columns=['Référence','Marché','Étape','État','Attendu'];
+    const disabled=options.busy?' disabled':'';
+    const detail=rows.find(row=>row.market+'|'+row.reference===options.detail);
+    const facts=[['Relais','relay_name'],['Achat','po'],['Fournisseur','supplier'],['Réception','reception'],['Emballage','cartons'],['Départ','departure'],['Reste à traiter','remaining'],['Détail','remaining_detail'],['Situation','current_detail']];
+    return '<section class="card"><h2>Suivi des commandes au Hub</h2><p>Consultation du tableau uniquement · aucun acte opérationnel ni dossier fournisseur.</p>'
+      +'<div><label>Marché <select id="hub-consultation-market"'+disabled+'>'
+      +[['ALL','Tous les marchés'],...state.markets.map(code=>[code,'Marché '+code])]
+       .map(([code,label])=>'<option value="'+E(code)+'"'+(code===market?' selected':'')+'>'+E(label)+'</option>').join('')
+      +'</select></label> <label>Référence <input id="hub-consultation-reference" value="'+E(query)+'"'+disabled+'></label> '
+      +'<button type="button" data-hub-consult-refresh'+disabled+'>Relire le tableau</button></div><p role="status">'+E(options.busy?'Lecture en cours…':options.notice||'')+'</p>'
+      +'<table><thead><tr>'+columns.map(column=>'<th>'+E(column)+'</th>').join('')+'</tr></thead><tbody>'
+      +(rows.length?rows.map(row=>'<tr><td>'+(row.reference?'<button type="button" data-hub-consult-detail="'+E(row.market+'|'+row.reference)+'"'+disabled+'>'+E(row.reference)+'</button>':'Non projeté')+'</td>'
+       +[row.market,row.phase,row.status,row.expected].map(cell=>'<td>'+E(cell??'Non projeté')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>')
+      +'</tbody></table>'+(detail?'<section class="card"><h3>'+E(detail.reference)+' · '+E(detail.market)+'</h3><dl>'+facts.map(([label,key])=>'<dt>'+E(label)+'</dt><dd>'+E(detail[key]??'Non projeté')+'</dd>').join('')+'</dl></section>':'')+'</section>';
   }
   const api = { boardConsultation, purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;

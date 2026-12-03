@@ -29,6 +29,22 @@ test.each(['support', 'agent_relais', 'finance', 'sourcing'])('lecture du tablea
   expect(result.rows).toHaveLength(1);
   const html = views.boardConsultation(result);
   expect(html).toContain('&lt;Attendu&gt;');
-  expect(html).not.toContain('<button');
+  expect(html).toContain('data-hub-consult-refresh');
+  expect(html).not.toMatch(/data-hub-(?:write|receive|payment|commit)/);
   expect(views.boardConsultation(result, 'KM', 'absent')).toContain('Aucune commande');
+});
+
+test('relecture Support : le rôle est relu, pas de dossier même après changement de rôle',async()=>{
+ const adapter=require('../../scripts/v43-front/hub-adapter');
+ const fetchJson=jest.fn().mockResolvedValueOnce({role:'admin',destinations:['hub']});
+ await expect(adapter.boardConsultation(fetchJson)).resolves.toEqual({denied:true});
+ expect(fetchJson.mock.calls).toEqual([['/api/market-delegation/session/capabilities']]);
+});
+test('détail de consultation limité à la projection du tableau',async()=>{
+ const adapter=require('../../scripts/v43-front/hub-adapter'),views=require('../../scripts/v43-front/hub-views');
+ const read=async url=>url.endsWith('capabilities')?{role:'support',destinations:['hub']}:{scope:'HUB_GLOBAL',markets:['KM'],orders:[{reference:'K123456',market:'KM',reception:'2/3',supplier_email:'private@example.test',current_detail:'<preuve>'}]};
+ const state=await adapter.boardConsultation(read);
+ expect(state.rows[0]).not.toHaveProperty('supplier_email');
+ const html=views.boardConsultation(state,'KM','',{detail:'KM|K123456'});
+ expect(html).toContain('2/3');expect(html).toContain('&lt;preuve&gt;');expect(html).not.toContain('private@example.test');
 });
