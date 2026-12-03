@@ -79,3 +79,18 @@ test('retours V3 : lignes exactes, quantités et remise physique obligatoire',()
 });
 
 test('retours V3 : données de contrôle manquantes ne valent pas zéro',()=>{const {supplierReturnRows}=require('../../public/dashboards/v43/hub/hub-views');expect(()=>supplierReturnRows({eligible:true})).toThrow(/non projetés/);});
+
+test('Exceptions : cinq états, historique serveur et clôture remplacement distincte',()=>{
+ const {anomalyRows,anomalyBoard,anomalyDetail}=require('../../public/dashboards/v43/hub/hub-views');
+ const po={market:'KM',id:'P',reference:'PO'},data={can_resolve:true,anomalies:[{id:'I',status:'investigating',workflow_stage:'reintegrate',purchase_line_id:'L',description:'<Défaut>',workflow_history:[{stage:'reintegrate',reference:'REF'}]}]};
+ const rows=anomalyRows(data,po,[{market:'KM',poId:'P',line:'L',product:'Lampe'}]);
+ expect(rows[0]).toMatchObject({stage:'reintegrate',product:'Lampe',canResolve:true});
+ expect(anomalyBoard(rows)).toContain('&lt;Défaut&gt;');expect(anomalyBoard(rows).match(/class="lane"/g)).toHaveLength(5);
+ expect(anomalyDetail(rows[0],true)).toContain('data-anomaly-action="close_replacement"');
+ expect(anomalyDetail(rows[0],true)).not.toContain('data-anomaly-action="resolve"');
+ expect(anomalyDetail(rows[0],false)).not.toContain('data-anomaly-action');
+ expect(anomalyRows({anomalies:[{id:'I',status:'resolved',workflow_stage:'reintegrate'}]},po,[])[0].stage).toBe('closed');
+ expect(()=>anomalyRows({},po,[])).toThrow(/non projetés/);
+});
+
+test('Exceptions : décision confirmée par état ET référence de preuve',()=>{const {anomalyDecisionConfirmed}=require('../../public/dashboards/v43/hub/hub-views');const x={stage:'working',history:[{stage:'working',reference:'R'}]};expect(anomalyDecisionConfirmed(x,'take_charge','R')).toBe(true);expect(anomalyDecisionConfirmed(x,'take_charge','AUTRE')).toBe(false);expect(anomalyDecisionConfirmed({stage:'closed',resolution:'RECEP'},'close_replacement','RECEP')).toBe(true);});

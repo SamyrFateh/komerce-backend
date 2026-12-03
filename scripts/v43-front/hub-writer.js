@@ -27,6 +27,9 @@
   const authorize = (id, kind, f) => post(po(id, kind === 'payment' ? 'authorize-payment' : 'authorize-commitment'),
     { proof_ref: s(f.proof_ref), amount: s(f.amount) !== '' && Number.isFinite(Number(s(f.amount).replace(',', '.'))) ? Number(s(f.amount).replace(',', '.')) : s(f.amount), currency: s(f.currency) });
   const confirmPo = (id, f) => post(po(id, 'confirm'), only({}, f, ['supplier_order_id', 'tracking_url', 'tracking_number', 'notes', 'purchase_proof_ref', 'seller_label']));
+  const readAnomalies = id => ({method:'GET',url:po(id,'anomalies')});
+  const reportAnomaly = (id,line,reason) => post(po(id,'lines/'+e(s(line))+'/anomaly'),{reason:s(reason),notify_clients:false});
+  const resolveAnomaly = (id,incident,f) => post(po(id,'anomalies/'+e(s(incident))+'/resolve'),{reference:s(f.reference),action:s(f.action)});
   const receivePackage = f => post('/api/scans/hub/receive', only({ reference: s(f.reference) }, f, ['tracking_ref', 'komerce_inbound_tag', 'location_ref']));
   const readSupply = m => ({method:'GET',url:ops(m,'supply')});
   const readReceiptChecks = (m,id) => ({method:'GET',url:ops(m,'supply/receipt-checks')+'?'+new URLSearchParams({purchase_order_id:s(id)})});
@@ -64,6 +67,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -16,10 +16,14 @@
   }
   /** Identifiants serveur des gestes (lot C) : projection des lectures déjà faites (tableau, dossiers), sans calcul ni écriture. Libellés = champs serveur ou « Non projeté ». */
   function writeTargets($board, $dossiers, $caps, $adm) {
-    const pos = [], boxes = [], fillable = [], shipments = [];
+    const pos = [], boxes = [], fillable = [], shipments = [], anomalyLines = [];
     for (const $p of $board.purchase_orders || []) pos.push({ id: $p.id, reference: $p.reference, market: $p.market, amount: $p.amount ? $p.amount.value : null, currency: $p.amount ? $p.amount.currency : null });
     for (const [code, $d] of Object.entries($dossiers)) {
       if (!($caps.markets || []).some($m => $m.market_code === code)) continue;
+      for(const $p of $d.purchase_orders||[]){
+        if(!pos.some(p=>p.market===code&&p.id===$p.id))continue;
+        for(const $l of $p.lines||[])if($l.line_id)anomalyLines.push({market:code,poId:$p.id,line:$l.line_id,product:$l.product??null,order:$l.order_ref??null});
+      }
       for (const $s of $d.open_shipments || []) shipments.push({ market:code, reference:$s.reference, forwarder:$s.forwarder_name ?? null, mode:$s.transport_mode ?? null, boxCount:$s.box_count ?? null });
       for (const $b of $d.boxes || []) boxes.push({ market: code, id: $b.unit_id, reference: $b.reference, state: $b.state, shipment: $b.shipment_ref || null, shipmentStage: $b.shipment_stage || null, gross_weight_kg: $b.gross_weight_kg ?? null,
         contents: ($b.contents || []).map($c => {
@@ -36,7 +40,7 @@
     // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
     const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;
     const rights = { po: $caps.role === 'admin' || $caps.role === 'agent_hub', commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
-    return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments };
+    return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
   async function load(fetchJson, V42 = root.V42Adapter) {
     const $caps = await fetchJson('/api/market-delegation/session/capabilities');

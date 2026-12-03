@@ -89,3 +89,5 @@ test('C10 : nombre de QR émis projeté sans le confondre avec la quantité à p
  const h=adapter.writeTargets({}, {KM:{fillable:[{allocation_id:'A',purchase_order_id:'P',quantity:1,issued_label_count:3,relais_code:'AJ01',requested_transport_rail:'SEA'}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));
  expect(h.fillable[0]).toMatchObject({issuedLabelCount:3,quantity:1,relay:'AJ01',rail:'SEA'});
 });
+
+test('anomalies : seules les lignes exactes des PO du marché autorisé',()=>{const h=adapter.writeTargets({purchase_orders:[{id:'P',reference:'PO',market:'KM'}]},{KM:{purchase_orders:[{id:'P',lines:[{line_id:'L',product:'Lampe',order_ref:'O'},{product:'Sans id'}]},{id:'HORS',lines:[{line_id:'X'}]}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));expect(h.anomalyLines).toEqual([{market:'KM',poId:'P',line:'L',product:'Lampe',order:'O'}]);});
