@@ -309,6 +309,12 @@ router.get('/supplier-payments/:payment_id/finance-settlements/:settlement_id',a
     return res.json(await settlements.readFinanceSettlement(db,req.params.payment_id,req.params.settlement_id,req.user.id));
   }catch(err){groupedError(err,res,next);}
 });
+router.post('/supplier-payments/:payment_id/finance-settlements/close',authenticate,financePostingAuthority,async(req,res,next)=>{
+  try{
+    res.set('Cache-Control','private, no-store');
+    return res.json(await settlements.closeFinanceOperation(db,req.params.payment_id,req.body,req.user.id,req.get('X-Finance-Actor')));
+  }catch(err){groupedError(err,res,next);}
+});
 router.post('/supplier-payments/:payment_id/finance-settlements',authenticate,financePostingAuthority,recordFinanceSettlement);
 // Historical URI retained solely as an alias of the same guarded Finance handler.
 // An admin/Purchasing session can no longer invoke a settlement writer.

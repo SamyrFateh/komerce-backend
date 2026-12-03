@@ -69,7 +69,7 @@ const make=tag=>({tag,children:[],listeners:{},isConnected:true,appendChild(n){t
 const actor='22222222-2222-4222-8222-222222222222',payment='11111111-1111-4111-8111-111111111111',settlement='33333333-3333-4333-8333-333333333333';
 const row={id:payment,purchase_order_id:'po1',supplier_name:'Fournisseur',payment_ref:'PAY1',currency:'USD',expected_amount:'12.00',recorded_amount:'0',commitment_proof:'C',authorization_proof:'A',can_record:true};
 const payload={payments:[row,{...row,id:'44444444-4444-4444-8444-444444444444',can_record:false}],pagination:{total:2}};
-const body={kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'};
+const body={kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:op:55555555-5555-4555-8555-555555555555'};
 const receipt={...body,id:settlement,supplier_execution_payment_id:payment,recorded_by:actor,amount_currency:'12.0000',debit_amount:'45.0000',fee_amount:'2.0000',debit_at:'2026-11-27T10:00:00.000Z',amount_kmf:'6000.00',fees_kmf:'1000.00',notes:null};
 const url='/api/purchasing/supplier-payments/'+payment+'/finance-settlements';
 const proofUrl=url+'/'+settlement;
@@ -86,7 +86,7 @@ function fixture({post=[],proof=[]}={}){
   if(x instanceof Error)throw x;
   return x;
  };
- const recoveryOptions={storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true};
+ const recoveryOptions={storage,uuid:()=> '55555555-5555-4555-8555-555555555555',locks:{request:async(k,o,fn)=>fn()},confirm:()=>true};
  const mount=async(role='finance')=>{const root=make('div');await journal.mountSupplierPayments({root,document:{createElement:make},fetch,user:{role},variant:'v43',recoveryOptions,onBusyChange:v=>busy.push(v)});return root;};
  return {mount,calls,busy,mem,posts:()=>calls.filter(c=>c.method==='POST'),deny:()=>{grant=false;}};
 }

@@ -226,7 +226,7 @@
       ['amount_currency','debit_amount','fee_amount'].every(k=>supplierMoney(b[k])!==null)&&supplierMoney(b.amount_currency)!=='0'&&supplierMoney(b.debit_amount)!=='0'&&
       native(b.debit_amount,b.debit_currency)&&native(b.fee_amount,b.fee_currency)&&
       (b.kind==='payment'||supplierMoney(b.fee_amount)==='0')&&supplierDate(b.debit_at)!==null&&Date.parse(b.debit_at)<=Date.now()&&
-      typeof b.proof_ref==='string'&&b.proof_ref.trim()===b.proof_ref&&b.proof_ref.length>0&&b.proof_ref.length<=189&&b.idempotency_key==='finance-ui:'+b.proof_ref;
+      typeof b.proof_ref==='string'&&b.proof_ref.trim()===b.proof_ref&&b.proof_ref.length>0&&b.proof_ref.length<=189&&(b.idempotency_key==='finance-ui:'+b.proof_ref||(typeof b.idempotency_key==='string'&&b.idempotency_key.startsWith('finance-ui:op:')&&supplierUuid(b.idempotency_key.slice(14))));
   }
   function supplierReceiptMatches(r,op){
     const b=op.body;
@@ -266,7 +266,22 @@
       if(JSON.stringify(load())!==JSON.stringify(p))throw Error('Preuve locale Finance modifiée.');
       storage.removeItem(key);return p.receipt;
     }
-    return {load,create,resolve,withLock:fn=>locks.request(key,{mode:'exclusive'},fn)};
+    async function close(p,authorize,reload){
+      if(!valid(p)||p.receipt||JSON.stringify(load())!==JSON.stringify(p))throw Error('Règlement local modifié ou déjà confirmé.');
+      await authorize();
+      const url=prefix+'/'+encodeURIComponent(p.paymentId)+'/finance-settlements/close';
+      const out=await request(url,{acknowledgement:'EXTERNAL_ACTION_RECONCILED',content:p.body},{'X-Finance-Actor':actor});
+      const t=out?.terminal,q=t?.request,b=p.body;
+      if(t?.status!=='CLOSED_NOT_EXECUTED'||t.actor_id!==actor||t.payment_id!==p.paymentId||t.operation_key!==b.idempotency_key||
+         !Number.isFinite(Date.parse(t.closed_at))||!q||q.actor!==actor||q.payment_id!==p.paymentId||
+         !['kind','currency','debit_currency','fee_currency','proof_ref','idempotency_key'].every(k=>q[k]===b[k])||
+         !['amount_currency','debit_amount','fee_amount'].every(k=>supplierMoney(q[k])===supplierMoney(b[k]))||
+         supplierDate(q.debit_at)!==supplierDate(b.debit_at))throw Error('Accusé terminal fournisseur incohérent.');
+      await reload();await authorize();
+      if(JSON.stringify(load())!==JSON.stringify(p))throw Error('Preuve locale Finance modifiée.');
+      storage.removeItem(key);return t;
+    }
+    return {load,create,resolve,close,withLock:fn=>locks.request(key,{mode:'exclusive'},fn)};
   }
 
   async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user,variant='canonical',recoveryOptions,onBusyChange=()=>{}}={}) {
@@ -287,7 +302,7 @@
       const me=await request('/api/auth/me'),caps=await request('/api/market-delegation/session/capabilities');
       if(!current()||!supplierUuid(me?.id)||me.role!=='finance'||caps?.role!=='finance'||caps.financePosting!==true||(actor&&actor!==me.id))throw Error('Autorité Finance centrale modifiée.');
       actor=me.id;
-      if(!recovery)recovery=supplierRecovery({...recoveryOptions,actor,request});
+      if(!recovery){if(typeof recoveryOptions?.uuid!=='function')throw Error('Clé de reprise Finance indisponible.');recovery=supplierRecovery({...recoveryOptions,actor,request});}
     }
     async function load(message='') {
       const n=++seq;
@@ -323,6 +338,24 @@
           finally{pending=false;retry.disabled=false;onBusyChange(false);submitControls.forEach(b=>{b.disabled=blocked;});}
         });
         root.appendChild(retry);
+        if(!saved.receipt){
+          const close=text(doc,'button','primary','Clôturer la clé sans règlement');close.type='button';
+          root.appendChild(text(doc,'p','muted','Clôture de la clé uniquement après rapprochement bancaire. Elle n’annule aucun débit ni remboursement externe.'));
+          close.addEventListener('click',async()=>{
+            if(pending||!current())return;pending=true;close.disabled=true;onBusyChange(true);
+            try{
+              await recovery.withLock(async()=>{
+                if(!current())return;const p=recovery.load();
+                if(!p||JSON.stringify(p)!==displayed){await load('Règlement modifié dans un autre onglet.');return;}
+                if(!recoveryOptions.confirm('Clôturer définitivement la clé ? Je confirme avoir rapproché le fait bancaire. Aucun débit externe n’est annulé ; ne pas le répéter. '+desc))return;
+                const terminal=await recovery.close(p,authorize,()=>load());
+                await load('Clé clôturée sans règlement · '+terminal.operation_key+'. Relire le dossier avant nouvelle décision.');
+              });
+            }catch(err){feedback.textContent=err.message+' · Règlement conservé.';}
+            finally{pending=false;close.disabled=false;onBusyChange(false);}
+          });
+          root.appendChild(close);
+        }
       }
       for(const row of data.payments||[]) {
         const card=doc.createElement('section');card.className=cls('kmc-workspace-section','card');
@@ -361,7 +394,7 @@
             e.preventDefault();if(pending||blocked||!current())return;
             const proof=fields.proof_ref.value.trim();if(!proof)return;
             pending=true;onBusyChange(true);submitControls.forEach(b=>{b.disabled=true;});
-            const body=Object.freeze({kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:'finance-ui:'+proof});
+            const body=Object.freeze({kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:v43?'finance-ui:op:'+recoveryOptions.uuid():'finance-ui:'+proof});
             const url=prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements';
             if(v43){
               try{

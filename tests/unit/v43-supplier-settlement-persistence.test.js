@@ -2,7 +2,7 @@
 /** @test-kind unit @test-runner jest @test-requires none */
 const {supplierRecovery}=require('../../public/dashboards/canonical/js/finance-journal-workspace');
 const actor='22222222-2222-4222-8222-222222222222',payment='11111111-1111-4111-8111-111111111111',id='33333333-3333-4333-8333-333333333333';
-const body={kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2.00',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'};
+const body={kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2.00',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:op:55555555-5555-4555-8555-555555555555'};
 const receipt={...body,id,supplier_execution_payment_id:payment,recorded_by:actor,amount_currency:'12.0000',debit_amount:'45.0000',fee_amount:'2.0000',debit_at:'2026-11-27T10:00:00.000Z',amount_kmf:'6000.00',fees_kmf:'1000.00',notes:null};
 function fixture(){
  const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
@@ -49,7 +49,7 @@ test('montage V43 : un règlement en attente survit à la disparition de sa lign
   else if(o.method==='POST'){posts.push({url,...o});expect(mem.size).toBe(1);if(!written){written=true;throw Error('lost');}data={settlement:receipt,idempotent_replay:true};}
   else data={settlement:receipt};
   return {ok:true,json:async()=>data};};
- const setup=async()=>{const root=mk('div');await mountSupplierPayments({root,document:{createElement:mk},fetch,user:{role:'finance'},variant:'v43',recoveryOptions:{storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true}});return root;};
+ const setup=async()=>{const root=mk('div');await mountSupplierPayments({root,document:{createElement:mk},fetch,user:{role:'finance'},variant:'v43',recoveryOptions:{storage,uuid:()=> '55555555-5555-4555-8555-555555555555',locks:{request:async(k,o,fn)=>fn()},confirm:()=>true}});return root;};
  let root=await setup();const form=walk(root).find(n=>n.tag==='form');
  for(const n of walk(form).filter(n=>n.name))n.value=body[n.name];
  await form.listeners.submit({preventDefault(){}});
