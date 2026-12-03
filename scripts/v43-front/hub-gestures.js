@@ -18,7 +18,7 @@
     if(!activeScan||!active||active.id!==bx.id||activeScan.market!==sb.market||activeScan.unit!==sb.id)
       throw Error('Scanner d’abord la KOMBOX active.');
     const group=val(c,'#packFilter');
-    if(group&&group!=='ALL'&&marketOfGroup(group)!==sb.market)throw Error('KOMBOX hors du flux sélectionné.');
+    if(group&&group!=='ALL'&&(marketOfGroup(group)!==sb.market||((sb.contents||[]).length&&group!==bx.group)))throw Error('KOMBOX hors du flux sélectionné.');
     return activeScan.code;
   }
   async function identify(W,H,c,send){
@@ -41,6 +41,7 @@
       if(rows.length!==1)throw Error('KOMBOX absente ou ambiguë dans la lecture serveur.');
       const sb=rows[0], bx=c.box(sb.reference);
       if(!bx||bx.state!=='open'||marketOfGroup(bx.group)!==market)throw Error('KOMBOX ouverte hors du flux courant ou indisponible.');
+      if(group&&group!=='ALL'&&(sb.contents||[]).length&&bx.group!==group)throw Error('KOMBOX hors du flux sélectionné.');
       matches.push({sb,bx});
     }
     if(matches.length!==1)throw Error('KOMBOX inconnue ou ambiguë dans les marchés autorisés.');

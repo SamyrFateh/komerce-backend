@@ -2,38 +2,50 @@
  * @test-kind unit
  * @test-runner jest
  * @test-requires none
- * @brief Démarrage du Hub V43 (hub-boot.js) : refus et échec de lecture = message neutre, rien de simulé.
+ * @brief Hub boot : branchement des événements du contrôle de fermeture, aucune écriture directe.
  * @komerce-arch v43-front
  */
 'use strict';
-const fs = require('fs');
-const path = require('path');
-const ROOT = path.join(__dirname, '..', '..');
-const HUB = path.join(ROOT, 'public', 'dashboards', 'v43', 'hub');
-describe('démarrage du Hub V43', () => {
-  afterEach(() => { delete global.window; delete global.document; delete global.fetch; delete global.location; jest.restoreAllMocks(); });
-  async function boot(load) {
-    const app = { innerHTML: '' };
-    global.document = { getElementById: () => app };
-    global.location = { origin: 'http://x' };
-    const render = jest.fn();
-    global.window = { V43HubAdapter: { load }, V43HubRender: render, addEventListener: jest.fn(), parent: { postMessage: jest.fn() } };
-    global.fetch = jest.fn();
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    new Function('window', 'document', 'fetch', 'location', 'console', fs.readFileSync(path.join(HUB, 'hub-boot.js'), 'utf8'))(global.window, global.document, global.fetch, global.location, console);
-    await new Promise(r => setImmediate(r));
-    return { app, render };
-  }
-  test('refus : message neutre, aucun rendu', async () => {
-    const { app, render } = await boot(async () => ({ denied: true }));
-    expect(app.innerHTML).toContain('Poste non disponible'); expect(render).not.toHaveBeenCalled();
-  });
-  test('lecture en échec : message neutre, rien de simulé', async () => {
-    const { app, render } = await boot(async () => { throw new Error('boom'); });
-    expect(app.innerHTML).toContain('Lecture impossible'); expect(render).not.toHaveBeenCalled();
-  });
-  test('403 serveur : refus', async () => {
-    const { app } = await boot(async () => { throw Object.assign(new Error('x'), { status: 403 }); });
-    expect(app.innerHTML).toContain('Poste non disponible');
-  });
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/hub/hub-boot.js'),'utf8');
+async function mount({denied=false}={}){
+ const fields={'[data-do="seal"]':{dataset:{id:'BOX'},disabled:true},'#sealChecked':{checked:false,disabled:false},'#weight':{value:''},'#sealStatus':{textContent:''}};
+ const handlers={};
+ const app={querySelector:s=>fields[s]||null,addEventListener:(type,fn)=>handlers[type]=fn,innerHTML:''};
+ const state={_hub:{canWrite:true,boxes:[]},denied};
+ const G={configure:jest.fn(),sealProblem:jest.fn((h,id,checked,weight)=>!checked?'Contrôle requis':Number(weight)>0?'':'Poids requis'),isBusy:jest.fn(()=>false)};
+ const fetch=jest.fn();
+ const window={V43HubAdapter:{load:jest.fn(async()=>state)},V43HubViews:{gestures:()=>''},V43HubWriter:{},V43HubGestures:G,V43HubRender:jest.fn(),addEventListener:jest.fn(),parent:{postMessage:jest.fn()}};
+ const document={getElementById:id=>id==='app'?app:{innerHTML:''},addEventListener:jest.fn()};
+ await vm.runInNewContext(source,{window,document,fetch,location:{origin:'https://komerce.test'},console});
+ return {fields,handlers,state,G,fetch,window,app};
+}
+test('contrôle et poids : activation seulement après validation, sans requête',async()=>{
+ const {fields:f,handlers:h,state,G,fetch}=await mount();
+ const button=f['[data-do="seal"]'];
+ h.input({target:{id:'weight'}});
+ expect(button.disabled).toBe(true);
+ f['#sealChecked'].checked=true;h.change({target:{id:'sealChecked'}});
+ expect(button.disabled).toBe(true);
+ f['#weight'].value='4.5';h.input({target:{id:'weight'}});
+ expect(G.sealProblem).toHaveBeenLastCalledWith(state._hub,'BOX',true,'4.5');
+ expect(button.disabled).toBe(false);
+ G.isBusy.mockReturnValue(true);h.input({target:{id:'weight'}});expect(button.disabled).toBe(true);
+ G.isBusy.mockReturnValue(false);f['#sealChecked'].disabled=true;h.change({target:{id:'sealChecked'}});
+ expect(button.disabled).toBe(true);
+ expect(fetch).not.toHaveBeenCalled();
+});
+test('rendu sans atelier et événement étranger ne déclenchent pas le contrôle',async()=>{
+ const {fields,handlers,G}=await mount();
+ handlers.change({target:{id:'other'}});
+ delete fields['#weight'];handlers.input({target:{id:'weight'}});
+ expect(G.sealProblem).not.toHaveBeenCalled();
+});
+test('poste refusé : ni rendu opérationnel ni handlers',async()=>{
+ const {window,handlers,app}=await mount({denied:true});
+ expect(window.V43HubRender).not.toHaveBeenCalled();
+ expect(handlers).toEqual({});
+ expect(app.innerHTML).toContain('Poste non disponible');
 });

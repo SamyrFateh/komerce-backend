@@ -177,3 +177,14 @@ describe('Activation physique de la KOMBOX',()=>{
     }
   });
 });
+
+test('KOMBOX déjà affectée à un autre relais/rail : ne pas changer de flux automatiquement',async()=>{
+  const bx={id:'BOX',group:'KM|R2|AIR',state:'open'};
+  const H={canWrite:true,markets:['KM'],boxes:[{market:'KM',id:'BU',reference:'BOX',contents:[{allocation_id:'AL',quantity:1}]}]};
+  const ctx={tell:jest.fn(),select:jest.fn(),box:()=>bx,$:sel=>({value:sel==='#packFilter'?'KM|R1|SEA':'KQ1_'+'B'.repeat(32)})};
+  const send=jest.fn(async()=>({ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BU'}})}));
+  G.configure({W,send,hub:()=>H});
+  await G.run('identify-box','',null,ctx);
+  expect(ctx.select).not.toHaveBeenCalled();
+  expect(ctx.tell).toHaveBeenCalledWith('KOMBOX hors du flux sélectionné.',true);
+});
