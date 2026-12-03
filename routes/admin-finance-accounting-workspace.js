@@ -301,13 +301,22 @@ router.post('/market/:marketCode/deposits', requireDepositAction, rejectClientAg
   }
 });
 
+router.get('/market/:marketCode/deposits/review/operation/:operationKey', requireVerificationAction, requireFinanceAct, async(req,res,next)=>{
+  try{
+    const proof=await workspace.reviewOperationProof(db,{marketId:req.workspaceMarket.id,actorId:req.user.id,operationKey:req.params.operationKey});
+    if(!proof)return res.status(404).json({code:'deposit_review_operation_not_found',error:'Revue introuvable.'});
+    res.set('Cache-Control','private, no-store');
+    return res.json({market:req.workspaceMarket.code,market_id:req.workspaceMarket.id,actor_id:req.user.id,proof});
+  }catch(error){return sendWorkspaceError(error,res,next);}
+});
+
 router.post('/market/:marketCode/deposits/:depositRef/verify', requireVerificationAction, requireFinanceAct, async (req, res, next) => {
   try {
     const result = await workspace.verifyDeposit(
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req)
+      actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')}
     );
     return res.json({ ok: true, action: 'verify_cash_deposit', result });
   } catch (err) {
@@ -321,7 +330,7 @@ router.post('/market/:marketCode/deposits/:depositRef/dispute', requireVerificat
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req)
+      actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')}
     );
     return res.json({ ok: true, action: 'dispute_cash_deposit', result });
   } catch (err) {
