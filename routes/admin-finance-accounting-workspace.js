@@ -336,13 +336,13 @@ router.post('/market/:marketCode/custody/:depositRef/control', requireVerificati
   req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
 
 router.post('/market/:marketCode/custody/:depositRef/reversal', requireCentralAuthority, custodyHandler('reverse_custody_receipt',
-  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
 
 router.post('/market/:marketCode/custody/losses', requireCentralAuthority, custodyHandler('decide_custody_loss',
   req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req))));
 
 router.post('/market/:marketCode/custody/losses/:lossId/reversal', requireCentralAuthority, custodyHandler('reverse_custody_loss',
-  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), { key: req.get('Idempotency-Key'), actor: req.get('X-Custody-Actor') })));
 
 module.exports = router;
 module.exports._test = {

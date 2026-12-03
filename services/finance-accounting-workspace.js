@@ -385,10 +385,13 @@ async function createDeposit(payload, market, actor = {}) {
   }
 }
 
-async function custodyAction(market, work) {
+async function custodyAction(market, work, keyed = false) {
   const resolved = requireMarket(market);
   try {
-    return await deposits.withTransaction(db, client => work(client, resolved.id));
+    return await deposits.withTransaction(db, async client => {
+      if (keyed) await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      return work(client, resolved.id);
+    });
   } catch (err) {
     throw asWorkspaceError(err);
   }
@@ -405,20 +408,22 @@ const controlFinal = (depositRef, body = {}, market, actor = {}) => custodyActio
     actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason,
   }));
 
-const reverseReceipt = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const reverseReceipt = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseReceipt(client, {
     actorId: actor.id, marketId, depositRef, receiptId: body.receipt_id, amountKmf: body.amount_kmf, reason: body.reason,
-  }));
+    operationKey: recovery.key, expectedActor: recovery.actor,
+  }), recovery.key != null);
 
 const decideLoss = (body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
   custody.decideLoss(client, {
     actorId: actor.id, marketId, holderId: body.holder_id, amountKmf: body.amount_kmf, reason: body.reason, depositRef: body.deposit_ref,
   }));
 
-const reverseLoss = (lossId, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const reverseLoss = (lossId, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseLoss(client, {
     actorId: actor.id, marketId, lossId, amountKmf: body.amount_kmf, reason: body.reason,
-  }));
+    operationKey: recovery.key, expectedActor: recovery.actor,
+  }), recovery.key != null);
 
 async function reviewDeposit({ reference, market, actor, target, mutate, auditAction, afterNote }) {
   const resolved = requireMarket(market);
