@@ -55,3 +55,8 @@ test('le boot branche le manifeste uniquement au geste et conserve le contrôle 
  expect(G.configure).toHaveBeenCalledWith(expect.objectContaining({showManifest:expect.any(Function),reread:expect.any(Function)}));
  expect(fetch).not.toHaveBeenCalled();
 });
+
+test('aucune lecture qualité sans bloc de réception actif',async()=>{
+ const {fetch}=await mount();
+ expect(fetch).not.toHaveBeenCalled();
+});

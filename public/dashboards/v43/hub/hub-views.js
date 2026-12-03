@@ -30,8 +30,7 @@
     return '<section class="card" data-v43-gestures><h2>Autres actions : gestes absents de la maquette</h2>'
       + block('preparePo', 'Achats : préparer la PO', inp('supplier_id', 'Fournisseur (identifiant)') + inp('procurement_hub_ref', 'Référence d’achat Hub') + '<label class="field">Lignes (identifiants, un par ligne)<textarea name="line_ids" rows="2"></textarea></label>' + go('preparePo', 'Préparer la PO'))
       + block('sentPo', 'Achats : déclarer la PO envoyée (preuve d’envoi non saisissable dans la maquette)', sel('po', 'PO', pos, 'Aucune PO') + inp('channel', 'Canal') + inp('supplier_order_id', 'Commande fournisseur') + inp('note', 'Note') + go('sentPo', 'Déclarer envoyée'))
-      + block('receivePackage', 'Réception : scan du colis fournisseur (réception par ligne sans writer : arbitrage propriétaire en attente)', inp('reference', 'Référence scannée') + inp('tracking_ref', 'Suivi transporteur') + inp('komerce_inbound_tag', 'Étiquette d’arrivée') + inp('location_ref', 'Emplacement') + go('receivePackage', 'Réceptionner'))
-      + block('receiptCheck', 'Réception : contrôle qualité d’une ligne (« Confirmer la vérification » de la maquette n’a ni référence contrôlée ni constat physique)', sel('target', 'PO', poM, 'Aucune PO') + inp('reference', 'Référence contrôlée') + chk('physical_confirmed', 'Présence physique confirmée') + inp('observations', 'Observations') + go('receiptCheck', 'Enregistrer le contrôle'))
+      + block('receivePackage', 'Réception : scan du colis fournisseur hors contrôle par variante', inp('reference', 'Référence scannée') + inp('tracking_ref', 'Suivi transporteur') + inp('komerce_inbound_tag', 'Étiquette d’arrivée') + inp('location_ref', 'Emplacement') + go('receivePackage', 'Réceptionner'))
       + block('receiptQuality', 'Réception : étape qualité d’un colis reçu', sel('target', 'PO', poM, 'Aucune PO') + inp('unit_id', 'Réception (identifiant)') + inp('to_state', 'Étape (IDENTIFIED ou QUALITY_CHECKED)') + go('receiptQuality', 'Valider l’étape'))
       + block('physicalCode', 'Étiquetage : code physique (le scan d’étiquette de la maquette n’a ni preuve ni variante)', sel('purchase_order_id', 'PO', pos, 'Aucune PO') + inp('product_sku_id', 'Variante produit (identifiant)') + inp('code', 'Code')
         + '<label class="field">Type de code<select name="code_type">' + opt('EAN_GTIN', 'EAN / GTIN') + opt('SUPPLIER_BARCODE', 'Code-barres fournisseur') + opt('KOM_LOT_LABEL', 'Étiquette lot Komerce') + '</select></label>' + inp('proof_ref', 'Référence de preuve') + go('physicalCode', 'Confirmer le code'))
@@ -56,6 +55,61 @@
       '<p class="muted">Contenu de la KOMBOX fermée, relu auprès du serveur. Document de consultation ; version et date de fermeture non projetées.</p>'+
       '<div class="table-wrap"><table class="table"><thead><tr>'+['Commande','PO','Article','Relais','Rail','Quantité'].map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+cells+'</tbody></table></div></article>';
   }
-  const api = { gestures, CLOSED, boxManifest };
+  // Réception V3 : une observation par SKU exact, le serveur conserve l'affectation FIFO aux lignes commerciales.
+  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  function receiptRows(supply,po){
+    if(supply?.market?.code!==po.market||supply.supplier_quality_v3_enabled!==true)throw Error('Contrôle qualité V3 non disponible sur ce marché.');
+    const matches=(supply.purchase_orders||[]).filter(p=>p.id===po.id);
+    if(matches.length!==1)throw Error('PO absente ou ambiguë dans le dossier serveur.');
+    const bySku=new Map();
+    for(const l of matches[0].lines||[]){
+      if(!Number.isSafeInteger(l.missing)||l.missing<0)throw Error('Quantité attendue non projetée ou invalide.');
+      if(!l.missing)continue;
+      if(!uuid.test(l.product_sku_id||''))throw Error('Variante attendue non identifiée.');
+      const sku=l.product_sku_id.toLowerCase(),prev=bySku.get(sku);
+      const n=(prev?.quantity||0)+l.missing;
+      if(!Number.isSafeInteger(n))throw Error('Quantité attendue invalide.');
+      bySku.set(sku,{sku,product:prev?.product??l.product??NP,quantity:n});
+    }
+    return [...bySku.values()];
+  }
+  function receiptPayload(rows,values,reference,physicalConfirmed){
+    if(!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/.test(reference||''))throw Error('Scanner ou saisir une référence physique stable.');
+    if(!physicalConfirmed)throw Error('Confirmer le contrôle physique.');
+    if(!rows.length||rows.length!==values.length)throw Error('Observations incomplètes.');
+    const qty=x=>typeof x==='string'&&/^\d+$/.test(x)?Number(x):NaN;
+    const observations=rows.map((row,i)=>{
+      const x=values[i];
+      const good=row.quantity===1?(x.choice==='good'?1:x.choice==='bad'||x.choice==='missing'?0:NaN):qty(x.good);
+      const bad=row.quantity===1?(x.choice==='bad'?1:x.choice==='good'||x.choice==='missing'?0:NaN):qty(x.bad);
+      if(!Number.isSafeInteger(good)||!Number.isSafeInteger(bad)||good+bad>row.quantity)throw Error('Quantités à vérifier pour '+row.product+'.');
+      if(row.quantity>1&&!x.confirmed)throw Error('Confirmer les quantités de '+row.product+'.');
+      const o={product_sku_id:row.sku,received_quantity:good+bad,rejected_quantity:bad,quantity_confirmed:true};
+      if(good>0){
+        const proof=String(x.proof||'').trim();
+        if(x.mode==='SCAN'&&proof&&proof.length<=128)Object.assign(o,{evidence_method:'SCAN',evidence_code:proof});
+        else if(x.mode==='MANUAL'&&proof.length>=6&&proof.length<=500)Object.assign(o,{evidence_method:'MANUAL',evidence_ref:proof});
+        else throw Error('Preuve physique requise pour '+row.product+'.');
+      }
+      return o;
+    });
+    if(!observations.some(x=>x.received_quantity>0))throw Error('Aucun article physiquement reçu.');
+    return {reference,physical_confirmed:true,observations};
+  }
+  function receiptPanel(rows){
+    const radio=(i,value,label)=>'<label class="field"><input type="radio" name="quality-'+i+'" value="'+value+'"> '+label+'</label>';
+    const qty=(i,key,label,max)=>'<input type="number" min="0" max="'+max+'" step="1" data-quality-'+key+' aria-label="'+E(label)+'" inputmode="numeric">';
+    const body=rows.map((r,i)=>'<tr data-quality-row="'+i+'"><td><b>'+E(r.product)+'</b></td><td><div class="receipt-expected"><b>'+r.quantity+'</b><span>à contrôler</span></div></td>'+
+      '<td class="receipt-good">'+(r.quantity===1?radio(i,'good','Conforme'):qty(i,'good','Conformes '+r.product,r.quantity))+'</td>'+
+      '<td class="receipt-bad">'+(r.quantity===1?radio(i,'bad','Défaut à retourner'):qty(i,'bad','Défauts '+r.product,r.quantity))+'</td>'+
+      '<td class="receipt-missing">'+(r.quantity===1?radio(i,'missing','Reliquat'):'')+'<div class="receipt-gap-count"><b data-quality-missing>—</b><span>non reçus</span></div></td></tr>'+
+      '<tr class="receipt-proof" data-quality-proof="'+i+'"><td colspan="5"><div class="formgrid">'+(r.quantity>1?'<label class="field"><input type="checkbox" data-quality-confirmed> Quantités confirmées</label>':'')+
+      '<label class="field">Preuve physique des conformes<select data-quality-mode><option value="SCAN">Scan</option><option value="MANUAL">Contrôle visuel attesté</option></select></label><label class="field">Code scanné ou référence de preuve<input data-quality-code autocomplete="off" maxlength="500"></label></div></td></tr>').join('');
+    return '<div class="row"><h2>Réception &amp; contrôle des articles</h2></div><p class="muted receipt-help">Contrôle par variante ; affectation aux commandes par le serveur (FIFO). Le retour fournisseur doit être attesté séparément. Motif du défaut non projeté par ce contrat.</p>'+
+      '<label class="field">Référence physique du contrôle<input data-quality-reference autocomplete="off" maxlength="120"></label>'+
+      '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
+      '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
+  }
+  const api = { gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
