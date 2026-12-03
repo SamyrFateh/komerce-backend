@@ -15,7 +15,7 @@
     return { consultation: CONSULT[$caps.role] !== false, market: codes.length === 1 ? codes[0] : 'ALL' };
   }
   /** Identifiants serveur des gestes (lot C) : projection des lectures déjà faites (tableau, dossiers), sans calcul ni écriture. Libellés = champs serveur ou « Non projeté ». */
-  function writeTargets($board, $dossiers, $caps) {
+  function writeTargets($board, $dossiers, $caps, $adm) {
     const pos = [], boxes = [], fillable = [];
     for (const $p of $board.purchase_orders || []) pos.push({ id: $p.id, reference: $p.reference, market: $p.market, amount: $p.amount ? $p.amount.value : null, currency: $p.amount ? $p.amount.currency : null });
     for (const [code, $d] of Object.entries($dossiers)) {
@@ -24,20 +24,32 @@
       for (const $f of $d.fillable || []) fillable.push({ market: code, allocation_id: $f.allocation_id, from_unit_id: $f.from_unit_id, from_ref: $f.from_unit_ref, order: $f.order_ref, product: $f.product || null,
         quantity: $f.quantity, purchase_order_id: $f.purchase_order_id, product_sku_id: $f.product_sku_id, relais_id: $f.relais_id || null });
     }
-    return { canWrite: CONSULT[$caps.role] === false, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable };
+    // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
+    const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;
+    const rights = { po: $caps.role === 'admin' || $caps.role === 'agent_hub', commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
+    return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable };
   }
   async function load(fetchJson, V42 = root.V42Adapter) {
     const $caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!Array.isArray($caps.destinations) || !$caps.destinations.includes('hub') || !ACTORS[$caps.role]) return { denied: true, role: $caps.role };
+    // Lecture existante des autorisations de la personne connectée (admin ou agent Hub) ; un échec de lecture laisse les droits « non lus ».
+    let $adm = null;
+    if ($caps.role === 'admin' || $caps.role === 'agent_hub') { try { $adm = await fetchJson('/api/hub/administration'); } catch (e) { $adm = null; } }
+    // Le responsable Hub (vue Direction) = le compte Hub qui détient une autorisation d'achat ; sans autorisation, poste d'agent.
+    const holder = !!($adm && $adm.viewer_grants && ($adm.viewer_grants.purchase_commitment === true || $adm.viewer_grants.supplier_payment === true));
+    const actors = { ...ACTORS, ...($caps.role === 'agent_hub' && holder ? { agent_hub: 'direction' } : {}) };
     let $board = { purchase_orders: [] }; const $dossiers = {};
     const tap = async url => {
       const j = await fetchJson(url);
       if (url.startsWith('/api/hub/board')) $board = j; else if (url.startsWith('/api/hub/dossier')) $dossiers[decodeURIComponent(url.split('market=')[1] || '')] = j;
       return j;
     };
-    const state = await V42.load(tap, { actors: ACTORS });
+    const state = await V42.load(tap, { actors });
     if (state.denied) return state;
-    return { ...state, _context: context($caps), _hub: writeTargets($board, $dossiers, $caps) };
+    const _hub = writeTargets($board, $dossiers, $caps, $adm);
+    // « Étiquette vérifiée » = KOMBOX sortie du Hub (DISPATCHED) ; fermée (PACKED) = encore à vérifier : le bouton « Vérifier QR » de la maquette reste actif (l'adaptateur V42 les marquait déjà vérifiées).
+    for (const b of state.boxes || []) { const t = _hub.boxes.find(x => x.reference === b.id); if (t && t.state === 'PACKED') b.verified = false; }
+    return { ...state, _context: context($caps), _hub };
   }
   const api = { load, context, writeTargets, ACTORS, CONSULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubAdapter = api;

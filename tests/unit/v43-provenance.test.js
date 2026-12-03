@@ -298,3 +298,12 @@ describe('Expéditions & douane V43 : corps final de la maquette extrait, modèl
     expect(reader.make({ ...S, transit: null }, h, 'Comores').rows()).toEqual([]);
   });
 });
+
+describe('lanceur de profil de démonstration (garde anti-résidus)', () => {
+  test('aucun module servi ne porte le lanceur « Tester le poste » ni launchDemoRole ni le bloc « Poste de travail de référence »', () => {
+    const fs = require('fs'), path = require('path');
+    const root = path.join(__dirname, '../../public/dashboards/v43');
+    const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+    for (const f of walk(root).filter(x => /\.(js|html)$/.test(x))) expect([f, /Tester le poste|launchDemoRole|Poste de travail de référence|integrated-launch\b(?!\{)/.test(fs.readFileSync(f, 'utf8'))]).toEqual([f, false]);
+  });
+});

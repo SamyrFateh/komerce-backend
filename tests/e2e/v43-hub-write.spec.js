@@ -57,6 +57,29 @@ test('agent Hub : boutons de la maquette, remplir (scan saisi) et impression GET
   expect(await page.evaluate(() => window.__opened)).toEqual([OPS + m + '/labels/boxes/' + id + '/print']);
   expect(writes.length).toBe(1);
 });
+test('agent Hub : « Vérifier QR » (KOMBOX fermée) -> advance DISPATCHED avec le scan du champ de la maquette, refus tel quel, relecture', async ({ page }) => {
+  const writes = [], reads = []; let refuse = true;
+  const closed = api => { patch(api); const d = Object.values(api.dossiers).find(x => (x.boxes || []).some(b => b.reference === 'KM-AJ01-M-001')); d.boxes.find(b => b.reference === 'KM-AJ01-M-001').state = 'PACKED'; };
+  await mountHub(page, { role: 'agent_hub', seed, writes, reads, patch: closed, onWrite: async () => (refuse ? { status: 409, json: { code: 'HUB_BOX_FINAL_QR_MISMATCH', error: 'QR COMBOX absent ou non associé au carton' } } : { status: 200, json: { ok: true } }) });
+  await expect(page.locator('#app .lane').first()).toBeVisible();
+  await pack(page);
+  const btn = page.locator('[data-do=verify-box][data-id="KM-AJ01-M-001"]');
+  await expect(btn).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll('details.manual-scan').forEach(d => { d.open = true; }));
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('Scanner l’étiquette définitive de la KOMBOX dans le champ de scan.');
+  expect(writes).toEqual([]);
+  await page.locator('#boxScan').fill('KQ1_' + 'B'.repeat(32));
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('HUB_BOX_FINAL_QR_MISMATCH · QR COMBOX absent ou non associé au carton');
+  expect(writes).toEqual([{ method: 'POST', path: OPS + 'KM/boxes/box-KM-AJ01-M-001/advance', body: { box_qr_scan: 'KQ1_' + 'B'.repeat(32), label_applied_confirmed: true, to_state: 'DISPATCHED' } }]);
+  expect(reads.filter(u => u === '/api/hub/board').length).toBe(1);
+  await expect(page.locator('#boxScan')).toHaveValue('KQ1_' + 'B'.repeat(32)); // saisie conservée au refus
+  refuse = false;
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes.length).toBe(2); expect(reads.filter(u => u === '/api/hub/board').length).toBe(2);
+});
 test('aucun formulaire manuel pour les gestes portés par la maquette', async ({ page }) => {
   await mountHub(page, { role: 'agent_hub', seed, writes: [], patch, onWrite: async () => ({ status: 200, json: {} }) });
   await expect(page.locator('#app .lane').first()).toBeVisible();

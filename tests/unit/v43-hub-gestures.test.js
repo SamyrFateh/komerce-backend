@@ -31,11 +31,11 @@ describe('absence de mutation simulée', () => {
 });
 
 describe('boutons de la maquette -> requêtes', () => {
-  const H = { canWrite: true,
+  const H = { canWrite: true, rights: { po: true, commitment: true, payment: true },
     pos: [{ id: 'P1', reference: 'PO-1', market: 'KM', amount: 120, currency: 'EUR' }],
     boxes: [{ market: 'KM', id: 'BU', reference: 'KM-BOX-1', contents: [{ allocation_id: 'AL2', order: 'ORD-1' }] }],
     fillable: [{ market: 'KM', allocation_id: 'AL1', from_unit_id: 'FU1', order: 'ORD-1', product: 'Lampe', purchase_order_id: 'P1' }] };
-  const fields = { '#proof': 'PREUVE', '#tracking': 'TRK', '#weight': '4,5', '#unitScan': 'CODE-1', '#dirPayProof': 'PAY', '#sealChecked': { checked: true } };
+  const fields = { '#proof': 'PREUVE', '#tracking': 'TRK', '#weight': '4,5', '#unitScan': 'CODE-1', '#dirPayProof': 'PAY', '#sealChecked': { checked: true }, '#boxScan': 'KQ1_' + 'A'.repeat(32) };
   const ctx = { tell: jest.fn(), $: s => (fields[s] && fields[s].checked !== undefined ? fields[s] : fields[s] === undefined ? null : { value: fields[s] }),
     po: id => (id === 'PO-1' ? { market: 'KM', lines: [{ id: 'PO-1-1', order: 'ORD-1' }] } : null),
     unit: id => (id === 'ART-1' || id === 'CODE-1' ? { id: 'ART-1', po: 'PO-1', line: 'PO-1-1', sku: 'Lampe' } : null),
@@ -47,6 +47,12 @@ describe('boutons de la maquette -> requêtes', () => {
     expect(req('buy', 'PO-1')[0]).toEqual({ method: 'POST', url: '/api/purchasing/po/P1/confirm', body: { supplier_order_id: 'PREUVE', tracking_number: 'TRK' } });
     expect(req('print', 'PO-1')[0].url).toBe('/api/admin/workspaces/operations/market/KM/labels/articles/AL1/issue');
   });
+  test('13 « Vérifier QR » : transition serveur réelle PACKED -> DISPATCHED, scan du champ de la maquette', () => {
+    expect(req('verify-box', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/advance', body: { box_qr_scan: 'KQ1_' + 'A'.repeat(32), label_applied_confirmed: true, to_state: 'DISPATCHED' } });
+    const keep = fields['#boxScan']; fields['#boxScan'] = '';
+    expect(() => req('verify-box', 'KM-BOX-1')).toThrow(/Scanner l’étiquette/);
+    fields['#boxScan'] = keep;
+  });
   test('KOMBOX : créer, remplir, retirer, fermer (poids saisi dans la maquette)', () => {
     expect(req('new-box', 'KM|R1|SEA')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes', body: {} });
     expect(req('scan-unit', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/fill', body: { allocation_id: 'AL1', box_reference_scan: 'KM-BOX-1', evidence_method: 'SCAN', evidence_code: 'CODE-1', quantity: 1, from_unit_id: 'FU1' } });
@@ -57,8 +63,25 @@ describe('boutons de la maquette -> requêtes', () => {
   });
 });
 
+describe('droits serveur : engagement, paiement et achat actifs selon les droits lus (jamais figés)', () => {
+  const pos = [{ id: 'P1', reference: 'PO-1', market: 'KM', amount: 5, currency: 'EUR' }];
+  const run = async (a, rights) => { const send = jest.fn(async () => ({ ok: true, status: 201, json: async () => ({}) })), tell = jest.fn();
+    G.configure({ W, send, reread: async () => {}, hub: () => ({ canWrite: false, rights, pos, boxes: [], fillable: [] }) }); await G.run(a, 'PO-1', { disabled: false }, { tell, $: () => ({ value: 'X' }) }); return { send, tell }; };
+  test('autorisation détenue (ou non lue) : la requête part ; refus du serveur affiché tel quel ailleurs', async () => {
+    expect((await run('engage', { po: true, commitment: true, payment: false })).send).toHaveBeenCalledTimes(1);
+    expect((await run('dir-pay', { po: true, commitment: false, payment: true })).send).toHaveBeenCalledTimes(1);
+    expect((await run('engage', { po: true, commitment: null, payment: null })).send).toHaveBeenCalledTimes(1);
+    expect((await run('buy', { po: true, commitment: false, payment: false })).send).toHaveBeenCalledTimes(1);
+  });
+  test('autorisation non détenue ou rôle sans achat : aucun envoi, message explicite', async () => {
+    const r = await run('engage', { po: true, commitment: false, payment: true }); expect(r.send).not.toHaveBeenCalled(); expect(r.tell).toHaveBeenCalledWith(expect.stringMatching(/engagement non détenue/), true);
+    expect((await run('dir-pay', { po: true, commitment: true, payment: false })).send).not.toHaveBeenCalled();
+    expect((await run('buy', { po: false, commitment: null, payment: null })).send).not.toHaveBeenCalled();
+  });
+});
+
 describe('exécution : un envoi à la fois, pas d’optimisme, relecture, refus tel quel', () => {
-  const H = { canWrite: true, pos: [{ id: 'P1', reference: 'PO-1', market: 'KM', amount: 5, currency: 'EUR' }], boxes: [], fillable: [] };
+  const H = { canWrite: true, rights: { po: true, commitment: true, payment: true }, pos: [{ id: 'P1', reference: 'PO-1', market: 'KM', amount: 5, currency: 'EUR' }], boxes: [], fillable: [] };
   const mk = send => { const reread = jest.fn(async () => {}), tell = jest.fn(); G.configure({ W, send, reread, hub: () => H }); return { reread, tell, c: { tell, $: () => ({ value: 'X' }) } }; };
   test('succès : bouton désactivé en vol, envoi unique, relecture', async () => {
     let release; const send = jest.fn(() => new Promise(r => { release = () => r({ ok: true, status: 200, json: async () => ({}) }); }));

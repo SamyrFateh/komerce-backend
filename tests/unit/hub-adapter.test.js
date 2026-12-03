@@ -51,3 +51,23 @@ describe('adaptateur Hub V43', () => {
   });
 });
 
+describe('droits d\'autorisation lus du serveur (jamais figés)', () => {
+  const V42 = () => ({ load: jest.fn(async (f, o) => ({ actor: o.actors.agent_hub, pos: [] })) });
+  const withAdm = (c, adm, V) => adapter.load(async u => { if (u.includes('session/capabilities')) return c; if (u === '/api/hub/administration') { if (adm instanceof Error) throw adm; return adm; } throw new Error('lecture inattendue ' + u); }, V);
+  test('grants lus : droits par geste ; détenteur = vue Direction ; non détenu = poste agent ; échec = non lu', async () => {
+    const g = (a, b) => ({ viewer_grants: { purchase_commitment: a, supplier_payment: b } });
+    let V = V42(); let s = await withAdm(caps('agent_hub', ['hub']), g(true, false), V);
+    expect(s._hub.rights).toEqual({ po: true, commitment: true, payment: false }); expect(V.load.mock.calls[0][1].actors.agent_hub).toBe('direction');
+    V = V42(); s = await withAdm(caps('agent_hub', ['hub']), g(false, false), V);
+    expect(s._hub.rights).toEqual({ po: true, commitment: false, payment: false }); expect(V.load.mock.calls[0][1].actors.agent_hub).toBe('amina');
+    V = V42(); s = await withAdm(caps('admin', ['hub']), g(false, false), V);
+    expect(s._hub.rights.po).toBe(true); expect(V.load.mock.calls[0][1].actors.admin).toBe('direction');
+    s = await withAdm(caps('agent_hub', ['hub']), new Error('500'), V42()); expect(s._hub.rights).toEqual({ po: true, commitment: null, payment: null });
+    s = await withAdm(caps('market_operator', ['hub']), g(true, true), V42()); expect(s._hub.rights.po).toBe(false);
+  });
+  test('contrat : la lecture existante expose viewer_grants (service et route)', () => {
+    const board = fs.readFileSync(path.join(ROOT, 'services', 'hub-administration-board.js'), 'utf8');
+    for (const k of ['viewer_grants', 'purchase_commitment', 'supplier_payment']) expect(board).toContain(k);
+    expect(fs.readFileSync(path.join(ROOT, 'routes', 'hub.js'), 'utf8')).toMatch(/router\.get\('\/administration', authenticate, requireRole\(\['admin', 'agent_hub'\]\)/);
+  });
+});

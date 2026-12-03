@@ -197,66 +197,6 @@
    ]
   },
   {
-   "id": "shipping/En transit",
-   "statut": "mesuré",
-   "diffPixels": 8625,
-   "totalPixels": 492480,
-   "pct": 1.751,
-   "sizeMaquette": [
-    1440,
-    342
-   ],
-   "sizeApp": [
-    1440,
-    342
-   ]
-  },
-  {
-   "id": "shipping/En douane",
-   "statut": "mesuré",
-   "diffPixels": 4111,
-   "totalPixels": 476640,
-   "pct": 0.862,
-   "sizeMaquette": [
-    1440,
-    331
-   ],
-   "sizeApp": [
-    1440,
-    331
-   ]
-  },
-  {
-   "id": "shipping/Manifestes & preuves",
-   "statut": "mesuré",
-   "diffPixels": 9117,
-   "totalPixels": 476640,
-   "pct": 1.913,
-   "sizeMaquette": [
-    1440,
-    331
-   ],
-   "sizeApp": [
-    1440,
-    331
-   ]
-  },
-  {
-   "id": "shipping/Coûts documentés",
-   "statut": "mesuré",
-   "diffPixels": 4108,
-   "totalPixels": 489600,
-   "pct": 0.839,
-   "sizeMaquette": [
-    1440,
-    340
-   ],
-   "sizeApp": [
-    1440,
-    340
-   ]
-  },
-  {
    "id": "commerce/page",
    "statut": "mesuré",
    "diffPixels": 2441,
@@ -332,6 +272,66 @@
    ]
   },
   {
+   "id": "shipping/En transit",
+   "statut": "mesuré",
+   "diffPixels": 487861,
+   "totalPixels": 708480,
+   "pct": 68.86,
+   "sizeMaquette": [
+    1440,
+    492
+   ],
+   "sizeApp": [
+    1440,
+    342
+   ]
+  },
+  {
+   "id": "shipping/En douane",
+   "statut": "mesuré",
+   "diffPixels": 486270,
+   "totalPixels": 692640,
+   "pct": 70.205,
+   "sizeMaquette": [
+    1440,
+    481
+   ],
+   "sizeApp": [
+    1440,
+    331
+   ]
+  },
+  {
+   "id": "shipping/Manifestes & preuves",
+   "statut": "mesuré",
+   "diffPixels": 488047,
+   "totalPixels": 692640,
+   "pct": 70.462,
+   "sizeMaquette": [
+    1440,
+    481
+   ],
+   "sizeApp": [
+    1440,
+    331
+   ]
+  },
+  {
+   "id": "shipping/Coûts documentés",
+   "statut": "mesuré",
+   "diffPixels": 472772,
+   "totalPixels": 705600,
+   "pct": 67.003,
+   "sizeMaquette": [
+    1440,
+    490
+   ],
+   "sizeApp": [
+    1440,
+    340
+   ]
+  },
+  {
    "id": "hub/direction-tableau",
    "statut": "mesuré",
    "diffPixels": 44502,
@@ -349,9 +349,9 @@
   {
    "id": "hub/agent-tableau",
    "statut": "mesuré",
-   "diffPixels": 83651,
+   "diffPixels": 113127,
    "totalPixels": 1377272,
-   "pct": 6.074,
+   "pct": 8.214,
    "sizeMaquette": [
     1394,
     988
