@@ -633,3 +633,15 @@ Règle : un bouton de maquette = un writer = une réponse = une relecture ; sans
 | 9 code physique | Autres actions | `label-scan` = scan d'étiquette article | résidu : le writer exige proof_ref (400 HUB_PHYSICAL_PROOF_REQUIRED) et la variante, absents de la maquette |
 | étiquette KOMBOX | Autres actions | émise à la création (`new-box`) | résidu : deux writers sur un clic interdits |
 | 14 expédition | Autres actions | aucune expédition côté maquette (ships vides) | résidu nommé |
+
+### Lot C — table Opus, groupe H3 : Expéditions et Relais (04/12, Sonnet ; SHA = commit, voir HANDOFF)
+
+| Geste | Verdict | Élément de maquette déclencheur | Requête / résidu |
+|---|---|---|---|
+| 24 confirmer l'encaissement | écriture raccordée (unit + e2e) | « Confirmer l'encaissement » (`v43-confirm-cash`) + case `#v43CashConfirmed` | POST OPS/orders/:ref/confirm-cash `{}` ; case non cochée = aucun envoi ; refus tel quel, relecture (relay-boot, point d'appel T24) |
+| 15, 16, 17, 18 (transit) | Autres actions | aucun bouton dans le module Expéditions servi (supervision : onglets et ouverture du dossier seulement) | résidu : gestes de transit sans bouton de maquette visible ; profil Transitaire = lanceur de démonstration retiré |
+| 19 réception d'expédition (relais) | Autres actions | « Confirmer le contrôle de cette KOMBOX » = tri : bouton inerte, pas de writer | résidu : tri relais sans writer ; la réception de colis n'a pas de bouton |
+| 21 réception colis local | Autres actions | aucun | résidu nommé |
+| 22, 23 session de remise V35 (open, scan par article, confirm) | Autres actions | « Préparer la remise » (inerte : `E.gesture`) | résidu : la branche de session de la maquette (code, scan, confirmation) n'est pas reprise (plage R01) et aucun état de session n'est lisible côté serveur (#5406) ; open exige un code client que la maquette saisit à l'étape suivante : à décider (reprise de la branche de session avec état en mémoire de page) |
+
+Pixel (recadrage identique des deux côtés, aucun masque de contenu) : Expéditions, zone onglets + panneau : 1,589 / 0,016 / 1,864 / 0,011 % (en transit, en douane, manifestes, coûts), entête 0,018 % ; résidus de zone non analysés ligne à ligne pour en transit et manifestes. Hors zone, listés : bandeau « MAQUETTE INTÉGRÉE », lanceur « Tester le poste Transitaire », pied « #5315 · L3 ». Hub agent 8,214 % : résidus nommés d'après l'image de différence : bloc « Scan téléphone / QR de test » remplacé par « Indisponible ici », dock de scan fixe en bas à droite, carte PO KM-PO-0142 (statut et fournisseur lus), carte suivante et libellés de l'atelier d'emballage (décomptes lus), contrôle de la zone de recherche. Hub direction 4,245, relais tri 2,366, remise 3,25, accueil 0,518, caisse 0,742.

@@ -48,14 +48,22 @@ test('encaissements : commandes cash à encaisser lues sur le serveur, montant d
   await expect(page.locator('#app')).toContainText('K6U1N52');
   await expect(page.locator('#app')).toContainText('Paiements en espèces à la commande · jamais lors du retrait');
 });
-test('geste non relié : « Indisponible », rien n\'est modifié, aucune écriture', async ({ page }) => {
-  const writes = [];
-  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes });
+test('24 : bouton « Confirmer l\'encaissement » de la maquette -> confirm-cash, case requise, refus tel quel, un envoi, relecture', async ({ page }) => {
+  const writes = [], reads = []; let refuse = true;
+  const onWrite = async () => (refuse ? { status: 409, json: { code: 'CASH_REFUSED', error: 'Refus serveur' } } : { status: 201, json: { ok: true } });
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, onWrite });
   await tab(page, 'Encaissements');
-  await page.evaluate(() => { const b = document.createElement('button'); b.dataset.do = 'v43-confirm-cash'; b.dataset.id = 'K6U1N52'; b.id = 'probe'; document.querySelector('#app').append(b); });
-  await page.locator('#probe').click();
-  await expect(page.locator('#toast')).toContainText('Indisponible');
+  await page.locator('[data-do="v43-cash-open"][data-id="K6U1N52"]').click();
+  const btn = page.locator('[data-do="v43-confirm-cash"][data-id="K6U1N52"]');
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('Confirmer que les espèces sont reçues et comptées.');
   expect(writes).toEqual([]);
+  await page.locator('#v43CashConfirmed').check(); await btn.click();
+  await expect(page.locator('#toast')).toHaveText('CASH_REFUSED · Refus serveur');
+  expect(writes.length).toBe(1); expect(writes[0].method).toBe('POST'); expect(writes[0].path).toMatch(/\/orders\/K6U1N52\/confirm-cash$/); expect(writes[0].body).toEqual({});
+  refuse = false; await btn.click();
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes.length).toBe(2);
 });
 test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, mini-tableau — aucun « Indisponible », aucune écriture', async ({ page }) => {
   const writes = [];

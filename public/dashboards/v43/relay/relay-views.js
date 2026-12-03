@@ -20,18 +20,17 @@
     const sh = [], pk = [];
     for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
     for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
-    const ord = (R.orders || []).filter(o => o.rail === 'cash' && o.market).map(o => opt(o.market + '|' + o.ref, o.market + ' · ' + o.ref));
     if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
-      + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
+      + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition (aucun bouton de maquette ; « Confirmer le contrôle de cette KOMBOX » = tri sans writer)</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
       + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
       + chk('declare_unreceived', 'Déclarer non reçue') + chk('close_with_gap', 'Clôturer avec écart') + inp('proof_ref', 'Référence de preuve') + go('receiveShipment', 'Attester la réception') + '</div>'
-      + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
+      + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local (aucun bouton de maquette)</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
       + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
       + inp('note', 'Précision') + go('receiveParcel', 'Réceptionner le colis') + '</div></section>';
     return '<section class="card" data-v43-gestures><h2>Gestes de remise</h2>'
-      + '<div data-wform="session"><h3>Session de retrait client</h3>' + inp('credential', 'Code ou QR de la session client') + go('sessionOpen', 'Ouvrir la session')
+      + '<div data-wform="session"><h3>Session de retrait client (« Préparer la remise » est inerte dans la maquette : branche de session non reprise, aucun état de session lisible)</h3>' + inp('credential', 'Code ou QR de la session client') + go('sessionOpen', 'Ouvrir la session')
       + inp('code', 'Code de l’article scanné (un scan par article)') + go('sessionScan', 'Scanner l’article') + go('sessionConfirm', 'Confirmer la remise') + '</div>'
-      + '<div data-wform="confirmCash"><h3>Espèces encaissées à la remise</h3><label class="field">Commande<select name="target">' + (ord.join('') || opt('', 'Aucune commande')) + '</select></label>' + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
+      + '</section>';
   }
 
   function lookupForm(R) {
