@@ -10,6 +10,68 @@ function renderState(){const ref=window.V43B5Reference({...state,tab,query,filte
 document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
 document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
 async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
+let guideOpening=false;
+async function openDocumentation(){
+ if(id!=='docs'||!state?.allowed('docs')||guideOpening||main.querySelector('[data-v43-guide]'))return;
+ const v=version;guideOpening=true;
+ const host=document.createElement('section'),status=document.createElement('p'),close=document.createElement('button');
+ host.setAttribute('data-v43-guide','');status.setAttribute('role','status');status.textContent='Lecture du guide…';
+ close.type='button';close.className='button';close.textContent='Retour aux procédures';
+ host.append(close,status);main.append(host);
+ let active=true;
+ const current=()=>active&&version===v&&host.isConnected;
+ close.addEventListener('click',()=>{active=false;host.remove();});
+ try{
+  const fresh=await fetchJson('/api/market-delegation/session/capabilities');
+  if(!current())return;
+  if(!fresh?.destinations?.includes('docs')||!['admin','market_operator','finance','sourcing','agent_hub','agent_relais','agent_transitaire','support'].includes(fresh.role))throw Error('Documentation non autorisée.');
+  const response=await fetch('/admin/documentation',{credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}});
+  if(!response.ok||response.redirected)throw Error('Documentation indisponible.');
+  const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+  if(!current())return;
+  const source=parsed.querySelector('main.kmc-documentation');
+  if(!source||source.querySelectorAll('.doc-chapter').length!==17)throw Error('Guide incomplet.');
+  // Only static documentation content, never the canonical navigation or scripts.
+  source.querySelectorAll('script,iframe,object,embed,form,base,link,meta').forEach(node=>node.remove());
+  source.querySelectorAll('*').forEach(node=>Array.from(node.attributes).forEach(attr=>{if(/^on/i.test(attr.name)||attr.name==='srcdoc')node.removeAttribute(attr.name);}));
+  const map={
+   '/admin/orders':'orders','/admin/workspaces/catalog':'catalog','/admin/import-runtime':'sourcing',
+   '/admin/workspaces/pricing':'eco','/admin/workspaces/purchasing':'purchase','/admin/hub':'hub',
+   '/admin/hub?branch=operations':'hub','/admin/workspaces/shipping-customs':'shipping','/admin/relais-live':'relay',
+   '/dashboards/canonical/access.html':'markets','/dashboards/canonical/market-autonomy.html':'markets',
+   '/dashboards/canonical/market-catalog.html':'catalog','/admin/finance':'cash',
+   '/admin/workspaces/accounting':'cash','/admin/users':'users','/admin/providers':'providers','/admin/settings':'settings'
+  };
+  source.querySelectorAll('a[href]').forEach(link=>{
+   const href=link.getAttribute('href');
+   if(href.startsWith('#'))return;
+   if(/^\/dashboards\/canonical\/manual\/screens\/[A-Za-z0-9_]+\.png$/.test(href)||/^\/(?:KM|CM|CG)$/.test(href))return;
+   const dest=map[href];
+   if(dest&&[...(fresh.destinations||[]),...(fresh.contextual||[])].includes(dest)){
+    const button=parsed.createElement('button');button.type='button';button.className='button';button.textContent=link.textContent;button.dataset.docDestination=dest;link.replaceWith(button);
+   }else{
+    const label=parsed.createElement('span');label.textContent=link.textContent+' (poste non autorisé ou non raccordé)';link.replaceWith(label);
+   }
+  });
+  source.querySelectorAll('img[src]').forEach(img=>{if(!/^\/dashboards\/canonical\/manual\/screens\/[A-Za-z0-9_]+\.png$/.test(img.getAttribute('src')))img.remove();});
+  const content=document.importNode(source,true);content.removeAttribute('id');
+  const note=document.createElement('p');note.className='note';note.textContent='Le filtre métier est documentaire. Il ne donne aucun droit. Les illustrations historiques restent des maquettes, non des preuves V43.';
+  host.append(note,content);status.textContent='';
+  if(!window.KomerceDocumentation?.mount)throw Error('Interactions documentaires indisponibles.');
+  window.KomerceDocumentation.mount(content,fresh.role);
+  content.addEventListener('click',event=>{
+   const button=event.target.closest('[data-doc-destination]');if(!button||!current())return;
+   const page=button.dataset.docDestination;
+   if([...(fresh.destinations||[]),...(fresh.contextual||[])].includes(page))window.parent.postMessage({type:'km-v43-navigate',page},location.origin);
+  });
+  host.scrollIntoView?.({block:'start'});
+ }catch(e){if(current())status.textContent=e.message;}
+ finally{guideOpening=false;}
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest('a[href="/admin/documentation"]');
+ if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation();}
+});
 let controlOpening=false;
 async function openCentralMarket(action){
  if(id!=='markets'||!state?.central||controlOpening||main.querySelector('dialog[open]'))return;
