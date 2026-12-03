@@ -111,3 +111,35 @@ test('admin (consultation) : aucun geste d\'écriture, gestes fermés listés', 
   await expect(page.locator('[data-v43-closed]')).toContainText('DECLARATIVE_RECEIVE_CLOSED');
   expect(writes).toEqual([]);
 });
+
+test('fermeture KOMBOX : contrôle et poids obligatoires, refus sans perte des champs, état fermé relu',async({page})=>{
+  const writes=[],reads=[];let refuse=true;
+  const code='KQ1_'+'B'.repeat(32);
+  await mountHub(page,{role:'agent_hub',seed,writes,reads,
+    patch:api=>{
+      patch(api);const d=api.dossiers.KM,b=d.boxes.find(x=>x.reference==='KM-AJ01-M-001');
+      if(!b.contents.length){const f=d.fillable.find(x=>x.relais_code==='AJ01'&&x.requested_transport_rail==='SEA')||d.fillable[0];b.contents=[{...f,qty:1,relais_code:'AJ01',requested_transport_rail:'SEA'}];}
+      b.state='PICKED';
+    },
+    onLabel:()=>({status:200,json:{label:{target_type:'COMBOX',physical_unit_id:'box-KM-AJ01-M-001'}}}),
+    onWrite:async(path,body,api)=>{
+      if(refuse)return {status:409,json:{code:'HUB_BOX_SCAN_MISMATCH',error:'Scan refusé'}};
+      const b=api.dossiers.KM.boxes.find(x=>x.reference==='KM-AJ01-M-001');b.state='PACKED';b.gross_weight_kg=body.weight_kg;
+      return {status:200,json:{id:b.unit_id,state:'PACKED',already_closed:false}};
+    }
+  });
+  await pack(page);
+  await page.evaluate(()=>document.querySelectorAll('details.manual-scan').forEach(d=>d.open=true));
+  await page.locator('#boxScan').fill(code);await page.locator('[data-do=identify-box]').click();
+  await expect(page.locator('#toast')).toContainText('KOMBOX reconnue');
+  const btn=page.locator('[data-do=seal]'),check=page.locator('#sealChecked'),weight=page.locator('#weight');
+  await expect(btn).toBeDisabled();await check.check();await expect(btn).toBeDisabled();
+  await weight.fill('0');await expect(btn).toBeDisabled();
+  await weight.fill('4.5');await expect(btn).toBeEnabled();await btn.click();
+  await expect(page.locator('#toast')).toHaveText('HUB_BOX_SCAN_MISMATCH · Scan refusé');
+  await expect(check).toBeChecked();await expect(weight).toHaveValue('4.5');await expect(btn).toBeEnabled();
+  expect(writes).toEqual([{method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/close',body:{box_reference_scan:code,weight_kg:4.5}}]);
+  refuse=false;await btn.click();await expect(page.locator('#toast')).toHaveText('KOMBOX fermée ; contenu relu. Document manifeste non disponible.');
+  await expect(page.locator('[data-do=seal]')).toHaveCount(0);expect(writes).toHaveLength(2);
+  expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
+});

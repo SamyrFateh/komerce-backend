@@ -11,7 +11,7 @@ async function mountHub(page, { role, seed, writes = [], market = null, markets 
   if (patch) patch(api);
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url());
-    if (r.request().method() !== 'GET' && onWrite) { const body = r.request().postDataJSON(); writes.push({ method: r.request().method(), path: u.pathname, body }); const o = await onWrite(u.pathname, body); return r.fulfill({ status: o.status, json: o.json }); }
+    if (r.request().method() !== 'GET' && onWrite) { const body = r.request().postDataJSON(); writes.push({ method: r.request().method(), path: u.pathname, body }); const o = await onWrite(u.pathname, body, api); return r.fulfill({ status: o.status, json: o.json }); }
     if (r.request().method() === 'GET') reads.push(u.pathname);
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
