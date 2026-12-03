@@ -165,3 +165,56 @@ describe('signaux de commandes de simulation (RCT1) exclus des lectures Action C
     for (const sql of sqls) expect(sql).toMatch(/simulation_scope IS NOT NULL/);
   });
 });
+
+
+describe('elapsed snooze: effective lifecycle without read-side writes', () => {
+  const market = 'market-cm';
+  test.each([undefined, 'open', 'snoozed'])('list and count use the same effective status for filter %s', async status => {
+    mockQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ count: '0' }] });
+    await service.listSignals({ status, market_id: market });
+    expect(mockQuery.mock.calls).toHaveLength(2);
+    for (const [sql, params] of mockQuery.mock.calls) {
+      expect(sql.trim()).toMatch(/^SELECT/i);
+      expect(sql).toContain("s.snoozed_until <= NOW()");
+      expect(sql).toContain("THEN 'open' ELSE s.status END");
+      expect(sql).toContain('s.market_id IS NOT DISTINCT FROM $6::uuid');
+      expect(params[0]).toBe(status || null);
+      expect(params[5]).toBe(market);
+    }
+  });
+
+  test('elapsed snooze is exposed as open; future snooze remains snoozed', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [
+      { signal_ref: 'KSG-000001', status: 'snoozed', snoozed_until: 'past', snooze_elapsed: true },
+      { signal_ref: 'KSG-000002', status: 'snoozed', snoozed_until: 'future', snooze_elapsed: false },
+    ] }).mockResolvedValueOnce({ rows: [{ count: '2' }] });
+    const result = await service.listSignals({ market_id: market });
+    expect(result.signals).toEqual([
+      { signal_ref: 'KSG-000001', status: 'open', snoozed_until: null },
+      { signal_ref: 'KSG-000002', status: 'snoozed', snoozed_until: 'future' },
+    ]);
+  });
+
+  test('all three stats use effective active state and only SELECT', async () => {
+    mockQuery.mockResolvedValue({ rows: [] });
+    await service.getStats({ market_id: market });
+    expect(mockQuery.mock.calls).toHaveLength(3);
+    for (const [sql, params] of mockQuery.mock.calls) {
+      expect(sql.trim()).toMatch(/^SELECT/i);
+      expect(sql).toContain("s.snoozed_until <= NOW()");
+      expect(sql).toContain("s.status IN ('open','acknowledged')");
+      expect(params[params.length - 1]).toBe(market);
+    }
+  });
+
+  test.each(['acknowledgeById','acknowledgeByRef','snoozeById','snoozeByRef'])('%s can transition an elapsed snooze only within its exact market', async method => {
+    mockQuery.mockResolvedValue({ rows: [] });
+    const args = method.startsWith('snooze') ? ['ref', 24, market] : ['ref', market];
+    await service[method](...args);
+    const [sql, params] = mockQuery.mock.calls[0];
+    expect(sql).toContain("status = 'snoozed' AND snoozed_until IS NOT NULL AND snoozed_until <= NOW()");
+    expect(sql).toContain('market_id IS NOT DISTINCT FROM');
+    expect(params[params.length - 1]).toBe(market);
+    if (method.startsWith('acknowledge')) expect(sql).toContain('snoozed_until = NULL');
+  });
+});

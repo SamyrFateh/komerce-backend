@@ -69,7 +69,7 @@ test('global projection is explicitly global-only and never exposes internal UUI
 
   const result = await workspace.buildWorkspace();
 
-  expect(mockAdmin.reactivateExpiredSnoozes).toHaveBeenCalledWith(null);
+  expect(mockAdmin.reactivateExpiredSnoozes).not.toHaveBeenCalled();
   expect(mockAdmin.listSignals).toHaveBeenCalledWith(expect.objectContaining({ market_id: null }));
   expect(mockAdmin.getStats).toHaveBeenCalledWith({ market_id: null });
   expect(result.scope).toMatchObject({ mode: 'global_decision_signals', market_dimension: 'canonical', market: null });
@@ -101,7 +101,7 @@ test('market projection passes exact server market id but publishes only market 
 
   const result = await workspace.buildMarketWorkspace(market);
 
-  expect(mockAdmin.reactivateExpiredSnoozes).toHaveBeenCalledWith(market.id);
+  expect(mockAdmin.reactivateExpiredSnoozes).not.toHaveBeenCalled();
   expect(mockAdmin.listSignals).toHaveBeenCalledWith(expect.objectContaining({ market_id: market.id }));
   expect(mockAdmin.getStats).toHaveBeenCalledWith({ market_id: market.id });
   expect(result.scope).toMatchObject({

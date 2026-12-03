@@ -97,7 +97,7 @@ describe('GET /api/admin/signals — liste avec filtres', () => {
     mockDbQuery.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ count: '0' }] });
     await request(buildApp()).get('/api/admin/signals?status=resolved');
     const [sql, params] = mockDbQuery.mock.calls[0];
-    expect(sql).toContain('s.status = $1');
+    expect(sql).toContain("CASE WHEN (s.status = 'snoozed' AND s.snoozed_until IS NOT NULL AND s.snoozed_until <= NOW()) THEN 'open' ELSE s.status END) = $1");
     expect(params).toEqual(['resolved', null, null, null, null, null, 50, 0]);
   });
 
@@ -240,7 +240,7 @@ describe('POST /api/admin/signals/:id/acknowledge', () => {
     expect(res.body).toEqual({ error: 'Signal not found or not open' });
   });
 
-  it('nominal → 200, ne touche que les signaux status=open', async () => {
+  it('nominal → 200, uniquement open ou snooze échu dans le périmètre exact', async () => {
     mockDbQuery.mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 's1', status: 'acknowledged' }] });
     const res = await request(buildApp()).post('/api/admin/signals/s1/acknowledge');
     expect(res.status).toBe(200);
@@ -248,7 +248,8 @@ describe('POST /api/admin/signals/:id/acknowledge', () => {
     const [sql, params] = mockDbQuery.mock.calls[0];
     expect(sql).toContain("WHERE id = $1");
     expect(sql).toContain("AND market_id IS NOT DISTINCT FROM $2::uuid");
-    expect(sql).toContain("AND status = 'open'");
+    expect(sql).toContain("AND (status = 'open' OR (status = 'snoozed' AND snoozed_until IS NOT NULL AND snoozed_until <= NOW()))");
+    expect(sql).toContain("SET status = 'acknowledged', snoozed_until = NULL");
     expect(params).toEqual(['s1', null]);
   });
 });
