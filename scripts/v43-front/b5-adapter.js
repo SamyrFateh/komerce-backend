@@ -25,17 +25,22 @@ function projectTeams(raw,codes){
 }
 async function loadStaff(fetchJson){
  const all=[];
+ const ids=new Set();
+ const limit=100;
  for(const role of STAFF_ROLES){
-  let offset=0;
-  for(let page=0;;page++){
-   if(page>=20)return null;
-   const response=await fetchJson('/api/admin/users?role='+role+'&limit=100&offset='+offset);
-   if(!Array.isArray(response?.users)||!Number.isSafeInteger(response.total)||response.total<0||response.users.some(u=>u.role!==role))return null;
+  let offset=0,total=null;
+  do{
+   const response=await fetchJson('/api/admin/users?role='+role+'&limit='+limit+'&offset='+offset);
+   if(!Array.isArray(response?.users)||!Number.isSafeInteger(response.total)||response.total<0||
+     (total!==null&&total!==response.total)||response.users.length!==Math.min(limit,response.total-offset))return null;
+   for(const user of response.users){
+    if(user?.role!==role||(user.id&&ids.has(user.id)))return null;
+    if(user.id)ids.add(user.id);
+   }
+   total=response.total;
    all.push(...response.users);
    offset+=response.users.length;
-   if(offset>=response.total)break;
-   if(!response.users.length)return null;
-  }
+  }while(offset<total);
  }
  return all;
 }

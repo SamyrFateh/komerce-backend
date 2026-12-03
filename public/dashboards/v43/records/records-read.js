@@ -19,48 +19,67 @@
   const indexEndpoint=orders?'/api/admin/dashboard/orders':'/api/admin/entities/clients';
   const allowedReference=ref=>typeof ref==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(ref);
   const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
-  let market='ALL',rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',pending;
+  let market='ALL',rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
-  async function load(path){
+  async function load(path,{preserveList=false}={}){
     pending?.abort();
     pending=new AbortController();
     const {signal}=pending;
-    main.textContent='Chargement…';
+    if(!preserveList)main.textContent='Chargement…';
     try{
       const payload=await request(path,signal);
       return signal.aborted?undefined:payload;
     }catch(error){
-      if(!signal.aborted)main.innerHTML=notProjected+'<button class="link" data-record-command="retry">Réessayer</button>';
+      if(!signal.aborted){
+        const target=preserveList?main.querySelector('[data-record-results]'):main;
+        if(target)target.innerHTML=notProjected+'<button class="link" data-record-command="retry">Réessayer</button>';
+      }
     }
   }
+  const visibleRows=()=>orders&&search.trim()?rows.filter(row=>[row.reference,row.status,row.market_code].some(value=>String(value??'').toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))):rows;
   function canOpen(i){
-    const row=rows[i];
+    const row=visibleRows()[i];
     return !!row&&(orders?allowedReference(row.reference):market==='ALL'&&typeof row.phone==='string'&&/^\+?[0-9]{6,20}$/.test(row.phone));
   }
-  function listView(){
-    const view=window.V43RecordsView({esc,list:true,canOpen,id,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
-    const cols=orders?['Commande','État','Paiement','Action']:['Compte','Commandes','Dernière activité','Action'];
-    const entries=rows.map(row=>orders?[row.reference,row.status,row.payment_status]:[row.name,row.orders_total,row.last_order_at]);
-    const searchForm=orders?'':'<form data-record-search><label>Rechercher un client <input name="search" value="'+esc(search)+'" maxlength="120"></label> <button type="submit">Rechercher</button></form>';
+  function listView({preserveList=false}={}){
+    const visible=visibleRows();
+    const label=visible.length+' dossier(s) affiché(s)';
+    const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
+    const cols=orders?['Référence','Marché','État','Unités']:view.clientConfig.cols;
+    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
-    main.innerHTML=view.heading()+searchForm+view.panel(orders?'Commandes prioritaires':'Comptes',entries.length?view.table(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    const body=view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
+    const region=main.querySelector('[data-record-results]');
+    if(preserveList&&region){
+      main.querySelector('#match-count').textContent=label;
+      region.innerHTML=body;
+      return;
+    }
+    const tabs=orders?'':view.tabs(view.clientConfig.tabs);
+    main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
   }
-  async function loadList(){
+  async function loadList({preserveList=false}={}){
     record=null;
     const suffix=market==='ALL'?'':'/market/'+encodeURIComponent(market);
-    const query=orders?'':'?'+new URLSearchParams({page:String(page),search});
-    const result=await load(indexEndpoint+suffix+query);
+    const query=orders?'':'?'+new URLSearchParams({page:String(page),search,...(listTab==='Activité récente'?{sort:'recent'}:{})});
+    if(preserveList){
+      rows=[];
+      main.querySelector('#match-count').textContent='';
+      main.querySelector('[data-record-results]').textContent='Chargement…';
+    }
+    const result=await load(indexEndpoint+suffix+query,{preserveList});
     if(!result)return;
     const correctScope=market==='ALL'?result.scope?.mode==='global':result.scope?.mode==='market'&&result.scope.market?.code===market;
     const entries=orders?result.priority_orders:result.clients;
     if(!correctScope||!Array.isArray(entries)){
-      main.innerHTML=notProjected;
+      const target=preserveList?main.querySelector('[data-record-results]'):main;
+      target.innerHTML=notProjected;
       return;
     }
     rows=entries;
     totalPages=Number.isSafeInteger(result.pagination?.total_pages)?result.pagination.total_pages:0;
-    listView();
+    listView({preserveList});
   }
   function orderBody(view,payload){
     const order=payload.order;
@@ -89,7 +108,8 @@
   }
   async function open(i){
     if(!canOpen(i))return;
-    const key=orders?rows[i].reference:rows[i].phone;
+    const row=visibleRows()[i];
+    const key=orders?row.reference:row.phone;
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
     if(!result)return;
@@ -100,10 +120,14 @@
     recordView();
   }
   main.addEventListener('click',event=>{
-    const row=event.target.closest('[data-record-row]');
-    if(row){open(Number(row.dataset.recordRow));return;}
+    const row=event.target.closest('[data-b4-open]');
+    if(row){open(Number(row.dataset.b4Open));return;}
     const next=event.target.closest('[data-record-tab]')?.dataset.recordTab;
     if(record&&next){tab=next;recordView();return;}
+    if(!orders&&next&&next!==listTab){
+      clearTimeout(searchTimer);
+      listTab=next;page=1;loadList();return;
+    }
     const action=event.target.closest('[data-record-command]')?.dataset.recordCommand;
     if(action==='retry')loadList();
     if(action==='back'){pending?.abort();record=null;listView();}
@@ -114,17 +138,23 @@
       if(context)window.parent.postMessage({type:'km-v43-record-communications',...context},location.origin);
     }
   });
-  main.addEventListener('submit',event=>{
-    if(!event.target.matches('[data-record-search]'))return;
-    event.preventDefault();
-    search=String(new FormData(event.target).get('search')??'').trim();
+  main.addEventListener('input',event=>{
+    if(event.target.id!=='list-search')return;
+    search=event.target.value;
+    if(orders){listView({preserveList:true});return;}
+    pending?.abort();
+    rows=[];
+    main.querySelector('#match-count').textContent='';
+    main.querySelector('[data-record-results]').textContent='Chargement…';
+    clearTimeout(searchTimer);
     page=1;
-    loadList();
+    searchTimer=setTimeout(()=>loadList({preserveList:true}),250);
   });
   window.addEventListener('message',event=>{
     const next=event.data?.market;
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='km-v43-records-market')return;
     if((next!=='ALL'&&!marketCodes.includes(next))||(market===next&&pending))return;
+    clearTimeout(searchTimer);
     market=next;
     page=1;
     loadList();

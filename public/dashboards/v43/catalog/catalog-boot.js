@@ -16,7 +16,8 @@
     if(typeof market!=='string'||(!/^[A-Z]{2}$/.test(market)&&market!=='ALL')){scope=null;view={};main.textContent='Périmètre non disponible.';return;}
     try{
       scope=market;view=nextView;
-      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab}};
+      const statuses={work:'arbitration',approved:'validated'};
+      const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab}};
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
       main.innerHTML=r.body;others.innerHTML=r.others;
@@ -31,14 +32,27 @@
     if(!el||el.disabled||!main.contains(el)||!scope)return;
     const action=el.getAttribute('data-catalog-read');
     if(scope==='ALL'){
-      if(action==='registry'||action==='taxonomy')void show(scope,{tab:action});
-      else if(action==='back')void show(scope,{tab:'registry'});
-      else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref)void show(scope,{tab:'registry',productRef:ref});}
+      if(action==='registry'||action==='taxonomy')void show(scope,{...view,tab:action,productRef:null});
+      else if(action==='back')void show(scope,{...view,tab:'registry',productRef:null});
+      else if(action==='search')search();
+      else if(action==='reset')void show(scope,{tab:'registry',q:'',status:'all'});
+      else if(action==='status')setStatus(el.dataset.catalogStatus);
+      else if(action==='product'){const ref=el.getAttribute('data-catalog-ref');if(ref)void show(scope,{...view,tab:'registry',productRef:ref});}
     }else if(action==='market-tab'){
       const tab=el.getAttribute('data-catalog-tab');
       if(['Assortiment','Marchés & prix','En observation','Suspendus'].includes(tab))void show(scope,{tab});
     }
   });
+  function search(){
+    if(scope!=='ALL'||!main.querySelector('#cg-q'))return;
+    void show(scope,{...view,tab:'registry',productRef:null,q:main.querySelector('#cg-q').value.trim()});
+  }
+  function setStatus(status){
+    if(scope!=='ALL'||!['all','work','approved'].includes(status))return;
+    void show(scope,{...view,tab:'registry',productRef:null,status});
+  }
+  main.addEventListener('keydown',e=>{if(e.target.id==='cg-q'&&e.key==='Enter'){e.preventDefault();search();}});
+  main.addEventListener('change',e=>{if(e.target.matches('select[data-catalog-status]'))setStatus(e.target.value);});
   // No default market, no implicit global read. Wait for trusted shell selection.
   main.textContent='Périmètre en attente.';
   window.parent.postMessage({type:'km-v43-catalog-ready'},location.origin);

@@ -62,3 +62,17 @@ test('absence de destination interdit toute lecture catalogue',async({page})=>{
  await send('ALL');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
  expect(calls.map(c=>c.path)).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+test('la recherche et les états disponibles interrogent le registre canonique',async({page})=>{
+ const {frame:f,send,calls}=await mount(page);
+ await send('ALL');
+ await f.getByLabel('Recherche',{exact:true}).fill('Produit test');
+ await f.getByRole('button',{name:'Rechercher',exact:true}).click();
+ await expect(f.getByLabel('Recherche',{exact:true})).toHaveValue('Produit test');
+ await f.locator('select[data-catalog-status]').selectOption('approved');
+ await expect(f.locator('select[data-catalog-status]')).toHaveValue('approved');
+ const reads=calls.filter(c=>c.path==='/api/admin/workspaces/catalog'&&!c.query.includes('refinery_view'));
+ expect(new URLSearchParams(reads.at(-1).query).get('search')).toBe('Produit test');
+ expect(new URLSearchParams(reads.at(-1).query).get('status')).toBe('validated');
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
+});

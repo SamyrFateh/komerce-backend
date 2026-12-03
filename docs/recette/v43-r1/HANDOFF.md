@@ -51,11 +51,17 @@ Mesures sur fixtures issues de la référence gelée à 1440 × 900. Capture de 
 
 | Vue | Écart écran | Écart du bloc | Résidus |
 | --- | ---: | ---: | --- |
-| Catalogue global | 29,137 % | 2,223 % | Bandeau prototype, icônes de produit, trois décomptes de la maquette sans correspondance exacte côté registre et filtres encore inertes. |
+| Catalogue global | 25,596 % | 2,059 % | Bandeau prototype, icônes de produit, trois décomptes de la maquette sans correspondance exacte côté registre et filtres de taxonomie inertes. |
 | Sourcing · Suivi | 49,588 % | 52,106 % | Référence et horodatage canoniques, raccourcis et étapes sans navigation raccordée, libellés de disponibilité et intégrité. Actions signalées lues dans `action_items`, dossier consultable par identifiant fournisseur. |
-| Stock · Disponible | 68,756 % | 11,707 % | Bandeau et pied du prototype, recherche et dossier ligne absents, unités de stock issues de l'API, périmètre et plafond du lecteur affichés. |
-| Stock · Invendus | 68,871 % | 11,538 % | Bandeau et pied du prototype, recherche et dossier ligne absents, canal et état serveur, périmètre global. |
-| Commandes | 38,112 % | 9,327 % | Population des priorités serveur, onglets et aperçu de la maquette absents, colonnes et états différents. |
-| Clients | 76,714 % | 16,082 % | Onglet Activité récente et état de compte non projetés, recherche et pagination serveur, pied du prototype retiré. |
+| Stock · Disponible | 62,668 % | 1,251 % | Bandeau et pied du prototype, unités de stock issues de l’API, périmètre et plafond du lecteur affichés. |
+| Stock · Invendus | 64,116 % | 0,881 % | Bandeau et pied du prototype, canal et état serveur, périmètre global. |
+| Commandes | 36,612 % | 9,403 % | Population des priorités serveur, onglets et aperçu de la maquette absents, unités non projetées et états serveur. |
+| Clients | 62,364 % | 15,993 % | État du compte non projeté, dernière commande issue du lecteur, pagination serveur, pied du prototype retiré. |
 
 Sourcing · Suivi avant raccordement des actions signalées : 56,070 % sur l'écran. En-têtes issus de la référence rétablis sur Stock, Commandes et Clients. Les mesures sont diagnostiques. La parité visuelle B4 reste ouverte.
+
+
+### B4 structures et finitions B5
+- B4 : source de liste et barre de recherche reprises de la surcharge finale de la maquette. Stock filtre la population effectivement chargée et son détail ne projette ni coordonnées client ni geste d’écriture. Clients utilise le lecteur paginé et le tri canonique Récent ; l’état du compte reste non projeté. Commandes reste sur la population prioritaire ; nombre d’unités et aperçu/onglets non raccordés. Catalogue envoie recherche et états supportés au serveur ; classification fine et catégorie restent ouvertes. Sourcing indique le nombre de lignes d’action servies quand le serveur tronque la liste.
+- B5 : annuaire par rôle et Communications chargés jusqu’au total annoncé, sans plafond client à 2 000. Refus de pagination incohérente. Liens Commande et Client 360 contextualisés et retour au dossier conservé.
+- Délégations B5 : le WIP relais requiert encore une preuve PostgreSQL et un geste intégré. Les grants Hub existants concernent les engagements et paiements fournisseurs ; aucun mandat de création d’agents Hub identifié. Aucune délégation supplémentaire activée par ce candidat.

@@ -50,7 +50,13 @@ function render(data){
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]]));
  }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
  else if(state.tab==='passages')body=v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
- else body=run?v.overview()+(run.counts.action>0&&!run.items.length?v.panel('Actions signalées',v.kv([['Nombre',run.counts.action],['Détail',NP]])):''):'<p>Aucun passage sélectionné par le serveur.</p>';
+ else if(run){
+  const count=run.counts.action;
+  const listed=run.items.length;
+  body=v.overview();
+  if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
+  else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
+ }else body='<p>Aucun passage sélectionné par le serveur.</p>';
  main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+v.button('Import manuel','',true,true)+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
  snapshot={run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }

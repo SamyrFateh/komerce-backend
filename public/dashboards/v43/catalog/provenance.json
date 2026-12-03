@@ -1,7 +1,7 @@
 {
  "destination": "catalog",
  "status": "partial",
- "generatedSha256": "e0b5d0e88e59808612d5e0fb55f31b093b0d73da733d329dbda652d37663a35b",
+ "generatedSha256": "4cae194fbe67a366cbac6850d522c037ce9fd3c5c2eabcc6343de9168185120b",
  "modules": {
   "catalog-reference.generated": {
    "partial": true,
@@ -47,6 +47,10 @@
     "filter": 1,
     "category": 1,
     "subcategory": 1,
+    "status-options": 1,
+    "search-action": 1,
+    "reset-action": 1,
+    "approved-action": 1,
     "page-total": 1,
     "approved": 1,
     "icon": 1,
@@ -66,7 +70,7 @@
     "tax-label": 1,
     "tax-edit-label": 1
    },
-   "generatedSha256": "a7c21df54a69ec47120efbc2c23d12e39d23377b17ddb05937a86ef1f3754c5f"
+   "generatedSha256": "da2c8e86182c3db6acca9f7ef9bfc4770e6c6fb5114779146761574c3c88ca40"
   },
   "catalog-dossier.generated": {
    "partial": true,
@@ -237,12 +241,12 @@
  },
  "handwritten": {
   "catalog-adapter": "ebae0f789bd014d29bc6f6595dbb13c263a25819c98aec1140ebf015619c936a",
-  "catalog-reference-reader": "48f17dc4c84f996df7b3461f6efb7a29bc7cb5aa5a0cd97915f2d7886e9ec3c6",
+  "catalog-reference-reader": "8c0a6901ba208c61e2b019e0a327d15c8b2b2231f6afd0ebb10191f919ae9107",
   "catalog-dossier-reader": "1ec3651d43a3ffc52ddad654e875a5074b67470adcb0ddbbd0561a74b8e6a852",
   "catalog-market-reader": "c1cc7d6d88c990b70b9aa5be6cf51f6afc59024493716f345f4765fb1cfd3942",
   "catalog-surface": "8c31aacecb3e947f3fa4afab02ab776be5b9627e53c03c5f8919618580dba16e"
  },
  "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
- "bootSha256": "faf30a2d3bf20def71170601f156e61d77c0b8106b4ca044ac395a3edd052a06",
+ "bootSha256": "87f308366155c3be5eecb85fbdeaae6d61ef148db2e140dfdce1cb2c0a5e5bed",
  "pageSha256": "b63c6e17a5a97b7fc7f9960548889c0f0e8c0cd534d004b52bb5c424f168d7f3"
 }

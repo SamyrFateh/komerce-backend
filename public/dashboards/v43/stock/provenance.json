@@ -4,16 +4,24 @@
  "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
  "statements": [
   {
+   "selector": "expr:table=list",
+   "sha256": "383dc11a255612ca047b0401592dc1f2dbf3816db9d76638096a0af0c1840032"
+  },
+  {
+   "selector": "fragment:render/list-search",
+   "sha256": "294b49ec02c3cacd3c10b430be7757d3b3dc08c39ed578a0ae5e014fd6534c93"
+  },
+  {
    "selector": "fn:panel",
    "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
   },
   {
-   "selector": "fn:table",
-   "sha256": "95e3fb26f70c1f87c88bab9165f040f0a0439d53dfe130f8eb672e1b81617632"
-  },
-  {
    "selector": "fn:tabs",
    "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:infoRows",
+   "sha256": "77daabcfb1e0a16a8d0226008e2f81e5d78a9004c427b19fa9f2e2ab882bf129"
   },
   {
    "selector": "fn:businessTable",
@@ -26,12 +34,11 @@
  ],
  "transforms": {
   "tab-csp": 1,
-  "remove-prototype-detail": 1,
   "model-reader": 1,
   "rows-and-notice": 1
  },
  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
  "titlesSha256": "6ba027a73eeb40d266cec730c06a98c39fa5ec2b6e3fcf1dd7214444fb9b4ad0",
- "generatedSha256": "474e903eaebf1af05969af24c8ad4b79fbaefab1b13b608090a0d4acb04b51f5",
- "readerSha256": "d74e8879dea744def0bb0a90bbb33692d25ba599ade17293e427a5f4df40a1eb"
+ "generatedSha256": "74410775a57c3904f5c5e63e26250ce14128f9a6a16a26f0ea8d54136b408dbc",
+ "readerSha256": "1a9ee0fb2cca53deeac1ba7f152dbf15c87eec57c0c909ac71be0e8727b1f0d4"
 }

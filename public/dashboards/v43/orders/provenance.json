@@ -22,16 +22,27 @@
   {
    "selector": "fn:recordContent",
    "sha256": "c0a6a18e5dceb49d80fcf0812658c3a2a0d20aa987e440385d624b389e7b3070"
+  },
+  {
+   "selector": "expr:table=list",
+   "sha256": "383dc11a255612ca047b0401592dc1f2dbf3816db9d76638096a0af0c1840032"
+  },
+  {
+   "selector": "fragment:render/list-search",
+   "sha256": "294b49ec02c3cacd3c10b430be7757d3b3dc08c39ed578a0ae5e014fd6534c93"
+  },
+  {
+   "selector": "var:businessViews.clients",
+   "sha256": "d3756f4aabc7b2113e5699c789abee11521ee6cb66f51ca86f334150e0a801ff"
   }
  ],
  "transforms": {
   "tab-csp": 1,
   "remove-prototype-drawer": 1,
-  "escape-headings": 1,
-  "record-open": 1
+  "escape-headings": 1
  },
  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
  "titlesSha256": "7aac60320c7ab19f39a3146e79a21effcfe15c17c55238b68492da26fb484613",
- "generatedSha256": "a78a2c89e625af2988e17e9d33214529d7b38da2c5c2e2a2cfccf4df757e5a71",
- "readerSha256": "4bb0de178394f42658dc1d43254ec490e334008c8fc27d5bd6a1612f0d0f68a7"
+ "generatedSha256": "7c890184ca1ad7f1547f4fcca933b40d1fdc2a0a662e752b02c598b75f292188",
+ "readerSha256": "639ca26c63901b092469f59519636aca59ace87830c7cd6878fde13f73bd52cc"
 }

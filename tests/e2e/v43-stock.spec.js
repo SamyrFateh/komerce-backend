@@ -46,3 +46,19 @@ test('Stock local : un rôle non ouvert ne déclenche aucune lecture de données
   await expect(page.getByText('Accès indisponible.')).toBeVisible();
   expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+test('Stock local : recherche et retour du détail sur la même liste',async({page})=>{
+  const reads=[];
+  await mount(page,central,reads);
+  const search=page.getByRole('searchbox',{name:'Rechercher dans les dossiers'});
+  await search.fill('Casque');
+  await expect(page.getByText('Lampe · CG')).toHaveCount(0);
+  await expect(page.getByText('1 dossier(s) affiché(s)')).toBeVisible();
+  const before=reads.length;
+  await page.getByRole('button',{name:'Ouvrir ↗'}).click();
+  await expect(page.getByRole('heading',{name:'Casque · KM'})).toBeVisible();
+  await expect(page.getByText('Unités physiques',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Retour au stock'}).click();
+  await expect(search).toHaveValue('Casque');
+  expect(reads).toHaveLength(before);
+});

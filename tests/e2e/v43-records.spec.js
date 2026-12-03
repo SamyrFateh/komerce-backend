@@ -22,7 +22,12 @@ async function mount(page,session=core,open='/admin/v43'){
     if(p==='/api/admin/dashboard/orders/market/KM')return route.fulfill({json:{scope:{mode:'market',market:{code:'KM'}},priority_orders:[{reference:ref,status:'available',payment_status:'paid'}]}});
     if(p==='/api/admin/entities/orders/'+ref)return route.fulfill({json:{order:{reference:ref,status:'available',market:{code:'KM'}},items:[{product_name:'Article A',quantity:1}]}});
     if(p==='/api/admin/communications')return route.fulfill({json:{market_code:url.searchParams.get('market'),records:[],total:0}});
-    if(p==='/api/admin/entities/clients')return route.fulfill({json:{scope:{mode:'global'},pagination:{total_pages:2},clients:[{name:url.searchParams.get('page')==='2'?'Client B':'Client A',phone:'+2693210000',orders_total:1}]}});
+    if(p==='/api/admin/entities/clients'){
+      const active=url.searchParams.get('sort')==='recent';
+      const name=url.searchParams.get('page')==='2'?'Client B':'Client A';
+      const clients=name.includes(url.searchParams.get('search')||'')?[{name,phone:'+2693210000',orders_total:1,last_order_at:active?'2026-12-01T10:00:00Z':null}]:[];
+      return route.fulfill({json:{scope:{mode:'global'},pagination:{total_pages:2},clients}});
+    }
     if(p==='/api/admin/entities/clients/%2B2693210000')return route.fulfill({json:{scope:{mode:'global'},client:{name:'Client B',phone:'+2693210000'},summary:{orders_total:1},orders:[],...(url.searchParams.get('include_communications_context')==='1'?{communications:{client_id:clientId}}:{})}});
     return route.fulfill({status:404});
   });
@@ -81,4 +86,17 @@ test('Client 360 ouvre les émissions du compte et conserve le dossier au retour
   await page.locator('#integrated-label .nav-return .back').click();
   await expect(clients.getByRole('heading',{name:'Client 360'})).toBeVisible();
   await expect(clients.getByRole('button',{name:'Historique',exact:true})).toHaveClass('on');
+});
+
+test('Clients : onglet Activité récente et recherche envoyés au lecteur canonique',async({page})=>{
+  const queries=await mount(page,core,'/dashboards/v43/clients/index.html');
+  await page.getByRole('button',{name:'Activité récente',exact:true}).click();
+  await expect(page.getByText('2026-12-01T10:00:00Z',{exact:true})).toBeVisible();
+  const search=page.getByRole('searchbox',{name:'Rechercher dans les dossiers'});
+  await search.fill('Aucun');
+  await expect(page.getByText('Aucun résultat.',{exact:true})).toBeVisible();
+  await expect(search).toHaveValue('Aucun');
+  const last=queries.filter(url=>url.pathname==='/api/admin/entities/clients').at(-1);
+  expect(last.searchParams.get('search')).toBe('Aucun');
+  expect(last.searchParams.get('sort')).toBe('recent');
 });

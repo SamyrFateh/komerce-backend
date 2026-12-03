@@ -334,8 +334,9 @@ const b4Headings = Object.fromEntries(['stock','orders','clients'].map(id=>{
     .replace("${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}",'Maintenant');
   return [id,{template,sha256:sha256(b4HeadingSource),titlesSha256:sha256(js.slice(value.start,value.end))}];
 }));
-Object.assign(writes, require('./lib/v43-stock-build').buildStock({html,js,ast,heading:b4Headings.stock}));
-Object.assign(writes, require('./lib/v43-records-build').buildRecords({html,js,ast,headings:b4Headings}));
+const b4ListReference = require('./lib/v43-list-reference').extractListReference(js, ast, sha256);
+Object.assign(writes, require('./lib/v43-stock-build').buildStock({html,js,ast,heading:b4Headings.stock,list:b4ListReference}));
+Object.assign(writes, require('./lib/v43-records-build').buildRecords({html,js,ast,headings:b4Headings,list:b4ListReference}));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;

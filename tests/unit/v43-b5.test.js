@@ -155,3 +155,23 @@ test('B5 Communications filtre par identifiant de compte et refuse une réponse 
  expect((await a.load(read,{...args,clientId:'+2693210000'})).communicationRows).toBeNull();
  expect(read).not.toHaveBeenCalled();
 });
+
+test('B5 utilisateurs : annuaire complet au-delà de 2 000 comptes pour un rôle',async()=>{
+ const users=Array.from({length:2101},(_,i)=>({id:String(i),role:'agent_hub',full_name:'Agent '+i}));
+ const read=jest.fn(async url=>{
+  if(url.endsWith('/central/team-matrix'))return null;
+  const {searchParams}=new URL(url,'https://komerce.test');
+  const limit=Number(searchParams.get('limit')),offset=Number(searchParams.get('offset'));
+  return searchParams.get('role')==='agent_hub'?{total:users.length,users:users.slice(offset,offset+limit)}:{total:0,users:[]};
+ });
+ const result=await a.load(read,{caps,id:'users'});
+ expect(result.users).toHaveLength(2101);
+ expect(result.users.at(-1).name).toBe('Agent 2100');
+});
+
+test('B5 utilisateurs : une page répétée est refusée',async()=>{
+ const users=Array.from({length:100},(_,i)=>({id:String(i),role:'admin',full_name:'Compte '+i}));
+ const read=async url=>url.endsWith('/central/team-matrix')?null:{total:200,users};
+ const result=await a.load(read,{caps,id:'users'});
+ expect(result.users).toBeNull();
+});
