@@ -16,7 +16,7 @@ async function mount(page,session=caps,deny=false){
   if(req.method()!=='GET')return route.fulfill({status:405});
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(deny)return route.fulfill({status:403});
-  if(u.pathname===API+'/import-cockpit')return route.fulfill({json:{source_controls:[source],source_requests:[],lots:[{run_ref:RUN}],selected}});
+  if(u.pathname===API+'/import-cockpit')return route.fulfill({json:{source_controls:[source],source_requests:[{provider_name:'Fournisseur <test>',requested_label:'Connecteur souhaité',status:'connector_required'},{provider_name:'Ne pas présenter',requested_label:'Invalide',status:'active'}],lots:[{run_ref:RUN}],selected}});
   if(u.pathname===API+'/import-passages')return route.fulfill({json:{passages:[{run_ref:RUN,source_ref:'SRC-TEST',provider:'Fournisseur test',started_at:'2026-12-01',sourcing_status:'DONE',source_total:7,certified:3,discarded:2,action_required:1,catalogued:2}],offset:0,next_offset:null}});
   if(u.pathname===API+'/import-runs/'+RUN+'/population')return route.fulfill({json:{kind:'received',total:7,listed:1,items:[{supplier_product_id:'ART-TEST',product_name:'Article test',issue_label:'Retenu'}],unlisted:[{label:'Écartés dès la réception',count:6}]}});
   if(u.pathname===API+'/import-runs/'+RUN+'/items/ART-TEST')return route.fulfill({json:{run_ref:RUN,supplier_product_id:'ART-TEST',product_name:'Article test',candidate_ref:'KSC-TEST',product_ref:'KPR-TEST',certification:{outcome:'catalog_imported',sourcing_certified:true}}});
@@ -61,5 +61,17 @@ test('les actions signalées ouvrent le dossier source et reviennent au suivi',a
  await expect(f.getByText('KSC-TEST',{exact:true})).toBeVisible();
  await f.getByRole('button',{name:'← Retour',exact:true}).click();
  await expect(f.getByText('Donnée fournisseur manquante',{exact:true})).toBeVisible();
+ expect(calls.every(call=>call.method==='GET')).toBe(true);
+});
+
+test('Sources : demandes de connexion projetées sans les convertir en sources',async({page})=>{
+ const {f,calls}=await mount(page);
+ await f.getByRole('button',{name:'Sources',exact:true}).click();
+ await expect(f.getByRole('heading',{name:'Demandes de connexion'})).toBeVisible();
+ const row=f.getByRole('row').filter({hasText:'Fournisseur <test>'});
+ await expect(row.getByText('Connecteur souhaité',{exact:true})).toBeVisible();
+ await expect(row.getByText('À étudier · connecteur requis',{exact:true})).toBeVisible();
+ await expect(f.getByText('Ne pas présenter',{exact:true})).toHaveCount(0);
+ await expect(f.getByRole('heading',{name:'Fournisseur <test>'})).toHaveCount(0);
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });

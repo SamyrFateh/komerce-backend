@@ -34,7 +34,7 @@ const attrs=(fn,disabled=false)=>{
 function flowAttrs(v,ref){if(v==='source'&&srcRef(ref))return 'data-sl="source" data-ref="'+esc(ref)+'"';if(v==='population')return 'data-sl="population" data-ref="received"';if(v==='control')return 'data-sl="history"';return 'disabled';}
 function render(data){
  const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
- const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,filter:'',status:'',q:'',requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
+ const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,filter:'',status:'',q:'',requests:rows(c.source_requests).filter(r=>r?.status==='connector_required'&&str(r.provider_name)&&str(r.requested_label)).map(r=>({name:r.provider_name,label:r.requested_label}))},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
  const btn=(label,action,ref)=>'<button type="button" class="sl-btn" data-sl="'+esc(action)+'"'+(ref==null?'':' data-ref="'+esc(ref)+'"')+'>'+esc(label)+'</button>';
  e.actionLink=item=>item.ref?btn('Consulter le dossier','action-item',item.ref):'<span class="muted">Non projeté</span>';
@@ -48,7 +48,7 @@ function render(data){
  }else if(state.view==='item'){
   const i=data.item;
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]]));
- }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
+ }else if(state.tab==='sources')body=v.sources();
  else if(state.tab==='passages')body=v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
  else if(run){
   const count=run.counts.action;
