@@ -157,6 +157,7 @@ router.post('/markets/:marketCode/hub-invoices', ...centralFinance, async (req, 
     const { from, to, evidence_hash: evidenceHash } = req.body || {};
     const invoice = await withTransaction(client => hubInvoices.issue(client, {
       marketCode: req.params.marketCode, from, to, evidenceHash, actorId: req.user.id,
+      ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
     }), 'BEGIN ISOLATION LEVEL SERIALIZABLE');
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }
@@ -168,6 +169,7 @@ router.post('/markets/:marketCode/hub-invoices/:invoiceId/payment', ...centralFi
     const { amount_kmf: amountKmf, reference } = req.body || {};
     const invoice = await withTransaction(client => hubInvoices.recordPayment(client, {
       marketCode: req.params.marketCode, invoiceId: req.params.invoiceId, amountKmf, reference, actorId: req.user.id,
+      ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
     }));
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }

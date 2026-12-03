@@ -72,13 +72,21 @@ async function preview(db, { marketCode, from, to }) {
   return {...reviewed,adjustment_required,adjustment:projectHubAdjustment(reviewed.invoice,current)};
 }
 
-async function issue(db, { marketCode, from, to, evidenceHash, actorId }) {
+function assertInvoiceActor(actorId,expectedActor,recordedBy){
+  if(expectedActor!=null&&(!actorId||expectedActor!==actorId||(recordedBy!==undefined&&recordedBy!==actorId)))throw failure('HUB_INVOICE_ACTOR_CHANGED','Acteur de facturation modifié.',409);
+}
+
+async function issue(db, { marketCode, from, to, evidenceHash, actorId, expectedActor }) {
+  assertInvoiceActor(actorId,expectedActor);
   if (typeof evidenceHash !== 'string' || !/^[a-f0-9]{64}$/.test(evidenceHash)) {
     throw failure('HUB_INVOICE_EVIDENCE_REQUIRED', 'Rechargez et vérifiez le relevé.', 400);
   }
   const market = await loadMarket(db, marketCode, true);
   const checked = await review(db, { market, from, to });
-  if (checked.invoice?.evidence_hash === evidenceHash) return checked.invoice;
+  if (checked.invoice?.evidence_hash === evidenceHash) {
+    assertInvoiceActor(actorId,expectedActor,checked.invoice.issued_by||null);
+    return checked.invoice;
+  }
   if (!checked.can_issue || checked.evidence_hash !== evidenceHash) {
     throw failure('HUB_INVOICE_REVIEW_REQUIRED', 'Le relevé a changé ou la période est indisponible. Rechargez le relevé.');
   }
@@ -91,7 +99,8 @@ async function issue(db, { marketCode, from, to, evidenceHash, actorId }) {
   return present(invoice);
 }
 
-async function recordPayment(db, { marketCode, invoiceId, amountKmf, reference, actorId }) {
+async function recordPayment(db, { marketCode, invoiceId, amountKmf, reference, actorId, expectedActor }) {
+  assertInvoiceActor(actorId,expectedActor);
   if (typeof invoiceId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invoiceId)
       || typeof amountKmf !== 'string' || !/^\d{1,22}(?:\.\d{1,2})?$/.test(amountKmf)
       || typeof reference !== 'string' || !/^.{3,200}$/.test(reference.trim())) {
@@ -108,7 +117,10 @@ async function recordPayment(db, { marketCode, invoiceId, amountKmf, reference, 
     throw failure('HUB_INVOICE_PAYMENT_MISMATCH', 'Le montant reçu doit correspondre au total KMF de la facture.');
   }
   if (invoice.paid_at) {
-    if (invoice.payment_reference === reference.trim()) return present(invoice);
+    if (invoice.payment_reference === reference.trim()) {
+      assertInvoiceActor(actorId,expectedActor,invoice.paid_by||null);
+      return present(invoice);
+    }
     throw failure('HUB_INVOICE_ALREADY_PAID', 'La facture a déjà été réglée.');
   }
   const { rows: [paid] } = await db.query(

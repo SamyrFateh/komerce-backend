@@ -7,15 +7,20 @@ const walk=n=>[n,...n.children.flatMap(walk)];
 const mk=tag=>({tag,children:[],listeners:{},attributes:{},isConnected:true,appendChild(n){this.children.push(n);return n},replaceChildren(){for(const n of this.children.flatMap(walk))n.isConnected=false;this.children=[]},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,f){this.listeners[k]=f}});
 const doc={createElement:mk}, hash='a'.repeat(64),state={role:'finance',caps:{financePosting:true},market:'KM',scopes:['KM']};
 const issuePreview={can_issue:true,invoice:null,evidence_hash:hash,statement:{total_kmf:'40000.00',coverage:{status:'NO_CROSS_PERIOD_ATTRIBUTIONS'}}};
-const invoice={id:'i1',period_from:'2026-12-01',period_to:'2027-01-01',amount_kmf:'40000.00',status:'ISSUED',evidence_hash:hash};
-const paid={...invoice,status:'PAID',payment_reference:'BANK-1'};
+const actor='22222222-2222-4222-8222-222222222222';
+const invoice={id:'11111111-1111-4111-8111-111111111111',issued_by:actor,period_from:'2026-12-01',period_to:'2027-01-01',amount_kmf:'40000.00',status:'ISSUED',evidence_hash:hash};
+const paid={...invoice,status:'PAID',paid_by:actor,payment_reference:'BANK-1'};
 const ok=data=>({ok:true,json:async()=>data});
-async function setup(responses){
+async function setup(responses,mem=new Map()){
  const root=mk('div'),calls=[],busy=[];
- const fetch=async(url,o)=>{calls.push({url,...o});const x=responses.shift();if(x instanceof Error)throw x;return x;};
- const mounted=await api.mount({root,document:doc,fetch,state,confirm:()=>true,onBusyChange:v=>busy.push(v),now:new Date('2026-12-03T00:00:00Z')});
+ const storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const fetch=async(url,o)=>{
+  if(url==='/api/auth/me')return ok({id:actor,role:'finance'});
+  if(url.endsWith('/session/capabilities'))return ok({role:'finance',financePosting:true,financeMarkets:['KM']});
+  calls.push({url,...o});const x=responses.shift();if(x instanceof Error)throw x;return x;};
+ const mounted=await api.mount({root,document:doc,fetch,state,storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true,onBusyChange:v=>busy.push(v),now:new Date('2026-12-03T00:00:00Z')});
  const button=label=>walk(root).find(n=>n.tag==='button'&&n.textContent===label);
- return {root,calls,busy,button,mounted};
+ return {root,calls,busy,button,mounted,mem};
 }
 test('périmètre exact, sans rôle Finance seul ni marché ALL',()=>{
  expect(api.eligible(state)).toBe(true);
@@ -53,4 +58,23 @@ test('preuve non émissible et reçu incohérent : aucun faux succès',async()=>
  x=await setup([ok(issuePreview),ok({invoice:{...invoice,evidence_hash:'b'.repeat(64)}})]);
  await x.button('Émettre la facture').listeners.click();expect(x.mounted.locked()).toBe(true);
  expect(x.calls.length).toBe(2);expect(!!x.button('Confirmer la même opération')).toBe(true);
+});
+
+test('émission après remontage : même relevé, acteur et période, aucun nouvel envoi après accusé',async()=>{
+ const x=await setup([ok(issuePreview),Error('lost')]);await x.button('Émettre la facture').listeners.click();
+ expect(x.mem.size).toBe(1);
+ const y=await setup([ok({invoice}),Error('read')],x.mem);
+ expect(y.button('Émettre la facture')).toBe(undefined);
+ await y.button('Confirmer la même opération').listeners.click();
+ expect(y.calls[0].body).toBe(x.calls[1].body);
+ expect(y.calls[0].headers['X-Finance-Actor']).toBe(actor);
+ expect(y.mem.size).toBe(1);
+ const z=await setup([ok({invoice,can_issue:false})],x.mem);
+ await z.button('Relire la facture').listeners.click();
+ expect(z.calls.every(c=>c.method==='GET')).toBe(true);
+ expect(z.mem.size).toBe(0);
+});
+test('accusé d’un autre acteur refusé et preuve conservée',async()=>{
+ const x=await setup([ok(issuePreview),ok({invoice:{...invoice,issued_by:'other'}})]);
+ await x.button('Émettre la facture').listeners.click();expect(x.mem.size).toBe(1);expect(x.mounted.locked()).toBe(true);
 });
