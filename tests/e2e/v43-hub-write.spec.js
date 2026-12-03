@@ -346,14 +346,17 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
       patch(api);
       po=api.board.purchase_orders.find(p=>p.market==='KM');
       dossier=api.dossiers.KM.purchase_orders.find(p=>p.id===po.id);
-      Object.assign(po,{purchase_step:'draft', trigger_mode:'manual', sent_at:null, confirmed_at:null, amount:{value:120,currency:'EUR'}});
-      Object.assign(dossier,{status:'draft',trigger_mode:'manual',sent_at:null,supplier_order_id:null,authorizations:{}});
+      Object.assign(po,{purchase_step:'draft', trigger_mode:'whatsapp', sent_at:null, confirmed_at:null, amount:{value:120,currency:'EUR'}});
+      Object.assign(dossier,{status:'draft',trigger_mode:'whatsapp',sent_at:null,supplier_order_id:null,authorizations:{}});
     },
-    onWrite:async path=>{
+    onWrite:async (path, body)=>{
       if(path.endsWith('/authorize-commitment')){dossier.authorizations.commitment={currency:'EUR'};po.purchase_step='validation';}
       if(path.endsWith('/submit')){dossier.status='notified';po.purchase_step='engaged';}
       if(path.endsWith('/sent')){po.sent_at=dossier.sent_at='2026-12-03T10:00:00Z';po.purchase_step='sent';}
-      if(path.endsWith('/confirm')){po.confirmed_at='2026-12-03T10:05:00Z';dossier.status='confirmed';dossier.supplier_order_id='FOUR-1';}
+      if(path.endsWith('/confirm')){
+        if (!body.purchase_proof_ref || body.purchase_proof_ref.length<4) return {status:400,json:{code:'MANUAL_PURCHASE_PROOF_REQUIRED'}};
+        if (!body.seller_label) return {status:400,json:{code:'MANUAL_PURCHASE_SELLER_REQUIRED'}};
+        po.confirmed_at='2026-12-03T10:05:00Z';dossier.status='confirmed';dossier.supplier_order_id='FOUR-1';}
       if(path.endsWith('/authorize-payment'))dossier.authorizations.payment={currency:'EUR'};
       return {status:200,json:{ok:true}};
     }
@@ -367,9 +370,17 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
   const act=id=>page.locator('#app [data-do="'+id+'"]').click();
   await page.locator('#proof').fill('ENGAGEMENT-1'); await act('engage');
   await act('v4-launch');
-  await page.locator('#v15Channel').selectOption('email'); await act('po-sent');
+  await expect(page.locator('#v15Channel')).toHaveValue('whatsapp'); await act('po-sent');
   await page.locator('#v11Ref').fill('FOUR-1');
   await page.locator('#v11Notes').fill('Quantités confirmées');
+  await act('v11-confirm');
+  await expect(page.locator('#toast')).toContainText('justificatif d’achat');
+  expect(writes).toHaveLength(3);
+  await page.locator('#v11BuyProof').fill('FACTURE-ACHAT-1');
+  await act('v11-confirm');
+  await expect(page.locator('#toast')).toContainText('vendeur réel');
+  expect(writes).toHaveLength(3);
+  await page.locator('#v11Seller').fill('Boutique fournisseur A');
   await act('v11-confirm');
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   const purchase = page.locator('#app [data-do=v14-purchase]').first();
@@ -379,8 +390,8 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
   await expect(page.getByText('Règlement autorisé · suivi Finance.',{exact:true})).toBeVisible();
   expect(writes.map(x=>[x.path.split('/').at(-1),x.body])).toEqual([
     ['authorize-commitment',{proof_ref:'ENGAGEMENT-1',amount:120,currency:'EUR'}],
-    ['submit',{}], ['sent',{channel:'email'}],
-    ['confirm',{supplier_order_id:'FOUR-1',notes:'Quantités confirmées'}],
+    ['submit',{}], ['sent',{channel:'whatsapp'}],
+    ['confirm',{supplier_order_id:'FOUR-1',purchase_proof_ref:'FACTURE-ACHAT-1',seller_label:'Boutique fournisseur A',notes:'Quantités confirmées'}],
     ['authorize-payment',{proof_ref:'FACTURE-1',amount:100,currency:'EUR'}]
   ]);
 });

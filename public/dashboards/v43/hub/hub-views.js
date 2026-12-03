@@ -204,7 +204,7 @@
   }
   function purchaseActions(H, reference) {
     const p = H?.pos?.find(po => po.reference === reference);
-    if (!p?.status || !['auto', 'manual'].includes(p.mode) || !H.rights?.po) return '<p class="muted">Actions d’achat indisponibles pour ce dossier.</p>';
+    if (!p?.status || !['auto', 'manual', 'whatsapp'].includes(p.mode) || !H.rights?.po) return '<p class="muted">Actions d’achat indisponibles pour ce dossier.</p>';
     const field = (id, label) => inp(id, label, ' id="' + id + '" maxlength="240"');
     const action = (name, label) => '<button type="button" class="btn primary" data-do="' + name + '" data-id="' + E(reference) + '">' + label + '</button>';
     const amount = () => '<p>Montant du dossier · ' + (p.amount == null || !p.currency ? NP : E(p.amount) + ' ' + E(p.currency)) + '</p>';
@@ -217,11 +217,14 @@
     if (p.status === 'notified') {
       if (!p.sentAt) return p.mode === 'auto' ? '<p>En attente de la transmission via le fournisseur.</p>'
         : '<h2>Transmission fournisseur</h2><label class="field">Canal d’envoi<select id="v15Channel">'
-          + opt('', 'Choisir le canal') + opt('email', 'E-mail') + opt('whatsapp', 'WhatsApp') + opt('phone', 'Téléphone') + opt('other', 'Autre')
+          + (p.mode === 'whatsapp' ? '<option value="whatsapp" selected>WhatsApp</option>' : opt('', 'Choisir le canal') + opt('whatsapp', 'WhatsApp')) + opt('email', 'E-mail') + opt('phone', 'Téléphone') + opt('other', 'Autre')
           + '</select></label><p>Attestez l’envoi après transmission au fournisseur.</p>' + action('po-sent', 'Attester la transmission');
       return '<h2>Confirmation fournisseur</h2><p>' + E(p.ordered) + ' articles commandés. Confirmer atteste les quantités de la PO.</p>'
         + field('v11Ref', 'Référence fournisseur (facultative)') + field('v11Tracking', 'Numéro de suivi (facultatif)')
-        + field('v11BuyProof', 'Référence du justificatif (facultative)') + field('v11Notes', 'Note ou anomalie signalée (facultative)')
+        + (p.mode === 'auto' ? field('v11BuyProof', 'Référence du justificatif (facultative)')
+          : field('v11BuyProof', 'Référence du justificatif d’achat (obligatoire)')
+            + field('v11Seller', 'Vendeur réel (obligatoire)'))
+        + field('v11Notes', 'Note ou anomalie signalée (facultative)')
         + action('v11-confirm', 'Confirmer la commande fournisseur');
     }
     if (p.status === 'confirmed') {

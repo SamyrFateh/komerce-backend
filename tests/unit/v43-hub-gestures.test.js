@@ -18,7 +18,7 @@ describe('absence de mutation simulée', () => {
   test('chaque handler de geste appelle W.* et ne mute aucun état simulé (S.*, .state=, .box=, push)', () => {
     for (const [name, fn] of Object.entries(G.GESTURES)) {
       const code = fn.toString();
-      expect(code).toMatch(/\bW\.[a-zA-Z]+\(|\bmove\(W,/);
+      expect(code).toMatch(/\bW\.[a-zA-Z]+\(|\b(?:move|confirmation)\(W,/);
       expect(code).not.toMatch(/\bS\.|\.(state|box|stage|proof|weight|verified|identified)\s*=[^=]|\.push\(|\.splice\(|delete\s/);
     }
     expect(SRC).not.toMatch(/\bS\.[a-z]|localStorage|sessionStorage|indexedDB/);
@@ -266,4 +266,17 @@ test('une écriture confirmée dont la relecture échoue bloque les gestes suiva
   await G.run('v4-launch','PO-1',null,ctx);
   expect(invalidate).toHaveBeenCalledWith('Enregistré par le serveur ; relecture impossible.');
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+
+test.each(['manual','whatsapp'])('confirmation %s : preuve et vendeur requis sans ressaisie des quantités', mode=>{
+  const H={pos:[{id:'P1',reference:'PO-1',mode}]};
+  const fields={};
+  const c={$:selector=>({value:fields[selector]})};
+  const confirm=()=>G.GESTURES['v11-confirm'](W,H,c,'v11-confirm','PO-1')[0];
+  expect(confirm).toThrow(/justificatif/);
+  fields['#v11BuyProof']='PIÈCE-1';
+  expect(confirm).toThrow(/vendeur réel/);
+  fields['#v11Seller']='Vendeur constaté';
+  expect(confirm().body).toEqual({purchase_proof_ref:'PIÈCE-1',seller_label:'Vendeur constaté'});
 });

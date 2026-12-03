@@ -94,3 +94,16 @@ test('Exceptions : cinq états, historique serveur et clôture remplacement dist
 });
 
 test('Exceptions : décision confirmée par état ET référence de preuve',()=>{const {anomalyDecisionConfirmed}=require('../../public/dashboards/v43/hub/hub-views');const x={stage:'working',history:[{stage:'working',reference:'R'}]};expect(anomalyDecisionConfirmed(x,'take_charge','R')).toBe(true);expect(anomalyDecisionConfirmed(x,'take_charge','AUTRE')).toBe(false);expect(anomalyDecisionConfirmed({stage:'closed',resolution:'RECEP'},'close_replacement','RECEP')).toBe(true);});
+
+test('le dossier WhatsApp réutilise la confirmation manuelle avec preuve et vendeur obligatoires', () => {
+  const {purchaseActions} = require('../../scripts/v43-front/hub-views');
+  const pos = [{reference:'P1',status:'notified',mode:'whatsapp',ordered:2}];
+  const H = {pos,rights:{po:true}};
+  expect(purchaseActions(H,'P1')).toContain('value="whatsapp" selected');
+  pos[0].sentAt = '2026-12-03T10:00:00Z';
+  const confirmation = purchaseActions(H,'P1');
+  expect(confirmation).toContain('Référence du justificatif d’achat (obligatoire)');
+  expect(confirmation).toContain('Vendeur réel (obligatoire)');
+  expect(confirmation).toContain('2 articles commandés');
+  expect(confirmation).not.toContain('data-do="po-sent"');
+});

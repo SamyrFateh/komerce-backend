@@ -128,6 +128,15 @@
       matches.some(x=>x.product_sku_id&&String(x.product_sku_id)!==String(label.product_sku_id)))throw Error('QR article hors du dossier courant.');
     c.tell('QR article reconnu dans ce dossier. Preuve de collage non enregistrée.');
   }
+  function confirmation(W, p, c, fields) {
+    const purchase_proof_ref = val(c, '#v11BuyProof');
+    const seller_label = val(c, '#v11Seller');
+    if (p.mode === 'manual' || p.mode === 'whatsapp') {
+      if (purchase_proof_ref.length < 4) throw Error('Renseigner une référence de justificatif d’achat (4 caractères minimum).');
+      need(seller_label, 'Indiquer le vendeur réel.');
+    }
+    return [W.confirmPo(p.id, { ...fields, purchase_proof_ref, seller_label, notes: val(c, '#v11Notes') })];
+  }
   const GESTURES = {
     'article-issue':(W,H,c,a,id)=>{const {l}=labelTarget(H,c,id);return [W.issueArticleLabels(l.market,id)];},
     'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{reference:d.ref,hub_unit_ids:[]})];},
@@ -135,7 +144,7 @@
     'shipment-detach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,true);return [W.boxDetach(d.market,d.unit)];},
     engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
     'dir-pay': (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'payment', { proof_ref: val(c, '#dirPayProof'), amount: p.amount, currency: p.currency })]; },
-    buy: (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') })],
+    buy: (W, H, c, a, id) => confirmation(W, poRow(H, id), c, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') }),
     /** 2 « Valider l'achat / Lancer l'achat manuel » (V4) = soumission de la PO ; le canal `#v15Channel` n'est pas un champ du writer submit (corps vide) : ignoré. L'assistant V5 (v5-confirm) rappelle `buy` avec les champs du brouillon du module. */
     'v4-launch': (W, H, c, a, id) => [W.submitPo(poRow(H, id).id)],
     'po-sent': (W, H, c, a, id) => {
@@ -149,7 +158,7 @@
       return [W.authorize(p.id, 'payment', { proof_ref: need(val(c, '#v11PayProof'), 'Renseigner le justificatif de règlement.'), amount: need(val(c, '#v11PayAmount'), 'Renseigner le montant à autoriser.'), currency: p.commitmentCurrency })];
     },
     /** 5 « Enregistrer la confirmation fournisseur » (V11) : référence saisie = supplier_order_id (facultative côté serveur). */
-    'v11-confirm': (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#v11Ref'), tracking_number: val(c, '#v11Tracking'), purchase_proof_ref: val(c, '#v11BuyProof'), notes: val(c, '#v11Notes') })],
+    'v11-confirm': (W, H, c, a, id) => confirmation(W, poRow(H, id), c, { supplier_order_id: val(c, '#v11Ref'), tracking_number: val(c, '#v11Tracking') }),
     print: (W, H, c, a, id) => {
       const p = poRow(H, id), al = [...new Set((H.fillable || []).filter(f => f.purchase_order_id === p.id && f.market === p.market).map(f => f.allocation_id))];
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
@@ -214,28 +223,32 @@
       const closed=a==='seal'?{...activeScan}:null;
       const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
       if(closed)activeScan=null;
+      const unreadable = message => {
+        deps.invalidate?.(message);
+        return c.tell(message, true);
+      };
       try {
         await deps.reread();
         if(closed){
           const box=(deps.hub().boxes||[]).find(x=>x.market===closed.market&&x.id===closed.unit);
-          if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
+          if(!box||!['PACKED','DISPATCHED'].includes(box.state))return unreadable('Fermeture enregistrée ; état fermé non confirmé par la relecture.');
           if(deps.showManifest?.(box))return c.tell('KOMBOX fermée ; manifeste disponible.');
           return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.',true);
         }
         if(a==='article-issue'){
           const l=c.labelWork;
           const rows=(deps.hub().fillable||[]).filter(x=>x.market===l.market&&x.purchase_order_id===l.poId&&x.allocation_id===id);
-          if(!rows.length||rows.some(x=>!Number.isSafeInteger(x.issuedLabelCount)||x.issuedLabelCount<1))return c.tell('Émission enregistrée ; nombre d’étiquettes non confirmé par la relecture. Actualisez la page.',true);
+          if(!rows.length||rows.some(x=>!Number.isSafeInteger(x.issuedLabelCount)||x.issuedLabelCount<1))return unreadable('Émission enregistrée ; nombre d’étiquettes non confirmé par la relecture.');
         }
         if(departureReadback){
           const d=departureReadback,fresh=deps.hub();
           const ship=(fresh.shipments||[]).filter(s=>s.market===d.market&&s.reference===d.reference);
           const box=(fresh.boxes||[]).filter(x=>x.market===d.market&&x.id===d.unit);
           const confirmed=ship.length===1&&(a==='shipment-open'||(box.length===1&&(a==='shipment-attach'?box[0].shipment===d.reference&&box[0].shipmentStage==='hub_ready':box[0].shipment===null)));
-          if(!confirmed)return c.tell('Enregistré par le serveur ; résultat du départ non confirmé par la relecture. Actualisez la page.',true);
+          if(!confirmed)return unreadable('Enregistré par le serveur ; résultat du départ non confirmé par la relecture.');
         }
         c.tell('Enregistré par le serveur ; lecture rafraîchie.');
-      } catch (e) { deps.invalidate?.('Enregistré par le serveur ; relecture impossible.'); c.tell('Enregistré par le serveur ; relecture impossible.', true); }
+      } catch (e) { unreadable('Enregistré par le serveur ; relecture impossible.'); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }
   const api = { has, run, configure, GESTURES, GATE, sealProblem, isBusy:()=>busy };
