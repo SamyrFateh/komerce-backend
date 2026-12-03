@@ -289,3 +289,17 @@ test('cycle de vie central : préparation et relecture exacte, pas de fermeture 
  expect(a.centralMarketPlan('CG',base,'POST',body)).toBeNull();
  expect(a.centralMarketPlan('KM',base,'POST',{status:'CLOSED'})).toBeNull();
 });
+
+test('suspension du marché : is_active reste vrai ; mandat indépendant',()=>{
+ const market={id:'m1',code:'KM',is_active:true,lifecycle_status:'ACTIVE'};
+ const after={...market,lifecycle_status:'SUSPENDED'};
+ const p=a.centralMarketPlan('KM','/api/admin/markets/KM/lifecycle','POST',{status:'SUSPENDED'},{after});
+ expect(a.centralMarketAllowed(p,{market},{status:'SUSPENDED'})).toBe(true);
+ expect(p.verify({market:after})).toBe(true);
+ expect(p.verify({market:{...after,is_active:false}})).toBe(false);
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472';
+ const assignment={id,status:'ACTIVE'},before={market,assignment};
+ const q=a.centralMarketPlan('KM','/api/admin/markets/KM/assignment/status','POST',{status:'SUSPENDED'},{assignment_id:id,status:'SUSPENDED'});
+ expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},before)).toBe(true);
+ expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},{market,assignment:{id:'other'}})).toBe(false);
+});

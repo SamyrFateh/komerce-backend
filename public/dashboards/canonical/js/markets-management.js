@@ -347,6 +347,24 @@
     host.appendChild(section);
   }
 
+  function renderMandate(doc,cell,state,market,options){
+    if(!options.verifiedManagement||!state.gaps?.assignmentStatus)return;
+    const current=state.gaps.assignmentStatus;
+    const panel=el(doc,'section','kmc-markets-mgmt-proof');
+    panel.appendChild(el(doc,'h3','','Mandat opérationnel · '+current));
+    panel.appendChild(el(doc,'p','kmc-access-muted','Le mandat détermine les accès délégués. Il ne modifie pas le cycle de vie commercial du marché.'));
+    const targets=current==='ACTIVE'?['SUSPENDED','ENDED']:current==='SUSPENDED'?['ACTIVE','ENDED']:[];
+    if(!targets.length){cell.appendChild(panel);return;}
+    const form=el(doc,'form','kmc-markets-mgmt-form');
+    const status=field(doc,form,'assignment_status','Décision sur le mandat',null,[{value:'',label:'Choisir…'},...targets.map(value=>({value,label:({ACTIVE:'Reprendre le mandat',SUSPENDED:'Suspendre le mandat',ENDED:'Terminer le mandat (irréversible)'})[value]}))]);
+    status.required=true;
+    const reason=field(doc,form,'assignment_reason','Motif','text');reason.required=true;reason.maxLength=500;
+    const submit=el(doc,'button','kmc-access-button','Vérifier et confirmer');
+    submit.type='submit';submit.disabled=state.pending===true;
+    form.appendChild(submit);
+    form.addEventListener('submit',event=>{event.preventDefault();return options.onAssignment(market,status.value,reason.value);});
+    panel.appendChild(form);cell.appendChild(panel);
+  }
   function render(host, state, options) {
     const doc = options.document;
     host.replaceChildren();
@@ -433,6 +451,7 @@
           }
         }
         renderDeliveryProof(doc, cell, state, market, options);
+        renderMandate(doc,cell,state,market,options);
         detail.appendChild(cell);
         body.appendChild(detail);
       }
@@ -446,7 +465,7 @@
     const confirmImpl = options.confirm || ((message) => global.confirm(message));
     const state = { markets: [], gaps: null, feedback: '', feedbackTone: '', pending:false };
     let gapsSeq=0;
-    const ctx = { document: options.document || global.document,marketCode:options.marketCode||null };
+    const ctx = { document: options.document || global.document,marketCode:options.marketCode||null,verifiedManagement:options.verifiedManagement===true };
 
     async function load() {
       const payload = await request(fetchImpl, '/api/admin/markets');
@@ -562,6 +581,24 @@
       paint();
     };
 
+    ctx.onAssignment=async(market,target,reason)=>{
+      if(!ctx.verifiedManagement||state.pending||!['ACTIVE','SUSPENDED','ENDED'].includes(target)||!String(reason||'').trim())return;
+      state.pending=true;++gapsSeq;
+      try{
+        let warning='';
+        if(target==='ENDED'){
+          const exit=await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/exit-readiness');
+          if(exit.market_code!==market.code||exit.ready_to_end!==true)throw Error('Fin de mandat refusée : '+(exit.blockers||[]).join(', '));
+          warning=' Cette fin est irréversible. Litiges ouverts : '+(exit.open_disputes??'non projeté')+'. Contrôles non couverts par le serveur : '+(exit.not_covered||[]).join(', ')+'. Vérifier séparément ces éléments.';
+        }
+        if(!confirmImpl('Confirmer le mandat '+market.code+' → '+target+' ?'+warning))return;
+        await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/assignment/status',{method:'POST',body:{status:target,reason:String(reason).trim()}});
+        const refreshed=await ctx.onGaps(market);
+        state.feedback=refreshed?'Mandat '+market.code+' : '+target+'.':'Mandat à relire.';
+        state.feedbackTone=refreshed?'positive':'warning';
+      }catch(error){state.feedback=error.message;state.feedbackTone='critical';}
+      finally{state.pending=false;paint();}
+    };
     ctx.onAttest = async (market, payload) => {
       if(state.pending)return;
       state.pending=true;++gapsSeq;

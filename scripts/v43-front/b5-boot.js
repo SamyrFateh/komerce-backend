@@ -68,7 +68,7 @@ async function openCentralMarket(action){
    if(!adapter.centralMarketAllowed(plan,before,body))throw Error('Préparation ou transition non autorisée.');
    if(plan.kind==='assignment'&&body.status==='ENDED'){
     const exit=await checked(base+'/'+plan.code+'/exit-readiness');
-    if(exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
+    if(exit.market_code!==plan.code||exit.assignment?.id!==before.assignment.id||exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
    }
    if(!current())throw Error('Contexte modifié');
    uncertain=true;
@@ -97,7 +97,7 @@ async function openCentralMarket(action){
    }else status.textContent='Transition non exécutée. Consultez les prérequis.';
   }
  }catch(e){if(current()&&!uncertain)status.textContent=e.message;}
- try{if(current())await component.mount(root,{document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new'});}
+ try{if(current())await component.mount(root,{document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new',verifiedManagement:true});}
  catch(e){if(current())status.textContent=e.message;}
  finally{controlOpening=false;}
 }
