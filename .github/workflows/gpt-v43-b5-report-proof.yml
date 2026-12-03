@@ -29,6 +29,14 @@ jobs:
       - name: Generate contract with runtime routes
         env:
           JWT_SECRET: test-only-contract-secret-at-least-32-characters
+          META_WA_APP_SECRET: ci-test-meta-secret
+          STRIPE_SECRET_KEY: sk_test_ci_contract_placeholder
+          STRIPE_WEBHOOK_SECRET: whsec_ci_contract_placeholder
+          PAYPAL_CLIENT_ID: ci-test-paypal-client
+          PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
+          PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
+          AUTHKEY_API_KEY: ci-test-only
+          QR_SECRET: ci-test-qr-secret-at-least-32-characters
           DATABASE_URL: postgresql://unused:unused@localhost:5432/unused
         run: |
           node scripts/gen-route-registry.js
