@@ -335,3 +335,52 @@ test('Exceptions : agent Hub signale la ligne exacte sans notification et ne peu
  await page.locator('[data-anomaly-open="INC-1"]').click();
  await expect(page.locator('[data-anomaly-action]')).toHaveCount(0);
 });
+
+test('C2–C5 : la PO existante sépare engagement, lancement, transmission, confirmation et règlement', async ({page}) => {
+  test.setTimeout(18000);
+  const writes = [];
+  let po, dossier;
+  await mountHub(page, {
+    role:'agent_hub', seed, writes, markets:['KM'], grants:{purchase_commitment:true,supplier_payment:true},
+    patch:api=>{
+      patch(api);
+      po=api.board.purchase_orders.find(p=>p.market==='KM');
+      dossier=api.dossiers.KM.purchase_orders.find(p=>p.id===po.id);
+      Object.assign(po,{purchase_step:'draft', trigger_mode:'manual', sent_at:null, confirmed_at:null, amount:{value:120,currency:'EUR'}});
+      Object.assign(dossier,{status:'draft',trigger_mode:'manual',sent_at:null,supplier_order_id:null,authorizations:{}});
+    },
+    onWrite:async path=>{
+      if(path.endsWith('/authorize-commitment')){dossier.authorizations.commitment={currency:'EUR'};po.purchase_step='validation';}
+      if(path.endsWith('/submit')){dossier.status='notified';po.purchase_step='engaged';}
+      if(path.endsWith('/sent')){po.sent_at=dossier.sent_at='2026-12-03T10:00:00Z';po.purchase_step='sent';}
+      if(path.endsWith('/confirm')){po.confirmed_at='2026-12-03T10:05:00Z';dossier.status='confirmed';dossier.supplier_order_id='FOUR-1';}
+      if(path.endsWith('/authorize-payment'))dossier.authorizations.payment={currency:'EUR'};
+      return {status:200,json:{ok:true}};
+    }
+  });
+  await page.locator('[data-do=hub-review-tab][data-id=operations]').click();
+  const ticket=page.locator('#app .ticket[data-id='+JSON.stringify(po.reference)+']');
+  await expect(ticket).toBeVisible();
+  expect(writes).toEqual([]);
+  await expect(page.locator('[data-w=preparePo]')).toHaveCount(0);
+  await ticket.click();
+  const act=id=>page.locator('#app [data-do="'+id+'"]').click();
+  await page.locator('#proof').fill('ENGAGEMENT-1'); await act('engage');
+  await act('v4-launch');
+  await page.locator('#v15Channel').selectOption('email'); await act('po-sent');
+  await page.locator('#v11Ref').fill('FOUR-1');
+  await page.locator('#v11Notes').fill('Quantités confirmées');
+  await act('v11-confirm');
+  await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  const purchase = page.locator('#app [data-do=v14-purchase]').first();
+  await expect(purchase).toBeVisible(); await purchase.click();
+  await page.locator('#v11PayAmount').fill('100');
+  await page.locator('#v11PayProof').fill('FACTURE-1'); await act('v11-pay');
+  await expect(page.getByText('Règlement autorisé · suivi Finance.',{exact:true})).toBeVisible();
+  expect(writes.map(x=>[x.path.split('/').at(-1),x.body])).toEqual([
+    ['authorize-commitment',{proof_ref:'ENGAGEMENT-1',amount:120,currency:'EUR'}],
+    ['submit',{}], ['sent',{channel:'email'}],
+    ['confirm',{supplier_order_id:'FOUR-1',notes:'Quantités confirmées'}],
+    ['authorize-payment',{proof_ref:'FACTURE-1',amount:100,currency:'EUR'}]
+  ]);
+});

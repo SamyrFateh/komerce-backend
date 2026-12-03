@@ -138,8 +138,18 @@
     buy: (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') })],
     /** 2 « Valider l'achat / Lancer l'achat manuel » (V4) = soumission de la PO ; le canal `#v15Channel` n'est pas un champ du writer submit (corps vide) : ignoré. L'assistant V5 (v5-confirm) rappelle `buy` avec les champs du brouillon du module. */
     'v4-launch': (W, H, c, a, id) => [W.submitPo(poRow(H, id).id)],
+    'po-sent': (W, H, c, a, id) => {
+      const p = poRow(H, id);
+      if (p.status !== 'notified' || p.sentAt || p.mode === 'auto') throw Error('Cette PO ne peut pas être attestée envoyée manuellement.');
+      const channel = need(val(c, '#v15Channel'), 'Choisir le canal d’envoi.');
+      return [W.sentPo(p.id, { channel })];
+    },
+    'v11-pay': (W, H, c, a, id) => {
+      const p = poRow(H, id);
+      return [W.authorize(p.id, 'payment', { proof_ref: need(val(c, '#v11PayProof'), 'Renseigner le justificatif de règlement.'), amount: need(val(c, '#v11PayAmount'), 'Renseigner le montant à autoriser.'), currency: p.commitmentCurrency })];
+    },
     /** 5 « Enregistrer la confirmation fournisseur » (V11) : référence saisie = supplier_order_id (facultative côté serveur). */
-    'v11-confirm': (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#v11Ref') })],
+    'v11-confirm': (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#v11Ref'), tracking_number: val(c, '#v11Tracking'), purchase_proof_ref: val(c, '#v11BuyProof'), notes: val(c, '#v11Notes') })],
     print: (W, H, c, a, id) => {
       const p = poRow(H, id), al = [...new Set((H.fillable || []).filter(f => f.purchase_order_id === p.id && f.market === p.market).map(f => f.allocation_id))];
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
@@ -174,7 +184,7 @@
     'release-box': (W,H,c) => { activeScan=null; const bx=c.activeBox?.(); if(bx)c.select({id:null,group:bx.group}); c.tell('Poste libéré. Scanner une KOMBOX.'); },
   };
   /** Droits serveur (H.rights, lus de /api/hub/administration) : engagement et paiement = autorisations Hub ; false = non détenue (aucun envoi) ; null = non lu (le serveur tranche). Achat = rôle admin ou agent Hub. */
-  const GATE = { engage: 'commitment', 'dir-pay': 'payment', buy: 'po', 'v4-launch': 'po', 'v11-confirm': 'po' };
+  const GATE = { engage: 'commitment', 'dir-pay': 'payment', 'v11-pay': 'payment', 'po-sent': 'po', buy: 'po', 'v4-launch': 'po', 'v11-confirm': 'po' };
   const NOGRANT = { commitment: 'Autorisation d’engagement non détenue : elle est attribuée par l’Admin central (lecture serveur).', payment: 'Autorisation de paiement non détenue : elle est attribuée par l’Admin central (lecture serveur).', po: 'Consultation : ce rôle ne peut pas écrire les achats.' };
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */
@@ -191,7 +201,16 @@
       if(SELECTION[a]){try{await SELECTION[a](deps.W,H,c,id,deps.send);}catch(e){c.tell(e.message,true);}return;}
       let reqs;
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
-      for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
+      let written = false;
+      for (const r of reqs) {
+        const res = await deps.W.run(deps.send, r);
+        if (!res.ok) {
+          if (res.status === 0 || res.status >= 500) deps.invalidate?.('Résultat non confirmé.');
+          else if (written) deps.invalidate?.('Envoi partiellement enregistré.');
+          return c.tell((res.code ? res.code + ' · ' : '') + res.message, true);
+        }
+        written = true;
+      }
       const closed=a==='seal'?{...activeScan}:null;
       const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
       if(closed)activeScan=null;
@@ -216,7 +235,7 @@
           if(!confirmed)return c.tell('Enregistré par le serveur ; résultat du départ non confirmé par la relecture. Actualisez la page.',true);
         }
         c.tell('Enregistré par le serveur ; lecture rafraîchie.');
-      } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
+      } catch (e) { deps.invalidate?.('Enregistré par le serveur ; relecture impossible.'); c.tell('Enregistré par le serveur ; relecture impossible.', true); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }
   const api = { has, run, configure, GESTURES, GATE, sealProblem, isBusy:()=>busy };

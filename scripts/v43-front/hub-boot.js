@@ -12,7 +12,7 @@
     if (state.denied) { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle n’a pas accès au Hub.</p></section>'; return; }
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     const other = document.getElementById('other-actions');
-    const paint = () => { other.innerHTML = window.V43HubViews.gestures(state._hub); };
+    const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); };
     const W = window.V43HubWriter;
     const split = v => String(v || '').split('|');
     // Les listes capturées par le moteur au démarrage sont resynchronisées en place (même référence).
@@ -25,9 +25,15 @@
       Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh);
       window.V43HubApi.refresh(); paint();
     };
-    let otherBusy=false;
+    let otherBusy=false, writeBlocked=false;
+    const invalidate = message => {
+      writeBlocked = true;
+      app.innerHTML = '<section class="card"><h2>Relecture du Hub requise</h2><p role="status"></p></section>';
+      app.querySelector('[role="status"]').textContent = message + ' Actualisez la page avant toute autre écriture.';
+      other.innerHTML = '';
+    };
     const REQ = {
-      preparePo: f => W.preparePo(f), sentPo: f => W.sentPo(f.po, f), authorize: f => W.authorize(f.po, f.kind, f), confirmPo: f => W.confirmPo(f.po, f), receivePackage: f => W.receivePackage(f),
+      receivePackage: f => W.receivePackage(f),
       receiptQuality: f => { const [m, po] = split(f.target); return W.receiptQuality(m, f.unit_id, { ...f, purchase_order_id: po }); },
       physicalCode: f => W.physicalCode({ ...f, purchase_order_id: f.purchase_order_id }),
       issueArticleLabels: f => { const [m, alloc] = split(f.target); return W.issueArticleLabels(m, alloc); },
@@ -46,7 +52,7 @@
         return;
       }
       const b = ev.target.closest && ev.target.closest('[data-w]');
-      if (!b || b.disabled || otherBusy || window.V43HubGestures.isBusy()) return;
+      if (!b || b.disabled || writeBlocked || otherBusy || window.V43HubGestures.isBusy()) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const out = b.nextElementSibling;
@@ -54,9 +60,9 @@
       try {
       b.disabled = true; out.textContent = 'Envoi en cours…';
       const r = await W.run(fetch, REQ[kind](f));
-      if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (!r.ok) { if (r.status === 0 || r.status >= 500) { invalidate('Résultat non confirmé.'); return; } out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
       let msg = 'Enregistré par le serveur ; lecture rafraîchie.';
-      try { await reread(); } catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
+      try { await reread(); } catch (e) { invalidate('Enregistré par le serveur ; relecture impossible.'); return; }
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
       }finally{otherBusy=false;}
     });
@@ -85,7 +91,7 @@
       document.body.appendChild(dlg);manifestDialog=dlg;dlg.showModal();
       return true;
     }
-    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest, otherBusy:()=>otherBusy });
+    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest, invalidate, otherBusy:()=>otherBusy||writeBlocked });
     window.V43HubRender(state);
     // Le poste réel remplace uniquement le contenu du bloc de réception existant.
     // Aucun changement du rendu partagé Hub/Relais ni deuxième formulaire de contrôle.

@@ -21,7 +21,13 @@
     for (const [code, $d] of Object.entries($dossiers)) {
       if (!($caps.markets || []).some($m => $m.market_code === code)) continue;
       for(const $p of $d.purchase_orders||[]){
-        if(!pos.some(p=>p.market===code&&p.id===$p.id))continue;
+        const target = pos.find(p=>p.market===code&&p.id===$p.id);
+        if(!target)continue;
+        Object.assign(target, {
+          status: $p.status, sentAt: $p.sent_at, mode: $p.trigger_mode,
+          commitment: !!$p.authorizations?.commitment, commitmentCurrency: $p.authorizations?.commitment?.currency ?? null, payment: !!$p.authorizations?.payment,
+          ordered: ($p.lines || []).reduce((total, $l) => total + (Number($l.ordered) || 0), 0)
+        });
         for(const $l of $p.lines||[])if($l.line_id)anomalyLines.push({market:code,poId:$p.id,line:$l.line_id,product:$l.product??null,order:$l.order_ref??null});
       }
       for (const $s of $d.open_shipments || []) shipments.push({ market:code, reference:$s.reference, forwarder:$s.forwarder_name ?? null, mode:$s.transport_mode ?? null, boxCount:$s.box_count ?? null });

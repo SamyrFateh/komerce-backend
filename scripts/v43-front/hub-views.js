@@ -26,8 +26,6 @@
     const fl = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id + '|' + f.from_unit_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP) + ' · ×' + (f.quantity == null ? NP : f.quantity)));
     const al = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP)));
     return '<section class="card" data-v43-gestures><h2>Autres actions : gestes absents de la maquette</h2>'
-      + block('preparePo', 'Achats : préparer la PO', inp('supplier_id', 'Fournisseur (identifiant)') + inp('procurement_hub_ref', 'Référence d’achat Hub') + '<label class="field">Lignes (identifiants, un par ligne)<textarea name="line_ids" rows="2"></textarea></label>' + go('preparePo', 'Préparer la PO'))
-      + block('sentPo', 'Achats : déclarer la PO envoyée (preuve d’envoi non saisissable dans la maquette)', sel('po', 'PO', pos, 'Aucune PO') + inp('channel', 'Canal') + inp('supplier_order_id', 'Commande fournisseur') + inp('note', 'Note') + go('sentPo', 'Déclarer envoyée'))
       + block('receivePackage', 'Réception : scan du colis fournisseur hors contrôle par variante', inp('reference', 'Référence scannée') + inp('tracking_ref', 'Suivi transporteur') + inp('komerce_inbound_tag', 'Étiquette d’arrivée') + inp('location_ref', 'Emplacement') + go('receivePackage', 'Réceptionner'))
       + block('receiptQuality', 'Réception : étape qualité d’un colis reçu', sel('target', 'PO', poM, 'Aucune PO') + inp('unit_id', 'Réception (identifiant)') + inp('to_state', 'Étape (IDENTIFIED ou QUALITY_CHECKED)') + go('receiptQuality', 'Valider l’étape'))
       + block('physicalCode', 'Étiquetage : code physique (le scan d’étiquette de la maquette n’a ni preuve ni variante)', sel('purchase_order_id', 'PO', pos, 'Aucune PO') + inp('product_sku_id', 'Variante produit (identifiant)') + inp('code', 'Code')
@@ -204,6 +202,36 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  function purchaseActions(H, reference) {
+    const p = H?.pos?.find(po => po.reference === reference);
+    if (!p?.status || !['auto', 'manual'].includes(p.mode) || !H.rights?.po) return '<p class="muted">Actions d’achat indisponibles pour ce dossier.</p>';
+    const field = (id, label) => inp(id, label, ' id="' + id + '" maxlength="240"');
+    const action = (name, label) => '<button type="button" class="btn primary" data-do="' + name + '" data-id="' + E(reference) + '">' + label + '</button>';
+    const amount = () => '<p>Montant du dossier · ' + (p.amount == null || !p.currency ? NP : E(p.amount) + ' ' + E(p.currency)) + '</p>';
+    if (p.status === 'draft') {
+      if (p.commitment) return '<h2>Achat fournisseur</h2>' + action('v4-launch', 'Lancer l’achat');
+      return '<h2>Engagement d’achat</h2>' + amount() + (H.rights.commitment === true
+        ? field('proof', 'Justificatif d’engagement') + action('engage', 'Autoriser l’engagement')
+        : '<p>En attente de l’autorisation d’engagement.</p>');
+    }
+    if (p.status === 'notified') {
+      if (!p.sentAt) return p.mode === 'auto' ? '<p>En attente de la transmission via le fournisseur.</p>'
+        : '<h2>Transmission fournisseur</h2><label class="field">Canal d’envoi<select id="v15Channel">'
+          + opt('', 'Choisir le canal') + opt('email', 'E-mail') + opt('whatsapp', 'WhatsApp') + opt('phone', 'Téléphone') + opt('other', 'Autre')
+          + '</select></label><p>Attestez l’envoi après transmission au fournisseur.</p>' + action('po-sent', 'Attester la transmission');
+      return '<h2>Confirmation fournisseur</h2><p>' + E(p.ordered) + ' articles commandés. Confirmer atteste les quantités de la PO.</p>'
+        + field('v11Ref', 'Référence fournisseur (facultative)') + field('v11Tracking', 'Numéro de suivi (facultatif)')
+        + field('v11BuyProof', 'Référence du justificatif (facultative)') + field('v11Notes', 'Note ou anomalie signalée (facultative)')
+        + action('v11-confirm', 'Confirmer la commande fournisseur');
+    }
+    if (p.status === 'confirmed') {
+      if (p.payment) return '<p>Règlement autorisé · suivi Finance.</p>';
+      return '<h2>Règlement fournisseur</h2>' + amount() + (H.rights.payment === true && p.commitment && p.commitmentCurrency
+        ? field('v11PayAmount', 'Montant à autoriser (' + E(p.commitmentCurrency) + ')') + field('v11PayProof', 'Justificatif de règlement') + action('v11-pay', 'Autoriser le règlement')
+        : '<p>Autorisation de règlement en attente.</p>');
+    }
+    return '';
+  }
+  const api = { purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

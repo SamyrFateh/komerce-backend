@@ -46,6 +46,8 @@ const TEXTS = [
   ['T22-team-states', " · simulation'", "'", 3],
   ['T23-kc-legacy', 'Anciens dépôts simulés à rapprocher', 'Anciens dépôts à rapprocher', 1],
   // T24 : point d'appel unique des gestes. Le dispatcher final du module servi délègue les boutons de la MAQUETTE à V43HubGestures (W.* puis relecture) ; ctx = lecteurs seulement + sélection de poste (KOMBOX active, état d'affichage, aucune donnée métier).
+  ['T26-purchase-navigation', "action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);", "action=function(a,id,b){if(a==='v14-purchase'||a==='v14-physical'){const p=po(id);if(!isDir()||!p||!marketOK(p.market)||!df(p))return tell('Dossier indisponible.',true);if(view==='board'||view==='management'){d8Origin=view==='management'?'management':'direction';priorityScroll=window.scrollY;}v14PurchaseFocus=a==='v14-purchase'?id:null;v12Panel='';open(id);window.scrollTo(0,0);return;}if(READ_ONLY.has(a))return actionReadOnly(a,id,b);", 1],
+  ['T25-purchase-actions', "v12Action=function(p,f){if(f.mode!=='manual'||(v6Pending(p)&&v6Risk(p).active&&!v6Verified(p)))return v27PrevView(p,f);", "v12Action=function(p,f){if(window.V43HubViews&&INIT._hub)return window.V43HubViews.purchaseActions(INIT._hub,p.id);if(f.mode!=='manual'||(v6Pending(p)&&v6Risk(p).active&&!v6Verified(p)))return v27PrevView(p,f);", 1],
   ['T24-gesture-dispatch', "return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};", "if(window.V43HubGestures&&window.V43HubGestures.has(a))return window.V43HubGestures.run(a,id,b,{po,box,unit,$,tell,activeBox,render,select:bx=>{activeByActor[S.actor]=bx.id;packFilter=bx.group;render();}});return tell('Indisponible ici : ce geste n’a pas de writer serveur à ce poste.',true);};", 1],
 ];
 

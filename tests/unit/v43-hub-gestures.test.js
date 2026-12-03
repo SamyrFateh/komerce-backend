@@ -253,3 +253,17 @@ describe('C10 : émission réelle et contrôle d’identité sans écriture',()=
   expect(()=>G.GESTURES['article-issue'](W,H,ctx(),'article-issue','OTHER')).toThrow(/Allocation/);
  });
 });
+
+test('une écriture confirmée dont la relecture échoue bloque les gestes suivants', async () => {
+  const H = { rights:{po:true}, pos:[{id:'P1',reference:'PO-1'}] };
+  const ctx = { tell:jest.fn(), $:()=>null };
+  const send = jest.fn(async () => ({ok:true,status:200,json:async()=>({})}));
+  const reread = jest.fn(async()=>{throw Error('GET indisponible');});
+  let blocked = false;
+  const invalidate = jest.fn(()=>{blocked=true;});
+  G.configure({ W, send, reread, hub:()=>H, invalidate, otherBusy:()=>blocked });
+  await G.run('v4-launch','PO-1',null,ctx);
+  await G.run('v4-launch','PO-1',null,ctx);
+  expect(invalidate).toHaveBeenCalledWith('Enregistré par le serveur ; relecture impossible.');
+  expect(send).toHaveBeenCalledTimes(1);
+});
