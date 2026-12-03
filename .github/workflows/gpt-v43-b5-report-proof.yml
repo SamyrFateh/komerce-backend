@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'edaccbd24d4cdb8358b180996d84dfffb46dacc6'
+          ref: 'fd9674a578f25ff0222165440a86b94380341592'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,16 +26,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Committed generated assets equal canonical rebuild
+      - name: Generate contract with runtime routes
+        env:
+          JWT_SECRET: test-only-contract-secret-at-least-32-characters
+          DATABASE_URL: postgresql://unused:unused@localhost:5432/unused
         run: |
-          test "$(git rev-parse HEAD)" = "edaccbd24d4cdb8358b180996d84dfffb46dacc6"
-          node scripts/v43-front-build.js
-          git diff --exit-code -- public/dashboards/v43
-          test -z "$(git ls-files --others --exclude-standard public/dashboards/v43)"
-      - name: Shared convergence contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-render.test.js
-      - name: Canonical quick preflight against convergence
-        run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
-      - run: npx playwright install --with-deps chromium
-      - name: Targeted shell and B5 functional paths
-        run: npx playwright test v43-shell v43-b5 --grep-invert 'pixel' --workers=1
+          node scripts/gen-route-registry.js
+          npm run contract:generate
+          git diff --stat -- docs/contract
+          git diff -- docs/contract/openapi.json docs/contract/DEBT.md
+          node -e 'const fs=require("fs"),crypto=require("crypto");for(const p of ["docs/contract/openapi.json","docs/contract/DEBT.md"]){const b=fs.readFileSync(p);console.log("CONTRACTSHA",p,crypto.createHash("sha256").update(b).digest("hex"))}'
