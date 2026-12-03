@@ -281,9 +281,20 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
   }
 });
 
+// Lecture de sa propre déclaration, avec exactement la même autorité que le POST.
+router.get('/market/:marketCode/deposits/operation/:operationKey', requireDepositAction, requireDepositMarketAccess, async (req,res,next)=>{
+  try {
+    const deposits=require('../services/cash-deposit-service');
+    const proof=await deposits.declarationProof(db,{agentId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey});
+    if(!proof)return res.status(404).json({code:'deposit_operation_not_found',error:'Déclaration introuvable.'});
+    res.set('Cache-Control','private, no-store');
+    return res.json({market:req.workspaceMarket.code,actor_id:req.user.id,proof:{request:proof.request,deposit_ref:proof.deposit_ref,kind:proof.movement_kind,amount_kmf:proof.amount_kmf,status:proof.status}});
+  }catch(error){return sendWorkspaceError(error,res,next);}
+});
+
 router.post('/market/:marketCode/deposits', requireDepositAction, rejectClientAgentAuthority, requireDepositMarketAccess, async (req, res, next) => {
   try {
-    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req));
+    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req), {key:req.get('Idempotency-Key'),actor:req.get('X-Custody-Actor')});
     return res.status(201).json({ ok: true, action: 'create_cash_deposit', result });
   } catch (err) {
     return sendWorkspaceError(err, res, next);

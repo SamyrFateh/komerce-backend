@@ -369,11 +369,11 @@ function asWorkspaceError(err) {
 
 // Remise de garde : le remettant est la session ; relais lié au Market, ou personne habilitée
 // (cash.custody.receive, vérifiée par la route et la base). Le Market vient de la route.
-async function createDeposit(payload, market, actor = {}) {
+async function createDeposit(payload, market, actor = {}, recovery = {}) {
   const resolved = requireMarket(market);
   if (actor.role === 'agent_relais') await resolveActorRelaisInMarket(actor.id, resolved.id);
   try {
-    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload });
+    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload, operationKey: recovery.key, expectedActor: recovery.actor });
     return {
       deposit_ref: deposit.deposit_ref,
       kind: deposit.movement_kind,
