@@ -62,6 +62,17 @@
     });
     window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub });
     window.V43HubRender(state);
+    // Le générateur conserve le bouton de la référence initialement désactivé.
+    // Les champs réels du poste, et eux seuls, commandent son activation.
+    const updateSeal=()=>{
+      const btn=app.querySelector('[data-do="seal"]'), check=app.querySelector('#sealChecked'), weight=app.querySelector('#weight'), status=app.querySelector('#sealStatus');
+      if(!btn||!check||!weight||!status)return;
+      const G=window.V43HubGestures;
+      const reason=G.sealProblem(state._hub,btn.dataset.id,check.checked&&!check.disabled,weight.value);
+      btn.disabled=G.isBusy()||!!reason;
+      status.textContent=reason||'Contrôle physique confirmé · poids renseigné. Document manifeste non disponible.';
+    };
+    for(const type of ['input','change'])app.addEventListener(type,ev=>{if(['weight','sealChecked'].includes(ev.target.id))updateSeal();});
     paint();
     window.addEventListener('message', e => {
       if (e.origin === location.origin && e.source === window.parent && e.data && e.data.type === 'km-v43-market' && window.V43HubApi) window.V43HubApi.setMarket(e.data.market);

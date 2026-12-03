@@ -70,6 +70,17 @@
     const payload = { allocation_id: target.allocation_id, box_reference_scan: boxScan, evidence_method: 'SCAN', evidence_code: code, quantity: 1 };
     return fill ? [W.boxFill(m, sb.id, { ...payload, from_unit_id: target.from_unit_id })] : [W.boxUnfill(m, sb.id, payload)];
   }
+  function sealProblem(H,id,checked,weight){
+    const matches=(H?.boxes||[]).filter(x=>x.reference===id&&x.market===activeScan?.market&&x.id===activeScan?.unit);
+    if(!H?.canWrite||matches.length!==1)return 'Scanner d’abord la KOMBOX active.';
+    const box=matches[0];
+    if(['PACKED','DISPATCHED'].includes(box.state))return 'KOMBOX déjà fermée.';
+    if(!(box.contents||[]).some(x=>Number(x.quantity)>0))return 'Ajouter au moins un article.';
+    if(!checked)return 'Confirmer le contrôle physique avant fermeture.';
+    const n=Number(String(weight??'').trim().replace(',','.'));
+    if(!Number.isFinite(n)||n<=0||n>100000)return 'Renseigner un poids réel positif.';
+    return '';
+  }
   const GESTURES = {
     engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
     'dir-pay': (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'payment', { proof_ref: val(c, '#dirPayProof'), amount: p.amount, currency: p.currency })]; },
@@ -94,8 +105,10 @@
     },
     seal: (W, H, c, a, id) => {
       const bx = need(c.box(id), 'KOMBOX inconnue.'), c0 = c.$('#sealChecked');
-      if (!c0 || !c0.checked) throw new Error('Confirmer le contrôle physique avant fermeture.');
-      return [W.boxClose(marketOfGroup(bx.group), srvBox(H, bx).id, { box_reference_scan: boxEvidence(H,c,bx), weight_kg: val(c, '#weight') })];
+      const code=boxEvidence(H,c,bx), weight=val(c,'#weight');
+      const problem=sealProblem(H,id,c0?.checked&&!c0.disabled,weight);
+      if(problem)throw Error(problem);
+      return [W.boxClose(marketOfGroup(bx.group), srvBox(H, bx).id, { box_reference_scan: code, weight_kg: weight })];
     },
   };
   /** Sélection de poste : aucune écriture ni persistance, le scan est résolu sur le serveur. */
@@ -122,10 +135,19 @@
       let reqs;
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
-      if(a==='seal')activeScan=null;
-      try { await deps.reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
+      const closed=a==='seal'?{...activeScan}:null;
+      if(closed)activeScan=null;
+      try {
+        await deps.reread();
+        if(closed){
+          const box=(deps.hub().boxes||[]).find(x=>x.market===closed.market&&x.id===closed.unit);
+          if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
+          return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.');
+        }
+        c.tell('Enregistré par le serveur ; lecture rafraîchie.');
+      } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }
-  const api = { has, run, configure, GESTURES, GATE };
+  const api = { has, run, configure, GESTURES, GATE, sealProblem, isBusy:()=>busy };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubGestures = api;
 })(typeof window !== 'undefined' ? window : globalThis);

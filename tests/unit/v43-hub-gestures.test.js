@@ -69,6 +69,10 @@ describe('boutons de la maquette -> requêtes', () => {
     expect((await req('scan-unit', 'KM-BOX-1', lookup))[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/fill', body: { allocation_id: 'AL1', box_reference_scan: 'KQ1_' + 'A'.repeat(32), evidence_method: 'SCAN', evidence_code: 'CODE-1', quantity: 1, from_unit_id: 'FU1' } });
     expect(lookup).toHaveBeenCalledWith('/api/admin/workspaces/operations/market/KM/labels/resolve?code=CODE-1', expect.objectContaining({ method: 'GET' }));
     expect((await req('remove-unit', 'ART-1', labelReply('AL2')))[0]).toMatchObject({ url: '/api/admin/workspaces/operations/market/KM/boxes/BU/unfill', body: { allocation_id: 'AL2', evidence_code: 'CODE-1' } });
+    expect(G.sealProblem(H,'KM-BOX-1',false,'4.5')).toMatch(/contrôle physique/);
+    for(const bad of ['',0,-1,'abc',100001])expect(G.sealProblem(H,'KM-BOX-1',true,bad)).toMatch(/poids réel positif/);
+    expect(G.sealProblem({...H,boxes:[{...H.boxes[0],contents:[]}]},'KM-BOX-1',true,4.5)).toMatch(/Ajouter au moins un article/);
+    expect(G.sealProblem(H,'KM-BOX-1',true,4.5)).toBe('');
     expect(req('seal', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/close', body: { box_reference_scan: 'KQ1_' + 'A'.repeat(32), weight_kg: 4.5 } });
     await expect(req('scan-unit', 'KM-BOX-1', labelReply('UNKNOWN'))).rejects.toThrow(/absent des allocations/);
     const duplicate = { ...H, fillable: [...H.fillable, { ...H.fillable[1], from_unit_id: 'FU2' }] };
