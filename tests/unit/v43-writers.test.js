@@ -42,17 +42,18 @@ describe('W relais', () => {
     expect(R.receiveShipment('KM', 'EXP-1', { box_reference: 'KB-1', declare_unreceived: true }).body).toEqual({ box_reference: 'KB-1', declare_unreceived: true });
     expect(R.receiveShipment('KM', 'EXP-1', { confirm_whole_shipment: true }).body).toEqual({ confirm_whole_shipment: true });
   });
-  test('receiveParcel, session, collect, confirmCash : routes et corps exacts', () => {
+  test('receiveParcel, session de retrait V35, confirmCash : routes et corps exacts ; plus de circuit hérité scans/collect', () => {
     expect(R.receiveParcel('KM', 'P-1', { reason: 'other', note: 'qr abîmé' })).toEqual({ method: 'POST', url: OP + '/parcels/P-1/receive', body: { reason: 'other', note: 'qr abîmé' } });
     expect(R.receiveParcel('KM', 'P-1', { reason: 'offline', note: '' }).body).toEqual({ reason: 'offline' });
     expect(R.sessionOpen({ credential: ' tok ' })).toEqual({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: 'tok' } });
     expect(R.sessionScan('s-1', { code: 'ART-1' })).toEqual({ method: 'POST', url: '/api/pickup/client-session/s-1/scan', body: { code: 'ART-1' } });
     expect(R.sessionConfirm('s-1')).toEqual({ method: 'POST', url: '/api/pickup/client-session/s-1/confirm', body: {} });
-    expect(R.collect({ pickup_code: 'AB12-CD34' })).toEqual({ method: 'POST', url: '/api/scans/collect', body: { pickup_code: 'AB12-CD34' } });
+    expect(R.collect).toBeUndefined();
+    expect(require('fs').readFileSync(require.resolve('../../scripts/v43-front/relay-writer.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//, '')).not.toMatch(/scans\/collect|pickup_code/);
     expect(R.confirmCash('KM', 'ORD-1')).toEqual({ method: 'POST', url: OP + '/orders/ORD-1/confirm-cash', body: {} });
   });
   test('run : refus du serveur tel quel (403, 409, 429) ; message de repli neutre sans corps', async () => {
-    const req = R.collect({ pickup_code: 'x' });
+    const req = R.sessionScan('s-1', { code: 'x' });
     for (const [st, code] of [[403, 'FORBIDDEN'], [409, 'PICKUP_CODE_INVALID'], [429, 'PICKUP_SESSION_AGENT_LOCKED']]) expect(await R.run(reply(st, { code, message: 'm' + st }), req)).toEqual({ ok: false, status: st, code, message: 'm' + st });
     expect(await R.run(jest.fn(async () => ({ ok: false, status: 500, json: async () => { throw new Error('x'); } })), req)).toEqual({ ok: false, status: 500, code: null, message: 'Refusé par le serveur (500).' });
   });

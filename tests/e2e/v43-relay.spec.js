@@ -206,10 +206,7 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   expect(writes[1]).toEqual({ method: 'POST', path: '/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive', body: { scanned_labels: ['LBL-1', 'LBL-2'], proof_ref: 'PR-1' } });
   expect(reads.filter(u => u.endsWith('/relay-shipments')).length).toBe(before + 1);
   await tab(page, 'Remise client');
-  const co = page.locator('[data-wform="collect"]');
-  await co.locator('[name=pickup_code]').fill('AB12-CD34');
-  await co.locator('[data-w=collect]').click();
-  await expect(page.locator('[data-wform="collect"] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await expect(page.locator('[data-wform="collect"]')).toHaveCount(0);
   const se = page.locator('[data-wform="session"]');
   await se.locator('[name=credential]').fill('TOK-1');
   await se.locator('[data-w=sessionOpen]').click();
@@ -219,6 +216,6 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   await expect(page.locator('[data-wform="session"] [data-w=sessionScan] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await page.locator('[data-wform="session"] [data-w=sessionConfirm]').click();
   await expect(page.locator('[data-wform="session"] [data-w=sessionConfirm] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  expect(writes.slice(2).map(w => [w.path, w.body])).toEqual([['/api/scans/collect', { pickup_code: 'AB12-CD34' }], ['/api/pickup/client-session/open', { credential: 'TOK-1' }],
+  expect(writes.slice(2).map(w => [w.path, w.body])).toEqual([['/api/pickup/client-session/open', { credential: 'TOK-1' }],
     ['/api/pickup/client-session/sess-1/scan', { code: 'ART-1' }], ['/api/pickup/client-session/sess-1/confirm', {}]]);
 });
