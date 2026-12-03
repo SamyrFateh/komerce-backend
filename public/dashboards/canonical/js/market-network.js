@@ -33,7 +33,7 @@
  *   - GET/POST/PUT/suspend/activate network/providers     → provider.manage (capacité unique)
  */
 (function bootMarketNetwork(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, requestImpl = null } = {}) {
 
   let mounting = false;
 
@@ -45,6 +45,7 @@
   }
 
   async function request(url, options = {}) {
+    if(requestImpl)return requestImpl(url,options);
     const response = await global.fetch(url, {
       method: options.method || 'GET',
       credentials: 'include',
@@ -466,9 +467,9 @@
   }
 
   global.KomerceMarketNetwork = Object.freeze({
-    mount: ({ root, marketCode = null } = {}) => {
+    mount: ({ root, marketCode = null, requestImpl = null } = {}) => {
       if (!root) throw new Error('market-network_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, requestImpl }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');

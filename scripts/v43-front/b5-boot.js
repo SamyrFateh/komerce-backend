@@ -55,23 +55,56 @@ function openMarketManager(kind,code){
   ?state?.providerMarkets?.find(entry=>entry.code===code):id==='markets'?state?.selected:null;
  const canManage=kind==='team'?marketDetails?.teamActions:kind==='provider'?marketDetails?.canManage:kind==='network'&&marketDetails?.networkActions;
  const component=kind==='team'?window.KomerceMarketTeam:window.KomerceMarketNetwork;
- if(!canManage||!component||main.querySelector('dialog[open]'))return;
- const dialog=document.createElement('dialog');
- const root=document.createElement('div');
- root.className='kmc-workspace';
- root.setAttribute('aria-live','polite');
- const close=document.createElement('button');
- close.type='button';
- close.className='button';
- close.textContent='Fermer';
- close.addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{dialog.remove();if(state&&(id==='providers'||state.selected?.code===marketDetails.code))draw();},{once:true});
- dialog.append(close,root);
- main.append(dialog);
- dialog.showModal();
- component.mount({root,marketCode:marketDetails.code}).then(()=>{
-  if(!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
- }).catch(()=>{root.textContent='Gestion indisponible pour ce marché.';});
+ if(!canManage||!component||marketDetails.code!==code||main.querySelector('dialog[open]'))return;
+ const v=version,dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
+ root.className='kmc-workspace';root.setAttribute('aria-live','polite');status.setAttribute('role','status');
+ close.type='button';close.className='button';close.textContent='Fermer';
+ let active=true,busy=false,uncertain=false;
+ const current=()=>active&&v===version&&root.isConnected;
+ const prefix='/api/market-delegation/markets/'+code+'/';
+ const readPaths=kind==='team'?['team']:['network/relais','network/providers','network/relais-agents'];
+ const read=async url=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const data=await response.json().catch(()=>null);
+  if(!current())throw Error('Contexte fermé ou modifié');
+  if(!response.ok||!data)throw Object.assign(Error(data?.error||'Lecture refusée'),{status:response.status,code:data?.code});
+  if(url!=='/api/admin/dashboard/context'&&url!==prefix+'network/relais-agents'&&data?.market?.code!==code)throw Error('Marché relu divergent');
+  return data;
+ };
+ const requestImpl=async(url,options={})=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const method=options.method||'GET';
+  if(method==='GET'){
+   if(url!=='/api/admin/dashboard/context'&&!readPaths.some(p=>url===prefix+p))throw Error('Lecture hors périmètre');
+   return read(url);
+  }
+  const plan=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body);
+  if(!plan||busy||uncertain)throw Error('Geste indisponible : relisez le dossier avant reprise.');
+  busy=true;close.disabled=true;
+  try{
+   const fresh=await read(plan.authorityUrl||plan.url);
+   if(!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c)))throw Error('Droits insuffisants.');
+   if(!current())throw Error('Contexte modifié');
+   uncertain=true;
+   const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:options.body==null?undefined:JSON.stringify(options.body)});
+   const receipt=await response.json().catch(()=>null);
+   if(!current())throw Error('Contexte modifié');
+   if(!response.ok||receipt?.success!==true)throw Object.assign(Error(receipt?.error||'Accusé indisponible'),{status:response.status,code:receipt?.code});
+   const proof=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body,receipt);
+   if(!proof||!(proof.verify(await read(proof.url))))throw Error('Accusé reçu, état non confirmé par la relecture.');
+   uncertain=false;status.textContent='État relu sur le marché '+code+'.';
+   return receipt;
+  }catch(e){if(current())status.textContent=uncertain?'Décision non confirmée. Fermez puis rouvrez le dossier avant toute reprise.':e.message;throw e;}
+  finally{busy=false;close.disabled=false;}
+ };
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+ dialog.append(close,status,root);main.append(dialog);dialog.showModal();
+ component.mount({root,marketCode:marketDetails.code,requestImpl}).then(()=>{
+  if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
+ }).catch(()=>{if(current())root.textContent='Gestion indisponible pour ce marché.';});
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-manager]');

@@ -173,5 +173,48 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderRefe
   if(id==='communications')data.communications=await loadCommunications(fetchJson,market,{orderReference,clientId}).catch(()=>null);
   return{...build({caps,id,market,tab,data}),caps};
 }
-const api={build,load};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;
+// An existing mutation and the independent canonical read that proves its result.
+function managementPlan(market,kind,url,method,body,receipt){
+ if(!/^[A-Z]{2}$/.test(market)||!['team','network','provider'].includes(kind))return null;
+ const prefix='/api/market-delegation/markets/'+market+'/';
+ if(typeof url!=='string'||!url.startsWith(prefix))return null;
+ const p=url.slice(prefix.length).split('/');
+ const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(x);
+ const set=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&[...x].sort().every((v,i)=>v===[...y].sort()[i]);
+ const plan=(reader,capabilities,verify)=>({url:prefix+reader,capabilities,verify:d=>d?.market?.code===market&&Boolean(verify(d))});
+ if(kind==='team'&&p[0]==='team'){
+  if(method==='POST'&&p.length===2&&p[1]==='invitations'&&Array.isArray(body?.capabilities)&&typeof body.email==='string'){
+   const email=body.email.trim().toLowerCase();
+   if(receipt?.kind==='membership'){
+    const id=receipt.membership?.id||receipt.membership?.membership_id;
+    return plan('team',['team.invite'],d=>uuid(id)&&d.members?.some(m=>m.membership_id===id&&m.status==='ACTIVE'&&String(m.email).toLowerCase()===email&&set(m.capabilities,receipt.capabilities)));
+   }
+   const id=receipt?.invitation?.id;
+   return plan('team',['team.invite'],d=>uuid(id)&&d.invitations?.some(i=>i.id===id&&i.status==='PENDING'&&String(i.email).toLowerCase()===email&&set(i.requested_capabilities,body.capabilities)));
+  }
+  if(method==='PUT'&&p.length===3&&uuid(p[1])&&p[2]==='capabilities'&&Array.isArray(body?.capabilities))
+   return plan('team',['team.grant','team.revoke'],d=>d.members?.some(m=>m.membership_id===p[1]&&m.status==='ACTIVE'&&set(m.capabilities,body.capabilities)));
+  if(method==='DELETE'&&p.length===2&&uuid(p[1]))return plan('team',['team.revoke'],d=>d.members?.some(m=>m.membership_id===p[1]&&m.status==='REVOKED'));
+  if(method==='DELETE'&&p.length===3&&p[1]==='invitations'&&uuid(p[2]))return plan('team',['team.revoke'],d=>d.invitations?.some(i=>i.id===p[2]&&i.status==='REVOKED'));
+  return null;
+ }
+ if(kind==='team'||p[0]!=='network')return null;
+ const relay=p[1]==='relais',provider=p[1]==='providers';
+ if((!relay&&!provider)||(kind==='provider'&&!provider))return null;
+ const reader='network/'+p[1],field=relay?'relais':'provider',rows=p[1];
+ if(method==='POST'&&p.length===2){
+  const id=receipt?.[field]?.id;
+  return plan(reader,[relay?'network.create':'provider.manage'],d=>uuid(id)&&d[rows]?.some(x=>x.id===id&&x.name===receipt[field].name&&x.phone===receipt[field].phone&&(relay?x.is_active===true:x.status===receipt[field].status)));
+ }
+ if(!uuid(p[2]))return null;
+ if(method==='POST'&&p.length===4&&['activate','suspend'].includes(p[3])){
+  const active=p[3]==='activate';
+  return plan(reader,[relay?(active?'network.update':'network.suspend'):'provider.manage'],d=>d[rows]?.some(x=>x.id===p[2]&&(relay?x.is_active===active:x.status===(active?'active':'suspended'))));
+ }
+ if(relay&&method==='POST'&&p.length===4&&p[3]==='agents'&&uuid(body?.user_id)){
+  return {url:prefix+'network/relais-agents',authorityUrl:prefix+reader,capabilities:['network.update'],verify:d=>Array.isArray(d?.agents)&&d.agents.some(x=>x.id===body.user_id&&x.relais_id===p[2])};
+ }
+ return null;
+}
+const api={build,load,managementPlan};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;
 })(typeof window!=='undefined'?window:globalThis);

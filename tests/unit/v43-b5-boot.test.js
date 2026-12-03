@@ -33,7 +33,7 @@ test('les gestionnaires montés dans le dossier marché réutilisent les dépend
  for(const script of ['admin-context','market-team','market-network']){
   expect(html).toContain('/dashboards/canonical/js/'+script+'.js');
  }
- expect(src).toContain('component.mount({root,marketCode:marketDetails.code})');
+ expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl})');
 });
 
 test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{

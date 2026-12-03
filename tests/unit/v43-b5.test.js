@@ -252,3 +252,18 @@ test('gestion centrale des invitations : autorité explicite et absence de lectu
  expect(result.canManageUsers).toBe(false);
  expect(calls).not.toContain('/api/admin/users/markets');
 });
+
+test('plans de gestion bornés et relectures exactes',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',p='/api/market-delegation/markets/KM/';
+ const plan=a.managementPlan('KM','team',p+'team/'+id+'/capabilities','PUT',{capabilities:['team.read']});
+ expect(plan.capabilities).toEqual(['team.grant','team.revoke']);
+ const data={market:{code:'KM'},members:[{membership_id:id,status:'ACTIVE',capabilities:['team.read']}]};
+ expect(plan.verify(data)).toBe(true);
+ expect(plan.verify({...data,market:{code:'CG'}})).toBe(false);
+ expect(plan.verify({...data,members:[{...data.members[0],capabilities:['team.grant']}]})).toBe(false);
+ expect(a.managementPlan('KM','provider',p+'network/relais','POST',{})).toBeNull();
+ const revoke=a.managementPlan('KM','team',p+'team/'+id,'DELETE');
+ expect(revoke.verify({market:{code:'KM'},members:[{membership_id:id,status:'REVOKED'}]})).toBe(true);
+ const agent=a.managementPlan('KM','network',p+'network/relais/'+id+'/agents','POST',{user_id:id});
+ expect(agent.verify({agents:[{id,relais_id:id}]})).toBe(true);
+});
