@@ -92,7 +92,7 @@ module.exports = {
       'migrations/364_shipment_relay_receipts.sql',
       'migrations/427_hub_opaque_scan_labels.sql',
       'migrations/450_hub_supplier_receipt_quality.sql',
-      'migrations/464_hub_box_departure_proof.sql',
+      'migrations/465_hub_box_departure_proof.sql',
     ],
     docs: [
       'docs/doctrine/DOCTRINE_DENSITE_VALEUR.md',
