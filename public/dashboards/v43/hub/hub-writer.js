@@ -35,6 +35,7 @@
   const issueBoxLabel = (m, unit, f) => post(ops(m, 'labels/boxes/' + e(s(unit)) + '/issue'), only({}, f, ['relais_id']));
   /** Impression d'étiquettes = GET : ouverture d'un document, jamais un writer. */
   const printUrl = (m, kind, id) => ops(m, 'labels/' + (kind === 'boxes' ? 'boxes' : 'articles') + '/' + e(s(id)) + '/print');
+  const resolveLabel = (m, code) => ({ method: 'GET', url: ops(m, 'labels/resolve') + '?' + new URLSearchParams({ code: s(code) }), body: undefined });
   const createBox = (m, f) => post(ops(m, 'boxes'), only({}, f, ['reference']));
   const moveBody = (f, withSource) => {
     const b = { allocation_id: s(f.allocation_id), box_reference_scan: s(f.box_reference_scan), evidence_method: s(f.evidence_method).toUpperCase(), quantity: s(f.quantity) === '' ? undefined : Number(s(f.quantity)) };
@@ -57,6 +58,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, receiptCheck, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, receiptCheck, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);
