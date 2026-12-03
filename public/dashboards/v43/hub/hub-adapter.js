@@ -19,8 +19,15 @@
     const pos = [], boxes = [], fillable = [];
     for (const $p of $board.purchase_orders || []) pos.push({ id: $p.id, reference: $p.reference, market: $p.market, amount: $p.amount ? $p.amount.value : null, currency: $p.amount ? $p.amount.currency : null });
     for (const [code, $d] of Object.entries($dossiers)) {
-      for (const $b of $d.boxes || []) boxes.push({ market: code, id: $b.unit_id, reference: $b.reference, state: $b.state, shipment: $b.shipment_ref || null,
-        contents: ($b.contents || []).map($c => ({ allocation_id: $c.allocation_id, order: $c.order_ref, quantity: $c.qty })) });
+      for (const $b of $d.boxes || []) boxes.push({ market: code, id: $b.unit_id, reference: $b.reference, state: $b.state, shipment: $b.shipment_ref || null, gross_weight_kg: $b.gross_weight_kg ?? null,
+        contents: ($b.contents || []).map($c => {
+          // Jointure de lecture exacte (PO + ligne), jamais par libellé de produit ou commande seule.
+          const $po = ($d.purchase_orders || []).find(p => p.id === $c.purchase_order_id);
+          const $line = $c.line_id ? ($po?.lines || []).find(l => l.line_id === $c.line_id) : null;
+          const boardPo = pos.find(p => p.market === code && p.id === $c.purchase_order_id);
+          return { allocation_id: $c.allocation_id, order: $c.order_ref, quantity: $c.qty, po: boardPo?.reference ?? $po?.ref ?? null,
+            product: $line?.product ?? null, relay: $c.relais_code ?? null, rail: $c.requested_transport_rail ?? null };
+        }) });
       for (const $f of $d.fillable || []) fillable.push({ market: code, allocation_id: $f.allocation_id, from_unit_id: $f.from_unit_id, from_ref: $f.from_unit_ref, order: $f.order_ref, product: $f.product || null,
         quantity: $f.quantity, purchase_order_id: $f.purchase_order_id, product_sku_id: $f.product_sku_id, relais_id: $f.relais_id || null });
     }

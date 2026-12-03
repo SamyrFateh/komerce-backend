@@ -60,7 +60,32 @@
       try { await reread(); } catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
     });
-    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub });
+    let manifestDialog=null, selectedMarket=state._context?.market||'ALL';
+    function closeManifest(){if(manifestDialog){manifestDialog.close();manifestDialog.remove();manifestDialog=null;}}
+    function showManifest(box){
+      if(!state._hub.canWrite||!state._hub.markets.includes(box.market)||(selectedMarket!=='ALL'&&selectedMarket!==box.market))return false;
+      const markup=window.V43HubViews.boxManifest(box);
+      if(!markup)return false;
+      closeManifest();
+      const dlg=document.createElement('dialog');
+      dlg.className='card';dlg.setAttribute('aria-labelledby','kombox-manifest-title');
+      dlg.innerHTML=markup+'<div class="footrow"><button type="button" class="btn" data-manifest-print>Imprimer le manifeste</button><button type="button" class="btn" data-manifest-close>Fermer</button></div><p data-manifest-status role="status"></p>';
+      dlg.querySelector('[data-manifest-close]').addEventListener('click',closeManifest);
+      dlg.addEventListener('cancel',e=>{e.preventDefault();closeManifest();});
+      dlg.querySelector('[data-manifest-print]').addEventListener('click',()=>{
+        if(manifestDialog!==dlg)return;
+        const w=window.open('','_blank');
+        if(!w){dlg.querySelector('[data-manifest-status]').textContent='Fenêtre d’impression bloquée.';return;}
+        w.opener=null;
+        w.document.title='Manifeste KOMBOX';
+        const content=w.document.importNode(dlg.querySelector('[data-kombox-manifest]'),true);
+        w.document.body.replaceChildren(content);
+        w.focus();w.print();
+      });
+      document.body.appendChild(dlg);manifestDialog=dlg;dlg.showModal();
+      return true;
+    }
+    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub, showManifest });
     window.V43HubRender(state);
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
@@ -70,12 +95,17 @@
       const G=window.V43HubGestures;
       const reason=G.sealProblem(state._hub,btn.dataset.id,check.checked&&!check.disabled,weight.value);
       btn.disabled=G.isBusy()||!!reason;
-      status.textContent=reason||'Contrôle physique confirmé · poids renseigné. Document manifeste non disponible.';
+      status.textContent=reason||'Contrôle physique confirmé · poids renseigné. Prêt à fermer et éditer le manifeste.';
     };
     for(const type of ['input','change'])app.addEventListener(type,ev=>{if(['weight','sealChecked'].includes(ev.target.id))updateSeal();});
     paint();
     window.addEventListener('message', e => {
-      if (e.origin === location.origin && e.source === window.parent && e.data && e.data.type === 'km-v43-market' && window.V43HubApi) window.V43HubApi.setMarket(e.data.market);
+      if (e.origin === location.origin && e.source === window.parent && e.data && e.data.type === 'km-v43-market' && window.V43HubApi) {
+        const market=e.data.market;
+        if(market!=='ALL'&&!state._hub.markets.includes(market))return;
+        if(market!==selectedMarket)closeManifest();
+        selectedMarket=market;window.V43HubApi.setMarket(market);
+      }
     });
     window.parent.postMessage({ type: 'km-v43-hub-ready' }, location.origin);
   } catch (err) {

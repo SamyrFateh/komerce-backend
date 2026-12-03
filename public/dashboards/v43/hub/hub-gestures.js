@@ -143,7 +143,8 @@
         if(closed){
           const box=(deps.hub().boxes||[]).find(x=>x.market===closed.market&&x.id===closed.unit);
           if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
-          return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.');
+          if(deps.showManifest?.(box))return c.tell('KOMBOX fermée ; manifeste disponible.');
+          return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.',true);
         }
         c.tell('Enregistré par le serveur ; lecture rafraîchie.');
       } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
