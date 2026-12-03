@@ -658,12 +658,42 @@ describe('GET /api/pickup/status/:orderId', () => {
     expect(res.status).toBe(404);
   });
 
+  function appAs(user) {
+    const a = express();
+    a.use(express.json());
+    a.use((req, res, next) => { req.user = user; next(); });
+    jest.isolateModules(() => { a.use('/api/pickup', require('../../routes/pickup-secret')); });
+    return a;
+  }
+  const ORDER_R1 = { id: 'O1', reference: 'ORD1', status: 'available', total_kmf: 5000, relais_id: 'R1',
+    tracking_phone: '+2690000000', payer_name: 'Payeur', client_name: 'Client' };
+
+  test('agent relais : 403 si la commande appartient à un autre relais (aucune donnée renvoyée)', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [ORDER_R1] });
+    const res = await request(appAs({ id: 'a2', role: 'agent_relais', relais_id: 'R2' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(403);
+    expect(res.body).not.toHaveProperty('tracking');
+    expect(res.body).not.toHaveProperty('client_name');
+  });
+
+  test('agent relais sans relais affecté : 403', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...ORDER_R1, relais_id: null }] });
+    const res = await request(appAs({ id: 'a3', role: 'agent_relais' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(403);
+  });
+
+  test('admin : lecture autorisée quel que soit le relais', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [ORDER_R1] });
+    const res = await request(appAs({ id: 'adm', role: 'admin' })).get('/api/pickup/status/O1');
+    expect(res.status).toBe(200);
+  });
+
   test('masque le last4, ne renvoie jamais le code complet', async () => {
     mockQuery.mockResolvedValueOnce({
-      rows: [{ reference: 'ORD1', status: 'available', total_kmf: 5000, pickup_secret_last4: 'XY12', pickup_secret_created_at: '2026-06-01' }],
+      rows: [{ reference: 'ORD1', status: 'available', total_kmf: 5000, relais_id: 'R1', pickup_secret_last4: 'XY12', pickup_secret_created_at: '2026-06-01' }],
     });
 
-    const res = await request(app).get('/api/pickup/status/O1');
+    const res = await request(appAs({ id: 'a1', role: 'agent_relais', relais_id: 'R1' })).get('/api/pickup/status/O1');
 
     expect(res.status).toBe(200);
     expect(res.body.secret.last4).toBe('XY12');
