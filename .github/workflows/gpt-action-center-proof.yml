@@ -1,0 +1,34 @@
+name: Action center read-only proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-action-center-readonly
+    paths:
+      - '.github/workflows/gpt-action-center-proof.yml'
+permissions:
+  contents: read
+jobs:
+  action-center:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '39c15a1d24a7f12b54de22612728ce1fa52684de'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Scoped read and lifecycle tests
+        run: |
+          test "$(git rev-parse HEAD)" = "39c15a1d24a7f12b54de22612728ce1fa52684de"
+          npx jest --runInBand --no-coverage tests/unit/signal-admin-service.test.js tests/unit/action-center-workspace.test.js tests/unit/admin-action-center-route.test.js tests/unit/canonical-action-center-boundary.test.js tests/unit/parcel-reference-action-center-regression.test.js
+      - name: Canonical quick preflight
+        run: npm run pr:preflight -- --quick --base cfbfa87999881c412059304f6d6c176d1dd21a35
