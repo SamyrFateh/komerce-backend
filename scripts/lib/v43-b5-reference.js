@@ -58,6 +58,7 @@ function extractB5(js,ast,sha){
       t('config-note','Aucun changement de configuration n’est simulé ici.','Aucun changement de configuration depuis cette vue.');
     }
     if(id==='providers'){
+      t('providers-market-rows', "panel('Fournisseurs',link('Sourcing','Sources et fournisseurs · gestion contextuelle','sourcing'))", `(E.providerMarkets===null?E.notProjected():E.providerMarkets.map(m=>panel('Prestataires · '+esc(m.code),(m.rows===null?E.notProjected():simpleTable(['Prestataire','État'],m.rows))+(m.canManage?'<button class="button" data-b5-market-manager="provider" data-market-code="'+esc(m.code)+'">Gérer les prestataires</button>':''))).join(''))`);
       t('network-source','Object.entries(auditRelays).filter(([m])=>visibleMarkets().includes(m)).flatMap(([m,rs])=>rs.map(r=>[r.name,m,r.address,r.state]))','E.networkRows');
       t('providers-role',"role!=='admin'",'!E.central');
       t('network-missing',"simpleTable(['Relais','Marché','Adresse','État'],rows)","(rows===null?E.notProjected():simpleTable(['Relais','Marché','Adresse','État'],rows))");

@@ -238,6 +238,20 @@
     }
     return '';
   }
-  const api = { purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  function boardConsultation(state, market = 'ALL', query = '') {
+    const rows = state.rows.filter(order => (market === 'ALL' || market === order.market)
+      && String(order.reference ?? '').toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')));
+    const columns = ['Référence', 'Marché', 'Étape', 'État', 'Attendu'];
+    const values = rows.map(order => [order.reference, order.market, order.phase, order.status, order.expected]);
+    return '<section class="card"><h2>Suivi des commandes au Hub</h2>'
+      + '<div><label>Marché <select id="hub-consultation-market">'
+      + [['ALL','Tous les marchés'],...state.markets.map(code => [code,'Marché ' + code])]
+        .map(([code,label]) => '<option value="' + E(code) + '"' + (code === market ? ' selected' : '') + '>' + E(label) + '</option>').join('')
+      + '</select></label> <label>Référence <input id="hub-consultation-reference" value="' + E(query) + '"></label></div>'
+      + '<table><thead><tr>' + columns.map(column => '<th>' + E(column) + '</th>').join('')
+      + '</tr></thead><tbody>' + (values.length ? values.map(cells => '<tr>' + cells.map(cell => '<td>' + E(cell ?? 'Non projeté') + '</td>').join('') + '</tr>').join('')
+        : '<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>') + '</tbody></table></section>';
+  }
+  const api = { boardConsultation, purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

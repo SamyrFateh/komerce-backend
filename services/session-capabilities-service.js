@@ -36,8 +36,9 @@ const DESTINATION_RULES = Object.freeze({
   // B5 : only the existing read authorities, no delegated writer or central role.
   communications: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
   markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
+  providers: { roles: ['admin'], delegated: ['network.read', 'provider.manage'], delegatedRoles: ['market_operator'] },
   settings: { roles: ['admin'], delegated: 'market_config.read', delegatedRoles: ['market_operator'] },
-  hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },
+  hub: { roles: ['admin', 'agent_hub', 'agent_relais', 'finance', 'sourcing', 'support'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
   eco: { roles: ['admin'], delegated: 'pricing.read' },
@@ -45,7 +46,7 @@ const DESTINATION_RULES = Object.freeze({
   shipping: { roles: ['agent_transitaire'] },
 });
 const CENTRAL_ONLY = Object.freeze(['shipping', 'sourcing',
-  'markets', 'settings', 'providers', 'communications']);
+  'markets', 'settings', 'communications']);
 const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
   'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
 
@@ -60,7 +61,8 @@ function destinationsFor({ role, markets }) {
   const out = new Set();
   if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
   for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
-    if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated) && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
+    const delegated = [rule.delegated].flat().some(capability => held.has(capability));
+    if (rule.roles.includes(role) || (delegated && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
   }
   return DESTINATION_ORDER.filter(d => out.has(d));
 }

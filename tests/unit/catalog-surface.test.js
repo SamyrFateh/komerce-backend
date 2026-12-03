@@ -17,3 +17,52 @@ test('un délégué ne peut lire le catalogue que sur un marché avec catalog.re
   await expect(adapter.loadMarket(fetchJson, 'CG')).resolves.toEqual({ denied: true });
   expect(fetchJson.mock.calls).toEqual([['/api/market-delegation/session/capabilities']]);
 });
+
+describe('décision d’exposition sur le marché', () => {
+  const id = '8d881e23-6ba7-4b54-b106-9f4e61d98472';
+  const caps = { role: 'market_operator', destinations: ['catalog'], markets: [
+    { market_code: 'KM', capabilities: ['catalog.read'] },
+  ] };
+  const authorized = { market_codes: ['KM'] };
+  const exposure = (status, editable = true) => ({
+    market: { code: 'KM', currency: 'KMF' },
+    actor_capabilities: editable ? ['catalog.expose'] : ['catalog.read'],
+    exposure: [{ product_id: id, commercial_exposure: status, decision_recorded: true }],
+    review_queue: { items: [{ product_id: id }] },
+  });
+
+  test.each([
+    ['enable', 'DISABLED', 'ENABLED', 'PUT', '/catalog/exposure/', { commercial_exposure: 'ENABLED' }],
+    ['disable', 'ENABLED', 'DISABLED', 'PUT', '/catalog/exposure/', { commercial_exposure: 'DISABLED' }],
+    ['validate', 'DISABLED', 'ENABLED', 'POST', '/catalog/review/', {}],
+  ])('%s relit le droit puis confirme le résultat sur le même produit', async (action, initial, final, method, segment, body) => {
+    const fetchJson = jest.fn()
+      .mockResolvedValueOnce(caps).mockResolvedValueOnce(authorized).mockResolvedValueOnce(exposure(initial))
+      .mockResolvedValueOnce(caps).mockResolvedValueOnce(authorized).mockResolvedValueOnce(exposure(final));
+    const request = jest.fn().mockResolvedValue({});
+    const result = await adapter.decide(fetchJson, request, { market: 'KM', id, action });
+    const suffix = action === 'validate' ? '/validate' : '';
+    expect(request.mock.calls).toEqual([['/api/market-delegation/markets/KM' + segment + id + suffix, method, body]]);
+    expect(fetchJson).toHaveBeenCalledTimes(6);
+    expect(result.confirmed).toBe(true);
+  });
+
+  test('un lecteur ne peut pas déclencher de décision, même avec une référence valide', async () => {
+    const fetchJson = jest.fn().mockResolvedValueOnce(caps).mockResolvedValueOnce(authorized)
+      .mockResolvedValueOnce(exposure('DISABLED', false));
+    const request = jest.fn();
+    const result = await adapter.decide(fetchJson, request, { market: 'KM', id, action: 'enable' });
+    expect(result.refused).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test('la perte de réponse relit sans répéter la décision', async () => {
+    const fetchJson = jest.fn()
+      .mockResolvedValueOnce(caps).mockResolvedValueOnce(authorized).mockResolvedValueOnce(exposure('DISABLED'))
+      .mockResolvedValueOnce(caps).mockResolvedValueOnce(authorized).mockResolvedValueOnce(exposure('ENABLED'));
+    const request = jest.fn().mockRejectedValue(new Error('offline'));
+    const result = await adapter.decide(fetchJson, request, { market: 'KM', id, action: 'enable' });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ confirmed: true, feedback: 'Réponse de la décision indisponible.' });
+  });
+});

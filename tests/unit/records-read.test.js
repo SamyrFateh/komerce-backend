@@ -38,3 +38,27 @@ test.each([
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/market-delegation/session/capabilities', endpoint]);
   expect(main.innerHTML).toContain('Liste');
 });
+
+test('le raccourci de signal ouvre uniquement une commande dans le contexte opérations autorisé',async()=>{
+ const origin='https://komerce.test';
+ const parent={postMessage:jest.fn()};
+ const listeners={};
+ const main={addEventListener:jest.fn()};
+ const caps={role:'market_operator',destinations:['orders'],markets:[
+  {market_code:'KM',capabilities:['dashboard.market.read','operations.read']},
+  {market_code:'CG',capabilities:['dashboard.market.read']},
+ ]};
+ const fetch=jest.fn(async url=>({ok:true,json:async()=>url.includes('/session/')?caps:
+  {order:{reference:'K123456',market:{code:'KM'}}}}));
+ const V43RecordsView=()=>({labels:{orders:['Synthèse']},tabs:()=>'',panel:()=>'',infoRows:()=>''});
+ const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ const window={parent,V43RecordsView,addEventListener:(name,fn)=>{listeners[name]=fn;}};
+ await vm.runInNewContext(code,{window,document,fetch,location:{origin},AbortController,URLSearchParams,clearTimeout});
+ listeners.message({origin,source:parent,data:{type:'km-v43-records-market',market:'CG',reference:'K123456',orderMarket:'CG'}});
+ await new Promise(setImmediate);
+ expect(fetch.mock.calls.map(([url])=>url)).not.toContain('/api/admin/entities/orders/K123456');
+ listeners.message({origin,source:parent,data:{type:'km-v43-records-market',market:'KM',reference:'K123456',orderMarket:'KM'}});
+ await new Promise(setImmediate);
+ expect(fetch.mock.calls.map(([url])=>url)).toContain('/api/admin/entities/orders/K123456');
+ expect(main.innerHTML).toContain('Commande 360');
+});

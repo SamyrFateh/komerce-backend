@@ -14,7 +14,7 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
   const origin = 'https://komerce.test';
   const parent = { postMessage: jest.fn() };
   const listeners = {};
-  const elements = { main: { addEventListener: jest.fn() }, 'other-actions': {} };
+  const elements = { main: { addEventListener: jest.fn() }, 'other-actions': { addEventListener: jest.fn() } };
   const load = jest.fn().mockResolvedValue({ body: 'Catalogue', others: '' });
   const window = { parent, V43CatalogSurface: { load }, V43CatalogAdapter: adapter,
     addEventListener: (name, fn) => { listeners[name] = fn; } };

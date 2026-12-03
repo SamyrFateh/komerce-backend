@@ -557,6 +557,8 @@ module.exports = {
       'dashboards/v43/v43-render.js',
       'dashboards/v43/v43-data.js',
       'dashboards/v43/v43-boot.js',
+      'dashboards/v43/purchase/index.html',
+      'dashboards/v43/purchase/purchase-boot.js',
       'dashboards/v43/hub/index.html',
       'dashboards/v43/hub/hub.css',
       'dashboards/v43/hub/hub-render.js',

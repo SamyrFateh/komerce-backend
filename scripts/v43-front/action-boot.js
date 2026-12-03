@@ -28,6 +28,23 @@
     note.placeholder = 'Motif de résolution';
     note.maxLength = 500;
     form.append(title, status);
+    const refMatch = /^\/admin\/orders\/([A-Za-z0-9_-]{1,80})$/.exec(row.href || '');
+    const poMatch = /^\/admin\/workspaces\/purchasing\?po=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(row.href || '');
+    const central = state.caps?.role === 'admin';
+    const market = state.market;
+    const operationsRead = state.caps?.markets?.some(entry =>
+      entry.market_code === market && entry.capabilities?.includes('operations.read'));
+    const destination = refMatch && state.caps?.destinations?.includes('orders') && (central || operationsRead)
+      ? { type: 'km-v43-order-open', reference: refMatch[1], orderMarket: market }
+      : poMatch && central && state.caps?.contextual?.includes('purchase')
+        ? { type: 'km-v43-purchase-open', po: poMatch[1] } : null;
+    if (destination && window.parent !== window) {
+      const openRecord = document.createElement('button');
+      openRecord.type = 'button';
+      openRecord.textContent = refMatch ? 'Ouvrir la commande' : 'Ouvrir le dossier fournisseur';
+      openRecord.addEventListener('click', () => window.parent.postMessage(destination, location.origin));
+      form.append(openRecord);
+    }
     if (row.actions.includes('resolve')) form.append(note);
     const close = document.createElement('button');
     close.type = 'button';

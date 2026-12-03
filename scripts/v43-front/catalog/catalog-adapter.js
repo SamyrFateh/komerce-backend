@@ -40,8 +40,8 @@
   }
   const rows = (items, project) => Array.isArray(items) ? items.map(project) : null;
   const section = (obj, keys) => obj && typeof obj === 'object' ? pick(obj, keys) : null;
-  const exposureRow = x => pick(x, ['product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
-  const reviewRow = x => pick(x, ['product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
+  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
+  const reviewRow = x => pick(x, ['product_id','product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
   const readyRow = x => ({ ...pick(x, ['product_ref','product_name','sku','category','subcategory','catalog_state','decision_recorded','commercial_exposure','exposure_enabled','local_price_active','local_price_status','variable_cost_local','landed_relay_cost_local','minimum_safe_price_local','economic_reference_local','contribution_at_proposed_local','can_approve','bulk_eligible','blocker']),
     proposed: section(x.proposed_price,['amount','currency','source']), decision:section(x.decision_state,['key','label','tone']), corridor:section(x.corridor,['status','confidence','sample_count','low','target','high','currency','viability','viability_label']) });
   function buildMarket(market, data) {
@@ -49,6 +49,7 @@
     const ready = data.ready_to_sell;
     const scopedReady = ready && ready.market && ready.market.code === market && ready.market.currency === data.market.currency ? ready : null;
     return {denied:false, scope:'market', market:pick(data.market,['code','name','currency']), available:true,
+      canExpose:Array.isArray(data.actor_capabilities)&&data.actor_capabilities.includes('catalog.expose'),
       summary:section(data.summary,['catalog_products','exposed_products','hidden_products','decided_products','undecided_products','explicit_hidden_products','exposed_needs_review','exposure_pct','incoming_products']),
       exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),items:rows(data.review_queue.items,reviewRow)} : null,
       ready:scopedReady ? { items:rows(scopedReady.items,readyRow), page:section(scopedReady.pagination,['offset','limit','total','has_more']), pageCounts:section(scopedReady.summary,['total','ready','review','blocked','bulk_eligible']) } : null };
@@ -110,6 +111,32 @@
       return buildMarket(market,data);
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }
   }
-  const api = {scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
+  const productId = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+  function decisionTarget(state, id, action) {
+    if (!state?.available || state.scope !== 'market' || !state.canExpose || !productId(id)) return null;
+    if (action === 'validate') return state.review?.items?.find(row => row.product_id === id) || null;
+    if (action !== 'enable' && action !== 'disable') return null;
+    return state.exposure?.find(row => row.product_id === id && row.decision_recorded === true
+      && row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED')) || null;
+  }
+  async function decide(fetchJson, requestJson, { market, id, action }) {
+    const current = await loadMarket(fetchJson, market);
+    if (!decisionTarget(current, id, action)) return { refused:true, current };
+    const base = MARKET + encodeURIComponent(market) + '/catalog/';
+    const expected = action === 'disable' ? 'DISABLED' : 'ENABLED';
+    const target = encodeURIComponent(id);
+    let feedback = '';
+    try {
+      if (action === 'validate') await requestJson(base + 'review/' + target + '/validate', 'POST', {});
+      else await requestJson(base + 'exposure/' + target, 'PUT', { commercial_exposure: expected });
+    } catch (error) {
+      feedback = error.status >= 400 && error.status < 500 ? 'Action refusée. ' + error.message : 'Réponse de la décision indisponible.';
+    }
+    const refreshed = await loadMarket(fetchJson, market);
+    const confirmed = refreshed.exposure?.some(row => row.product_id === id
+      && row.decision_recorded === true && row.commercial_exposure === expected) === true;
+    return { confirmed, feedback, current:refreshed };
+  }
+  const api = {decisionTarget,decide,scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
   if(typeof module !== 'undefined' && module.exports) module.exports=api; else root.V43CatalogAdapter=api;
 })(typeof window !== 'undefined' ? window : globalThis);

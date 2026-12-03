@@ -112,18 +112,29 @@
     if(!orders&&allowedClientId(record?.communications?.client_id))return {clientId:record.communications.client_id};
     return null;
   }
+  function purchasingPanel(view){
+    const projections=record?.purchasing;
+    if(!orders||!Array.isArray(projections?.purchase_orders)||!projections.purchase_orders.length)return '';
+    const canOpenPurchase=central&&caps.contextual?.includes('purchase')&&projections.read_only===false&&window.parent!==window;
+    return view.panel('Achats administratifs',projections.purchase_orders.map(po=>'<div class="line"><span>'
+      +esc(po.supplier_name)+' · '+esc(po.status)+'</span>'
+      +(canOpenPurchase&&allowedClientId(po.id)?'<button class="link" data-record-po="'+esc(po.id)+'">Ouvrir le dossier fournisseur</button>':'')
+      +'</div>').join(''));
+  }
   function recordView(){
     const view=window.V43RecordsView({esc,tab,list:false});
     const title=orders?'Commande 360':'Client 360';
     const communications=communicationsContext()&&caps.destinations.includes('communications')&&window.parent!==window
       ?view.panel('Documents & notifications','<button class="link" data-record-command="communications">Ouvrir le registre</button>'):'';
     main.innerHTML='<button class="link" data-record-command="back">Retour aux '+(orders?'commandes':'clients')+'</button><h1>'+title+'</h1>'+
-      view.tabs(view.labels[id])+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications;
+      view.tabs(view.labels[id])+view.panel(esc(tab),orders?orderBody(view,record):clientBody(view,record))+communications+purchasingPanel(view);
   }
   async function open(i){
     if(!canOpen(i))return;
     const row=visibleRows()[i];
-    const key=orders?row.reference:row.phone;
+    return openRecord(orders?row.reference:row.phone);
+  }
+  async function openRecord(key){
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
     if(!result)return;
@@ -134,6 +145,12 @@
     recordView();
   }
   main.addEventListener('click',event=>{
+    const po=event.target.closest('[data-record-po]')?.dataset.recordPo;
+    if(po&&central&&caps.contextual?.includes('purchase')&&record?.purchasing?.read_only===false
+      &&record.purchasing.purchase_orders?.some(entry=>entry.id===po)&&allowedClientId(po)){
+      window.parent.postMessage({type:'km-v43-purchase-open',po},location.origin);
+      return;
+    }
     const row=event.target.closest('[data-b4-open]');
     if(row){open(Number(row.dataset.b4Open));return;}
     const next=event.target.closest('[data-record-tab]')?.dataset.recordTab;
@@ -144,7 +161,7 @@
     }
     const action=event.target.closest('[data-record-command]')?.dataset.recordCommand;
     if(action==='retry')loadList();
-    if(action==='back'){pending?.abort();record=null;listView();}
+    if(action==='back'){pending?.abort();record=null;loadList();}
     if(action==='previous'&&page>1){page--;loadList();}
     if(action==='next'&&page<totalPages){page++;loadList();}
     if(action==='communications'){
@@ -167,6 +184,17 @@
   window.addEventListener('message',event=>{
     const next=event.data?.market;
     if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='km-v43-records-market')return;
+    const {reference,orderMarket}=event.data;
+    if(orders&&allowedReference(reference)&&marketCodes.includes(orderMarket)&&(central||orderDetailMarkets.has(orderMarket))){
+      if(record?.order?.reference===reference&&record.order.market?.code===orderMarket)return;
+      clearTimeout(searchTimer);
+      market=orderMarket;
+      record=null;
+      rows=[];
+      page=1;
+      openRecord(reference);
+      return;
+    }
     if(typeof next!=='string'||(next!=='ALL'&&!/^[A-Z]{2}$/.test(next)))return;
     const selected=next==='ALL'&&!central?marketCodes[0]:next;
     if(market===selected&&pending&&!pending.signal.aborted)return;

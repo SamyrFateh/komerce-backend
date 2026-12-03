@@ -63,7 +63,7 @@ test('agent Hub : Hub seul, jamais Relais ni Caisse', async () => {
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();
-  expect(ok.body.destinations).toEqual(['relay', 'cash', 'docs']);
+  expect(ok.body.destinations).toEqual(['hub', 'relay', 'cash', 'docs']);
   expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A', market_code: 'CM' });
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
   expect((await get()).body.relay).toBeNull();
@@ -96,8 +96,8 @@ test('Prix & économie et Finance : ouverts par la capacité déléguée du marc
 });
 test('fonction pure : refus inter-rôles', () => {
   expect(destinationsFor({ role: 'agent_hub', markets: [] })).not.toContain('relay');
-  expect(destinationsFor({ role: 'agent_relais', markets: [] })).not.toContain('hub');
-  expect(destinationsFor({ role: 'finance', markets: [] })).toEqual(['docs']);
+  expect(destinationsFor({ role: 'agent_relais', markets: [] })).toContain('hub');
+  expect(destinationsFor({ role: 'finance', markets: [] })).toEqual(['hub', 'docs']);
 });
 test('les règles Hub/Relais/Caisse restent alignées sur les gardes des lectures réelles', () => {
   const src = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
@@ -144,7 +144,14 @@ test('les destinations A1 reflètent les gardes de lecture par capacité', () =>
     .toEqual(['hub', 'docs']);
 });
 
-test('Support reçoit la Documentation selon la garde HTML, sans autres destinations', () => {
-  expect(destinationsFor({ role: 'support', markets: [] })).toEqual(['docs']);
+test('Support reçoit les lectures Hub et Documentation selon les gardes existantes', () => {
+  expect(destinationsFor({ role: 'support', markets: [] })).toEqual(['hub', 'docs']);
   expect(destinationsFor({ role: 'client', markets: [] })).toEqual([]);
+});
+
+test('Prestataires est disponible via network.read ou provider.manage', () => {
+ for(const capability of ['network.read','provider.manage']){
+  expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:[capability]}]}))
+    .toEqual(['providers','docs']);
+ }
 });

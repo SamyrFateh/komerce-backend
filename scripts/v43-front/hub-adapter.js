@@ -50,7 +50,18 @@
   }
   async function load(fetchJson, V42 = root.V42Adapter) {
     const $caps = await fetchJson('/api/market-delegation/session/capabilities');
-    if (!Array.isArray($caps.destinations) || !$caps.destinations.includes('hub') || !ACTORS[$caps.role]) return { denied: true, role: $caps.role };
+    if (!Array.isArray($caps.destinations) || !$caps.destinations.includes('hub')) return { denied: true, role: $caps.role };
+    if (['agent_relais', 'finance', 'sourcing', 'support'].includes($caps.role)) {
+      const board = await fetchJson('/api/hub/board');
+      if (board?.scope !== 'HUB_GLOBAL' || !Array.isArray(board.orders) || !Array.isArray(board.markets)) return { denied: true, role: $caps.role };
+      const markets = board.markets.filter(code => /^[A-Z]{2}$/.test(code));
+      const rows = board.orders.filter(order => markets.includes(order.market)).map(order => ({
+        reference: order.reference ?? null, market: order.market, phase: order.current_phase ?? null,
+        status: order.current_status ?? null, expected: order.current_expected ?? null,
+      }));
+      return { boardOnly: true, markets, rows };
+    }
+    if (!ACTORS[$caps.role]) return { denied: true, role: $caps.role };
     // Lecture existante des autorisations de la personne connectée (admin ou agent Hub) ; un échec de lecture laisse les droits « non lus ».
     let $adm = null;
     if ($caps.role === 'admin' || $caps.role === 'agent_hub') { try { $adm = await fetchJson('/api/hub/administration'); } catch (e) { $adm = null; } }

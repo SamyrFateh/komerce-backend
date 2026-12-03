@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'), others=document.getElementById('other-actions');
   const surface=window.V43CatalogSurface;
-  let generation=0, scope=null, view={}, shellMarket=null;
+  let generation=0, scope=null, view={}, shellMarket=null, deciding=false;
   const fetchJson=async url=>{
     const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
     if(!r.ok){const e=new Error('Lecture indisponible');e.status=r.status;throw e;}
@@ -37,6 +37,54 @@
       const market=caps.role==='admin'?'ALL':previous===requested&&codes.includes(scope)?scope:codes[0];
       return show(market,market===scope?view:{});
     }).catch(()=>{if(current===generation){scope=null;main.textContent='Lecture impossible ou accès refusé.';}});
+  });
+  async function decide(button){
+    if(deciding||!scope||scope==='ALL'||!others.contains(button))return;
+    const { marketDecision:action, productId:id }=button.dataset;
+    const message={enable:'Exposer ce produit sur le marché ?',disable:'Masquer ce produit sur le marché ?',
+      validate:'Valider et exposer ce produit sur le marché ? La première validation peut aussi publier sa fiche globale.'}[action];
+    if(!message||!window.confirm(message))return;
+    const selected=scope;
+    const current=generation;
+    const adapter=window.V43CatalogAdapter;
+    const requests=others.querySelectorAll('[data-market-decision]');
+    requests.forEach(control=>{control.disabled=true;});
+    deciding=true;
+    const requestJson=async(url,method,body)=>{
+      if(current!==generation)throw Error('Périmètre modifié');
+      const response=await fetch(url,{method,credentials:'same-origin',headers:{
+        Accept:'application/json','Content-Type':'application/json',
+      },body:JSON.stringify(body)});
+      const payload=await response.json();
+      if(!response.ok||payload?.success!==true){
+        const error=new Error(payload?.error||'Accusé de réception indisponible.');
+        error.status=response.status;
+        throw error;
+      }
+    };
+    let feedback;
+    try{
+      const result=await adapter.decide(fetchJson,requestJson,{market:selected,id,action});
+      if(current!==generation)return;
+      const rendered=surface.renderMarket(result.current,view);
+      main.innerHTML=rendered.body;others.innerHTML=rendered.others;
+      feedback=result.refused?'Ce geste est indisponible sur ce produit.'
+        :[result.feedback,result.confirmed?'État relu sur le marché.':'État attendu non confirmé par la relecture.'].filter(Boolean).join(' ');
+    }catch{
+      if(current!==generation)return;
+      feedback='Relecture impossible. Actualisez le catalogue avant de reprendre.';
+    }finally{
+      deciding=false;
+      if(current===generation&&feedback){
+        const status=document.createElement('p');
+        status.className='note';status.setAttribute('role','status');status.textContent=feedback;
+        others.prepend(status);
+      }
+    }
+  }
+  others.addEventListener('click',event=>{
+    const button=event.target.closest?.('[data-market-decision]');
+    if(button&&!button.disabled)void decide(button);
   });
   document.addEventListener('click',e=>{
     const el=e.target.closest?.('[data-catalog-read]');

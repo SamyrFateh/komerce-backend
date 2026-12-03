@@ -10,6 +10,24 @@
   try {
     const state = await window.V43HubAdapter.load(fetchJson);
     if (state.denied) { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle n’a pas accès au Hub.</p></section>'; return; }
+    if (state.boardOnly) {
+      let market = 'ALL', query = '';
+      const draw = () => { app.innerHTML = window.V43HubViews.boardConsultation(state, market, query); };
+      app.addEventListener('change', event => {
+        if (event.target.id === 'hub-consultation-market') market = event.target.value;
+        else if (event.target.id === 'hub-consultation-reference') query = event.target.value;
+        else return;
+        draw();
+      });
+      window.addEventListener('message', event => {
+        const requested = event.data?.market;
+        if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'km-v43-market') return;
+        if (requested === 'ALL' || state.markets.includes(requested)) { market = requested; draw(); }
+      });
+      draw();
+      window.parent.postMessage({ type: 'km-v43-hub-ready' }, location.origin);
+      return;
+    }
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     const other = document.getElementById('other-actions');
     const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); };

@@ -15,3 +15,14 @@ test('la session Support ouvre la documentation projetée et conserve le rôle s
   });
   expect(build({ caps: { ...caps, destinations: [] } })).toEqual({ denied: true, role: 'support' });
 });
+
+test.each([['agent_relais','relay'],['finance','cash'],['sourcing','sourcing']])('le poste métier historique reste initial pour %s', (role, destination) => {
+  expect(build({caps:{role,destinations:['hub',destination,'docs']}}).page).toBe(destination);
+});
+
+test('les Achats restent hors du menu et sont autorisés comme destination contextuelle', () => {
+ const result=build({caps:{role:'admin',destinations:['ops'],contextual:['purchase']}});
+ expect(result.destinations).toEqual(['ops']);
+ expect(result.contextual).toEqual(['purchase']);
+ expect(result.rights.admin).toEqual(['ops','purchase']);
+});

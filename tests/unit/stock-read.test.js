@@ -29,3 +29,34 @@ test('un responsable délégué lit les invendus par le registre borné par le s
   expect(window.V43StockView).toHaveBeenCalledWith(expect.objectContaining({ tab:'Invendus', rows:[['Produit','available',null]] }));
   expect(main.innerHTML).toBe('Invendus');
 });
+
+test('le prix et le canal central utilisent le writer canonique et sont relus sur le même dossier', async () => {
+  const handlers={};
+  const calls=[];
+  const id='9f29d127-44e1-4d18-b8de-7359e36e7c86';
+  const main={dataset:{},addEventListener:(name,fn)=>{handlers[name]=fn;},querySelectorAll:()=>[]};
+  const window={addEventListener:jest.fn(),V43StockView:()=>({list:()=>'',detail:()=>''})};
+  window.parent=window;
+  let row={id,product_name:'Lampe',status:'available',payment_status:'pending',unsold_price_kmf:100,channel:'both'};
+  const fetch=async (url,options)=>{
+    calls.push([url,options?.method,options?.body]);
+    if(options?.method==='PATCH')row={...row,...JSON.parse(options.body)};
+    return {ok:true,json:async()=>url.endsWith('capabilities')?{role:'admin',central:true,destinations:['stock'],markets:[]}
+      :url==='/api/unsold'?[row]:row};
+  };
+  const FormData=function(){return new Map([['price','250'],['channel','reseller']]);};
+  const code=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/stock/stock-read.js'),'utf8');
+  await vm.runInNewContext(code,{window,document:{getElementById:()=>main},fetch,AbortController,FormData});
+  handlers.click({target:{closest:selector=>selector==='[data-stock-tab]'?{dataset:{stockTab:'Invendus'}}:null}});
+  await new Promise(setImmediate);
+  handlers.click({target:{closest:selector=>selector==='[data-b4-open]'?{dataset:{b4Open:'0'}}:null}});
+  await new Promise(setImmediate);
+  expect(main.innerHTML).toContain('data-unsold-action="edit"');
+  await handlers.submit({preventDefault:jest.fn(),target:{dataset:{unsoldAction:'edit'},reportValidity:()=>true}});
+  await new Promise(setImmediate);
+  const endpoint='/api/unsold/'+id;
+  expect(calls.slice(-3)).toEqual([
+    [endpoint,undefined,undefined],[endpoint,'PATCH','{"unsold_price_kmf":250,"channel":"reseller"}'],[endpoint,undefined,undefined],
+  ]);
+  expect(main.innerHTML).toContain('État relu sur le dossier');
+});

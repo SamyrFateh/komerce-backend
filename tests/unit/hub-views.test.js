@@ -108,3 +108,14 @@ test('le dossier WhatsApp réutilise la confirmation manuelle avec preuve et ven
   expect(confirmation).toContain('2 articles commandés');
   expect(confirmation).not.toContain('data-do="po-sent"');
 });
+
+test('le tableau de consultation filtre des commandes Hub sur leur marché serveur',()=>{
+ const {boardConsultation}=require('../../public/dashboards/v43/hub/hub-views');
+ const html=boardConsultation({markets:['KM','CG'],rows:[
+  {reference:'K000001',market:'KM',phase:'Réception Hub'},
+  {reference:'K000002',market:'CG',phase:'Fournisseur'},
+ ]},'KM');
+ expect(html).toContain('Réception Hub');
+ expect(html).toContain('K000001');
+ expect(html).not.toContain('K000002');
+});

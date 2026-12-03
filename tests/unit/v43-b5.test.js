@@ -216,3 +216,24 @@ test('dossier marché : seuls les gestionnaires projetés accèdent aux formulai
  expect(render('access',{...state.selected,teamActions:false})).not.toContain('data-b5-market-manager="team"');
  expect(render('network',{...state.selected,networkActions:false})).not.toContain('data-b5-market-manager="network"');
 });
+
+test('Prestataires délégués : registre marché et droit de gestion distincts', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['providers'],markets:[
+  {market_code:'KM',capabilities:['network.read']},{market_code:'CG',capabilities:['provider.manage']},
+  {market_code:'DJ',capabilities:['team.read']},
+ ]};
+ const read=jest.fn(async url=>{
+  const code=url.split('/')[4];
+  return {market:{code},providers:[{name:'Transport '+code,status:'active'}],
+    actor_capabilities:code==='CG'?['provider.manage']:['network.read']};
+ });
+ const state=await a.load(read,{caps:delegated,id:'providers'});
+ expect(read.mock.calls.map(([url])=>url)).toEqual([
+  '/api/market-delegation/markets/KM/network/providers','/api/market-delegation/markets/CG/network/providers',
+ ]);
+ jest.isolateModules(()=>require(path.join(V43,'providers','b5-reference.js')));
+ const html=globalThis.V43B5Reference(state).body();
+ expect(html).toContain('Transport KM');
+ expect(html).toContain('data-market-code="CG"');
+ expect(html).not.toContain('data-market-code="KM"');
+});

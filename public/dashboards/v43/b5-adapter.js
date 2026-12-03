@@ -7,8 +7,8 @@ const STAFF_ROLES=['admin','agent_hub','agent_relais','agent_transitaire','marke
 const central=c=>c?.role==='admin'&&c.central===true;
 const allowed=(caps,id)=>Array.isArray(caps?.destinations)&&caps.destinations.includes(id);
 function scopes(caps,id,market){
-  const cap=id==='settings'?'market_config.read':(id==='markets'||id==='users')?'team.read':id==='communications'?'client.read':'network.read';
-  const codes=(caps.markets||[]).filter(m=>central(caps)||(m.capabilities||[]).includes(cap)).map(m=>m.market_code).filter(c=>/^[A-Z]{2}$/.test(c));
+  const cap=id==='settings'?'market_config.read':(id==='markets'||id==='users')?'team.read':id==='communications'?'client.read':['network.read','provider.manage'];
+  const codes=(caps.markets||[]).filter(m=>central(caps)||[cap].flat().some(key=>(m.capabilities||[]).includes(key))).map(m=>m.market_code).filter(c=>/^[A-Z]{2}$/.test(c));
   if(market==='ALL')return codes;
   return codes.includes(market)?[market]:null;
 }
@@ -124,6 +124,14 @@ async function loadCommunications(fetchJson,market,{orderReference,clientId}){
  } while(rows.length<total);
  return rows;
 }
+function projectProviders(raw){
+ if(!Array.isArray(raw))return null;
+ return raw.map(({code,result})=>({code,
+  rows:result?.market?.code===code&&Array.isArray(result.providers)
+   ?result.providers.map(provider=>[provider.name??NP,provider.status??NP]):null,
+  canManage:result?.market?.code===code&&result.actor_capabilities?.includes('provider.manage')===true,
+ }));
+}
 function build({caps,id,market='ALL',tab='',data={}}){
   if(!ids.includes(id)||!allowed(caps,id))return{denied:true};
   const codes=id==='docs'?[]:scopes(caps,id,market);
@@ -132,7 +140,7 @@ function build({caps,id,market='ALL',tab='',data={}}){
   const configRows=Array.isArray(data.config)?data.config.map(({code,result})=>result?.market_code===code?[code,result.name??NP,result.created_at??NP]:[code,NP,NP]):null;
   const networkRows=Array.isArray(data.network)?data.network.flatMap(({code,result})=>result?.market?.code===code&&Array.isArray(result.relais)?result.relais.map(r=>[r.name??NP,code,r.address??NP,r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP]):[[NP,code,NP,NP]]):null;
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
-  return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?(central(caps)?projectTeams(data.teams,codes):projectLocalTeams(data.localTeams)):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
+  return{denied:false,id,market,tab,communicationRows:id==='communications'?projectCommunications(data.communications,market,codes,central(caps)):null,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team,data.networkDetail,data.relayAgents),canLocal:false,buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?(central(caps)?projectTeams(data.teams,codes):projectLocalTeams(data.localTeams)):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,providerMarkets:projectProviders(data.providers),certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
 async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderReference='',clientId=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
@@ -140,6 +148,7 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderRefe
   const safe=async u=>{try{return await fetchJson(u);}catch{return null;}};
   const data={};const perMarket=async suffix=>Promise.all(first.codes.map(async code=>({code,result:await safe('/api/market-delegation/markets/'+encodeURIComponent(code)+suffix)})));
   if(id==='settings'&&!first.central&&['','Marché'].includes(tab)&&first.codes.length)data.config=await perMarket('/config');
+  if(id==='providers'&&!first.central&&tab!=='Certifications'&&first.codes.length)data.providers=await perMarket('/network/providers');
   if(id==='providers'&&first.central)data.certifications=await safe('/api/admin/providers/capabilities');
   if(id==='users'&&first.central){[data.users,data.teams]=await Promise.all([loadStaff(fetchJson).catch(()=>null),safe('/api/market-delegation/central/team-matrix')]);}
   if(id==='users'&&!first.central)data.localTeams=await perMarket('/team');

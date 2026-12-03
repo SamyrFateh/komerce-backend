@@ -77,3 +77,21 @@ test('C10 : impression via document canonique et aperçu limité aux images PNG,
 test('retours V3 : aucun GET en dehors du dossier',async()=>{const {fetch}=await mount();expect(fetch).not.toHaveBeenCalled();});
 
 test('Exceptions : aucune lecture hors de la destination active',async()=>{const {fetch}=await mount();expect(fetch).not.toHaveBeenCalled();});
+
+test('la consultation Hub échappe au montage des écrivains et accepte le marché envoyé par le shell', async () => {
+ const state={boardOnly:true,markets:['KM'],rows:[]};
+ const handlers={};
+ const app={addEventListener:jest.fn()};
+ const parent={postMessage:jest.fn()};
+ const boardConsultation=jest.fn(()=>'<h2>Suivi</h2>');
+ const window={parent,V43HubAdapter:{load:async()=>state},V43HubViews:{boardConsultation},
+  addEventListener:(type,fn)=>{handlers[type]=fn;}};
+ const origin='https://komerce.test';
+ await vm.runInNewContext(source,{window,document:{getElementById:()=>app},location:{origin}});
+ expect(parent.postMessage).toHaveBeenCalledWith({type:'km-v43-hub-ready'},origin);
+ expect(boardConsultation).toHaveBeenCalledWith(state,'ALL','');
+ handlers.message({source:parent,origin,data:{type:'km-v43-market',market:'CG'}});
+ expect(boardConsultation).toHaveBeenCalledTimes(1);
+ handlers.message({source:parent,origin,data:{type:'km-v43-market',market:'KM'}});
+ expect(boardConsultation).toHaveBeenLastCalledWith(state,'KM','');
+});

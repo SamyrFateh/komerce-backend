@@ -13,16 +13,20 @@
     agent_relais: ['relay', 'Agent relais'], agent_transitaire: ['transit', 'Transitaire'], finance: ['finance', 'Finance'],
     support: ['support', 'Support'], sourcing: ['sourcing', 'Sourcing'],
   });
+  const preferredPage = Object.freeze({ agent_relais: 'relay', finance: 'cash', sourcing: 'sourcing' });
   function build({ me, caps }) {
     const mapped = caps && ROLE_MAP[caps.role];
     if (!mapped || !Array.isArray(caps.destinations) || !caps.destinations.length) return { denied: true, role: caps ? caps.role : null };
     const destinations = [...caps.destinations];
+    const contextual = Array.isArray(caps.contextual) ? caps.contextual.filter(key => key === 'purchase') : [];
+    const preferred = preferredPage[caps.role];
+    const page = destinations.includes(preferred) ? preferred : destinations[0];
     const markets = Array.isArray(caps.markets) ? caps.markets : [];
     const codes = [...new Set(markets.map(m => m.market_code))].sort();
     const name = me && me.full_name;
     return {
       denied: false, role: mapped[0], serverRole: caps.role, label: name ? name + ' · ' + mapped[1] : mapped[1],
-      rights: { [mapped[0]]: destinations }, destinations, page: destinations[0],
+      rights: { [mapped[0]]: destinations.concat(contextual) }, destinations, contextual, page,
       marketCodes: codes, marketsAvailable: true, market: codes.length > 1 ? 'ALL' : codes[0] || 'ALL',
       capabilities: Object.fromEntries(markets.map(m => [m.market_code, [...m.capabilities]])), relay: caps.relay || null, central: caps.central === true,
     };
