@@ -39,6 +39,8 @@
       scanned: () => (root.V43RelaySession ? root.V43RelaySession.scanned() : 0),
       sessionTotal: () => (root.V43RelaySession ? root.V43RelaySession.total() : 0),
       sessionRefs: () => (root.V43RelaySession ? root.V43RelaySession.refs() : []),
+      sessionRemaining: () => { const s = root.V43RelaySession; return s ? Math.max(0, s.total() - s.scanned()) : 0; },
+      sessionProgress: () => { const s = root.V43RelaySession; return s && s.total() > 0 ? Math.max(0, Math.min(100, s.scanned() / s.total() * 100)) : 0; },
       sessionUnits: () => (root.V43RelaySession ? root.V43RelaySession.refs() : []).flatMap(unitsOf).filter(u => u.relaySorted && u.boxDone && !u.relayPickup),
       gesture: label => '<button type="button" disabled data-projection="non-projete" title="Indisponible : geste d’écriture (lot C)">' + esc(label) + '</button>'
     };

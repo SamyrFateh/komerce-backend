@@ -63,7 +63,7 @@ const TRANSFORMS = [
 ];
 // Branche de session de remise (plage R01 d'origine, reprise lot C) : transformations BORNÉES appliquées AVANT les autres ; session, articles et compteurs = réponses serveur (E.session, E.sessionUnits, E.scanned), jamais le modèle simulé.
 const SESSION = [
-  ['S01-units', 'available=pickupUnits(p.ref),refs=[...new Set(available.map(relayOrder))],left=available.length-p.ids.length;', 'available=E.sessionUnits(),refs=E.sessionRefs(),total=E.sessionTotal(),left=Math.max(0,total-E.scanned());', 1],
+  ['S01-units', 'available=pickupUnits(p.ref),refs=[...new Set(available.map(relayOrder))],left=available.length-p.ids.length;', 'available=E.sessionUnits(),refs=E.sessionRefs(),total=E.sessionTotal(),left=E.sessionRemaining();', 1],
   ['S02-missing', "const expected=S.pos.filter(po=>po.market==='KM').flatMap(po=>po.lines).filter(l=>l.relay==='AJ01'&&pickupOwner(l.order)===p.ref).reduce((n,l)=>n+l.qty,0),missing=Math.max(0,expected-units.filter(u=>pickupOwner(relayOrder(u))===p.ref).length);", 'const missing=E.missingLabel(p.ref);', 1],
   ['S03-item-class', "${!pickupPaid(relayOrder(u))?'v34-error':p.ids.includes(u.id)?'v34-done scanned':''}", "${E.blocked(relayOrder(u))?'v34-error':''}", 1],
   ['S04-item-state', "${!pickupPaid(relayOrder(u))?'Remise bloquée · contacter le responsable':p.ids.includes(u.id)?'✓ Scanné pour remise':'À scanner pour remise'}", "${E.blocked(relayOrder(u))?'Remise bloquée · contacter le responsable':'À scanner pour remise'}", 1],
@@ -76,7 +76,7 @@ const SESSION = [
   ["S11-credential-help", "Scanner le QR client ou saisir son code secret à six chiffres.", "Scanner le QR client ou saisir son code de retrait à huit caractères.", 1],
   ["S12-credential-input", "<input id=\"pickupCode\" type=\"password\" inputmode=\"numeric\" maxlength=\"6\" autocomplete=\"off\" placeholder=\"Code secret à 6 chiffres\" aria-label=\"Code de retrait\">", "<input id=\"pickupCode\" type=\"password\" inputmode=\"text\" maxlength=\"37\" autocomplete=\"off\" autocapitalize=\"characters\" spellcheck=\"false\" placeholder=\"Code à 8 caractères ou QR\" aria-label=\"Code de retrait\">", 1],
   ["S13-counter", "<strong>${E.scanned()} / ${available.length}</strong>", "<strong>${E.scanned()} / ${total}</strong>", 1],
-  ["S14-progress", "available.length?E.scanned()/available.length*100:0", "total?Math.min(100,E.scanned()/total*100):0", 1],
+  ["S14-progress", "available.length?E.scanned()/available.length*100:0", "E.sessionProgress()", 1],
   ["S15-unit-status", "Remise bloquée · contacter le responsable':'À scanner pour remise'}", "Remise bloquée · contacter le responsable':'Suivi individuel non projeté · scanner les articles à remettre'}", 1],
 ];
 const RANGES = [];

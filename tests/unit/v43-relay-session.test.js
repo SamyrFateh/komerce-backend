@@ -36,7 +36,7 @@ describe('session de remise : réponses serveur seulement, mémoire de page', ()
     global.window = global; S.prepare('K1'); global.V43RelaySession = S;
     const E = R.make(rel, h, 'pickup');
     expect(E.session()).toEqual({ ref: 'K1', authorized: false }); expect(E.sessionUnits().map(u => u.product)).toEqual(['Lampe']); expect(E.scanned()).toBe(0);
-    S.opened('s', [{ reference: 'K1', available: 3, scanned: 2 }]); expect(E.scanned()).toBe(2); expect(E.sessionTotal()).toBe(3); expect(E.sessionRefs()).toEqual(['K1']); expect(E.sessionUnits()).toHaveLength(1);
+    S.opened('s', [{ reference: 'K1', available: 3, scanned: 2 }]); expect(E.scanned()).toBe(2); expect(E.sessionTotal()).toBe(3); expect(E.sessionRemaining()).toBe(1); expect(E.sessionProgress()).toBeCloseTo(200/3); expect(E.sessionRefs()).toEqual(['K1']); expect(E.sessionUnits()).toHaveLength(1);
     delete global.V43RelaySession; delete global.window;
   });
 });
