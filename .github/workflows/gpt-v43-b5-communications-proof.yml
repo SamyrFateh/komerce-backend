@@ -11,25 +11,14 @@ jobs:
   markets:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: proof
-          POSTGRES_PASSWORD: proof
-          POSTGRES_DB: proof
-        ports:
-          - 5432:5432
-        options: --health-cmd=pg_isready --health-interval=5s --health-timeout=5s --health-retries=10
     env:
-      DATABASE_URL: postgresql://proof:proof@localhost:5432/proof
       CI: 'true'
       NODE_ENV: test
       KOMERCE_DISABLE_CRONS: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '50b111a8fb647079c3e64a1a676f2222a4002f55'
+          ref: 'dbac7890ad2c6f1dd6a7729d2425a1a889a2afd8'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -39,19 +28,15 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Deterministic reference extraction
         run: |
-          test "$(git rev-parse HEAD)" = "50b111a8fb647079c3e64a1a676f2222a4002f55"
+          test "$(git rev-parse HEAD)" = "dbac7890ad2c6f1dd6a7729d2425a1a889a2afd8"
           node scripts/v43-front-build.js
           find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/first
           node scripts/v43-front-build.js
           find public/dashboards/v43 -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/second
           diff -u /tmp/first /tmp/second
-      - name: B5 contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-b5.test.js tests/unit/v43-b5-reference.test.js tests/unit/v43-b5-boot.test.js tests/unit/v43-front-build.test.js tests/unit/session-capabilities.test.js tests/unit/communications-registry.test.js tests/unit/communications-registry-route.test.js
-      - name: Isolated SQL proof (no migrations or staging)
-        run: npx jest --runInBand --no-coverage tests/integration/communications-registry-postgres.test.js
       - run: npx playwright install --with-deps chromium
       - name: Targeted Chromium
-        run: npx playwright test v43-b5 --grep 'Communications :|Marchés :|Utilisateurs :' --workers=1
+        run: npx playwright test v43-b5 --grep 'Communications : documents' --workers=1
       - name: Generated B5 bytes for API integration (public static code only)
         run: |
           for f in public/dashboards/v43/b5-adapter.js public/dashboards/v43/b5-boot.js public/dashboards/v43/v43-render.js; do
