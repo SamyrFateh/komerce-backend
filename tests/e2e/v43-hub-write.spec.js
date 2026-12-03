@@ -296,3 +296,23 @@ test('Retour V3 : POST accepté, panne de relecture, récupération GET seul',as
  await expect(panel.locator('[data-return-status]')).toContainText('confirmé par la relecture');
  await expect(panel.locator('[data-return-qty]')).toHaveValue('1');expect(writes).toHaveLength(1);
 });
+
+test('Exceptions : responsable Hub, décision réservée et état relu dans le Kanban',async({page})=>{
+ const writes=[];let poId,poRef,stage='todo',refuse=true;
+ await mountHub(page,{role:'agent_hub',seed,writes,grants:{purchase_commitment:true,supplier_payment:false},patch:api=>{
+  patch(api);const p=api.board.purchase_orders.find(p=>p.market==='KM');poId=p.id;poRef=p.reference;
+  api.dossiers.KM.purchase_orders.find(p=>p.id===poId).lines[0].line_id='LINE-ANOMALY';
+ },onAnomalies:u=>({status:200,json:{can_resolve:true,anomalies:u.pathname.endsWith('/'+poId+'/anomalies')?[{id:'INC-1',status:stage==='todo'?'open':'investigating',workflow_stage:stage,purchase_line_id:'LINE-ANOMALY',description:'Défaut fournisseur'}]:[]}}),
+ onWrite:async()=>{if(refuse)return {status:409,json:{code:'ANOMALY_NOT_ACTIVE',error:'Décision refusée'}};stage='working';return {status:200,json:{incident:{id:'INC-1',status:'investigating',workflow_stage:stage}}};}});
+ await page.locator('[data-do=hub-review-tab][data-id=exceptions]').click();
+ await expect(page.locator('[data-anomaly-open="INC-1"]')).toBeVisible({timeout:10000});
+ await page.locator('[data-anomaly-open="INC-1"]').click();
+ const b=page.locator('[data-anomaly-action="take_charge"]');
+ await b.click();await expect(page.locator('[data-anomaly-detail-status]')).toContainText('Justificatif obligatoire');expect(writes).toHaveLength(0);
+ await page.locator('[data-anomaly-proof]').fill('PREUVE-1');await b.click();
+ await expect(page.locator('[data-anomaly-detail-status]')).toContainText('ANOMALY_NOT_ACTIVE');
+ await expect(page.locator('[data-anomaly-proof]')).toHaveValue('PREUVE-1');
+ refuse=false;await b.click();await expect(page.locator('[data-anomaly-action="await_supplier"]')).toBeVisible();
+ expect(writes).toEqual([1,2].map(()=>({method:'POST',path:'/api/purchasing/po/'+poId+'/anomalies/INC-1/resolve',body:{reference:'PREUVE-1',action:'take_charge'}})));
+ await expect(page.locator('.exception-board .lane').nth(1).locator('[data-anomaly-open="INC-1"]')).toBeVisible();
+});

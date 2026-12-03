@@ -75,7 +75,7 @@ describe('formulaires et adaptateur', () => {
   test('adaptateur : identifiants serveur projetés sans calcul ; écriture seulement pour agent_hub', () => {
     const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
     expect(T).toEqual({ canWrite: true, rights: { po: true, commitment: null, payment: null }, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, shipmentStage: null, gross_weight_kg: null, contents: [] }],
-      fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null, issuedLabelCount: null, relay: null, rail: null }], shipments: [] });
+      fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null, issuedLabelCount: null, relay: null, rail: null }], shipments: [], anomalyLines: [] });
     expect(A.writeTargets({}, {}, { role: 'admin', markets: [] }).canWrite).toBe(false);
   });
   test('contrat : champs serveur lus ($d, $b, $f) présents dans le sérialiseur du dossier', () => {
@@ -93,3 +93,5 @@ test('C14 : dossiers ouverts du marché projetés sans inventer de transitaire, 
 });
 
 test('retour fournisseur : attestation exacte, sans mouvement ni remboursement',()=>{expect(W.supplierReturn('KM','LINE',{reference:' RET-1 ',quantity:'2',physical_confirmed:true})).toEqual({method:'POST',url:OP+'/supply/receipt-check-lines/LINE/returns',body:{reference:'RET-1',quantity:2,physical_confirmed:true}});});
+
+test('anomalies : lecture PO et writers canoniques, aucune notification implicite',()=>{expect(W.readAnomalies('P')).toEqual({method:'GET',url:'/api/purchasing/po/P/anomalies'});expect(W.reportAnomaly('P','L','Motif')).toEqual({method:'POST',url:'/api/purchasing/po/P/lines/L/anomaly',body:{reason:'Motif',notify_clients:false}});expect(W.resolveAnomaly('P','I',{reference:'PREUVE',action:'close_replacement'})).toEqual({method:'POST',url:'/api/purchasing/po/P/anomalies/I/resolve',body:{reference:'PREUVE',action:'close_replacement'}});});

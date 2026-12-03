@@ -284,6 +284,107 @@
       });
       await load();sync();
     }
+    // Exceptions : lecteurs canoniques appelés à la demande, par PO connue.
+    // Les cinq colonnes de la référence restent ; aucun incident synthétique.
+    const anomalyUncertain=new Set();
+    function anomalyScope(){
+      const h=state._hub;
+      return (h.pos||[]).filter(p=>(h.markets||[]).includes(p.market)&&(selectedMarket==='ALL'||p.market===selectedMarket));
+    }
+    const canReadAnomalies=()=>state._hub.rights?.po===true;
+    function canReportAnomalies(){return canReadAnomalies()&&state._hub.canWrite&&!state._context?.consultation;}
+    function canResolveAnomalies(){return canReportAnomalies()&&state.actor==='direction'&&state._hub.rights?.commitment===true;}
+    async function readAnomalyPo(po){
+      const r=await W.run(fetch,W.readAnomalies(po.id));
+      if(!r.ok)throw Error((r.code?r.code+' · ':'')+r.message);
+      return V.anomalyRows(r.data,po,state._hub.anomalyLines);
+    }
+    async function mountExceptions(){
+      const board=app.querySelector('.exception-board');
+      if(!board||board.dataset.anomalyMounted)return;
+      board.dataset.anomalyMounted='true';
+      const scope=selectedMarket,current=()=>board.isConnected&&selectedMarket===scope&&app.querySelector('.exception-board')===board;
+      const notice=document.createElement('p');notice.setAttribute('role','status');notice.setAttribute('data-anomaly-board-status','');board.before(notice);
+      const detail=document.createElement('section');detail.className='card';detail.hidden=true;board.after(detail);
+      let rows=[],selected=null;
+      board.innerHTML='';
+      if(!canReadAnomalies()){notice.textContent='Lecture des incidents fournisseur non autorisée à ce poste.';return;}
+      async function refresh(){
+        const pos=anomalyScope(),next=[],errors=[];
+        notice.textContent='Lecture des incidents fournisseur…';board.innerHTML='';detail.hidden=true;
+        // Limit concurrency, no N+1 requests outside the Exceptions workspace.
+        for(let i=0;i<pos.length&&current();i+=4){
+          await Promise.all(pos.slice(i,i+4).map(async p=>{
+            try{next.push(...await readAnomalyPo(p));}catch(e){errors.push(p.reference+' : '+e.message);}
+          }));
+        }
+        if(!current())return;
+        rows=next;board.innerHTML=V.anomalyBoard(rows);
+        notice.textContent=(errors.length?'Lecture partielle · '+errors.join(' ; ')+' · ':'')+rows.length+' incident(s) lus'+(rows.some(x=>!x.stage)?' · '+rows.filter(x=>!x.stage).length+' état(s) non projeté(s) dans les colonnes':'');
+        const x=rows.find(x=>x.id===selected);if(x)show(x);
+      }
+      function show(x){
+        selected=x.id;detail.hidden=false;detail.innerHTML=V.anomalyDetail(x,canResolveAnomalies()&&!anomalyUncertain.has(x.id));
+        if(anomalyUncertain.has(x.id)){detail.querySelector('[data-anomaly-detail-status]').textContent='Écriture précédente non confirmée. Vérifier la preuve avant toute nouvelle décision.';}
+      }
+      board.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-anomaly-open]');if(!b||G.isBusy()||otherBusy)return;const x=rows.find(x=>x.id===b.dataset.anomalyOpen);if(x)show(x);});
+      detail.addEventListener('click',async ev=>{
+        const b=ev.target.closest?.('[data-anomaly-action]');if(!b||!current()||G.isBusy()||otherBusy||!canResolveAnomalies())return;
+        const x=rows.find(x=>x.id===selected),ref=detail.querySelector('[data-anomaly-proof]')?.value.trim(),action=b.dataset.anomalyAction;
+        const valid={todo:['take_charge','resolve'],working:['await_supplier','resolve'],supplier:['confirm_replacement','resolve'],reintegrate:['close_replacement']};
+        const status=()=>detail.querySelector('[data-anomaly-detail-status]');
+        if(!x||!x.canResolve||anomalyUncertain.has(x.id)||!anomalyScope().some(p=>p.id===x.poId&&p.market===x.market)||!valid[x.stage]?.includes(action))return;
+        if(!ref||ref.length>200){status().textContent='Justificatif obligatoire (200 caractères maximum).';return;}
+        otherBusy=true;const controls=Array.from(detail.querySelectorAll('input,button'));controls.forEach(z=>z.disabled=true);
+        try{
+          const r=await W.run(fetch,W.resolveAnomaly(x.poId,x.id,{reference:ref,action}));
+          if(!r.ok){if(r.status===0||r.status>=500)anomalyUncertain.add(x.id);if(current())status().textContent=(r.code?r.code+' · ':'')+r.message;return;}
+          anomalyUncertain.add(x.id);
+          const po=anomalyScope().find(p=>p.id===x.poId&&p.market===x.market);
+          if(!po||!current())return;
+          const fresh=await readAnomalyPo(po),next=fresh.find(z=>z.id===x.id);
+          const expected={take_charge:'working',await_supplier:'supplier',confirm_replacement:'reintegrate',close_replacement:'closed',resolve:'closed'}[action];
+          if(next?.stage!==expected)throw Error('Décision enregistrée ; état non confirmé par la relecture. Ne pas rejouer.');
+          anomalyUncertain.delete(x.id);
+          if(!current())return;
+          rows=rows.filter(z=>z.poId!==x.poId||z.market!==x.market).concat(fresh);
+          board.innerHTML=V.anomalyBoard(rows);show(next);status().textContent='Décision enregistrée et relue.';
+        }catch(e){if(current())status().textContent=e.message;}
+        finally{otherBusy=false;if(current()){controls.forEach(z=>{if(z.isConnected)z.disabled=false;});if(anomalyUncertain.has(x.id))detail.querySelectorAll('[data-anomaly-action]').forEach(z=>z.disabled=true);}}
+      });
+      await refresh();
+    }
+    function mountAnomalyReport(){
+      const tab=app.querySelector('.tabs .tab.active [data-do="open"]');
+      if(!tab||!canReportAnomalies()||app.querySelector('[data-anomaly-report-panel]'))return;
+      const pos=anomalyScope().filter(p=>p.reference===tab.dataset.id);
+      if(pos.length!==1)return;
+      const po=pos[0],scope=selectedMarket,lines=(state._hub.anomalyLines||[]).filter(l=>l.market===po.market&&l.poId===po.id);
+      const anchor=app.querySelector('.v21po-right')||app.querySelector('.v41-head');
+      if(!anchor||!lines.length)return;
+      const panel=document.createElement('section');panel.className='card';panel.setAttribute('data-anomaly-report-panel','');panel.innerHTML=V.anomalyReportPanel(lines);
+      if(anchor.matches('.v21po-right'))anchor.appendChild(panel);else anchor.after(panel);
+      const current=()=>panel.isConnected&&selectedMarket===scope&&app.querySelector('.tabs .tab.active [data-do="open"]')?.dataset.id===po.reference;
+      const key='report:'+po.id;
+      const button=panel.querySelector('[data-anomaly-report]'),status=panel.querySelector('[data-anomaly-report-status]');
+      if(anomalyUncertain.has(key)){button.disabled=true;status.textContent='Signalement précédent non confirmé. Consulter les Exceptions avant de renvoyer.';}
+      button.addEventListener('click',async()=>{
+        if(!current()||G.isBusy()||otherBusy||!canReportAnomalies()||anomalyUncertain.has(key))return;
+        const line=panel.querySelector('[data-anomaly-line]').value,reason=panel.querySelector('[data-anomaly-reason]').value.trim();
+        if(lines.filter(l=>l.line===line).length!==1||reason.length<4||reason.length>500){status.textContent='Choisir une ligne et saisir un motif de 4 à 500 caractères.';return;}
+        otherBusy=true;button.disabled=true;
+        try{
+          const r=await W.run(fetch,W.reportAnomaly(po.id,line,reason));
+          if(!r.ok){if(r.status===0||r.status>=500)anomalyUncertain.add(key);if(current())status.textContent=(r.code?r.code+' · ':'')+r.message;return;}
+          anomalyUncertain.add(key);
+          const id=r.data?.incident?.id,rows=await readAnomalyPo(po);
+          if(!id||!rows.some(x=>x.id===id&&x.line===line))throw Error('Signalement enregistré ; incident non confirmé par la relecture. Consulter les Exceptions.');
+          anomalyUncertain.delete(key);
+          if(current()){status.textContent='Anomalie signalée et relue.';panel.querySelector('[data-anomaly-reason]').value='';}
+        }catch(e){if(current())status.textContent=e.message;}
+        finally{otherBusy=false;if(current())button.disabled=anomalyUncertain.has(key);}
+      });
+    }
     // C14 : montage dans les trois sections de constitution du départ, sans modifier
     // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
     const departureSelection=new Map();
@@ -340,10 +441,10 @@
       holder.addEventListener('click',runDeparture);panels[1].addEventListener('click',runDeparture);
     }
     if(typeof MutationObserver!=='undefined'){
-      const observer=new MutationObserver(()=>{void mountReceipt();mountLabels();void mountReturns();mountDeparture();});
+      const observer=new MutationObserver(()=>{void mountReceipt();mountLabels();void mountReturns();mountDeparture();void mountExceptions();mountAnomalyReport();});
       observer.observe(app,{childList:true});
     }
-    void mountReceipt();mountLabels();void mountReturns();mountDeparture();
+    void mountReceipt();mountLabels();void mountReturns();mountDeparture();void mountExceptions();mountAnomalyReport();
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
     const updateSeal=()=>{

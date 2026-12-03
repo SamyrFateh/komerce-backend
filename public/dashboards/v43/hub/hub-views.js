@@ -36,6 +36,35 @@
       + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('relais_id', 'Relais (identifiant)') + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
       + '</section>' + closed;
   }
+  const EX_STAGES={todo:'À traiter',working:'En traitement',supplier:'Attente fournisseur',reintegrate:'À réintégrer / résolution à exécuter',closed:'Clôturées'};
+  const EX_ACTIONS={todo:['take_charge','Prendre en charge'],working:['await_supplier','Attendre le fournisseur'],supplier:['confirm_replacement','Remplacement confirmé'],reintegrate:['close_replacement','Attester la réintégration']};
+  function anomalyRows(data,po,lines){
+    if(!Array.isArray(data?.anomalies))throw Error('Incidents non projetés.');
+    const seen=new Set(),rows=[];
+    for(const x of data.anomalies){
+      if(!x.id||seen.has(x.id))throw Error('Identifiant d’incident absent ou ambigu.');
+      seen.add(x.id);
+      const stage=x.status==='resolved'?'closed':x.workflow_stage||({open:'todo',investigating:'working'})[x.status];
+      // A stage not supported by the reference remains explicit, never coerced to todo.
+      const line=(lines||[]).filter(l=>l.market===po.market&&l.poId===po.id&&l.line===x.purchase_line_id);
+      rows.push({id:x.id,poId:po.id,poRef:po.reference,market:po.market,line:x.purchase_line_id,product:line.length===1?line[0].product:null,order:line.length===1?line[0].order:null,stage:Object.hasOwn(EX_STAGES,stage)?stage:null,reason:x.description??x.title??NP,created:x.created_at??null,history:Array.isArray(x.workflow_history)?x.workflow_history:[],resolution:x.resolution_reference??null,canResolve:data.can_resolve===true});
+    }
+    return rows;
+  }
+  function anomalyBoard(rows){
+    return Object.entries(EX_STAGES).map(([k,label])=>{
+      const list=rows.filter(x=>x.stage===k);
+      return '<section class="lane"><h3>'+E(label)+'<span class="count">'+list.length+'</span></h3>'+list.map(x=>'<button type="button" class="ticket" data-anomaly-open="'+E(x.id)+'"><strong>'+E(x.poRef)+'</strong><div>'+E(x.reason)+'</div><div class="meta">'+E(x.product??NP)+' · '+E(x.market)+'</div><div class="meta">'+E(x.created??NP)+'</div></button>').join('')+(list.length?'':'<div class="empty">Aucun incident dans les lectures disponibles</div>')+'</section>';
+    }).join('');
+  }
+  function anomalyDetail(x,writable){
+    const act=EX_ACTIONS[x.stage],actions=writable&&x.canResolve&&act?
+      '<div class="formgrid"><label class="field">'+(x.stage==='reintegrate'?'Référence de réception du remplacement':'Justificatif / décision')+'<input data-anomaly-proof maxlength="200" autocomplete="off"></label><button type="button" class="btn primary" data-anomaly-action="'+act[0]+'">'+act[1]+'</button>'+(x.stage!=='reintegrate'?'<button type="button" class="btn" data-anomaly-action="resolve">Attester une régularisation exécutée</button>':'')+'</div>':'';
+    return '<div class="row"><h2>'+E(x.reason)+'</h2><span class="grow"></span><button type="button" class="btn" data-do="open" data-id="'+E(x.poRef)+'">Voir PO</button></div><p>'+E(x.poRef)+' · '+E(x.product??NP)+' · '+E(EX_STAGES[x.stage]??NP)+'</p>'+(x.stage==='reintegrate'?'<p class="muted">La clôture exige un remplacement conforme réceptionné et placé en KOMBOX, vérifié par le serveur.</p>':'')+actions+'<h3>Historique de l’écart</h3><div class="log">'+(x.history.map(h=>'<div>'+E(h.at??NP)+' · '+E(EX_STAGES[h.stage]??NP)+' · '+E(h.reference??NP)+'</div>').join('')||'<p class="muted">Aucun historique projeté.</p>')+'</div>'+(x.resolution?'<p>Référence de clôture : '+E(x.resolution)+'</p>':'')+'<p data-anomaly-detail-status role="status"></p>';
+  }
+  function anomalyReportPanel(lines){
+    return '<h2>Signaler une anomalie fournisseur</h2><p class="muted">Incident de suivi uniquement : aucune modification des quantités, annulation ou remboursement. Aucune notification envoyée.</p>'+(lines.length?'<label class="field">Ligne d’achat<select data-anomaly-line><option value="">Choisir une ligne</option>'+lines.map(l=>opt(l.line,(l.product??NP)+' · '+(l.order??NP))).join('')+'</select></label><label class="field">Motif<textarea data-anomaly-reason maxlength="500" rows="2"></textarea></label><button type="button" class="btn primary" data-anomaly-report>Signaler</button>':'<p class="muted">Aucune ligne d’achat exacte projetée.</p>')+'<p data-anomaly-report-status role="status"></p>';
+  }
   // Retours V3 : quantités serveur par ligne de contrôle, jamais par SKU seul.
   function supplierReturnRows(data){
     if(data?.eligible!==true)return [];
@@ -168,6 +197,6 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  const api = { anomalyRows, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
