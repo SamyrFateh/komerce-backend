@@ -61,3 +61,19 @@ test('le prix et le canal central utilisent le writer canonique et sont relus su
   ]);
   expect(main.innerHTML).toContain('État relu sur le dossier');
 });
+
+test('un dossier résolu reste relisible sans formulaire de mutation',async()=>{
+ const handlers={},id='9f29d127-44e1-4d18-b8de-7359e36e7c86';
+ const main={dataset:{},addEventListener:(name,fn)=>handlers[name]=fn,querySelectorAll:()=>[]};
+ const window={addEventListener:()=>{},V43StockView:()=>({list:()=>'',detail:()=>''}),confirm:()=>true};window.parent=window;
+ let row={id,product_name:'Lampe',status:'available',payment_status:'pending',unsold_price_kmf:100,channel:'both'};
+ const calls=[];
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);if(o?.method==='POST')row={...row,...JSON.parse(o.body),resolved_at:'2026-12-04'};
+ return{ok:true,json:async()=>url.endsWith('capabilities')?{role:'admin',central:true,destinations:['stock'],markets:[]}:url==='/api/unsold'?[row]:row};};
+ await vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/stock/stock-read.js'),'utf8'),{window,document:{getElementById:()=>main},fetch,AbortController,FormData:function(){return new Map([['price','250'],['outcome','sold_reseller']]);}});
+ handlers.click({target:{closest:s=>s==='[data-stock-tab]'?{dataset:{stockTab:'Invendus'}}:null}});await new Promise(setImmediate);
+ handlers.click({target:{closest:s=>s==='[data-b4-open]'?{dataset:{b4Open:'0'}}:null}});await new Promise(setImmediate);
+ await handlers.submit({preventDefault(){},target:{dataset:{unsoldAction:'resolve'},reportValidity:()=>true}});await new Promise(setImmediate);
+ expect(main.innerHTML).toContain('État relu sur le dossier');expect(main.innerHTML).not.toContain('data-unsold-action');
+ expect(calls.filter(([u,m])=>m==='POST')).toEqual([['/api/unsold/'+id+'/resolve','POST']]);
+});

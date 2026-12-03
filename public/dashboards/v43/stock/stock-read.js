@@ -41,7 +41,7 @@
         const data=await read('/api/unsold',signal);
         if(!Array.isArray(data))throw Error('Registre indisponible');
         message='Registre de tous les marchés autorisés. Le sélecteur de marché s’applique au stock disponible.';
-        rows=data.map(row=>({id:row.id,cells:[row.product_name,row.status,row.channel],detail:[
+        rows=data.map(row=>({id:row.id,cells:[row.product_name+(row.market_code?' · '+row.market_code:''),row.status,row.channel],detail:[
           ['Produit',row.product_name],['État',row.status],['Canal',row.channel],
           ['Référence commande',row.order_ref],['Prix proposé (KMF)',row.unsold_price_kmf]
         ]}));
@@ -66,7 +66,7 @@
   const options = (values, selected) => Object.entries(values).map(([key,label]) =>
     '<option value="'+esc(key)+'"'+(selected===key?' selected':'')+'>'+esc(label)+'</option>').join('');
   const validId = id => typeof id==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
-  const actionable = row => row?.status==='available'&&row.payment_status!=='paid';
+  const actionable = row => row?.status==='available'&&Object.hasOwn(row,'payment_status')&&row.payment_status!=='paid';
   function unsoldForm(row){
     if(!central||!actionable(row))return '';
     return '<section class="panel"><h2>Actions sur l’invendu</h2>'
@@ -77,7 +77,7 @@
       +'<label>Prix obtenu (KMF) <input name="price" type="number" step="0.01" min="0"></label><button type="submit">Résoudre</button></form>'
       +'<button type="button" data-unsold-message>Préparer le message WhatsApp</button><pre data-unsold-preview hidden></pre></section>';
   }
-  async function openUnsold(id, feedback='', expected=null){
+  async function openUnsold(id, feedback='', expected=null, acknowledged=false){
     pending?.abort();
     pending=new AbortController();
     const {signal}=pending;
@@ -86,18 +86,20 @@
       const data=await read('/api/unsold/'+encodeURIComponent(id),signal);
       if(signal.aborted)return;
       if(data?.id!==id)throw Error('Dossier indisponible.');
+      let locked=false;
       if(expected){
         const confirmed=Object.entries(expected).every(([key,value])=>typeof value==='number'
           ? data[key]!=null&&Number(data[key])===value : (data[key]??null)===value);
-        feedback=[feedback,confirmed?'État relu sur le dossier.':'État attendu non confirmé par la relecture.'].filter(Boolean).join(' ');
+        locked=!confirmed;
+        feedback=[feedback,confirmed?(acknowledged?'État relu sur le dossier.':'État attendu observé, sans attribution certaine à cette demande.'):'État attendu non confirmé par la relecture. Revenez au registre avant toute reprise.'].filter(Boolean).join(' ');
       }
       const detail=window.V43StockView({tab,esc,detailTitle:data.product_name,detail:[
         ['Produit',data.product_name],['État',data.status],['Canal',data.channel],
         ['Référence commande',data.order_ref],['Prix proposé (KMF)',data.unsold_price_kmf],
-        ['Prix obtenu (KMF)',data.resolved_price_kmf],
+        ['Prix obtenu (KMF)',data.resolved_price_kmf],['Marché',data.market_code],['Résolu le',data.resolved_at],['Notes',data.notes],['Revendeur (identifiant)',data.reseller_id],
       ]});
       main.innerHTML='<button class="link" data-stock-back>Retour au stock</button>'+detail.detail()
-        +'<p role="status" data-unsold-feedback>'+esc(feedback)+'</p>'+unsoldForm(data);
+        +'<p role="status" data-unsold-feedback>'+esc(feedback)+'</p>'+(locked?'':unsoldForm(data));
       main.dataset.unsoldId=id;
     }catch{
       if(!signal.aborted)main.innerHTML='<button data-stock-back>Retour au stock</button><p role="status">'+esc(feedback?feedback+' Relecture indisponible.':'Dossier indisponible.')+'</p>';
@@ -122,8 +124,10 @@
     const endpoint='/api/unsold/'+encodeURIComponent(id);
     mutationPending=true;
     main.querySelectorAll('button[type="submit"]').forEach(button=>{button.disabled=true;});
-    let message, expected=null;
+    let message, expected=null, acknowledged=false;
     try{
+      const session=await read('/api/market-delegation/session/capabilities',signal);
+      if(session?.role!=='admin'||session.central!==true||!session.destinations?.includes('stock'))throw Error('Accès retiré.');
       const fresh=await read(endpoint,signal);
       if(signal.aborted)return;
       if(fresh?.id!==id||!actionable(fresh))throw Error('Cet invendu n’est plus disponible.');
@@ -134,12 +138,13 @@
         body:JSON.stringify(expected),
       });
       const result=await response.json();
-      message=!response.ok?(result.error||'Action refusée.'):result.id===id?'Accusé de réception reçu.':'Accusé de réception incomplet.';
+      acknowledged=response.ok&&result?.id===id;
+      message=!response.ok?(result.error||'Action refusée.'):acknowledged?'Accusé de réception reçu.':'Accusé de réception incomplet.';
     }catch(error){
       message=error.message==='Cet invendu n’est plus disponible.'?error.message:'Résultat incertain. Vérifiez le dossier.';
     }finally{
       mutationPending=false;
-      if(!signal.aborted)void openUnsold(id,message,expected);
+      if(!signal.aborted)void openUnsold(id,message,expected,acknowledged);
     }
   });
   async function prepareMessage(){

@@ -337,3 +337,12 @@ describe('Invendus Responsable Marché — scopes READ stricts',()=>{
     expect((await request(buildApp()).get('/api/unsold/my')).status).toBe(403);
   });
 });
+
+test('le détail résolu utilise la ligne canonique et non la vue active comme table principale',async()=>{
+ mockDbQuery.mockResolvedValueOnce({rows:[{id:'u1',status:'sold_reseller',resolved_price_kmf:250}]});
+ const res=await request(buildApp()).get('/api/unsold/u1');
+ expect(res.status).toBe(200);expect(res.body.status).toBe('sold_reseller');
+ const sql=mockDbQuery.mock.calls[0][0];
+ expect(sql).toContain('FROM unsold_items ui');expect(sql).toContain('LEFT JOIN v_unsold_pipeline v');
+ expect(sql).toContain("o.payment_status IS DISTINCT FROM 'paid'");expect(sql).toContain('ui.resolved_price_kmf');
+});
