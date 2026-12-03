@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '7521957b499664ed6fad03c0b7bd30da4be88540'
+          ref: 'f71561be92406f70d7ebb31efae74f2b20f20968'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,7 +25,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "7521957b499664ed6fad03c0b7bd30da4be88540"
+          test "$(git rev-parse HEAD)" = "f71561be92406f70d7ebb31efae74f2b20f20968"
           node scripts/v43-front-build.js
           git diff --exit-code
       - name: Targeted C12 and existing label contracts
