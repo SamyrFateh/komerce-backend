@@ -390,6 +390,59 @@ async function transferRows(db, marketId, limit = 200) {
   });
 }
 
+// Lecture de décision centrale : plafond arithmétique restant sur la cible,
+// non une autorisation de contre-écriture. Le writer/les triggers contrôlent
+// encore les soldes, l'ordre des contrôles et les contraintes de concurrence.
+async function reversalTargets(db, marketId) {
+  if (!marketId) throw new CashCustodyError('custody_market_required', 'Market requis.', 403);
+  const { rows } = await db.query(
+    `WITH targets AS (
+       SELECT r.id AS target_id, r.kind, d.deposit_ref, NULL::uuid AS holder_id,
+              NULL::text AS holder_name, r.amount_kmf,
+              r.amount_kmf - COALESCE((SELECT SUM(x.amount_kmf) FROM cash_custody_receipts x
+                WHERE x.reverses_id = r.id AND x.market_id = r.market_id AND x.kind = 'REVERSAL'),0) AS remaining_kmf,
+              r.created_at, r.proof_ref, r.reason
+         FROM cash_custody_receipts r JOIN cash_deposits d ON d.id = r.deposit_id AND d.market_id = r.market_id
+        WHERE r.market_id = $1::uuid AND r.kind IN ('RECEIVED','CONTROL')
+       UNION ALL
+       SELECT l.id, l.kind, d.deposit_ref, l.holder_id, u.full_name, l.amount_kmf,
+              l.amount_kmf - COALESCE((SELECT SUM(x.amount_kmf) FROM cash_custody_losses x
+                WHERE x.reverses_id = l.id AND x.market_id = l.market_id AND x.kind = 'LOSS_REVERSAL'),0),
+              l.created_at, NULL::text, l.reason
+         FROM cash_custody_losses l JOIN users u ON u.id = l.holder_id
+         LEFT JOIN cash_deposits d ON d.id = l.deposit_id AND d.market_id = l.market_id
+        WHERE l.market_id = $1::uuid AND l.kind = 'LOSS'
+     )
+     SELECT target_id, kind, deposit_ref, holder_id, holder_name, amount_kmf::text,
+            remaining_kmf::text, created_at, proof_ref, reason
+       FROM targets WHERE remaining_kmf > 0
+      ORDER BY created_at DESC, target_id LIMIT 201`, [marketId]
+  );
+  return { targets: rows.slice(0,200), truncated: rows.length > 200 };
+}
+
+// Accusé relu sur l'identifiant de la contre-écriture, jamais par ressemblance
+// de montant ni par simple diminution du solde.
+async function reversalProof(db, marketId, reversalId) {
+  if (!marketId) throw new CashCustodyError('custody_market_required', 'Market requis.', 403);
+  if (typeof reversalId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(reversalId)) {
+    throw new CashCustodyError('custody_reversal_id_invalid', 'Identifiant de contre-écriture invalide.', 400);
+  }
+  const { rows } = await db.query(
+    `SELECT r.id AS reversal_id, r.reverses_id AS target_id, r.kind, r.actor_id,
+            d.deposit_ref, r.amount_kmf::text, r.reason, r.created_at
+       FROM cash_custody_receipts r JOIN cash_deposits d ON d.id = r.deposit_id AND d.market_id = r.market_id
+      WHERE r.market_id = $1::uuid AND r.id = $2::uuid AND r.kind = 'REVERSAL'
+     UNION ALL
+     SELECT l.id, l.reverses_id, l.kind, l.decided_by,
+            NULL::text, l.amount_kmf::text, l.reason, l.created_at
+       FROM cash_custody_losses l
+      WHERE l.market_id = $1::uuid AND l.id = $2::uuid AND l.kind = 'LOSS_REVERSAL'`, [marketId, reversalId]
+  );
+  if (rows.length !== 1) throw new CashCustodyError('custody_reversal_not_found', 'Contre-écriture introuvable dans ce Market.', 404);
+  return rows[0];
+}
+
 async function lockDeposit(db, marketId, depositRef) {
   const { rows } = await db.query(
     `SELECT id, deposit_ref, movement_kind, agent_id, recipient_user_id, amount_kmf FROM cash_deposits
@@ -546,6 +599,8 @@ module.exports = {
   holdingOf,
   holdings,
   transferRows,
+  reversalTargets,
+  reversalProof,
   legacyToRegularize,
   overdueHoldings,
   mapDbError,

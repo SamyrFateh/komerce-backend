@@ -228,6 +228,23 @@ async function cashActionAuthority(req, res, next) {
 }
 router.get('/market/:marketCode/custody/actions', requireWorkspaceReadAccess, cashActionAuthority);
 
+// Les preuves de décision centrale ne sont pas ajoutées au workspace de
+// lecture délégué : même garde admin + grant global que les deux writers.
+router.get('/market/:marketCode/custody/reversals', requireCentralAuthority, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).some(k => k !== 'reversal_id')) return res.status(400).json({ code: 'custody_reversal_query_invalid', error: 'Paramètre de lecture interdit.' });
+    const custody = require('../services/cash-custody-service');
+    const market = req.workspaceMarket;
+    const result = Object.hasOwn(req.query, 'reversal_id')
+      ? { proof: await custody.reversalProof(db, market.id, req.query.reversal_id) }
+      : await custody.reversalTargets(db, market.id);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: market.code, actor_id: req.user.id, ...result });
+  } catch (error) {
+    return sendWorkspaceError(error, res, next);
+  }
+});
+
 // Journal financier (Lot 5) : mêmes gardes de lecture que le workspace ; toujours borné au marché résolu côté serveur.
 function journalScope(req) {
   return { marketId: req.workspaceMarket.id, from: req.query.from, to: req.query.to };
