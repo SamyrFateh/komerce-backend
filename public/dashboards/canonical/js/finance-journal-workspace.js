@@ -229,6 +229,7 @@
       const n=++seq;
       const data=await request(prefix+'/finance-queue?limit=50&offset='+offset);
       if(!current()||n!==seq)return;
+      if(!Array.isArray(data.payments))throw new Error('File Finance non projetée.');
       root.replaceChildren();
       submitControls=[];
       blocked=false;
@@ -283,7 +284,7 @@
                 pending=true;onBusyChange(true);retry.disabled=true;
                 try{await load('File relue. Vérifier la référence de preuve avant toute nouvelle consignation.');}
                 catch(_){feedback.textContent='Relecture indisponible ; écritures bloquées.';}
-                finally{pending=false;onBusyChange(false);retry.disabled=false;}
+                finally{pending=false;onBusyChange(blocked);retry.disabled=false;}
               });
               root.appendChild(retry);
             };
@@ -292,7 +293,7 @@
             }catch(err){
               if(Number.isInteger(err.status)&&err.status>=400&&err.status<500&&err.status!==408)feedback.textContent=err.message;
               else recover('Résultat non confirmé. Relire la file et vérifier la preuve avant de renvoyer.');
-            }finally{pending=false;onBusyChange(false);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
+            }finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
           });
           card.appendChild(form);
         }else card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
