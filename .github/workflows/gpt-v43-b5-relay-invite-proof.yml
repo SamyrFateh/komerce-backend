@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'a53a89b2468887a35f287b4be012971cac11eb19'
+          ref: '270ae676d30116169aae069f4552fbc82403537b'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,21 +26,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Generate contract with runtime routes
-        env:
-          JWT_SECRET: test-only-contract-secret-at-least-32-characters
-          META_WA_APP_SECRET: ci-test-meta-secret
-          STRIPE_SECRET_KEY: sk_test_ci_contract_placeholder
-          STRIPE_WEBHOOK_SECRET: whsec_ci_contract_placeholder
-          PAYPAL_CLIENT_ID: ci-test-paypal-client
-          PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
-          PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
-          AUTHKEY_API_KEY: ci-test-only
-          QR_SECRET: ci-test-qr-secret-at-least-32-characters
-          DATABASE_URL: postgresql://unused:unused@localhost:5432/unused
+      - name: Generate Security 360 from real route guards
         run: |
-          node scripts/gen-route-registry.js
-          npm run contract:generate
-          git diff --stat -- docs/contract
-          git diff -- docs/contract/openapi.json docs/contract/DEBT.md
-          node -e 'const fs=require("fs"),crypto=require("crypto");for(const p of ["docs/contract/openapi.json","docs/contract/DEBT.md"]){const b=fs.readFileSync(p);console.log("CONTRACTSHA",p,crypto.createHash("sha256").update(b).digest("hex"))}'
+          npm run security:360
+          git diff --stat -- docs/SECURITY_360.json docs/SECURITY_360.md
+          git diff -- docs/SECURITY_360.json docs/SECURITY_360.md
+          sha256sum docs/SECURITY_360.json docs/SECURITY_360.md
