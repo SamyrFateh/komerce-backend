@@ -3,7 +3,7 @@
   'use strict';
   const main=document.getElementById('main'), others=document.getElementById('other-actions');
   const surface=window.V43CatalogSurface;
-  let generation=0, scope=null, view={}, shellMarket=null, deciding=false;
+  let generation=0, scope=null, view={}, shellMarket=null, deciding=false, priceDialog=null;
   const fetchJson=async url=>{
     const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
     if(!r.ok){const e=new Error('Lecture indisponible');e.status=r.status;throw e;}
@@ -14,6 +14,7 @@
   }
   async function show(market,nextView={}){
     const current=++generation;
+    if(priceDialog?.open)priceDialog.close();
     // Clear previous scope before any async request. Ignore stale responses.
     main.textContent='Lecture serveur…';others.textContent='';
     if(typeof market!=='string'||(!/^[A-Z]{2}$/.test(market)&&market!=='ALL')){scope=null;view={};main.textContent='Périmètre non disponible.';return;}
@@ -23,13 +24,14 @@
       const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen,reviewSearch:view.reviewSearch},filters:marketFilters()};
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
-      main.innerHTML=r.body;others.innerHTML=r.others;
+      main.innerHTML=r.body;others.innerHTML=r.others;appendPriceEntry();
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
   }
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='km-v43-catalog-market')return;
     const requested=e.data.market;
     const current=++generation;
+    if(priceDialog?.open)priceDialog.close();
     const previous=shellMarket;
     shellMarket=requested;
     if(requested!=='ALL'){void show(requested,requested===scope?view:{});return;}
@@ -41,6 +43,66 @@
       return show(market,market===scope?view:{});
     }).catch(()=>{if(current===generation){scope=null;main.textContent='Lecture impossible ou accès refusé.';}});
   });
+  function appendPriceEntry(){
+    if(!scope||scope==='ALL'||!others.innerHTML||!window.KomerceMarketCatalogPricingList)return;
+    const entry=document.createElement('button');
+    entry.type='button';entry.className='button';entry.textContent='Décider les prix pays';
+    entry.addEventListener('click',()=>void openPricing());
+    const details=others.querySelector('details');
+    if(details)details.append(entry);
+  }
+  async function openPricing(){
+    if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
+    const selected=scope,v=generation,adapter=window.V43CatalogAdapter;
+    const component=window.KomerceMarketCatalogPricingList;
+    const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
+    priceDialog=dialog;
+    close.type='button';close.textContent='Fermer';status.setAttribute('role','status');
+    let revision=0,locked=false,closed=false,dirty=false;
+    const current=()=>!closed&&v===generation&&scope===selected&&root.isConnected;
+    const notice=message=>{if(current())status.textContent=message;};
+    close.addEventListener('click',()=>{if(!locked)dialog.close();});
+    dialog.addEventListener('cancel',e=>{if(locked)e.preventDefault();});
+    dialog.addEventListener('close',()=>{closed=true;revision++;dialog.remove();if(priceDialog===dialog)priceDialog=null;if(v===generation&&dirty)void show(selected,{...view,priceOpen:true});},{once:true});
+    dialog.append(close,status,root);document.body.append(dialog);dialog.showModal();
+    async function render(filters={}){
+      if(!current())return;
+      const serial=++revision;
+      root.textContent='Lecture serveur…';
+      view={...view,pricePage:filters.page??view.pricePage,priceSearch:filters.search??view.priceSearch,priceOpen:true};
+      const valid=()=>current()&&serial===revision;
+      const read=async url=>{if(!valid())throw Error('Contexte modifié');const data=await fetchJson(url);if(!valid())throw Error('Contexte modifié');return data;};
+      try{
+        const data=await adapter.loadMarketPayload(read,selected,marketFilters());
+        if(!valid())return;
+        if(data.denied||data.ready_to_sell?.market?.code!==selected||data.ready_to_sell.market.currency!==data.market.currency){root.textContent='Accès ou lecture des prix indisponible.';return;}
+        const request=async(url,options={})=>{
+          if(!valid())throw Error('Contexte modifié');
+          const method=options.method||'GET';
+          const prefix='/api/admin/workspaces/pricing/market/'+encodeURIComponent(selected)+'/products/';
+          const catalog='/api/market-delegation/markets/'+encodeURIComponent(selected)+'/catalog/';
+          const pricing=url.startsWith(prefix)&&/^[^/]+\/local-price(?:\/(?:price-preview|activate|change-active))?$/.test(url.slice(prefix.length));
+          const exposure=url.startsWith(catalog)&&/^(?:exposure\/[^/]+|review\/[^/]+\/validate)$/.test(url.slice(catalog.length));
+          if(!pricing&&!exposure)throw Error('Route hors périmètre du prix pays');
+          const mutation=method!=='GET'&&!url.endsWith('/price-preview');
+          if(mutation){if(!locked)throw Error('Décision inactive');dirty=true;}
+          const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:options.body==null?undefined:JSON.stringify(options.body)});
+          const body=await response.json();
+          if(!valid())throw Error('Contexte modifié');
+          if(!response.ok||(mutation&&body?.ok!==true&&body?.success!==true))throw Object.assign(Error(body?.error||'Accusé indisponible'),{status:response.status,code:body?.code});
+          return body;
+        };
+        root.textContent='';
+        component.render({root,payload:data,marketCode:selected,request,feedback:notice,initialSearch:view.priceSearch||'',
+          navigate:filters=>{if(!locked)void render(filters);},reload:()=>render(),
+          beginDecision:()=>{if(!valid()||locked)return false;locked=true;close.disabled=true;return true;},
+          endDecision:()=>{locked=false;close.disabled=false;},
+          verify:expected=>adapter.verifyPrice(read,{market:selected,...expected}),
+          recover:async()=>{if(valid()){notice('Décision non confirmée. Lecture serveur actualisée avant reprise.');await render();}}});
+      }catch{if(valid())root.textContent='Lecture des prix impossible. Fermez puis rouvrez le dossier.';}
+    }
+    await render();
+  }
   async function decide(button){
     if(deciding||!scope||scope==='ALL'||!others.contains(button))return;
     const { marketDecision:action, productId:id }=button.dataset;
@@ -70,7 +132,7 @@
       const result=await adapter.decide(fetchJson,requestJson,{market:selected,id,action,filters:marketFilters()});
       if(current!==generation)return;
       const rendered=surface.renderMarket(result.current,view);
-      main.innerHTML=rendered.body;others.innerHTML=rendered.others;
+      main.innerHTML=rendered.body;others.innerHTML=rendered.others;appendPriceEntry();
       feedback=result.refused?'Ce geste est indisponible sur ce produit.'
         :[result.feedback,result.confirmed?'État relu sur le marché.':'État attendu non confirmé par la relecture.'].filter(Boolean).join(' ');
     }catch{

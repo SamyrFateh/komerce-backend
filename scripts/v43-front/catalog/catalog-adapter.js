@@ -98,7 +98,7 @@
     try {return buildRefinery(caps,await fetchJson(GLOBAL+'?'+params));}
     catch(e){if(e&&[401,403].includes(e.status))return {denied:true};throw e;}
   }
-  async function loadMarket(fetchJson, market, filters={}) {
+  async function loadMarketPayload(fetchJson, market, filters={}) {
     const caps = await fetchJson(CAPS);
     if(!scopes(caps).includes(market)) return {denied:true};
     try {
@@ -110,8 +110,26 @@
       if(Number.isSafeInteger(filters.reviewPage)&&filters.reviewPage>=1) params.set('review_page',String(Math.min(10000,filters.reviewPage)));
       if(typeof filters.reviewSearch==='string'&&filters.reviewSearch.trim()) params.set('review_search',filters.reviewSearch.trim().slice(0,120));
       const data = await fetchJson(MARKET+encodeURIComponent(market)+'/catalog/exposure'+(params.size?'?'+params:''));
-      return buildMarket(market,data);
+      return data?.market?.code===market ? data : {denied:true};
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }
+  }
+  async function loadMarket(fetchJson,market,filters={}) {
+    const data=await loadMarketPayload(fetchJson,market,filters);
+    return data?.denied?data:buildMarket(market,data);
+  }
+  async function verifyPrice(fetchJson,{market,row,amount,exposed}) {
+    if(!row?.product_ref||!productId(row.product_id)||!Number.isFinite(amount)||amount<=0)return false;
+    for(let page=1;page<=10;page++){
+      const data=await loadMarketPayload(fetchJson,market,{page,search:row.product_ref});
+      const q=data?.ready_to_sell;
+      if(data?.denied||q?.market?.code!==market||q.market.currency!==data.market.currency||!Array.isArray(q.items))return false;
+      const found=q.items.find(item=>item.product_ref===row.product_ref&&item.product_id===row.product_id);
+      if(found)return found.local_price_active===true&&found.local_price_status==='LOCAL_ACTIVE'
+        &&found.proposed_price?.currency===data.market.currency&&Number(found.proposed_price.amount)===amount
+        &&found.exposure_enabled===exposed;
+      if(q.pagination?.has_more!==true)return false;
+    }
+    return false;
   }
   const productId = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
   function decisionTarget(state, id, action) {
@@ -139,6 +157,6 @@
       && row.decision_recorded === true && row.commercial_exposure === expected) === true;
     return { confirmed, feedback, current:refreshed };
   }
-  const api = {decisionTarget,decide,scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
+  const api = {decisionTarget,decide,scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,loadMarketPayload,verifyPrice,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
   if(typeof module !== 'undefined' && module.exports) module.exports=api; else root.V43CatalogAdapter=api;
 })(typeof window !== 'undefined' ? window : globalThis);

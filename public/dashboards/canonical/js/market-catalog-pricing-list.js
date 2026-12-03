@@ -43,7 +43,7 @@
     return 'Prix vérifié par le moteur.';
   }
 
-  function render({root: host, payload = {}, marketCode, focusedProductRef = null, request, feedback = () => {}, reload = async () => {}} = {}) {
+  function render({root: host, payload = {}, marketCode, focusedProductRef = null, request, feedback = () => {}, reload = async () => {}, navigate = null, initialSearch = null, verify = null, recover = null, beginDecision = null, endDecision = null} = {}) {
     if (!host || typeof request !== 'function') return null;
     const doc = host.ownerDocument;
     const win = doc.defaultView || globalThis;
@@ -67,7 +67,7 @@
     const search = doc.createElement('input');
     search.type = 'search';
     search.placeholder = 'Nom ou référence produit…';
-    search.value = new URL(win.location.href).searchParams.get('price_search') || '';
+    search.value = initialSearch ?? (new URL(win.location.href).searchParams.get('price_search') || '');
     search.setAttribute('aria-label', 'Rechercher un produit dans le catalogue pays');
     search.className = 'kmc-price-list-search';
     tools.appendChild(tabs);
@@ -79,6 +79,7 @@
     searchButton.textContent = 'Rechercher';
     searchButton.className = 'kmc-price-list-search-button';
     const searchAll = () => {
+      if(navigate)return navigate({page:1,search:search.value.trim()});
       const url = new URL(win.location.href);
       const query = search.value.trim();
       if (query) url.searchParams.set('price_search', query);
@@ -117,6 +118,7 @@
         button.textContent = label;
         button.disabled = disabled;
         button.addEventListener('click', () => {
+          if(navigate)return navigate({page:destination});
           const url = new URL(win.location.href);
           url.searchParams.set('price_page', String(destination));
           win.location.assign(url.toString());
@@ -383,8 +385,17 @@
         if (timer) clearTimeout(timer);
         if (!row.local_price_active || numeric(input.value) !== activePrice) requestPreview();
       });
+      async function prove(amount,exposed){
+        if(verify&&!(await verify({row,amount,exposed})))throw new Error('État attendu non confirmé par la relecture.');
+      }
+      async function failed(error){
+        feedback(error.message + (error.code ? ' · ' + error.code : ''), 'critical');
+        if(recover){await recover();return;}
+        busy=false;updateAction();
+      }
       button.addEventListener('click', async () => {
-        if (busy) return;
+        if (busy || button.disabled || (beginDecision&&!beginDecision())) return;
+        try{
         const entered = numeric(input.value);
         if (row.local_price_active && entered === activePrice && activeAndExposed) {
           busy = true; updateAction();
@@ -392,18 +403,22 @@
             await request('/api/market-delegation/markets/' + encodeURIComponent(marketCode) +
               '/catalog/exposure/' + encodeURIComponent(row.product_id),
               {method: 'PUT', body: {commercial_exposure: 'DISABLED'}});
+            await prove(entered,false);
             feedback(row.product_ref + ' · masqué.', 'positive');
             await reload();
-          } catch (error) {feedback(error.message, 'critical');busy=false;updateAction();}
+          } catch (error) {await failed(error);}
           return;
         }
         if (row.local_price_active && entered === activePrice && !row.exposure_enabled) {
           busy = true; updateAction();
           try {
-            await win.KomerceMarketReadyToSell.approveOne({row, amount: entered, marketCode, request, feedback});
+            if(verify){
+              await request('/api/market-delegation/markets/' + encodeURIComponent(marketCode) + '/catalog/exposure/' + encodeURIComponent(row.product_id),{method:'PUT',body:{commercial_exposure:'ENABLED'}});
+            }else await win.KomerceMarketReadyToSell.approveOne({row, amount: entered, marketCode, request, feedback});
+            await prove(entered,true);
             feedback(row.product_ref + ' · publié.', 'positive');
             await reload();
-          } catch (error) {feedback(error.message, 'critical');busy=false;updateAction();}
+          } catch (error) {await failed(error);}
           return;
         }
         if (!canDecide || entered == null) return;
@@ -427,16 +442,18 @@
                   acknowledged_risk: preview.requires_acknowledgement === true,
                 },
               });
+            await prove(entered,Boolean(row.exposure_enabled));
             feedback(row.product_ref + ' · prix modifié sans interruption de publication.', 'positive');
           } else {
             await win.KomerceMarketReadyToSell.approveOne({row, amount: entered, marketCode, request, feedback});
+            await prove(entered,true);
             feedback(row.product_ref + ' · prix activé, produit publié.', 'positive');
           }
           await reload();
         } catch (error) {
-          feedback(error.message + (error.code ? ' · ' + error.code : ''), 'critical');
-          busy = false; updateAction();
+          await failed(error);
         }
+        }finally{if(endDecision)endDecision();}
       });
       updateAction();
       tbody.appendChild(tr);

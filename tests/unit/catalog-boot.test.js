@@ -55,3 +55,8 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
     market:'KM',filters:{page:2,search:'lampe',reviewPage:1,reviewSearch:'chemise'},
   }));
 });
+
+test('le bundle expose son adaptateur réel au boot navigateur',()=>{
+ const window={};const bundle=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/catalog/catalog-surface.js'),'utf8');
+ vm.runInNewContext(bundle,{window});expect(typeof window.V43CatalogAdapter.verifyPrice).toBe('function');
+});

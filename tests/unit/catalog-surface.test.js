@@ -97,3 +97,12 @@ test('la recherche entrante utilise des paramètres distincts de la file de prix
  expect(read.mock.calls.at(-1)[0]).toContain('price_page=3&price_search=lampe&review_page=2&review_search=chemise');
  expect(state.review.page).toMatchObject({offset:100,total:150,has_more:false});
 });
+
+test('la preuve prix exige le marché, la référence, l’id, le prix actif et l’exposition exacts',async()=>{
+ const market={code:'KM',currency:'KMF'},row={product_id:'8d881e23-6ba7-4b54-b106-9f4e61d98472',product_ref:'KPR-100',local_price_active:true,local_price_status:'LOCAL_ACTIVE',proposed_price:{amount:12000,currency:'KMF'},exposure_enabled:true};
+ const read=async url=>url.endsWith('capabilities')?{role:'market_operator',destinations:['catalog'],markets:[{market_code:'KM',capabilities:['catalog.read']}]}:url.endsWith('authorized-markets')?{market_codes:['KM']}:{market,ready_to_sell:{market,items:[row]}};
+ await expect(adapter.verifyPrice(read,{market:'KM',row,amount:12000,exposed:true})).resolves.toBe(true);
+ await expect(adapter.verifyPrice(read,{market:'KM',row,amount:12001,exposed:true})).resolves.toBe(false);
+ await expect(adapter.verifyPrice(read,{market:'KM',row,amount:12000,exposed:false})).resolves.toBe(false);
+ await expect(adapter.verifyPrice(read,{market:'CG',row,amount:12000,exposed:true})).resolves.toBe(false);
+});
