@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-03T01:40:13.346Z",
+  "generatedAt": "2026-12-03T08:42:42.245Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 934,
-    "protected": 877,
+    "total": 935,
+    "protected": 878,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -5356,6 +5356,11 @@
     },
     {
       "key": "POST /api/pickup/client-session/{id}/scan",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/client-session/{id}",
       "level": "PROTECTED",
       "roles": []
     },

@@ -164,6 +164,22 @@ async function confirmClientSession({ sessionId, agent }) {
   return { status: 200, body: { success: true, orders: r.body.results, needs_new_credential: r.body.needs_new_credential } };
 }
 
+// Une photographie cohérente, garantie READ ONLY par PostgreSQL. Pas d'appel au
+// chemin transactionnel des writers, pas d'effet post-commit ni de compteur d'échec.
+async function readClientSession({ sessionId, agent }) {
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const body = await core.readClientPickupSession({ client, sessionId, agent });
+    await client.query('COMMIT');
+    return { status: 200, body };
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
+    if (err instanceof core.SessionError) return { status: err.status, body: { code: err.code } };
+    throw err;
+  } finally { client.release(); }
+}
+
 async function cancelClientSession({ sessionId, agent }) {
   const r = await inSessionTx(client => core.cancelClientPickupSession({ client, sessionId, agent }));
   return r.failure ? { status: r.status, body: r.body } : r;
@@ -172,5 +188,5 @@ async function cancelClientSession({ sessionId, agent }) {
 module.exports = {
   verifyQrCollection,
   issueClientSessionCredential, listClientWithdrawalRelays, openClientSession, scanClientSessionItem,
-  confirmClientSession, cancelClientSession,
+  confirmClientSession, cancelClientSession, readClientSession,
 };

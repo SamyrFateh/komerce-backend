@@ -81,6 +81,8 @@ jest.mock('../../routes/purchasing', () => ({
 }));
 
 const mockQuery = jest.fn();
+const mockReadSession = jest.fn();
+jest.mock('../../services/verify-qr-collection', () => ({ ...jest.requireActual('../../services/verify-qr-collection'), readClientSession: (...args) => mockReadSession(...args) }));
 jest.mock('../../db', () => {
   const query = jest.fn((...args) => mockQuery(...args));
   return {
@@ -788,5 +790,25 @@ describe('V35 routes de session de retrait client x relais', () => {
   test('émission du justificatif : relais invalide refusé', async () => {
     const res = await request(app).post('/api/pickup/client-session/credential').send({ relais_id: 'nope' });
     expect([400, 401, 403]).toContain(res.status);
+  });
+});
+
+
+describe('GET /api/pickup/client-session/:id', () => {
+  test('UUID invalide refusé sans lecture', async () => {
+    const r = await request(app).get('/api/pickup/client-session/invalid');
+    expect(r.status).toBe(400); expect(mockReadSession).not.toHaveBeenCalled();
+    expect(r.headers['cache-control']).toBe('private, no-store');
+  });
+  test('propage uniquement la projection du service et no-store', async () => {
+    mockReadSession.mockResolvedValueOnce({ status:200, body:{ sessionId:EXCEPTIONAL_ORDER_ID, status:'OPEN', orders:[] } });
+    const r = await request(app).get('/api/pickup/client-session/'+EXCEPTIONAL_ORDER_ID);
+    expect(r.status).toBe(200); expect(r.body.status).toBe('OPEN'); expect(r.headers['cache-control']).toBe('private, no-store');
+    expect(mockReadSession).toHaveBeenCalledWith({ sessionId:EXCEPTIONAL_ORDER_ID, agent:expect.objectContaining({role:'agent_relais'}) });
+  });
+  test('hors périmètre : 404 opaque', async () => {
+    mockReadSession.mockResolvedValueOnce({ status:404, body:{code:'PICKUP_SESSION_UNKNOWN'} });
+    const r = await request(app).get('/api/pickup/client-session/'+EXCEPTIONAL_ORDER_ID);
+    expect(r.status).toBe(404); expect(r.body).toEqual({code:'PICKUP_SESSION_UNKNOWN'});
   });
 });

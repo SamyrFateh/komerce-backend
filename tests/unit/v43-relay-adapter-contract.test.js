@@ -197,7 +197,7 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
     for (const p of ['relay/labels/resolve', 'relay/boxes/scan', 'relay-shipments', 'relay-shipments/:reference/bags/:bagRef']) expect(route).toMatch(new RegExp("router\\.get\\(\\s*'/market/:marketCode/" + p.replace(/[/:]/g, m => '\\' + m) + "'"));
     for (const fn of ['readBoxExpectation', 'listRelayShipments', 'readArticleBoxAssociation']) expect(fnText(RSR, fn)).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/i);
     const pickup = src('routes/pickup-secret.js');
-    expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays']);
+    expect([...pickup.matchAll(/router\.get\('\/client-session\/([^']*)'/g)].map(m => m[1])).toEqual(['relays', ':id']); // « :id » = lecture d'état de session (#5406, GET en lecture seule)
   });
 });
 test('le module extrait du rendu est chargeable et n’expose que la fabrique de page ; les lecteurs ne lisent que des champs de l’adaptateur', () => {
