@@ -1,0 +1,81 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief Lot C V43 groupe 2 : adaptateurs d'écriture purs W.* du Hub (gestes 1-7, 9-14). Payload EXACT (méthode, route, corps), refus du serveur tel quel, réseau coupé = non confirmé,
+ * impression = GET (jamais un writer), formulaires sans balise form (CSP), gestes réservés à l'agent Hub, gestes fermés listés, identifiants lus sur les champs serveur.
+ * @komerce-arch v43-front
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const W = require('../../scripts/v43-front/hub-writer.js');
+const V = require('../../scripts/v43-front/hub-views.js');
+const A = require('../../scripts/v43-front/hub-adapter.js');
+const OP = '/api/admin/workspaces/operations/market/KM';
+const post = (url, body) => ({ method: 'POST', url, body });
+const reply = (status, json) => jest.fn(async () => ({ ok: status < 400, status, json: async () => json }));
+
+describe('W Hub : requêtes exactes', () => {
+  test('achats 1-5', () => {
+    expect(W.preparePo({ supplier_id: ' S1 ', procurement_hub_ref: 'H1', line_ids: 'L1\nL2, L3' })).toEqual(post('/api/purchasing/po/prepare', { supplier_id: 'S1', procurement_hub_ref: 'H1', line_ids: ['L1', 'L2', 'L3'] }));
+    expect(W.submitPo('PO 1')).toEqual(post('/api/purchasing/po/PO%201/submit', {}));
+    expect(W.sentPo('P', { channel: 'email', supplier_order_id: '', note: 'n' }).body).toEqual({ channel: 'email', note: 'n' });
+    expect(W.authorize('P', 'commitment', { proof_ref: 'R', amount: '12,5', currency: 'EUR' })).toEqual(post('/api/purchasing/po/P/authorize-commitment', { proof_ref: 'R', amount: 12.5, currency: 'EUR' }));
+    expect(W.authorize('P', 'payment', { proof_ref: 'R', amount: 'abc', currency: 'EUR' })).toEqual(post('/api/purchasing/po/P/authorize-payment', { proof_ref: 'R', amount: 'abc', currency: 'EUR' }));
+    expect(W.confirmPo('P', { supplier_order_id: 'S', tracking_number: '', notes: 'x' })).toEqual(post('/api/purchasing/po/P/confirm', { supplier_order_id: 'S', notes: 'x' }));
+  });
+  test('réception 6-7, codes physiques 9', () => {
+    expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
+    expect(W.receiptCheck('KM', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true, observations: '' })).toEqual(post(OP + '/supply/receipt-checks', { purchase_order_id: 'P', reference: 'R', physical_confirmed: true }));
+    expect(W.receiptQuality('KM', 'U', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' })).toEqual(post(OP + '/supply/receipts/U/quality', { purchase_order_id: 'P', to_state: 'QUALITY_CHECKED' }));
+    expect(W.physicalCode({ code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' })).toEqual(post('/api/hub/physical-codes/confirm', { code: 'C', code_type: 'EAN_GTIN', product_sku_id: 'K', purchase_order_id: 'P', proof_ref: 'R' }));
+  });
+  test('étiquettes 10 : émission = writer, impression = GET sans corps', () => {
+    expect(W.issueArticleLabels('KM', 'AL')).toEqual(post(OP + '/labels/articles/AL/issue', {}));
+    expect(W.issueBoxLabel('KM', 'U', { relais_id: 'RL' })).toEqual(post(OP + '/labels/boxes/U/issue', { relais_id: 'RL' }));
+    expect(W.printUrl('KM', 'boxes', 'U')).toBe(OP + '/labels/boxes/U/print');
+    expect(W.printUrl('KM', 'articles', 'A')).toBe(OP + '/labels/articles/A/print');
+    expect(W.print).toBeUndefined();
+  });
+  test('KOMBOX 11-14', () => {
+    expect(W.createBox('KM', { reference: '' })).toEqual(post(OP + '/boxes', {}));
+    expect(W.boxFill('KM', 'U', { allocation_id: 'A', box_reference_scan: 'KB', evidence_method: 'scan', evidence_code: 'E', quantity: '2', from_unit_id: 'F' }))
+      .toEqual(post(OP + '/boxes/U/fill', { allocation_id: 'A', box_reference_scan: 'KB', evidence_method: 'SCAN', quantity: 2, from_unit_id: 'F', evidence_code: 'E' }));
+    expect(W.boxUnfill('KM', 'U', { allocation_id: 'A', box_reference_scan: 'KB', evidence_method: 'MANUAL', evidence_ref: 'M', from_unit_id: 'IGNORE' }).body).toEqual({ allocation_id: 'A', box_reference_scan: 'KB', evidence_method: 'MANUAL', evidence_ref: 'M' });
+    expect(W.boxClose('KM', 'U', { box_reference_scan: 'KB', weight_kg: '12,5' })).toEqual(post(OP + '/boxes/U/close', { box_reference_scan: 'KB', weight_kg: 12.5 }));
+    expect(W.boxAdvance('KM', 'U', { box_qr_scan: 'Q', label_applied_confirmed: true, to_state: 'PACKED' })).toEqual(post(OP + '/boxes/U/advance', { box_qr_scan: 'Q', label_applied_confirmed: true, to_state: 'PACKED' }));
+    expect(W.shipmentOpen('KM', { hub_unit_ids: 'U1\nU2', reference: 'EXP' })).toEqual(post(OP + '/boxes/shipment', { hub_unit_ids: ['U1', 'U2'], reference: 'EXP' }));
+    expect(W.boxAttach('KM', 'U', { shipment_reference: 'EXP' })).toEqual(post(OP + '/boxes/U/shipment', { shipment_reference: 'EXP' }));
+    expect(W.boxDetach('KM', 'U')).toEqual(post(OP + '/boxes/U/detach', {}));
+  });
+  test('run : refus (400/403/409/410) tel quel ; repli neutre sans corps ; réseau coupé = non confirmé', async () => {
+    const req = W.submitPo('P');
+    for (const [st, code] of [[403, 'FORBIDDEN'], [409, 'PURCHASE_ORDER_HAS_NO_LINES'], [410, 'DECLARATIVE_RECEIVE_CLOSED']]) expect(await W.run(reply(st, { code, error: 'm' + st }), req)).toEqual({ ok: false, status: st, code, message: 'm' + st });
+    expect(await W.run(jest.fn(async () => ({ ok: false, status: 500, json: async () => { throw new Error('x'); } })), req)).toEqual({ ok: false, status: 500, code: null, message: 'Refusé par le serveur (500).' });
+    expect((await W.run(jest.fn(async () => { throw new Error('net'); }), req)).status).toBe(0);
+    expect(await W.run(reply(201, { ok: true }), req)).toEqual({ ok: true, status: 201, data: { ok: true } });
+  });
+});
+describe('formulaires et adaptateur', () => {
+  const H = { canWrite: true, markets: ['KM'], pos: [{ id: 'P1', reference: 'KM-PO-1', market: 'KM' }], boxes: [{ market: 'KM', id: 'U1', reference: 'KB-1', state: 'OPEN' }], fillable: [{ market: 'KM', allocation_id: 'A1', from_unit_id: 'F1', product: 'Lampe', order: 'O1', quantity: 2 }] };
+  test('aucune balise form ni gestionnaire inline ; réservés à l\'agent Hub ; gestes fermés toujours listés', () => {
+    const h = V.gestures(H);
+    expect(h).not.toMatch(/<form|\son\w+=/);
+    for (const k of ['preparePo', 'submitPo', 'sentPo', 'authorize', 'confirmPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueArticleLabels', 'issueBoxLabel', 'createBox', 'boxFill', 'boxUnfill', 'boxClose', 'boxAdvance', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
+    expect(h).toContain('value="KM|A1|F1"');
+    const c = V.gestures({ canWrite: false });
+    expect(c).not.toContain('data-w=');
+    expect(c).toContain('DECLARATIVE_RECEIVE_CLOSED');
+  });
+  test('adaptateur : identifiants serveur projetés sans calcul ; écriture seulement pour agent_hub', () => {
+    const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product_name: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
+    expect(T).toEqual({ canWrite: true, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM' }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null }],
+      fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] });
+    expect(A.writeTargets({}, {}, { role: 'admin', markets: [] }).canWrite).toBe(false);
+  });
+  test('contrat : champs serveur lus ($d, $b, $f) présents dans le sérialiseur du dossier', () => {
+    const svc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'hub-procurement-dossier.js'), 'utf8');
+    for (const k of ['unit_id', 'reference', 'state', 'shipment_ref', 'allocation_id', 'from_unit_id', 'from_unit_ref', 'order_ref', 'product_name', 'quantity', 'purchase_order_id', 'product_sku_id', 'relais_id']) expect(svc).toContain(k);
+  });
+});

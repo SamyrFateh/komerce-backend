@@ -91,16 +91,19 @@ const hubBody = hub.body.replace(/<header>[\s\S]*?<\/header>/, '').replace(/<sec
 if (/<header|resetPanel|id="actor"/.test(hubBody)) throw new Error('prototype résiduel dans le corps du Hub');
 const hubJs = "'use strict';\n/* Généré par scripts/v43-front-build.js depuis le module Hub embarqué de la référence V43 R1. Ne pas éditer à la main. */\n"
   + 'window.V43HubRender=function(INIT){\n' + hub.js + '\n};\n';
-const hubPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Hub V43</title>'
+const hubPageBase = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Hub V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/hub/hub.css"></head><body>' + hubBody
   + '<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>'
   + '<script src="/dashboards/v43/hub/hub-render.js"></script><script src="/dashboards/v43/hub/hub-boot.js"></script></body></html>\n';
 
 // ---- Comptoir Relais : même rendu (module embarqué), adaptateur de lectures dédié ; page et amorçage propres, rien de dupliqué côté rendu. ----
-const relayPage = hubPage.replace('<title>Komerce — Hub V43</title>', '<title>Komerce — Comptoir Relais V43</title>')
+const relayPage = hubPageBase.replace('<title>Komerce — Hub V43</title>', '<title>Komerce — Comptoir Relais V43</title>')
   .replace('<script src="/dashboards/v43/hub/v42-adapter.js"></script><script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<div id="other-actions"></div><script src="/dashboards/v43/relay/relay-views.js"></script><script src="/dashboards/v43/relay/relay-reader.js"></script><script src="/dashboards/v43/relay/relay-writer.js"></script><script src="/dashboards/v43/relay/relay-reference.js"></script><script src="/dashboards/v43/relay/relay-adapter.js"></script>')
   .replace('<script src="/dashboards/v43/hub/hub-boot.js"></script>', '<script src="/dashboards/v43/relay/relay-boot.js"></script>');
 if (relayPage.includes('hub-adapter') || relayPage.includes('hub-boot')) throw new Error('page relais : scripts du Hub résiduels');
+// Hub : gestes d'écriture (lot C) sous « Autres actions », hors #app.
+const hubPage = hubPageBase.replace('<script src="/dashboards/v43/hub/hub-adapter.js"></script>', '<div id="other-actions"></div><script src="/dashboards/v43/hub/hub-adapter.js"></script><script src="/dashboards/v43/hub/hub-views.js"></script><script src="/dashboards/v43/hub/hub-writer.js"></script>');
+if (!hubPage.includes('hub-writer.js')) throw new Error('page hub : gestes non montés');
 
 // ---- Prix & économie (ECO V13) : feuilles de style et squelette de la référence ECO V13 embarquée (décodés), rendu et lectures propres à V43 : aucun calcul. ----
 const ecoEmbedded = /const integratedEcoHtml="([A-Za-z0-9+/=]+)"/.exec(html);
@@ -283,7 +286,7 @@ for (const [id, Name, title, fn] of [['pilot', 'Pilot', 'Pilotage', 'pilotV4'], 
 }
 const writes = { 'action/provenance.json': actionProvenance, 'action/action-reference.js': actionReferenceJs, 'action/index.html': actionPage, ...kpiModules.pilot, ...kpiModules.commerce, 'shipping/provenance.json': shippingProvenance, 'shipping/shipping-reference.js': shippingReferenceJs, 'shipping/index.html': shippingPage, 'ops/provenance.json': opsProvenance, 'ops/ops-reference.js': opsReferenceJs, 'ops/index.html': opsPage, 'relay/provenance.json': relayProvenance, 'relay/relay-reference.js': relayReferenceJs, 'finance/finance-reference.js': financeReferenceJs, 'finance/provenance.json': financeProvenance, 'v43-tokens.css': tokensCss, 'v43.css': css, 'v43-render.js': render, 'v43-components.js': components, 'index.html': page, 'hub/index.html': hubPage, 'hub/hub.css': hub.css, 'hub/hub-render.js': hubJs, 'relay/index.html': relayPage, 'eco/index.html': ecoPage, 'eco/eco.css': ecoCss, 'eco/eco-reference.js': ecoReferenceJs, 'eco/provenance.json': ecoProvenance, 'finance/index.html': financePage };
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
-for (const f of ['hub-adapter.js', 'hub-boot.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['hub-adapter.js', 'hub-boot.js', 'hub-views.js', 'hub-writer.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-writer.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-writer.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));

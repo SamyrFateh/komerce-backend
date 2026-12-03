@@ -35,7 +35,7 @@
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
       const req = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), sessionOpen: () => W.sessionOpen(f), sessionScan: () => W.sessionScan(sessionId, f),
-        sessionConfirm: () => W.sessionConfirm(sessionId), collect: () => W.collect(f), confirmCash: () => W.confirmCash(mk, ref) }[kind]();
+        sessionConfirm: () => W.sessionConfirm(sessionId), confirmCash: () => W.confirmCash(mk, ref) }[kind]();
       b.disabled = true; out.textContent = 'Envoi en cours…';
       const r = await W.run(fetch, req);
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
