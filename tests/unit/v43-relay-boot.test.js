@@ -19,13 +19,14 @@ async function mount(canScan=true, options={}) {
   const fresh=()=>({_relay:{canScan,...options.relay},relayTab:'tri'});
   let release;
   const W={receiveShipment:jest.fn(()=>({op:'receive'})),receiveParcel:()=>({op:'parcel'}),sessionOpen:()=>({op:'open'}),run:jest.fn(async(_send,req)=>{calls.push(req.op);return new Promise(resolve=>{release=resolve;});})};
-  const window={V43RelayAdapter:{load:async()=>fresh(),lookup:options.lookup},V43RelayViews:{other:()=>''},V43RelaySession:SES,V43RelayWriter:W,V43HubApi:{refresh:()=>{}},V43HubRender:()=>{},parent:{postMessage:()=>{}}};
+  let loads = 0;
+  const window={V43RelayAdapter:{load:async()=>++loads > 1 && options.reload ? options.reload() : fresh(),lookup:options.lookup},V43RelayViews:{other:()=>''},V43RelaySession:SES,V43RelayWriter:W,V43HubApi:{refresh:()=>{}},V43HubRender:()=>{},parent:{postMessage:()=>{}}};
   vm.runInNewContext(source,{window,document,fetch:()=>{},MutationObserver:class{observe(){}},location:{origin:'https://test.invalid'},console,setTimeout});
   await flush();
   const out={textContent:''}, form={getAttribute:()=> 'receiveShipment',querySelectorAll:()=>[{name:'target',value:'KM|EXP'}]};
   const b={disabled:false,isConnected:true,nextElementSibling:out,closest:()=>form,getAttribute:()=> 'receiveShipment'};
   const c={tell:(...args)=>tells.push(args),render:jest.fn(),$:()=>({value:'test-code'})};
-  return {calls,tells,SES,b,out,c,W,gestures:window.V43HubGestures,receive:()=>handlers[0]({target:{closest:()=>b}}),finish:res=>release(res)};
+  return {app,other,calls,tells,SES,b,out,c,W,gestures:window.V43HubGestures,receive:()=>handlers[0]({target:{closest:()=>b}}),finish:res=>release(res)};
 }
 test('réception en vol bloque la préparation, le code et l’annulation de remise',async()=>{
   const t=await mount();const p=t.receive();await flush();
@@ -88,4 +89,88 @@ test('C19 scanner : manifeste exact, étiquette hors boîte ou doublon refusés,
   t.finish({ok:false,code:'REFUS',message:'Attestation refusée'});await p;
   const again=t.gestures.run('relay-finish','KB1',null,t.c);await flush();expect(t.W.receiveShipment).toHaveBeenCalledTimes(2);t.finish({ok:true});await again;
   expect(t.calls).toEqual(['receive','receive']);
+});
+
+
+test('C19 : un POST confirmé dont la relecture échoue ferme les écritures sur les deux surfaces', async () => {
+  const t = await mount(true, { reload: async () => { throw new Error('GET indisponible'); } });
+  const first = t.receive(); await flush();
+  t.finish({ ok: true }); await first;
+  expect(t.app.innerHTML).toContain('Enregistré par le serveur');
+  expect(t.other.innerHTML).toBe('');
+  await t.receive();
+  await t.gestures.run('pickup-auth', 'K1', null, t.c);
+  expect(t.calls).toEqual(['receive']);
+});
+
+test('C24 : une caisse relue sans ses encaissements retire le bouton de confirmation', async () => {
+  const relay = { orders: [{ ref: 'K1', market: 'KM' }], reads: { collections: true } };
+  const t = await mount(true, { relay, reload: async () => ({ _relay: { ...relay, canScan: true, reads: { collections: false } } }) });
+  t.W.confirmCash = () => ({ op: 'cash' });
+  t.c.$ = () => ({ checked: true });
+  const first = t.gestures.run('v43-confirm-cash', 'K1', null, t.c); await flush();
+  t.finish({ ok: true }); await first;
+  expect(t.app.innerHTML).toContain('Relecture du comptoir impossible');
+  await t.gestures.run('v43-confirm-cash', 'K1', null, t.c);
+  await t.receive();
+  expect(t.calls).toEqual(['cash']);
+});
+
+test('un contrôle KomBox ouvert préserve le brouillon et bloque les autres écritures sans requête', async () => {
+  const receiptDraft = { box: 'KB1' };
+  const t = await mount(true, { tab: 'tri', relay: { receiptDraft } });
+  await t.receive();
+  await t.gestures.run('pickup-auth', '', null, t.c);
+  await t.gestures.run('v43-confirm-cash', 'K1', null, t.c);
+  expect(t.out.textContent).toContain('contrôle de la KOMBOX');
+  expect(t.tells.every(([msg]) => msg.includes('contrôle de la KOMBOX'))).toBe(true);
+  expect(t.calls).toEqual([]);
+  await t.gestures.run('relay-receipt-cancel', '', null, t.c);
+  expect(t.c.render).toHaveBeenCalledTimes(1);
+});
+
+test('une session de retrait active bloque les autres opérations des deux surfaces', async () => {
+  const t = await mount(true, { tab: 'tri' });
+  t.SES.active.mockReturnValue(true);
+  await t.receive();
+  await t.gestures.run('phone-submit', '', null, t.c);
+  await t.gestures.run('v43-confirm-cash', 'K1', null, t.c);
+  expect(t.out.textContent).toContain('session de remise');
+  expect(t.tells.every(([msg]) => msg.includes('session de remise'))).toBe(true);
+  expect(t.calls).toEqual([]);
+});
+
+test.each([0, 503])('ouverture incertaine (%s) retire le code et bloque sa réémission', async status => {
+  const t = await mount();
+  const field = { value: 'SECRET' };
+  t.c.$ = () => field;
+  const first = t.gestures.run('pickup-auth', 'K1', null, t.c); await flush();
+  t.finish({ ok: false, status }); await first;
+  expect(field.value).toBe('');
+  expect(t.app.innerHTML).toContain('Résultat non confirmé');
+  await t.gestures.run('pickup-auth', 'K1', null, t.c);
+  await t.receive();
+  expect(t.calls).toEqual(['open']);
+});
+
+test.each([404,410])('confirmation perdue puis session %s : le comptoir périmé reste bloqué', async status => {
+  const t = await mount();
+  const S = require('../../scripts/v43-front/relay-session.js');
+  S.clear();
+  Object.assign(t.SES, S);
+  t.W.sessionRead = () => ({ op:'read' });
+  t.W.sessionConfirm = () => ({ op:'confirm' });
+  S.prepare('K1');
+  S.opened('S1', [{ reference:'K1', available:1, scanned:1 }]);
+  const confirm = t.gestures.run('pickup-finish', 'K1', null, t.c);
+  await flush();
+  t.finish({ ok:false, status:0 }); await confirm;
+  const recovery = t.gestures.run('pickup-auth', 'K1', null, t.c);
+  await flush();
+  t.finish({ ok:false, status }); await recovery;
+  expect(S.id()).toBeNull();
+  expect(t.app.innerHTML).toContain('Résultat non confirmé');
+  await t.receive();
+  await t.gestures.run('pickup-auth', 'K1', null, t.c);
+  expect(t.calls).toEqual(['confirm','read']);
 });
