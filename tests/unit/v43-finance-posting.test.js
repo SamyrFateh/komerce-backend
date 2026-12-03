@@ -68,13 +68,14 @@ const make=tag=>({tag,children:[],listeners:{},appendChild(n){this.children.push
 const walk=n=>[n,...n.children.flatMap(walk)];
 const row={id:'p1',purchase_order_id:'po1',supplier_name:'Fournisseur',payment_ref:'PAY1',currency:'USD',expected_amount:'12.00',recorded_amount:'0',commitment_proof:'C',authorization_proof:'A',can_record:true};
 const payload={payments:[row,{...row,id:'p2',can_record:false}],pagination:{total:2}};
+const receipt={settlement:{id:'s1',supplier_execution_payment_id:'p1',kind:'payment',currency:'USD',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'},idempotent_replay:true};
 function fill(form) {
   const fields=Object.fromEntries(walk(form).filter(n=>n.name).map(n=>[n.name,n]));
   Object.entries({kind:'payment',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1'}).forEach(([k,v])=>fields[k].value=v);
 }
 test('composant B4 commun : can_record, POST canonique, payload intact, relecture et refus admin',async()=>{
   const root=make('div'),doc={createElement:make},busy=[];
-  const fetch=jest.fn(async()=>({ok:true,json:async()=>payload}));
+  const fetch=jest.fn(async(_url,options)=>({ok:true,json:async()=>options.method==='POST'?{...receipt,idempotent_replay:false}:payload}));
   await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'admin'},variant:'v43'});
   expect(fetch).not.toHaveBeenCalled();
   await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
@@ -89,10 +90,13 @@ test('composant B4 commun : can_record, POST canonique, payload intact, relectur
   expect(fetch.mock.calls[2][1].method).toBe('GET');
   expect(busy).toEqual([true,false]);
 });
-test('résultat incertain : aucune seconde écriture, navigation bloquée jusqu’à une file exploitable',async()=>{
+test('résultat incertain : reprise explicite à payload identique, conflit sans déblocage, puis reçu exact',async()=>{
   const root=make('div'),doc={createElement:make},busy=[];
   const fetch=jest.fn().mockResolvedValueOnce({ok:true,json:async()=>payload})
-    .mockRejectedValueOnce(Error('network')).mockResolvedValueOnce({ok:true,json:async()=>({})})
+    .mockRejectedValueOnce(Error('network'))
+    .mockResolvedValueOnce({ok:false,status:409,json:async()=>({error:'Conflit'})})
+    .mockResolvedValueOnce({ok:true,json:async()=>({...receipt,settlement:{...receipt.settlement,proof_ref:'WRONG'}})})
+    .mockResolvedValueOnce({ok:true,json:async()=>receipt})
     .mockResolvedValueOnce({ok:true,json:async()=>payload});
   await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
   const form=walk(root).find(n=>n.tag==='form');
@@ -100,12 +104,37 @@ test('résultat incertain : aucune seconde écriture, navigation bloquée jusqu�
   expect(walk(form).find(n=>n.type==='submit').disabled).toBe(true);
   expect(walk(root).some(n=>n.textContent?.includes('Résultat non confirmé'))).toBe(true);
   await form.listeners.submit({preventDefault(){}});expect(fetch).toHaveBeenCalledTimes(2);
-  const retry=walk(root).find(n=>n.textContent==='Relire la file Finance');
+  const retry=walk(root).find(n=>n.textContent==='Confirmer le même règlement');
+  const original=fetch.mock.calls[1][1].body;
+  walk(form).find(n=>n.name==='proof_ref').value='BANK-CHANGED';
+  await retry.listeners.click();expect(busy.at(-1)).toBe(true);
   await retry.listeners.click();expect(busy.at(-1)).toBe(true);
   expect(walk(form).find(n=>n.type==='submit').disabled).toBe(true);
   await retry.listeners.click();
-  expect(fetch).toHaveBeenCalledTimes(4);
-  expect(fetch.mock.calls.slice(2).every(c=>c[1].method==='GET')).toBe(true);
-  expect(busy).toEqual([true,true,true,true,true,false]);
-  expect(walk(root).find(n=>n.type==='submit').disabled).not.toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(6);
+  for(const [url,opts] of fetch.mock.calls.slice(2,5)){
+    expect(url).toBe(fetch.mock.calls[1][0]);
+    expect(opts.method).toBe('POST');
+    expect(opts.body).toBe(original);
+  }
+  expect(fetch.mock.calls[5][1].method).toBe('GET');
+  expect(busy.at(-1)).toBe(false);
+  expect(walk(root).some(n=>n.textContent?.includes('s1 · preuve BANK-1'))).toBe(true);
+});
+test('reçu exact mais relecture impossible : seule une lecture peut débloquer, jamais un second POST',async()=>{
+  const root=make('div'),doc={createElement:make},busy=[];
+  const fetch=jest.fn().mockResolvedValueOnce({ok:true,json:async()=>payload})
+    .mockResolvedValueOnce({ok:true,json:async()=>receipt})
+    .mockResolvedValueOnce({ok:true,json:async()=>({})})
+    .mockResolvedValueOnce({ok:true,json:async()=>({})})
+    .mockResolvedValueOnce({ok:true,json:async()=>payload});
+  await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
+  const form=walk(root).find(n=>n.tag==='form');
+  fill(form);await form.listeners.submit({preventDefault(){}});
+  const retry=walk(root).find(n=>n.textContent==='Relire la file Finance');
+  expect(busy.at(-1)).toBe(true);
+  await retry.listeners.click();expect(busy.at(-1)).toBe(true);
+  await retry.listeners.click();expect(busy.at(-1)).toBe(false);
+  expect(fetch.mock.calls.filter(c=>c[1].method==='POST')).toHaveLength(1);
+  expect(walk(root).some(n=>n.textContent?.includes('s1 · preuve BANK-1'))).toBe(true);
 });

@@ -232,7 +232,6 @@
       if(!Array.isArray(data.payments))throw new Error('File Finance non projetée.');
       root.replaceChildren();
       submitControls=[];
-      blocked=false;
       root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
       root.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
       const feedback=text(doc,'p',cls('kmc-workspace-note','v4-status'),message);feedback.setAttribute('role','status');root.appendChild(feedback);
@@ -273,26 +272,53 @@
             e.preventDefault();if(pending||blocked||!current())return;
             const proof=fields.proof_ref.value.trim();if(!proof)return;
             pending=true;onBusyChange(true);submitControls.forEach(b=>{b.disabled=true;});
-            const body={kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:'finance-ui:'+proof};
+            const body=Object.freeze({kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:'finance-ui:'+proof});
+            const url=prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements';
+            let receipt=null,retry=null;
+            // Une relecture du total ne prouve pas l'acte. Seul l'accusé
+            // du writer canonique (création ou rejeu identique) le confirme.
+            async function attest(){
+              const result=await request(url,body);
+              const s=result?.settlement;
+              if(!s?.id || s.supplier_execution_payment_id!==row.id ||
+                 s.idempotency_key!==body.idempotency_key || s.proof_ref!==body.proof_ref ||
+                 s.kind!==body.kind || s.currency!==body.currency ||
+                 typeof result.idempotent_replay!=='boolean')throw Error('Accusé de règlement non exploitable');
+              receipt=s;
+            }
+            const refresh=async()=>load('Règlement enregistré · '+receipt.id+' · preuve '+receipt.proof_ref+'.');
             const recover=message=>{
               blocked=true;feedback.textContent=message;
               submitControls.forEach(b=>{b.disabled=true;});
-              const retry=text(doc,'button',cls('kmc-workspace-action','back'),'Relire la file Finance');
+              if(retry)return;
+              retry=text(doc,'button',cls('kmc-workspace-action','back'),'');
               retry.type='button';
               retry.addEventListener('click',async()=>{
                 if(pending||!current())return;
                 pending=true;onBusyChange(true);retry.disabled=true;
-                try{await load('File relue. Vérifier la référence de preuve avant toute nouvelle consignation.');}
-                catch(_){feedback.textContent='Relecture indisponible ; écritures bloquées.';}
-                finally{pending=false;onBusyChange(blocked);retry.disabled=false;}
+                try{
+                  // Reprise volontaire, sans changer un seul champ ni la clé.
+                  // Le serveur revalide le grant B4 et l'identité du règlement.
+                  if(!receipt)await attest();
+                  retry.textContent='Relire la file Finance';
+                  await refresh();
+                }catch(err){
+                  feedback.textContent=receipt
+                    ? 'Règlement confirmé · '+receipt.id+' ; relecture indisponible. Écritures bloquées.'
+                    : 'Règlement non confirmé. '+err.message+' · Ne pas modifier la preuve ; reprendre le même règlement.';
+                }finally{
+                  pending=false;onBusyChange(blocked);retry.disabled=false;
+                }
               });
+              retry.textContent=receipt?'Relire la file Finance':'Confirmer le même règlement';
               root.appendChild(retry);
             };
-            try{await request(prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements',body);
-              try{await load('Règlement enregistré.');}catch(_){recover('Règlement enregistré ; actualisation indisponible. Relire avant toute nouvelle écriture.');}
+            try{
+              await attest();
+              try{await refresh();}catch(_){recover('Règlement confirmé · '+receipt.id+' ; actualisation indisponible. Relire avant toute nouvelle écriture.');}
             }catch(err){
               if(Number.isInteger(err.status)&&err.status>=400&&err.status<500&&err.status!==408)feedback.textContent=err.message;
-              else recover('Résultat non confirmé. Relire la file et vérifier la preuve avant de renvoyer.');
+              else recover('Résultat non confirmé. Confirmer le même règlement, avec sa preuve et sa clé inchangées. Aucun nouveau débit externe.');
             }finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
           });
           card.appendChild(form);
@@ -303,9 +329,17 @@
       const nav=doc.createElement('nav');if(v43)nav.className='toolbar';
       for(const [label,start,disabled] of [['Précédent',Math.max(0,offset-50),offset===0],['Suivant',offset+50,count<50||(p.total!=null&&offset+count>=p.total)]]) {
         const b=text(doc,'button',cls('kmc-workspace-action','back'),label);b.type='button';b.disabled=disabled;
-        b.addEventListener('click',()=>{if(!pending&&!blocked){offset=start;load().catch(err=>{feedback.textContent=err.message;});}});nav.appendChild(b);
+        b.addEventListener('click',async()=>{
+          if(disabled||pending||blocked||!current())return;
+          const previous=offset;
+          pending=true;onBusyChange(true);submitControls.forEach(x=>{x.disabled=true;});
+          offset=start;
+          try{await load();}catch(err){offset=previous;feedback.textContent=err.message;}
+          finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(x=>{x.disabled=false;});}
+        });nav.appendChild(b);
       }
       root.appendChild(nav);
+      blocked=false;
     }
     try{await load();}catch(err){if(current()){root.replaceChildren();root.appendChild(text(doc,'p',cls('kmc-workspace-note','note'),err.message));}}
     return {reload:load};
