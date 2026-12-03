@@ -62,8 +62,8 @@ describe('formulaires et adaptateur', () => {
   test('aucune balise form ni gestionnaire inline ; réservés à l\'agent Hub ; gestes fermés toujours listés', () => {
     const h = V.gestures(H);
     expect(h).not.toMatch(/<form|\son\w+=/);
-    for (const k of ['preparePo', 'submitPo', 'sentPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'boxAdvance', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
-    expect(h).not.toMatch(/data-w="(authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels)"/); // portés par les boutons de la maquette (hub-gestures)
+    for (const k of ['preparePo', 'sentPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
+    expect(h).not.toMatch(/data-w="(authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels|submitPo|boxAdvance)"/); // portés par les boutons de la maquette (hub-gestures)
     const c = V.gestures({ canWrite: false });
     expect(c).not.toContain('data-w=');
     expect(c).toContain('DECLARATIVE_RECEIVE_CLOSED');

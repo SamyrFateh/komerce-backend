@@ -49,9 +49,13 @@ const TEXTS = [
   ['T24-gesture-dispatch', "return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};", "if(window.V43HubGestures&&window.V43HubGestures.has(a))return window.V43HubGestures.run(a,id,b,{po,box,unit,$,tell,activeBox,select:bx=>{activeByActor[S.actor]=bx.id;packFilter=bx.group;render();}});return tell('Indisponible ici : ce geste n’a pas de writer serveur à ce poste.',true);};", 1],
 ];
 
+/** Navigation UI pure de l'assistant d'achat manuel V5 (étapes 1-3 : brouillon en mémoire du module, `save` est vide) : conservée ; l'étape finale appelle l'action `buy`, servie par V43HubGestures (W.confirmPo). */
+const UI_NAV = ['v5-next', 'v5-prev'];
+
 function pruneHub(js, extra = {}) {
   const readOnly = new Set((/const READ_ONLY=new Set\(\[([^\]]*)\]\)/.exec(js) || [, ''])[1].split(',').map(x => x.replace(/'/g, '').trim()).filter(Boolean));
   if (readOnly.size < 20) throw new Error('hub-prune : READ_ONLY introuvable');
+  UI_NAV.forEach(a => readOnly.add(a));
   const ast = parse(js, { sourceType: 'script' }).program;
   const outer = ast.body.find(n => n.type === 'ExpressionStatement' && n.expression.type === 'AssignmentExpression' && /V43HubRender/.test(js.slice(n.expression.left.start, n.expression.left.end)));
   const body = outer.expression.right.body.body;
@@ -101,6 +105,7 @@ function pruneHub(js, extra = {}) {
     if (n !== expected) throw new Error('hub-prune : transformation ' + id + ' : ' + n + ' occurrence(s), ' + expected + ' attendue(s)');
     code = code.split(from).join(to); manifest.texts[id] = n;
   }
+  for (const a of UI_NAV) if (code.split("a==='" + a + "'").length !== 2) throw new Error('hub-prune : navigation ' + a + ' attendue 1 fois');
   manifest.comments = (code.match(/^[ \t]*\/\/[^\n]*(?:simul|fictif|indexeddb|localstorage|qr de test)[^\n]*$/gim) || []).length;
   code = code.replace(/^[ \t]*\/\/[^\n]*(?:simul|fictif|indexeddb|localstorage|qr de test)[^\n]*\n?/gim, '');
   // Code mort : une fonction déclarée que plus rien ne référence ne peut s'exécuter ; retrait itératif (chaque tour reparse le module).
@@ -118,4 +123,4 @@ function pruneHub(js, extra = {}) {
   manifest.removedRanges = ranges.length; manifest.replacedBodies = replaced.length; manifest.inputSha256 = sha(js); manifest.outputSha256 = sha(code);
   return { code, manifest };
 }
-module.exports = { pruneHub, DROP_FUNCTIONS, BODY_REPLACE, DROP_CHAIN, TEXTS };
+module.exports = { UI_NAV, pruneHub, DROP_FUNCTIONS, BODY_REPLACE, DROP_CHAIN, TEXTS };
