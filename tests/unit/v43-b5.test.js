@@ -20,7 +20,7 @@ test('B5 provenance : source gelée, manifestes, corps réellement consommés, p
   expect(source).toBe(v.out);expect(manifest).toEqual(v.manifest);expect(manifest.referenceSha256).toBe(sha(html));
   require(path.join(V43,id,'b5-reference.js'));
   const r=globalThis.V43B5Reference({...a.build({caps,id}),title:'Titre',subtitle:'Sous-titre'});
-  expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
+  if(id==='markets')expect(r.body()).toContain('class="mk43"');else {expect(r.body()).toContain('class="panel"');expect(r.heading()).toContain('Titre');}expect(source).not.toMatch(/\son\w+=["']|auditRelays|localStorage|Exemple transporteur/);
  }
 });
 test('refus de destination et de marché avant toute lecture métier',async()=>{
@@ -67,4 +67,29 @@ test('Utilisateurs : identités internes et équipes du périmètre, refus avant
 test('Utilisateurs : réponse de rôle inattendu, registre non projeté',async()=>{
  const s=await a.load(async url=>url.endsWith('/central/team-matrix')?null:{total:1,users:[{role:'client',email:'secret@example.test'}]},{caps,id:'users'});
  expect(s.users).toBeNull();expect(s.localRows).toBeNull();
+});
+
+test('Marchés : registre central, mandat et cycle de vie, aucun état de préparation inventé',async()=>{
+ const reads=[];
+ const read=async url=>{
+  reads.push(url);
+  if(url==='/api/admin/markets')return{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]};
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Responsable KM',is_operating_lead:true}]}]};
+  if(url.endsWith('/control-plane'))return{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}};
+  if(url.endsWith('/team'))return{market:{code:'KM'},members:[]};
+  throw Error(url);
+ };
+ const list=await a.load(read,{caps,id:'markets'});expect(list.marketRows.map(x=>x.code)).toEqual(['KM','DJ']);expect(list.marketRows[0].lead).toBe('Responsable KM');expect(list.marketRows[1].leadKnown).toBe(false);expect(list.selected).toBeNull();
+ jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
+ let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non projeté');
+ const detail=await a.load(read,{caps,id:'markets',selected:'KM'});expect(detail.selected.ready).toBe(true);
+ h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('disabled');
+ h=globalThis.V43B5Reference({...detail,detailTab:'access'}).body();expect(h).toContain('Équipe et accès au marché');expect(h).toContain('Responsable KM');
+});
+test('Marchés : autorité locale explicite et refus inter-marchés avant lectures',async()=>{
+ const delegated={...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['team.read']}]};
+ const read=jest.fn(async()=>({market:{code:'KM',name:'Comores',currency:'KMF'},members:[{full_name:'Equipe KM'}]}));
+ expect(await a.load(read,{caps:delegated,id:'markets',market:'CG'})).toEqual({denied:true});expect(read).not.toHaveBeenCalled();
+ const s=await a.load(read,{caps:delegated,id:'markets',market:'KM'});expect(s.selected.code).toBe('KM');expect(s.selected.leadKnown).toBe(false);
+ expect(read.mock.calls.every(([u])=>u==='/api/market-delegation/markets/KM/team')).toBe(true);
 });

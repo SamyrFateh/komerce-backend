@@ -79,6 +79,61 @@ function extractB5(js,ast,sha){
     if(/\son\w+="|localStorage|auditRelays|visibleMarkets\(|l5Central\(|role===|role!==|Exemple transporteur|simul/i.test(out))throw Error('B5 résidu '+id);
     results[id]={out,manifest:{destination:id,referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:id==='users'?['Identités centrales','Équipes locales']:id==='docs'?['Procédures par responsabilité','Recette guidée']:id==='settings'?['Politiques et paiements (central)','Marché et politiques (délégué)']:['Certifications (central)','Fournisseurs (délégué)'],statements:parts.map(p=>({selector:p.name.startsWith('final:')?'expr:'+p.name.slice(6):p.name.startsWith('var:')?p.name:'fn:'+p.name,sha256:sha(p.source)})),transforms,headingSha256:sha(headerSource),generatedSha256:sha(out)}};
   }
+  results.markets=extractMarkets(js,ast,sha);
   return results;
 }
+
+function extractMarkets(js,ast,sha){
+ const names=['mkStatus','mkFlags','mkChecks','mkLimitLabels','mkB','mkCard','mkChip','mkLifecycle','mkFacts','mkIdentity','mkSelect','mkChecklist','mkRegistry','mkOverview','mkAccess','mkDossier'];
+ const parts=names.map(name=>{
+  const hits=ast.program.body.filter(n=>n.type==='FunctionDeclaration'&&n.id.name===name||n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name===name));
+  if(hits.length!==1)throw Error('B5 market source '+name);
+  return {selector:(hits[0].type==='FunctionDeclaration'?'fn:':'var:')+name,source:js.slice(hits[0].start,hits[0].end)};
+ });
+ const final=ast.program.body.filter(n=>n.type==='ExpressionStatement'&&n.expression.type==='AssignmentExpression'&&n.expression.left.name==='mkDossier');
+ if(final.length!==1)throw Error('B5 market dossier final source');
+ parts.push({selector:'expr:mkDossier',source:js.slice(final[0].start,final[0].end)});
+ let code=parts.slice(0,-1).map(p=>p.source).join('\n');
+ const transforms={};
+ function t(name,a,b,count=1){if(code.split(a).length!==count+1)throw Error('B5 market anchor '+name);code=code.split(a).join(b);transforms[name]=count;}
+ // The final reference removes the shortcuts-only operations tab. Apply its exact semantic removal before the CSP transform.
+ t('final-remove-operations',",['operations','Espaces de travail']", '');
+ t("registry-query","mk.q.toLowerCase()","E.query.toLowerCase()");
+ t("registry-metric-event","onclick=\"mkFilter('${k}')\"","data-b5-market-filter=\"${k}\"");
+ t("registry-search-event","onkeydown=\"if(event.key==='Enter')mkSearch()\"","data-b5-market-query");
+ t("registry-select-event","<select onchange=\"mkFilter(this.value)\" ","<select data-b5-market-filter-select ");
+ t("registry-readiness","m.status==='PLANNED'?'<small>Non initialisé</small>':`<small>${mkN(m)}/6 contrôles</small><div class=\"progress\"><span style=\"width:${mkN(m)/6*100}%\"></span></div>`","m.status==='PLANNED'?'<small>Non initialisé</small>':E.readinessCell(m)");
+ t("registry-lead-cell","m.lead?esc(m.lead):'<span class=\"chip warn\">Non désigné</span>'","E.leadCell(m)");
+ t("registry-lead-count","!m.lead&&m.status!=='PLANNED'","m.leadKnown&&!m.lead&&m.status!=='PLANNED'",2);
+ t("registry-lead-warning","m.status!=='PLANNED'&&!m.lead","m.leadKnown&&m.status!=='PLANNED'&&!m.lead",2);
+ t("registry-footer","<p class=\"muted-line\">Données de démonstration — les états, droits, preuves et readiness seront relus auprès du serveur. Aucun marché de recette n’est présenté comme un marché commercial réel.</p>","");
+ t("dossier-tab-event","onclick=\"mkTab('${k}')\"","data-b5-market-tab=\"${k}\"");
+ t("dossier-op","mk.tab==='overview'?mkOverview(m):mk.tab==='access'?mkAccess(m):mkOperations(m)","mk.tab==='overview'?mkOverview(m):mkAccess(m)");
+ t("overview-readiness","${mkN(m)}/6 contrôles conformes","${E.readinessLabel(m)}");
+ t("overview-ready","mkReady(m)?'Prêt dans le scénario':'Contrôles incomplets'","m.ready===true?'Prêt':m.ready===false?'Contrôles incomplets':'Non vérifié'");
+ t("overview-progress","<div class=\"progress\"><span style=\"width:${mkN(m)/6*100}%\"></span></div>","${E.readinessProgress(m)}");
+ t("overview-history","${esc(h.at)} · démonstration","${esc(h.at)}");
+ t("overview-history-empty","Aucun événement enregistré dans la session.","Historique non projeté.");
+ t("overview-assignment","m.status==='PLANNED'?'Non initialisée':'ACTIVE (scénario)'","m.assignment??'Non projeté'");
+ t("overview-market-open","Marché ouvert dans la démonstration","Marché ouvert");
+ t("overview-confirm","Cette action est simulée et ne touche aucun marché réel.","Action non raccordée.");
+ t("overview-langue","['Langue initiale','Français']","['Langue initiale',m.language??'Non projeté']");
+ t("checklist-ready","Conforme (scénario)","Conforme");
+ t("access-demo-name","Nom du compte (démo)","Nom du compte");
+ t("access-demo-placeholder","Nom du compte de démonstration","Nom du compte");
+ t("access-limits","Plafonds non projetés dans ce scénario.","Plafonds non projetés.");
+ t("access-level","p.level==='manager'?'Manager':'Viewer'","p.level??'Non projeté'");
+ t("access-responsable","p.name===m.lead?'Responsable opérationnel':'Membre de l’équipe'","p.isLead===true?'Responsable opérationnel':'Membre de l’équipe'");
+ t("access-authorities","La création des comptes, invitations, réinitialisations et délégations fines seront raccordées aux services d’identité et d’équipe existants.","Création des comptes, invitations, réinitialisations et délégations fines : actions non raccordées.");
+ t("overview-lead","m.lead||'Non désigné'","m.lead??'Non projeté'");
+ t("access-lead","m.lead?esc(m.lead):'Aucun responsable désigné.'","m.leadKnown?(m.lead?esc(m.lead):'Aucun responsable désigné.'):'Non projeté'");
+ t('registry-lead-label','Sans responsable actif','Sans responsable actif · vérifiés');
+ // Keep the native button markup; only known local navigation is enabled, never a business writer.
+ t('buttons-csp','onclick="${esc(act)}" ${disabled?\'disabled\':\'\'}','${E.buttonAttrs(act,disabled)}');
+ // The remaining unrendered mutation confirmation branches are never entered in the local state.
+ const out="/* Généré depuis V43 R1 gelée : B5 marchés. Ne pas éditer. */\n(function(root){'use strict';\nroot.V43B5Reference=function(E){\nconst esc=E.esc;const mk={q:E.query,filter:E.filter||'all',tab:E.detailTab||'overview',confirm:null,assign:false};const mkAdmin=()=>E.central,mkScope=()=>E.marketRows||[],mkReady=m=>m.ready===true;\n"+code+"\nreturn {heading:()=>'',body:()=>'<div class=\"mk43\">'+(E.marketRows===null?E.notProjected():E.selected?mkDossier(E.selected):mkRegistry())+'</div>',tab:()=>E.tab};\n};\n})(typeof window!=='undefined'?window:globalThis);\n";
+ if(/\son\w+="|localStorage|simulation|démonstration|scénario/i.test(out))throw Error('B5 market residue');
+ return {out,manifest:{destination:'markets',referenceSha256:'0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98',bodies:['Registre des marchés','Vue d’ensemble','Responsable & accès'],statements:parts.map(p=>({selector:p.selector,sha256:sha(p.source)})),transforms,generatedSha256:sha(out)}};
+}
+
 module.exports={extractB5};

@@ -2,12 +2,12 @@
 (function(root){'use strict';
 const NP='Non projeté';
 const esc=x=>String(x==null?NP:x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ids=['docs','settings','providers','users'];
+const ids=['docs','settings','providers','users','markets'];
 const STAFF_ROLES=['admin','agent_hub','agent_relais','agent_transitaire','market_operator','finance','sourcing'];
 const central=c=>c?.role==='admin'&&c.central===true;
 const allowed=(caps,id)=>Array.isArray(caps?.destinations)&&caps.destinations.includes(id);
 function scopes(caps,id,market){
-  const cap=id==='settings'?'market_config.read':'network.read';
+  const cap=id==='settings'?'market_config.read':id==='markets'?'team.read':'network.read';
   const codes=(caps.markets||[]).filter(m=>central(caps)||(m.capabilities||[]).includes(cap)).map(m=>m.market_code).filter(c=>/^[A-Z]{2}$/.test(c));
   if(market==='ALL')return codes;
   return codes.includes(market)?[market]:null;
@@ -39,16 +39,44 @@ async function loadStaff(fetchJson){
  }
  return all;
 }
+function projectMarkets(raw,teams,centralScope,codes){
+ if(!Array.isArray(raw))return null;
+ const matrix=teams?.authority==='dashboard_global_access_grants'&&Array.isArray(teams.markets)?teams.markets:null;
+ return raw.filter(m=>/^[A-Z]{2}$/.test(m.code)&&(centralScope||codes.includes(m.code))).map(m=>{
+  const team=matrix?.find(t=>t.market?.code===m.code);
+  const known=Array.isArray(team?.members),lead=known?team.members.find(u=>u.is_operating_lead===true):null;
+  return {code:m.code,name:m.name??NP,currency:m.currency??NP,tz:m.business_timezone??null,status:m.lifecycle_status??NP,lead:lead?.full_name??null,leadKnown:known,assignment:m.assignment_status??null,checks:{},history:[],team:known?team.members.map(u=>({name:u.full_name??NP,isLead:u.is_operating_lead===true,level:null})):[],limits:null,ready:null,payment:NP,referent:NP};
+ });
+}
+function marketDetail(row,raw,team){
+ if(!row)return null;
+ if(raw&&raw.market?.code!==row.code)return null;
+ if(team&&team.market?.code!==row.code)return null;
+ const members=Array.isArray(team?.members)?team.members:null;
+ const checks={};
+ // The readiness contract is not identical to the six checks in the mock: do not infer missing fields.
+ return {...row,tz:raw?.market?.business_timezone??row.tz,assignment:raw?.assignment?.status??row.assignment,checks,ready:typeof raw?.readiness?.ready_for_activation==='boolean'?raw.readiness.ready_for_activation:null,team:row.leadKnown?row.team:members?members.map(u=>({name:u.full_name??NP,isLead:null,level:null})):row.team};
+}
+function marketButtonAttrs(act,disabled){
+ if(disabled)return 'disabled';
+ const open=/^mkOpen\('([A-Z]{2})'\)$/.exec(act);
+ if(open)return 'data-b5-market-open="'+open[1]+'"';
+ if(act==='mkBack()')return 'data-b5-market-back';
+ if(act==='mkSearch()')return 'data-b5-market-search';
+ if(act==="mkTab('access')")return 'data-b5-market-tab="access"';
+ return 'disabled title="Action non raccordée"';
+}
 function build({caps,id,market='ALL',tab='',data={}}){
   if(!ids.includes(id)||!allowed(caps,id)||(id==='users'&&!central(caps)))return{denied:true};
   const codes=id==='docs'?[]:scopes(caps,id,market);
   if(codes===null)return{denied:true};
+  const marketRows=id==='markets'?projectMarkets(data.markets,data.teams,central(caps),codes):null;
   const configRows=Array.isArray(data.config)?data.config.map(({code,result})=>result?.market_code===code?[code,result.name??NP,result.created_at??NP]:[code,NP,NP]):null;
   const networkRows=Array.isArray(data.network)?data.network.flatMap(({code,result})=>result?.market?.code===code&&Array.isArray(result.relais)?result.relais.map(r=>[r.name??NP,code,r.address??NP,r.is_active===true?'Actif':r.is_active===false?'Suspendu':NP]):[[NP,code,NP,NP]]):null;
   const certificationRows=Array.isArray(data.certifications?.providers)?data.certifications.providers.flatMap(p=>Array.isArray(p.records)?p.records.map(r=>[p.provider??NP,r.capability??NP,r.highest_proof??NP,r.runtime_decision?.allowed===true?'Autorisé':r.runtime_decision?.allowed===false?'Refusé · '+(r.runtime_decision.reason??NP):NP]):[]):null;
-  return{denied:false,id,market,tab,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
+  return{denied:false,id,market,tab,marketRows,selected:marketDetail(marketRows?.find(m=>m.code===data.selected),data.control,data.team),buttonAttrs:marketButtonAttrs,readinessCell:()=>'<small>Non projeté</small>',readinessLabel:m=>m.ready===true?'Prêt à l’ouverture':m.ready===false?'Préparation non conforme':NP,readinessProgress:()=>'',leadCell:m=>m.leadKnown?(m.lead?esc(m.lead):'<span class="chip warn">Non désigné</span>'):NP,query:'',users:id==='users'?projectUsers(data.users,market,codes):null,localRows:id==='users'?projectTeams(data.teams,codes):null,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market,central:central(caps),allowed:k=>allowed(caps,k),codes,configRows,networkRows,certificationRows,esc,notProjected:()=>'<div class="note" data-projection="non-projete">Non projeté : lecture serveur indisponible.</div>'};
 }
-async function load(fetchJson,{caps,id,market='ALL',tab=''}){
+async function load(fetchJson,{caps,id,market='ALL',tab='',selected=''}){
   if(!caps)caps=await fetchJson('/api/market-delegation/session/capabilities');
   const first=build({caps,id,market,tab});if(first.denied)return first;
   const safe=async u=>{try{return await fetchJson(u);}catch{return null;}};
@@ -56,6 +84,22 @@ async function load(fetchJson,{caps,id,market='ALL',tab=''}){
   if(id==='settings'&&!first.central&&['','Marché'].includes(tab)&&first.codes.length)data.config=await perMarket('/config');
   if(id==='providers'&&first.central)data.certifications=await safe('/api/admin/providers/capabilities');
   if(id==='users'&&first.central){[data.users,data.teams]=await Promise.all([loadStaff(fetchJson).catch(()=>null),safe('/api/market-delegation/central/team-matrix')]);}
+  if(id==='markets'){
+   if(first.central){
+    const [list,teams]=await Promise.all([safe('/api/admin/markets'),safe('/api/market-delegation/central/team-matrix')]);data.markets=list?.markets;data.teams=teams;
+   }else{
+    const rows=await Promise.all(first.codes.map(async code=>({code,result:await safe('/api/market-delegation/markets/'+code+'/team')})));
+    if(rows.some(x=>x.result?.market?.code!==x.code))data.markets=null;
+    else data.markets=rows.map(({result})=>({code:result.market.code,name:result.market.name,currency:result.market.currency}));
+   }
+   const rows=projectMarkets(data.markets,data.teams,first.central,first.codes);
+   const target=selected||(!first.central&&rows?.length===1?rows[0].code:'');
+   if(target&&rows?.some(m=>m.code===target)){
+    data.selected=target;
+    if(first.central)data.control=await safe('/api/admin/markets/'+target+'/control-plane');
+    if(!first.central||first.codes.includes(target))data.team=await safe('/api/market-delegation/markets/'+target+'/team');
+   }
+  }
   return{...build({caps,id,market,tab,data}),caps};
 }
 const api={build,load};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43B5Adapter=api;

@@ -81,8 +81,9 @@
   },
   "markets": {
     "lot": "B5",
-    "render": "pending",
-    "read": "pending"
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "markets/provenance.json"
   },
   "users": {"lot":"B5","render":"extracted","read":"connected_with_gaps","provenance":"users/provenance.json"},
   "settings": {

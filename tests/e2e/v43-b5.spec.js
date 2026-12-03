@@ -11,7 +11,10 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
  if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
- if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE'}]}]}});
+ if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]}});
+ if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
+ if(u.pathname.endsWith('/team'))return r.fulfill({json:{market:{code:'KM'},members:[]}});
+ if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE',is_operating_lead:true}]}]}});
  if(u.pathname==='/api/admin/users'){const role=u.searchParams.get('role');return r.fulfill({json:role==='agent_hub'?{total:1,users:[{role,full_name:'Agent test',email:'agent@example.test',account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]}});}
  if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:{providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}});
  return r.fulfill({status:404});});
@@ -71,4 +74,20 @@ test('Utilisateurs : responsable local refusé sans lecture centrale',async({pag
  const reads=[];await mount(page,'users',{...caps,role:'market_operator',central:false},reads);
  await expect(page.locator('[data-v43-denied]')).toBeVisible();
  expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
+});
+
+test('Marchés : registre, dossier propriétaire et accès, sans écriture',async({page})=>{
+ const reads=[];await mount(page,'markets',caps,reads);
+ await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+ await expect(page.getByText('Djibouti')).toBeVisible();
+ await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeDisabled();
+ await page.locator('[data-b5-market-open="KM"]').click();
+ await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
+ await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
+ await page.getByRole('button',{name:'Responsable & accès'}).click();
+ await expect(page.getByRole('heading',{name:'Équipe et accès au marché'})).toBeVisible();
+ await expect(page.getByText('Equipe KM').first()).toBeVisible();
+ expect(reads).toContain('/api/admin/markets/KM/control-plane');
+ await page.getByRole('button',{name:'← Marchés'}).click();
+ await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
 });
