@@ -28,7 +28,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Carte-first impact for decision signals test-only repair
         run: |
-          npm run agent:context -- --pack service --files services/signal-admin-service.js,services/action-center-workspace.js
+          # decision-signals is a capability, not a feature recognized by --pack.
+          node -e "const c=require('./capabilities/decision-signals.capability.js'); console.log(JSON.stringify({name:c.name,owner:c.owner,perimeter:c.perimeter,tests:c.files.tests,invariants:c.invariants},null,2))"
+          npm run agent:context -- --pack service --feature dashboard
           npm run arch:impact -- services/signal-admin-service.js
       - name: Scoped read and lifecycle tests
         run: |
