@@ -257,3 +257,33 @@ test('22-23 remise V35 par les boutons de la maquette : préparer (sans écritur
   await expect(page.locator('#pickupActive')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify([localStorage.length, sessionStorage.length]))).toBe('[0,0]');
 });
+
+test('C19 non-reçu déclaré : tableau de scans vide explicite, portée KOMBOX et justificatif', async ({page})=>{
+  const writes=[],reads=[];
+  await mountRelay(page,{api:apiFromRows(rows,{kombox:true}),writes,reads,onWrite:async()=>({status:200,json:{ok:true}})});
+  await tab(page,'Réception & tri');
+  const f=page.locator('[data-wform="receiveShipment"]');
+  await f.locator('[name=box_reference]').fill('KB-TEST-1');
+  await f.locator('[name=declare_unreceived]').check();
+  await f.locator('[name=proof_ref]').fill('BORD-1');
+  await f.locator('[data-w=receiveShipment]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toEqual([{method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:[],box_reference:'KB-TEST-1',declare_unreceived:true,proof_ref:'BORD-1'}}]);
+});
+test('C21 colis local : refus de contourner l’attestation puis réception canonique',async({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
+  api.workspace.queues.relay.to_receive=[{reference:'P-LOCAL',order_ref:rows[0].ref,status:'shipped',item_count:1,relais_name:'AJ01'}];
+  let refused=true;
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>refused?{status:409,json:{code:'RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION',error:'Attestation requise'}}:{status:200,json:{ok:true}}});
+  await tab(page,'Réception & tri');
+  const f=page.locator('[data-wform="receiveParcel"]');
+  await f.locator('[name=target]').selectOption('KM|P-LOCAL');
+  await f.locator('[name=reason]').selectOption('label_unreadable');
+  await f.locator('[name=note]').fill('Étiquette abîmée');
+  await f.locator('[data-w=receiveParcel]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION · Attestation requise');
+  await expect(f.locator('[name=note]')).toHaveValue('Étiquette abîmée');
+  refused=false;await f.locator('[data-w=receiveParcel]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/parcels/P-LOCAL/receive',body:{reason:'label_unreadable',note:'Étiquette abîmée'}});
+});

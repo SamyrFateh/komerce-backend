@@ -18,7 +18,8 @@
   /** Attestation de réception d'une expédition : seuls les champs renseignés partent ; les booléens ne partent que vrais (le serveur arbitre les combinaisons). */
   function receiveShipment(market, ref, f) {
     const body = {}, labels = codes(f.scanned_labels);
-    if (labels.length) body.scanned_labels = labels;
+    // Le contrat scan attend [] explicitement pour une non-réception déclarée, sinon il bascule vers lines[].
+    if (labels.length || f.declare_unreceived === true) body.scanned_labels = labels;
     if (s(f.box_reference)) body.box_reference = s(f.box_reference);
     for (const k of ['confirm_whole_shipment', 'close_with_gap', 'declare_unreceived']) if (f[k] === true) body[k] = true;
     if (s(f.proof_ref)) body.proof_ref = s(f.proof_ref);
