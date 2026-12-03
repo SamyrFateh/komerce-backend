@@ -28,7 +28,7 @@
     if (!$w) return null;
     const $s = $w.summary || {}, $r = $w.reconciliation || {}, $cu = $w.custody || {};
     return {
-      market: $w.scope ? nz($w.scope.code) : null, marketName: $w.scope ? nz($w.scope.name) : null, period: $w.filters ? { from: nz($w.filters.from), to: nz($w.filters.to) } : null,
+      market: $w.scope ? nz($w.scope.code) : null, marketName: $w.scope ? nz($w.scope.name) : null, relayScoped: $w.scope?.relay_scoped===true, period: $w.filters ? { from: nz($w.filters.from), to: nz($w.filters.to) } : null,
       summary: { expected: money($s.expected_kmf, 'KMF'), collected: money($s.collected_kmf, 'KMF'), held: money($s.held_kmf, 'KMF'), closed: money($s.closed_kmf, 'KMF'), uncollected: money($s.uncollected_kmf, 'KMF'),
         transfersToAct: nz($s.transfers_to_act), overCeiling: nz($s.holders_over_ceiling), overdue: nz($s.holders_overdue), legacy: nz($s.legacy_to_regularize), pending: nz($s.pending_deposits), disputed: nz($s.disputed_deposits), uncollectedOrders: nz($s.uncollected_orders), invoices: nz($s.invoices) },
       reconciliation: { expected: money($r.expected_kmf, 'KMF'), collected: money($r.collected_kmf, 'KMF'), gap: money($r.gap_collection_kmf, 'KMF'), held: money($r.held_kmf, 'KMF'), closed: money($r.closed_kmf, 'KMF'), lost: money($r.lost_kmf, 'KMF'), awaiting: money($r.awaiting_reply_kmf, 'KMF') },
@@ -101,6 +101,9 @@
     if (!scopes.length && !queueOnly) return { denied: true };
     if (!queueOnly && !scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const d = data || {};
+    if(d.workspace&&(d.workspace.scope?.code!==market||
+      ($caps.role==='agent_relais' ? d.workspace.scope.relay_scoped!==true : d.workspace.scope.relay_scoped===true)))
+      return {denied:true,reason:'workspace_scope',scopes};
     return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), refunds: !queueOnly && rightsOf($caps.role).journal ? refundRead(d.finance, market) : null, economicClosing: !queueOnly && rightsOf($caps.role).journal ? economicClosing(d.finance, market) : null, journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: $caps.role==='admin'?psp(d.psp,market):null, loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }

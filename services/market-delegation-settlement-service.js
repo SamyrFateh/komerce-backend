@@ -47,6 +47,15 @@ async function listSettlements(executor, { marketCode, actorUserId, actorRole = 
   return { authz, settlements };
 }
 
+async function readOperationProof(executor,{marketCode,actorUserId,action,operationKey}){
+  const db=requireExecutor(executor);
+  if(!['REQUESTED','RECEIVED'].includes(action))throw new settlement.MarketSettlementError('SETTLEMENT_PROOF_ACTION_FORBIDDEN','Action non déléguée.',403);
+  const authz=await resolveAuthorization(db,{userId:actorUserId,marketCode,requiredCapability:action==='REQUESTED'?'finance.act':'settlement.receive'});
+  // Delegated authority is strictly the current assignment; never disclose historical assignments.
+  const proof=await settlement.readOperationProof(db,{marketId:authz.market_id,assignmentId:authz.assignment_id,actorUserId,action,operationKey});
+  return {market:authz.market_code,actor_id:actorUserId,proof};
+}
+
 async function requestSettlement(executor, { marketCode, actorUserId, settlementId, correlationId = null, idempotencyKey = null, expectedContext = null }) {
   const db = requireExecutor(executor);
   const authz = await resolveAuthorization(db, {
@@ -128,6 +137,7 @@ async function confirmSettlementReceived(executor, {
 
 module.exports = {
   listSettlements,
+  readOperationProof,
   requestSettlement,
   confirmSettlementReceived,
 };

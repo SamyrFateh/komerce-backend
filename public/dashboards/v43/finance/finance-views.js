@@ -63,11 +63,12 @@
   }
   function cashSnapshot(s) {
     const w = s.workspace; if (!w) return null;
-    const toControl = w.transfers.filter(t => t.status === 'TO_CONTROL');
     const isRelay = h => h.role === 'agent_relais';
     return {
-      balances: { relay: holderBalance(w, isRelay), collector: holderBalance(w, h => !isRelay(h)),
-        final: toControl.length === 0 ? MON_ZERO : toControl.length === 1 ? toControl[0].received : null, controlled: w.summary.closed },
+      // transferRows is capped: even an empty list cannot attest a market total.
+      balances: { relay: w.relayScoped?w.summary.held:holderBalance(w, isRelay),
+        collector: w.relayScoped?null:holderBalance(w, h => !isRelay(h)),
+        final: null, controlled: w.relayScoped?null:w.summary.closed },
       rows: w.transfers.map(t => ({ id: plain(t.ref || '—'), from: plain(t.from || '—'), to: plain(t.to || t.destination || '—'), state: t.status || '', proof: plain(t.proof), reason: t.refusal ? plain(t.refusal) : '',
         receiptProof: '', controlProof: '', amount: t.amount, accepted: t.received || null })),
       cash: [], hold: {}, legacy: false };
@@ -174,7 +175,8 @@
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const body = tab === 'Clôtures & exports' ? components.tabs(TABS, tab) + closing(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
-    el.innerHTML = heading + ref.context() + body;
+    const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
+    el.innerHTML = heading + ref.context() + scopeNote + body;
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
     if (slot) slot.innerHTML = other; else el.innerHTML += other;
   }

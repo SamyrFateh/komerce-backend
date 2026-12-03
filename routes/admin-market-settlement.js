@@ -101,6 +101,17 @@ router.get('/markets/:marketCode/settlements', ...centralFinance, async (req, re
   }
 });
 
+router.get('/markets/:marketCode/settlements/operations/:action/:operationKey', ...centralFinance, async(req,res,next)=>{
+  try{
+    if(!['READY','PAID'].includes(req.params.action))return res.status(403).json({code:'SETTLEMENT_PROOF_ACTION_FORBIDDEN'});
+    const authz=await resolveActiveAssignmentByMarketCode(db,req.params.marketCode);
+    const proof=await settlement.readOperationProof(db,{marketId:authz.market_id,actorUserId:req.user.id,action:req.params.action,operationKey:req.params.operationKey});
+    res.set('Cache-Control','private, no-store');
+    if(!proof)return res.status(404).json({code:'SETTLEMENT_PROOF_NOT_FOUND'});
+    return res.json({market:authz.market_code,actor_id:req.user.id,proof});
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
 router.post('/markets/:marketCode/settlements/ready', ...centralFinance, async (req, res, next) => {
   try {
     assertAllowedBody(req.body, ['amount', 'source_reference', 'period_start', 'period_end', 'attestation_note']);

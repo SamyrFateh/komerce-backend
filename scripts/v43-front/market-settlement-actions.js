@@ -40,10 +40,19 @@
   function receiptMatches(row,op){
     if(!row||!id(row.id)||row.assignment_id!==op.assignment||row.currency!==op.currency||stages.indexOf(row.status)<stages.indexOf(op.action)||stages.indexOf(op.action)<0)return false;
     if(op.id&&row.id!==op.id||op.receiptId&&row.id!==op.receiptId)return false;
-    if(op.action==='READY')return row.source==='CENTRAL_ATTESTATION'&&decimal(String(row.amount))&&money(row.amount)===money(op.body.amount)&&(row.source_reference||null)===op.body.source_reference&&day(row.period_start)===op.body.period_start&&day(row.period_end)===op.body.period_end&&(row.attestation_note||null)===op.body.attestation_note;
+    if(op.action==='READY')return row.attested_by===op.actor&&row.source==='CENTRAL_ATTESTATION'&&decimal(String(row.amount))&&money(row.amount)===money(op.body.amount)&&(row.source_reference||null)===op.body.source_reference&&day(row.period_start)===op.body.period_start&&day(row.period_end)===op.body.period_end&&(row.attestation_note||null)===op.body.attestation_note;
     if(op.action==='REQUESTED')return row.requested_by===op.actor&&!!row.requested_at;
-    if(op.action==='PAID')return row.payment_reference===op.body.payment_reference&&!!row.paid_at;
-    return (row.receipt_note||null)===op.body.receipt_note&&!!row.received_at;
+    if(op.action==='PAID')return row.paid_by===op.actor&&row.payment_reference===op.body.payment_reference&&!!row.paid_at;
+    return row.received_by===op.actor&&(row.receipt_note||null)===op.body.receipt_note&&!!row.received_at;
+  }
+  function proofMatches(data,op){
+    const p=data?.proof,r=p?.settlement,q=p?.request;
+    if(data?.market!==op.market||data.actor_id!==op.actor||p?.operation_key!==op.key||p.action!==op.action||
+      !receiptMatches(r,op)||!id(r.market_id)||!q)return false;
+    const expected=op.action==='READY'?{actor:op.actor,market:r.market_id,assignment:op.assignment,currency:op.currency,...op.body}:
+      {action:op.action,actor:op.actor,settlement:op.id,market:r.market_id,assignment:op.assignment,content:op.body};
+    const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    return stable(q)===stable(expected);
   }
   function canAct(view,action,row){
     if(view.mode==='central')return action==='READY'||action==='PAID'&&row?.status==='REQUESTED';
@@ -139,17 +148,20 @@
       draw('Vérification en cours…');
       try{
         view=await read();
-        if(view.mode!==op.mode||view.data.assignment_id!==op.assignment||view.data.market.currency!==op.currency)throw Error('Contexte modifié. Reprise interdite.');
+        if(view.mode!==op.mode)throw Error('Contexte modifié. Reprise interdite.');
+        const sameAssignment=view.data.assignment_id===op.assignment&&view.data.market.currency===op.currency;
         if(op.mode==='delegated'&&!view.data.actor_capabilities.includes(op.action==='REQUESTED'?'finance.act':'settlement.receive'))throw Error('Habilitation retirée.');
-        if(!op.receiptId){
+        // A replaced assignment is read-only recovery, never a new POST.
+        if(!op.receiptId&&sameAssignment){
           const result=await request(actionUrl(op),op);
           if(result?.success!==true||!receiptMatches(result.settlement,op))throw Error('Accusé non exploitable.');
           save({...op,receiptId:result.settlement.id});
         }
+        const evidence=await request(listUrl(op.mode,op.market)+'/operations/'+op.action+'/'+encodeURIComponent(op.key));
+        if(!proofMatches(evidence,op))throw Error('Preuve exacte du règlement non retrouvée.');
+        if(!op.receiptId)save({...op,receiptId:evidence.proof.settlement.id});
         view=await read();
-        if(view.mode!==op.mode||view.data.assignment_id!==op.assignment)throw Error('Contexte modifié.');
-        const actual=view.data.settlements.find(r=>r.id===op.receiptId);
-        if(!receiptMatches(actual,op))throw Error('Règlement exact non retrouvé.');
+        if(view.mode!==op.mode||JSON.stringify(loadPending())!==JSON.stringify(op))throw Error('Contexte modifié.');
         const ref=op.receiptId;clear();draw('Règlement confirmé · '+ref);
       }catch(e){draw(e.message+' · Opération conservée, aucun nouveau geste.');}
     }
@@ -159,6 +171,6 @@
     }catch(e){blocked=true;draw(e.message);}
     return {pending:()=>!!op};
   }
-  const api={mode,eligible,validOperation,receiptMatches,canAct,validList,actionUrl,mount};
+  const api={mode,eligible,validOperation,receiptMatches,proofMatches,canAct,validList,actionUrl,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43MarketSettlementActions=api;
 })(typeof window!=='undefined'?window:globalThis);

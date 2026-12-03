@@ -10,7 +10,7 @@ const ORIGIN = 'http://komerce.test';
 // Prix & économie : la fixture est dérivée du seed de la maquette ECO V13 (fixtures/eco-seed.json -> seed-eco.js), au format des réponses serveur.
 const { costCenters, hubInvoices } = require('./seed-eco');
 
-const workspace = code => ({ scope: { code, name: 'Marché ' + code }, filters: { from: '2026-11-01', to: '2026-11-30', hours: 48 },
+const workspace = (code, relayScoped=false) => ({ scope: { code, name: 'Marché ' + code, ...(relayScoped?{relay_scoped:true}:{}) }, filters: { from: '2026-11-01', to: '2026-11-30', hours: 48 },
   summary: { expected_kmf: 500000, collected_kmf: 400000, held_kmf: 150000, closed_kmf: 100000, transfers_to_act: 1, holders_over_ceiling: 0, holders_overdue: 1, legacy_to_regularize: 0, legacy_to_regularize_kmf: 0, pending_deposits: 1, disputed_deposits: 0, uncollected_orders: 1, uncollected_kmf: 20000, invoices: 1 },
   reconciliation: { period: { from: '2026-11-01', to: '2026-11-30' }, expected_kmf: 500000, expected_count: 10, collected_kmf: 400000, collection_count: 8, gap_collection_kmf: 100000, held_kmf: 150000, closed_kmf: 100000, lost_kmf: 0, awaiting_reply_kmf: 50000 },
   deposits: [{ deposit_ref: 'DEP-1', amount_kmf: 50000, deposit_method: 'bank', reference: 'R', status: 'pending', deposited_at: '2026-11-20T10:00:00Z', agent_name: 'Agent 1', relais_name: 'Relais AJ01' }],
@@ -45,7 +45,7 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     m = /^\/api\/admin\/workspaces\/accounting\/market\/([A-Z]{2})(?:\/journal\/(\w+))?$/.exec(p);
     if (m) {
       if (!ms && role !== 'admin' && role !== 'agent_relais') return r.fulfill({ status: 403, json: { code: 'forbidden' } });
-      if (!m[2]) return r.fulfill({ json: workspaces[m[1]] || workspace(m[1]) });
+      if (!m[2]) return r.fulfill({ json: workspaces[m[1]] || workspace(m[1], role==='agent_relais') });
       if (role === 'agent_relais') return r.fulfill({ status: 403, json: { error: 'Le journal financier n’est pas accessible à ce rôle.' } });
       return r.fulfill({ json: { summary: journalSummary, movements: journalMovements, documents: journalDocuments, reconciliation: journalReconciliation }[m[2]]() });
     }

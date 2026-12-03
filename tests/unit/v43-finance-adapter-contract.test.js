@@ -76,7 +76,7 @@ const route = (c, calls) => async u => {
   calls.push(u);
   if (u.includes('capabilities')) return c;
   const m = /accounting\/market\/(\w+)(?:\/journal\/(\w+))?/.exec(u);
-  if (m && !m[2]) return fx.workspace(m[1]);
+  if (m && !m[2]) return fx.workspace(m[1], c.role==='agent_relais');
   if (m) return { summary: fx.journalSummary(), movements: fx.journalMovements(), documents: fx.journalDocuments(), reconciliation: fx.journalReconciliation() }[m[2]];
   if (u.includes('/dashboard/finance/market/')) return { customer_cash: { available: false, reason: 'no_documented_customer_cash' } };
   if (u.includes('hub-invoices')) return fx.hubInvoices('CM');
@@ -184,8 +184,8 @@ describe('Finance V43 : périmètre, refus, Non projeté', () => {
     const nodes = { innerHTML: '' }; views.render(nodes, s, 'Rapprochements'); expect(nodes.innerHTML).toContain('Concordant');
     const bad = JSON.parse(JSON.stringify(s)); bad.journal.reconciliation.checks[0].ok = false; bad.journal.reconciliation.ok = false; views.render(nodes, bad, 'Rapprochements'); expect(nodes.innerHTML).toContain('Écart à traiter'); views.render(nodes, bad, 'Détail des rapprochements'); expect(nodes.innerHTML).toContain('Écart à traiter');
   });
-  test('aucune écriture, aucun calcul métier ni stockage navigateur dans les sources du front', () => {
-    for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-boot.js']) {
+  test('les adaptateurs et vues de lecture restent sans écriture ni stockage ; boot délègue aux composants de reprise', () => {
+    for (const f of ['finance-adapter.js', 'finance-views.js']) {
       expect(src('scripts/v43-front/' + f)).not.toMatch(/method:\s*['"](POST|PUT|PATCH|DELETE)|localStorage|sessionStorage|indexedDB|reduce\(|Math\.(round|floor|ceil)/);
     }
   });

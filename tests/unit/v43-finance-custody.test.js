@@ -19,7 +19,7 @@ async function setup(auth,mode='ok',answers=['50','PROOF']){
    return {ok:true,json:async()=>({ok:true,action:'record_custody_receipt',result:{deposit_ref:mode==='wrong'?'D999':'D2',receipt_id:'rc1',state:'ACCEPTED'}})};
   }
   if(readFailed){readFailed=false;throw Error('read unavailable');}
-  return {ok:true,json:async()=>url.endsWith('/custody/actions')?auth:payload};
+  return {ok:true,json:async()=>url.endsWith('/custody/actions')?auth:{...payload,scope:{...payload.scope,...(auth.actor.role==='agent_relais'?{relay_scoped:true}:{})}}};
  };
  await mountCustodyActions({root,document:doc,fetch,marketCode:'KM',confirm:()=>true,prompt:()=>answers.shift()??null,onBusyChange:v=>busy.push(v)});
  const find=action=>walk(root).find(n=>n.attributes['data-workspace-action']===action);

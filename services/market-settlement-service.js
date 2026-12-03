@@ -72,10 +72,13 @@ function publicSettlement(row) {
     period_end: row.period_end || null,
     attestation_note: row.attestation_note || null,
     status: row.status,
+    attested_by: row.attested_by || null,
     requested_by: row.requested_by || null,
     requested_at: row.requested_at || null,
+    paid_by: row.paid_by || null,
     paid_at: row.paid_at || null,
     payment_reference: row.payment_reference || null,
+    received_by: row.received_by || null,
     received_at: row.received_at || null,
     receipt_note: row.receipt_note || null,
     created_at: row.created_at,
@@ -90,6 +93,29 @@ async function appendEvent(db, { settlementId, actorUserId = null, eventType, pa
      VALUES ($1::uuid,$2::uuid,$3,$4::jsonb,$5)`,
     [settlementId, actorUserId, eventType, payload == null ? null : JSON.stringify(payload), correlationId]
   );
+}
+
+// Read only the original event, scoped by current server authority, actor and key.
+async function readOperationProof(executor,{marketId,assignmentId=null,actorUserId,action,operationKey}){
+  const db=requireExecutor(executor), key=readyKey(operationKey);
+  const fields={READY:'attested_by',REQUESTED:'requested_by',PAID:'paid_by',RECEIVED:'received_by'};
+  if(!key||!Object.hasOwn(fields,action)||!marketId||!actorUserId)
+    throw new MarketSettlementError('SETTLEMENT_PROOF_INVALID','Preuve de règlement invalide.',400);
+  const event=action==='READY'?'READY_ATTESTED':action;
+  const {rows}=await db.query(
+    'SELECT s.*, e.payload->(CASE WHEN $4 = \'READY_ATTESTED\' THEN \'ready_request\' ELSE \'transition_request\' END) AS operation_request '+
+    'FROM market_settlement_events e JOIN market_settlements s ON s.id=e.settlement_id '+
+    'WHERE s.market_id=$1::uuid AND e.actor_user_id=$2::uuid AND ($3::uuid IS NULL OR s.assignment_id=$3::uuid) '+
+    'AND e.event_type=$4 AND e.payload->>(CASE WHEN $4 = \'READY_ATTESTED\' THEN \'ready_idempotency_key\' ELSE \'transition_idempotency_key\' END)=$5 LIMIT 2',
+    [marketId,actorUserId,assignmentId,event,key]);
+  if(!rows.length)return null;
+  const row=rows[0],request=row.operation_request;
+  if(rows.length!==1||!request||request.actor!==actorUserId||request.market!==marketId||
+     request.assignment!==row.assignment_id||row.market_id!==marketId||row[fields[action]]!==actorUserId||
+     (assignmentId!==null&&row.assignment_id!==assignmentId)||
+     (action==='READY'?request.currency!==row.currency:request.action!==action||request.settlement!==row.id))
+    throw new MarketSettlementError('SETTLEMENT_PROOF_CONFLICT','Preuve de règlement incohérente.',409);
+  return {operation_key:key,action,request,settlement:publicSettlement(row)};
 }
 
 async function listForAssignment(executor, { marketId, assignmentId }) {
@@ -371,6 +397,7 @@ module.exports = {
   optionalDate,
   publicSettlement,
   listForAssignment,
+  readOperationProof,
   createReadySettlement,
   requestSettlement,
   markPaid,

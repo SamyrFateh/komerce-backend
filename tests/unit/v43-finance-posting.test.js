@@ -64,77 +64,68 @@ test('Finance centrale sans marché : À valider reste disponible sans appel com
   expect(read('public/dashboards/v43/finance/index.html')).toContain('/dashboards/canonical/js/finance-journal-workspace.js');
 });
 
-const make=tag=>({tag,children:[],listeners:{},appendChild(n){this.children.push(n);return n;},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(k,f){this.listeners[k]=f;}});
 const walk=n=>[n,...n.children.flatMap(walk)];
-const row={id:'p1',purchase_order_id:'po1',supplier_name:'Fournisseur',payment_ref:'PAY1',currency:'USD',expected_amount:'12.00',recorded_amount:'0',commitment_proof:'C',authorization_proof:'A',can_record:true};
-const payload={payments:[row,{...row,id:'p2',can_record:false}],pagination:{total:2}};
-const receipt={settlement:{id:'s1',supplier_execution_payment_id:'p1',kind:'payment',currency:'USD',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'},idempotent_replay:true};
-function fill(form) {
-  const fields=Object.fromEntries(walk(form).filter(n=>n.name).map(n=>[n.name,n]));
-  Object.entries({kind:'payment',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1'}).forEach(([k,v])=>fields[k].value=v);
+const make=tag=>({tag,children:[],listeners:{},isConnected:true,appendChild(n){this.children.push(n);return n;},replaceChildren(){for(const n of this.children.flatMap(walk))n.isConnected=false;this.children=[];},setAttribute(){},addEventListener(k,f){this.listeners[k]=f;}});
+const actor='22222222-2222-4222-8222-222222222222',payment='11111111-1111-4111-8111-111111111111',settlement='33333333-3333-4333-8333-333333333333';
+const row={id:payment,purchase_order_id:'po1',supplier_name:'Fournisseur',payment_ref:'PAY1',currency:'USD',expected_amount:'12.00',recorded_amount:'0',commitment_proof:'C',authorization_proof:'A',can_record:true};
+const payload={payments:[row,{...row,id:'44444444-4444-4444-8444-444444444444',can_record:false}],pagination:{total:2}};
+const body={kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'};
+const receipt={...body,id:settlement,supplier_execution_payment_id:payment,recorded_by:actor,amount_currency:'12.0000',debit_amount:'45.0000',fee_amount:'2.0000',debit_at:'2026-11-27T10:00:00.000Z',amount_kmf:'6000.00',fees_kmf:'1000.00',notes:null};
+const url='/api/purchasing/supplier-payments/'+payment+'/finance-settlements';
+const proofUrl=url+'/'+settlement;
+const ok=data=>({ok:true,json:async()=>data});
+function fixture({post=[],proof=[]}={}){
+ const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const calls=[],busy=[];let grant=true;
+ const fetch=async(u,o)=>{
+  calls.push({url:u,...o});
+  if(u==='/api/auth/me')return ok({id:actor,role:'finance'});
+  if(u.endsWith('/session/capabilities'))return ok({role:'finance',financePosting:grant});
+  if(u.includes('/finance-queue?'))return ok(payload);
+  const x=o.method==='POST'?post.shift()??ok({settlement:receipt,idempotent_replay:true}):proof.shift()??ok({settlement:receipt});
+  if(x instanceof Error)throw x;
+  return x;
+ };
+ const recoveryOptions={storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true};
+ const mount=async(role='finance')=>{const root=make('div');await journal.mountSupplierPayments({root,document:{createElement:make},fetch,user:{role},variant:'v43',recoveryOptions,onBusyChange:v=>busy.push(v)});return root;};
+ return {mount,calls,busy,mem,posts:()=>calls.filter(c=>c.method==='POST'),deny:()=>{grant=false;}};
 }
+function fill(form) {
+ const fields=Object.fromEntries(walk(form).filter(n=>n.name).map(n=>[n.name,n]));
+ for(const [k,v] of Object.entries(body))if(fields[k])fields[k].value=v;
+}
+const button=(root,label)=>walk(root).find(n=>n.tag==='button'&&n.textContent===label);
+const formOf=root=>walk(root).find(n=>n.tag==='form');
 test('composant B4 commun : can_record, POST canonique, payload intact, relecture et refus admin',async()=>{
-  const root=make('div'),doc={createElement:make},busy=[];
-  const fetch=jest.fn(async(_url,options)=>({ok:true,json:async()=>options.method==='POST'?{...receipt,idempotent_replay:false}:payload}));
-  await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'admin'},variant:'v43'});
-  expect(fetch).not.toHaveBeenCalled();
-  await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
-  const forms=walk(root).filter(n=>n.tag==='form');
-  expect(forms).toHaveLength(1);
-  expect(forms[0].className).toBe('v4-form');
-  expect(walk(root).filter(n=>n.tag==='a')).toHaveLength(0);
-  expect(walk(root).some(n=>n.textContent==='PO : po1')).toBe(true);
-  fill(forms[0]);await forms[0].listeners.submit({preventDefault(){}});
-  expect(fetch.mock.calls[1][0]).toBe('/api/purchasing/supplier-payments/p1/finance-settlements');
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({kind:'payment',currency:'USD',amount_currency:'12.00',debit_currency:'AED',debit_amount:'45.00',fee_currency:'EUR',fee_amount:'2',debit_at:'2026-11-27T10:00:00Z',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'});
-  expect(fetch.mock.calls[2][1].method).toBe('GET');
-  expect(busy).toEqual([true,false]);
+ const x=fixture();await x.mount('admin');expect(x.calls.length).toBe(0);
+ const root=await x.mount(),forms=walk(root).filter(n=>n.tag==='form');
+ expect(forms.length).toBe(1);expect(forms[0].className).toBe('v4-form');
+ expect(walk(root).filter(n=>n.tag==='a').length).toBe(0);
+ expect(walk(root).some(n=>n.textContent==='PO : po1')).toBe(true);
+ fill(forms[0]);await forms[0].listeners.submit({preventDefault(){}});
+ expect(x.posts().length).toBe(1);expect(x.posts()[0].url).toBe(url);
+ expect(JSON.parse(x.posts()[0].body)).toEqual(body);
+ expect(x.posts()[0].headers['X-Finance-Actor']).toBe(actor);
+ expect(x.calls.some(c=>c.url===proofUrl&&c.method==='GET')).toBe(true);
+ expect(x.busy.at(-1)).toBe(false);expect(x.mem.size).toBe(0);
 });
 test('résultat incertain : reprise explicite à payload identique, conflit sans déblocage, puis reçu exact',async()=>{
-  const root=make('div'),doc={createElement:make},busy=[];
-  const fetch=jest.fn().mockResolvedValueOnce({ok:true,json:async()=>payload})
-    .mockRejectedValueOnce(Error('network'))
-    .mockResolvedValueOnce({ok:false,status:409,json:async()=>({error:'Conflit'})})
-    .mockResolvedValueOnce({ok:true,json:async()=>({...receipt,settlement:{...receipt.settlement,proof_ref:'WRONG'}})})
-    .mockResolvedValueOnce({ok:true,json:async()=>receipt})
-    .mockResolvedValueOnce({ok:true,json:async()=>payload});
-  await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
-  const form=walk(root).find(n=>n.tag==='form');
-  fill(form);await form.listeners.submit({preventDefault(){}});
-  expect(walk(form).find(n=>n.type==='submit').disabled).toBe(true);
-  expect(walk(root).some(n=>n.textContent?.includes('Résultat non confirmé'))).toBe(true);
-  await form.listeners.submit({preventDefault(){}});expect(fetch).toHaveBeenCalledTimes(2);
-  const retry=walk(root).find(n=>n.textContent==='Confirmer le même règlement');
-  const original=fetch.mock.calls[1][1].body;
-  walk(form).find(n=>n.name==='proof_ref').value='BANK-CHANGED';
-  await retry.listeners.click();expect(busy.at(-1)).toBe(true);
-  await retry.listeners.click();expect(busy.at(-1)).toBe(true);
-  expect(walk(form).find(n=>n.type==='submit').disabled).toBe(true);
-  await retry.listeners.click();
-  expect(fetch).toHaveBeenCalledTimes(6);
-  for(const [url,opts] of fetch.mock.calls.slice(2,5)){
-    expect(url).toBe(fetch.mock.calls[1][0]);
-    expect(opts.method).toBe('POST');
-    expect(opts.body).toBe(original);
-  }
-  expect(fetch.mock.calls[5][1].method).toBe('GET');
-  expect(busy.at(-1)).toBe(false);
-  expect(walk(root).some(n=>n.textContent?.includes('s1 · preuve BANK-1'))).toBe(true);
+ const x=fixture({post:[Error('network'),{ok:false,status:409,json:async()=>({error:'Conflit'})},ok({settlement:{...receipt,proof_ref:'WRONG'},idempotent_replay:true}),ok({settlement:receipt,idempotent_replay:true})]});
+ let root=await x.mount();const form=formOf(root);fill(form);await form.listeners.submit({preventDefault(){}});
+ expect(x.posts().length).toBe(1);expect(x.mem.size).toBe(1);
+ root=await x.mount();expect(formOf(root)).toBe(undefined);
+ for(let i=0;i<3;i++){await button(root,'Confirmer le même règlement').listeners.click();expect(x.posts().length).toBe(i+2);if(i<2)expect(x.mem.size).toBe(1);}
+ for(const c of x.posts()){expect(c.url).toBe(url);expect(JSON.parse(c.body)).toEqual(body);expect(c.headers['X-Finance-Actor']).toBe(actor);}
+ expect(x.mem.size).toBe(0);expect(x.busy.at(-1)).toBe(false);
+ expect(walk(root).some(n=>n.textContent?.includes(settlement+' · preuve BANK-1'))).toBe(true);
 });
 test('reçu exact mais relecture impossible : seule une lecture peut débloquer, jamais un second POST',async()=>{
-  const root=make('div'),doc={createElement:make},busy=[];
-  const fetch=jest.fn().mockResolvedValueOnce({ok:true,json:async()=>payload})
-    .mockResolvedValueOnce({ok:true,json:async()=>receipt})
-    .mockResolvedValueOnce({ok:true,json:async()=>({})})
-    .mockResolvedValueOnce({ok:true,json:async()=>({})})
-    .mockResolvedValueOnce({ok:true,json:async()=>payload});
-  await journal.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'},variant:'v43',onBusyChange:v=>busy.push(v)});
-  const form=walk(root).find(n=>n.tag==='form');
-  fill(form);await form.listeners.submit({preventDefault(){}});
-  const retry=walk(root).find(n=>n.textContent==='Relire la file Finance');
-  expect(busy.at(-1)).toBe(true);
-  await retry.listeners.click();expect(busy.at(-1)).toBe(true);
-  await retry.listeners.click();expect(busy.at(-1)).toBe(false);
-  expect(fetch.mock.calls.filter(c=>c[1].method==='POST')).toHaveLength(1);
-  expect(walk(root).some(n=>n.textContent?.includes('s1 · preuve BANK-1'))).toBe(true);
+ const x=fixture({proof:[Error('read unavailable'),ok({settlement:{...receipt,fee_amount:'99.00'}}),ok({settlement:receipt})]});
+ let root=await x.mount();fill(formOf(root));await formOf(root).listeners.submit({preventDefault(){}});
+ expect(x.posts().length).toBe(1);expect(x.mem.size).toBe(1);
+ root=await x.mount();expect(formOf(root)).toBe(undefined);
+ await button(root,'Relire le règlement').listeners.click();expect(x.mem.size).toBe(1);
+ await button(root,'Relire le règlement').listeners.click();expect(x.mem.size).toBe(0);
+ expect(x.posts().length).toBe(1);expect(x.busy.at(-1)).toBe(false);
+ expect(walk(root).some(n=>n.textContent?.includes(settlement+' · preuve BANK-1'))).toBe(true);
 });

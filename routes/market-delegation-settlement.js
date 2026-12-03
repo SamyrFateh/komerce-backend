@@ -91,6 +91,15 @@ router.get('/markets/:marketCode/settlements', authenticate, async (req, res, ne
   }
 });
 
+router.get('/markets/:marketCode/settlements/operations/:action/:operationKey', authenticate, async(req,res,next)=>{
+  try{
+    const result=await settlement.readOperationProof(db,{marketCode:req.params.marketCode,actorUserId:req.user.id,action:req.params.action,operationKey:req.params.operationKey});
+    res.set('Cache-Control','private, no-store');
+    if(!result.proof)return res.status(404).json({code:'SETTLEMENT_PROOF_NOT_FOUND'});
+    return res.json(result);
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
 router.post('/markets/:marketCode/settlements/:settlementId/request', authenticate, async (req, res, next) => {
   try {
     assertDelegatedBody(req.body, []);

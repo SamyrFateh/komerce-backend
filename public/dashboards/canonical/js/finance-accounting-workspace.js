@@ -947,6 +947,7 @@
       const [payload,authority]=await Promise.all([jsonRequest(fetchFn,url),jsonRequest(fetchFn,url+'/custody/actions')]);
       if(!current())return;
       if(payload?.scope?.code!==marketCode||authority?.market!==marketCode||!authority.actor?.id||
+         (authority.actor.role==='agent_relais'?payload.scope.relay_scoped!==true:payload.scope.relay_scoped===true)||
          !['admin','finance','agent_relais','market_operator'].includes(authority.actor.role)||
          !['declare','receive','review','loss'].every(k=>typeof authority.actions?.[k]==='boolean')||
          !Array.isArray(payload.custody?.transfers)||!Array.isArray(payload.custody?.holders)||!Array.isArray(payload.deposits))
