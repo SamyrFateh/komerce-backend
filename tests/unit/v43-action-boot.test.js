@@ -1,0 +1,55 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief Alertes & exceptions V43 : démarrage (action-boot.js : refus neutre, échec « Lecture impossible », succès, GET seuls), vues (action-views.js : refus de lecture par marché,
+ * sélecteur de marché, onglet) et module extrait (action-reference.js) consommé par les vues sur des lecteurs E ; aucune écriture.
+ * @komerce-arch v43-front
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { boot, actionCfg } = require('./v43-boot-harness');
+require('../../public/dashboards/v43/action/action-reference.js');
+const views = require('../../scripts/v43-front/action-views.js');
+const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
+const file = 'action/action-boot.js';
+
+describe('démarrage d\'Alertes & exceptions V43', () => {
+  test('accès refusé : message neutre, aucun rendu ni écouteur', async () => {
+    const v = { render: jest.fn() };
+    const r = await boot(file, actionCfg(async () => ({ denied: true }), v));
+    expect(r.main.innerHTML).toContain('data-v43-denied');
+    expect(v.render).not.toHaveBeenCalled(); expect(r.document.addEventListener).not.toHaveBeenCalled(); expect(r.parent.postMessage).not.toHaveBeenCalled();
+  });
+  test('403 du serveur : même refus ; autre échec : « Lecture impossible », aucune valeur', async () => {
+    const forbidden = await boot(file, actionCfg(async () => { const e = new Error('403'); e.status = 403; throw e; }));
+    expect(forbidden.main.innerHTML).toContain('data-v43-denied');
+    const down = await boot(file, actionCfg(async () => { throw new Error('503'); }));
+    expect(down.main.innerHTML).toContain('Lecture impossible'); expect(down.main.innerHTML).not.toContain('data-v43-denied');
+  });
+  test('succès : rendu depuis l\'état de l\'adaptateur, prêt signalé au shell same-origin', async () => {
+    const v = { render: jest.fn() };
+    const r = await boot(file, actionCfg(async () => ({ denied: false, market: 'KM', scopes: ['KM'] }), v));
+    expect(v.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-action-ready' }, 'http://x');
+  });
+  test('GET same-origin uniquement, aucun stockage navigateur', () => {
+    const t = read(file);
+    expect(t).toMatch(/credentials: 'same-origin'/); expect(t).not.toMatch(/method:|localStorage|sessionStorage|indexedDB/);
+  });
+});
+
+describe('vues d\'Alertes & exceptions V43 : rendu par le module extrait', () => {
+  const rows = [{ ref: 'KSG-000001', severity: 'critical', title: 'Retard', owner: 'customs', status: 'open' }];
+  const base = { denied: false, role: 'admin', market: 'KM', scopes: ['KM', 'CM'], scope: { name: 'Comores', currency: 'KMF' }, active: { total: 1, rows }, history: { total: 0, rows: [] } };
+  const out = () => ({ innerHTML: '' });
+  test('marché lisible : signaux du serveur, sélecteur de marché (plusieurs périmètres), onglet retourné', () => {
+    const el = out(); const tab = views.render(el, base, '');
+    expect(el.innerHTML).toContain('KSG-000001'); expect(el.innerHTML).toContain('<select id="market">'); expect(el.innerHTML).toContain('1 exception(s) · En cours'); expect(tab).toBe('En cours');
+    const one = out(); views.render(one, { ...base, scopes: ['KM'] }, 'Historique'); expect(one.innerHTML).toContain('Comores · KMF'); expect(one.innerHTML).toContain('0 exception(s) · Historique');
+  });
+  test('marché refusé par le serveur : « Non projeté », jamais un compteur ; un seul périmètre : pas de sélecteur', () => {
+    const el = out(); views.render(el, { ...base, scopes: ['KM'], active: null, history: null }, '');
+    expect(el.innerHTML).toContain('data-projection="non-projete"'); expect(el.innerHTML).not.toContain('<select'); expect(el.innerHTML).not.toContain('exception(s)');
+  });
+});

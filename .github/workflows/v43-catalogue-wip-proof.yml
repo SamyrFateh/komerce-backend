@@ -17,7 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '1f03b1cec06d38c474f91b8fd18d9cf46a504555'
+          ref: 'e00bb3aa2b967aaa6f4b31c507bd8b15f3d7d69b'
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -28,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "1f03b1cec06d38c474f91b8fd18d9cf46a504555"
+          test "$(git rev-parse HEAD)" = "e00bb3aa2b967aaa6f4b31c507bd8b15f3d7d69b"
           V43_OUT=/tmp/v43-first node scripts/v43-front-build.js
           V43_OUT=/tmp/v43-second node scripts/v43-front-build.js
           diff -qr /tmp/v43-first /tmp/v43-second
@@ -41,7 +42,7 @@ jobs:
         run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js
       - run: npx playwright install --with-deps chromium
       - name: Targeted Catalogue read-only journeys
-        run: npx playwright test v43-catalogue --workers=1
+        run: npx playwright test v43-catalogue v43-shell --workers=1
       - name: Retain generated candidate (no commit, no deployment)
         if: always()
         uses: actions/upload-artifact@v4

@@ -40,7 +40,8 @@ test('registre, taxonomie, dossier produit et retour, mutations inertes',async({
  await expect(f.getByRole('button',{name:'Créer la catégorie'})).toBeDisabled();
  await f.getByRole('button',{name:'Registre produits'}).click();
  await f.locator('[data-catalog-ref="KPR-TEST-1"]').click();
- await expect(f.getByText('Dossier serveur',{exact:true})).toBeVisible();
+ await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toHaveCount(1);
+ await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toBeVisible();
  await expect(f.getByRole('button',{name:'Approuver la fiche'})).toBeDisabled();
  await f.getByRole('button',{name:'← Registre produits'}).click();
  await expect(f.getByRole('heading',{name:'Registre produits'})).toBeVisible();

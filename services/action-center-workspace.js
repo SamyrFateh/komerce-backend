@@ -225,7 +225,6 @@ function summaryFromStats(stats) {
 
 async function buildScopedWorkspace({ market = null, filters = {}, canManage = true } = {}) {
   const marketId = market ? requireMarket(market).id : null;
-  await signalAdminService.reactivateExpiredSnoozes(marketId);
   const scopedFilters = {
     severity: filters.severity,
     signal_type: filters.signal_type,

@@ -995,6 +995,14 @@ const KNOWN_RESPONSES = {
     ], source: 'test' },
   },
 
+  // V43 private communications registry, observed in communications-registry-route.test.js.
+  '/api/admin/communications': {
+    get: { fields: ['records','total','limit','offset','market_code','coverage'], source: 'test' },
+  },
+  '/api/admin/communications/{id}/download': {
+    get: { fields: [], source: 'test' },
+  },
+
   // D-06 — admin documents : transaction_documents admin view
   '/api/admin/documents': {
     get: { fields: ['documents', 'total', 'limit', 'offset'], source: 'test' },
@@ -2967,6 +2975,27 @@ const SUCCESS_STATUS_OVERRIDES = Object.freeze({
 // KNOWN_RESPONSES (pas un schéma de corps, juste un code de statut documenté en plus).
 // Format : "METHOD /chemin/{param}" → { [code]: { description } }
 const RESPONSE_OVERRIDES = {
+  'GET /api/admin/communications': {
+    '200': { description: 'Registre privé, limité au périmètre serveur', content: { 'application/json': { schema: {
+      type: 'object', 'x-contract-status': 'test', required: ['records','total','limit','offset','market_code','coverage'],
+      properties: {
+        records: { type: 'array', items: { type: 'object', properties: {
+          id:{type:'string'}, kind:{enum:['doc','notif']}, source:{type:'string'}, reference:{type:['string','null']},
+          client_id:{type:['string','null']}, market_code:{type:['string','null']}, order_reference:{type:['string','null']},
+          emitted_at:{type:['string','null']}, category:{type:'string'}, event:{type:['string','null']},
+          channel:{type:['string','null']}, state:{type:'string'}, amount:{type:['string','null']}, pdf_ready:{type:'boolean'}
+        } } },
+        total:{type:'integer'},limit:{type:'integer'},offset:{type:'integer'},market_code:{type:['string','null']},coverage:{type:'object'}
+      }
+    } } } },
+    '400': {description:'Filtre invalide'}, '401': {description:'Session requise'},
+    '403': {description:'Autorité ou marché refusé'}, '404': {description:'Marché introuvable'},
+  },
+  'GET /api/admin/communications/{id}/download': {
+    '200': { description:'PDF original privé dont le SHA-256 est vérifié', content:{'application/pdf':{schema:{type:'string',format:'binary','x-contract-status':'test'}}} },
+    '400':{description:'Filtre invalide'},'401':{description:'Session requise'},'403':{description:'Autorité centrale requise'},
+    '404':{description:'Document indisponible ou hors périmètre'},
+  },
   'GET /api/client-requests/{ref}/attachments/{id}': {
     '200': { description: 'Photo privée du dossier', content: {
       'image/jpeg': { schema: { type: 'string', format: 'binary', 'x-contract-status': 'route-read' } },

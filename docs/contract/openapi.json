@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 122,
-    "total_routes": 860,
+    "total_routes": 862,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -18458,6 +18458,190 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/communications": {
+      "get": {
+        "summary": "GET /api/admin/communications",
+        "x-route-file": "routes/admin/documents.js",
+        "responses": {
+          "200": {
+            "description": "Registre privé, limité au périmètre serveur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "x-contract-status": "test",
+                  "required": [
+                    "records",
+                    "total",
+                    "limit",
+                    "offset",
+                    "market_code",
+                    "coverage"
+                  ],
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "doc",
+                              "notif"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "client_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "market_code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "order_reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "emitted_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "event": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "channel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "pdf_ready": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "market_code": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "coverage": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtre invalide"
+          },
+          "401": {
+            "description": "Session requise"
+          },
+          "403": {
+            "description": "Autorité ou marché refusé"
+          },
+          "404": {
+            "description": "Marché introuvable"
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/communications/{id}/download": {
+      "get": {
+        "summary": "GET /api/admin/communications/{id}/download",
+        "x-route-file": "routes/admin/documents.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF original privé dont le SHA-256 est vérifié",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "x-contract-status": "test"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtre invalide"
+          },
+          "401": {
+            "description": "Session requise"
+          },
+          "403": {
+            "description": "Autorité centrale requise"
+          },
+          "404": {
+            "description": "Document indisponible ou hors périmètre"
           },
           "429": {
             "description": "Too Many Requests — rate limit exceeded"

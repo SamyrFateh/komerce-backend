@@ -1,0 +1,65 @@
+{
+ "destination": "users",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bodies": [
+  "Identités centrales",
+  "Équipes locales"
+ ],
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:link",
+   "sha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc"
+  },
+  {
+   "selector": "fn:tabs",
+   "sha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+  },
+  {
+   "selector": "fn:simpleTable",
+   "sha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3"
+  },
+  {
+   "selector": "fn:l5Button",
+   "sha256": "2a6c9d2fcfb5bc00ca38e581530b9c660468e239b08dbf956b1e598c2577eaa6"
+  },
+  {
+   "selector": "fn:l5IdentityTable",
+   "sha256": "92ef30f9e588256ccb4674827786531f8e9d59bb01392713be08d2977133ee59"
+  },
+  {
+   "selector": "fn:l5UsersPage",
+   "sha256": "070e1aa54935da59a723e56b42a83d5aeaf18644cc7c732722e64c55f132189b"
+  },
+  {
+   "selector": "var:l5RoleLabels",
+   "sha256": "571f2aa37f72dd27245cdfa09b43d0786073487ce63e5221c0b0fbbfe68dffd8"
+  }
+ ],
+ "transforms": {
+  "link-rights": 1,
+  "link-csp": 1,
+  "tabs-csp": 1,
+  "users-central": 1,
+  "users-query": 1,
+  "users-source": 1,
+  "users-local-source": 1,
+  "users-query-value": 1,
+  "users-query-event": 1,
+  "users-create-inert": 1,
+  "users-action-inert": 1,
+  "users-central-label": 1,
+  "users-local-label": 1,
+  "users-missing": 1,
+  "users-local-missing": 1,
+  "users-form": 1,
+  "users-message": 1,
+  "users-delete-state": 1,
+  "users-invite-state": 1
+ },
+ "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
+ "generatedSha256": "343e52250f767f019d0ddced68e33e11ec085bf0f04cf53cb673e4c2dce0b447"
+}

@@ -1,0 +1,81 @@
+{
+ "destination": "communications",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bodies": [
+  "Documents émis",
+  "Notifications émises",
+  "Suivi des émissions"
+ ],
+ "statements": [
+  {
+   "selector": "fn:panel",
+   "sha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+  },
+  {
+   "selector": "fn:infoRows",
+   "sha256": "77daabcfb1e0a16a8d0226008e2f81e5d78a9004c427b19fa9f2e2ab882bf129"
+  },
+  {
+   "selector": "var:ccTabs",
+   "sha256": "fc0ce5df7ed8c5877c436a955041045a2d87e1352f73553a47559399a987d3bf"
+  },
+  {
+   "selector": "var:ccDocTypes",
+   "sha256": "47b341a0dd0fcef48e54f77db34e9a41ebe5b1a7712d5544924b2a9beb27e093"
+  },
+  {
+   "selector": "var:ccNotifTypes",
+   "sha256": "b6e063ea2605dccc187af53900dc203797f72a812368a9983df301e5689cdf2d"
+  },
+  {
+   "selector": "var:ccStatus",
+   "sha256": "98da7acbd0798e092ffea43551c492efdb9c0c7aaa83920494be23d03b784114"
+  },
+  {
+   "selector": "fn:ccScoped",
+   "sha256": "ed34bcf2366dfda71a8fb3dd7a8f03a06deabf46c0295c03997879aaef29fda6"
+  },
+  {
+   "selector": "fn:ccFiltered",
+   "sha256": "04777749501cb51fcd6bfc7b372982b6c27964e5d241830e3e8ddcdb23643604"
+  },
+  {
+   "selector": "fn:ccOption",
+   "sha256": "2f84506fcbbfc4d58c16861d95277de85585eb6a49a9a4e8cd74ac55c1d67812"
+  },
+  {
+   "selector": "fn:ccRender",
+   "sha256": "a418487e052a1ef358e9260609030d14c253c7a73c78fcdb854e097efda2c605"
+  }
+ ],
+ "transforms": {
+  "source-scope": 1,
+  "actor-reset": 1,
+  "query-input": 1,
+  "select-input": 1,
+  "from-input": 1,
+  "to-input": 1,
+  "reset-button": 1,
+  "detail-button": 1,
+  "tab-button": 1,
+  "context-label": 1,
+  "record-navigation": 1,
+  "data-notice": 1,
+  "doc-detail": 1,
+  "notif-detail": 1,
+  "detail-download": 1,
+  "doc-status-filter": 1,
+  "notif-status-filter": 1,
+  "summary-missing": 1,
+  "table-missing": 1,
+  "count-label": 1,
+  "state-label": 1,
+  "category-label": 1,
+  "document-ref": 1,
+  "detail-ref": 1,
+  "detail-canonical-id": 1,
+  "search-ref": 1,
+  "statuses": 1
+ },
+ "generatedSha256": "e2cf85eed80938a0f32649397894a74b720b570ae5b937d7d0d5285a6cee66f9"
+}
