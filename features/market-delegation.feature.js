@@ -157,6 +157,7 @@ module.exports = {
       'services/market-delegation-team-service.js',
       'services/market-cash-control-policy-service.js',
       'services/market-delegation-network-service.js',
+      'services/delegated-relay-agent-provisioning.js',
       'services/market-delegation-provider-service.js',
       'services/market-delegation-catalog-service.js',
       'services/session-capabilities-service.js',
@@ -210,6 +211,7 @@ module.exports = {
       'tests/unit/market-cash-control-provisioning.test.js',
       'tests/unit/market-delegation-cash-control-routes.test.js',
       'tests/unit/market-delegation-network-service.test.js',
+      'tests/unit/delegated-relay-agent-provisioning.test.js',
       'tests/unit/market-delegation-network-routes.test.js',
       'tests/unit/market-network.test.js',
       'tests/unit/market-delegation-provider-service.test.js',
@@ -281,8 +283,8 @@ module.exports = {
 
   security: {
     status: 'CONFIRMED_PROTECTED',
-    authedRoutesDetected: 32,
-    totalRoutes: 32,
+    authedRoutesDetected: 33,
+    totalRoutes: 33,
     note: 'Toutes les routes LOT 1A + LOT 2A + LOT 2B + LOT 2C + LOT 4 + LOT 5 + LOT 6 + LOT 7 exigent authenticate. Les actions sur un marché exigent ensuite les capabilities résolues depuis assignment_memberships + membership_capabilities et bornées par le ceiling. Settlement ajoute finance.read/finance.act/settlement.receive sans requireRole global côté pays ; READY et PAID restent sur la surface centrale de la feature settlement. Structure-event ajoute structure.event.record (écriture, MARKET_DIRECT forcé) et réutilise pricing.read (lecture, déjà LIVE) sans créer de nouvelle capability de lecture. Aucun market_id client ne sert de preuve d’autorité.',
   },
 
@@ -316,6 +318,7 @@ module.exports = {
       'GET /api/market-delegation/markets/:marketCode/network/relais', // network.read
       'POST /api/market-delegation/markets/:marketCode/network/relais', // network.create
       'PUT /api/market-delegation/markets/:marketCode/network/relais/:relaisId', // network.update
+      'POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite', // network.update + team.invite + team.grant
       'POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/suspend', // network.suspend
       'POST /api/market-delegation/markets/:marketCode/network/relais/:relaisId/activate', // network.update
       'GET /api/market-delegation/markets/:marketCode/network/providers', // provider.manage

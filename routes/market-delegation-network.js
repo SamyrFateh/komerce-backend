@@ -185,6 +185,25 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate
   }
 });
 
+// A dedicated fixed-role invitation. All provisioning writes commit together;
+// credentials are delivered after COMMIT and never returned to the caller.
+router.post('/markets/:marketCode/network/relais/:relaisId/agents/invite', authenticate, async (req, res, next) => {
+  try {
+    const { provisionRelayAgent } = require('../services/delegated-relay-agent-provisioning');
+    const { sendCredentialLink } = require('../services/credential-invitation-email');
+    const result = await withTransaction(client => provisionRelayAgent(client, {
+      marketCode: req.params.marketCode, relaisId: req.params.relaisId,
+      actorUserId: req.user.id, actorRole: req.user.role, identity: req.body,
+      correlationId: correlationId(req),
+    }));
+    const delivery = await sendCredentialLink({email:result.user.email,token:result.token,purpose:'account_activation'});
+    res.status(201).json({user:result.user,invitation_sent:delivery.sent===true});
+  } catch (error) {
+    if (sendDelegationError(res, error)) return;
+    next(error);
+  }
+});
+
 router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticate, async (req, res, next) => {
   try {
     const relais = await withTransaction(client => setRelaisActive(client, {
