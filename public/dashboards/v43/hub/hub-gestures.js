@@ -6,7 +6,6 @@
  */
 (function (root) {
   'use strict';
-  const NP = 'Non projeté';
   let deps = null, busy = false;
   const val = (c, sel) => { const e = c.$(sel); return e && e.value != null ? String(e.value).trim() : ''; };
   const need = (v, m) => { if (!v) throw new Error(m); return v; };

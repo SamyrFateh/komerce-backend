@@ -71,6 +71,7 @@ describe('boutons de la maquette -> requêtes', () => {
     const duplicate = { ...H, fillable: [...H.fillable, { ...H.fillable[1], from_unit_id: 'FU2' }] };
     await expect(G.GESTURES['scan-unit'](W, duplicate, ctx, 'scan-unit', 'KM-BOX-1', null, labelReply('AL1'))).rejects.toThrow(/Plusieurs sources/);
     await expect(req('scan-unit', 'KM-BOX-1', jest.fn(async () => ({ok:false,status:404,json:async()=>({code:'HUB_LABEL_NOT_FOUND'})})))).rejects.toThrow(/HUB_LABEL_NOT_FOUND/);
+    await expect(req('scan-unit', 'KM-BOX-1', jest.fn(async () => ({ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BU'}})})))).rejects.toThrow(/étiquette ARTICLE/);
     fields['#sealChecked'] = { checked: false };
     expect(() => req('seal', 'KM-BOX-1')).toThrow(/contrôle physique/);
   });
@@ -107,5 +108,41 @@ describe('exécution : un envoi à la fois, pas d’optimisme, relecture, refus 
     const send = jest.fn(async () => ({ ok: false, status: 409, json: async () => ({ code: 'X_REFUS', error: 'Message serveur' }) }));
     const { reread, tell, c } = mk(send); await G.run('buy', 'PO-1', { disabled: false, isConnected: true }, c);
     expect(tell).toHaveBeenCalledWith('X_REFUS · Message serveur', true); expect(reread).not.toHaveBeenCalled();
+  });
+});
+
+describe('C12 : résolution du scan avant écriture', () => {
+  const box = { id: 'BOX', group: 'KM|R1|SEA' };
+  const H = { canWrite: true, boxes: [{ market: 'KM', id: 'BU', reference: 'BOX', contents: [] }],
+    fillable: [{ market: 'KM', allocation_id: 'AL', from_unit_id: 'SRC', quantity: 1 }] };
+  const context = () => ({ tell: jest.fn(), $: () => ({ value: 'KQ1_' + 'A'.repeat(32) }), box: () => box });
+  const reply = (status, data) => ({ ok: status < 400, status, json: async () => data });
+  test('un seul envoi, y compris pendant le GET de résolution', async () => {
+    let release;
+    const send = jest.fn((url, opts) => opts.method === 'GET'
+      ? new Promise(resolve => { release = () => resolve(reply(200, {label:{target_type:'ARTICLE',allocation_id:'AL'}})); })
+      : Promise.resolve(reply(200, {})));
+    const c = context(), reread = jest.fn(async () => {}), b = { disabled: false, isConnected: true };
+    G.configure({W,send,reread,hub:()=>H});
+    const p = G.run('scan-unit','BOX',b,c);
+    expect(b.disabled).toBe(true);
+    await G.run('scan-unit','BOX',{},c);
+    expect(send).toHaveBeenCalledTimes(1);
+    release(); await p;
+    expect(send.mock.calls.map(([,opts])=>opts.method)).toEqual(['GET','POST']);
+    expect(JSON.parse(send.mock.calls[1][1].body).allocation_id).toBe('AL');
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(b.disabled).toBe(false);
+  });
+  test('QR inconnu : aucun POST, aucun rafraîchissement, refus serveur conservé', async () => {
+    const send = jest.fn(async()=>reply(404,{code:'HUB_LABEL_NOT_FOUND',error:'QR inconnu'}));
+    const c=context(), reread=jest.fn(), b={disabled:false,isConnected:true};
+    G.configure({W,send,reread,hub:()=>H});
+    await G.run('scan-unit','BOX',b,c);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1].method).toBe('GET');
+    expect(reread).not.toHaveBeenCalled();
+    expect(c.tell).toHaveBeenCalledWith('HUB_LABEL_NOT_FOUND · QR inconnu',true);
+    expect(b.disabled).toBe(false);
   });
 });
