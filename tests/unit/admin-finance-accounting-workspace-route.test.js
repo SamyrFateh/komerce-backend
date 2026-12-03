@@ -460,3 +460,26 @@ test.each(['admin', 'finance'])('journal summary : %s autorisé avec une autorit
   expect(res.status).toBe(200);
   expect(res.body.journal_empty).toBe(true);
 });
+
+test('projection des actes cash : lecture seule, marché exact, révocation et décision centrale distincte',async()=>{
+  const url='/api/admin/workspaces/accounting/market/CM/custody/actions';
+  mockUserRole='market_operator';
+  let res=await request(app()).get(url);
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({market:'CM',actor:{id:'market_operator-1',role:'market_operator'},actions:{declare:false,receive:false,review:true,loss:false}});
+  expect(res.headers['cache-control']).toBe('private, no-store');
+  mockGrantedCapabilities.add('cash.custody.receive@CM');
+  res=await request(app()).get(url);expect(res.body.actions).toEqual({declare:true,receive:true,review:true,loss:false});
+  mockGrantedCapabilities.delete('finance.act@CM');
+  res=await request(app()).get(url);expect(res.body.actions.review).toBe(false);
+  expect((await request(app()).get(url.replace('/CM/','/CG/'))).status).toBe(403);
+  mockUserRole='finance';mockGlobalAllowed=true;
+  res=await request(app()).get(url);expect(res.body.actions).toEqual({declare:true,receive:true,review:false,loss:false});
+  mockUserRole='admin';mockGrantedCapabilities.clear();
+  res=await request(app()).get(url);expect(res.body.actions).toEqual({declare:false,receive:false,review:false,loss:true});
+  mockGlobalAllowed=false;res=await request(app()).get(url);expect(res.body.actions.loss).toBe(false);
+  mockUserRole='agent_relais';res=await request(app()).get(url);expect(res.body.actions).toEqual({declare:true,receive:false,review:false,loss:false});
+  expect(mockAudit).not.toHaveBeenCalled();expect(mockBuildWorkspace).not.toHaveBeenCalled();
+  expect(mockCreateDeposit).not.toHaveBeenCalled();expect(mockVerifyDeposit).not.toHaveBeenCalled();
+  for(const writer of Object.values(mockCustody))expect(writer).not.toHaveBeenCalled();
+});

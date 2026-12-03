@@ -167,18 +167,35 @@
 
   // V43: un seul geste à la fois, aucun rejeu aveugle d'une écriture cash
   // (les déclarations et pertes ne disposent pas d'une clé idempotente).
+  function cashReceipt(options, result) {
+    const suffix=options.url.split('/').slice(6);
+    // URL: /api/admin/workspaces/accounting/market/:code/...
+    const tail=suffix.slice(1);
+    const [family,ref,verb]=tail;
+    let action, idField='deposit_ref';
+    if(family==='deposits'&&!ref)action='create_cash_deposit';
+    else if(family==='deposits'&&verb==='verify')action='verify_cash_deposit';
+    else if(family==='deposits'&&verb==='dispute')action='dispute_cash_deposit';
+    else if(family==='custody'&&ref==='losses'&&!verb){action='decide_custody_loss';idField='loss_id';}
+    else if(family==='custody'&&verb==='receipt')action='record_custody_receipt';
+    else if(family==='custody'&&verb==='control')action='control_final_reception';
+    const receipt=result?.result;
+    if(!action||result?.ok!==true||result.action!==action||typeof receipt?.[idField]!=='string'||!receipt[idField])throw Error('Accusé de garde non exploitable');
+    if(verb&&receipt.deposit_ref!==decodeURIComponent(ref))throw Error('Référence de remise incohérente');
+    if(verb==='verify'&&receipt.status!=='verified'||verb==='dispute'&&receipt.status!=='disputed')throw Error('État du dépôt incohérent');
+    if(verb==='receipt'&&(!receipt.receipt_id||(options.body.outcome==='refused'?receipt.state!=='REFUSED':!['ACCEPTED','ACCEPTED_PARTIAL','TO_CONTROL'].includes(receipt.state))))throw Error('Réception incohérente');
+    if(verb==='control'&&(!receipt.control_id||receipt.state!==(options.body.controlled_kmf>0?'CLOSED':'CONTROL_REJECTED')))throw Error('Contrôle incohérent');
+    return receipt;
+  }
   async function runSecureCashAction(context, button, options) {
-    if (!context.current() || context.pending || context.blocked || button.disabled) return null;
+    if (!context.current() || context.pending || context.blocked || button.disabled || button.isConnected===false) return null;
     if (options.confirmMessage && !context.confirm(options.confirmMessage)) return null;
     context.pending = true;
     context.lock(true);
     let receipt = null;
     try {
       const result = await jsonRequest(context.fetch, options.url, { method: 'POST', body: options.body });
-      if (result?.ok !== true || typeof result.action !== 'string' || !result.result ||
-          !['deposit_ref', 'loss_id'].some(k => typeof result.result[k] === 'string' && result.result[k]))
-        throw Error('Accusé de garde non exploitable');
-      receipt = result.result;
+      receipt = cashReceipt(options,result);
       const ref = receipt.deposit_ref || receipt.loss_id;
       await context.reload({ message: (options.successMessage || 'Action confirmée.') + ' · ' + ref });
       return result;
@@ -786,6 +803,7 @@
          !['declare','receive','review','loss'].every(k=>typeof authority.actions?.[k]==='boolean')||
          !Array.isArray(payload.custody?.transfers)||!Array.isArray(payload.custody?.holders)||!Array.isArray(payload.deposits))
         throw Error('Périmètre de garde non projeté.');
+      if(context.user.id && (context.user.id!==authority.actor.id || context.user.role!==authority.actor.role))throw Error('Session de garde modifiée.');
       context.user=authority.actor;
       context.actions=readOnly?{declare:false,receive:false,review:false,loss:false}:authority.actions;
       root.replaceChildren();
