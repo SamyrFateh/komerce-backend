@@ -64,3 +64,8 @@ test('aucune lecture qualité sans bloc de réception actif',async()=>{
 test('aucun montage ni lecture C14 hors dossier de départ',async()=>{
  const {fetch,app}=await mount();expect(app.querySelector('.dispatch-head')).toBeNull();expect(fetch).not.toHaveBeenCalled();
 });
+
+test('C14 : les actions du bandeau unifié V41/V42 sont recherchées hors du corps dispatch',()=>{
+ expect(source).toContain("head.querySelector('.top')||app.querySelector('.v41-head .v41-actions')");
+ expect(source).toContain("if(!top)return;");
+});

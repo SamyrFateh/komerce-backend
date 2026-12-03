@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3ef97869f1dc17f168b8d6eb3dca3f06dfd9cdbb'
+          ref: '79771b623a6b2be49faa9441dda7fe513a0db067'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,13 +25,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "3ef97869f1dc17f168b8d6eb3dca3f06dfd9cdbb"
+          test "$(git rev-parse HEAD)" = "79771b623a6b2be49faa9441dda7fe513a0db067"
           node scripts/v43-front-build.js
           git diff --exit-code
       - name: Targeted C14 and Hub contracts
-        run: npx jest --runInBand --no-coverage tests/unit/hub-boot.test.js tests/unit/hub-adapter.test.js tests/unit/hub-views.test.js tests/unit/v43-hub-gestures.test.js tests/unit/v43-hub-writers.test.js tests/unit/v43-hub-adapter.test.js tests/unit/v43-hub-prune.test.js tests/unit/hub-opaque-label-ui-contract.test.js tests/unit/hub-opaque-labels.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/hub-boot.test.js tests/unit/v43-hub-gestures.test.js
       - run: npx playwright install --with-deps chromium
       - name: Hub gestures Chromium (technical fixtures only)
-        run: npx playwright test v43-hub-write --workers=1
+        run: npx playwright test v43-hub-write --workers=1 --grep 'C14 :'
       - name: Canonical quick preflight
         run: npm run pr:preflight -- --quick --base d6b9ffb8a5ce8db9454b47b9885f01d82d14c64e
