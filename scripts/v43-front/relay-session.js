@@ -19,6 +19,7 @@
     authorized: () => !!(S && S.authorized),
     view: () => (S ? { ref: S.ref, authorized: S.authorized } : null),
     scanned: () => sum('scanned'),
+    total: () => sum('available'),
     refs: () => (S ? (S.authorized ? S.orders.map(o => o.reference) : [S.ref]) : []),
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelaySession = api;

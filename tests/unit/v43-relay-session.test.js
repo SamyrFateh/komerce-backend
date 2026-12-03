@@ -36,7 +36,7 @@ describe('session de remise : réponses serveur seulement, mémoire de page', ()
     global.window = global; S.prepare('K1'); global.V43RelaySession = S;
     const E = R.make(rel, h, 'pickup');
     expect(E.session()).toEqual({ ref: 'K1', authorized: false }); expect(E.sessionUnits().map(u => u.product)).toEqual(['Lampe']); expect(E.scanned()).toBe(0);
-    S.opened('s', [{ reference: 'K1', available: 1, scanned: 1 }]); expect(E.scanned()).toBe(1);
+    S.opened('s', [{ reference: 'K1', available: 3, scanned: 2 }]); expect(E.scanned()).toBe(2); expect(E.sessionTotal()).toBe(3); expect(E.sessionRefs()).toEqual(['K1']); expect(E.sessionUnits()).toHaveLength(1);
     delete global.V43RelaySession; delete global.window;
   });
 });
@@ -47,6 +47,7 @@ describe('module servi', () => {
     expect(ref).toMatch(/Autorisation de retrait/); expect(ref).toMatch(/pickup-auth/); expect(ref).toMatch(/pickup-finish/); expect(ref).toMatch(/E\.sessionUnits\(\)/);
     expect(ref).not.toMatch(/pickupUnits|pickupSession|pickupPaid|pickupOwner|Annuler les scans/);
     expect(JSON.parse(read('provenance.json')).transforms['S01-units']).toBe(1);
+    expect(ref).toContain('maxlength="37"'); expect(ref).toContain('E.sessionTotal()'); expect(ref).toContain('Suivi individuel non projeté');
   });
   test('aucun stockage navigateur, code client jamais journalisé, un seul envoi à la fois', () => {
     for (const f of ['relay-session.js', 'relay-boot.js']) expect(read(f)).not.toMatch(/localStorage|sessionStorage|indexedDB|console\.(log|info|debug)/i);
