@@ -123,7 +123,8 @@ router.post('/settlements/:settlementId/paid', ...centralFinance, async (req, re
       actorUserId: req.user.id,
       paymentReference: req.body && req.body.payment_reference,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row.after });
   } catch (error) {
     if (sendKnownError(res, error)) return;

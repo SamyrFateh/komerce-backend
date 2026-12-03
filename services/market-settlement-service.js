@@ -240,9 +240,39 @@ function requireStatus(row, expected) {
   }
 }
 
-async function requestSettlement(executor, { settlementId, marketId, assignmentId, actorUserId, correlationId = null }) {
+// Le verrou de ligne précède cette recherche. Seule une preuve exacte permet
+// de restituer un état déjà avancé ; l'état seul ne constitue jamais une preuve.
+async function transitionProof(db, row, actorUserId, action, idempotencyKey, content) {
+  const key = readyKey(idempotencyKey);
+  if (!key) return { replay: null, evidence: {} };
+  const request = {
+    action, actor: String(actorUserId), settlement: String(row.id),
+    market: String(row.market_id), assignment: String(row.assignment_id), content,
+  };
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['market-settlement-transition:' + key]);
+  const { rows } = await db.query(
+    `SELECT (payload->'transition_request' = $2::jsonb
+              AND settlement_id = $3::uuid AND event_type = $4
+              AND actor_user_id = $5::uuid) AS same_request
+       FROM market_settlement_events
+      WHERE payload->>'transition_idempotency_key' = $1 LIMIT 2`,
+    [key, JSON.stringify(request), row.id, action, actorUserId]
+  );
+  if (rows.length) {
+    if (rows.length !== 1 || rows[0].same_request !== true) {
+      throw new MarketSettlementError('SETTLEMENT_IDEMPOTENCY_CONFLICT', 'Clé de reprise déjà utilisée pour une autre opération.', 409);
+    }
+    const current = publicSettlement(row);
+    return { replay: { before: current, after: current, replayed: true }, evidence: {} };
+  }
+  return { replay: null, evidence: { transition_idempotency_key: key, transition_request: request } };
+}
+
+async function requestSettlement(executor, { settlementId, marketId, assignmentId, actorUserId, correlationId = null, idempotencyKey = null }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockForAssignment(db, { settlementId, marketId, assignmentId });
+  const proof = await transitionProof(db, beforeRow, actorUserId, 'REQUESTED', idempotencyKey, {});
+  if (proof.replay) return proof.replay;
   requireStatus(beforeRow, 'READY');
   const { rows } = await db.query(
     `UPDATE market_settlements
@@ -253,16 +283,19 @@ async function requestSettlement(executor, { settlementId, marketId, assignmentI
   );
   const before = publicSettlement(beforeRow);
   const after = publicSettlement(rows[0]);
-  await appendEvent(db, { settlementId, actorUserId, eventType: 'REQUESTED', correlationId });
+  await appendEvent(db, { settlementId, actorUserId, eventType: 'REQUESTED', payload: idempotencyKey ? proof.evidence : null, correlationId });
   return { before, after };
 }
 
-async function markPaid(executor, { settlementId, actorUserId, paymentReference, correlationId = null }) {
+async function markPaid(executor, { settlementId, actorUserId, paymentReference, correlationId = null, idempotencyKey = null }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockById(db, settlementId);
-  requireStatus(beforeRow, 'REQUESTED');
+  if (idempotencyKey == null) requireStatus(beforeRow, 'REQUESTED');
   const reference = optionalText(paymentReference, 200);
   if (!reference) throw new MarketSettlementError('SETTLEMENT_PAYMENT_REFERENCE_REQUIRED', 'Référence de paiement requise.', 400);
+  const proof = await transitionProof(db, beforeRow, actorUserId, 'PAID', idempotencyKey, { payment_reference: reference });
+  if (proof.replay) return proof.replay;
+  requireStatus(beforeRow, 'REQUESTED');
   const { rows } = await db.query(
     `UPDATE market_settlements
         SET status='PAID', paid_by=$2::uuid, paid_at=NOW(), payment_reference=$3
@@ -276,7 +309,7 @@ async function markPaid(executor, { settlementId, actorUserId, paymentReference,
     settlementId,
     actorUserId,
     eventType: 'PAID',
-    payload: { payment_reference: reference },
+    payload: { payment_reference: reference, ...proof.evidence },
     correlationId,
   });
   return { before, after };
@@ -289,11 +322,15 @@ async function confirmReceived(executor, {
   actorUserId,
   receiptNote = null,
   correlationId = null,
+  idempotencyKey = null,
 }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockForAssignment(db, { settlementId, marketId, assignmentId });
-  requireStatus(beforeRow, 'PAID');
+  if (idempotencyKey == null) requireStatus(beforeRow, 'PAID');
   const note = optionalText(receiptNote, 2000);
+  const proof = await transitionProof(db, beforeRow, actorUserId, 'RECEIVED', idempotencyKey, { receipt_note: note });
+  if (proof.replay) return proof.replay;
+  requireStatus(beforeRow, 'PAID');
   const { rows } = await db.query(
     `UPDATE market_settlements
         SET status='RECEIVED', received_by=$2::uuid, received_at=NOW(), receipt_note=$3
@@ -303,7 +340,7 @@ async function confirmReceived(executor, {
   );
   const before = publicSettlement(beforeRow);
   const after = publicSettlement(rows[0]);
-  await appendEvent(db, { settlementId, actorUserId, eventType: 'RECEIVED', payload: note ? { receipt_note: note } : null, correlationId });
+  await appendEvent(db, { settlementId, actorUserId, eventType: 'RECEIVED', payload: note || idempotencyKey ? { ...(note ? { receipt_note: note } : {}), ...proof.evidence } : null, correlationId });
   return { before, after };
 }
 

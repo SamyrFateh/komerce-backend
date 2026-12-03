@@ -159,3 +159,50 @@ describe('READY : preuve idempotente dans le journal', () => {
     expect(bad.query).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Transitions : reprise exacte par événement', () => {
+  const input = {
+    settlementId: baseRow.id, marketId: baseRow.market_id, assignmentId: baseRow.assignment_id,
+    actorUserId: '00000000-0000-4000-8000-000000000003', idempotencyKey: 'transition-000000000000001',
+    paymentReference: 'BANK-001', receiptNote: 'Reçu',
+  };
+  const actions = [
+    ['requestSettlement', 'READY', 'REQUESTED', {}],
+    ['markPaid', 'REQUESTED', 'PAID', { payment_reference: 'BANK-001' }],
+    ['confirmReceived', 'PAID', 'RECEIVED', { receipt_note: 'Reçu' }],
+  ];
+  for (const [method, from, to, content] of actions) {
+    test(to + ' : écrit une preuve exacte avec la mutation', async () => {
+      const db = executor();
+      db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: from }] })
+        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [{ ...baseRow, status: to }] }).mockResolvedValueOnce({ rows: [] });
+      expect((await service[method](db, input)).after.status).toBe(to);
+      const event = JSON.parse(db.query.mock.calls[4][1][3]);
+      expect(event.transition_idempotency_key).toBe(input.idempotencyKey);
+      expect(event.transition_request).toMatchObject({ action: to, actor: input.actorUserId, settlement: input.settlementId, market: input.marketId, assignment: input.assignmentId, content });
+      expect(db.query.mock.calls[3][0]).toMatch(/UPDATE market_settlements/);
+    });
+    test(to + ' : rejeu exact après RECEIVED sans nouvelle mutation', async () => {
+      const db = executor();
+      db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: 'RECEIVED' }] })
+        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ same_request: true }] });
+      expect(await service[method](db, input)).toMatchObject({ replayed: true, after: { id: baseRow.id, status: 'RECEIVED' } });
+      expect(db.query).toHaveBeenCalledTimes(3);
+    });
+    test(to + ' : preuve différente refusée', async () => {
+      const db = executor();
+      db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: 'RECEIVED' }] })
+        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ same_request: false }] });
+      await expect(service[method](db, input)).rejects.toMatchObject({ code: 'SETTLEMENT_IDEMPOTENCY_CONFLICT', status: 409 });
+      expect(db.query).toHaveBeenCalledTimes(3);
+    });
+    test(to + ' : état avancé sans preuve reste refusé', async () => {
+      const db = executor();
+      db.query.mockResolvedValueOnce({ rows: [{ ...baseRow, status: 'RECEIVED' }] })
+        .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] });
+      await expect(service[method](db, input)).rejects.toMatchObject({ code: 'SETTLEMENT_TRANSITION_INVALID', status: 409 });
+      expect(db.query).toHaveBeenCalledTimes(3);
+    });
+  }
+});

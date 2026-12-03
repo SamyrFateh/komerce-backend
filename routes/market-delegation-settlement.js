@@ -30,10 +30,10 @@ function correlationId(req) {
   return raw ? String(raw).slice(0, 200) : null;
 }
 
-async function withTransaction(work) {
+async function withTransaction(work, isolation = 'BEGIN') {
   const client = await db.getClient();
   try {
-    await client.query('BEGIN');
+    await client.query(isolation);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -99,7 +99,8 @@ router.post('/markets/:marketCode/settlements/:settlementId/request', authentica
       actorUserId: req.user.id,
       settlementId: req.params.settlementId,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;
@@ -116,7 +117,8 @@ router.post('/markets/:marketCode/settlements/:settlementId/receive', authentica
       settlementId: req.params.settlementId,
       receiptNote: req.body && req.body.receipt_note,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;

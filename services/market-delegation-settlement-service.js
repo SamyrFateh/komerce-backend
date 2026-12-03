@@ -47,7 +47,7 @@ async function listSettlements(executor, { marketCode, actorUserId, actorRole = 
   return { authz, settlements };
 }
 
-async function requestSettlement(executor, { marketCode, actorUserId, settlementId, correlationId = null }) {
+async function requestSettlement(executor, { marketCode, actorUserId, settlementId, correlationId = null, idempotencyKey = null }) {
   const db = requireExecutor(executor);
   const authz = await resolveAuthorization(db, {
     userId: actorUserId,
@@ -62,10 +62,12 @@ async function requestSettlement(executor, { marketCode, actorUserId, settlement
       assignmentId: authz.assignment_id,
       actorUserId,
       correlationId,
+      idempotencyKey,
     });
   } catch (error) {
     throw translate(error);
   }
+  if (result.replayed) return result.after; // preuve déjà journalisée dans la transaction originale
   await audit(db, {
     actorUserId,
     assignmentId: authz.assignment_id,
@@ -85,6 +87,7 @@ async function confirmSettlementReceived(executor, {
   settlementId,
   receiptNote = null,
   correlationId = null,
+  idempotencyKey = null,
 }) {
   const db = requireExecutor(executor);
   const authz = await resolveAuthorization(db, {
@@ -101,10 +104,12 @@ async function confirmSettlementReceived(executor, {
       actorUserId,
       receiptNote,
       correlationId,
+      idempotencyKey,
     });
   } catch (error) {
     throw translate(error);
   }
+  if (result.replayed) return result.after; // preuve déjà journalisée dans la transaction originale
   await audit(db, {
     actorUserId,
     assignmentId: authz.assignment_id,
