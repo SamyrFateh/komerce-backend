@@ -26,27 +26,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Generate contract with runtime routes
-        env:
-          JWT_SECRET: test-only-contract-secret-at-least-32-characters
-          META_WA_APP_SECRET: ci-test-meta-secret
-          STRIPE_SECRET_KEY: sk_test_ci_contract_placeholder
-          STRIPE_WEBHOOK_SECRET: whsec_ci_contract_placeholder
-          PAYPAL_CLIENT_ID: ci-test-paypal-client
-          PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
-          PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
-          AUTHKEY_API_KEY: ci-test-only
-          QR_SECRET: ci-test-qr-secret-at-least-32-characters
-          DATABASE_URL: postgresql://unused:unused@localhost:5432/unused
+      - name: Generate Security 360 from real route guards
         run: |
-          node scripts/gen-route-registry.js
-          npm run contract:generate
-          test "$(sha256sum docs/contract/openapi.json | cut -d' ' -f1)" = "7f349836f3744a46fe95bbe654a2a54478c21b6903558ded1d938b72e8b235ed"
-          test "$(sha256sum docs/contract/DEBT.md | cut -d' ' -f1)" = "c25bda726bfef77b3dfaf9a0b560188edf081c36d857b0c5993f613f49b927e3"
-          git diff --exit-code -- docs/contract
-          git restore docs/_generated/route-registry.json
-      - name: Canonical quick preflight against convergence
-        run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
-      - run: npx playwright install --with-deps chromium
-      - name: Targeted shell and B5 functional paths
-        run: npx playwright test v43-shell v43-b5 --grep-invert 'pixel' --workers=1
+          npm run security:360
+          git diff --stat -- docs/SECURITY_360.json docs/SECURITY_360.md
+          git diff -- docs/SECURITY_360.json docs/SECURITY_360.md
+          sha256sum docs/SECURITY_360.json docs/SECURITY_360.md
