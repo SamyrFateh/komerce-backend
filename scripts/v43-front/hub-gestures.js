@@ -32,6 +32,10 @@
     engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
     'dir-pay': (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'payment', { proof_ref: val(c, '#dirPayProof'), amount: p.amount, currency: p.currency })]; },
     buy: (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') })],
+    /** 2 « Valider l'achat / Lancer l'achat manuel » (V4) = soumission de la PO ; le canal `#v15Channel` n'est pas un champ du writer submit (corps vide) : ignoré. L'assistant V5 (v5-confirm) rappelle `buy` avec les champs du brouillon du module. */
+    'v4-launch': (W, H, c, a, id) => [W.submitPo(poRow(H, id).id)],
+    /** 5 « Enregistrer la confirmation fournisseur » (V11) : référence saisie = supplier_order_id (facultative côté serveur). */
+    'v11-confirm': (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#v11Ref') })],
     print: (W, H, c, a, id) => {
       const p = poRow(H, id), al = [...new Set((H.fillable || []).filter(f => f.purchase_order_id === p.id && f.market === p.market).map(f => f.allocation_id))];
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
@@ -58,7 +62,7 @@
     'fill-box': (c, id) => { const f = c.$('#boxScan'); if (f) f.value = id; SELECTION['identify-box'](c); },
   };
   /** Droits serveur (H.rights, lus de /api/hub/administration) : engagement et paiement = autorisations Hub ; false = non détenue (aucun envoi) ; null = non lu (le serveur tranche). Achat = rôle admin ou agent Hub. */
-  const GATE = { engage: 'commitment', 'dir-pay': 'payment', buy: 'po' };
+  const GATE = { engage: 'commitment', 'dir-pay': 'payment', buy: 'po', 'v4-launch': 'po', 'v11-confirm': 'po' };
   const NOGRANT = { commitment: 'Autorisation d’engagement non détenue : elle est attribuée par l’Admin central (lecture serveur).', payment: 'Autorisation de paiement non détenue : elle est attribuée par l’Admin central (lecture serveur).', po: 'Consultation : ce rôle ne peut pas écrire les achats.' };
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */

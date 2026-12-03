@@ -38,7 +38,6 @@
   ],
   "wrappers": [
    "v4-launch",
-   "v5-next|v5-prev|v5-confirm",
    "journal-local-v11",
    "journal-local-v11",
    "v23-confirm",
@@ -106,15 +105,14 @@
    "pickupScroll",
    "pickupAuthQR",
    "pickupCredential",
-   "commit",
    "kcData",
    "authorizePickup"
   ],
-  "removedRanges": 90,
+  "removedRanges": 89,
   "replacedBodies": 9,
   "inputSha256": "2bb09f0a2b98626974b02eca6fbf745123b2080dd58fa582b0328841b58f19d2",
-  "outputSha256": "63b95d43f3fd6dc9e95e24ebf54b97007d5ae0276dc5c99e49668a81f514f9f3"
+  "outputSha256": "4295720340be852800d5fbf43164cd30e9d13fee818b2d3009c8abe1ed844898"
  },
- "hubRenderSha256": "b737ef650c6b3f6d753fd21e38826309a0b5fec255556bc15e109112f6ccf3e1",
+ "hubRenderSha256": "f37da9b8862f07a41d0f260f248c4eae0f0e7c1b31ca8cf4b82dd1d14b2afbad",
  "note": "moteur servi = actions de lecture seule ; gestes = hub-writer.js (W.*), formulaires hub-views.js"
 }

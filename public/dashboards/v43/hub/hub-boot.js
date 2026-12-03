@@ -26,7 +26,7 @@
       window.V43HubApi.refresh(); paint();
     };
     const REQ = {
-      preparePo: f => W.preparePo(f), submitPo: f => W.submitPo(f.po), sentPo: f => W.sentPo(f.po, f), authorize: f => W.authorize(f.po, f.kind, f), confirmPo: f => W.confirmPo(f.po, f), receivePackage: f => W.receivePackage(f),
+      preparePo: f => W.preparePo(f), sentPo: f => W.sentPo(f.po, f), authorize: f => W.authorize(f.po, f.kind, f), confirmPo: f => W.confirmPo(f.po, f), receivePackage: f => W.receivePackage(f),
       receiptCheck: f => { const [m, po] = split(f.target); return W.receiptCheck(m, { ...f, purchase_order_id: po }); },
       receiptQuality: f => { const [m, po] = split(f.target); return W.receiptQuality(m, f.unit_id, { ...f, purchase_order_id: po }); },
       physicalCode: f => W.physicalCode({ ...f, purchase_order_id: f.purchase_order_id }),
@@ -36,7 +36,6 @@
       boxFill: f => { const [m, unit] = split(f.box), [, alloc, from] = split(f.source); return W.boxFill(m, unit, { ...f, allocation_id: alloc, from_unit_id: from }); },
       boxUnfill: f => { const [m, unit] = split(f.box), [, alloc] = split(f.source); return W.boxUnfill(m, unit, { ...f, allocation_id: alloc }); },
       boxClose: f => { const [m, unit] = split(f.box); return W.boxClose(m, unit, f); },
-      boxAdvance: f => { const [m, unit] = split(f.box); return W.boxAdvance(m, unit, f); },
       shipmentOpen: f => W.shipmentOpen(f.market, f),
       boxAttach: f => { const [m, unit] = split(f.box); return W.boxAttach(m, unit, f); },
       boxDetach: f => { const [m, unit] = split(f.box); return W.boxDetach(m, unit); },

@@ -83,7 +83,7 @@ test('agent Hub : « Vérifier QR » (KOMBOX fermée) -> advance DISPATCHED avec
 test('aucun formulaire manuel pour les gestes portés par la maquette', async ({ page }) => {
   await mountHub(page, { role: 'agent_hub', seed, writes: [], patch, onWrite: async () => ({ status: 200, json: {} }) });
   await expect(page.locator('#app .lane').first()).toBeVisible();
-  for (const k of ['authorize', 'confirmPo', 'createBox', 'boxMove', 'boxClose', 'issueArticleLabels']) await expect(page.locator('[data-wform="' + k + '"]')).toHaveCount(0);
+  for (const k of ['authorize', 'confirmPo', 'createBox', 'boxMove', 'boxClose', 'issueArticleLabels', 'submitPo', 'boxAdvance']) await expect(page.locator('[data-wform="' + k + '"]')).toHaveCount(0);
 });
 test('admin (consultation) : aucun geste d\'écriture, gestes fermés listés', async ({ page }) => {
   const writes = [];

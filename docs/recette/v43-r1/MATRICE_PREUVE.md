@@ -617,3 +617,19 @@ Point d'appel unique (transformation bornée T24 de `v43-hub-prune.js`, provenan
 | 13 « Vérifier QR » (KOMBOX fermée) | écriture raccordée (unit + e2e) | « Vérifier QR » (`verify-box`), champ de scan `#boxScan` | POST OPS/boxes/:unit/advance `{box_qr_scan, label_applied_confirmed:true, to_state:'DISPATCHED'}`. Lu dans `hub-operations.js` (`NEXT_OPERATOR_STATE`: PACKED -> DISPATCHED seule transition après la fermeture) et `hub-physical-identity.js` (QR définitif + pose confirmée, 409 sinon). Le clic atteste la pose ; scan vide = aucun envoi. Adaptateur : une KOMBOX PACKED n'est plus marquée « vérifiée » (le bouton existe). |
 
 Écarts nommés : dans le module servi, `engage` et `buy` ne sont rendus par aucun parcours de la maquette finale (V4 : « Lancer l'achat manuel » `v4-launch` ; V5 : assistant `v5-next/prev/confirm` ; `v11-confirm`), `dir-pay` seulement sur une PO à référence fournisseur hors réception : non déclenchables en e2e avec la fixture. Gestes 1, 2, 3, 6, 7, 9, étiquette KOMBOX, 14 : NON portés (voir HANDOFF, arbitrage Opus requis : correspondance bouton V4/V5/V11 <-> writer). Masques de contenu retirés des specs shipping (bandeau « MAQUETTE INTÉGRÉE », pied « #5315 · L3 », lanceur « Tester le poste Transitaire »), hub et relais (`header`, `#scanDock`) : la mesure est celle du rendu brut ; le lanceur n'existe pas dans le module (garde anti-résidus : test `v43-provenance`).
+
+### Lot C — table Opus, groupe H2 : achats Hub (04/12, Sonnet ; SHA = commit, voir HANDOFF)
+
+Règle : un bouton de maquette = un writer = une réponse = une relecture ; sans bouton correspondant (ou champs du writer absents de la maquette) = « Autres actions » + résidu nommé.
+
+| Geste | Verdict | Élément de maquette déclencheur | Requête / résidu |
+|---|---|---|---|
+| 2 submit | écriture raccordée (unit) | « Valider l'achat » / « Lancer l'achat manuel » (`v4-launch`) | POST /api/purchasing/po/:id/submit `{}` ; canal `#v15Channel` non accepté par le writer : ignoré |
+| 5 confirm | écriture raccordée (unit) | « Confirmer l'achat fournisseur » (`v5-confirm`, étape 3 de l'assistant V5) ; « Enregistrer la confirmation fournisseur » (`v11-confirm`) | POST …/po/:id/confirm : v5 = brouillon en mémoire du module (`#proof`, `#tracking`, relayés par la maquette) via l'action `buy` ; v11 = `#v11Ref` -> supplier_order_id. Navigation `v5-next`/`v5-prev` restaurée (UI pure, `save` vide ; test de prune : 2 appels de `commit`) |
+| 1 prepare | Autres actions | aucun bouton de maquette | résidu : PO préparées hors maquette |
+| 3 sent | Autres actions | `v4-launch` (canal) ne porte pas de preuve | résidu : preuve d'envoi non saisissable dans la maquette |
+| 6 réception | Autres actions | `receive` / `receive-group` = quantités par ligne | résidu : réception par ligne sans writer (arbitrage propriétaire en attente) |
+| 7 contrôle | Autres actions | `v6-verify` = vérification ciblée (aucun champ) | résidu : le writer exige référence contrôlée + constat physique, absents de la maquette |
+| 9 code physique | Autres actions | `label-scan` = scan d'étiquette article | résidu : le writer exige proof_ref (400 HUB_PHYSICAL_PROOF_REQUIRED) et la variante, absents de la maquette |
+| étiquette KOMBOX | Autres actions | émise à la création (`new-box`) | résidu : deux writers sur un clic interdits |
+| 14 expédition | Autres actions | aucune expédition côté maquette (ships vides) | résidu nommé |

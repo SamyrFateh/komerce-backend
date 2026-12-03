@@ -53,6 +53,12 @@ describe('boutons de la maquette -> requêtes', () => {
     expect(() => req('verify-box', 'KM-BOX-1')).toThrow(/Scanner l’étiquette/);
     fields['#boxScan'] = keep;
   });
+  test('2 v4-launch = submit (canal ignoré) ; 5 v11-confirm = confirm ; v5-confirm passe par `buy` (brouillon du module)', () => {
+    fields['#v11Ref'] = 'CONF-9';
+    expect(req('v4-launch', 'PO-1')).toEqual([{ method: 'POST', url: '/api/purchasing/po/P1/submit', body: {} }]);
+    expect(req('v11-confirm', 'PO-1')[0]).toEqual({ method: 'POST', url: '/api/purchasing/po/P1/confirm', body: { supplier_order_id: 'CONF-9' } });
+    expect(SERVED).toMatch(/a==='v5-next'/); expect(SERVED).toMatch(/v5PrevAction\('buy'/);
+  });
   test('KOMBOX : créer, remplir, retirer, fermer (poids saisi dans la maquette)', () => {
     expect(req('new-box', 'KM|R1|SEA')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes', body: {} });
     expect(req('scan-unit', 'KM-BOX-1')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes/BU/fill', body: { allocation_id: 'AL1', box_reference_scan: 'KM-BOX-1', evidence_method: 'SCAN', evidence_code: 'CODE-1', quantity: 1, from_unit_id: 'FU1' } });
