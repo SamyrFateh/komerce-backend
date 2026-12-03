@@ -60,8 +60,8 @@
     const kombox = { read: !!shipments, markets: {} };
     for (const [code, $p] of Object.entries(shipments || {})) kombox.markets[code] = !$p || !$p.market || $p.market.code !== code ? null : { shipments: ($p.shipments || []).map($sh => ({
       reference: $sh.reference, stage: $sh.stage, forwarder: $sh.forwarder_name || null, mode: $sh.transport_mode || null, receivable: $sh.receivable === true,
-      boxes: ($sh.boxes || []).map($bx => ({ ref: $bx.reference, state: $bx.state, orders: ($bx.orders || []).map($od => ({ ref: $od.reference, items: ($od.items || []).map($it => ({
-        product: $it.product, ordered: $it.ordered, expected: $it.expected, shipped: $it.shipped, missing: $it.missing, received: $it.received == null ? null : $it.received,
+      boxes: ($sh.boxes || []).map($bx => ({ unitId: $bx.unit_id, ref: $bx.reference, state: $bx.state, orders: ($bx.orders || []).map($od => ({ ref: $od.reference, items: ($od.items || []).map($it => ({
+        itemId: $it.order_item_id, product: $it.product, ordered: $it.ordered, expected: $it.expected, shipped: $it.shipped, missing: $it.missing, received: $it.received == null ? null : $it.received,
         gap: $it.received_gap == null ? null : $it.received_gap, incident: !!$it.incident_id, handed: $it.handed })) })) })) })) };
     const workspace = { read: !!workspaces, markets: {} };
     for (const [code, $w] of Object.entries(workspaces || {})) {
@@ -123,9 +123,9 @@
     const q = encodeURIComponent(String(code).trim());
     try {
       if (kind === 'box') { const $ex = await fetchJson(OPS + encodeURIComponent(mk) + '/relay/boxes/scan?code=' + q);
-        return { kind, shipment: $ex.shipment_reference, stage: $ex.stage, box: $ex.box_reference, items: ($ex.items || []).map($ti => ({ product: $ti.product, expected: $ti.expected_in_box, repere: $ti.repere || null, attested: $ti.attested === true, received: $ti.received == null ? null : $ti.received })) }; }
+        return { kind, shipment: $ex.shipment_reference, stage: $ex.stage, box: $ex.box_reference, items: ($ex.items || []).map($ti => ({ itemId: $ti.order_item_id, product: $ti.product, expected: $ti.expected_in_box, repere: $ti.repere || null, attested: $ti.attested === true, received: $ti.received == null ? null : $ti.received })) }; }
       if (kind === 'label') { const $lr = await fetchJson(OPS + encodeURIComponent(mk) + '/relay/labels/resolve?code=' + q); const $lb = $lr && $lr.label;
-        return $lb ? { kind, type: $lb.target_type, alias: $lb.short_alias || null, unit: $lb.unit_number == null ? null : $lb.unit_number, box: $lb.box_reference || null, inBox: !!$lb.box_unit_id } : { unavailable: true }; }
+        return $lb ? { kind, labelId: $lb.label_id, itemId: $lb.order_item_id, boxUnitId: $lb.box_unit_id, type: $lb.target_type, alias: $lb.short_alias || null, unit: $lb.unit_number == null ? null : $lb.unit_number, box: $lb.box_reference || null, inBox: !!$lb.box_unit_id } : { unavailable: true }; }
       if (kind === 'bag') { const $bg = await fetchJson(OPS + encodeURIComponent(mk) + '/relay-shipments/' + encodeURIComponent(String(shipment || '')) + '/bags/' + q);
         return { kind, bag: $bg.bag_reference, box: $bg.box_reference, order: $bg.order_reference, parcel: $bg.parcel_reference, shipment: $bg.shipment_reference, stage: $bg.stage, contents: ($bg.contents || []).map($ct => ({ product: $ct.product_name, quantity: $ct.quantity })) }; }
     } catch (e) { if (e && [400, 401, 403, 404].includes(e.status)) return { unavailable: true, status: e.status }; throw e; }

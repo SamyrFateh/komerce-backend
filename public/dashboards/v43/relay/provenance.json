@@ -102,6 +102,11 @@
   "S08-clear": 1,
   "S09-finish": 1,
   "S10-count": 4,
+  "S11-credential-help": 1,
+  "S12-credential-input": 1,
+  "S13-counter": 1,
+  "S14-progress": 1,
+  "S15-unit-status": 1,
   "T01-base-chain": 1,
   "T02-nav": 1,
   "T03-tab-final": 1,
@@ -138,7 +143,10 @@
   "T35-blocked-note": 1,
   "T36-client-sim": 1,
   "T37-local-note": 1,
-  "T38-no-box": 1
+  "T38-no-box": 1,
+  "T39-active-receipt": 1,
+  "T40-receipt-label": 1,
+  "T41-transfer-label": 1
  },
  "notCarried": [
   "relayBoxes",
@@ -177,5 +185,5 @@
  "handWritten": [
   "relay-views.js : « Autres actions » (consultation de scan, détail V35) hors maquette ; relay-reader.js : lecteurs E (aucun corps de page)"
  ],
- "generatedSha256": "02d2f1c24871feb093ef6325c34e3f5d6705afe157081b480d11ad07198e3c70"
+ "generatedSha256": "3f32b8b368d35be88159587920c8411fea2a29aad637dd475b823d3aafd68fea"
 }

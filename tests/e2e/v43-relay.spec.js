@@ -235,13 +235,13 @@ test('22-23 remise V35 par les boutons de la maquette : préparer (sans écritur
   await tab(page, 'Remise client');
   await page.locator('[data-do="pickup-open"]').first().click();
   await expect(page.locator('#pickupCode')).toBeVisible(); expect(writes).toEqual([]);
-  await page.locator('#pickupCode').fill('123456');
+  await page.locator('#pickupCode').fill('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').click();
   await expect(page.locator('#toast')).toHaveText('PICKUP_SESSION_UNKNOWN · Refusé par le serveur (404).');
-  await expect(page.locator('#pickupCode')).toHaveValue('123456');
+  await expect(page.locator('#pickupCode')).toHaveValue('ABCD2345');
   await page.locator('[data-do="pickup-auth"]').dblclick();
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-  expect(writes.length).toBe(2); expect(writes[1]).toEqual({ method: 'POST', path: '/api/pickup/client-session/open', body: { credential: '123456' } });
+  expect(writes.length).toBe(2); expect(writes[1]).toEqual({ method: 'POST', path: '/api/pickup/client-session/open', body: { credential: 'ABCD2345' } });
   await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
   await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
   await page.locator('[data-do="phone-toggle"]').click();
@@ -256,4 +256,87 @@ test('22-23 remise V35 par les boutons de la maquette : préparer (sans écritur
   expect(writes.length).toBe(4);
   await expect(page.locator('#pickupActive')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify([localStorage.length, sessionStorage.length]))).toBe('[0,0]');
+});
+
+test('C19 non-reçu déclaré : tableau de scans vide explicite, portée KOMBOX et justificatif', async ({page})=>{
+  const writes=[],reads=[];
+  await mountRelay(page,{api:apiFromRows(rows,{kombox:true}),writes,reads,onWrite:async()=>({status:200,json:{ok:true}})});
+  await tab(page,'Réception & tri');
+  const f=page.locator('[data-wform="receiveShipment"]');
+  await f.locator('[name=box_reference]').fill('KB-TEST-1');
+  await f.locator('[name=declare_unreceived]').check();
+  await f.locator('[name=proof_ref]').fill('BORD-1');
+  await f.locator('[data-w=receiveShipment]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toEqual([{method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:[],box_reference:'KB-TEST-1',declare_unreceived:true,proof_ref:'BORD-1'}}]);
+});
+test('C21 colis local : refus de contourner l’attestation puis réception canonique',async({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
+  api.workspace.queues.relay.to_receive=[{reference:'P-LOCAL',order_ref:rows[0].ref,status:'shipped',item_count:1,relais_name:'AJ01'}];
+  let refused=true;
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>refused?{status:409,json:{code:'RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION',error:'Attestation requise'}}:{status:200,json:{ok:true}}});
+  await tab(page,'Réception & tri');
+  const f=page.locator('[data-wform="receiveParcel"]');
+  await f.locator('[name=target]').selectOption('KM|P-LOCAL');
+  await f.locator('[name=reason]').selectOption('label_unreadable');
+  await f.locator('[name=note]').fill('Étiquette abîmée');
+  await f.locator('[data-w=receiveParcel]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION · Attestation requise');
+  await expect(f.locator('[name=note]')).toHaveValue('Étiquette abîmée');
+  refused=false;await f.locator('[data-w=receiveParcel]').click();
+  await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/parcels/P-LOCAL/receive',body:{reason:'label_unreadable',note:'Étiquette abîmée'}});
+});
+
+test('C22 : relecture indisponible après ouverture, reprise GET seule sans réutiliser le code', async ({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
+  const ship=api.shipments || Object.values(api).find(v=>v&&v.shipments);
+  const sh=(ship.shipments||ship)[0];sh.stage='relay_received';sh.receivable=false;sh.boxes.forEach(b=>b.orders.forEach(o=>o.items.forEach(i=>{i.received=1;i.received_gap=0;i.handed=0;})));
+  const SID='3f2b8c1e-0000-4000-8000-000000000002', ORD=[{id:'o1',reference:rows[0].ref,available:3,scanned:0}];
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>({status:200,json:{sessionId:SID,orders:ORD}})});
+  let n=0;
+  await page.route('**/api/pickup/client-session/'+SID,r=>{
+    if(r.request().method()!=='GET')return r.fallback();
+    n++;return n===1?r.fulfill({status:503,json:{code:'READ_DOWN',error:'Lecture indisponible'}}):r.fulfill({json:{sessionId:SID,status:'OPEN',orders:ORD}});
+  });
+  await tab(page,'Remise client');await page.locator('[data-do="pickup-open"]').first().click();
+  const qr='KPS1_'+'A'.repeat(32);
+  await page.locator('#pickupCode').fill(qr);await expect(page.locator('#pickupCode')).toHaveValue(qr);await page.locator('[data-do="pickup-auth"]').click();
+  await expect(page.locator('#toast')).toContainText('session non relue');
+  await expect(page.locator('#pickupActive')).not.toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupCode')).toHaveValue('');
+  await expect(page.locator('[data-do="pickup-finish"]')).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  await page.locator('[data-do="pickup-auth"]').click();
+  await expect(page.locator('#toast')).toHaveText('Session relue par le serveur.');
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupActive .pickup-metrics')).toContainText('0 / 3');
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
+  expect(n).toBe(2);expect(writes).toHaveLength(1);expect(writes[0].body).toEqual({credential:qr});
+  expect(await page.evaluate(()=>JSON.stringify([localStorage.length,sessionStorage.length]))).toBe('[0,0]');
+});
+
+test('C19 physique : scanner KOMBOX puis articles, conserver le refus, attester une fois et relire',async({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true}), sh=api.shipments.shipments[0], box=sh.boxes[0];
+  const item=box.orders[0].items[0];item.expected=2;item.received=null;item.received_gap=null;box.orders=[{...box.orders[0],items:[item]}];
+  sh.boxes.push({unit_id:'u-2',reference:'KB-TEST-2',state:'ARRIVED',orders:[{...box.orders[0],items:[{...item,order_item_id:'i-2',received:null}]}]});
+  let first=true;
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>{if(first){first=false;return {status:409,json:{code:'RECEIPT_REFUSED',error:'Attestation refusée'}};}item.received=2;item.received_gap=0;return {status:201,json:{ok:true}};}});
+  await page.route(/\/relay\/labels\/resolve\?/,r=>{
+    const code=new URL(r.request().url()).searchParams.get('code');
+    return r.fulfill({json:{ok:true,label:{target_type:'ARTICLE',label_id:code==='ALIAS1'?'L1':code,order_item_id:item.order_item_id,box_unit_id:code==='WRONG'?'u-2':'u-1'}}});
+  });
+  await tab(page,'Réception & tri');await page.locator('[data-do="phone-toggle"]').click();
+  async function scan(code){await page.locator('#phoneScan').fill(code);await page.locator('#phoneScan').press('Enter');}
+  await scan('KB-TEST-1');await expect(page.locator('#toast')).toContainText('KOMBOX reconnue');
+  await expect(page.locator('#app')).toContainText('Tri physique · KB-TEST-1');
+  await scan('WRONG');await expect(page.locator('#toast')).toContainText('hors de la KOMBOX');
+  await scan('L1');await expect(page.locator('#app')).toContainText('1 / 2 scanné(s)');
+  await scan('ALIAS1');await expect(page.locator('#toast')).toContainText('déjà scannée');
+  await page.locator('#v43ReceiptProof').fill('BORD-1');await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('Scan incomplet');expect(writes).toHaveLength(0);
+  await scan('L2');await expect(page.locator('#app')).toContainText('2 / 2 scanné(s)');
+  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toContainText('RECEIPT_REFUSED');await expect(page.locator('#v43ReceiptProof')).toHaveValue('BORD-1');
+  await page.locator('[data-do="relay-finish"]').click();await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',body:{scanned_labels:['L1','L2'],proof_ref:'BORD-1'}});
+  await expect(page.locator('#app')).toContainText('Réception attestée');await expect(page.locator('#app')).toContainText('KB-TEST-2');await expect(page.locator('#app [data-receipt-draft]')).toHaveCount(0);
 });

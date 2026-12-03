@@ -39,7 +39,8 @@ describe('W relais', () => {
   test('receiveShipment : champs renseignés seulement, booléens vrais seulement, étiquettes découpées', () => {
     expect(R.receiveShipment('KM', 'EXP-1', { scanned_labels: 'A1\nB2, C3', box_reference: '', confirm_whole_shipment: false, close_with_gap: true, proof_ref: ' PR ' }))
       .toEqual({ method: 'POST', url: OP + '/relay-shipments/EXP-1/receive', body: { scanned_labels: ['A1', 'B2', 'C3'], close_with_gap: true, proof_ref: 'PR' } });
-    expect(R.receiveShipment('KM', 'EXP-1', { box_reference: 'KB-1', declare_unreceived: true }).body).toEqual({ box_reference: 'KB-1', declare_unreceived: true });
+    expect(R.receiveShipment('KM', 'EXP-1', { box_reference: 'KB-1', declare_unreceived: true }).body).toEqual({ scanned_labels: [], box_reference: 'KB-1', declare_unreceived: true });
+    expect(R.receiveShipment('KM', 'EXP-1', { confirm_whole_shipment: true, declare_unreceived: true, proof_ref: 'PR' }).body).toEqual({ scanned_labels: [], confirm_whole_shipment: true, declare_unreceived: true, proof_ref: 'PR' });
     expect(R.receiveShipment('KM', 'EXP-1', { confirm_whole_shipment: true }).body).toEqual({ confirm_whole_shipment: true });
   });
   test('receiveParcel, session de retrait V35, confirmCash : routes et corps exacts ; plus de circuit hérité scans/collect', () => {

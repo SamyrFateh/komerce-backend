@@ -64,3 +64,47 @@ describe('vues d\'Expéditions & douane V43 : rendu par le module extrait', () =
     expect(np.innerHTML).toContain('Non projeté'); expect(np.innerHTML).not.toMatch(/<td>0<\/td>/);
   });
 });
+
+describe('verrou de poste transit C15–C18', () => {
+  const state = (market='KM', role='agent_transitaire') => ({ denied:false, market, role, transit:{ ready:[], inTransit:[] }, scopes:['KM','CM'] });
+  async function start(role='agent_transitaire', reread=async()=>state()) {
+    let calls=0;
+    const load=jest.fn(async()=>++calls===1?state('KM',role):reread());
+    const h=await boot(file, shippingCfg(load));
+    const handlers=h.document.addEventListener.mock.calls;
+    const write=handlers.filter(([type])=>type==='click')[1][1], change=handlers.find(([type])=>type==='change')[1];
+    let resolve;
+    const run=jest.fn(async()=>new Promise(r=>{resolve=r;}));
+    const W={boxScan:(market)=>({market}),transition:(market)=>({market}),confirmTransit:(market)=>({market}),run};
+    h.window.V43ShippingWriter=W;
+    const selector={id:'market',value:'KM',disabled:false,isConnected:true}, slot={innerHTML:'actions'};
+    h.document.getElementById=id=>id==='market'?selector:id==='other-actions'?slot:h.main;
+    function control(kind) {
+      const out={textContent:''}, form={querySelector:()=>out,querySelectorAll:()=>[]};
+      const b={disabled:false,isConnected:true,closest:()=>form,getAttribute:()=>kind};
+      return {out,b,click:()=>write({target:{closest:()=>b}})};
+    }
+    return {h,load,run,selector,slot,change,control,finish:r=>resolve(r)};
+  }
+  test('un scan en vol bloque une transition et le changement de marché',async()=>{
+    const t=await start(), a=t.control('boxScan'), b=t.control('transition');
+    const p=a.click();
+    expect(t.selector.disabled).toBe(true);
+    await b.click();expect(b.out.textContent).toBe('Un envoi est déjà en cours.');
+    t.selector.value='CM';await t.change({target:t.selector});expect(t.selector.value).toBe('KM');
+    expect(t.run).toHaveBeenCalledTimes(1);expect(t.load).toHaveBeenCalledTimes(1);
+    t.finish({ok:false,code:'REFUS',message:'Refus serveur'});await p;
+    expect(a.out.textContent).toBe('REFUS · Refus serveur');expect(a.b.disabled).toBe(false);expect(t.selector.disabled).toBe(false);
+  });
+  test('succès suivi d’un refus de lecture : purge les actions, jamais de faux succès',async()=>{
+    const t=await start('agent_transitaire',async()=>({denied:true})),a=t.control('boxScan');
+    const p=a.click();t.finish({ok:true});await p;
+    expect(t.slot.innerHTML).toBe('');expect(t.h.main.innerHTML).toContain('relecture impossible');
+    expect(t.load).toHaveBeenLastCalledWith(expect.any(Function),{market:'KM'});
+    await t.control('transition').click();expect(t.run).toHaveBeenCalledTimes(1);
+  });
+  test('responsable marché en consultation : aucune écriture',async()=>{
+    const t=await start('market_operator'),a=t.control('boxScan');await a.click();
+    expect(a.out.textContent).toBe('Poste en consultation.');expect(t.run).not.toHaveBeenCalled();
+  });
+});

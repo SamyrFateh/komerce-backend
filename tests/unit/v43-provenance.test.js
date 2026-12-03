@@ -75,6 +75,7 @@ describe('Relais V43 : Réception & tri et Remise extraits de la référence, mo
     const regen = relay.extractRelayReference(hubJs, parse(hubJs, { sourceType: 'script' }));
     expect(regen.manifest.statements).toEqual(rel.statements);
     expect(regen.manifest.transforms).toEqual(rel.transforms);
+    expect(rel.transforms['S12-credential-input']).toBe(1); expect(served).toContain('maxlength="37"');
     expect(Object.values(rel.transforms).every(n => n >= 1)).toBe(true);
     expect(sha(served)).toBe(rel.generatedSha256);
     expect(rel.bodies).toEqual(['Réception & tri', 'Remise client']);

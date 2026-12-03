@@ -148,7 +148,7 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
   const build = (c, o = {}) => adapter.build({ caps: c, orders: { orders: [order()] }, workspaces: { KM: ws }, shipments: { KM: ships }, ...o });
   test('champs lus : attendu, reçu, écart (null = non attesté), reliquat, remis ; aucun zéro inventé', () => {
     const it = build(caps('agent_relais'))._relay.kombox.markets.KM.shipments[0].boxes[0].orders[0].items;
-    expect(it[0]).toMatchObject({ expected: 2, received: null, gap: null, missing: 1, handed: 0 });
+    expect(it[0]).toMatchObject({ itemId: 'i1', expected: 2, received: null, gap: null, missing: 1, handed: 0 });
     expect(it[1]).toMatchObject({ received: 1, gap: 1 });
   });
   test('autre marché : réponse d\'un autre marché ou lecture refusée = null (Non projeté) ; non lue = read false', () => {
@@ -177,11 +177,11 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
   });
   test('scans : agent relais seul (KOMBOX, étiquette), sac = agent ou admin ; autre marché / rôle refusés sans appel', async () => {
     const calls = []; const f = async u => { calls.push(u); if (u.includes('boxes/scan')) return { shipment_reference: 'EXP-1', stage: 's', box_reference: 'KB-1', items: [{ order_item_id: 'i', product: 'Robe', expected_in_box: 2, repere: null, attested: false, received: null }] };
-      if (u.includes('labels/resolve')) return { ok: true, label: { target_type: 'ARTICLE', short_alias: 'A1', unit_number: 1, box_reference: 'KB-1', box_unit_id: 'u' } };
+      if (u.includes('labels/resolve')) return { ok: true, label: { label_id:'L1', order_item_id:'i', target_type: 'ARTICLE', short_alias: 'A1', unit_number: 1, box_reference: 'KB-1', box_unit_id: 'u' } };
       return { bag_reference: 'S1', box_reference: 'KB-1', order_reference: 'K1', parcel_reference: 'P1', shipment_reference: 'EXP-1', stage: 's', contents: [{ product_name: 'Robe', quantity: 1 }] }; };
     const agent = { role: 'agent_relais', relaisId: 'r1', marketCodes: ['KM'] };
-    expect((await adapter.lookup(f, agent, 'box', { market: 'KM', code: 'KB' })).items[0]).toMatchObject({ expected: 2, attested: false, received: null });
-    expect((await adapter.lookup(f, agent, 'label', { market: 'KM', code: 'X' })).inBox).toBe(true);
+    expect((await adapter.lookup(f, agent, 'box', { market: 'KM', code: 'KB' })).items[0]).toMatchObject({ itemId:'i', expected: 2, attested: false, received: null });
+    expect(await adapter.lookup(f, agent, 'label', { market: 'KM', code: 'X' })).toMatchObject({inBox:true,labelId:'L1',itemId:'i',boxUnitId:'u'});
     expect((await adapter.lookup(f, agent, 'bag', { market: 'KM', code: 'S1', shipment: 'EXP-1' })).contents).toEqual([{ product: 'Robe', quantity: 1 }]);
     const n = calls.length;
     expect(await adapter.lookup(f, agent, 'box', { market: 'CM', code: 'KB' })).toMatchObject({ denied: true });
