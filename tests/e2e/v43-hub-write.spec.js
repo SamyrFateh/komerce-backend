@@ -233,7 +233,7 @@ test('C10 : dossier PO, émission réelle puis contrôle d’identité GET sans 
   if(!x)throw Error('fixture sans allocation reçue');
   poId=x.purchase_order_id;allocation=x.allocation_id;poRef=api.board.purchase_orders.find(p=>p.id===poId).reference;
   x.issued_label_count=0;
- },onLabel:u=>({status:200,json:{label:{target_type:'ARTICLE',label_id:'LABEL',allocation_id:allocation,purchase_order_id:u.searchParams.get('code')==='ABCDEFGH'?poId:'OTHER',product_sku_id:'sku-1'}}}),
+ },onPrint:()=>({status:200,body:'<section class="ticket"><div class="alias">ABCDEFGH</div><div class="destination">KM · AJ01</div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL5sAAAAASUVORK5CYII="></section>'}),onLabel:u=>({status:200,json:{label:{target_type:'ARTICLE',label_id:'LABEL',allocation_id:allocation,purchase_order_id:u.searchParams.get('code')==='ABCDEFGH'?poId:'OTHER',product_sku_id:'sku-1'}}}),
  onWrite:async(path,body,api)=>{for(const f of api.dossiers.KM.fillable)if(f.allocation_id===allocation)f.issued_label_count=1;return {status:201,json:{ok:true,count:1}};}});
  await expect(page.locator('#app .lane').first()).toBeVisible();
  await page.evaluate(id=>{const b=document.createElement('button');b.dataset.do='open';b.dataset.id=id;document.querySelector('#app').appendChild(b);b.click();b.remove();},poRef);
@@ -242,6 +242,12 @@ test('C10 : dossier PO, émission réelle puis contrôle d’identité GET sans 
  await expect(issue).toBeVisible({timeout:5000});await issue.click();
  await expect(panel.locator('[data-c10="article-print"][data-allocation="'+allocation+'"]')).toBeVisible();
  expect(writes).toEqual([{method:'POST',path:OPS+'KM/labels/articles/'+allocation+'/issue',body:{}}]);
+ await panel.locator('[data-c10="article-preview"][data-allocation="'+allocation+'"]').click();
+ await expect(panel.locator('[data-c10-preview] img')).toHaveAttribute('alt','QR article ABCDEFGH');
+ await page.evaluate(()=>{window.__labelPrint=[];window.open=u=>{window.__labelPrint.push(u);return null;};});
+ await panel.locator('[data-c10="article-print"][data-allocation="'+allocation+'"]').click();
+ expect(await page.evaluate(()=>window.__labelPrint)).toEqual([OPS+'KM/labels/articles/'+allocation+'/print?format=thermal']);
+ expect(writes).toHaveLength(1);
  await panel.locator('#c10LabelScan').fill('BCDEFGHJ');await panel.locator('[data-c10="article-check"]').click();
  await expect(panel.locator('[data-c10-status]')).toContainText('hors du dossier');
  await expect(panel.locator('#c10LabelScan')).toHaveValue('BCDEFGHJ');
