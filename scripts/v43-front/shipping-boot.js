@@ -30,6 +30,27 @@
     return next;
   }
   const draw = () => window.V43ShippingViews.render(main, state, tab);
+  async function reread(market, journeyRef) {
+    const fresh = await load(market);
+    if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');
+    if (journeyRef) fresh.journey = await A.loadJourney(fetchJson, market, journeyRef);
+    state = fresh;
+    draw();
+  }
+  function recover(market, journeyRef, message) {
+    denied();
+    main.innerHTML = '<section class="panel"><h2>Vérifier l’état du dossier</h2><p role="status">' + message
+      + '</p><button type="button" class="btn" data-reload-journey>Relire le dossier</button></section>';
+    const button = main.querySelector('[data-reload-journey]');
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      button.disabled = true;
+      try { await reread(market, journeyRef); }
+      catch (e) { main.querySelector('[role="status"]').textContent = message + ' Relecture toujours indisponible.'; }
+      finally { busy = false; if (button.isConnected) button.disabled = false; }
+    });
+  }
   try {
     state = await load(initialMarket);
     if (state.denied) { denied(); return; }
@@ -67,18 +88,18 @@
         }
         const r = await W.run(fetch, factories[kind]());
         const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
-        if (!r.ok) { out.textContent = msg; return; }
+        const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
+        if (!r.ok) {
+          if (r.status === 0 || r.status >= 500) recover(market, journeyRef, 'Résultat non confirmé. Relisez le dossier avant toute autre opération.');
+          else out.textContent = msg;
+          return;
+        }
         try {
-          const fresh = await load(market);
-          if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');
-          const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
-          if (journeyRef) fresh.journey = await A.loadJourney(fetchJson, market, journeyRef);
-          state = fresh; draw();
+          await reread(market, journeyRef);
           const again = document.querySelector('[data-wform="' + kind + '"] [data-w-out]');
           if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
-          denied();
-          main.innerHTML += '<p role="status">Enregistré par le serveur ; relecture impossible, actualisez la page.</p>';
+          recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });

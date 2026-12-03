@@ -71,6 +71,7 @@ describe('verrou de poste transit C15–C18', () => {
     let calls=0;
     const load=jest.fn(async()=>++calls===1?state('KM',role):reread());
     const h=await boot(file, shippingCfg(load));
+    h.main.querySelector=()=>({addEventListener:jest.fn()});
     const handlers=h.document.addEventListener.mock.calls;
     const write=handlers.filter(([type])=>type==='click')[1][1], change=handlers.find(([type])=>type==='change')[1];
     let resolve;

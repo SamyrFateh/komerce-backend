@@ -79,52 +79,73 @@ test('C15–C18 : scan en vol, transition concurrente refusée et marché verrou
 
 test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ puis fermeture attestée', async ({ page }) => {
   const reads = [], writes = [];
-  let tracking, stage = 'handed_over';
+  let tracking, container, stage = 'handed_over';
+  const boxes = ['KB-1', 'KB-2'].map(reference => ({ reference, proofs: [
+    { event_type: 'HUB_HANDOVER', proof_ref: 'REMISE-' + reference, actor_id: 'hub-1' }
+  ] }));
+  const covers = event => boxes.every(box => box.proofs.some(proof => proof.event_type === event));
+  const refuse = code => ({ status: 409, json: { code, error: 'Attestation requise' } });
   await mountShipping(page, {
     role: 'agent_transitaire', markets: ['KM'], models, reads, writes,
     onJourney: async (market, ref) => ref ? { json: {
       shipment: { reference: ref, stage, tracking_reference: tracking },
-      box_journey: { boxes: [{ reference: 'KB-1', proofs: [
-        { event_type: 'HUB_HANDOVER', proof_ref: 'REMISE-77', actor_id: 'hub-1' },
-        { event_type: 'CARRIER_LOADED', proof_ref: 'CHARGE-77', actor_id: 'carrier-1' }
-      ] }] }
+      box_journey: { boxes }
     } } : onJourney(market, ref),
     onWrite: async (_method, path, body) => {
-      if (path.endsWith('/tracking')) tracking = body.tracking_reference;
-      else if (body.to_stage === 'in_transit' && !body.container_sealed) return { status: 409, json: { code: 'JOURNEY_CONTAINER_SEAL_REQUIRED', error: 'Attestation requise' } };
-      else if (body.to_stage) stage = body.to_stage;
+      if (path.endsWith('/box-scan')) {
+        const box = boxes.find(item => 'QR-' + item.reference === body.qr_code);
+        if (!box || !body.confirmed) return refuse('CUSTODY_QR_INVALID');
+        box.proofs.push({ event_type: body.event_type, proof_ref: body.proof_ref, actor_id: 'carrier-1' });
+      } else if (path.endsWith('/tracking')) {
+        tracking = body.tracking_reference;
+        container = body.container_reference;
+      } else {
+        if (body.to_stage === 'forwarder_received' && !covers('CARRIER_ACCEPTED')) return refuse('CUSTODY_COVERAGE_REQUIRED');
+        if (body.to_stage === 'in_transit' && !covers('CARRIER_LOADED')) return refuse('CUSTODY_COVERAGE_REQUIRED');
+        if (body.to_stage === 'in_transit' && !container) return refuse('JOURNEY_CONTAINER_REQUIRED');
+        if (body.to_stage === 'in_transit' && !body.container_sealed) return refuse('JOURNEY_CONTAINER_SEAL_REQUIRED');
+        stage = body.to_stage;
+      }
       return { json: { ok: true } };
     }
   });
   const reader = page.locator('[data-wform="readJourney"]');
   await reader.locator('[name=reference]').fill('INT-77');
   await reader.getByRole('button', { name: 'Ouvrir le dossier' }).click();
-  await expect(reader).toContainText('REMISE-77 · Acteur hub-1');
-  await expect(reader).toContainText('CHARGE-77 · Acteur carrier-1');
+  await expect(reader).toContainText('REMISE-KB-1 · Acteur hub-1');
+  await expect(reader).toContainText('REMISE-KB-2 · Acteur hub-1');
+  await expect(reader).not.toContainText('CHARGE-KB-1');
   await expect(page.locator('[name=event_type] option[value=HUB_HANDOVER]')).toHaveCount(0);
   const box = page.locator('[data-wform="boxScan"]');
-  await box.locator('[name=event_type]').selectOption('CARRIER_ACCEPTED');
-  await box.locator('[name=qr_code]').fill('KOMBOX-QR-1');
-  await box.locator('[name=proof_ref]').fill('PRISE-77');
-  await box.locator('[name=confirmed]').check();
-  await box.getByRole('button').click();
-  await expect(box.locator('output')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  async function scan(event, reference, proof) {
+    await box.locator('[name=event_type]').selectOption(event);
+    await box.locator('[name=qr_code]').fill('QR-' + reference);
+    await box.locator('[name=proof_ref]').fill(proof);
+    await box.locator('[name=confirmed]').check();
+    await box.getByRole('button').click();
+    await expect(reader).toContainText(proof + ' · Acteur carrier-1');
+  }
+  await scan('CARRIER_ACCEPTED', 'KB-1', 'PRISE-KB-1');
   const transition = page.locator('[data-wform="transition"]');
   await transition.locator('[name=proof_ref]').fill('RECU-77');
   await transition.getByRole('button').click();
+  await expect(transition.locator('output')).toContainText('CUSTODY_COVERAGE_REQUIRED');
+  await expect(transition.locator('[name=proof_ref]')).toHaveValue('RECU-77');
+  await scan('CARRIER_ACCEPTED', 'KB-2', 'PRISE-KB-2');
+  await transition.locator('[name=proof_ref]').fill('RECU-77');
+  await transition.getByRole('button').click();
   await expect(reader).toContainText('forwarder_received');
+  for (const reference of ['KB-1', 'KB-2']) await scan('CARRIER_LOADED', reference, 'CHARGE-' + reference);
+  await transition.locator('[name=to_stage]').selectOption('in_transit');
+  await transition.locator('[name=proof_ref]').fill('DEPART-77');
+  await transition.getByRole('button').click();
+  await expect(transition.locator('output')).toContainText('JOURNEY_CONTAINER_REQUIRED');
   const fields = page.locator('[data-wform="tracking"]');
   await fields.locator('[name=tracking_reference]').fill('SUIVI-77');
   await fields.locator('[name=container_reference]').fill('CONT-77');
   await fields.locator('[name=proof_ref]').fill('DOC-77');
   await fields.getByRole('button').click();
   await expect(reader).toContainText('SUIVI-77');
-  await box.locator('[name=event_type]').selectOption('CARRIER_LOADED');
-  await box.locator('[name=qr_code]').fill('KOMBOX-QR-1');
-  await box.locator('[name=proof_ref]').fill('CHARGE-77');
-  await box.locator('[name=confirmed]').check();
-  await box.getByRole('button').click();
-  await expect(box.locator('output')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await transition.locator('[name=to_stage]').selectOption('in_transit');
   await transition.locator('[name=proof_ref]').fill('DEPART-77');
   await transition.getByRole('button').click();
@@ -137,16 +158,13 @@ test('poste transitaire : dossier et preuve par KomBox, suivi, refus de départ 
   await transition.locator('[name=proof_ref]').fill('ARRIVEE-77');
   await transition.getByRole('button').click();
   await expect(reader).toContainText('arrived');
-  expect(writes.map(x => x.body)).toEqual([
-    { event_type: 'CARRIER_ACCEPTED', qr_code: 'KOMBOX-QR-1', confirmed: true, proof_ref: 'PRISE-77' },
-    { to_stage: 'forwarder_received', proof_ref: 'RECU-77' },
-    { proof_ref: 'DOC-77', tracking_reference: 'SUIVI-77', container_reference: 'CONT-77' },
-    { event_type: 'CARRIER_LOADED', qr_code: 'KOMBOX-QR-1', confirmed: true, proof_ref: 'CHARGE-77' },
-    { to_stage: 'in_transit', proof_ref: 'DEPART-77' },
-    { to_stage: 'in_transit', proof_ref: 'DEPART-77', container_sealed: true },
-    { to_stage: 'arrived', proof_ref: 'ARRIVEE-77' }
+  expect(writes.filter(w => w.path.endsWith('/box-scan')).map(w => w.body)).toEqual([
+    { event_type: 'CARRIER_ACCEPTED', qr_code: 'QR-KB-1', confirmed: true, proof_ref: 'PRISE-KB-1' },
+    { event_type: 'CARRIER_ACCEPTED', qr_code: 'QR-KB-2', confirmed: true, proof_ref: 'PRISE-KB-2' },
+    { event_type: 'CARRIER_LOADED', qr_code: 'QR-KB-1', confirmed: true, proof_ref: 'CHARGE-KB-1' },
+    { event_type: 'CARRIER_LOADED', qr_code: 'QR-KB-2', confirmed: true, proof_ref: 'CHARGE-KB-2' }
   ]);
-  expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(7);
+  expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(9);
 });
 
 test('C15 depuis le Hub : chargement du dossier, scan de remise, mode et transitaire, puis relecture', async ({ page }) => {
@@ -229,4 +247,36 @@ test('C18 depuis le Hub : retrouver un dossier après la remise et valider l’a
   await expect(reader).toContainText('local_delivery');
   expect(writes).toEqual([{ method: 'POST', path: WS + '/international/INT-77/transition',
     body: { to_stage: 'local_delivery', proof_ref: 'LOCAL-77' } }]);
+});
+
+test('réponse POST perdue : seul le GET rétablit le dossier et affiche le scan déjà enregistré', async ({ page }) => {
+  const reads = [], writes = [], proofs = [];
+  let refuseRead = true;
+  await mountShipping(page, {
+    role: 'agent_transitaire', markets: ['KM'], models, reads, writes,
+    onJourney: async (market, ref) => !ref ? onJourney(market, ref)
+      : writes.length && refuseRead ? { status: 503, json: {} }
+      : { json: { shipment: { reference: ref, stage: 'handed_over' }, box_journey: { boxes: [{ reference: 'KB-1', proofs }] } } },
+    onWrite: async () => {
+      proofs.push({ event_type: 'CARRIER_ACCEPTED', proof_ref: 'PRISE-1', actor_id: 'carrier-1' });
+      return null;
+    }
+  });
+  const scan = page.locator('[data-wform="boxScan"]');
+  await scan.locator('[name=reference]').fill('INT-77');
+  await scan.locator('[name=qr_code]').fill('QR-1');
+  await scan.locator('[name=proof_ref]').fill('PRISE-1');
+  await scan.locator('[name=confirmed]').check();
+  await scan.getByRole('button').click();
+  await expect(page.locator('main [role=status]')).toContainText('Résultat non confirmé');
+  await expect(page.locator('[data-w]')).toHaveCount(0);
+  const retry = page.getByRole('button', { name: 'Relire le dossier' });
+  await retry.click();
+  await expect(page.locator('main [role=status]')).toContainText('Relecture toujours indisponible');
+  await expect(page.locator('[data-w]')).toHaveCount(0);
+  refuseRead = false;
+  await retry.click();
+  await expect(page.locator('[data-wform="readJourney"]')).toContainText('PRISE-1 · Acteur carrier-1');
+  expect(writes).toHaveLength(1);
+  expect(reads.filter(r => r === WS + '/international/INT-77')).toHaveLength(2);
 });
