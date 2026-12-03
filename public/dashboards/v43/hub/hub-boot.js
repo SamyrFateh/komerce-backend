@@ -235,7 +235,7 @@
       async function load(){
         const r=await W.run(fetch,W.readReceiptChecks(po.market,po.id));
         if(!current())return false;
-        if(!r.ok){recovery((r.code?r.code+' · ':'')+r.message);return false;}
+        if(!r.ok){recovery((uncertainReturns.has(key)?'Retour envoyé ; relecture indisponible. Ne pas rejouer le POST. ':'')+(r.code?r.code+' · ':'')+r.message);return false;}
         if(r.data?.eligible!==true){panel.remove();return false;}
         try{rows=V.supplierReturnRows(r.data);}catch(e){recovery(e.message);return false;}
         const pending=uncertainReturns.get(key);
@@ -266,7 +266,11 @@
         const controls=Array.from(panel.querySelectorAll('input,button'));controls.forEach(x=>x.disabled=true);
         try{
           const result=await W.run(fetch,W.supplierReturn(po.market,r.line,f));
-          if(!result.ok){tell((result.code?result.code+' · ':'')+result.message);return;}
+          if(!result.ok){
+            if(result.status===0||result.status>=500){uncertainReturns.set(key,{line:r.line,expected:r.returned+f.quantity});recovery('Retour non confirmé · '+(result.code?result.code+' · ':'')+result.message+' Ne pas renvoyer avant relecture.');}
+            else tell((result.code?result.code+' · ':'')+result.message);
+            return;
+          }
           uncertainReturns.set(key,{line:r.line,expected:r.returned+f.quantity});
           // Do not trust a successful POST alone. No re-POST on read failure.
           if(await load()){

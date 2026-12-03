@@ -77,3 +77,5 @@ test('retours V3 : lignes exactes, quantités et remise physique obligatoire',()
  expect(()=>supplierReturnPayload(rows[0],'RET-1',1,false)).toThrow(/physique/);
  expect(supplierReturnPayload(rows[0],'RET-1',1,true)).toEqual({reference:'RET-1',quantity:1,physical_confirmed:true});
 });
+
+test('retours V3 : données de contrôle manquantes ne valent pas zéro',()=>{const {supplierReturnRows}=require('../../public/dashboards/v43/hub/hub-views');expect(()=>supplierReturnRows({eligible:true})).toThrow(/non projetés/);});

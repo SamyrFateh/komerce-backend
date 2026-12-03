@@ -38,7 +38,8 @@
   }
   // Retours V3 : quantités serveur par ligne de contrôle, jamais par SKU seul.
   function supplierReturnRows(data){
-    if(data?.eligible!==true||!Array.isArray(data.checks))return [];
+    if(data?.eligible!==true)return [];
+    if(!Array.isArray(data.checks))throw Error('Contrôles de réception non projetés.');
     const rows=[],ids=new Set();
     for(const l of data.checks){
       if(!l.line_id||ids.has(l.line_id))throw Error('Ligne de contrôle absente ou ambiguë.');
