@@ -1,0 +1,545 @@
+{
+ "actor": "direction",
+ "pos": [
+  {
+   "id": "KM-PO-0142",
+   "market": "KM",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "robe",
+     "qty": 1,
+     "order": "K8F2A91",
+     "relay": "AJ01",
+     "rail": "SEA",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "KM-PO-0142-1"
+    },
+    {
+     "sku": "outil",
+     "qty": 3,
+     "order": "K6B3F72",
+     "relay": "AJ01",
+     "rail": "SEA",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "KM-PO-0142-2"
+    },
+    {
+     "sku": "sandale",
+     "qty": 2,
+     "order": "K9D7C21",
+     "relay": "MO01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "KM-PO-0142-3"
+    }
+   ],
+   "supplier": "Atlas Distribution",
+   "notes": [
+    {
+     "by": "Amina · Agent Hub",
+     "at": "2026-11-30T08:25:00.000Z",
+     "body": "Le fournisseur annonce deux colis pour cette PO."
+    },
+    {
+     "by": "Salima · Responsable Hub",
+     "at": "2026-11-30T08:40:00.000Z",
+     "body": "D’accord. Traiter chaque arrivage séparément, sans attendre le solde."
+    }
+   ],
+   "history": [
+    {
+     "by": "Salima · Responsable Hub",
+     "at": "2026-11-30T08:25:00.000Z",
+     "body": "Commande fournisseur confirmée."
+    }
+   ],
+   "proof": {
+    "engagement": "ENG-0142",
+    "supplier": "ACH-0142",
+    "tracking": "TRK-78410"
+   },
+   "due": "2026-11-29T09:00:00.000Z"
+  },
+  {
+   "id": "CM-PO-0143",
+   "market": "CM",
+   "stage": "commitment",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 2,
+     "order": "K3A4D89",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0143-1"
+    }
+   ],
+   "supplier": "Atlas Distribution",
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  },
+  {
+   "id": "CG-PO-027B",
+   "market": "CG",
+   "stage": "buy",
+   "lines": [
+    {
+     "sku": "cable",
+     "qty": 4,
+     "order": "K9B8C77",
+     "relay": "BZ01",
+     "rail": "SEA",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CG-PO-027B-1"
+    }
+   ],
+   "supplier": "Atlas Distribution",
+   "notes": [],
+   "history": [],
+   "proof": {
+    "engagement": "ENG-027B"
+   },
+   "due": null
+  },
+  {
+   "id": "KM-PO-0090",
+   "market": "KM",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "chaussure",
+     "qty": 2,
+     "order": "K7C2D91",
+     "relay": "AJ01",
+     "rail": "SEA",
+     "good": 2,
+     "bad": 0,
+     "resolved": 0,
+     "id": "KM-PO-0090-1"
+    }
+   ],
+   "supplier": "Atlas Distribution",
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  },
+  {
+   "id": "CM-PO-0088",
+   "market": "CM",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 2,
+     "order": "K1E9C42",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 2,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0088-1"
+    }
+   ],
+   "supplier": "Nova Trading",
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  },
+  {
+   "id": "CG-PO-0089",
+   "market": "CG",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 3,
+     "order": "K4D6B22",
+     "relay": "BZ01",
+     "rail": "SEA",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CG-PO-0089-1"
+    }
+   ],
+   "supplier": "Nova Trading",
+   "notes": [],
+   "history": [],
+   "proof": {
+    "supplier": "NOV-2408"
+   },
+   "due": null
+  },
+  {
+   "id": "CM-PO-0092",
+   "market": "CM",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 4,
+     "order": "K2M8P12",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0092-1"
+    },
+    {
+     "sku": "cable",
+     "qty": 2,
+     "order": "K2M8P12",
+     "relay": "YA01",
+     "rail": "SEA",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0092-2"
+    }
+   ],
+   "supplier": "Nova Trading",
+   "notes": [],
+   "history": [],
+   "proof": {
+    "supplier": "NOV-2408"
+   },
+   "due": null
+  },
+  {
+   "id": "KM-PO-0091",
+   "market": "KM",
+   "stage": "arrival",
+   "lines": [
+    {
+     "sku": "outil",
+     "qty": 5,
+     "order": "K5A8D24",
+     "relay": "AJ01",
+     "rail": "SEA",
+     "good": 5,
+     "bad": 0,
+     "resolved": 0,
+     "id": "KM-PO-0091-1"
+    }
+   ],
+   "supplier": "Atlas Distribution",
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  },
+  {
+   "id": "CM-PO-0150",
+   "market": "CM",
+   "stage": "commitment",
+   "supplier": "AliExpress",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 3,
+     "order": "K2F5A80",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0150-1"
+    }
+   ],
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  },
+  {
+   "id": "CM-PO-0151",
+   "market": "CM",
+   "stage": "commitment",
+   "supplier": "Atlas Distribution",
+   "lines": [
+    {
+     "sku": "lampe",
+     "qty": 8,
+     "order": "K6T5B91",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0151-1"
+    },
+    {
+     "sku": "lampe",
+     "qty": 2,
+     "order": "K6T5B91",
+     "relay": "YA01",
+     "rail": "AIR",
+     "good": 0,
+     "bad": 0,
+     "resolved": 0,
+     "id": "CM-PO-0151-2"
+    }
+   ],
+   "notes": [],
+   "history": [],
+   "proof": {},
+   "due": null
+  }
+ ],
+ "units": [
+  {
+   "id": "ART-0001",
+   "po": "CM-PO-0088",
+   "line": "CM-PO-0088-1",
+   "sku": "lampe",
+   "market": "CM",
+   "relay": "YA01",
+   "rail": "AIR",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0002",
+   "po": "CM-PO-0088",
+   "line": "CM-PO-0088-1",
+   "sku": "lampe",
+   "market": "CM",
+   "relay": "YA01",
+   "rail": "AIR",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0003",
+   "po": "KM-PO-0090",
+   "line": "KM-PO-0090-1",
+   "sku": "chaussure",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "packed",
+   "printed": true,
+   "box": "KM-AJ01-M-001"
+  },
+  {
+   "id": "ART-0004",
+   "po": "KM-PO-0090",
+   "line": "KM-PO-0090-1",
+   "sku": "chaussure",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0005",
+   "po": "KM-PO-0091",
+   "line": "KM-PO-0091-1",
+   "sku": "outil",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "packed",
+   "printed": true,
+   "box": "KM-AJ01-M-002"
+  },
+  {
+   "id": "ART-0006",
+   "po": "KM-PO-0091",
+   "line": "KM-PO-0091-1",
+   "sku": "outil",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0007",
+   "po": "KM-PO-0091",
+   "line": "KM-PO-0091-1",
+   "sku": "outil",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0008",
+   "po": "KM-PO-0091",
+   "line": "KM-PO-0091-1",
+   "sku": "outil",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  },
+  {
+   "id": "ART-0009",
+   "po": "KM-PO-0091",
+   "line": "KM-PO-0091-1",
+   "sku": "outil",
+   "market": "KM",
+   "relay": "AJ01",
+   "rail": "SEA",
+   "state": "labelled",
+   "printed": true,
+   "box": null
+  }
+ ],
+ "boxes": [
+  {
+   "id": "KM-AJ01-M-001",
+   "group": "KM|AJ01|SEA",
+   "state": "open",
+   "identified": false,
+   "weight": 0,
+   "verified": false,
+   "version": 0,
+   "ship": null,
+   "manifests": []
+  },
+  {
+   "id": "KM-AJ01-M-002",
+   "group": "KM|AJ01|SEA",
+   "state": "open",
+   "identified": false,
+   "weight": 0,
+   "verified": false,
+   "version": 0,
+   "ship": null,
+   "manifests": []
+  },
+  {
+   "id": "KM-AJ01-M-003",
+   "group": "KM|AJ01|SEA",
+   "state": "open",
+   "identified": false,
+   "weight": 0,
+   "verified": false,
+   "version": 0,
+   "ship": null,
+   "manifests": []
+  }
+ ],
+ "ships": [],
+ "exceptions": [],
+ "seq": 9,
+ "boxseq": 3,
+ "shipseq": 0,
+ "exseq": 0,
+ "notesDraft": {},
+ "supplierModes": {
+  "Atlas Distribution": "market",
+  "Nova Trading": "group"
+ },
+ "deliveries": [
+  {
+   "id": "LIV-NOV-2408",
+   "supplier": "Nova Trading",
+   "mode": "group",
+   "ref": "NOV-2408",
+   "poIds": [
+    "CG-PO-0089",
+    "CM-PO-0092"
+   ]
+  }
+ ],
+ "deliverySeq": 1,
+ "dirV2": {
+  "CM-PO-0150": {
+   "mode": "api",
+   "estimate": 42,
+   "check": "pending",
+   "send": "none",
+   "pay": "none"
+  },
+  "CG-PO-027B": {
+   "mode": "manual",
+   "estimate": 36,
+   "check": "manual",
+   "send": "none",
+   "pay": "none"
+  },
+  "CM-PO-0143": {
+   "mode": "manual",
+   "estimate": 28,
+   "check": "manual",
+   "send": "none",
+   "pay": "none"
+  },
+  "KM-PO-0142": {
+   "mode": "manual",
+   "estimate": 80,
+   "actual": 79,
+   "pay": "paid",
+   "send": "confirmed",
+   "proof": "FIN-DEMO-0142"
+  },
+  "CM-PO-0151": {
+   "mode": "manual",
+   "estimate": 280,
+   "check": "manual",
+   "send": "none",
+   "pay": "none"
+  }
+ },
+ "_derived": {
+  "products": {
+   "robe": "Robe mi-longue · Vert · M",
+   "sandale": "Sandales femme · Noir · 39",
+   "lampe": "Lampe LED · Blanc · 12 W",
+   "outil": "Coffret tournevis · 24 pièces",
+   "chaussure": "Chaussures homme · Noir · 42",
+   "cable": "Câble USB-C · 2 m"
+  },
+  "customer_orders_pending": [
+   {
+    "order_ref": "K8V4N21",
+    "market": "KM",
+    "articles": 3
+   },
+   {
+    "order_ref": "K7P3R18",
+    "market": "CM",
+    "articles": 2
+   },
+   {
+    "order_ref": "K9Q2S54",
+    "market": "CG",
+    "articles": 3
+   },
+   {
+    "order_ref": "K3A4D89",
+    "market": "CM",
+    "articles": 1
+   }
+  ]
+ }
+}

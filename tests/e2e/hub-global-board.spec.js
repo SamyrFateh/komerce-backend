@@ -366,6 +366,15 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/'+alloc+'/issue',route=>{
     issued=true;return route.fulfill({json:{count:1}});
   });
+  let printReads=0;
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/articles/'+alloc+'/print?format=thermal',route=>{
+    printReads++;
+    return route.fulfill({contentType:'text/html',body:'<section class="ticket"><div class="destination">KM · M01</div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'});
+  });
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/resolve?*',route=>{
+    const code=new URL(route.request().url()).searchParams.get('code');
+    return route.fulfill({json:{ok:true,label:{target_type:'ARTICLE',short_alias:'ABCD2345',allocation_id:alloc,purchase_order_id:code==='ABCD2345'?poId:otherId}}});
+  });
   page.on('dialog',dialog=>dialog.accept());
   await page.locator('[data-hub-po-pilot-toggle]').click();
   const row=page.locator('[data-hub-pilot-po="'+poId+'"]');
@@ -395,6 +404,21 @@ test('pilote PO : réception partielle et QR dans la cellule, sans navigation ni
   expect(issued).toBe(true);
   await expect(cell.locator('[data-hub-article-label-status]')).toHaveText('1 QR émis pour cette allocation');
   await expect(cell.getByRole('link',{name:'Réimprimer les étiquettes'})).toBeVisible();
+  const unit=cell.locator('[data-hub-article-unit="ABCD2345"]');
+  await expect(unit).toBeVisible();
+  await expect(unit.getByRole('img',{name:'QR ABCD2345'})).toHaveAttribute('src',/^data:image\/png;base64,/);
+  await expect(unit).toContainText('KM · M01');
+  await expect(unit).toContainText('vérification individuelle non projetée');
+  expect(printReads).toBeGreaterThan(0);
+  const scanner=cell.getByRole('textbox',{name:'Scanner QR article après collage'});
+  await scanner.fill('ABCD2346');await scanner.press('Enter');
+  await expect(cell.getByText('QR refusé : QR hors du dossier courant')).toBeVisible();
+  await expect(unit).toContainText('vérification individuelle non projetée');
+  await scanner.fill('ABCD2345');await scanner.press('Enter');
+  await expect(unit).toContainText('QR reconnu · contrôle non enregistré');
+  await expect(scanner).toHaveValue('');
+  expect(qualityWrites).toEqual(['IDENTIFIED','QUALITY_CHECKED']);
+  expect(writes).toHaveLength(1);
   await expect(cell.locator('[data-hub-pdf-article-a4]')).toHaveCount(1);
   await expect(page).toHaveURL(ORIGIN+'/admin/hub?ux=legacy');
 });
@@ -611,6 +635,16 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(single).toHaveAttribute('data-hub-quality-tone','gap');
   await expect(single.locator('[data-hub-quality-line-summary]')).toHaveText('0 conformes · 0 défaut(s) · 1 reliquat');
   await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
+  const received=multi.getByRole('spinbutton',{name:'Quantité reçue : Article 2'});
+  await received.fill('6');
+  await expect(multi).toHaveAttribute('data-hub-quality-tone','invalid');
+  await expect(multi.locator('[data-hub-quality-line-summary]')).toHaveText('Quantités à vérifier');
+  await expect(form.getByRole('status')).toHaveText('Quantités à vérifier · 1 ligne(s) invalide(s). Totaux indisponibles.');
+  await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
+  await received.fill('');
+  await expect(form.getByRole('status')).toContainText('Totaux indisponibles');
+  await received.fill('5');
+  await expect(form.getByRole('status')).toContainText('32 à emballer · 1 à retourner · 1 manquant(s)');
   await expect(form.getByRole('button',{name:'Valider la réception'})).toBeDisabled();
   expect(calls.filter(x=>x.startsWith('POST'))).toEqual([]);
   await page.screenshot({path:'test-results/hub-v3-density-'+width+'x'+height+'.png',fullPage:false});
@@ -633,7 +667,10 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/supply',route=>route.fulfill({json:{
     purchase_orders:[],cockpit:{viewer:{role:'agent_hub'}},fillable:[item],boxes
   }}));
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/boxes/*/print?format=thermal',route=>route.fulfill({contentType:'text/html',body:'<section class="ticket"><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'}));
   await page.locator('[data-hub-workshop="boxes"]').click();
+  await expect(page.locator('[data-hub-workshop-available]')).toContainText('Chargeur');
+  await expect(page.locator('[data-hub-workshop-available]')).toContainText('30 disponible(s)');
   const table=page.locator('[data-hub-compact-box-table]');
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr')).toHaveCount(30);
@@ -650,6 +687,7 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel).toBeHidden();
   await table.getByRole('button',{name:'Préparer KOM-BOX-001'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-001')).toBeVisible();
+  await expect(panel.getByRole('img',{name:'QR KOMBOX KOM-BOX-001'})).toBeVisible();
   await expect(panel.getByLabel('Article réceptionné à placer dans KOM-BOX-001')).toHaveCount(1);
   await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toBeVisible();
@@ -661,6 +699,18 @@ for(const [width,height] of [[1280,720],[1366,768],[1920,1080]]){
   await expect(panel).toBeHidden();
   await table.getByRole('button',{name:'Préparer KOM-BOX-002'}).click();
   await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-002')).toHaveValue('');
+  await page.route(ORIGIN+'/api/admin/workspaces/operations/market/KM/labels/resolve?*',route=>{
+    const code=new URL(route.request().url()).searchParams.get('code');
+    return route.fulfill({json:{ok:true,label:{target_type:'COMBOX',physical_unit_id:code==='ABCD2345'?'box-2':'foreign'}}});
+  });
+  const workshopScan=page.getByRole('textbox',{name:'Scanner une KOMBOX de cet atelier'});
+  await workshopScan.fill('ABCD2346');await workshopScan.press('Enter');
+  await expect(page.getByText('KOMBOX refusée : KOMBOX ouverte hors du flux courant ou indisponible')).toBeVisible();
+  await workshopScan.fill('ABCD2345');await workshopScan.press('Enter');
+  await expect(panel.getByLabel('Scanner la référence de la COMBOX KOM-BOX-003')).toHaveValue('ABCD2345');
+  await expect(panel.locator('[data-hub-workshop-item-scan]')).toBeFocused();
+  await panel.getByRole('button',{name:'Quitter cette KOMBOX'}).click();
+  await expect(panel).toBeHidden();
   const geometry=await table.evaluate(el=>{
     const rows=[...el.querySelectorAll('tbody tr')],viewport=el.parentElement;
     return {overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,tableOverflow:el.scrollWidth-el.clientWidth,

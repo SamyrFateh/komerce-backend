@@ -42,7 +42,10 @@ function fakeDb({ units, labels, skuCodes = {}, orders }) {
       }
       if (sql.includes("SET status='OPEN'")) {
         const s = sessions.find(x => x.id === a[0] && x.status === 'ISSUED');
-        if (!s) return { rows: [] }; s.status = 'OPEN'; return { rows: [s] };
+        if (!s) return { rows: [] }; s.status = 'OPEN'; s.opened_at = new Date(); return { rows: [s] };
+      }
+      if (sql.includes('WHERE id=$1 AND relais_id=$2 AND opened_at IS NOT NULL')) {
+        return { rows: sessions.filter(s => s.id === a[0] && s.relais_id === a[1] && s.opened_at) };
       }
       if (sql.includes('SELECT * FROM pickup_client_sessions WHERE id=$1')) return { rows: sessions.filter(s => s.id === a[0]) };
       if (sql.includes("SET status='EXPIRED'")) { sessions.find(s => s.id === a[0]).status = 'EXPIRED'; return { rows: [] }; }
@@ -185,5 +188,37 @@ describe('V35 R3 — session de retrait client x relais par unité', () => {
     const impl = db.client.query.getMockImplementation();
     db.client.query.mockImplementation(async (sql, a) => (String(sql).includes('FOR UPDATE OF o') ? { rows: [] } : impl(sql, a)));
     await expect(core.confirmClientPickupSession({ client: db.client, sessionId, agent })).rejects.toMatchObject({ code: 'PICKUP_SESSION_ORDER_NOT_ELIGIBLE' });
+  });
+});
+
+
+describe('lecture de reprise de session, sans effet métier', () => {
+  const read = (db, sessionId, actor = agent) => core.readClientPickupSession({ client: db.client, sessionId, agent: actor });
+  test('session ouverte : mêmes compteurs, lectures seules, aucun secret ni identité', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    await scan(db, sessionId, 'AAAAAAA2'); db.client.query.mockClear();
+    const out = await read(db, sessionId);
+    expect(out).toMatchObject({ sessionId, status: 'OPEN', orders: expect.arrayContaining([{ id: 'o1', reference: 'REF-o1', available: 2, scanned: 1 }]) });
+    expect(Object.keys(out).sort()).toEqual(['expiresAt','orders','sessionId','status']);
+    expect(JSON.stringify(out)).not.toMatch(/token|hash|code|user_id|amount|payment/i);
+    expect(db.client.query.mock.calls.every(([sql]) => /^\s*SELECT\b/i.test(sql) && !/FOR UPDATE/i.test(sql))).toBe(true);
+    expect(db.sessions[0].status).toBe('OPEN');
+  });
+  test('hors relais ou non ouverte = inconnue, rôle sans portée = refus', async () => {
+    const db = setup(); const issuedSession = await issued(db);
+    await expect(read(db, issuedSession.sessionId)).rejects.toMatchObject({ status:404 });
+    const { sessionId } = await open(db);
+    await expect(read(db, sessionId, { ...agent, relais_id: U.relay2 })).rejects.toMatchObject({ status:404 });
+    await expect(read(db, sessionId, { ...agent, role:'client' })).rejects.toMatchObject({ status:403 });
+    await expect(read(db, sessionId, { id:'admin', role:'admin' })).rejects.toMatchObject({ status:403 });
+  });
+  test('expiration constatée et état terminal visibles sans écriture', async () => {
+    const db = setup(); const { sessionId } = await open(db);
+    db.sessions[0].expires_at = new Date(Date.now() - 1000); db.client.query.mockClear();
+    await expect(read(db, sessionId)).resolves.toMatchObject({ status:'EXPIRED', orders:[] });
+    expect(db.sessions[0].status).toBe('OPEN');
+    expect(db.client.query).toHaveBeenCalledTimes(1);
+    db.sessions[0].status = 'CONSUMED';
+    await expect(read(db, sessionId)).resolves.toMatchObject({ status:'CONSUMED', orders:[] });
   });
 });

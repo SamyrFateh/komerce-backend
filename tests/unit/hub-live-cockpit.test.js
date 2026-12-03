@@ -279,6 +279,10 @@ describe('Mode Achat compact du Kanban', () => {
     const fixture={...po,step:{key:'validation'},authorizations:{commitment:{}}};
     const allowed=mount({role:'agent_hub',can_authorize_commitment:true},false,true,fixture,'buy');
     expect(nodes(allowed.host,n=>n.attrs['data-hlc-action']).map(n=>n.attrs['data-hlc-action'])).toEqual(['submit-po']);
+    const sections=nodes(allowed.host,n=>n.attrs['data-hlc-v42-purchase-section']);
+    expect(sections.map(n=>n.attrs['data-hlc-v42-purchase-section'])).toEqual(['purchase','confirmation']);
+    expect(nodes(sections[0],n=>n.attrs['data-hlc-action']).map(n=>n.attrs['data-hlc-action'])).toEqual(['submit-po']);
+    expect(nodes(sections[1],n=>n.attrs['data-hlc-action'])).toHaveLength(0);
     const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture,'buy');
     expect(nodes(denied.host,n=>n.attrs['data-hlc-action'])).toHaveLength(0);
   });
@@ -295,7 +299,16 @@ describe('Mode Achat compact du Kanban', () => {
     expect(nodes(refreshedSection,n=>n.attrs['data-hlc-form']==='anomaly')).toHaveLength(1);
     expect(act).not.toHaveBeenCalled();
     const focused=mount({role:'admin',can_authorize_commitment:true},false,true,fixture,'buy');
-    expect(nodes(focused.host,n=>n.attrs['data-hlc-action']==='report-anomaly')).toHaveLength(1);
+    const focusedSections=nodes(focused.host,n=>n.attrs['data-hlc-v42-purchase-section']);
+    expect(focusedSections.map(n=>n.attrs['data-hlc-v42-purchase-section'])).toEqual(['purchase','confirmation']);
+    const focusedConfirmation=focusedSections[1];
+    expect(nodes(focusedConfirmation,n=>n.attrs['data-hlc-action']).map(n=>n.textContent)).toEqual(['Confirmer','Signaler une anomalie']);
+    nodes(focusedConfirmation,n=>n.attrs['data-hlc-action']==='report-anomaly')[0].click();
+    const focusedRefreshed=nodes(focused.host,n=>n.attrs['data-hlc-v42-purchase-section']==='confirmation')[0];
+    expect(nodes(focusedRefreshed,n=>n.attrs['data-hlc-form']==='anomaly')).toHaveLength(1);
+    expect(nodes(focused.host,n=>n.attrs['data-hlc-form'])).toHaveLength(1);
+    expect(nodes(focused.host,n=>n.attrs['data-hlc-action']==='authorize-payment')).toHaveLength(0);
+    expect(focused.act).not.toHaveBeenCalled();
     const denied=mount({role:'agent_hub',can_authorize_commitment:false},false,true,fixture);
     expect(nodes(denied.host,n=>n.attrs['data-hlc-action']==='report-anomaly')).toHaveLength(0);
   });

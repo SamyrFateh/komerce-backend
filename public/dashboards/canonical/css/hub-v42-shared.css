@@ -1,0 +1,56 @@
+/**
+ * @file hub-v42-shared.css
+ * @brief Composants partagés des postes V42 (Scanner téléphone) : forme de la maquette, uniquement via les tokens --kmc-hub-v42-*.
+ */
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner {
+  display: flex; flex-wrap: wrap; align-items: center; box-sizing: border-box; gap: var(--kmc-hub-v42-scanner-gap);
+  margin: 0 0 var(--kmc-hub-v42-scanner-mar-bottom); padding: var(--kmc-hub-v42-scanner-pad-y) var(--kmc-hub-v42-scanner-pad-x);
+  background: var(--kmc-hub-v42-scanner-bg); border: var(--kmc-hub-v42-scanner-border-width) solid var(--kmc-hub-v42-scanner-border-color);
+  border-radius: var(--kmc-hub-v42-scanner-radius); box-shadow: none; color: var(--kmc-hub-v42-scanner-color);
+  font-family: var(--kmc-hub-v42-scanner-font-family); font-size: var(--kmc-hub-v42-scanner-font-size); font-weight: var(--kmc-hub-v42-scanner-font-weight); line-height: var(--kmc-hub-v42-scanner-line-height);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-top { display: contents; }
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-head { display: block; margin: 0; padding: 0; }
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-head strong {
+  display: inline; font-size: var(--kmc-hub-v42-scanner-title-font-size); font-weight: var(--kmc-hub-v42-scanner-title-font-weight);
+  line-height: var(--kmc-hub-v42-scanner-title-line-height); color: var(--kmc-hub-v42-scanner-title-color);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-state {
+  display: block; margin: 0; padding: 0; background: transparent; border: 0; font-size: var(--kmc-hub-v42-scanner-state-font-size); font-weight: var(--kmc-hub-v42-scanner-state-font-weight);
+  line-height: var(--kmc-hub-v42-scanner-state-line-height); color: var(--kmc-hub-v42-scanner-state-color);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-controls { display: contents; }
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-btn {
+  box-sizing: border-box; min-height: 0; margin: 0; cursor: pointer; font-family: var(--kmc-hub-v42-button-font-family); font-size: var(--kmc-hub-v42-button-font-size);
+  font-weight: var(--kmc-hub-v42-button-font-weight); line-height: var(--kmc-hub-v42-button-line-height); color: var(--kmc-hub-v42-button-color); background: var(--kmc-hub-v42-button-bg);
+  border: var(--kmc-hub-v42-button-border-width) solid var(--kmc-hub-v42-button-border-color); border-radius: var(--kmc-hub-v42-button-radius);
+  padding: var(--kmc-hub-v42-button-pad-y) var(--kmc-hub-v42-button-pad-x); box-shadow: none;
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-btn.is-primary {
+  color: var(--kmc-hub-v42-scanner-button-color); background: var(--kmc-hub-v42-scanner-button-bg); border-color: var(--kmc-hub-v42-scanner-button-border-color);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-caption {
+  margin: 0; max-width: var(--kmc-hub-v42-scanner-caption-width); font-size: var(--kmc-hub-v42-scanner-caption-font-size); font-weight: var(--kmc-hub-v42-scanner-caption-font-weight);
+  line-height: var(--kmc-hub-v42-scanner-caption-line-height); color: var(--kmc-hub-v42-scanner-caption-color);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-last {
+  flex: 1 1 100%; box-sizing: border-box; margin: 0; padding: var(--kmc-hub-v42-scanner-last-pad-y) var(--kmc-hub-v42-scanner-last-pad-x);
+  background: var(--kmc-hub-v42-scanner-last-bg); border: var(--kmc-hub-v42-scanner-last-border-width) solid var(--kmc-hub-v42-scanner-last-border-color);
+  border-radius: var(--kmc-hub-v42-scanner-last-radius); font-size: var(--kmc-hub-v42-scanner-last-font-size); font-weight: var(--kmc-hub-v42-scanner-last-font-weight);
+  line-height: var(--kmc-hub-v42-scanner-last-line-height); color: var(--kmc-hub-v42-scanner-last-color);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-last strong { display: block; font: inherit; }
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner-last span {
+  display: block; font-size: var(--kmc-hub-v42-scanner-count-font-size); font-weight: var(--kmc-hub-v42-scanner-count-font-weight); line-height: var(--kmc-hub-v42-scanner-count-line-height); color: var(--kmc-hub-v42-scanner-count-color);
+}
+
+/* En-tête des six phases (identique au parcours du dossier de la maquette) */
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-phase-header {
+  box-sizing: border-box; margin: 0; padding: 0; background: var(--kmc-hub-v42-flow-bg); border: var(--kmc-hub-v42-flow-border-width) solid var(--kmc-hub-v42-flow-border-color); border-radius: var(--kmc-hub-v42-flow-radius);
+}
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-journey-step { font-size: var(--kmc-hub-v42-step-font-size); font-weight: var(--kmc-hub-v42-step-font-weight); color: var(--kmc-hub-v42-step-future-color); background: var(--kmc-hub-v42-step-bg); }
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-journey-step strong { font-weight: var(--kmc-hub-v42-flow-step-label-font-weight); color: var(--kmc-hub-v42-flow-step-label-color); }
+/* Poste Relais : le contenu part de la marge du shell de la maquette, sans cadre propre */
+.kmc-relay-v42 { --kmc-hub-v42-app-gutter: 48px; padding: 0; margin-inline: calc(var(--kmc-hub-v42-shell-pad-x) - var(--kmc-hub-v42-app-gutter)); background: var(--kmc-hub-v42-page-bg); }
+/* Poste Transitaire : colonne étroite centrée de la maquette */
+body.kmc-shell-v4 #canonical-admin-root#canonical-admin-root .kmc-operations-workspace:has([data-transit-v42]) { --kmc-hub-v42-app-gutter: 24px; width: min(100%, calc(var(--kmc-hub-v42-shell-carrier-width) - var(--kmc-hub-v42-shell-carrier-pad-x) - var(--kmc-hub-v42-shell-carrier-pad-x))); max-width: none; box-sizing: border-box; margin-inline: auto; background: var(--kmc-hub-v42-page-bg); }

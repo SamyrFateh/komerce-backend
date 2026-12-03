@@ -383,6 +383,23 @@ async function openClientPickupSession({ client, credential, agent }) {
   return { sessionId: opened.id, expiresAt: opened.expires_at, orders };
 }
 
+// Lecture de reprise V43 : même périmètre que les gestes, aucun verrou, aucune
+// transition (y compris à expiration), aucun hash/identifiant client en sortie.
+async function readClientPickupSession({ client, sessionId, agent }) {
+  if (!agent?.relais_id || !['admin', 'agent_relais'].includes(agent.role)) {
+    throw new SessionError(403, 'PICKUP_SESSION_RELAY_SCOPE_REQUIRED');
+  }
+  const { rows: [s] } = await client.query(
+    `SELECT id, user_id, relais_id, status, expires_at
+       FROM pickup_client_sessions
+      WHERE id=$1 AND relais_id=$2 AND opened_at IS NOT NULL`,
+    [sessionId, agent.relais_id]);
+  if (!s) throw new SessionError(404, 'PICKUP_SESSION_UNKNOWN');
+  const status = s.status === 'OPEN' && new Date(s.expires_at) <= new Date() ? 'EXPIRED' : s.status;
+  const orders = status === 'OPEN' ? await listSessionOrders(client, s) : [];
+  return { sessionId: s.id, status, expiresAt: s.expires_at, orders };
+}
+
 async function lockOpenSession(client, sessionId, agent) {
   const { rows: [s] } = await client.query(`SELECT * FROM pickup_client_sessions WHERE id=$1 FOR UPDATE`, [sessionId]);
   if (!s || String(s.relais_id) !== String(agent && agent.relais_id)) throw new SessionError(404, 'PICKUP_SESSION_UNKNOWN');
@@ -490,5 +507,5 @@ module.exports = {
   resolveQrCollection, issueOrRotateQrToken,
   SessionError,
   issueClientPickupCredential, listClientPickupRelays, openClientPickupSession, recordClientSessionScan,
-  confirmClientPickupSession, cancelClientPickupSession,
+  confirmClientPickupSession, cancelClientPickupSession, readClientPickupSession,
 };

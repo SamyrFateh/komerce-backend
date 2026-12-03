@@ -277,6 +277,22 @@ describe('bootstrap/html-routes', () => {
       expect(EXPECTED_ADMIN_PATHS).toHaveLength(29);
     });
 
+    test('/admin/hub-v42 et /dashboards/v42 : 404 par défaut, shell canonique seulement avec HUB_V42_FRONT=1', () => {
+      const prev = process.env.HUB_V42_FRONT;
+      const staticKey = [...app._allRegistrations].find(k => String(k).includes('dashboards'));
+      try {
+        delete process.env.HUB_V42_FRONT;
+        const off = { status: jest.fn().mockReturnThis(), end: jest.fn(), sendFile: jest.fn(), setHeader: jest.fn() }, next = jest.fn();
+        app._routes['/admin/hub-v42']({}, off); app._routes[staticKey]({}, off, next);
+        expect(off.status).toHaveBeenCalledWith(404); expect(off.sendFile).not.toHaveBeenCalled(); expect(next).not.toHaveBeenCalled();
+        process.env.HUB_V42_FRONT = '1';
+        const on = fakeRes(), next2 = jest.fn();
+        app._routes['/admin/hub-v42']({}, on); app._routes[staticKey]({}, on, next2);
+        expect(on.sendFile).toHaveBeenCalledWith(require('path').join(PUBLIC_DIR, 'dashboards', 'canonical', 'index.html'), expect.any(Function));
+        expect(next2).toHaveBeenCalled();
+      } finally { if (prev === undefined) delete process.env.HUB_V42_FRONT; else process.env.HUB_V42_FRONT = prev; }
+    });
+
     test('/admin/relais-live et /admin/hub-live (cockpits Live) servent le runtime Canonical', () => {
       expect(app._allRegistrations).toContain('/admin/relais-live');
       app._routes['/admin/relais-live']({}, fakeRes());

@@ -1,0 +1,178 @@
+{
+ "viewport": "1440x900@1",
+ "masques": "time,.toast,[data-pixel-mask]{visibility:hidden!important}",
+ "resultats": [
+  {
+   "id": "direction/historique-po",
+   "statut": "mesuré",
+   "etat": "départ",
+   "geometrie": [
+    {
+     "role": "onglet",
+     "i": 0,
+     "texte": "Opérations",
+     "prop": "w",
+     "maquette": 94,
+     "app": 138
+    },
+    {
+     "role": "onglet",
+     "i": 0,
+     "texte": "Opérations",
+     "prop": "borderTopLeftRadius",
+     "maquette": "6px",
+     "app": "7px"
+    },
+    {
+     "role": "filtre-select",
+     "prop": "nombre",
+     "maquette": 0,
+     "app": 1
+    },
+    {
+     "role": "filtre-champ",
+     "prop": "nombre",
+     "maquette": 0,
+     "app": 1
+    },
+    {
+     "role": "carte",
+     "prop": "nombre",
+     "maquette": 0,
+     "app": 3
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "Consulter",
+     "prop": "x",
+     "maquette": 1284,
+     "app": 444
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "Consulter",
+     "prop": "y",
+     "maquette": 180,
+     "app": 118
+    },
+    {
+     "role": "bouton",
+     "i": 1,
+     "texte": "Consulter",
+     "prop": "w",
+     "maquette": 93,
+     "app": 69
+    },
+    {
+     "role": "bouton",
+     "i": 2,
+     "texte": "Consulter",
+     "prop": "x",
+     "maquette": 1284,
+     "app": 1141
+    },
+    {
+     "role": "bouton",
+     "i": 2,
+     "texte": "Consulter",
+     "prop": "y",
+     "maquette": 237,
+     "app": 118
+    },
+    {
+     "role": "bouton",
+     "i": 2,
+     "texte": "Consulter",
+     "prop": "w",
+     "maquette": 93,
+     "app": 125
+    },
+    {
+     "role": "bouton",
+     "i": 3,
+     "texte": "Consulter",
+     "prop": "x",
+     "maquette": 1284,
+     "app": 1274
+    },
+    {
+     "role": "bouton",
+     "i": 3,
+     "texte": "Consulter",
+     "prop": "y",
+     "maquette": 294,
+     "app": 118
+    },
+    {
+     "role": "bouton",
+     "i": 3,
+     "texte": "Consulter",
+     "prop": "w",
+     "maquette": 93,
+     "app": 120
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "x",
+     "maquette": 17,
+     "app": 0
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "y",
+     "maquette": 135,
+     "app": 10
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "w",
+     "maquette": 1360,
+     "app": 352
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "h",
+     "maquette": 26,
+     "app": 33
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "fontSize",
+     "maquette": "18px",
+     "app": "23px"
+    },
+    {
+     "role": "h2",
+     "i": 0,
+     "texte": "Historique des PO soldée",
+     "prop": "lineHeight",
+     "maquette": "26.1px",
+     "app": "33.35px"
+    }
+   ],
+   "diffPixels": 323523,
+   "totalPixels": 499052,
+   "pct": 64.828,
+   "sizeMaquette": [
+    1394,
+    358
+   ],
+   "sizeApp": [
+    1394,
+    298
+   ]
+  }
+ ]
+}

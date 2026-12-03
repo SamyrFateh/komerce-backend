@@ -90,8 +90,25 @@ function buildHelmetOptions() {
   };
 }
 
+// Pilote V42 (maquette = front) : la page /dashboards/v42/ est affichée dans un iframe
+// same-origin par le shell canonique (/admin/hub-v42). Seul ce préfixe autorise
+// frame-ancestors 'self' ; tout le reste garde frame-ancestors 'none'.
+const SAME_ORIGIN_FRAMEABLE_PREFIXES = Object.freeze(['/dashboards/v42/']);
+
+function isSameOriginFrameable(path) {
+  return typeof path === 'string' && SAME_ORIGIN_FRAMEABLE_PREFIXES.some(prefix => path.startsWith(prefix));
+}
+
+function buildFrameableHelmetOptions() {
+  const options = buildHelmetOptions();
+  options.contentSecurityPolicy.directives.frameAncestors = ["'self'"];
+  return options;
+}
+
 function applySecurity(app) {
-  app.use(helmet(buildHelmetOptions()));
+  const strict = helmet(buildHelmetOptions());
+  const frameable = helmet(buildFrameableHelmetOptions());
+  app.use((req, res, next) => (isSameOriginFrameable(req.path) ? frameable : strict)(req, res, next));
   app.use(cors(buildCorsOptions()));
 }
 
@@ -99,5 +116,7 @@ module.exports = {
   isAllowedOrigin,
   buildCorsOptions,
   buildHelmetOptions,
+  buildFrameableHelmetOptions,
+  isSameOriginFrameable,
   applySecurity,
 };

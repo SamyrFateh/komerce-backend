@@ -238,6 +238,29 @@ function summarizePurchaseOrders(market, payload) {
     const hasPackingSource=Array.isArray(payload.fillable)&&payload.fillable.some(row=>
       String(row.purchase_order_id||'')===String(po.id)&&number(row.quantity)>0&&['QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED'].includes(row.source_state));
     const packingSourceReady=hasPackingSource?true:Array.isArray(payload.fillable)&&payload.pagination?.fillable?.offset===0&&payload.pagination.fillable.has_more===false?false:null;
+    // Bilan physique soldé (lecture seule) : réception complète, plus aucun article de la PO à placer,
+    // tout article placé couvert par ses étiquettes émises. null tant que la page `fillable` n'est pas complète.
+    const receptionComplete = !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0;
+    const fillableComplete = Array.isArray(payload.fillable) && Array.isArray(payload.boxes) && payload.pagination?.fillable?.offset === 0 && payload.pagination.fillable.has_more === false;
+    let physicalSettled = null;
+    const settlement = Array.isArray(payload.physical_settlement) ? payload.physical_settlement : null;
+    if (!receptionComplete) physicalSettled = false;
+    else if (settlement) {
+      // Agrégation SQL du dossier : indépendante de la page `fillable`.
+      const s = settlement.find(r => String(r.purchase_order_id) === String(po.id)) || { unplaced_qty: 0, boxed_qty: 0, unlabelled_allocations: 0 };
+      physicalSettled = number(s.unplaced_qty) === 0 && number(s.unlabelled_allocations) === 0 && number(s.boxed_qty) >= received;
+    }
+    else if (fillableComplete) {
+      const unplaced = payload.fillable.some(row => String(row.purchase_order_id || '') === String(po.id) && number(row.quantity) > 0);
+      const placedByAllocation = new Map(), labelsByAllocation = new Map();
+      for (const b of validBoxes) for (const c of b.contents || []) {
+        if (String(c.purchase_order_id || '') !== String(po.id)) continue;
+        placedByAllocation.set(c.allocation_id, (placedByAllocation.get(c.allocation_id) || 0) + number(c.qty));
+        labelsByAllocation.set(c.allocation_id, number(c.issued_label_count));
+      }
+      const unlabelled = [...placedByAllocation].some(([id, qtyPlaced]) => (labelsByAllocation.get(id) || 0) < qtyPlaced);
+      physicalSettled = !unplaced && !unlabelled && qty(validBoxes) >= received;
+    }
     result.push({
       id: po.id, reference: po.ref || po.id,
       market: market.code, supplier: po.supplier_name || null,
@@ -266,7 +289,7 @@ function summarizePurchaseOrders(market, payload) {
       amount: po.amount && po.amount.amount != null && po.amount.currency ? { value: Number(po.amount.amount), currency: po.amount.currency } : null,
       cancelled,
       // Réception complète ne signifie ni qualité validée, ni départ Hub.
-      reception_complete: !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0,
+      reception_complete: receptionComplete, physical_settled: physicalSettled,
       boxed_quantity:qty(validBoxes), dispatched_quantity:qty(dispatched), handed_quantity:qty(handed),
       closed_box_quantity:Array.isArray(payload.boxes)?qty(closed):null,
       packing_source_ready:packingSourceReady, box_references:boxReferences,
