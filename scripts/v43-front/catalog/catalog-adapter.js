@@ -119,8 +119,8 @@
     return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
       || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
   }
-  async function decide(fetchJson, requestJson, { market, id, action }) {
-    const current = await loadMarket(fetchJson, market);
+  async function decide(fetchJson, requestJson, { market, id, action, filters }) {
+    const current = await loadMarket(fetchJson, market, filters);
     if (!decisionTarget(current, id, action)) return { refused:true, current };
     const base = MARKET + encodeURIComponent(market) + '/catalog/';
     const expected = action === 'disable' ? 'DISABLED' : 'ENABLED';
@@ -132,7 +132,7 @@
     } catch (error) {
       feedback = error.status >= 400 && error.status < 500 ? 'Action refusée. ' + error.message : 'Réponse de la décision indisponible.';
     }
-    const refreshed = await loadMarket(fetchJson, market);
+    const refreshed = await loadMarket(fetchJson, market, filters);
     const confirmed = refreshed.exposure?.some(row => row.product_id === id
       && row.decision_recorded === true && row.commercial_exposure === expected) === true;
     return { confirmed, feedback, current:refreshed };

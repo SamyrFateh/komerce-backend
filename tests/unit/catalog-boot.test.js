@@ -14,7 +14,10 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
   const origin = 'https://komerce.test';
   const parent = { postMessage: jest.fn() };
   const listeners = {};
-  const elements = { main: { addEventListener: jest.fn() }, 'other-actions': { addEventListener: jest.fn() } };
+  const viewEvents = {};
+  const elements = { main: { addEventListener: jest.fn() }, 'other-actions': {
+    addEventListener: (event, handler) => { viewEvents[event] = handler; },
+  } };
   const load = jest.fn().mockResolvedValue({ body: 'Catalogue', others: '' });
   const window = { parent, V43CatalogSurface: { load }, V43CatalogAdapter: adapter,
     addEventListener: (name, fn) => { listeners[name] = fn; } };
@@ -30,4 +33,17 @@ test('le contexte tous marchés initialise le catalogue délégué sur un march�
   await new Promise(setImmediate);
   expect(load).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ mode: 'market', market: 'KM' }));
   expect(elements.main.innerHTML).toBe('Catalogue');
+  viewEvents.submit({preventDefault:jest.fn(),target:{
+    matches:selector=>selector==='[data-catalog-price-search]',
+    elements:{namedItem:()=>({value:' lampe '})},
+  }});
+  await new Promise(setImmediate);
+  expect(load).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({
+    market:'KM',filters:{page:1,search:'lampe'},
+  }));
+  viewEvents.click({target:{closest:selector=>selector==='[data-catalog-price-page]'?{dataset:{catalogPricePage:'2'}}:null}});
+  await new Promise(setImmediate);
+  expect(load).toHaveBeenLastCalledWith(expect.any(Function),expect.objectContaining({
+    market:'KM',filters:{page:2,search:'lampe'},
+  }));
 });

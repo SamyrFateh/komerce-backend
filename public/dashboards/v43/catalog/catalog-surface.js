@@ -124,8 +124,8 @@ const factories={
     return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
       || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
   }
-  async function decide(fetchJson, requestJson, { market, id, action }) {
-    const current = await loadMarket(fetchJson, market);
+  async function decide(fetchJson, requestJson, { market, id, action, filters }) {
+    const current = await loadMarket(fetchJson, market, filters);
     if (!decisionTarget(current, id, action)) return { refused:true, current };
     const base = MARKET + encodeURIComponent(market) + '/catalog/';
     const expected = action === 'disable' ? 'DISABLED' : 'ENABLED';
@@ -137,7 +137,7 @@ const factories={
     } catch (error) {
       feedback = error.status >= 400 && error.status < 500 ? 'Action refusée. ' + error.message : 'Réponse de la décision indisponible.';
     }
-    const refreshed = await loadMarket(fetchJson, market);
+    const refreshed = await loadMarket(fetchJson, market, filters);
     const confirmed = refreshed.exposure?.some(row => row.product_id === id
       && row.decision_recorded === true && row.commercial_exposure === expected) === true;
     return { confirmed, feedback, current:refreshed };
@@ -243,7 +243,7 @@ const {esc,NP}=R;const v=x=>esc(x==null||x===''?NP:x);
 function table(head,rows){return '<div class="sheet"><table class="table"><thead><tr>'+head.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(Array.isArray(rows)?rows.map(r=>'<tr>'+r.map(c=>'<td>'+v(c)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+head.length+'">Aucun résultat</td></tr>':'<tr><td colspan="'+head.length+'">'+NP+'</td></tr>')+'</tbody></table></div>';}
 const panel=(title,body)=>'<section class="panel"><h2>'+esc(title)+'</h2>'+body+'</section>';
 const refuse=()=>'<div class="note" role="alert">Accès refusé ou lecture indisponible.</div>';
-const details=x=>'<details><summary>Autres actions</summary>'+x+'</details>';
+const details=(x,open=false)=>'<details'+(open?' open':'')+'><summary>Autres actions</summary>'+x+'</details>';
 function refinery(s){if(!s||s.denied||!s.available||s.scope!=='refinery')return panel('Raffinerie · diagnostic',refuse());const c=s.coverage||{};return panel('Raffinerie · diagnostic en lecture seule',table(['Indicateur','Population'],[['File de préparation',c.in_approval_queue],['Brouillons non préparés',c.unprepared_candidates],['Produits actifs à revoir',c.active_recheck]])+table(['Référence','Produit','Motif'],s.unprepared?.map(r=>[r.product_ref,r.name,r.reason?.label]))+table(['Référence','Produit','État'],s.recheck?.map(r=>[r.product_ref,r.name,r.work_status]))+table(['Référence','Produit','Certifié techniquement'],s.approval?.map(r=>[r.product_ref,r.name,r.certification?.certified===true?'Oui':r.certification?.certified===false?'Non':null])));}
 function renderGlobal(s,{ui={},product=null,refineryData=null}={}){if(!s||s.denied||!s.available||s.scope!=='global')return {body:refuse(),others:''};const E=R.make(s,ui), g=registry(E);let rendered=null;
  if(product){try{const e=D.make(s,product,product.productRef,ui);rendered=dossier(e).dossier(e.p);}catch{return {body:refuse(),others:''};}}
@@ -259,7 +259,18 @@ function marketDecisions(state){
  if(!rows.length&&!incoming.length)return '';
  return panel('Décisions du catalogue marché','<p role="status" data-catalog-decision-feedback></p><ul>'+items(incoming)+items(rows)+'</ul>');
 }
-function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])))};}
+function priceControls(page,search){
+ if(!page||!Number.isSafeInteger(page.limit)||page.limit<1||!Number.isSafeInteger(page.offset)
+    ||page.offset<0||page.offset%page.limit)return '';
+ const current=page.offset/page.limit+1;
+ return '<form data-catalog-price-search><label>Rechercher un prix <input name="priceSearch" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
+   +'<div aria-label="Pagination des prix">'
+   +(current>1?'<button type="button" data-catalog-price-page="'+(current-1)+'">Précédente</button>':'')
+   +'<span>Page '+current+'</span>'
+   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-price-page="'+(current+1)+'">Suivante</button>':'')
+   +'</div>';
+}
+function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',priceControls(d.readyPage,ui.priceSearch)+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
 async function load(fetchJson,req={}){
  if(req.mode==='market'){const s=await A.loadMarket(fetchJson,req.market,req.filters);return renderMarket(s,{...req.ui,canGlobal:false});}
  const s=await A.loadGlobal(fetchJson,req.filters);if(s.denied||!s.available)return {body:refuse(),others:''};

@@ -76,3 +76,14 @@ test('une première décision permet de rendre visible ou de masquer le produit'
   expect(adapter.decisionTarget(state,id,'disable')).toBe(state.exposure[0]);
   expect(adapter.decisionTarget({...state,canExpose:false},id,'enable')).toBeNull();
 });
+
+test('le lecteur Catalogue transmet recherche et page à la file de prix serveur', async () => {
+ const caps={role:'market_operator',destinations:['catalog'],markets:[{market_code:'KM',capabilities:['catalog.read']}]};
+ const read=jest.fn().mockResolvedValueOnce(caps).mockResolvedValueOnce({market_codes:['KM']})
+   .mockResolvedValueOnce({market:{code:'KM',currency:'KMF'},ready_to_sell:{
+     market:{code:'KM',currency:'KMF'},pagination:{offset:100,limit:100,total:250,has_more:true},items:[],
+   }});
+ const result=await adapter.loadMarket(read,'KM',{page:2,search:' lampe '});
+ expect(read.mock.calls.at(-1)[0]).toContain('/KM/catalog/exposure?price_page=2&price_search=lampe');
+ expect(result.ready.page).toMatchObject({offset:100,limit:100,has_more:true});
+});
