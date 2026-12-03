@@ -60,3 +60,7 @@ test('aucune lecture qualité sans bloc de réception actif',async()=>{
  const {fetch}=await mount();
  expect(fetch).not.toHaveBeenCalled();
 });
+
+test('aucun montage ni lecture C14 hors dossier de départ',async()=>{
+ const {fetch,app}=await mount();expect(app.querySelector('.dispatch-head')).toBeNull();expect(fetch).not.toHaveBeenCalled();
+});

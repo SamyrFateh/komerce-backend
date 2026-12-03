@@ -82,7 +82,34 @@
     if(!Number.isFinite(n)||n<=0||n>100000)return 'Renseigner un poids réel positif.';
     return '';
   }
+  function departure(H,c,existing){
+    const d=c.departure;
+    if(!H.canWrite||!d||!d.current()||!(H.markets||[]).includes(d.market))throw Error('Contexte de départ modifié.');
+    const ref=String(d.reference||'').trim();
+    if(!/^[a-z0-9_.:-]{3,96}$/i.test(ref))throw Error('Référence de dossier simple requise (3 à 96 caractères).');
+    const matches=(H.shipments||[]).filter(s=>s.market===d.market&&s.reference===ref);
+    if(existing?matches.length!==1:matches.length!==0)throw Error(existing?'Dossier ouvert absent ou ambigu.':'Ce dossier existe déjà.');
+    return {market:d.market,ref,code:String(d.code||'').trim()};
+  }
+  async function departureBox(W,H,c,send,remove){
+    const d=departure(H,c,true);
+    if(!d.code)throw Error('Scanner la KOMBOX fermée.');
+    const r=await W.run(send,W.resolveLabel(d.market,d.code));
+    if(!r.ok)throw Error((r.code?r.code+' · ':'')+r.message);
+    const after=departure(H,c,true);
+    if(after.market!==d.market||after.ref!==d.ref||after.code!==d.code)throw Error('Contexte de départ modifié.');
+    if(r.data?.label?.target_type!=='COMBOX'||!r.data.label.physical_unit_id)throw Error('Ce scan ne correspond pas à une KOMBOX.');
+    const boxes=(H.boxes||[]).filter(b=>b.market===d.market&&String(b.id)===String(r.data.label.physical_unit_id));
+    if(boxes.length!==1)throw Error('KOMBOX absente ou ambiguë dans la lecture serveur.');
+    const b=boxes[0];
+    if(remove?b.shipment!==d.ref||b.shipmentStage!=='hub_ready':!!b.shipment||!['PACKED','DISPATCHED'].includes(b.state))
+      throw Error(remove?'KOMBOX non rattachée à ce dossier ouvert.':'KOMBOX non fermée ou déjà rattachée.');
+    return {...d,unit:b.id};
+  }
   const GESTURES = {
+    'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{reference:d.ref,hub_unit_ids:[]})];},
+    'shipment-attach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,false);return [W.boxAttach(d.market,d.unit,{shipment_reference:d.ref})];},
+    'shipment-detach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,true);return [W.boxDetach(d.market,d.unit)];},
     engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
     'dir-pay': (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'payment', { proof_ref: val(c, '#dirPayProof'), amount: p.amount, currency: p.currency })]; },
     buy: (W, H, c, a, id) => [W.confirmPo(poRow(H, id).id, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') })],
@@ -142,6 +169,7 @@
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       for (const r of reqs) { const res = await deps.W.run(deps.send, r); if (!res.ok) return c.tell((res.code ? res.code + ' · ' : '') + res.message, true); }
       const closed=a==='seal'?{...activeScan}:null;
+      const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
       if(closed)activeScan=null;
       try {
         await deps.reread();
@@ -150,6 +178,13 @@
           if(!box||!['PACKED','DISPATCHED'].includes(box.state))return c.tell('Fermeture enregistrée ; état fermé non confirmé par la relecture. Actualisez la page.',true);
           if(deps.showManifest?.(box))return c.tell('KOMBOX fermée ; manifeste disponible.');
           return c.tell('KOMBOX fermée ; contenu relu. Document manifeste non disponible.',true);
+        }
+        if(departureReadback){
+          const d=departureReadback,fresh=deps.hub();
+          const ship=(fresh.shipments||[]).filter(s=>s.market===d.market&&s.reference===d.reference);
+          const box=(fresh.boxes||[]).filter(x=>x.market===d.market&&x.id===d.unit);
+          const confirmed=ship.length===1&&(a==='shipment-open'||(box.length===1&&(a==='shipment-attach'?box[0].shipment===d.reference&&box[0].shipmentStage==='hub_ready':box[0].shipment===null)));
+          if(!confirmed)return c.tell('Enregistré par le serveur ; résultat du départ non confirmé par la relecture. Actualisez la page.',true);
         }
         c.tell('Enregistré par le serveur ; lecture rafraîchie.');
       } catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }

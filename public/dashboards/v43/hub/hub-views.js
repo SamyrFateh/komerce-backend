@@ -25,8 +25,6 @@
     const bx = (H.boxes || []).map(b => opt(b.market + '|' + b.id, b.market + ' · ' + b.reference + ' · ' + (b.state || NP)));
     const fl = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id + '|' + f.from_unit_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP) + ' · ×' + (f.quantity == null ? NP : f.quantity)));
     const al = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP)));
-    const mk = (H.markets || []).map(c => opt(c, c));
-    const mkt = sel('market', 'Marché', mk, 'Aucun marché');
     return '<section class="card" data-v43-gestures><h2>Autres actions : gestes absents de la maquette</h2>'
       + block('preparePo', 'Achats : préparer la PO', inp('supplier_id', 'Fournisseur (identifiant)') + inp('procurement_hub_ref', 'Référence d’achat Hub') + '<label class="field">Lignes (identifiants, un par ligne)<textarea name="line_ids" rows="2"></textarea></label>' + go('preparePo', 'Préparer la PO'))
       + block('sentPo', 'Achats : déclarer la PO envoyée (preuve d’envoi non saisissable dans la maquette)', sel('po', 'PO', pos, 'Aucune PO') + inp('channel', 'Canal') + inp('supplier_order_id', 'Commande fournisseur') + inp('note', 'Note') + go('sentPo', 'Déclarer envoyée'))
@@ -36,9 +34,22 @@
         + '<label class="field">Type de code<select name="code_type">' + opt('EAN_GTIN', 'EAN / GTIN') + opt('SUPPLIER_BARCODE', 'Code-barres fournisseur') + opt('KOM_LOT_LABEL', 'Étiquette lot Komerce') + '</select></label>' + inp('proof_ref', 'Référence de preuve') + go('physicalCode', 'Confirmer le code'))
       + block('printArticles', 'Étiquetage : ouvrir l’impression des étiquettes article', sel('target', 'Article', al, 'Aucun article') + '<a class="btn" data-print="articles" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
       + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('relais_id', 'Relais (identifiant)') + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
-      + block('shipmentOpen', 'Expédition : ouvrir le dossier (aucune expédition côté maquette)', mkt + '<label class="field">Cartons (identifiants, un par ligne)<textarea name="hub_unit_ids" rows="2"></textarea></label>' + inp('reference', 'Référence du dossier') + go('shipmentOpen', 'Ouvrir le dossier'))
-      + block('boxShipment', 'Expédition : rattacher ou détacher un carton', sel('box', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('shipment_reference', 'Référence du dossier') + go('boxAttach', 'Rattacher') + go('boxDetach', 'Détacher'))
       + '</section>' + closed;
+  }
+  // C14 : uniquement les dossiers hub_ready réellement lus, dans le marché du poste.
+  // Un dossier vide ou multi-relais n'a pas de flux unique projeté.
+  function departurePanel(H,market,reference){
+    const ships=(H.shipments||[]).filter(s=>s.market===market), boxRows=(H.boxes||[]).filter(b=>b.market===market);
+    const s=ships.find(x=>x.reference===reference);
+    const included=s?boxRows.filter(b=>b.shipment===s.reference):[], free=boxRows.filter(b=>!b.shipment&&['PACKED','DISPATCHED'].includes(b.state));
+    const tiles=rows=>rows.map(b=>'<article class="dispatch-tile"><div class="dispatch-meta"><b class="code">'+E(b.reference)+'</b><div class="dispatch-numbers"><span>'+E(b.gross_weight_kg??NP)+' kg</span></div><small>'+E((b.contents||[]).map(c=>[c.relay,c.rail].filter(Boolean).join(' / ')).filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' · ')||NP)+'</small></div></article>').join('');
+    const writable=H.canWrite===true;
+    const nav='<div class="dispatch-navigation"><div><p class="dispatch-existing-title">Expéditions existantes</p><p class="muted">Dossiers ouverts du marché · relais et rail selon les KOMBOX réellement rattachées.</p></div><label class="field"><select data-c14-select aria-label="Sélectionner une expédition existante">'+opt('','Choisir un dossier')+ships.map(x=>'<option value="'+E(x.reference)+'"'+(x.reference===reference?' selected':'')+'>'+E(x.reference)+' · '+E(x.forwarder??NP)+'</option>').join('')+'</select></label></div>';
+    const create=writable?'<div class="row"><label class="field">Référence du dossier<input data-c14-reference autocomplete="off" maxlength="96"></label><button type="button" class="btn primary" data-c14="shipment-open">Créer une expédition</button></div>':'';
+    const current='<div class="row workspace-heading"><h2>'+(s?'Expédition '+E(s.reference):'Expédition à constituer')+'</h2></div>'+(s?'<div class="dispatch-summary"><div><small>Transitaire</small><b>'+E(s.forwarder??NP)+'</b></div><div><small>KOMBOX rattachées</small><strong>'+E(s.boxCount??NP)+'</strong></div><div><small>Mode de transport</small><b>'+E(s.mode??NP)+'</b></div></div><div class="dispatch-grid">'+(tiles(included)||'<div class="empty">Aucune KOMBOX rattachée dans la lecture.</div>')+'</div><p class="muted">Dossier en préparation · aucune remise physique attestée.</p><div class="footrow"><span class="grow"></span>'+(writable?'<button type="button" class="btn good" data-do="handover" data-id="'+E(s.reference)+'" disabled>Attester la remise Hub</button><small class="muted">Remise physique : raccordement C15 distinct.</small>':'')+'</div>':'<div class="empty">Choisir ou créer une expédition.</div>');
+    const scan=writable&&s?'<div class="scan"><label class="field">Scanner la KOMBOX fermée<input data-c14-scan autocomplete="off"></label><button type="button" class="btn primary" data-c14="shipment-attach">Ajouter</button><button type="button" class="btn" data-c14="shipment-detach">Retirer</button></div>':'';
+    const available='<div class="row workspace-heading"><h2>KOMBOX fermées à expédier</h2></div><div class="dispatch-grid">'+(tiles(free)||'<div class="empty">Aucune KOMBOX fermée non affectée dans la lecture du marché.</div>')+'</div>'+scan+'<p data-c14-status role="status"></p>';
+    return {nav,create,current,available};
   }
   /** Document de consultation imprimable, issu de la dernière relecture du dossier Hub.
    * Pas de numéro/version de manifeste, auteur ou date de fermeture inventés ; pas de QR, UUID ni données client.
@@ -110,6 +121,6 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  const api = { departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -189,3 +189,36 @@ test('réception V3 sur le dossier PO : variantes exactes, quantités et preuve,
   refuse=false;await submit.click();await expect(page.locator('#toast')).toContainText('Enregistré par le serveur');
   expect(writes).toHaveLength(2);expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
 });
+
+test('C14 : création du dossier vide depuis le poste de constitution, refus sans effacer la référence',async({page})=>{
+ const writes=[];let refuse=true;
+ await mountHub(page,{role:'agent_hub',seed,writes,onLabel:u=>u.searchParams.get('code')==='QR-C14'?{status:200,json:{label:{target_type:'COMBOX',physical_unit_id:'box-KM-AJ01-M-001'}}}:{status:404,json:{code:'HUB_LABEL_NOT_FOUND'}},patch:api=>{patch(api);const d=api.dossiers.KM;d.open_shipments=[];const b=d.boxes.find(x=>x.reference==='KM-AJ01-M-001');b.state='PACKED';b.shipment_ref=null;b.shipment_stage=null;},onWrite:async(path,body,api)=>{
+  if(refuse)return {status:409,json:{code:'SHIPMENT_CONFLICT',error:'Dossier refusé'}};
+  const d=api.dossiers.KM,b=d.boxes.find(x=>x.reference==='KM-AJ01-M-001');
+  if(path.endsWith('/boxes/shipment'))d.open_shipments=[{reference:body.reference,forwarder_name:null,transport_mode:null,box_count:0}];
+  else if(path.endsWith('/detach')){b.shipment_ref=null;b.shipment_stage=null;d.open_shipments[0].box_count=0;}
+  else if(path.endsWith('/shipment')){b.shipment_ref=body.shipment_reference;b.shipment_stage='hub_ready';d.open_shipments[0].box_count=1;}
+  return {status:201,json:{ok:true,result:{reference:body.reference,stage:'hub_ready'}}};
+ }});
+ const ship=page.locator('[data-do=open][data-id="ship:KM|AJ01|SEA"]');
+ // Depuis le Kanban opérations, le flux correspondant à la KOMBOX fermée.
+ await page.locator('[data-do=hub-review-tab][data-id=operations]').click();
+ await ship.first().click();
+ await page.locator('[data-c14-reference]').fill('EXP-C14');
+ await page.locator('[data-c14="shipment-open"]').click();
+ await expect(page.locator('[data-c14-status]')).toContainText('SHIPMENT_CONFLICT');
+ await expect(page.locator('[data-c14-reference]')).toHaveValue('EXP-C14');
+ refuse=false;await page.locator('[data-c14="shipment-open"]').click();
+ await expect(page.locator('[data-c14-select] option[value="EXP-C14"]')).toHaveCount(1);
+ expect(writes).toEqual([1,2].map(()=>({method:'POST',path:OPS+'KM/boxes/shipment',body:{hub_unit_ids:[],reference:'EXP-C14'}})));
+ await expect(page.locator('[data-c14-select]')).toHaveValue('EXP-C14');
+ await page.locator('[data-c14-scan]').fill('INCONNU');await page.locator('[data-c14="shipment-attach"]').click();
+ await expect(page.locator('[data-c14-status]')).toContainText('HUB_LABEL_NOT_FOUND');expect(writes).toHaveLength(2);
+ await page.locator('[data-c14-scan]').fill('QR-C14');await page.locator('[data-c14="shipment-attach"]').click();
+ await expect(page.locator('.dispatch-panel').first()).toContainText('KM-AJ01-M-001');
+ expect(writes[2]).toEqual({method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/shipment',body:{shipment_reference:'EXP-C14'}});
+ await expect(page.locator('[data-do=handover]')).toBeDisabled();
+ await page.locator('[data-c14-scan]').fill('QR-C14');await page.locator('[data-c14="shipment-detach"]').click();
+ await expect(page.locator('.dispatch-panel').first()).not.toContainText('KM-AJ01-M-001');
+ expect(writes[3]).toEqual({method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/detach',body:{}});
+});
