@@ -162,13 +162,14 @@
     'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<div id="v43-custody-actions"><p class="muted">Lecture des habilitations de garde…</p></div>' : panel('Garde cash', np('marché et lecture de garde requis.')),
     'Détail des rapprochements': rapprochements,
     'Détail de la refacturation': factures,
+    'Contre-écritures de garde': s => root.V43CustodyReversalActions?.eligible(s) ? '<section class="panel" id="v43-custody-reversal-actions"><p class="muted">Lecture des preuves de garde…</p></section>' : panel('Contre-écritures de garde', np('décision centrale requise.')),
     'Gérer les règlements marché': s => root.V43MarketSettlementActions?.eligible(s) ? '<section class="panel" id="v43-market-settlement-actions"><p class="muted">Lecture des règlements…</p></section>' : panel('Règlements marché', np('marché et habilitation requis.')),
     'Gérer les factures Hub': s => s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)) ? '<section class="panel" id="v43-hub-invoice-actions"><p class="muted">Lecture du relevé…</p></section>' : panel('Factures Hub', np('actes réservés au poste central.')),
   };
   function render(el, s, tab, period) {
     const ref = root.V43FinanceReference(env(s, tab, period));
     // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
-    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
     const body = tab === 'Clôtures & exports' ? components.tabs(TABS, tab) + closing(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();

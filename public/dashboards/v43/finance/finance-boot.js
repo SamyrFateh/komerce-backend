@@ -13,6 +13,18 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (tab === 'Contre-écritures de garde') {
+      const host=main.querySelector('#v43-custody-reversal-actions'),actions=window.V43CustodyReversalActions;
+      if(host && actions?.eligible(state)) {
+        try {
+          void actions.mount({root:host,document,fetch,state,storage:window.localStorage,locks:window.navigator.locks,
+            uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}}).catch(()=>{
+              if(host.isConnected)host.textContent='Contre-écritures non disponibles ou accès refusé.';
+            });
+        } catch { host.textContent='Reprise persistante indisponible.'; }
+      }
+      return;
+    }
     if (tab === 'Gérer les règlements marché') {
       const host=main.querySelector('#v43-market-settlement-actions'),actions=window.V43MarketSettlementActions;
       if(host && actions?.eligible(state)) {
