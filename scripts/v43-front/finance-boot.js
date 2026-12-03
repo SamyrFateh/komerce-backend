@@ -13,6 +13,18 @@
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (tab === 'Gérer les règlements marché') {
+      const host=main.querySelector('#v43-market-settlement-actions'),actions=window.V43MarketSettlementActions;
+      if(host && actions?.eligible(state)) {
+        try {
+          void actions.mount({root:host,document,fetch,state,storage:window.localStorage,locks:window.navigator.locks,
+            uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}}).catch(()=>{
+              if(host.isConnected)host.textContent='Règlements non disponibles ou accès refusé.';
+            });
+        } catch { host.textContent='Reprise persistante indisponible.'; }
+      }
+      return;
+    }
     if (tab === 'Gérer les factures Hub') {
       const host=main.querySelector('#v43-hub-invoice-actions'),actions=window.V43FinanceInvoiceActions;
       if(host && actions?.eligible(state))void actions.mount({root:host,document,fetch,state,
