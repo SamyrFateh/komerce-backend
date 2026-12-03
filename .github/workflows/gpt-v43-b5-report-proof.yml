@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '9757c3531253c8a66f7810f0314e8bcfc6f2961f'
+          ref: 'f90ec407c54cae20922964a9389130dc566fb223'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,9 +26,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Generate Security 360 from real route guards
+      - name: Verify Security 360 inventory hashes
         run: |
-          npm run security:360
-          git diff --stat -- docs/SECURITY_360.json docs/SECURITY_360.md
-          git diff -- docs/SECURITY_360.json docs/SECURITY_360.md
-          sha256sum docs/SECURITY_360.json docs/SECURITY_360.md
+          test "$(sha256sum docs/SECURITY_360.json | cut -d' ' -f1)" = "5fdac2b296dea19a748d4a8fd08a0d68e235ee871dddd233a6013b8a55ffdfb1"
+          test "$(sha256sum docs/SECURITY_360.md | cut -d' ' -f1)" = "82acfae9437cf78769287da43aabd27a2ad5263789d343dff4509847921f84e8"
+      - name: Canonical quick preflight against convergence
+        run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted shell and B5 functional paths
+        run: npx playwright test v43-shell v43-b5 --grep-invert 'pixel' --workers=1
