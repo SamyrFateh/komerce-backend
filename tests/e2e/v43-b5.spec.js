@@ -31,33 +31,74 @@ const {compare}=require('./pixel-v42/diff');
 const REF=path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html');
 const OUT=path.join(__dirname,'../../docs/recette/v43-r1/pixel');
 const fs=require('fs');
-for(const [id,tab] of [['docs',''],['settings',''],['providers','']]){
- test('pixel B5/'+id,async({browser})=>{
+const pixelCases=[
+ ['docs',''],['settings',''],['providers',''],['users',''],['markets',''],
+ ['communications','Documents émis','communications-documents'],
+ ['communications','Notifications émises','communications-notifications'],
+ ['communications','Suivi des émissions','communications-suivi']
+];
+for(const [id,tab,label=id] of pixelCases){
+ test('pixel B5/'+id+(tab?' · '+tab:''),async({browser})=>{
   test.skip(!process.env.PIXEL_V43,'mesure de provenance finale');
   const c1=await browser.newContext({viewport:{width:1440,height:900}}),c2=await browser.newContext({viewport:{width:1440,height:900}});
   try{
    const pm=await c1.newPage(),pa=await c2.newPage();
    await pm.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));await pm.goto('file://'+REF);
    const fixture=await pm.evaluate(({id,tabName})=>{
-    role='admin';market='KM';page=id;tab=tabName;render();
-    return {destinations:rights[role].slice(),config:{market_code:'KM',name:markets.KM[0],created_at:'Non chargée'},
+    role='admin';market=['users','markets','communications'].includes(id)?'ALL':'KM';page=id;tab=tabName;render();
+    const teamRows=id==='markets'?mkRows.map(row=>({market:{code:row.code},members:row.lead?[{full_name:row.lead,is_operating_lead:true}]:[]})):
+      Object.entries(auditTeams).map(([code,rows])=>({market:{code},members:rows.map(row=>({full_name:row.name,user_role:row.profile,status:row.state}))}));
+    const marketRows=id==='markets'?mkRows.map(row=>({code:row.code,name:row.name,currency:row.currency,lifecycle_status:row.status,assignment_status:row.assignment})):[];
+    const users=id==='users'?l5UserList().map(u=>({full_name:u.name,email:u.email,role:u.role,market_scopes:u.scopes.map(code=>({market_code:code})),account_activation_required:u.state==='Invitation préparée'})):[];
+    const communications=id==='communications'?ccScoped().map((row,i)=>({
+      id:(row.kind==='doc'?'transaction':row.channel==='In-app'?'inapp':'outbound')+':11111111-1111-4111-8111-'+String(i).padStart(12,'0'),
+      kind:row.kind,category:row.cat,market_code:row.m,reference:row.id,client_id:row.client,order_reference:row.ord,
+      emitted_at:row.date.replace(' ','T')+':00Z',state:row.state,event:row.event,channel:row.channel,amount:row.amount
+    })):[];
+    return {destinations:rights[role].slice(),users,marketRows,teamRows,communications,config:{market_code:'KM',name:markets.KM[0],created_at:'Non chargée'},
       network:{market:{code:'KM'},relais:(auditRelays.KM||[]).map(r=>({name:r.name,address:r.address,is_active:r.state==='Actif'}))},
       certifications:{providers:id==='providers'?[...document.querySelectorAll('#main .table tbody tr')].map(tr=>{const cells=[...tr.cells].map(td=>td.innerText);return{provider:cells[0],records:[{capability:cells[1],highest_proof:cells[2],runtime_decision:null}]};}):[]}};
    },{id,tabName:tab});
    await pa.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));
    await pa.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
     if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
-    if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:{...caps,destinations:fixture.destinations}});
+    if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:{...caps,destinations:fixture.destinations,markets:['KM','CM','CG'].map(market_code=>({market_code,capabilities:[]}))}});
     if(u.pathname.endsWith('/config'))return r.fulfill({json:fixture.config});
     if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:fixture.network});
     if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:fixture.certifications});
+    if(u.pathname==='/api/admin/users'){const users=fixture.users.filter(u0=>u0.role===u.searchParams.get('role'));return r.fulfill({json:{users,total:users.length}});}
+    if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:fixture.marketRows}});
+    if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:fixture.teamRows}});
+    if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:null,total:fixture.communications.length,records:fixture.communications}});
     return r.fulfill({status:404});});
-   await pa.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');await expect(pa.locator('#main section.panel').first()).toBeVisible();
+   await pa.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');await expect(pa.locator('#main > *').first()).toBeVisible();
+   if(id==='communications'&&tab!=='Documents émis')await pa.getByRole('button',{name:tab,exact:true}).click();
    for(const p of [pm,pa]){await p.evaluate(()=>document.fonts.ready);await p.addStyleTag({content:'::-webkit-scrollbar{display:none}html{scrollbar-width:none}'});}
    const a=await pm.locator('#main').screenshot(),b=await pa.locator('#main').screenshot();
-   const result=compare(a,b,path.join(OUT,'b5--'+id+'.diff.png'));
-   fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'b5--'+id+'.json'),JSON.stringify({id, ...result, residuals:['En-tête/contexte et pied prototype retirés ; accès Golden réel, sans panneau de simulation.','Certifications : décision runtime absente affichée Non projeté ; la fixture reprend seulement les libellés de preuve du DOM de référence. Le registre est global.']},null,2));
-   console.log('B5 PIXEL '+id+' '+JSON.stringify(result));
+   const result=compare(a,b,path.join(OUT,'b5--'+label+'.diff.png'));
+   // Compare homologous panels without masking content. Keep the whole-page measurement above.
+   const mockPanels=pm.locator('#main > section.panel');
+   const appPanels=pa.locator('#main > section.panel');
+   const panelCount=await mockPanels.count();
+   await expect(appPanels).toHaveCount(panelCount);
+   const panels=[];
+   for(let i=0;i<panelCount;i++){
+    const title=await mockPanels.nth(i).locator('h2').innerText();
+    if(id!=='users')await expect(appPanels.nth(i).locator('h2')).toHaveText(title);
+    panels.push({title,...compare(await mockPanels.nth(i).screenshot(),await appPanels.nth(i).screenshot())});
+   }
+   const residuals={
+    docs:['Mention de maquette en pied retirée.','Lien du cockpit raccordé et notice adaptée.'],
+    settings:['Mention de maquette en pied retirée.'],
+    users:['États d’activation issus du registre serveur, actions indisponibles et mentions de simulation retirées.'],
+    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non projeté. Les actions d’écriture restent indisponibles.'],
+    communications:['Identifiants canoniques typés, horodatage avec secondes et libellés de statut serveur. Mention de simulation remplacée par la notice du registre.'],
+    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non projeté.','Notice de raccordement remplacée par la source effectivement consultée.']
+   };
+   const report={id,tab,...result,panels,residuals:residuals[id]};
+   fs.mkdirSync(OUT,{recursive:true});
+   fs.writeFileSync(path.join(OUT,'b5--'+label+'.json'),JSON.stringify(report,null,2));
+   console.log('B5 PIXEL '+id+' '+JSON.stringify(report));
   }finally{await c1.close();await c2.close();}
  });
 }

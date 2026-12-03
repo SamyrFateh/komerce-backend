@@ -186,7 +186,7 @@ function extractCommunications(js,ast,sha){
  t("state-label","esc(ccStatus[r.state])","esc(ccStatus[r.state]||r.state)");
  t("category-label","const cats=d?ccDocTypes:n?ccNotifTypes:[...ccDocTypes,...ccNotifTypes];","const cats=d?ccDocTypes:n?[...ccNotifTypes,'Autre événement']:[...ccDocTypes,...ccNotifTypes,'Autre événement'];");
  t("document-ref","r.event||r.id","r.event||r.reference||r.id");
- t("detail-ref","'Détail · '+esc(chosen.id)","'Détail · '+(chosen.reference||chosen.id)");
+ t("detail-ref","'Détail · '+esc(chosen.id)","'Détail · '+esc(chosen.reference||chosen.id)");
  t("detail-canonical-id","[['Client',chosen.client]","[['Référence',chosen.reference||chosen.id],['Client',chosen.client]");
  t("search-ref","[r.id,r.client,r.ord,r.cat,r.event,r.m]","[r.id,r.reference,r.client,r.ord,r.cat,r.event,r.m]");
  t('statuses',"resolved:'Résolu (in-app)'","resolved:'Résolu (in-app)',pending:'En attente',link_generated:'Lien généré (pas un envoi)',unknown:'Non projeté'");

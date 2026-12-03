@@ -103,7 +103,7 @@ test('B5 communications : stable identity, exact scope and source projection',as
  expect(await a.load(fetch,{caps:delegated,id:'communications',market:'CG'})).toEqual({denied:true});expect(fetch).not.toHaveBeenCalled();
  const s=await a.load(fetch,{caps:delegated,id:'communications',market:'KM'});
  expect(s.communicationRows[0]).toMatchObject({id,reference:'FAC-1',pdfReady:false});
- jest.isolateModules(()=>require(path.join(V43,'communications','b5-reference.js')));
+ jest.isolateModules(()=>require('../../public/dashboards/v43/communications/b5-reference.js'));
  const h=globalThis.V43B5Reference({...s,communicationSelected:id}).body();
  expect(h).toContain('FAC-1');expect(h).not.toContain('data-b5-cc-download=');
  const central=await a.load(fetch,{caps,id:'communications',market:'KM'});
@@ -112,4 +112,32 @@ test('B5 communications : stable identity, exact scope and source projection',as
  expect(wrong.communicationRows).toBeNull();
  const incomplete=await a.load(async()=>({records:[],total:1,market_code:'KM'}),{caps,id:'communications',market:'KM'});
  expect(incomplete.communicationRows).toBeNull();
+});
+
+test('B5 communications : registre complet après 2000 émissions',async()=>{
+ const records=Array.from({length:2101},(_,i)=>({
+  id:'invoice:11111111-1111-4111-8111-'+String(i).padStart(12,'0'),
+  kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-'+i
+ }));
+ const read=jest.fn(async url=>{
+  const {searchParams}=new URL(url,'https://komerce.test');
+  expect(searchParams.get('market')).toBe('KM');
+  const limit=Number(searchParams.get('limit'));
+  const offset=Number(searchParams.get('offset'));
+  return{records:records.slice(offset,offset+limit),total:records.length,market_code:'KM'};
+ });
+ const result=await a.load(read,{caps,id:'communications',market:'KM'});
+ expect(result.communicationRows).toHaveLength(2101);
+ expect(result.communicationRows.at(-1).reference).toBe('FAC-2100');
+ expect(read).toHaveBeenCalledTimes(11);
+});
+
+test('B5 communications : référence documentaire échappée dans le titre',()=>{
+ const id='invoice:11111111-1111-4111-8111-111111111111';
+ const state=a.build({caps,id:'communications',market:'KM',data:{communications:[
+  {id,kind:'doc',category:'Facture',market_code:'KM',reference:'FACT <A> & B'}
+ ]}});
+ jest.isolateModules(()=>require('../../public/dashboards/v43/communications/b5-reference.js'));
+ const html=globalThis.V43B5Reference({...state,communicationSelected:id}).body();
+ expect(html).toContain('<h2>Détail · FACT &lt;A&gt; &amp; B</h2>');
 });

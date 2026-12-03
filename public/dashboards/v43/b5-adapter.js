@@ -90,16 +90,20 @@ function projectCommunications(raw,market,codes,isCentral){
  return rows;
 }
 async function loadCommunications(fetchJson,market){
- const rows=[];let total=null;
- for(let page=0;page<20;page++){
-  const result=await fetchJson('/api/admin/communications?limit=100&offset='+rows.length+(market==='ALL'?'':'&market='+encodeURIComponent(market)));
+ const rows=[];
+ const limit=200;
+ const scope=market==='ALL'?'':'&market='+encodeURIComponent(market);
+ let total=null;
+ do {
+  const offset=rows.length;
+  const result=await fetchJson('/api/admin/communications?limit='+limit+'&offset='+offset+scope);
   if(!Array.isArray(result?.records)||!Number.isSafeInteger(result.total)||result.total<0||result.market_code!==(market==='ALL'?null:market))return null;
   if(total!==null&&total!==result.total)return null;
-  total=result.total;rows.push(...result.records);
-  if(rows.length===total)return rows;
-  if(rows.length>total||!result.records.length)return null;
- }
- return null; // No partial register masquerading as an exhaustive summary.
+  if(result.records.length!==Math.min(limit,result.total-offset))return null;
+  total=result.total;
+  rows.push(...result.records);
+ } while(rows.length<total);
+ return rows;
 }
 function build({caps,id,market='ALL',tab='',data={}}){
   if(!ids.includes(id)||!allowed(caps,id)||(id==='users'&&!central(caps)))return{denied:true};
