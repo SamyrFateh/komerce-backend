@@ -8,7 +8,7 @@
  * @outputs       session_capability_projection
  * @depends       none
  * @used-by       routes/market-delegation-session.js
- * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry
+ * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry, dashboard_global_access_grants
  * @db-write      none
  * @db-txn        none
  * @doctrine      capability_is_the_authority_not_role, relay_id_is_server_boundary, read_only_projection, front_shows_only_what_server_allows
@@ -44,13 +44,19 @@ const CONTEXTUAL_RULES = Object.freeze({ purchase: { roles: ['admin'] } });
 function contextualFor({ role }) { return Object.entries(CONTEXTUAL_RULES).filter(([, r]) => r.roles.includes(role)).map(([d]) => d); }
 
 /** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
-function destinationsFor({ role, markets }) {
+function destinationsFor({ role, markets, financePosting = false, financeMarkets }) {
   if (!role || role === 'client') return [];
   const held = new Set(markets.flatMap(m => m.capabilities));
   const out = new Set();
   if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
   for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
     if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated) && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
+  }
+  // Projection d'accès au poste Finance, pas une autorité de règlement.
+  // Le writer B4 revalide rôle et grant à chaque demande.
+  if (role === 'finance') {
+    if (financePosting || financeMarkets?.length) out.add('cash');
+    else if (Array.isArray(financeMarkets)) out.delete('cash');
   }
   return DESTINATION_ORDER.filter(d => out.has(d));
 }
@@ -102,6 +108,24 @@ async function getSessionCapabilities(db, { userId }) {
   } else {
     markets = await readMembershipCapabilities(db, userId);
   }
+  // Miroir de requireWorkspaceReadAccess/financePostingAuthority :
+  // grant dashboard global explicite, jamais déduit du rôle Finance.
+  let financePosting = false, financeMarkets = [];
+  if (user.role === 'finance') {
+    const { rows: grants } = await db.query(
+      'SELECT 1 FROM dashboard_global_access_grants WHERE user_id = $1 AND revoked_at IS NULL LIMIT 1', [userId]);
+    financePosting = grants.length > 0;
+    const { rows: active } = await db.query(
+      'SELECT code AS market_code FROM markets WHERE is_active = TRUE ORDER BY code');
+    const activeCodes = [...new Set(active.map(r => r.market_code))];
+    const byCode = new Map(markets.map(m => [m.market_code, m]));
+    financeMarkets = activeCodes.filter(code => financePosting || byCode.get(code)?.capabilities.includes('finance.read'));
+    if (financePosting) {
+      // Préserver les capabilities déléguées ; aucun grant synthétique.
+      for (const code of financeMarkets) if (!byCode.has(code)) byCode.set(code, { market_code: code, capabilities: [] });
+      markets = [...byCode.values()].sort((a,b) => a.market_code.localeCompare(b.market_code));
+    }
+  }
   let relay = null;
   if (user.relais_id) {
     const { rows } = await db.query(
@@ -110,8 +134,8 @@ async function getSessionCapabilities(db, { userId }) {
     if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name, market_code: rows[0].market_code || null };
   }
   const role = user.role;
-  const destinations = destinationsFor({ role, markets });
-  return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }) };
+  const destinations = destinationsFor({ role, markets, financePosting, financeMarkets });
+  return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }), financePosting, financeMarkets };
 }
 
 module.exports = { getSessionCapabilities, destinationsFor, contextualFor, CONTEXTUAL_RULES, DESTINATION_RULES, DESTINATION_ORDER };

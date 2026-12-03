@@ -30,7 +30,7 @@ router.get('/session/capabilities', authenticate, async (req, res, next) => {
     const projection = await getSessionCapabilities(db, { userId: req.user.id });
     if (!projection) return res.status(401).json({ error: 'Session inconnue', code: 'AUTH_REQUIRED' });
     if (!projection.destinations.length) return res.status(403).json({ error: 'Aucune destination du back-office pour ce profil.', code: 'NO_BACK_OFFICE_ACCESS' });
-    return res.json({ role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations });
+    return res.json({ role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, financePosting: projection.financePosting, financeMarkets: projection.financeMarkets });
   } catch (err) {
     next(err);
   }

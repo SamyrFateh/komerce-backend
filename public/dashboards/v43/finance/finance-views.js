@@ -30,6 +30,8 @@
   }
   function valider(s) {
     const w = s.workspace, parts = [];
+    if (s.role === 'finance' && s.caps?.financePosting === true) parts.push('<section class="panel" id="v43-supplier-payments" aria-label="Règlements fournisseurs"><p class="muted">Lecture de la file Finance…</p></section>');
+    if (s.market === 'ALL') return parts.join('');
     parts.push(s.rights.central ? (s.settlements ? panel('Règlements de marché', tbl(['Montant', 'État', 'Source', 'Demandé', 'Payé', 'Référence de paiement', 'Reçu'], s.settlements.rows.map(r => [mon(r.amount), st(r.status), esc(r.source || '—'), day(r.requestedAt), day(r.paidAt), esc(r.paymentReference || '—'), day(r.receivedAt)]))) : panel('Règlements de marché', np('lecture non fournie par le serveur.'))) : panel('Règlements de marché', np('réservés à la finance centrale.')));
     parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Déclaré', 'Reçu', 'Contrôlé', 'De', 'Vers', 'Destination', 'Preuve / motif'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), mon(t.received), mon(t.controlled), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || t.refusal || '—')]))) : '');
     return parts.join('');
@@ -100,10 +102,10 @@
   }
   function env(s, tab, period) {
     const w = s.workspace, cur = s.customerCash && s.customerCash.native[0] && s.customerCash.native[0].currency;
-    const name = w && w.market ? plain(w.marketName || w.market) : s.market;
+    const name = s.market === 'ALL' ? 'Finance centrale' : w && w.market ? plain(w.marketName || w.market) : s.market;
     const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : NP; };
     return {
-      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? (s.caps.destinations || []).concat(s.caps.contextual || []) : [] }, markets: { [s.market]: [name, cur || ''] }, visible: [s.market],
+      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? (s.caps.destinations || []).concat(s.caps.contextual || []) : [] }, markets: { [s.market]: [name, cur || ''] }, visible: s.market === 'ALL' ? [] : [s.market],
       scopeLabel: () => esc(name) + (cur ? ' · ' + esc(cur) : ''),
       metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
       notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),

@@ -16,11 +16,13 @@
     if (!$caps || !($caps.destinations || []).includes('cash')) return [];
     if ($caps.role === 'admin') return ($caps.markets || []).map($mk => $mk.market_code);
     if ($caps.role === 'market_operator') return ($caps.markets || []).filter($mk => ($mk.capabilities || []).includes('finance.read')).map($mk => $mk.market_code);
+    if ($caps.role === 'finance') return Array.isArray($caps.financeMarkets) ? [...new Set($caps.financeMarkets)] : [];
     if ($caps.role === 'agent_relais') return $caps.relay && $caps.relay.market_code ? [$caps.relay.market_code] : [];
     return [];
   }
   /** Lectures permises par rôle (miroir des gardes serveur) : le journal est refusé à l'agent relais, règlements et PSP à la finance centrale (admin). */
   const rightsOf = role => ({ journal: role !== 'agent_relais', central: role === 'admin' });
+  const canPost = caps => caps?.role === 'finance' && caps.financePosting === true && caps.destinations?.includes('cash');
   const money = ($v, cur) => ($v == null ? null : { amount: String($v), currency: cur || null });
   function workspace($w) {
     if (!$w) return null;
@@ -74,10 +76,11 @@
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
-    if (!scopes.length) return { denied: true };
-    if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
+    const queueOnly = scopes.length === 0 && market === 'ALL' && canPost($caps);
+    if (!scopes.length && !queueOnly) return { denied: true };
+    if (!queueOnly && !scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
     const d = data || {};
-    return { denied: false, role: $caps.role, scopes, market, rights: rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
+    return { denied: false, role: $caps.role, scopes, market, rights: queueOnly ? { journal: false, central: false } : rightsOf($caps.role), workspace: workspace(d.workspace), customerCash: customerCash(d.finance), journal: journal(d), settlements: settlements(d.settlements), hubInvoice: hubInvoice(d.hubInvoice), psp: psp(d.psp), loaded: Object.keys(d).filter(k => d[k]) };
   }
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
   const monthBounds = now => { const y = now.getUTCFullYear(), m = now.getUTCMonth(); const f = d => d.toISOString().slice(0, 10); return { from: f(new Date(Date.UTC(y, m, 1))), to: f(new Date(Date.UTC(y, m + 1, 1))), month: m + 1, year: y }; };
@@ -85,7 +88,10 @@
   async function load(fetchJson, { market } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     const scopes = scopesFor(caps);
-    if (!scopes.length) return { denied: true, caps, data: {} };
+    if (!scopes.length) {
+      if (!market && canPost(caps)) return { ...build({ caps, market: 'ALL', data: {} }), caps, data: {} };
+      return { denied: true, caps, data: {} };
+    }
     const code = market || scopes[0];
     if (!scopes.includes(code)) return { ...build({ caps, market: code }), caps, data: {} };
     const encoded = encodeURIComponent(code);
@@ -98,7 +104,7 @@
   }
   /** Lecture d'un onglet à la demande (GET), uniquement ce que le rôle peut lire ; le résultat complète `data`. */
   async function loadTab(fetchJson, rs, tabName, now, { page = 1 } = {}) {
-    if (!rs || rs.denied) return rs;
+    if (!rs || rs.denied || rs.market === 'ALL') return rs;
     const tab = { 'Détail PSP': 'PSP', 'Détail des rapprochements': 'Rapprochements', 'Détail de la refacturation': 'Factures internes Hub' }[tabName] || tabName;
     const code = encodeURIComponent(rs.market), data = { ...rs.data }, r = rs.rights;
     const j = v => optional(fetchJson, WS + code + '/journal/' + v);

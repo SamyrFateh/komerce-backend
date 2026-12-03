@@ -15,12 +15,14 @@ const { destinationsFor, contextualFor } = require('../../services/session-capab
 const app = express();
 app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
 
-function setDb({ role, relais_id = null, central = [], memberships = [], relay = null }) {
+function setDb({ role, relais_id = null, central = [], memberships = [], relay = null, financeGlobal = false, active = [] }) {
   db.query.mockImplementation(async sql => {
     const s = String(sql);
     if (s.includes('FROM users')) return { rows: [{ role, relais_id }] };
     if (s.includes('FROM relais')) return { rows: relay ? [relay] : [] };
     if (s.includes('FROM assignment_memberships')) return { rows: memberships };
+    if (s.includes('FROM dashboard_global_access_grants')) return { rows: financeGlobal ? [{ exists: 1 }] : [] };
+    if (s.includes('FROM markets WHERE is_active = TRUE')) return { rows: active.map(market_code => ({ market_code })) };
     return { rows: central.map(market_code => ({ market_code })) };
   });
 }

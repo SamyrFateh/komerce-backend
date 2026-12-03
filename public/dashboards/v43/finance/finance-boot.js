@@ -1,4 +1,4 @@
-/** Démarrage de Finance & comptabilité V43 (lectures seules) : capacités serveur, lecture du marché, onglets à la demande. Refus : message neutre, rien de simulé. */
+/** Démarrage de Finance & comptabilité V43 (lectures et composant B4 partagé) : capacités serveur, lecture du marché, onglets à la demande. Refus : message neutre, rien de simulé. */
 (async function () {
   'use strict';
   const main = document.getElementById('main');
@@ -8,11 +8,20 @@
     return r.json();
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Finance non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux lectures financières.</p></section>'; };
-  let tab = 'Synthèse', state = null, busy = false;
+  let tab = 'Synthèse', state = null, busy = false, posting = false;
   let pspMonth = new Date().toISOString().slice(0, 7);
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
+    if (tab !== 'À valider' || state.role !== 'finance' || state.caps?.financePosting !== true) return;
+    const host = main.querySelector('#v43-supplier-payments');
+    if (!host) return;
+    const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
+    if (!mount) { host.textContent = 'File Finance indisponible.'; return; }
+    void mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
+      onBusyChange: value => { posting = value; } }).catch(() => {
+        if (host.isConnected) host.textContent = 'Lecture de la file Finance impossible.';
+      });
   };
   async function loadCurrent(page = 1) {
     try {
@@ -28,9 +37,10 @@
   try {
     state = await window.V43FinanceAdapter.load(fetchJson, {});
     if (state.denied) { denied(); return; }
+    if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
     draw();
     document.addEventListener('click', async ev => {
-      if (busy) return;
+      if (busy || posting) return;
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const metric = ev.target.closest && ev.target.closest('[data-km-metric]');
@@ -46,7 +56,7 @@
       } finally { busy = false; }
     });
     document.addEventListener('change', async ev => {
-      if (busy || !ev.target) return;
+      if (busy || posting || !ev.target) return;
       if (ev.target.id === 'psp-month') {
         const m = ev.target.value;
         if (!['PSP', 'Détail PSP'].includes(tab) || !state.rights.central || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return;

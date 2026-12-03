@@ -21,7 +21,7 @@
     const name = me && me.full_name;
     return {
       denied: false, role: mapped[0], serverRole: caps.role, label: name ? name + ' · ' + mapped[1] : mapped[1],
-      rights: { [mapped[0]]: destinations }, destinations, page: destinations[0],
+      rights: { [mapped[0]]: destinations }, destinations, page: caps.role === 'finance' && destinations.includes('cash') ? 'cash' : destinations[0],
       marketCodes: codes, marketsAvailable: true, market: codes.length > 1 ? 'ALL' : codes[0] || 'ALL',
       capabilities: Object.fromEntries(markets.map(m => [m.market_code, [...m.capabilities]])), relay: caps.relay || null, central: caps.central === true,
     };

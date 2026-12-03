@@ -211,14 +211,16 @@
   // Central B4 workstation, separate from the market journal. No provider
   // request is initiated here; the existing supplier settlement writer records
   // a debit/refund already attested by its evidence.
-  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user}={}) {
+  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user,variant='canonical',onBusyChange=()=>{}}={}) {
     if(user?.role!=='finance')return;
     const prefix='/api/purchasing/supplier-payments';
-    let offset=0,pending=false,seq=0;
+    const v43=variant==='v43', cls=(canonical,compact)=>v43?compact:canonical;
+    let offset=0,pending=false,seq=0,blocked=false;
+    let submitControls=[];
     async function request(url,body) {
       const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'include',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
       const data=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(data.error||'HTTP '+r.status);
+      if(!r.ok)throw Object.assign(new Error(data.error||'HTTP '+r.status),{status:r.status});
       return data;
     }
     const identity={};root.__supplierFinanceIdentity=identity;
@@ -228,18 +230,26 @@
       const data=await request(prefix+'/finance-queue?limit=50&offset='+offset);
       if(!current()||n!==seq)return;
       root.replaceChildren();
-      root.appendChild(text(doc,'h2','kmc-workspace-title','Règlements fournisseurs — Finance centrale'));
-      root.appendChild(text(doc,'p','kmc-workspace-note','Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
-      const feedback=text(doc,'p','kmc-workspace-note',message);feedback.setAttribute('role','status');root.appendChild(feedback);
+      submitControls=[];
+      blocked=false;
+      root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
+      root.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
+      const feedback=text(doc,'p',cls('kmc-workspace-note','v4-status'),message);feedback.setAttribute('role','status');root.appendChild(feedback);
       for(const row of data.payments||[]) {
-        const card=doc.createElement('section');card.className='kmc-workspace-section';
-        card.appendChild(text(doc,'h3','kmc-workspace-subtitle',row.supplier_name+' · '+(row.payment_ref||row.id)));
+        const card=doc.createElement('section');card.className=cls('kmc-workspace-section','card');
+        card.appendChild(text(doc,'h3',cls('kmc-workspace-subtitle',''),row.supplier_name+' · '+(row.payment_ref||row.id)));
         card.appendChild(text(doc,'p','', 'Attendu : '+row.expected_amount+' '+row.currency+' · Consigné : '+row.recorded_amount+' '+row.currency));
-        const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
-        po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);
-        card.appendChild(text(doc,'p','kmc-workspace-note','Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
+        // La route dossier PO est réservée à Achats/Hub. En V43 Finance
+        // conserve l'identité et les preuves projetées par sa propre file.
+        if(v43)card.appendChild(text(doc,'p','muted','PO : '+(row.purchase_order_id||'Non projeté')));
+        else {
+          const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
+          po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);
+        }
+        card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
         if(row.can_record===true){
           const form=doc.createElement('form');
+          if(v43)form.className='v4-form';
           const fields={};
           const add=(name,label,opts={})=>{
             const wrap=text(doc,'label','',label);
@@ -257,29 +267,46 @@
           add('fee_amount','Frais réels',{decimal:true,required:false});
           add('debit_at','Date de valeur (ISO avec fuseau, ex. 2026-01-01T10:00:00Z)');
           add('proof_ref','Référence unique du relevé / reçu');
-          const submit=text(doc,'button','kmc-workspace-action','Consigner le règlement');submit.type='submit';form.appendChild(submit);
+          const submit=text(doc,'button',cls('kmc-workspace-action','primary'),'Consigner le règlement');submit.type='submit';form.appendChild(submit);submitControls.push(submit);
           form.addEventListener('submit',async e=>{
-            e.preventDefault();if(pending||!current())return;
+            e.preventDefault();if(pending||blocked||!current())return;
             const proof=fields.proof_ref.value.trim();if(!proof)return;
-            pending=true;submit.disabled=true;
+            pending=true;onBusyChange(true);submitControls.forEach(b=>{b.disabled=true;});
             const body={kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:'finance-ui:'+proof};
+            const recover=message=>{
+              blocked=true;feedback.textContent=message;
+              submitControls.forEach(b=>{b.disabled=true;});
+              const retry=text(doc,'button',cls('kmc-workspace-action','back'),'Relire la file Finance');
+              retry.type='button';
+              retry.addEventListener('click',async()=>{
+                if(pending||!current())return;
+                pending=true;onBusyChange(true);retry.disabled=true;
+                try{await load('File relue. Vérifier la référence de preuve avant toute nouvelle consignation.');}
+                catch(_){feedback.textContent='Relecture indisponible ; écritures bloquées.';}
+                finally{pending=false;onBusyChange(false);retry.disabled=false;}
+              });
+              root.appendChild(retry);
+            };
             try{await request(prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements',body);
-              try{await load('Règlement enregistré.');}catch(_){feedback.textContent='Règlement enregistré ; actualisation indisponible.';}
-            }catch(err){feedback.textContent=err.message;}finally{pending=false;submit.disabled=false;}
+              try{await load('Règlement enregistré.');}catch(_){recover('Règlement enregistré ; actualisation indisponible. Relire avant toute nouvelle écriture.');}
+            }catch(err){
+              if(Number.isInteger(err.status)&&err.status>=400&&err.status<500&&err.status!==408)feedback.textContent=err.message;
+              else recover('Résultat non confirmé. Relire la file et vérifier la preuve avant de renvoyer.');
+            }finally{pending=false;onBusyChange(false);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
           });
           card.appendChild(form);
-        }else card.appendChild(text(doc,'p','kmc-workspace-note','Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
+        }else card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
         root.appendChild(card);
       }
       const p=data.pagination||{};const count=(data.payments||[]).length;
-      const nav=doc.createElement('nav');
+      const nav=doc.createElement('nav');if(v43)nav.className='toolbar';
       for(const [label,start,disabled] of [['Précédent',Math.max(0,offset-50),offset===0],['Suivant',offset+50,count<50||(p.total!=null&&offset+count>=p.total)]]) {
-        const b=text(doc,'button','kmc-workspace-action',label);b.type='button';b.disabled=disabled;
-        b.addEventListener('click',()=>{if(!pending){offset=start;load().catch(err=>{feedback.textContent=err.message;});}});nav.appendChild(b);
+        const b=text(doc,'button',cls('kmc-workspace-action','back'),label);b.type='button';b.disabled=disabled;
+        b.addEventListener('click',()=>{if(!pending&&!blocked){offset=start;load().catch(err=>{feedback.textContent=err.message;});}});nav.appendChild(b);
       }
       root.appendChild(nav);
     }
-    try{await load();}catch(err){if(current()){root.replaceChildren();root.appendChild(text(doc,'p','kmc-workspace-note',err.message));}}
+    try{await load();}catch(err){if(current()){root.replaceChildren();root.appendChild(text(doc,'p',cls('kmc-workspace-note','note'),err.message));}}
     return {reload:load};
   }
 
