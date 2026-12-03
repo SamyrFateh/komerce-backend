@@ -233,11 +233,11 @@ function exportPeriod(from, to) {
   }
   return { from: new Date(a).toISOString(), toExclusive: new Date(b).toISOString() };
 }
-function csvCell(value) {
+function csvCell(value, numeric = false) {
   let text = value == null ? '' : String(value);
   // Les décimaux stricts restent exploitables ; aucun texte de provenance ne
   // peut être interprété comme une formule Excel/LibreOffice.
-  if (!/^-?\d+(?:\.\d+)?$/.test(text) && (/^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/u.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
+  if (!(numeric && /^-?\d+(?:\.\d+)?$/.test(text)) && (/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@＝＋－＠]/u.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 async function exportMovementsCsv(client, { marketId, marketCode, from, to }) {
@@ -248,7 +248,7 @@ async function exportMovementsCsv(client, { marketId, marketCode, from, to }) {
   if (rows.length > MAX_EXPORT_ROWS) throw exportError('JOURNAL_EXPORT_TOO_LARGE', 'Plus de 10000 mouvements : réduire la période, aucun export tronqué.', 409);
   const header = ['Marché','Début UTC inclus','Fin UTC exclue','ID mouvement','Source','Facette','Sens','Catégorie','État','Montant natif','Devise native','Montant EUR attesté','État FX','Date du mouvement UTC','Référence','Nombre de pièces'];
   const values = rows.map(r => [marketCode,from,to,r.id,r.source_kind,r.facet,r.direction,r.category,r.state,r.amount_native,r.currency,r.amount_eur,r.fx_status,new Date(r.occurred_at).toISOString(),r.reference,r.documents]);
-  return '\uFEFF' + [header,...values].map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return '\uFEFF' + [header,...values].map((row, i) => row.map((value, col) => csvCell(value, i > 0 && [9,11,15].includes(col))).join(',')).join('\r\n') + '\r\n';
 }
 
 // Pièces : toutes les pièces rattachées + les décaissements réglés SANS pièce (anomalie à traiter).
