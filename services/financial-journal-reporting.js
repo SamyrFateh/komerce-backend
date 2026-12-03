@@ -78,7 +78,12 @@ async function projection(client, scope = {}) {
      SELECT currency, SUM(GREATEST(COALESCE(committed, 0) - COALESCE(settled, 0), 0))::text AS remaining_native
        FROM per_po GROUP BY currency HAVING SUM(GREATEST(COALESCE(committed, 0) - COALESCE(settled, 0), 0)) > 0
       ORDER BY currency`, params)).rows;
-  const freshness = (await client.query('SELECT MAX(created_at) AS last_projected_at, COUNT(*)::int AS total FROM financial_movements')).rows[0];
+  // Freshness describes this market's entire journal (not the selected period).
+  // A movement in another market must not make an empty journal appear populated.
+  const freshnessParams = [];
+  const freshness = (await client.query(
+    `SELECT MAX(m.created_at) AS last_projected_at, COUNT(*)::int AS total FROM financial_movements m
+      WHERE true${periodClause('m', {marketId:scope.marketId}, freshnessParams)}`, freshnessParams)).rows[0];
   return {
     basis: 'financial_movements',
     period_basis: 'occurred_at',

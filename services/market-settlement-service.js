@@ -308,6 +308,13 @@ async function markPaid(executor, { settlementId, actorUserId, paymentReference,
   const proof = await transitionProof(db, beforeRow, actorUserId, 'PAID', idempotencyKey, { payment_reference: reference });
   if (proof.replay) return proof.replay;
   requireStatus(beforeRow, 'REQUESTED');
+  // A V43 prepared gesture carries an assignment precondition. Do not write
+  // a new PAID fact from a stale list after assignment replacement.
+  // Exact historical replay above stays readable; legacy callers retain
+  // their existing contract for handling historical liabilities.
+  if(expectedContext!=null)await resolveActiveAssignmentSnapshot(db,{
+    marketId:beforeRow.market_id,assignmentId:beforeRow.assignment_id,
+  });
   const { rows } = await db.query(
     `UPDATE market_settlements
         SET status='PAID', paid_by=$2::uuid, paid_at=NOW(), payment_reference=$3
