@@ -10,7 +10,7 @@ function make(s,ui={}){
  const population=s.page?.total;
  const total=(ui.status||'all')==='all'?counts.total:null;
  const cgTax=(s.categories||[]).map(t=>({name:t.label??NP,key:t.key,active:t.is_active,rail:null,children:(t.subcategories||[]).map(x=>x.label??NP),subKeys:Object.fromEntries((t.subcategories||[]).map(x=>[x.label??NP,x.key]))}));
- return {esc,cgTax,cg:{filter:ui.status||'all',q:ui.q||'',cat:ui.cat||'',sub:ui.sub||''},
+ return {esc,cgTax,buttonAttrs:(fn,disabled)=>!disabled&&fn?.read==='product'&&typeof fn.ref==='string'&&fn.ref?`data-catalog-read="product" data-catalog-ref="${esc(fn.ref)}"`:'disabled',cg:{filter:ui.status||'all',q:ui.q||'',cat:ui.cat||'',sub:ui.sub||''},
  count:k=>({total,arbitrations:counts.arbitrations,classification:null,editorial:null,approval:null,approved:groups.validated,population})[k]??NP,
  rows:()=> (s.rows||[]).map(p=>({ref:p.candidate_ref||p.product_ref,product:p.product_ref,title:p.name??NP,name:p.name,cat:p.boutique_category_label,sub:p.boutique_subcategory_label,status:p.work_status,requiresArbitration:p.requires_arbitration})),
  status:p=>(Object.hasOwn(statusLabels,p.status)?statusLabels[p.status]:p.status)||NP,

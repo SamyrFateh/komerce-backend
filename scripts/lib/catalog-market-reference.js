@@ -9,7 +9,7 @@ function extract(js,ast){
  const fn=n=>one('fn:'+n,x=>x.type==='FunctionDeclaration'&&x.id.name===n);
  const rep=(s,id,from,to)=>{let n=s.split(from).length-1;if(n!==1)throw Error(id+': '+n+' occurrences');applied[id]=n;return s.replace(from,()=>to);};
  const panel=src(fn('panel'));
- const tabs=rep(src(fn('tabs')),'market-tab','onclick="chooseTab(\'${t}\')"','disabled');
+ const tabs=rep(src(fn('tabs')),'market-tab','onclick="chooseTab(\'${t}\')"','data-catalog-read="market-tab" data-catalog-tab="${esc(t)}"');
  const qtable=rep(src(fn('qtable')),'market-empty','Aucun dossier dans ce périmètre.','${esc(E.empty(tab))}');
  const domain=fn('domainV4');
  const config=domain.body.body[0].declarations[0].init;
@@ -23,8 +23,8 @@ function extract(js,ast){
  const assignment=wrapper.expression.right.body.body.filter(n=>n.type==='ExpressionStatement'&&src(n).startsWith("$('main').innerHTML="));if(assignment.length!==1)throw Error('shell body count');
  let shell=src(take('render:catalog:global-markup',assignment[0].expression.right));
  shell=rep(shell,'global-dossier','cg.selected&&cgGet()?cgDossier(cgGet())','E.dossier()!=null?E.dossier()');
- shell=rep(shell,'global-registry-tab',`onclick="cg.tab='registry';cg.msg='';render()"`,'disabled');
- shell=rep(shell,'global-taxonomy-tab',`onclick="cg.tab='taxonomy';cg.msg='';render()"`,'disabled');
+ shell=rep(shell,'global-registry-tab',`onclick="cg.tab='registry';cg.msg='';render()"`,'data-catalog-read="registry"');
+ shell=rep(shell,'global-taxonomy-tab',`onclick="cg.tab='taxonomy';cg.msg='';render()"`,'data-catalog-read="taxonomy"');
  shell=rep(shell,'global-notice','Maquette · données fictives · périmètre global. Les droits réels seront contrôlés par les API.','Lecture serveur · périmètre global. Actions métier non raccordées.');
  shell=rep(shell,'global-tab-body',"cg.tab==='registry'?cgRegistry():cgTaxonomy()","cg.tab==='registry'?E.registry():E.taxonomy()");
  shell=rep(shell,'global-notice-output','${cg.msg?`<div class="cg-feedback" role="status">${esc(cg.msg)}</div>`:\'\'}','');

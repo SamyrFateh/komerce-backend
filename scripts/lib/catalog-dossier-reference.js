@@ -6,7 +6,7 @@ const nameOf=(js,n)=>n.type==='VariableDeclaration'?'decl:'+n.declarations.map(d
 const transforms=[
 ['tone',"p.status==='approved'?'good':cgWork(p)?'warn':p.status==='rejected'?'bad':''",'E.tone(p)'],
 ['status','esc(cgStatus[p.status])','esc(E.status(p))'],
-['buttons','onclick="${fn}" ${disabled?\'disabled\':\'\'}','disabled'],
+['buttons','onclick="${fn}" ${disabled?\'disabled\':\'\'}','${E.buttonAttrs(fn,disabled)}'],
 ['steps','if(p.status===\'approved\')idx=5;',''],
 ['steps-class',"idx===i?'current':idx>i?'done':''","idx===i?'current':''"],
 ['steps-proof',"${idx>i?'✓ ':''}",''],

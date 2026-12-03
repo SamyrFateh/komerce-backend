@@ -16,7 +16,7 @@ function make(registry,dossier,ref,ui={}){
   status:Object.hasOwn(phase,row.work_status)?phase[row.work_status]:'unknown',requiresArbitration:row.requires_arbitration,source:s.reference,price:null,weight:a.weight_kg==null?null:a.weight_kg+' kg',sku:variants.length===1?variants[0].sku:null,family:row.economic_category_key,cat:row.boutique_category_label,sub:row.boutique_subcategory_label,stock:a.stock_is_authoritative===true?a.stock:null,dimensions:null,sourceContract:yes(s.source_contract_v2),history:[],media:gallery,
   quality:q&&q.product_ref===ref?{frozen:q.frozen,reports:q.reports,activeReports:q.active_reports,notes:arr(q.notes).map(n=>({action:'Remarque qualité',comment:val(n.note),at:val(n.created_at)}))}:null};
  const mediaIndex=Number.isSafeInteger(ui.media)&&ui.media>=0&&ui.media<gallery.length?ui.media:0;
- return {p,esc,NP,cg:{media:mediaIndex,origin:ui.origin===true},cgTax,
+ return {p,esc,NP,buttonAttrs:(fn,disabled)=>!disabled&&fn==='cgClose()'?'data-catalog-read="back"':'disabled',cg:{media:mediaIndex,origin:ui.origin===true},cgTax,
   tone:p=>p.status==='approved'?'good':p.status==='rejected'?'bad':p.requiresArbitration===true?'warn':'',status:p=>labels[p.status]??NP,
   source:()=>s.name||s.internal_source_label?{provider:s.name||s.internal_source_label,ref:null}:null,
   image:m=>{const url=secureUrl(m.url);return url?'<img src="'+esc(url)+'" alt="'+esc(m.alt??'Média catalogue')+'" loading="lazy" referrerpolicy="no-referrer">':'<p>Non projeté</p>';},

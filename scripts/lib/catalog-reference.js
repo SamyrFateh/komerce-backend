@@ -8,7 +8,8 @@ const nameOf = (js,n) => n.type==='VariableDeclaration' ? 'decl:'+n.declarations
 const transforms = [
  ['tone',"p.status==='approved'?'good':cgWork(p)?'warn':p.status==='rejected'?'bad':''",'E.tone(p)'],
  ['status','esc(cgStatus[p.status])','esc(E.status(p))'],
- ['buttons','onclick="${fn}" ${disabled?\'disabled\':\'\'}','disabled'],
+ ['buttons','onclick="${fn}" ${disabled?\'disabled\':\'\'}','${E.buttonAttrs(fn,disabled)}'],
+ ['product-read',"`cgOpen('${p.ref}')`","p.product?{read:'product',ref:p.product}:null"],
  ['total','cgFixtures.length',"E.count('total')"],
  ['arbitrations','cgFixtures.filter(cgWork).length',"E.count('arbitrations')"],
  ['classification',"cgFixtures.filter(p=>['family','taxonomy'].includes(p.status)).length","E.count('classification')"],
