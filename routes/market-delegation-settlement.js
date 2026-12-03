@@ -100,6 +100,7 @@ router.post('/markets/:marketCode/settlements/:settlementId/request', authentica
       settlementId: req.params.settlementId,
       correlationId: correlationId(req),
       idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
     }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {
@@ -118,6 +119,7 @@ router.post('/markets/:marketCode/settlements/:settlementId/receive', authentica
       receiptNote: req.body && req.body.receipt_note,
       correlationId: correlationId(req),
       idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
     }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {

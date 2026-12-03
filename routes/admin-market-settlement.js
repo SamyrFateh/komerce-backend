@@ -106,6 +106,7 @@ router.post('/markets/:marketCode/settlements/ready', ...centralFinance, async (
         actorUserId: req.user.id,
         correlationId: correlationId(req),
         idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
       });
     }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.status(201).json({ success: true, settlement: row });
@@ -124,6 +125,7 @@ router.post('/settlements/:settlementId/paid', ...centralFinance, async (req, re
       paymentReference: req.body && req.body.payment_reference,
       correlationId: correlationId(req),
       idempotencyKey: req.get('Idempotency-Key'),
+        expectedContext: req.get('X-Settlement-Context'),
     }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row.after });
   } catch (error) {

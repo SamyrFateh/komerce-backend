@@ -124,6 +124,14 @@ async function resolveActiveAssignmentSnapshot(db, { marketId, assignmentId }) {
   return rows[0];
 }
 
+// Précondition de reprise uniquement : ne confère aucun droit, ne sélectionne aucun marché.
+function assertExpectedContext(expectedContext, actorUserId, assignmentId) {
+  if (expectedContext == null) return;
+  if (typeof expectedContext !== 'string' || expectedContext !== String(actorUserId) + ':' + String(assignmentId)) {
+    throw new MarketSettlementError('SETTLEMENT_CONTEXT_CHANGED', 'Acteur ou affectation modifié depuis la préparation du geste.', 409);
+  }
+}
+
 // Le journal append-only est la preuve de création, distincte du correlationId de traçage.
 function readyKey(value) {
   if (value === undefined || value === null) return null; // compatibilité historique
@@ -164,9 +172,11 @@ async function createReadySettlement(executor, {
   actorUserId,
   correlationId = null,
   idempotencyKey = null,
+  expectedContext = null,
 }) {
   const db = requireExecutor(executor);
   if (!actorUserId) throw new MarketSettlementError('SETTLEMENT_ATTESTOR_REQUIRED', 'Acteur central requis.', 401);
+  assertExpectedContext(expectedContext, actorUserId, assignmentId);
   const snapshot = await resolveActiveAssignmentSnapshot(db, { marketId, assignmentId });
   const normalizedAmount = normalizeAmount(amount);
   const start = optionalDate(periodStart);
@@ -268,9 +278,10 @@ async function transitionProof(db, row, actorUserId, action, idempotencyKey, con
   return { replay: null, evidence: { transition_idempotency_key: key, transition_request: request } };
 }
 
-async function requestSettlement(executor, { settlementId, marketId, assignmentId, actorUserId, correlationId = null, idempotencyKey = null }) {
+async function requestSettlement(executor, { settlementId, marketId, assignmentId, actorUserId, correlationId = null, idempotencyKey = null, expectedContext = null }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockForAssignment(db, { settlementId, marketId, assignmentId });
+  assertExpectedContext(expectedContext, actorUserId, beforeRow.assignment_id);
   const proof = await transitionProof(db, beforeRow, actorUserId, 'REQUESTED', idempotencyKey, {});
   if (proof.replay) return proof.replay;
   requireStatus(beforeRow, 'READY');
@@ -287,9 +298,10 @@ async function requestSettlement(executor, { settlementId, marketId, assignmentI
   return { before, after };
 }
 
-async function markPaid(executor, { settlementId, actorUserId, paymentReference, correlationId = null, idempotencyKey = null }) {
+async function markPaid(executor, { settlementId, actorUserId, paymentReference, correlationId = null, idempotencyKey = null, expectedContext = null }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockById(db, settlementId);
+  assertExpectedContext(expectedContext, actorUserId, beforeRow.assignment_id);
   if (idempotencyKey == null) requireStatus(beforeRow, 'REQUESTED');
   const reference = optionalText(paymentReference, 200);
   if (!reference) throw new MarketSettlementError('SETTLEMENT_PAYMENT_REFERENCE_REQUIRED', 'Référence de paiement requise.', 400);
@@ -323,9 +335,11 @@ async function confirmReceived(executor, {
   receiptNote = null,
   correlationId = null,
   idempotencyKey = null,
+  expectedContext = null,
 }) {
   const db = requireExecutor(executor);
   const beforeRow = await lockForAssignment(db, { settlementId, marketId, assignmentId });
+  assertExpectedContext(expectedContext, actorUserId, beforeRow.assignment_id);
   if (idempotencyKey == null) requireStatus(beforeRow, 'PAID');
   const note = optionalText(receiptNote, 2000);
   const proof = await transitionProof(db, beforeRow, actorUserId, 'RECEIVED', idempotencyKey, { receipt_note: note });

@@ -206,3 +206,14 @@ describe('Transitions : reprise exacte par événement', () => {
     });
   }
 });
+
+test('précondition du geste : changement d’acteur/affectation refusé avant mutation, y compris première tentative', async () => {
+  const actor = '00000000-0000-4000-8000-000000000003';
+  const input = { actorUserId: actor, marketId: baseRow.market_id, assignmentId: baseRow.assignment_id, settlementId: baseRow.id, amount: '125000', paymentReference: 'BANK', idempotencyKey: 'transition-000000000000001', expectedContext: 'other:' + baseRow.assignment_id };
+  for (const method of ['createReadySettlement','requestSettlement','markPaid','confirmReceived']) {
+    const db = executor();
+    db.query.mockResolvedValueOnce({rows:[baseRow]});
+    await expect(service[method](db,input)).rejects.toMatchObject({code:'SETTLEMENT_CONTEXT_CHANGED',status:409});
+    expect(db.query.mock.calls.some(([sql])=>/INSERT|UPDATE market_settlements/.test(sql))).toBe(false);
+  }
+});
