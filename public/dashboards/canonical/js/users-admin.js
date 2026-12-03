@@ -123,7 +123,41 @@
 
   // Invitation sans mot de passe : les marchés sont les seuls périmètres choisis ici.
   // Le POST reste le writer serveur existant, sans permissions individuelles.
-  function renderInviteManager(rootNode, doc, { markets, fetchImpl, refresh }) {
+  // Explicit levels from the canonical projection, never inferred from the user's name or role.
+  const scopeLevel = x => ['viewer','manager'].includes(x)?x:null;
+  function assignmentChanges(original,chosen,available){
+    const changes=[];
+    for(const code of available){
+      const before=original.get(code),after=chosen.get(code);
+      if(after&&scopeLevel(after)&&before!==after)changes.push({code,level:after});
+    }
+    for(const code of available)if(original.has(code)&&!chosen.has(code))changes.push({code,level:null});
+    return changes;
+  }
+  async function readScopeProof(fetchImpl,userId){
+    const response=await fetchImpl('/api/admin/users/'+encodeURIComponent(userId)+'/market-scopes',{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
+    if(!response.ok)throw Error('Relecture des affectations refusée ('+response.status+').');
+    const data=await response.json();
+    if(data?.user?.id!==userId||data.user.role!=='market_operator'||!Array.isArray(data.active))throw Error('Identité relue divergente.');
+    return data.active;
+  }
+  function scopeMatches(scopes,code,level){
+    const found=scopes.filter(s=>s.market_code===code);
+    return level===null?found.length===0:found.length===1&&found[0].scope_role===level;
+  }
+  async function readAllOperators(fetchImpl){
+    const users=[],seen=new Set();let total=null;
+    for(let offset=0;;){
+      const response=await fetchImpl('/api/admin/users?role=market_operator&limit=100&offset='+offset,{method:'GET',credentials:'include',headers:{Accept:'application/json'},cache:'no-store'});
+      if(!response.ok)return response;
+      const data=await response.json();
+      if(!Array.isArray(data?.users)||!Number.isSafeInteger(data.total)||data.total<0||(total!==null&&total!==data.total)||data.users.length!==Math.min(100,data.total-offset))throw Error('Registre des responsables incomplet.');
+      for(const row of data.users){if(row.role!=='market_operator'||!row.id||seen.has(row.id))throw Error('Registre des responsables divergent.');seen.add(row.id);users.push(row);}
+      total=data.total;offset+=data.users.length;
+      if(offset===total)return {ok:true,json:async()=>({users,total})};
+    }
+  }
+  function renderInviteManager(rootNode, doc, { markets, fetchImpl, refresh, verifiedManagement }) {
     if (!Array.isArray(markets) || !markets.length) return;
     const section = node(doc, 'section', 'kmc-decision-surface-card kmc-users-invite-card');
     section.setAttribute('data-market-manager-invite', '');
@@ -220,9 +254,10 @@
     message.setAttribute('role', 'status');
     message.setAttribute('aria-live', 'polite');
     form.appendChild(message);
+    let invitationUncertain=false;
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (send.disabled) return;
+      if (send.disabled || invitationUncertain) return;
       const codes = choices.filter(choice => choice.checked).map(choice => choice.value);
       message.textContent = '';
       message.removeAttribute('data-tone');
@@ -248,14 +283,20 @@
           return;
         }
         const result = await response.json();
+        if(verifiedManagement){
+          if(typeof result?.id!=='string')throw Error('Accusé incomplet : identité non confirmée.');
+          const scopes=await readScopeProof(fetchImpl,result.id);
+          if(scopes.length!==codes.length||!codes.every(code=>scopeMatches(scopes,code,'manager')))throw Error('Affectations de l’invitation non confirmées.');
+        }
         await refresh(result.invitation_sent
           ? 'Compte créé et invitation envoyée.'
           : 'Compte créé, mais l’email n’est pas parti. Renvoyez l’invitation après configuration du service email.');
       } catch (_) {
         message.setAttribute('data-tone', 'error');
-        message.textContent = 'Invitation impossible. Vérifiez la connexion.';
+        message.textContent = verifiedManagement?'Invitation non confirmée. Fermez puis relisez le registre avant toute reprise.':'Invitation impossible. Vérifiez la connexion.';
+        if(verifiedManagement)invitationUncertain=true;
       } finally {
-        send.disabled = false;
+        send.disabled = invitationUncertain;
         send.removeAttribute('aria-busy');
       }
     });
@@ -267,7 +308,7 @@
   // Panneau de gestion : la sélection est locale, chaque mutation reste
   // autorisée et auditée par les routes serveur canoniques.
   function renderMarketAssignments(rootNode, payload, doc, management) {
-    const { markets, fetchImpl, refreshAssignment, selectedUserId, assignmentNotice, assignmentTone } = management;
+    const { markets, fetchImpl, refreshAssignment, selectedUserId, assignmentNotice, assignmentTone, verifiedManagement } = management;
     const operators = (payload?.users || []).filter(user => user.role === 'market_operator');
     const available = (Array.isArray(markets) ? markets : []).filter(market =>
       /^[A-Z]{2}$/.test(String(market.code || '').toUpperCase()));
@@ -341,24 +382,25 @@
     message.setAttribute('aria-live', 'polite');
     section.appendChild(message);
 
-    let current = null, original = new Set(), choices = [], busy = false;
+    let current = null, original = new Map(), choices = [], busy = false, uncertain = false;
     function selectedCodes() {
-      return new Set(choices.filter(choice => choice.checked).map(choice => choice.value));
+      return new Map(choices.filter(choice => choice.checked).map(choice => [choice.value,choice.levelSelect?.value||original.get(choice.value)||'manager']));
     }
     function updateState() {
       const chosen = selectedCodes();
-      const changed = chosen.size !== original.size || [...chosen].some(code => !original.has(code));
+      const changed = assignmentChanges(original,chosen,available.map(m=>String(m.code).toUpperCase())).length>0;
       counter.textContent = chosen.size + ' marché' + (chosen.size === 1 ? '' : 's') +
         ' sélectionné' + (chosen.size === 1 ? '' : 's');
       badge.textContent = original.size + ' marché' + (original.size === 1 ? '' : 's') + ' actuel' + (original.size === 1 ? '' : 's');
-      save.disabled = busy || !changed;
-      reset.disabled = busy || !changed;
+      save.disabled = busy || uncertain || !changed;
+      reset.disabled = busy || uncertain || !changed;
+      choices.forEach(choice=>{if(choice.levelSelect)choice.levelSelect.disabled=busy||uncertain||!choice.checked;});
     }
     function setBusy(value) {
       busy = value;
-      chooser.disabled = value;
-      resend.disabled = value;
-      choices.forEach(choice => { choice.disabled = value; });
+      chooser.disabled = value || uncertain;
+      resend.disabled = value || uncertain;
+      choices.forEach(choice => { choice.disabled = value || uncertain; });
       section.setAttribute('aria-busy', String(value));
       updateState();
     }
@@ -371,8 +413,7 @@
       identityName.textContent = current.full_name || current.email;
       identityEmail.textContent = current.email;
       resend.hidden = current.account_activation_required !== true;
-      original = new Set((current.market_scopes || []).map(scope =>
-        String(scope.market_code || '').toUpperCase()).filter(Boolean));
+      original = new Map((current.market_scopes || []).filter(scope=>scope.market_code).map(scope=>[String(scope.market_code).toUpperCase(),scopeLevel(scope.scope_role)||'unknown']));
       choices = [];
       available.forEach(market => {
         const code = String(market.code).toUpperCase();
@@ -392,35 +433,46 @@
         if (market.name) copy.appendChild(node(doc, 'small', 'kmc-users-assignment-market-name', market.name));
         tile.appendChild(checkbox);
         tile.appendChild(copy);
+        if(verifiedManagement){
+          const level=node(doc,'select','kmc-users-input');
+          level.setAttribute('aria-label','Niveau sur '+code);
+          const initial=original.get(code);
+          if(initial==='unknown'){const o=node(doc,'option','','Niveau non projeté');o.value='unknown';level.appendChild(o);}
+          for(const [key,text] of [['viewer','Viewer · lecture'],['manager','Manager · gestion']]){const o=node(doc,'option','',text);o.value=key;level.appendChild(o);}
+          level.value=initial||'manager';checkbox.levelSelect=level;
+          level.addEventListener('change',updateState);tile.appendChild(level);
+        }
         grid.appendChild(tile);
         choices.push(checkbox);
       });
       updateState();
     }
-    async function applyScope(userId, code, granted) {
+    async function applyScope(userId, code, granted, level='manager') {
       const endpoint = '/api/admin/users/' + encodeURIComponent(userId) + '/market-scopes';
       const url = granted ? endpoint : endpoint + '/' + encodeURIComponent(code);
       const headers = { Accept: 'application/json' };
       if (granted) headers['Content-Type'] = 'application/json';
       const response = await fetchImpl(url, {
         method: granted ? 'POST' : 'DELETE', credentials: 'include', headers,
-        ...(granted ? { body: JSON.stringify({ market_code: code, scope_role: 'manager' }) } : {}),
+        ...(granted ? { body: JSON.stringify({ market_code: code, scope_role: level }) } : {}),
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
+      if(verifiedManagement){
+        const receipt=await response.json();
+        if(receipt?.success!==true)throw Error('Accusé incomplet.');
+        if(!scopeMatches(await readScopeProof(fetchImpl,userId),code,granted?level:null))throw Error('Affectation non confirmée.');
+      }
     }
     chooser.addEventListener('change', paint);
     reset.addEventListener('click', () => { if (!busy) paint(); });
     save.addEventListener('click', async () => {
       if (busy || save.disabled || !current) return;
       const userId = String(current.id), chosen = selectedCodes();
-      const additions = [...chosen].filter(code => !original.has(code));
-      const removals = [...original].filter(code =>
-        available.some(market => String(market.code).toUpperCase() === code) && !chosen.has(code));
+      const changes=assignmentChanges(original,chosen,available.map(m=>String(m.code).toUpperCase()));
       setBusy(true);
       let done = 0, failed = null;
       try {
-        for (const code of additions) { await applyScope(userId, code, true); done++; }
-        for (const code of removals) { await applyScope(userId, code, false); done++; }
+        for(const {code,level} of changes){await applyScope(userId,code,level!==null,level||'manager');done++;}
       } catch (error) { failed = error; }
       const detail = failed
         ? 'Mise à jour incomplète : ' + done + ' changement(s) appliqué(s), ' + failed.message +
@@ -429,6 +481,7 @@
       try {
         await refreshAssignment(userId, detail, failed ? 'error' : 'success');
       } catch (_) {
+        uncertain=Boolean(verifiedManagement);
         setBusy(false);
         message.setAttribute('data-tone', 'error');
         message.textContent = 'Relecture impossible. Rechargez la page avant de poursuivre.';
@@ -473,7 +526,7 @@
     const fetchImpl = options.fetch || (typeof fetch === 'function' ? fetch : null);
     const ui = options.ui || (typeof window !== 'undefined' ? window.KomerceDecisionUI : null);
     if (ui && ui.Skeleton) ui.Skeleton.render(rootNode, { shape: 'table' });
-    const response = await fetchImpl(ENDPOINT, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
+    const response = options.verifiedManagement?await readAllOperators(fetchImpl):await fetchImpl(ENDPOINT, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
     if (!response.ok) {
       rootNode.replaceChildren();
       rootNode.appendChild(node(doc, 'p', 'kmc-users-error', `Impossible de charger les utilisateurs (${response.status}).`));
@@ -489,6 +542,7 @@
       if (marketsResponse.ok) {
         const body = await marketsResponse.json();
         management = {
+          verifiedManagement:options.verifiedManagement===true,
           markets: Array.isArray(body.markets) ? body.markets : [],
           fetchImpl,
           refresh: notice => render(rootNode, { ...options, notice }),
@@ -505,5 +559,5 @@
     return payload;
   }
 
-  return Object.freeze({ ENDPOINT, ROLE_LABELS, COLUMNS, roleLabel, scopesLabel, lastLoginLabel, rowsFor, renderPayload, render });
+  return Object.freeze({ ENDPOINT, ROLE_LABELS, COLUMNS, roleLabel, scopesLabel, lastLoginLabel, rowsFor, renderPayload, render, assignmentChanges, scopeMatches, readAllOperators, readScopeProof });
 });

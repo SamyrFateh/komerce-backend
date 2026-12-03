@@ -40,7 +40,7 @@ async function openCentralUsers(){
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
   dialog.append(heading,close,root);main.append(dialog);dialog.showModal();active=true;
-  await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch});
+  await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
  }catch{
   if(dialog&&active){dialog.close();}
   else if(v===version&&state){await draw();}

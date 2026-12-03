@@ -41,6 +41,6 @@ test('le poste Utilisateurs réutilise le composant canonique et revalide le gra
  expect(html).toContain('/dashboards/canonical/js/users-admin.js');
  expect(html).toContain('/dashboards/canonical/js/decision-primitives.js');
  expect(src).toContain("await fetchJson('/api/admin/users/markets')");
- expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch})');
+ expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
  expect(src).toContain('root.isConnected');
 });
