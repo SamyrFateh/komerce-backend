@@ -40,7 +40,7 @@ describe('module Hub servi', () => {
     const ro = new Set(/const READ_ONLY=new Set\(\[([^\]]*)\]\)/.exec(SERVED)[1].split(',').map(x => x.replace(/'/g, '').trim()));
     const names = new Set([...SERVED.matchAll(/\ba===?'([a-z0-9-]+)'/g)].map(m => m[1]).concat([...SERVED.matchAll(/case'([a-z0-9-]+)'/g)].map(m => m[1])));
     expect([...names].filter(n => !ro.has(n))).toEqual(['v5-prev', 'v5-next']); // navigation UI pure, sans mutation métier
-    expect(SERVED).toMatch(/V43HubGestures\.run\(a,id,b,\{po,box,unit,\$,tell,activeBox,select:bx=>\{activeByActor\[S\.actor\]=bx\.id;packFilter=bx\.group;render\(\);\}\}\);return tell\('Indisponible ici : ce geste n’a pas de writer serveur à ce poste\.',true\)/);
+    expect(SERVED).toMatch(/V43HubGestures\.run\(a,id,b,\{po,box,unit,\$,tell,activeBox,render,select:bx=>\{activeByActor\[S\.actor\]=bx\.id;packFilter=bx\.group;render\(\);\}\}\);return tell\('Indisponible ici : ce geste n’a pas de writer serveur à ce poste\.',true\)/);
   });
   test('aucun identifiant libre (chaque appel retiré est résolu)', () => {
     const free = new Set();

@@ -35,6 +35,9 @@
       missingLabel: () => NP,
       blocked: ref => { const r = rowOf(ref); return !!r && r.paid === false; },
       noBoxes: () => (K.read && Object.values(K.markets || {}).every(Boolean) ? '<p>Aucun départ confié.</p>' : '<p data-projection="non-projete">Départs confiés : ' + NP + '.</p>'),
+      session: () => (root.V43RelaySession ? root.V43RelaySession.view() : null),
+      scanned: () => (root.V43RelaySession ? root.V43RelaySession.scanned() : 0),
+      sessionUnits: () => (root.V43RelaySession ? root.V43RelaySession.refs() : []).flatMap(unitsOf).filter(u => u.relaySorted && u.boxDone && !u.relayPickup),
       gesture: label => '<button type="button" disabled data-projection="non-projete" title="Indisponible : geste d’écriture (lot C)">' + esc(label) + '</button>'
     };
   }

@@ -46,7 +46,7 @@ const TEXTS = [
   ['T22-team-states', " · simulation'", "'", 3],
   ['T23-kc-legacy', 'Anciens dépôts simulés à rapprocher', 'Anciens dépôts à rapprocher', 1],
   // T24 : point d'appel unique des gestes. Le dispatcher final du module servi délègue les boutons de la MAQUETTE à V43HubGestures (W.* puis relecture) ; ctx = lecteurs seulement + sélection de poste (KOMBOX active, état d'affichage, aucune donnée métier).
-  ['T24-gesture-dispatch', "return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};", "if(window.V43HubGestures&&window.V43HubGestures.has(a))return window.V43HubGestures.run(a,id,b,{po,box,unit,$,tell,activeBox,select:bx=>{activeByActor[S.actor]=bx.id;packFilter=bx.group;render();}});return tell('Indisponible ici : ce geste n’a pas de writer serveur à ce poste.',true);};", 1],
+  ['T24-gesture-dispatch', "return tell('Indisponible ici : utilisez les formulaires « Gestes » sous le tableau.',true);};", "if(window.V43HubGestures&&window.V43HubGestures.has(a))return window.V43HubGestures.run(a,id,b,{po,box,unit,$,tell,activeBox,render,select:bx=>{activeByActor[S.actor]=bx.id;packFilter=bx.group;render();}});return tell('Indisponible ici : ce geste n’a pas de writer serveur à ce poste.',true);};", 1],
 ];
 
 /** Navigation UI pure de l'assistant d'achat manuel V5 (étapes 1-3 : brouillon en mémoire du module, `save` est vide) : conservée ; l'étape finale appelle l'action `buy`, servie par V43HubGestures (W.confirmPo). */

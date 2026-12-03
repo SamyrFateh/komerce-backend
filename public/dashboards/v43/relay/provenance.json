@@ -92,7 +92,16 @@
   }
  ],
  "transforms": {
-  "R01-pickup-session-branch": 1,
+  "S01-units": 1,
+  "S02-missing": 1,
+  "S03-item-class": 1,
+  "S04-item-state": 1,
+  "S05-item-order": 1,
+  "S06-group": 1,
+  "S07-eyebrow": 1,
+  "S08-clear": 1,
+  "S09-finish": 1,
+  "S10-count": 4,
   "T01-base-chain": 1,
   "T02-nav": 1,
   "T03-tab-final": 1,
@@ -104,18 +113,18 @@
   "T09-box-done": 2,
   "T10-contents": 1,
   "T11-contents-active": 5,
-  "T12-order": 3,
+  "T12-order": 7,
   "T13-order-map": 1,
   "T14-order-ready": 1,
   "T15-order-set": 1,
   "T16-label": 1,
   "T17-qr-box": 1,
-  "T18-qr-unit": 2,
+  "T18-qr-unit": 3,
   "T19-weight": 1,
   "T20-departed": 1,
-  "T21-article": 2,
-  "T22-sort-hint": 2,
-  "T23-unit-code": 2,
+  "T21-article": 3,
+  "T22-sort-hint": 3,
+  "T23-unit-code": 3,
   "T24-qr-note": 1,
   "T25-finish-gesture": 1,
   "T26-open-pickup": 1,
@@ -123,7 +132,6 @@
   "T28-count": 1,
   "T29-orders": 1,
   "T30-arrival-tag": 1,
-  "T31-prepare": 1,
   "T32-missing-class": 1,
   "T33-paid-card": 1,
   "T34-paid-unit": 1,
@@ -154,7 +162,7 @@
  "engine": {
   "strippedBodySha256": "83088e6d6fa9db505f19120d5df89ca7689249b09ba8258c8b787720f427130e",
   "strippedJsSha256": "1b303bfd5e34f646cac3505e1a0b9681a221a1a27b799e0f445c7a0c6b19f711",
-  "hubRenderSha256": "f37da9b8862f07a41d0f260f248c4eae0f0e7c1b31ca8cf4b82dd1d14b2afbad",
+  "hubRenderSha256": "ea600ff0697ac4282c875bcfafb1919b82068f6a717013633c3c6f714178046d",
   "hubCssSha256": "52d3a90ed990553f2176d431442c71447711f5b6896d4728c44ad991c6d540c2"
  },
  "consumption": {
@@ -169,5 +177,5 @@
  "handWritten": [
   "relay-views.js : « Autres actions » (consultation de scan, détail V35) hors maquette ; relay-reader.js : lecteurs E (aucun corps de page)"
  ],
- "generatedSha256": "0e8597a8db147cb94b0ff87a3757a4baedece8e3cf80e09e933f02731257057e"
+ "generatedSha256": "02d2f1c24871feb093ef6325c34e3f5d6705afe157081b480d11ad07198e3c70"
 }

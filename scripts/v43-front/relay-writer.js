@@ -28,15 +28,18 @@
   const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential) } });
   const sessionScan = (id, f) => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/scan', body: { code: s(f.code) } });
   const sessionConfirm = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/confirm', body: {} });
+  /** Relecture de l'état de session (GET, #5406 : compteurs par commande, aucun identifiant client). */
+  const sessionRead = id => ({ method: 'GET', url: '/api/pickup/client-session/' + e(s(id)), body: undefined });
+  const sessionCancel = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/cancel', body: {} });
     const confirmCash = (market, ref) => ({ method: 'POST', url: ops(market, 'orders', ref, 'confirm-cash'), body: {} });
   async function run(send, req) {
     let r;
-    try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req.body) }); }
+    try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: req.method === 'GET' ? { Accept: 'application/json' } : { 'Content-Type': 'application/json', Accept: 'application/json' }, body: req.method === 'GET' ? undefined : JSON.stringify(req.body) }); }
     catch (x) { return { ok: false, status: 0, code: null, message: 'Réseau indisponible : l’opération n’a pas été confirmée.' }; }
     let j = null; try { j = await r.json(); } catch (x) { j = null; }
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, confirmCash, run };
+  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, sessionCancel, sessionRead, confirmCash, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);
