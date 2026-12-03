@@ -1,0 +1,41 @@
+name: B5 convergence report proof (WIP only)
+on:
+  push:
+    branches:
+      - wip/gpt-v43-b5-report
+    paths:
+      - '.github/workflows/gpt-v43-b5-report-proof.yml'
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '8081e26293d6f6f684bc84f5297ec0c3dbb80e31'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Committed generated assets equal canonical rebuild
+        run: |
+          test "$(git rev-parse HEAD)" = "8081e26293d6f6f684bc84f5297ec0c3dbb80e31"
+          node scripts/v43-front-build.js
+          git diff --exit-code -- public/dashboards/v43
+          test -z "$(git ls-files --others --exclude-standard public/dashboards/v43)"
+      - name: Shared convergence contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-render.test.js tests/unit/v43-b5.test.js tests/unit/v43-kpi-provenance.test.js tests/unit/v43-pilot-boot.test.js tests/unit/v43-commerce-boot.test.js
+      - name: Canonical quick preflight against convergence
+        run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted shell and B5 functional paths
+        run: npx playwright test v43-shell v43-b5 --grep-invert 'pixel' --workers=1
