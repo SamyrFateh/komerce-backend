@@ -1,0 +1,28 @@
+name: V43 C24 isolated regression proof
+on:
+  push:
+    branches: [wip/gpt-v43-c24-regression]
+    paths: ['.github/workflows/v43-c24-regression-proof.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '4398c3838cb0e05aed588443a178d118f2760f3d'
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: test "$(git rev-parse HEAD)" = '4398c3838cb0e05aed588443a178d118f2760f3d'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/v43-c24-cash.spec.js --workers=1
