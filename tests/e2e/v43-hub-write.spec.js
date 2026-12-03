@@ -219,7 +219,8 @@ test('C14 : création du dossier vide depuis le poste de constitution, refus san
  await page.locator('[data-c14-scan]').fill('QR-C14');await page.locator('[data-c14="shipment-attach"]').click();
  await expect(page.locator('.dispatch-panel').first()).toContainText('KM-AJ01-M-001');
  expect(writes[2]).toEqual({method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/shipment',body:{shipment_reference:'EXP-C14'}});
- await expect(page.locator('[data-do=handover]')).toBeDisabled();
+ await expect(page.locator('[data-do=handover]')).toHaveAttribute('href','/dashboards/v43/shipping/index.html?from=hub&market=KM&reference=EXP-C14');
+ expect(writes).toHaveLength(3);
  await page.locator('[data-c14-scan]').fill('QR-C14');await page.locator('[data-c14="shipment-detach"]').click();
  await expect(page.locator('.dispatch-panel').first()).not.toContainText('KM-AJ01-M-001');
  expect(writes[3]).toEqual({method:'POST',path:OPS+'KM/boxes/box-KM-AJ01-M-001/detach',body:{}});
