@@ -269,6 +269,8 @@ for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-views.js
 for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) writes[id + '/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+// B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
+Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
 // Une destination ne peut être déclarée « extraite » que sur preuve de provenance générée : chaque corps de page, ses statements de référence et le hash du module produit.
 for (const [id, row] of Object.entries(coverage)) {
   if (row.render !== 'extracted' || id === 'hub') continue;
