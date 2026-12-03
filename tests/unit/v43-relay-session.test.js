@@ -23,6 +23,13 @@ describe('session de remise : réponses serveur seulement, mémoire de page', ()
     S.update([{ reference: 'K1', available: 2, scanned: 1 }, { reference: 'K2', available: 1, scanned: 1 }]); expect(S.scanned()).toBe(2);
     S.clear(); expect(S.view()).toBeNull(); expect(S.scanned()).toBe(0);
   });
+  test('relecture en échec : compteurs effacés, identifiant en mémoire pour GET seul, restauration depuis le serveur', () => {
+    S.prepare('K1'); S.opened('sess-1', [{ reference:'K1', available:2, scanned:1 }]);
+    S.suspend(); expect(S.authorized()).toBe(false); expect(S.scanned()).toBe(0);
+    expect(S.id()).toBe('sess-1'); expect(S.view()).toEqual({ref:'K1',authorized:false});
+    S.restore([{reference:'K1',available:2,scanned:2}]); expect(S.authorized()).toBe(true); expect(S.scanned()).toBe(2);
+    S.clear(); S.restore([{reference:'K1',available:2,scanned:2}]); expect(S.active()).toBe(false);
+  });
   test('le lecteur E expose session, compteur et articles disponibles des commandes de la session', () => {
     const h = { esc: x => x, btn: () => '', stateTag: () => '', qrButton: () => '', v43Nav: () => '' };
     const rel = { orders: [], kombox: { read: true, markets: { KM: { shipments: [{ reference: 'S1', stage: 'relay_received', receivable: false, boxes: [{ ref: 'B1', state: 'X', orders: [{ ref: 'K1', items: [{ product: 'Lampe', received: 1, handed: 0, ordered: 1, shipped: 1 }, { product: 'Vase', received: 1, handed: 1, ordered: 1, shipped: 1 }] }, { ref: 'K9', items: [{ product: 'Autre', received: 1, handed: 0 }] }] }] }] } } } };
@@ -45,7 +52,7 @@ describe('module servi', () => {
     for (const f of ['relay-session.js', 'relay-boot.js']) expect(read(f)).not.toMatch(/localStorage|sessionStorage|indexedDB|console\.(log|info|debug)/i);
     const boot = read('relay-boot.js');
     expect(boot).toMatch(/W0\(\)\.sessionOpen\(\{ credential: code \}\)/); expect(boot).toMatch(/W0\(\)\.sessionScan\(SES\.id\(\)/); expect(boot).toMatch(/W0\(\)\.sessionConfirm\(SES\.id\(\)\)/);
-    expect(boot).toMatch(/W0\(\)\.sessionRead\(SES\.id\(\)\)/); expect(boot).toMatch(/q\.data\.status === 'OPEN'/);
+    expect(boot).toMatch(/W0\(\)\.sessionRead\(SES\.id\(\)\)/); expect(boot).toMatch(/q\.data\.status === 'OPEN'/); expect(boot).toMatch(/q\.data\.sessionId !== SES\.id\(\)/);
     expect(require('../../scripts/v43-front/relay-writer.js').sessionRead('a b')).toEqual({ method: 'GET', url: '/api/pickup/client-session/a%20b', body: undefined });
     expect(boot).toMatch(/Un envoi est déjà en cours/); expect(boot).toMatch(/wipe\(c2, '#pickupCode'\)/);
     expect(read('relay-views.js')).not.toMatch(/data-wform="session"/);

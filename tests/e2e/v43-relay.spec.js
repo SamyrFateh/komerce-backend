@@ -287,3 +287,29 @@ test('C21 colis local : refus de contourner l’attestation puis réception cano
   await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   expect(writes).toHaveLength(2);expect(writes[1]).toEqual({method:'POST',path:'/api/admin/workspaces/operations/market/KM/parcels/P-LOCAL/receive',body:{reason:'label_unreadable',note:'Étiquette abîmée'}});
 });
+
+test('C22 : relecture indisponible après ouverture, reprise GET seule sans réutiliser le code', async ({page})=>{
+  const writes=[],reads=[],api=apiFromRows(rows,{kombox:true});
+  const ship=api.shipments || Object.values(api).find(v=>v&&v.shipments);
+  const sh=(ship.shipments||ship)[0];sh.stage='relay_received';sh.receivable=false;sh.boxes.forEach(b=>b.orders.forEach(o=>o.items.forEach(i=>{i.received=1;i.received_gap=0;i.handed=0;})));
+  const SID='3f2b8c1e-0000-4000-8000-000000000002', ORD=[{id:'o1',reference:rows[0].ref,available:1,scanned:0}];
+  await mountRelay(page,{api,writes,reads,onWrite:async()=>({status:200,json:{sessionId:SID,orders:ORD}})});
+  let n=0;
+  await page.route('**/api/pickup/client-session/'+SID,r=>{
+    if(r.request().method()!=='GET')return r.fallback();
+    n++;return n===1?r.fulfill({status:503,json:{code:'READ_DOWN',error:'Lecture indisponible'}}):r.fulfill({json:{sessionId:SID,status:'OPEN',orders:ORD}});
+  });
+  await tab(page,'Remise client');await page.locator('[data-do="pickup-open"]').first().click();
+  await page.locator('#pickupCode').fill('123456');await page.locator('[data-do="pickup-auth"]').click();
+  await expect(page.locator('#toast')).toContainText('session non relue');
+  await expect(page.locator('#pickupActive')).not.toContainText('Retrait autorisé');
+  await expect(page.locator('#pickupCode')).toHaveValue('');
+  await expect(page.locator('[data-do="pickup-finish"]')).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+  await page.locator('[data-do="pickup-auth"]').click();
+  await expect(page.locator('#toast')).toHaveText('Session relue par le serveur.');
+  await expect(page.locator('#pickupActive')).toContainText('Retrait autorisé');
+  await expect(page.locator('[data-do="pickup-finish"]')).toBeDisabled();
+  expect(n).toBe(2);expect(writes).toHaveLength(1);
+  expect(await page.evaluate(()=>JSON.stringify([localStorage.length,sessionStorage.length]))).toBe('[0,0]');
+});
