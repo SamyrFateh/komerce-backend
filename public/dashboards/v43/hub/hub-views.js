@@ -36,6 +36,28 @@
       + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('relais_id', 'Relais (identifiant)') + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
       + '</section>' + closed;
   }
+  // C10 : une ligne par allocation réelle ; le compte d'étiquettes est celui du serveur,
+  // non la quantité restante ni un identifiant ART-* synthétique.
+  function articleLabelRows(H,po){
+    const groups=new Map();
+    for(const x of H.fillable||[]){
+      if(x.market!==po.market||x.purchase_order_id!==po.id||!x.allocation_id||!Number.isSafeInteger(x.quantity)||x.quantity<=0)continue;
+      const previous=groups.get(x.allocation_id);
+      const issued=Number.isSafeInteger(x.issuedLabelCount)&&x.issuedLabelCount>=0?x.issuedLabelCount:null;
+      if(!previous)groups.set(x.allocation_id,{allocation:x.allocation_id,product:x.product,order:x.order,relay:x.relay,rail:x.rail,quantity:x.quantity,issued});
+      else {
+        previous.quantity+=x.quantity;
+        if(previous.issued!==issued)previous.issued=null;
+        for(const k of ['product','order','relay','rail'])if(previous[k]!==x[k])previous[k]=null;
+      }
+    }
+    return [...groups.values()];
+  }
+  function articleLabelPanel(H,po,writable){
+    const rows=articleLabelRows(H,po);
+    const tableRows=rows.map(r=>'<tr><td>'+E(r.product??NP)+'<div class="muted">'+E(r.order??NP)+'</div></td><td>'+E(r.relay??NP)+' · '+E(r.rail??NP)+'</td><td>'+E(r.quantity)+'</td><td>'+E(r.issued??NP)+'</td><td>'+(writable?'<button type="button" class="btn" data-c10="article-issue" data-allocation="'+E(r.allocation)+'">Émettre les étiquettes</button>'+(r.issued>0?'<button type="button" class="btn" data-c10="article-print" data-allocation="'+E(r.allocation)+'">Imprimer / réimprimer</button><button type="button" class="btn ghost" data-c10="article-preview" data-allocation="'+E(r.allocation)+'">Afficher les QR</button>':''):'')+'</td></tr>').join('');
+    return '<div class="row"><h2>Étiquetage &amp; vérification</h2></div><p class="muted">L’émission ne prouve ni l’impression, ni le collage. Les articles déjà placés restent consultables dans leur KOMBOX.</p>'+(rows.length?'<div class="receipt-table"><table><thead><tr><th>Article / commande</th><th>Destination</th><th>À placer</th><th>Étiquettes émises (allocation)</th><th>Action</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>':'<div class="empty">Aucune allocation à placer projetée pour cette PO.</div>')+(writable&&rows.some(r=>r.issued>0)?'<div class="scan"><label class="field">Scanner le QR après collage<input id="c10LabelScan" aria-label="Scanner QR article après collage" autocomplete="off" maxlength="128"></label><button type="button" class="btn primary" data-c10="article-check">Vérifier</button></div>':'')+'<div data-c10-preview></div><p data-c10-status role="status">Contrôle d’identité uniquement · preuve de collage non enregistrée.</p>';
+  }
   // C14 : uniquement les dossiers hub_ready réellement lus, dans le marché du poste.
   // Un dossier vide ou multi-relais n'a pas de flux unique projeté.
   function departurePanel(H,market,reference){
@@ -121,6 +143,6 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  const api = { articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -31,7 +31,7 @@
             product: $line?.product ?? null, relay: $c.relais_code ?? null, rail: $c.requested_transport_rail ?? null };
         }) });
       for (const $f of $d.fillable || []) fillable.push({ market: code, allocation_id: $f.allocation_id, from_unit_id: $f.from_unit_id, from_ref: $f.from_unit_ref, order: $f.order_ref, product: $f.product || null,
-        quantity: $f.quantity, purchase_order_id: $f.purchase_order_id, product_sku_id: $f.product_sku_id, relais_id: $f.relais_id || null });
+        quantity: $f.quantity, purchase_order_id: $f.purchase_order_id, product_sku_id: $f.product_sku_id, relais_id: $f.relais_id || null, issuedLabelCount: $f.issued_label_count ?? null, relay: $f.relais_code ?? null, rail: $f.requested_transport_rail ?? null });
     }
     // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
     const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;

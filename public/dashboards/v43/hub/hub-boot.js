@@ -148,6 +148,69 @@
       });
       sync();
     }
+    // C10 : remplacer les références synthétiques du panneau de la maquette
+    // par les allocations réellement lues. Impression et preview = GET protégés.
+    function mountLabels(){
+      const heading=Array.from(app.querySelectorAll?.('h2')||[]).find(h=>h.textContent.trim()==='Étiquetage & vérification');
+      const panel=heading?.closest('.card'), tab=app.querySelector('.tabs .tab.active [data-do="open"]');
+      if(!panel||!tab||panel.dataset.c10Mounted)return;
+      const candidates=(state._hub.pos||[]).filter(p=>p.reference===tab.dataset.id&&(selectedMarket==='ALL'||p.market===selectedMarket));
+      if(candidates.length!==1)return;
+      const po=candidates[0],scope=selectedMarket;
+      const writable=state._hub.canWrite&&!state._context?.consultation&&state.actor!=='direction';
+      panel.dataset.c10Mounted='true';
+      panel.innerHTML=V.articleLabelPanel(state._hub,po,writable);
+      const current=()=>panel.isConnected&&selectedMarket===scope&&app.querySelector('.tabs .tab.active [data-do="open"]')?.dataset.id===po.reference;
+      const status=()=>panel.querySelector('[data-c10-status]');
+      async function perform(b){
+        if(!b||!current()||!writable||G.isBusy()||otherBusy)return;
+        const action=b.dataset.c10,allocation=b.dataset.allocation;
+        const rows=V.articleLabelRows(state._hub,po),row=rows.find(x=>x.allocation===allocation);
+        if(['article-print','article-preview'].includes(action)){
+          if(!row||!(row.issued>0))return;
+          const href=W.printUrl(po.market,'articles',allocation)+'?format=thermal';
+          if(action==='article-print'){
+            window.open(href,'_blank','noopener');
+            status().textContent='Document d’impression demandé · impression physique non attestée.';
+            return;
+          }
+          otherBusy=true;b.disabled=true;
+          try{
+            const response=await fetch(href,{credentials:'same-origin',headers:{Accept:'text/html'}});
+            if(!response.ok)throw Error('Lecture des QR refusée (HTTP '+response.status+').');
+            const html=await response.text();
+            if(!current())return;
+            const parsed=new DOMParser().parseFromString(html,'text/html');
+            const units=Array.from(parsed.querySelectorAll('section.ticket')).map(t=>({alias:t.querySelector('.alias')?.textContent.trim(),destination:t.querySelector('.destination')?.textContent.trim(),src:t.querySelector('img.qr')?.getAttribute('src')}));
+            if(!units.length||units.some(x=>! /^[A-HJ-NP-Z2-9]{8}$/.test(x.alias||'')||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(x.src||'')))throw Error('Document QR incohérent.');
+            const target=panel.querySelector('[data-c10-preview]');target.replaceChildren();
+            for(const x of units){
+              const ticket=document.createElement('section'),img=document.createElement('img'),alias=document.createElement('p'),dest=document.createElement('p');
+              img.src=x.src;img.alt='QR article '+x.alias;img.width=144;img.height=144;
+              alias.textContent=x.alias;dest.textContent=x.destination||'';
+              ticket.append(img,alias,dest);target.append(ticket);
+            }
+            status().textContent='QR émis affichés · collage non attesté.';
+          }catch(e){if(current())status().textContent=e.message;}
+          finally{otherBusy=false;if(b.isConnected)b.disabled=false;}
+          return;
+        }
+        const input=panel.querySelector('#c10LabelScan'),code=input?.value||'';
+        if(action==='article-issue'&&!row)return;
+        const fields=Array.from(panel.querySelectorAll('button,input'));fields.forEach(x=>x.disabled=true);
+        let ok=false;
+        try{
+          await G.run(action,allocation||'',b,{labelWork:{market:po.market,poId:po.id,poRef:po.reference,code,current:()=>current()&&(!input||input.value===code)},tell:(msg,err)=>{
+            ok=!err;
+            if(current())status().textContent=msg;
+            else{const toast=document.getElementById('toast');if(toast){toast.textContent=msg;toast.className='toast'+(err?' bad':'');toast.style.display='block';}}
+          }});
+          if(ok&&action==='article-check'&&current()&&input)input.value='';
+        }finally{if(current())fields.forEach(x=>x.disabled=false);}
+      }
+      panel.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-c10]');if(b)void perform(b);});
+      panel.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='c10LabelScan'){ev.preventDefault();void perform(panel.querySelector('[data-c10="article-check"]'));}});
+    }
     // C14 : montage dans les trois sections de constitution du départ, sans modifier
     // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
     const departureSelection=new Map();
@@ -204,10 +267,10 @@
       holder.addEventListener('click',runDeparture);panels[1].addEventListener('click',runDeparture);
     }
     if(typeof MutationObserver!=='undefined'){
-      const observer=new MutationObserver(()=>{void mountReceipt();mountDeparture();});
+      const observer=new MutationObserver(()=>{void mountReceipt();mountLabels();mountDeparture();});
       observer.observe(app,{childList:true});
     }
-    void mountReceipt();mountDeparture();
+    void mountReceipt();mountLabels();mountDeparture();
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
     const updateSeal=()=>{
