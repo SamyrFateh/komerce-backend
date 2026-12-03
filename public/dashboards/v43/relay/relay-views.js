@@ -35,7 +35,7 @@
     return '<section class="card" id="v43LookupCard"><h2>Consulter un scan (lecture)</h2><p class="muted">Aucun état n’est modifié : le serveur indique le contenu attendu, sans attester la réception.</p>'
       + '<div class="row"><select id="v43LookupKind" aria-label="Type de scan"><option value="box">KOMBOX</option><option value="label">Étiquette article</option><option value="bag">Sac d’une expédition</option></select>'
       + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><input id="v43LookupShip" placeholder="Expédition (sac)" autocomplete="off">'
-      + '<select id="v43LookupMarket" aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
+      + '<select id="v43LookupMarket" data-market-selector aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
       + '<button class="btn" data-do="v43-lookup">Consulter</button></div><div id="v43LookupOut" aria-live="polite"></div></section>';
   }
   function lookupOut(r) {

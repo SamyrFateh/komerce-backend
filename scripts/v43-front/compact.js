@@ -50,7 +50,7 @@
 
       function open() {
         const options = [...select.options].filter(option => !option.hidden && !option.disabled);
-        if (!options.length || select.disabled) return;
+        if (!options.length || select.matches(':disabled')) return;
         list.replaceChildren(...options.map(option => {
           const choice = element('button', 'km-market-option');
           choice.type = 'button';
@@ -109,13 +109,14 @@
       select.addEventListener('change', refresh);
     }
     const option = select.selectedOptions[0];
-    const signature = JSON.stringify([option?.value, option?.text, select.hidden, select.disabled,
+    const disabled = select.matches(':disabled');
+    const signature = JSON.stringify([option?.value, option?.text, select.hidden, disabled,
       Array.from(select.options, item => [item.value, item.text, item.disabled, item.hidden])]);
     if (signature === control.signature) return;
     control.signature = signature;
     control.close(false);
     control.wrapper.hidden = select.hidden || !option;
-    control.trigger.disabled = select.disabled;
+    control.trigger.disabled = disabled;
     if (option) {
       marketLabel(control.trigger, option.value, option.text);
       if (select.closest('header')) control.trigger.setAttribute('aria-label', 'Périmètre global · ' + control.trigger.textContent);
@@ -167,6 +168,14 @@
     return header;
   }
 
+  function presentContext(market, period) {
+    if (!embedded || isShell) return;
+    const presentation = JSON.stringify([market, period]);
+    if (presentation === lastPresentation) return;
+    lastPresentation = presentation;
+    window.parent.postMessage({ type: 'km-v43-compact-presentation', market, period }, location.origin);
+  }
+
   function addContext(hero, main) {
     if (!embedded || isShell) return;
     const localMarket = main.querySelector('select:is(#market, #scope):not([data-compact])');
@@ -176,15 +185,7 @@
       market: localMarket || returnOnly ? null : context.market, period: localPeriod || returnOnly ? null : context.period };
     let slot = hero.querySelector(':scope > .km-compact-context');
     const signature = JSON.stringify(data);
-    const presentation = JSON.stringify([Boolean(data.market), Boolean(data.period)]);
-    if (presentation !== lastPresentation) {
-      lastPresentation = presentation;
-      window.parent.postMessage({
-        type: 'km-v43-compact-presentation',
-        market: Boolean(data.market),
-        period: Boolean(data.period),
-      }, location.origin);
-    }
+    presentContext(Boolean(data.market), Boolean(data.period));
     if (slot?.dataset.context === signature) return;
     if (!slot) {
       slot = element('div', 'km-compact-context');
@@ -225,9 +226,9 @@
 
   function refresh() {
     const main = document.querySelector('main');
+    const hero = !isShell && main ? getHero(main) : null;
     if (!isShell && main) {
       document.body.classList.add('km-compact-module');
-      const hero = getHero(main);
       if (hero) {
         if (!hero.classList.contains('km-compact-return')) {
           hero.classList.add('km-compact-hero');
@@ -240,7 +241,8 @@
         addContext(hero, main);
       }
     }
-    document.querySelectorAll('select:is(#market, #scope, [data-compact="market"])').forEach(select => {
+    if (!hero) presentContext(false, false);
+    document.querySelectorAll('select:is(#market, #scope, [data-compact="market"], [data-b5-market-filter-select], [data-market-selector])').forEach(select => {
       if ([...select.options].some(option => marketCodes.has(option.value)) || marketControls.has(select)) enhanceMarket(select);
     });
     updateMarketLabels();
@@ -255,6 +257,11 @@
     });
     window.parent.postMessage({ type: 'km-v43-compact-ready' }, location.origin);
   }
-  new MutationObserver(refresh).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(refresh).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['disabled', 'hidden'],
+  });
   refresh();
 })();

@@ -18,7 +18,7 @@ const V43 = path.join(__dirname, '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
 test.use({ viewport: { width: 1440, height: 900 } });
 
-async function mount(page, { me, markets, relay, writes = [], assets = V43 }) {
+async function mount(page, { me, markets, relay, writes = [], assets = V43, pilotRead }) {
   const api = seedToApi(baseSeed);
   await page.route(ORIGIN + '/**', async route => {
     const u = new URL(route.request().url());
@@ -30,6 +30,9 @@ async function mount(page, { me, markets, relay, writes = [], assets = V43 }) {
     if (u.pathname.startsWith('/dashboards/v43/')) return route.fulfill({ path: path.join(assets, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname === '/api/auth/me') return route.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me, full_name: 'Test Session' } });
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me, { markets, relay }); return route.fulfill({ status: c.status, json: c.json }); }
+    if (pilotRead && u.pathname.startsWith('/api/admin/dashboard/unified/market/')) {
+      return route.fulfill(pilotRead(u.searchParams.get('period')));
+    }
     const action = /^\/api\/admin\/action-center\/market\/(CM|KM)$/.exec(u.pathname);
     if (action) return route.fulfill({ json: workspace(action[1], { name: action[1], rows: [] }, u.searchParams.get('status')) });
     const ops = /^\/api\/admin\/dashboard\/operations\/market\/(CM|KM)$/.exec(u.pathname);
@@ -193,4 +196,20 @@ test('bandeau compact, contrôle marché clavier et mesures des deux pilotes', a
   }
   await previous?.close();
   expect(writes).toEqual([]);
+});
+
+test('Pilotage initial : une erreur de relecture restitue la période au shell', async ({ page }) => {
+  await mount(page, { me: 'admin', pilotRead: period => period === '90'
+    ? { status: 500 }
+    : { json: { kpis_global: [{ key: 'alertes_critiques', value: 1 }] } } });
+  const pilot = page.frameLocator('iframe[title="Pilotage"]');
+  const filter = pilot.locator('[data-compact="period"]');
+  await expect(page.locator('#period')).toBeHidden();
+  await expect(pilot.getByText('Priorités immédiates')).toBeVisible();
+  await expect(pilot.getByRole('button', { name: /^Retour à / })).toHaveCount(0);
+  await filter.selectOption('90 jours');
+  await expect(pilot.locator('[data-v43-denied]')).toBeVisible();
+  await expect(filter).toHaveCount(0);
+  await expect(page.locator('#period')).toBeVisible();
+  await expect(page.locator('#period')).toHaveValue('90 jours');
 });
