@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T16:38:20.881Z",
+  "generatedAt": "2026-12-03T08:40:21.184Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 937,
+  "count": 938,
   "routes": [
     {
       "method": "GET",
@@ -7414,6 +7414,16 @@
       "mountPrefix": "/api/payments",
       "localPath": "/stripe/webhook",
       "routeFile": "routes/payments.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/pickup/client-session/:id",
+      "mountPrefix": "/api/pickup",
+      "localPath": "/client-session/:id",
+      "routeFile": "routes/pickup-secret.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

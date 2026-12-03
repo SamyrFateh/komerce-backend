@@ -5878,6 +5878,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/hub/hub-gestures.js",
+        "resolvedPath": "public/dashboards/v43/hub/hub-gestures.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/relay/index.html",
         "resolvedPath": "public/dashboards/v43/relay/index.html",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5908,6 +5915,13 @@
         "category": "dash",
         "declared": "dashboards/v43/relay/relay-writer.js",
         "resolvedPath": "public/dashboards/v43/relay/relay-writer.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/relay/relay-session.js",
+        "resolvedPath": "public/dashboards/v43/relay/relay-session.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -53538,7 +53552,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2562
+        "filesObserved": 2564
       },
       "boutique": {
         "filesObserved": 221,

@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 280,
+            "count": 282,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8071,6 +8071,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/hub/hub-gestures.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-gestures.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/hub/hub-render.js",
                 "resolvedPath": "public/dashboards/v43/hub/hub-render.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8203,6 +8208,11 @@
               {
                 "declared": "dashboards/v43/relay/relay-reference.js",
                 "resolvedPath": "public/dashboards/v43/relay/relay-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/relay/relay-session.js",
+                "resolvedPath": "public/dashboards/v43/relay/relay-session.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10048,7 +10058,7 @@
             ]
           }
         },
-        "totalFiles": 616,
+        "totalFiles": 618,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
