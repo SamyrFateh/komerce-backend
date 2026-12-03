@@ -62,6 +62,7 @@
       if(new Set(holders.map(h=>h.holder_id)).size!==holders.length)throw Error('Détenteurs de garde ambigus.');
       return {...data,holders};
     }
+    function declarationPending(){return storage.getItem('komerce:v43:custody-declaration:'+actor+':'+market)!==null;}
     function load(){
       const raw=storage.getItem(key);
       if(raw===null)return null;
@@ -85,6 +86,7 @@
         await locks.request(key,{mode:'exclusive'},async()=>{
           if(!current())return;
           try{op=load();}catch(e){blocked=true;throw e;}
+          if(declarationPending()){draw('Une déclaration de remise doit être résolue dans Gérer les remises.');return;}
           await fn();
         });
       }catch(e){draw(e.message);}
@@ -97,6 +99,7 @@
       host.appendChild(make('p','Décision centrale motivée. Les faits d’origine ne sont jamais supprimés. Le plafond restant n’est pas une autorisation : les règles de garde sont vérifiées par le serveur.','muted'));
       const feedback=make('p',message,'v4-status');feedback.setAttribute('role','status');host.appendChild(feedback);
       if(blocked||!list)return;
+      if(declarationPending()){host.appendChild(make('p','Une déclaration de remise doit être résolue dans Gérer les remises.','muted'));return;}
       if(op){
         host.appendChild(make('p','Correction conservée : '+op.kind+' · '+(op.depositRef||op.target)+' · '+op.amount+' KMF · '+op.reason));
         const displayed=JSON.stringify(op);

@@ -73,6 +73,7 @@
       headers: {
         Accept: 'application/json',
         ...(options.body == null ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.headers || {}),
       },
       body: options.body == null ? undefined : JSON.stringify(options.body),
     });
@@ -187,7 +188,103 @@
     if(verb==='control'&&(!receipt.control_id||receipt.state!==(options.body.controlled_kmf>0?'CLOSED':'CONTROL_REJECTED')))throw Error('Contrôle incohérent');
     return receipt;
   }
-  async function runSecureCashAction(context, button, options) {
+  // Déclaration de remise : preuve originale dans l'audit, reprise explicite
+  // et même verrou inter-onglets que les décisions centrales de garde.
+  const cashUuid = v => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+  const cashKeys = (actor, market) => ({
+    declaration: 'komerce:v43:custody-declaration:' + actor + ':' + market,
+    central: 'komerce:v43:custody-reversal:' + actor + ':' + market,
+  });
+  const stableJson = v => JSON.stringify(v, (_, x) => x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.keys(x).sort().map(k => [k,x[k]])) : x);
+  function declarationValid(op, actor, market) {
+    const b=op?.body;
+    return !!op && op.actor===actor && op.market===market && cashUuid(op.key) && b &&
+      typeof b==='object' && !Array.isArray(b) && Object.keys(b).every(k=>['recipient_user_id','destination_id','declared_amount','declared_currency','reference','regularizes_deposit_ref'].includes(k)) &&
+      Boolean(b.recipient_user_id)!==Boolean(b.destination_id) &&
+      cashUuid(b.recipient_user_id||b.destination_id) &&
+      typeof b.declared_amount==='number' && Number.isFinite(b.declared_amount) && b.declared_amount>0 &&
+      Number(b.declared_amount.toFixed(2))===b.declared_amount && /^[A-Z]{3}$/.test(b.declared_currency||'') &&
+      ['reference','regularizes_deposit_ref'].every(k=>b[k]===undefined||typeof b[k]==='string') &&
+      (op.receipt===null||typeof op.receipt?.deposit_ref==='string' && op.receipt.deposit_ref.length>0 &&
+        op.receipt.kind===(b.recipient_user_id?'TRANSFER':'FINAL') && Number.isFinite(op.receipt.amount_kmf) && op.receipt.amount_kmf>0);
+  }
+  function declarationMatches(result,op) {
+    const p=result?.proof, r=op.receipt;
+    return result?.actor_id===op.actor&&result.market===op.market&&!!r&&p?.deposit_ref===r.deposit_ref&&
+      p.kind===r.kind&&Number(p.amount_kmf)===r.amount_kmf&&stableJson(p.request)===stableJson(op.body);
+  }
+  function declarationRecovery({storage,locks,uuid,fetch:fetchFn,actor,market}) {
+    if(!storage||!locks?.request||typeof uuid!=='function'||!cashUuid(actor))throw Error('Reprise persistante indisponible.');
+    const keys=cashKeys(actor,market),url=endpointFor(market,'deposits');
+    const load=()=>{
+      const raw=storage.getItem(keys.declaration);
+      if(raw===null)return null;
+      const p=JSON.parse(raw);
+      if(!declarationValid(p,actor,market))throw Error('Preuve locale de remise invalide.');
+      return p;
+    };
+    const centralPending=()=>storage.getItem(keys.central)!==null;
+    const save=op=>storage.setItem(keys.declaration,JSON.stringify(op));
+    const create=body=>{
+      const op={actor,market,key:uuid(),body:JSON.parse(JSON.stringify(body)),receipt:null};
+      if(!declarationValid(op,actor,market))throw Error('Déclaration invalide.');
+      if(centralPending()||load())throw Error('Une opération de garde antérieure doit être résolue.');
+      save(op);return op;
+    };
+    async function resolve(op,reload,authorize){
+      if(!declarationValid(op,actor,market)||centralPending()||stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée ou autre opération en attente.');
+      await authorize();
+      if(!op.receipt){
+        const result=await jsonRequest(fetchFn,url,{method:'POST',body:op.body,headers:{'Idempotency-Key':op.key,'X-Custody-Actor':actor}});
+        const receipt=cashReceipt({url,body:op.body},result);
+        const next={...op,receipt:{deposit_ref:receipt.deposit_ref,kind:receipt.kind,amount_kmf:receipt.amount_kmf}};
+        if(!declarationValid(next,actor,market))throw Error('Accusé de remise incohérent.');
+        save(next);op=next;
+      }
+      const result=await jsonRequest(fetchFn,url+'/operation/'+encodeURIComponent(op.key));
+      if(!declarationMatches(result,op))throw Error('Preuve de déclaration incohérente.');
+      await reload();
+      // La relecture a réussi, mais ne peut pas effacer une autre opération.
+      if(stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée.');
+      storage.removeItem(keys.declaration);
+      return op.receipt;
+    }
+    return {load,centralPending,create,resolve,withLock:fn=>locks.request(keys.central,{mode:'exclusive'},fn)};
+  }
+
+  async function runSecureCashAction(context,button,options) {
+    if(!context.recovery)return runSecureCashActionLegacy(context,button,options);
+    if(!context.current()||context.pending||context.blocked||button.disabled||button.isConnected===false)return null;
+    if(options.confirmMessage&&!context.confirm(options.confirmMessage))return null;
+    context.pending=true;context.lock(true);
+    try{
+      return await context.recovery.withLock(async()=>{
+        if(!context.current())return null;
+        if(context.recovery.centralPending()||context.recovery.load()){
+          await context.reload({message:'Une opération de garde antérieure doit être résolue.'});return null;
+        }
+        if(options.url!==endpointFor(context.marketCode,'deposits')){
+          // Les autres gestes restent sous leurs gardes actuelles. Ne pas
+          // les présenter comme idempotents ; conserver leur blocage historique.
+          context.pending=false;context.lock(false);
+          return runSecureCashActionLegacy(context,button,{...options,confirmMessage:null});
+        }
+        await context.authorizeDeclaration();
+        if(!context.current())return null;
+        const op=context.recovery.create(options.body);
+        const receipt=await context.recovery.resolve(op,()=>context.reload(),context.authorizeDeclaration);
+        await context.reload({message:'Remise confirmée · '+receipt.deposit_ref});
+        return receipt;
+      });
+    }catch(error){
+      try{await context.reload({message:error.message});}
+      catch(_){context.blocked=true;setFeedback(context.root,error.message+' · Ne pas renouveler la remise.','critical');}
+      return null;
+    }finally{context.pending=false;context.lock(context.blocked);}
+  }
+
+  async function runSecureCashActionLegacy(context, button, options) {
     if (!context.current() || context.pending || context.blocked || button.disabled || button.isConnected===false) return null;
     if (options.confirmMessage && !context.confirm(options.confirmMessage)) return null;
     context.pending = true;
@@ -766,7 +863,7 @@
 
   // Adaptation de présentation : mêmes sections/actions canoniques, sans
   // réintroduire le shell historique ni ses lectures automatiques.
-  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, onBusyChange=()=>{}}) {
+  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, recoveryOptions, onBusyChange=()=>{}}) {
     const url = endpointFor(marketCode);
     const identity={}; root.__cashIdentity=identity;
     const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
@@ -774,7 +871,7 @@
     const controls=()=>Array.from(root.querySelectorAll('[data-workspace-action]'));
     context.lock=value=>{
       controls().forEach(b=>{b.disabled=value;});
-      onBusyChange(value);
+      onBusyChange(context.pending);
     };
     const ui={
       Section:{create({title,description}){
@@ -796,6 +893,10 @@
         table.appendChild(tbody);wrap.appendChild(table);slot.appendChild(wrap);
       }}
     };
+    context.authorizeDeclaration=async()=>{
+      const a=await jsonRequest(fetchFn,url+'/custody/actions');
+      if(!current()||a?.market!==marketCode||a.actor?.id!==context.user.id||a.actor?.role!==context.user.role||a.actions?.declare!==true)throw Error('Autorité de déclaration modifiée.');
+    };
     context.reload=async({readOnly=false,message=''}={})=>{
       const [payload,authority]=await Promise.all([jsonRequest(fetchFn,url),jsonRequest(fetchFn,url+'/custody/actions')]);
       if(!current())return;
@@ -806,7 +907,15 @@
         throw Error('Périmètre de garde non projeté.');
       if(context.user.id && (context.user.id!==authority.actor.id || context.user.role!==authority.actor.role))throw Error('Session de garde modifiée.');
       context.user=authority.actor;
-      context.actions=readOnly?{declare:false,receive:false,review:false,loss:false}:authority.actions;
+      let saved=null,central=false,storageError=null;
+      if(recoveryOptions){
+        try{
+          if(!context.recovery)context.recovery=declarationRecovery({...recoveryOptions,fetch:fetchFn,actor:authority.actor.id,market:marketCode});
+          saved=context.recovery.load();central=context.recovery.centralPending();
+        }catch(e){storageError=e.message;}
+        context.blocked=Boolean(saved||central||storageError||readOnly);
+      }
+      context.actions=(readOnly||context.blocked)?{declare:false,receive:false,review:false,loss:false}:authority.actions;
       root.replaceChildren();
       const feedback=text(doc,'p','v4-status',message);feedback.setAttribute('data-workspace-feedback','');feedback.setAttribute('role','status');root.appendChild(feedback);
       renderDepositCreation(root,ui,doc,payload,context);
@@ -816,10 +925,35 @@
       root.querySelectorAll('.kmc-workspace-table-wrap').forEach(n=>{n.className='sheet';});
       root.querySelectorAll('.kmc-workspace-empty').forEach(n=>{n.className='muted';});
       controls().forEach(n=>{n.className='primary';n.disabled=context.pending||context.blocked;});
+      if(storageError)setFeedback(root,storageError+' · Aucune écriture de garde.','critical');
+      else if(central)setFeedback(root,'Une décision centrale est en attente. Ouvrir Contre-écritures de garde pour la résoudre.','critical');
+      else if(saved){
+        const displayed=stableJson(saved);
+        const summary=text(doc,'p','muted','Déclaration conservée : '+saved.body.declared_amount+' '+saved.body.declared_currency+' · '+(saved.body.recipient_user_id||saved.body.destination_id)+' · Référence '+(saved.body.reference||'—')+' · Régularisation '+(saved.body.regularizes_deposit_ref||'—'));
+        root.appendChild(summary);
+        const retry=text(doc,'button','primary',saved.receipt?'Relire la déclaration':'Reprendre la même déclaration');
+        retry.type='button';
+        retry.addEventListener('click',async()=>{
+          if(!current()||context.pending)return;
+          context.pending=true;context.lock(true);retry.disabled=true;
+          try{
+            await context.recovery.withLock(async()=>{
+              if(!current())return;
+              const p=context.recovery.load();
+              if(context.recovery.centralPending()||!p||stableJson(p)!==displayed){await context.reload({message:'Opération modifiée dans un autre onglet.'});return;}
+              if(!p.receipt&&!confirm('Reprendre exactement cette déclaration ?'))return;
+              const receipt=await context.recovery.resolve(p,()=>context.reload(),context.authorizeDeclaration);
+              await context.reload({message:'Remise confirmée · '+receipt.deposit_ref});
+            });
+          }catch(e){setFeedback(root,e.message+' · Déclaration conservée.','critical');}
+          finally{context.pending=false;context.lock(context.blocked);retry.disabled=false;}
+        });
+        root.appendChild(retry);
+      }
     };
     await context.reload();
     return {readOnly:()=>context.blocked};
   }
 
-  return Object.freeze({ endpointFor, metricItems, mount, mountCustodyActions });
+  return Object.freeze({ endpointFor, metricItems, mount, mountCustodyActions, declarationRecovery });
 });
