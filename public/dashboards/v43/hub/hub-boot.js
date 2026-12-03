@@ -211,6 +211,79 @@
       panel.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-c10]');if(b)void perform(b);});
       panel.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='c10LabelScan'){ev.preventDefault();void perform(panel.querySelector('[data-c10="article-check"]'));}});
     }
+    // Retour V3 dans le dossier, même après solde de la réception.
+    // Verrou commun via otherBusy ; un POST, puis GET de la ligne exacte.
+    const uncertainReturns=new Map();
+    async function mountReturns(){
+      const labels=app.querySelector('[data-c10-mounted]'),tab=app.querySelector('.tabs .tab.active [data-do="open"]');
+      if(!labels||!tab||labels.dataset.returnsMounted)return;
+      const candidates=(state._hub.pos||[]).filter(p=>p.reference===tab.dataset.id&&(selectedMarket==='ALL'||p.market===selectedMarket));
+      if(candidates.length!==1||state._context?.consultation||state.actor==='direction'||!state._hub.canWrite)return;
+      const po=candidates[0],scope=selectedMarket,key=po.market+'|'+po.id;
+      labels.dataset.returnsMounted='true';
+      const panel=document.createElement('section');panel.className='card';panel.setAttribute('data-supplier-returns','');
+      panel.innerHTML='<h2>Retours fournisseur</h2><p data-return-status role="status">Lecture des contrôles…</p>';
+      labels.before(panel);
+      const current=()=>panel.isConnected&&selectedMarket===scope&&app.querySelector('.tabs .tab.active [data-do="open"]')?.dataset.id===po.reference;
+      const tell=msg=>{if(current())panel.querySelector('[data-return-status]').textContent=msg;};
+      let rows=[];
+      function recovery(msg){
+        if(!current())return;
+        panel.innerHTML='<h2>Retours fournisseur</h2><p data-return-status role="status"></p><button type="button" class="btn" data-return-reload>Relire le dossier</button>';
+        tell(msg);
+      }
+      async function load(){
+        const r=await W.run(fetch,W.readReceiptChecks(po.market,po.id));
+        if(!current())return false;
+        if(!r.ok){recovery((uncertainReturns.has(key)?'Retour envoyé ; relecture indisponible. Ne pas rejouer le POST. ':'')+(r.code?r.code+' · ':'')+r.message);return false;}
+        if(r.data?.eligible!==true){panel.remove();return false;}
+        try{rows=V.supplierReturnRows(r.data);}catch(e){recovery(e.message);return false;}
+        const pending=uncertainReturns.get(key);
+        if(pending&&!rows.some(x=>x.line===pending.line&&x.returned>=pending.expected)){
+          recovery('Retour non confirmé par la relecture. Ne pas rejouer le POST ; vérifier la situation physique.');return false;
+        }
+        uncertainReturns.delete(key);
+        panel.innerHTML=V.supplierReturnPanel(rows);
+        if(pending)tell('Retour physique confirmé par la relecture.');
+        return true;
+      }
+      function payload(row){return V.supplierReturnPayload(rows[Number(row.dataset.returnRow)],row.querySelector('[data-return-ref]').value,row.querySelector('[data-return-qty]').value,row.querySelector('[data-return-confirm]').checked);}
+      function sync(){
+        for(const row of panel.querySelectorAll('[data-return-row]')){
+          const b=row.querySelector('[data-return-submit]');if(!b)continue;
+          try{payload(row);b.disabled=G.isBusy()||otherBusy||uncertainReturns.has(key);}catch(e){b.disabled=true;}
+        }
+      }
+      for(const type of ['input','change'])panel.addEventListener(type,sync);
+      panel.addEventListener('click',async ev=>{
+        const retry=ev.target.closest?.('[data-return-reload]'),button=ev.target.closest?.('[data-return-submit]');
+        if((!retry&&!button)||!current()||G.isBusy()||otherBusy)return;
+        if(retry){otherBusy=true;retry.disabled=true;try{await load();}finally{otherBusy=false;if(retry.isConnected)retry.disabled=false;sync();}return;}
+        if(uncertainReturns.has(key)||!state._hub.canWrite)return;
+        const row=button.closest('[data-return-row]'),r=rows[Number(row.dataset.returnRow)];
+        let f;try{f=payload(row);}catch(e){tell(e.message);return;}
+        otherBusy=true;
+        const controls=Array.from(panel.querySelectorAll('input,button'));controls.forEach(x=>x.disabled=true);
+        try{
+          const result=await W.run(fetch,W.supplierReturn(po.market,r.line,f));
+          if(!result.ok){
+            if(result.status===0||result.status>=500){uncertainReturns.set(key,{line:r.line,expected:r.returned+f.quantity});recovery('Retour non confirmé · '+(result.code?result.code+' · ':'')+result.message+' Ne pas renvoyer avant relecture.');}
+            else tell((result.code?result.code+' · ':'')+result.message);
+            return;
+          }
+          uncertainReturns.set(key,{line:r.line,expected:r.returned+f.quantity});
+          // Do not trust a successful POST alone. No re-POST on read failure.
+          if(await load()){
+            tell('Retour physique attesté et relu.');
+            // Refresh the canonical Hub only once, not the physical writer.
+            try{await reread();const toast=document.getElementById('toast');if(toast){toast.textContent='Retour physique attesté et relu.';toast.style.display='block';}}catch(e){if(current())tell('Retour relu ; actualisation générale indisponible.');}
+          }
+        }finally{
+          otherBusy=false;if(current()){controls.forEach(x=>{if(x.isConnected)x.disabled=false;});sync();}
+        }
+      });
+      await load();sync();
+    }
     // C14 : montage dans les trois sections de constitution du départ, sans modifier
     // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
     const departureSelection=new Map();
@@ -267,10 +340,10 @@
       holder.addEventListener('click',runDeparture);panels[1].addEventListener('click',runDeparture);
     }
     if(typeof MutationObserver!=='undefined'){
-      const observer=new MutationObserver(()=>{void mountReceipt();mountLabels();mountDeparture();});
+      const observer=new MutationObserver(()=>{void mountReceipt();mountLabels();void mountReturns();mountDeparture();});
       observer.observe(app,{childList:true});
     }
-    void mountReceipt();mountLabels();mountDeparture();
+    void mountReceipt();mountLabels();void mountReturns();mountDeparture();
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
     const updateSeal=()=>{

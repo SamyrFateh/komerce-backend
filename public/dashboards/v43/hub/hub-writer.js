@@ -34,6 +34,7 @@
     if(!Array.isArray(f.observations))throw Error('Observations physiques structurées requises.');
     return post(ops(m,'supply/receipt-checks'),{purchase_order_id:s(f.purchase_order_id),reference:s(f.reference),physical_confirmed:f.physical_confirmed===true,observations:f.observations});
   };
+  const supplierReturn = (m,line,f) => post(ops(m,'supply/receipt-check-lines/'+e(s(line))+'/returns'),{reference:s(f.reference),quantity:Number(f.quantity),physical_confirmed:f.physical_confirmed===true});
   const receiptQuality = (m, unit, f) => post(ops(m, 'supply/receipts/' + e(s(unit)) + '/quality'), { purchase_order_id: s(f.purchase_order_id), to_state: s(f.to_state) });
   const physicalCode = f => post('/api/hub/physical-codes/confirm', { code: s(f.code), code_type: s(f.code_type), product_sku_id: s(f.product_sku_id), purchase_order_id: s(f.purchase_order_id), proof_ref: s(f.proof_ref) });
   const issueArticleLabels = (m, allocation) => post(ops(m, 'labels/articles/' + e(s(allocation)) + '/issue'), {});
@@ -63,6 +64,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, readSupply, readReceiptChecks, receiptCheck, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, receivePackage, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

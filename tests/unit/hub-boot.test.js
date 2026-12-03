@@ -73,3 +73,5 @@ test('C14 : les actions du bandeau unifié V41/V42 sont recherchées hors du cor
 test('C10 : aucun chargement d’étiquettes en dehors du dossier PO',async()=>{const {fetch}=await mount();expect(fetch).not.toHaveBeenCalled();});
 
 test('C10 : impression via document canonique et aperçu limité aux images PNG, pas d’injection HTML',()=>{expect(source).toContain("W.printUrl(po.market,'articles',allocation)");expect(source).toContain('new DOMParser().parseFromString');expect(source).toContain('alias.textContent=x.alias');});
+
+test('retours V3 : aucun GET en dehors du dossier',async()=>{const {fetch}=await mount();expect(fetch).not.toHaveBeenCalled();});

@@ -36,6 +36,31 @@
       + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('relais_id', 'Relais (identifiant)') + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
       + '</section>' + closed;
   }
+  // Retours V3 : quantités serveur par ligne de contrôle, jamais par SKU seul.
+  function supplierReturnRows(data){
+    if(data?.eligible!==true)return [];
+    if(!Array.isArray(data.checks))throw Error('Contrôles de réception non projetés.');
+    const rows=[],ids=new Set();
+    for(const l of data.checks){
+      if(!l.line_id||ids.has(l.line_id))throw Error('Ligne de contrôle absente ou ambiguë.');
+      ids.add(l.line_id);
+      const q=[l.rejected_quantity,l.returned_quantity,l.to_return_quantity];
+      if(q.some(n=>!Number.isSafeInteger(n)||n<0)||q[1]+q[2]!==q[0])throw Error('Quantités de retour incohérentes dans la lecture serveur.');
+      if(q[0])rows.push({line:l.line_id,sku:l.product_sku_id??null,reference:l.reference??null,rejected:q[0],returned:q[1],remaining:q[2]});
+    }
+    return rows;
+  }
+  function supplierReturnPanel(rows){
+    const body=rows.map((r,i)=>'<tr data-return-row="'+i+'"><td>'+E(r.reference??NP)+'<div class="muted">Variante '+E(r.sku??NP)+'</div></td><td>'+r.rejected+'</td><td>'+r.returned+'</td><td>'+r.remaining+'</td><td>'+(r.remaining>0?'<label class="field">Quantité retournée<input data-return-qty type="number" min="1" max="'+r.remaining+'" step="1" value="'+r.remaining+'"></label><label class="field">Référence du retour<input data-return-ref maxlength="120" autocomplete="off"></label><label class="field"><input data-return-confirm type="checkbox"> Remise physique au fournisseur effectuée</label><button type="button" class="btn primary" data-return-submit disabled>Attester le retour</button>':'Retour physique soldé')+'</td></tr>').join('');
+    return '<h2>Retours fournisseur</h2><p class="muted">Un défaut constaté ne constitue pas un retour. Attester uniquement la remise physique effectivement réalisée, sans remboursement implicite.</p>'+(rows.length?'<div class="receipt-table"><table><thead><tr><th>Contrôle / variante</th><th>Refusés</th><th>Retournés</th><th>À retourner</th><th>Action</th></tr></thead><tbody>'+body+'</tbody></table></div>':'<div class="empty">Aucun article refusé dans les contrôles relus.</div>')+'<p data-return-status role="status"></p>';
+  }
+  function supplierReturnPayload(row,reference,quantity,confirmed){
+    const ref=String(reference||'').trim(),n=Number(quantity);
+    if(!row||!Number.isSafeInteger(n)||n<1||n>row.remaining)throw Error('Quantité de retour invalide.');
+    if(!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/.test(ref))throw Error('Référence de retour requise.');
+    if(confirmed!==true)throw Error('Attestation de remise physique requise.');
+    return {reference:ref,quantity:n,physical_confirmed:true};
+  }
   // C10 : une ligne par allocation réelle ; le compte d'étiquettes est celui du serveur,
   // non la quantité restante ni un identifiant ART-* synthétique.
   function articleLabelRows(H,po){
@@ -143,6 +168,6 @@
       '<div class="receipt-table"><table class="table"><thead><tr>'+['Article','Attendus','Conformes','En défaut','Non reçus'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
       '<div class="footrow"><label class="field"><input type="checkbox" data-quality-physical> Contrôle physique confirmé</label><div class="receipt-summary" data-quality-totals aria-live="polite">Quantités à vérifier</div><button type="button" class="btn primary" data-quality-submit disabled>Enregistrer la réception</button></div><p data-quality-status role="status"></p>';
   }
-  const api = { articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  const api = { supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
