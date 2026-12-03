@@ -229,6 +229,8 @@ async function assertB4Posting(client,paymentId,userId) {
 
 async function recordSettlement(database, paymentId, payload, userId, options = {}) {
   if (!UUID_RE.test(String(paymentId || ''))) throw fail(400, 'SUPPLIER_PAYMENT_ID_INVALID', 'payment_id (uuid) invalide');
+  if(options.expectedActor!=null&&(options.requireB4!==true||options.expectedActor!==userId))
+    throw fail(409,'FINANCE_SETTLEMENT_ACTOR_CHANGED','Acteur Finance modifié depuis la préparation.');
   const n = normalizePayload(payload, options.requireB4===true);
   const run = (fn) => (typeof database.withTransaction === 'function' ? database.withTransaction(fn) : fn(database));
   return run(async (client) => {
@@ -243,6 +245,8 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
       `SELECT * FROM supplier_payment_settlements WHERE supplier_execution_payment_id = $1 AND idempotency_key = $2`,
       [paymentId, n.key]);
     if (existing) {
+      if(options.expectedActor!=null&&existing.recorded_by!==userId)
+        throw fail(409,'FINANCE_SETTLEMENT_ACTOR_CHANGED','Règlement déjà consigné par un autre acteur.');
       if (!sameContent(existing, n)) throw fail(409, 'SETTLEMENT_IDEMPOTENCY_CONFLICT', 'idempotency_key déjà utilisée avec un contenu différent');
       return { settlement: shape(existing), idempotent_replay: true };
     }
@@ -288,6 +292,19 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
   });
 }
 
+// Lecture bornée à un fait exact, pas à une ressemblance de total ni à un autre
+// règlement du même fournisseur. L'autorité B4 est revérifiée par le service.
+async function readFinanceSettlement(database,paymentId,settlementId,userId){
+  if(!UUID_RE.test(String(paymentId||''))||!UUID_RE.test(String(settlementId||'')))
+    throw fail(400,'FINANCE_SETTLEMENT_ID_INVALID','Identifiant de paiement ou règlement invalide.');
+  await assertB4Posting(database,paymentId,userId);
+  const {rows}=await database.query(
+    'SELECT * FROM supplier_payment_settlements WHERE supplier_execution_payment_id=$1 AND id=$2 AND recorded_by=$3 AND debit_currency IS NOT NULL LIMIT 2',
+    [paymentId,settlementId,userId]);
+  if(rows.length!==1)throw fail(404,'FINANCE_SETTLEMENT_PROOF_NOT_FOUND','Règlement Finance introuvable pour cet acteur.');
+  return {settlement:shape(rows[0])};
+}
+
 async function listSettlements(database, paymentId) {
   if (!UUID_RE.test(String(paymentId || ''))) throw fail(400, 'SUPPLIER_PAYMENT_ID_INVALID', 'payment_id (uuid) invalide');
   const { rows: [pay] } = await database.query('SELECT id FROM supplier_execution_payments WHERE id = $1', [paymentId]);
@@ -297,4 +314,4 @@ async function listSettlements(database, paymentId) {
   return { payment_id: paymentId, settlements: rows.map(shape) };
 }
 
-module.exports = { recordSettlement, listSettlements, listFinanceQueue, KINDS, _internals: { toUnits, normalizePayload, assertB4Posting, normalizeNative, nativeProjection } };
+module.exports = { recordSettlement, readFinanceSettlement, listSettlements, listFinanceQueue, KINDS, _internals: { toUnits, normalizePayload, assertB4Posting, normalizeNative, nativeProjection } };
