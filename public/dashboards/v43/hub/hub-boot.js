@@ -1,4 +1,4 @@
-/** Démarrage du module Hub V43 : session et lectures sur le serveur, rendu de la maquette ; gestes (lot C) par V43HubWriter puis RELECTURE complète. Refus ou échec : message neutre, rien de simulé. */
+/** Démarrage du module Hub V43 : session et lectures sur le serveur, rendu de la maquette ; gestes (lot C) par V43HubWriter puis RELECTURE complète. Refus ou échec : message neutre, aucune donnée de remplacement. */
 (async function () {
   'use strict';
   const app = document.getElementById('app');

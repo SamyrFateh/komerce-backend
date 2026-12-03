@@ -13,7 +13,7 @@ const { mountHub } = require('./pixel-v43/app-hub');
 const { compare } = require('./pixel-v42/diff');
 
 const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
-const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}header,#scanDock{display:none!important}';
+const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}header,#scanDock,.scannerbar{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 let seed;
