@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
-const el = () => ({ innerHTML: '', addEventListener: jest.fn(), setAttribute() {} });
+const el = () => ({ innerHTML: '', dataset: {}, addEventListener: jest.fn(), setAttribute() {} });
 
 async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
   const nodes = Object.fromEntries(ids.map(i => [i, el()]));
