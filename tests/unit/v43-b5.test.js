@@ -267,3 +267,12 @@ test('plans de gestion bornés et relectures exactes',()=>{
  const agent=a.managementPlan('KM','network',p+'network/relais/'+id+'/agents','POST',{user_id:id});
  expect(agent.verify({agents:[{id,relais_id:id}]})).toBe(true);
 });
+
+test('modification réseau : relecture du même objet et des champs modifiés',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',p='/api/market-delegation/markets/KM/network/relais/'+id;
+ const plan=a.managementPlan('KM','network',p,'PUT',{name:'Nouveau'},{relais:{id,name:'Nouveau'}});
+ expect(plan.capabilities).toEqual(['network.update']);
+ expect(plan.verify({market:{code:'KM'},relais:[{id,name:'Nouveau'}]})).toBe(true);
+ expect(plan.verify({market:{code:'KM'},relais:[{id,name:'Ancien'}]})).toBe(false);
+ expect(a.managementPlan('KM','network',p,'PUT',{is_active:true})).toBeNull();
+});

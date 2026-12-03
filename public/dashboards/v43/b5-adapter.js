@@ -207,6 +207,12 @@ function managementPlan(market,kind,url,method,body,receipt){
   return plan(reader,[relay?'network.create':'provider.manage'],d=>uuid(id)&&d[rows]?.some(x=>x.id===id&&x.name===receipt[field].name&&x.phone===receipt[field].phone&&(relay?x.is_active===true:x.status===receipt[field].status)));
  }
  if(!uuid(p[2]))return null;
+ if(method==='PUT'&&p.length===3){
+  const fields=Object.keys(body||{});
+  const permitted=relay?['name','agent_name','phone','address','island','island_code']:['name','phone'];
+  if(!fields.length||fields.some(k=>!permitted.includes(k)||typeof body[k]!=='string'))return null;
+  return plan(reader,[relay?'network.update':'provider.manage'],d=>receipt?.[field]?.id===p[2]&&d[rows]?.some(x=>x.id===p[2]&&fields.every(k=>Object.hasOwn(receipt[field],k)&&x[k]===receipt[field][k])));
+ }
  if(method==='POST'&&p.length===4&&['activate','suspend'].includes(p[3])){
   const active=p[3]==='activate';
   return plan(reader,[relay?(active?'network.update':'network.suspend'):'provider.manage'],d=>d[rows]?.some(x=>x.id===p[2]&&(relay?x.is_active===active:x.status===(active?'active':'suspended'))));

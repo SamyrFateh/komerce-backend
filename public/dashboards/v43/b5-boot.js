@@ -51,6 +51,8 @@ document.addEventListener('click',event=>{
  if(button&&main.contains(button))void openCentralUsers();
 });
 function openMarketManager(kind,code){
+ // The extracted market dossier identifies its selected market in state.
+ if(!code&&id==='markets')code=state?.selected?.code;
  const marketDetails=kind==='provider'&&id==='providers'
   ?state?.providerMarkets?.find(entry=>entry.code===code):id==='markets'?state?.selected:null;
  const canManage=kind==='team'?marketDetails?.teamActions:kind==='provider'?marketDetails?.canManage:kind==='network'&&marketDetails?.networkActions;
@@ -62,7 +64,7 @@ function openMarketManager(kind,code){
  let active=true,busy=false,uncertain=false;
  const current=()=>active&&v===version&&root.isConnected;
  const prefix='/api/market-delegation/markets/'+code+'/';
- const readPaths=kind==='team'?['team']:['network/relais','network/providers','network/relais-agents'];
+ const readPaths=kind==='team'?['team']:kind==='provider'?['network/providers']:['network/relais','network/providers','network/relais-agents'];
  const read=async url=>{
   if(!current())throw Error('Contexte fermé ou modifié');
   const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
@@ -102,7 +104,7 @@ function openMarketManager(kind,code){
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
  dialog.append(close,status,root);main.append(dialog);dialog.showModal();
- component.mount({root,marketCode:marketDetails.code,requestImpl}).then(()=>{
+ component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
  }).catch(()=>{if(current())root.textContent='Gestion indisponible pour ce marché.';});
 }
