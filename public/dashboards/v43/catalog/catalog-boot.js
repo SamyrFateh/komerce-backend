@@ -49,7 +49,7 @@
     entry.type='button';entry.className='button';entry.textContent='Décider les prix pays';
     entry.addEventListener('click',()=>void openPricing());
     const details=others.querySelector('details');
-    if(details)details.append(entry);
+    if(details){details.append(entry);if(window.KomerceMarketLocalOffer){const offers=document.createElement('button');offers.type='button';offers.className='button';offers.textContent='Offres et stock locaux';offers.addEventListener('click',()=>void openLocalOffer());details.append(offers);}}
   }
   async function openPricing(){
     if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
@@ -102,6 +102,153 @@
       }catch{if(valid())root.textContent='Lecture des prix impossible. Fermez puis rouvrez le dossier.';}
     }
     await render();
+  }
+  function receiptMatches(proof,record){
+    const row=proof?.receipt;
+    return proof?.market?.code===record.market&&proof.idempotency_key===record.key&&row?.location==='KM_MAIN'
+      &&Object.entries(record.body).every(([key,value])=>(row[key]??null)===value)
+      &&Number.isSafeInteger(row.qty_before)&&Number.isSafeInteger(row.qty_after)
+      &&row.qty_after-row.qty_before===record.body.qty_received;
+  }
+  async function openLocalOffer(){
+    if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
+    const selected=scope,v=generation;
+    const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),resume=document.createElement('button'),close=document.createElement('button');
+    root.className='kmc-workspace';priceDialog=dialog;
+    close.type=resume.type='button';close.textContent='Fermer';resume.textContent='Relire / reprendre la réception';resume.hidden=true;status.setAttribute('role','status');
+    let busy=false,closed=false,dirty=false,actor=null,storage=null,locks=null,storeKey=null,revision=0;
+    const current=()=>!closed&&v===generation&&scope===selected&&root.isConnected;
+    const note=message=>{if(current())status.textContent=message;};
+    const base='/api/markets/'+encodeURIComponent(selected)+'/local-stock';
+    const offerBase='/api/market-delegation/markets/'+encodeURIComponent(selected)+'/local-offer/';
+    const identity=async()=>{
+      if(!current())throw Error('Contexte modifié');
+      const me=await fetchJson('/api/auth/me');
+      if(!current()||!me?.id||(actor&&actor!==me.id))throw Error('Acteur modifié.');
+      return me.id;
+    };
+    const pending=()=>{
+      if(!storage)return null;
+      const raw=storage.getItem(storeKey);if(!raw)return null;
+      const p=JSON.parse(raw);
+      if(p?.actor!==actor||p.market!==selected||typeof p.key!=='string'||!p.body)throw Error('Réception locale incohérente : intervention nécessaire.');
+      return p;
+    };
+    const sync=()=>{try{resume.hidden=!pending();}catch(e){note(e.message);resume.hidden=true;}};
+    const save=p=>{storage.setItem(storeKey,JSON.stringify(p));sync();};
+    const raw=async(url,options={})=>{
+      if(!current())throw Error('Contexte modifié');
+      const response=await fetch(url,{method:options.method||'GET',credentials:'same-origin',cache:'no-store',
+        headers:{Accept:'application/json',...(options.headers||{}),...(options.body==null?{}:{'Content-Type':'application/json'})},
+        body:options.body==null?undefined:JSON.stringify(options.body)});
+      const body=await response.json().catch(()=>null);
+      if(!current())throw Error('Contexte modifié');
+      if(!response.ok||!body)throw Object.assign(Error(body?.error||'Réponse indisponible'),{status:response.status,code:body?.code});
+      return body;
+    };
+    const read=async url=>{
+      const data=await raw(url);
+      if(url!=='/api/admin/dashboard/context'&&data?.market?.code!==selected)throw Error('Périmètre relu divergent.');
+      return data;
+    };
+    const proof=async p=>{
+      await identity();
+      try{
+        const result=await raw(base+'/receipts/'+encodeURIComponent(p.key),{headers:{'X-Local-Stock-Actor':actor}});
+        if(!receiptMatches(result,p))throw Error('Preuve de réception divergente.');
+        return result;
+      }catch(e){if(e.status===404)return null;throw e;}
+    };
+    async function settle(p,{replay=false}={}){
+      let confirmed=await proof(p);
+      if(!confirmed){
+        if(p.ack)throw Error('Accusé enregistré, preuve non retrouvée. Aucun nouveau POST.');
+        if(replay&&!window.confirm('Reprendre exactement la réception '+p.body.proof_ref+' : '+p.body.qty_received+' article(s), produit '+p.body.product_id+' ?'))throw Error('Reprise annulée.');
+        await identity();
+        let reply;
+        try{
+          reply=await raw(base+'/receipts',{method:'POST',headers:{'Idempotency-Key':p.key,'X-Local-Stock-Actor':actor},body:p.body});
+        }catch(e){
+          // Even after a lost response, attempt the exact proof; never issue a second POST automatically.
+          confirmed=await proof(p);
+          if(!confirmed){
+            if(!replay&&[400,403,404,422].includes(e.status)){storage.removeItem(storeKey);sync();}
+            throw e;
+          }
+        }
+        if(reply){p={...p,ack:true};save(p);}
+        if(!confirmed)confirmed=await proof(p);
+      }
+      if(!confirmed)throw Error('Réception non confirmée. Conservez la clé et relisez avant reprise.');
+      await read(base); // refresh the current pool, not a reconstruction of the receipt from its balance
+      storage.removeItem(storeKey);sync();dirty=true;note('Réception relue dans l’audit du marché : '+p.body.proof_ref+'.');
+      return confirmed.receipt;
+    }
+    const begin=()=>{if(busy||!current())throw Error('Une opération est déjà en cours.');busy=true;close.disabled=resume.disabled=true;};
+    const end=()=>{busy=false;close.disabled=resume.disabled=false;sync();};
+    const receipt=async options=>{
+      if(!storage||!locks||!storeKey)throw Error('Reprise sécurisée indisponible.');
+      begin();
+      try{
+        return await locks.request(storeKey,{mode:'exclusive'},async()=>{
+          await identity();
+          if(pending())throw Error('Une réception est en attente. Utilisez la reprise dédiée.');
+          const x=options.body||{},key=options.headers?.['Idempotency-Key'];
+          const body={product_id:x.product_id,sku_id:x.sku_id??null,relais_id:x.relais_id,qty_received:x.qty_received,proof_ref:String(x.proof_ref||'').trim(),note:x.note==null?null:String(x.note).slice(0,500)};
+          if(!key||!body.product_id||!body.relais_id||!Number.isSafeInteger(body.qty_received)||body.qty_received<1||body.qty_received>1000000||!body.proof_ref||body.proof_ref.length>200)throw Error('Réception incomplète.');
+          if(!window.confirm('Confirmer la réception '+body.proof_ref+' : '+body.qty_received+' article(s), produit '+body.product_id+' ?'))throw Error('Réception annulée.');
+          const p={actor,market:selected,key,body,ack:false};save(p);
+          return settle(p);
+        });
+      }finally{end();}
+    };
+    async function render(){
+      const serial=++revision;
+      root.replaceChildren();
+      const requestImpl=async(url,options={})=>{
+        if(!current()||serial!==revision)throw Error('Contexte modifié');
+        const method=options.method||'GET';
+        if(method==='GET'&&(url==='/api/admin/dashboard/context'||url===base||url===offerBase+'services'||url===offerBase+'physical-offers'))return read(url);
+        if(method==='POST'&&url===base+'/receipts')return receipt(options);
+        const stock=url.startsWith(base+'/')&&/^[^/]+\/exposure$/.test(url.slice(base.length+1));
+        const match=url.startsWith(offerBase)?/^(services|physical-offers)\/([^/]+)$/.exec(url.slice(offerBase.length)):null;
+        if(method!=='PUT'||(!stock&&!match))throw Error('Route hors périmètre.');
+        begin();
+        try{
+          await identity();
+          const expected=options.body?.commercial_exposure;
+          if(!['ENABLED','DISABLED'].includes(expected))throw Error('Décision invalide.');
+          const id=decodeURIComponent(stock?url.slice(base.length+1).split('/')[0]:match[2]);
+          const result=await raw(url,options);
+          if(result.success!==true)throw Error('Accusé incomplet.');
+          const data=await read(stock?base:offerBase+match[1]);
+          const rows=stock?data.stock:match[1]==='services'?data.services:data.physical_offers;
+          const item=rows?.find(row=>String(stock?row.product_id:row.id)===id&&(!stock||row.location==='KM_MAIN'));
+          if(item?.commercial_exposure!==expected)throw Error('Exposition non confirmée par la relecture.');
+          dirty=true;note('Exposition relue sur le marché '+selected+'.');return result;
+        }catch(e){
+          // A stale row cannot offer a second mutation after an uncertain result.
+          revision++;root.replaceChildren();note('Décision non confirmée. Fermez puis rouvrez pour relire.');throw e;
+        }finally{end();}
+      };
+      await window.KomerceMarketLocalOffer.mount({root,marketCode:selected,requestImpl,receiptReady:Boolean(storage&&locks&&storeKey)});
+      if(current()&&serial===revision&&!root.childElementCount)note('Offres locales indisponibles pour ce marché.');
+    }
+    close.addEventListener('click',()=>{if(!busy)dialog.close();});
+    dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    dialog.addEventListener('close',()=>{closed=true;revision++;dialog.remove();if(priceDialog===dialog)priceDialog=null;if(v===generation&&dirty)void show(selected,{...view,priceOpen:true});},{once:true});
+    resume.addEventListener('click',async()=>{
+      try{begin();try{
+        await locks.request(storeKey,{mode:'exclusive'},async()=>{await identity();const p=pending();if(p)await settle(p,{replay:true});});
+        if(current())await render();
+      }finally{end();}}catch(e){note(e.message);}
+    });
+    dialog.append(close,resume,status,root);document.body.append(dialog);dialog.showModal();
+    try{
+      actor=await identity();
+      try{storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-local-receipt:'+actor+':'+selected;storage.getItem(storeKey);if(typeof locks?.request!=='function')locks=null;}catch{storage=null;locks=null;}
+      if(current()){sync();await render();}
+    }catch(e){note(e.message);}
   }
   async function decide(button){
     if(deciding||!scope||scope==='ALL'||!others.contains(button))return;

@@ -192,3 +192,9 @@ test('un rejeu avec le même acteur mais un contenu différent est refusé',asyn
  expect((await post({qty_received:12})).status).toBe(409);
  expect(local.setLocalStock).toHaveBeenCalledTimes(1);
 });
+
+test('une précondition acteur périmée interdit écriture et preuve',async()=>{
+ const res=await request(app()).post('/api/markets/CM/local-stock/receipts').set({'Idempotency-Key':'k1','X-Local-Stock-Actor':'other'}).send(body());
+ expect(res.status).toBe(409);expect(local.setLocalStock).not.toHaveBeenCalled();
+ expect((await request(app()).get('/api/markets/CM/local-stock/receipts/k1').set('X-Local-Stock-Actor','other')).status).toBe(409);
+});

@@ -39,7 +39,7 @@
  *     désigne que le libellé du log, jamais la valeur stockée).
  */
 (function bootMarketLocalOffer(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, requestImpl = null, receiptReady = true } = {}) {
 
   let mounting = false;
 
@@ -51,6 +51,7 @@
   }
 
   async function request(url, options = {}) {
+    if(requestImpl)return requestImpl(url,options);
     const response = await global.fetch(url, {
       method: options.method || 'GET',
       credentials: 'include',
@@ -170,6 +171,7 @@
     });
     section.appendChild(list);
     if (!canManage) return;
+    if(!receiptReady){section.appendChild(el('p','kmc-workspace-note','Réception indisponible : la reprise sécurisée du navigateur est requise.'));return;}
 
     const form = el('form', 'kmc-team-invite');
     const field = (name, placeholder, type = 'text') => {
@@ -301,9 +303,9 @@
   }
 
   global.KomerceMarketLocalOffer = Object.freeze({
-    mount: ({ root, marketCode = null } = {}) => {
+    mount: ({ root, marketCode = null, requestImpl = null, receiptReady = true } = {}) => {
       if (!root) throw new Error('market-local-offer_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, requestImpl, receiptReady }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');
