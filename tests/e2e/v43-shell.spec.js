@@ -25,6 +25,12 @@ async function mount(page, { me, markets, relay, writes = [] }) {
     if (u.pathname.startsWith('/dashboards/v43/')) return route.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname === '/api/auth/me') return route.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me, full_name: 'Test Session' } });
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me, { markets, relay }); return route.fulfill({ status: c.status, json: c.json }); }
+    if (u.pathname === '/api/admin/markets') return route.fulfill({ json: { markets: [{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'CM',name:'Cameroun',currency:'XAF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'}] } });
+    if (u.pathname.endsWith('/central/team-matrix')) return route.fulfill({json:{authority:'dashboard_global_access_grants',markets:[]}});
+    if (u.pathname.endsWith('/control-plane')) return route.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
+    if (u.pathname.endsWith('/team')) return route.fulfill({json:{market:{code:'KM'},members:[]}});
+    if (u.pathname.endsWith('/network/relais')) return route.fulfill({json:{market:{code:'KM'},relais:[]}});
+    if (u.pathname.endsWith('/network/relais-agents')) return route.fulfill({json:{agents:[]}});
     if (u.pathname === '/api/hub/board') return route.fulfill({ json: api.board });
     if (u.pathname === '/api/hub/dossier') return route.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
     return route.fulfill({ status: 404, body: '' });
@@ -54,13 +60,17 @@ test('navigation entre 3 destinations puis retour avec contexte conservé (march
   await domains(page).filter({ hasText: 'Gestion' }).click();
   await expect(dests(page)).toHaveText(['Prix & économie', 'Finance & comptabilité', 'Marchés & responsables']);
   await dests(page).filter({ hasText: 'Marchés & responsables' }).click();
-  await expect(page.locator('#main h1')).toHaveText('Marchés & responsables');
-  await expect(page.locator('#main .pill').first()).toHaveText('Marché KM');
+  const marketFrame = page.frameLocator('iframe[title="Marchés & responsables"]');
+  await expect(page.locator('#main')).toBeHidden();
+  await expect(marketFrame.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+  await expect(page.locator('#market')).toHaveValue('KM');
   await domains(page).filter({ hasText: 'Dossiers' }).click();
   await expect(page.locator('#main h1')).toHaveText('Commandes');
   await expect(page.locator('#main .nav-return')).toContainText('Retour à Marchés & responsables');
   await page.locator('#main .nav-return .back').click();
-  await expect(page.locator('#main h1')).toHaveText('Marchés & responsables');
+  await expect(page.locator('iframe[title="Marchés & responsables"]')).toBeVisible();
+  await expect(marketFrame.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+  await expect(page.locator('#main')).toBeHidden();
   await expect(page.locator('#market')).toHaveValue('KM');
   await expect(page.locator('#period')).toHaveValue('90 jours');
   await expect(dests(page).filter({ hasText: 'Marchés & responsables' })).toHaveAttribute('aria-current', 'page');
