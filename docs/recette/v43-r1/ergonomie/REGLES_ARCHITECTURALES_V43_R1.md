@@ -49,3 +49,7 @@ Tous les écrans : Pilotage, Commerce, Alertes & exceptions, Supervision, Hub (d
 ## 6. Consigne d'exécution
 
 Partir de la dernière tête de #5403. Travailler sur une branche dédiée de finitions visuelles, sans écraser les travaux de bascule ni le moteur ECO. Commencer par le shell et le composant marché, valider Alertes et Supervision comme vues pilotes ; appliquer ensuite le même composant à tout le périmètre. Ne pas empiler des correctifs CSS par écran. Si un module requiert une exception structurelle, la nommer et la justifier avant généralisation. Livrer le candidat, les preuves et les limites ; effectuer le report après revue favorable, sans modifier la maquette gelée ni fusionner main sans GO propriétaire.
+
+
+## Identité visuelle officielle (complément propriétaire)
+Le bandeau navy emploie le véritable asset existant `public/images/Logo_Komerce_white.png` (URL runtime `/images/Logo_Komerce_white.png`), avec `alt="Komerce"`, proportions conservées, largeur cible 132 px, hauteur maximale 28 px, sans déformation ni imitation typographique. Le mock autonome embarque exactement ce PNG en data URI pour permettre son ouverture hors ligne. En production, réutiliser le fichier statique existant via le générateur, sans dupliquer son binaire ni modifier le logo. Sur fond clair seulement, utiliser la variante officielle `Logo_Komerce.png` ou `Logo_Komerce@2x.png`. Ne pas ajouter de ligne ni augmenter la hauteur de 52 px.
