@@ -64,3 +64,16 @@ test('C10 : agrégation des placements, compte émis unique, aucun identifiant s
  expect(articleLabelPanel(h,po,false)).not.toContain('data-c10="article-issue"');
  expect(articleLabelRows({fillable:[x,{...x,issuedLabelCount:2}]},po)[0].issued).toBeNull();
 });
+
+test('retours V3 : lignes exactes, quantités et remise physique obligatoire',()=>{
+ const {supplierReturnRows,supplierReturnPanel,supplierReturnPayload}=require('../../public/dashboards/v43/hub/hub-views');
+ const x={line_id:'L',reference:'<REC>',product_sku_id:'S',rejected_quantity:3,returned_quantity:1,to_return_quantity:2};
+ const rows=supplierReturnRows({eligible:true,checks:[x,{...x,line_id:'L2',returned_quantity:3,to_return_quantity:0}]});
+ expect(rows[0]).toMatchObject({line:'L',rejected:3,returned:1,remaining:2});
+ expect(supplierReturnPanel(rows)).toContain('&lt;REC&gt;');expect(supplierReturnPanel(rows)).toContain('Retour physique soldé');
+ expect(()=>supplierReturnRows({eligible:true,checks:[x,x]})).toThrow(/ambiguë/);
+ expect(()=>supplierReturnRows({eligible:true,checks:[{...x,to_return_quantity:3}]})).toThrow(/incohérentes/);
+ expect(()=>supplierReturnPayload(rows[0],'RET-1',3,true)).toThrow(/Quantité/);
+ expect(()=>supplierReturnPayload(rows[0],'RET-1',1,false)).toThrow(/physique/);
+ expect(supplierReturnPayload(rows[0],'RET-1',1,true)).toEqual({reference:'RET-1',quantity:1,physical_confirmed:true});
+});

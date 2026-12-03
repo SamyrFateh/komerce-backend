@@ -91,3 +91,5 @@ test('C14 : dossiers ouverts du marché projetés sans inventer de transitaire, 
  expect(p.available).toContain('data-c14="shipment-attach"');expect(V.departurePanel({...H,canWrite:false},'KM','EXP-1').available).not.toContain('data-c14="shipment-attach"');
  expect(V.gestures(H)).not.toContain('data-w="shipmentOpen"');
 });
+
+test('retour fournisseur : attestation exacte, sans mouvement ni remboursement',()=>{expect(W.supplierReturn('KM','LINE',{reference:' RET-1 ',quantity:'2',physical_confirmed:true})).toEqual({method:'POST',url:OP+'/supply/receipt-check-lines/LINE/returns',body:{reference:'RET-1',quantity:2,physical_confirmed:true}});});

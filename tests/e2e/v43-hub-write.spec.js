@@ -255,3 +255,24 @@ test('C10 : dossier PO, émission réelle puis contrôle d’identité GET sans 
  await expect(panel.locator('[data-c10-status]')).toContainText('Preuve de collage non enregistrée');
  expect(writes).toHaveLength(1);expect(reads.filter(x=>x===OPS+'KM/labels/resolve')).toHaveLength(2);
 });
+
+test('Retour V3 : remise physique distincte, refus puis lecture de quantité attestée',async({page})=>{
+ const writes=[];let poRef,poId,returned=0,refuse=true;
+ await mountHub(page,{role:'agent_hub',seed,writes,patch:api=>{
+  patch(api);const d=api.dossiers.KM,x=d.fillable.find(f=>api.board.purchase_orders.some(p=>p.id===f.purchase_order_id&&p.confirmed_at));
+  if(!x)throw Error('fixture sans allocation reçue');
+  poId=x.purchase_order_id;poRef=api.board.purchase_orders.find(p=>p.id===poId).reference;
+ },onSupply:u=>u.pathname.endsWith('/receipt-checks')?{status:200,json:{eligible:true,checks:[{line_id:'LINE-RETURN',reference:'REC-1',product_sku_id:'sku-1',rejected_quantity:2,returned_quantity:returned,to_return_quantity:2-returned}]}}:{status:200,json:{purchase_orders:[{id:poId,lines:[]}]}},
+ onWrite:async(path,body)=>{if(refuse)return {status:409,json:{code:'HUB_SUPPLIER_RETURN_REFERENCE_CONFLICT',error:'Référence déjà utilisée'}};returned+=body.quantity;return {status:201,json:{ok:true}};}});
+ await expect(page.locator('#app .lane').first()).toBeVisible();
+ await page.evaluate(id=>{const b=document.createElement('button');b.dataset.do='open';b.dataset.id=id;document.querySelector('#app').appendChild(b);b.click();b.remove();},poRef);
+ const panel=page.locator('[data-supplier-returns]'),b=panel.locator('[data-return-submit]');
+ await expect(b).toBeVisible({timeout:5000});await expect(b).toBeDisabled();
+ await panel.locator('[data-return-ref]').fill('RET-1');await panel.locator('[data-return-qty]').fill('1');await expect(b).toBeDisabled();
+ await panel.locator('[data-return-confirm]').check();await expect(b).toBeEnabled();await b.click();
+ await expect(panel.locator('[data-return-status]')).toContainText('HUB_SUPPLIER_RETURN_REFERENCE_CONFLICT');
+ await expect(panel.locator('[data-return-ref]')).toHaveValue('RET-1');
+ refuse=false;await b.click();await expect(panel.locator('[data-return-qty]')).toHaveValue('1');
+ expect(writes).toEqual([1,2].map(()=>({method:'POST',path:OPS+'KM/supply/receipt-check-lines/LINE-RETURN/returns',body:{reference:'RET-1',quantity:1,physical_confirmed:true}})));
+ await expect(panel.locator('[data-return-confirm]')).not.toBeChecked();
+});
