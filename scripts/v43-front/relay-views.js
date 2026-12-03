@@ -30,8 +30,7 @@
       + inp('note', 'Précision') + go('receiveParcel', 'Réceptionner le colis') + '</div></section>';
     return '<section class="card" data-v43-gestures><h2>Gestes de remise</h2>'
       + '<div data-wform="session"><h3>Session de retrait client</h3>' + inp('credential', 'Code ou QR de la session client') + go('sessionOpen', 'Ouvrir la session')
-      + inp('code', 'Code de l’article scanné') + go('sessionScan', 'Scanner l’article') + go('sessionConfirm', 'Confirmer la remise') + '</div>'
-      + '<div data-wform="collect"><h3>Remise par code de retrait</h3>' + inp('pickup_code', 'Code de retrait') + go('collect', 'Remettre le colis') + '</div>'
+      + inp('code', 'Code de l’article scanné (un scan par article)') + go('sessionScan', 'Scanner l’article') + go('sessionConfirm', 'Confirmer la remise') + '</div>'
       + '<div data-wform="confirmCash"><h3>Espèces encaissées à la remise</h3><label class="field">Commande<select name="target">' + (ord.join('') || opt('', 'Aucune commande')) + '</select></label>' + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
   }
 
