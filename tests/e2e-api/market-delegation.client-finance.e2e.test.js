@@ -215,13 +215,21 @@ describeE2E('E2E-MA-03 — market-delegation · SAV, cash, settlement', ({ db })
   });
 
   it('5 — settlement exécute READY central -> REQUESTED pays -> PAID central -> RECEIVED pays', async () => {
-    const ready = await request(app)
+    const readyKey = require('crypto').randomUUID();
+    const attest = (amount = '125000') => request(app)
       .post(`/api/admin/market-settlements/markets/${fx.marketA.code}/settlements/ready`)
       .set('Authorization', fx.central.token)
+      .set('Idempotency-Key', readyKey)
       .set('x-correlation-id', 'e2e-ma-03-ready')
-      .send({ amount: '125000', source_reference: 'E2E-ATTESTATION-A', attestation_note: 'Montant attesté centralement' });
+      .send({ amount, source_reference: 'E2E-ATTESTATION-A', attestation_note: 'Montant attesté centralement' });
+    const [ready, concurrent] = await Promise.all([attest(), attest()]);
     expect(ready.status).toBe(201);
+    expect(concurrent.status).toBe(201);
     const settlementId = ready.body.settlement.id;
+    expect(concurrent.body.settlement.id).toBe(settlementId);
+    const changed = await attest('125001');
+    expect(changed.status).toBe(409);
+    expect(changed.body.code).toBe('SETTLEMENT_IDEMPOTENCY_CONFLICT');
     expect(ready.body.settlement.status).toBe('READY');
     expect(Number(ready.body.settlement.amount)).toBe(125000);
     expect(ready.body.settlement.currency).toBe(fx.marketA.currency);
@@ -269,6 +277,11 @@ describeE2E('E2E-MA-03 — market-delegation · SAV, cash, settlement', ({ db })
     expect(received.body.settlement.status).toBe('RECEIVED');
     expect(Number(received.body.settlement.amount)).toBe(125000);
     expect(received.body.settlement.currency).toBe(fx.marketA.currency);
+
+    const replay = await attest();
+    expect(replay.status).toBe(201);
+    expect(replay.body.settlement.id).toBe(settlementId);
+    expect(replay.body.settlement.status).toBe('RECEIVED');
 
     const persisted = await db.query(
       'SELECT status, amount::text, currency, payment_reference FROM market_settlements WHERE id=$1',

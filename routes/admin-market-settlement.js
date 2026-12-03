@@ -105,8 +105,9 @@ router.post('/markets/:marketCode/settlements/ready', ...centralFinance, async (
         attestationNote: body.attestation_note,
         actorUserId: req.user.id,
         correlationId: correlationId(req),
+        idempotencyKey: req.get('Idempotency-Key'),
       });
-    });
+    }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.status(201).json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;

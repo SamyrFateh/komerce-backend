@@ -8,7 +8,7 @@
  * @outputs       immutable settlement snapshots and append-only lifecycle events
  * @depends       db executor supplied by caller
  * @used-by       routes/admin-market-settlement.js, services/market-delegation-settlement-service.js
- * @db-read       markets, market_operating_assignments, market_settlements
+ * @db-read       markets, market_operating_assignments, market_settlements, market_settlement_events
  * @db-write      market_settlements, market_settlement_events
  * @db-txn        caller-owned
  * @doctrine      ready_is_central_attestation_not_formula, monetary_snapshot_immutable, strict_ready_requested_paid_received_machine
@@ -124,6 +124,35 @@ async function resolveActiveAssignmentSnapshot(db, { marketId, assignmentId }) {
   return rows[0];
 }
 
+// Le journal append-only est la preuve de création, distincte du correlationId de traçage.
+function readyKey(value) {
+  if (value === undefined || value === null) return null; // compatibilité historique
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{15,127}$/.test(value)) {
+    throw new MarketSettlementError('SETTLEMENT_IDEMPOTENCY_KEY_INVALID', 'Clé de reprise invalide.', 400);
+  }
+  return value;
+}
+
+// Appelé dans la transaction READ COMMITTED du writer. Le verrou sérialise
+// également deux appels utilisant la même clé sous des acteurs différents.
+async function findReadyReplay(db, key, request) {
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['market-settlement-ready:' + key]);
+  const { rows } = await db.query(
+    `SELECT s.*, (e.payload->'ready_request' = $2::jsonb) AS same_request
+       FROM market_settlement_events e
+       JOIN market_settlements s ON s.id = e.settlement_id
+      WHERE e.event_type = 'READY_ATTESTED'
+        AND e.payload->>'ready_idempotency_key' = $1
+      LIMIT 2`,
+    [key, JSON.stringify(request)]
+  );
+  if (!rows.length) return null;
+  if (rows.length !== 1 || rows[0].same_request !== true) {
+    throw new MarketSettlementError('SETTLEMENT_IDEMPOTENCY_CONFLICT', 'Clé de reprise déjà utilisée pour une autre opération.', 409);
+  }
+  return publicSettlement(rows[0]);
+}
+
 async function createReadySettlement(executor, {
   marketId,
   assignmentId,
@@ -134,6 +163,7 @@ async function createReadySettlement(executor, {
   attestationNote = null,
   actorUserId,
   correlationId = null,
+  idempotencyKey = null,
 }) {
   const db = requireExecutor(executor);
   if (!actorUserId) throw new MarketSettlementError('SETTLEMENT_ATTESTOR_REQUIRED', 'Acteur central requis.', 401);
@@ -145,6 +175,19 @@ async function createReadySettlement(executor, {
     throw new MarketSettlementError('SETTLEMENT_PERIOD_INVALID', 'La fin de période doit être postérieure au début.', 400);
   }
 
+  const key = readyKey(idempotencyKey);
+  const reference = optionalText(sourceReference, 200);
+  const note = optionalText(attestationNote, 2000);
+  const request = {
+    actor: String(actorUserId), market: String(marketId), assignment: String(assignmentId),
+    currency: snapshot.currency, amount: normalizedAmount, source_reference: reference,
+    period_start: start, period_end: end, attestation_note: note,
+  };
+  if (key) {
+    const prior = await findReadyReplay(db, key, request);
+    if (prior) return prior;
+  }
+
   const { rows } = await db.query(
     `INSERT INTO market_settlements
        (market_id, assignment_id, amount, currency, source, source_reference,
@@ -152,14 +195,17 @@ async function createReadySettlement(executor, {
      VALUES ($1::uuid,$2::uuid,$3::numeric,$4,'CENTRAL_ATTESTATION',$5,$6::date,$7::date,$8,'READY',$9::uuid)
      RETURNING *`,
     [marketId, assignmentId, normalizedAmount, snapshot.currency,
-      optionalText(sourceReference, 200), start, end, optionalText(attestationNote, 2000), actorUserId]
+      reference, start, end, note, actorUserId]
   );
   const settlement = publicSettlement(rows[0]);
   await appendEvent(db, {
     settlementId: settlement.id,
     actorUserId,
     eventType: 'READY_ATTESTED',
-    payload: { amount: settlement.amount, currency: settlement.currency, source: 'CENTRAL_ATTESTATION' },
+    payload: {
+      amount: settlement.amount, currency: settlement.currency, source: 'CENTRAL_ATTESTATION',
+      ...(key ? { ready_idempotency_key: key, ready_request: request } : {}),
+    },
     correlationId,
   });
   return settlement;

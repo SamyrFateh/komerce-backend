@@ -106,3 +106,56 @@ describe('market-settlement lifecycle owner', () => {
     expect(source).not.toMatch(/commission_rate|margin_share|revenue_share|amount_due\s*[=*]/i);
   });
 });
+
+describe('READY : preuve idempotente dans le journal', () => {
+  const actor = '00000000-0000-4000-8000-000000000003';
+  const key = 'ready-00000000-0000-4000-8000-000000000010';
+  const input = {
+    marketId: baseRow.market_id, assignmentId: baseRow.assignment_id,
+    amount: '125000', actorUserId: actor, sourceReference: 'STATEMENT-2026-09',
+    idempotencyKey: key,
+  };
+  const snapshot = { market_id: baseRow.market_id, assignment_id: baseRow.assignment_id, currency: 'XAF' };
+  const mockDb = (prior = []) => {
+    const db = executor();
+    db.query.mockResolvedValueOnce({ rows: [snapshot] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: prior });
+    return db;
+  };
+
+  test('nouvelle clé : verrou, recherche, une seule écriture, preuve exacte dans le journal', async () => {
+    const db = mockDb();
+    db.query.mockResolvedValueOnce({ rows: [baseRow] }).mockResolvedValueOnce({ rows: [] });
+    expect((await service.createReadySettlement(db, input)).id).toBe(baseRow.id);
+    expect(db.query.mock.calls[1][0]).toMatch(/pg_advisory_xact_lock/);
+    expect(db.query.mock.calls[2][0]).toMatch(/ready_idempotency_key/);
+    expect(db.query.mock.calls[3][0]).toMatch(/INSERT INTO market_settlements/);
+    const evidence = JSON.parse(db.query.mock.calls[4][1][3]);
+    expect(evidence.ready_idempotency_key).toBe(key);
+    expect(evidence.ready_request).toEqual(JSON.parse(db.query.mock.calls[2][1][1]));
+    expect(evidence.ready_request).toMatchObject({ actor, market: baseRow.market_id, assignment: baseRow.assignment_id, amount: '125000', currency: 'XAF' });
+  });
+
+  test('rejeu même contenu : état actuel, aucune nouvelle écriture', async () => {
+    const db = mockDb([{ ...baseRow, status: 'REQUESTED', same_request: true }]);
+    expect(await service.createReadySettlement(db, input)).toMatchObject({ id: baseRow.id, status: 'REQUESTED' });
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  test('clé réutilisée avec contenu, acteur ou affectation différent : conflit sans écriture', async () => {
+    const db = mockDb([{ ...baseRow, same_request: false }]);
+    await expect(service.createReadySettlement(db, { ...input, amount: '42' })).rejects.toMatchObject({ code: 'SETTLEMENT_IDEMPOTENCY_CONFLICT', status: 409 });
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  test('preuve ambiguë ou clé invalide : aucun INSERT', async () => {
+    const db = mockDb([{ ...baseRow, same_request: true }, { ...baseRow, same_request: true }]);
+    await expect(service.createReadySettlement(db, input)).rejects.toMatchObject({ code: 'SETTLEMENT_IDEMPOTENCY_CONFLICT' });
+    expect(db.query).toHaveBeenCalledTimes(3);
+    const bad = executor();
+    bad.query.mockResolvedValueOnce({ rows: [snapshot] });
+    await expect(service.createReadySettlement(bad, { ...input, idempotencyKey: '' })).rejects.toMatchObject({ code: 'SETTLEMENT_IDEMPOTENCY_KEY_INVALID' });
+    expect(bad.query).toHaveBeenCalledTimes(1);
+  });
+});
