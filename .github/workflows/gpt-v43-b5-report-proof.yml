@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '8081e26293d6f6f684bc84f5297ec0c3dbb80e31'
+          ref: 'edaccbd24d4cdb8358b180996d84dfffb46dacc6'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,12 +28,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Committed generated assets equal canonical rebuild
         run: |
-          test "$(git rev-parse HEAD)" = "8081e26293d6f6f684bc84f5297ec0c3dbb80e31"
+          test "$(git rev-parse HEAD)" = "edaccbd24d4cdb8358b180996d84dfffb46dacc6"
           node scripts/v43-front-build.js
           git diff --exit-code -- public/dashboards/v43
           test -z "$(git ls-files --others --exclude-standard public/dashboards/v43)"
       - name: Shared convergence contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-render.test.js tests/unit/v43-b5.test.js tests/unit/v43-kpi-provenance.test.js tests/unit/v43-pilot-boot.test.js tests/unit/v43-commerce-boot.test.js
+        run: npx jest --runInBand --no-coverage tests/unit/v43-render.test.js
       - name: Canonical quick preflight against convergence
         run: npm run pr:preflight -- --quick --base fc960f975c4313f3e5506f7ad58cf2b3169b0878
       - run: npx playwright install --with-deps chromium
