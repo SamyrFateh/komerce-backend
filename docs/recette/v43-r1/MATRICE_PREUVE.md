@@ -551,3 +551,23 @@ Préfixes : OPS = `/api/admin/workspaces/operations/market/:marketCode` (routes/
 | 24 | Remise : confirmer l'espèces à la remise | POST OPS/orders/:reference/confirm-cash `{}` | execution.cash.confirm ; requireRelayPhysicalMarket | 403 ; 409 | GET OPS + Finance (garde cash) |
 
 Bilan : 24 gestes qualifiés, dont 2 SANS WRITER (n° 8 réception déclarative, fermée en 410 ; n° 20 tri relais distinct) ; corps non lus à compléter au lot C : n° 4 (authorize-*), n° 10 (print), n° 23 (champ du code). Aucun geste branché.
+
+### Lot C — verdicts d'écriture, groupe 1 : Expéditions & douane + Comptoir Relais (03/12, Sonnet ; SHA = commit du groupe, voir HANDOFF)
+
+Corps lus : n° 4 `authorize-commitment|payment` = `{proof_ref (obligatoire), amount, currency}` (hub-authorization-service.decide) ; n° 10 impression = **GET** `…/labels/{articles|boxes}/:id/print` (aucun corps, lecture, pas un writer) ; n° 23 = le writer OPS `…/parcels/:ref/collect` répond **toujours 409 PICKUP_CODE_REQUIRED** (operations-workspace.scanParcel) : writer canonique `POST /api/scans/collect {pickup_code}`. Adaptateurs purs `shipping-writer.js` / `relay-writer.js` (W.*), formulaires sous « Autres actions », aucun nouvel endpoint. Garde = serveur ; refus = statut + code + message serveur affichés tels quels, saisie conservée, bouton désactivé en vol ; 2xx -> relecture (GET) du module, aucune mise à jour locale. Tests : `tests/unit/v43-writers.test.js` (payload exact, refus, réseau), `tests/e2e/v43-shipping-write.spec.js`, `v43-relay.spec.js` « lot C » (méthode, route, corps, relecture, double clic).
+
+| # | Verdict | Route · payload · garde · refus testé · preuve |
+|---|---|---|
+| 15, 16 | écriture raccordée | POST SHP/international/:ref/box-scan `{event_type, qr_code, confirmed:true, proof_ref}` · rôle + execution.transit · 409 prérequis (e2e) · unit + e2e shipping-write |
+| 17 | écriture raccordée | POST SHP/international/:ref/transition `{to_stage, proof_ref?}` · STAGE_ROLES · refus générique (unit) · unit + e2e |
+| 18 | écriture raccordée | POST SHP/parcels/:ref/confirm-transit `{notes?}` · idem · unit + e2e |
+| 19 | écriture raccordée | POST OPS/relay-shipments/:ref/receive `{scanned_labels | box_reference, confirm_whole_shipment, close_with_gap, declare_unreceived, proof_ref}` · agent_relais · 409 écart (e2e) · unit + e2e relay |
+| 21 | écriture raccordée (unit seul) | POST OPS/parcels/:ref/receive `{reason, note?}` · 409 attestation d'expédition (serveur) · e2e non joué (fixture sans file « à réceptionner ») |
+| 22 | écriture raccordée | POST /api/pickup/client-session/open `{credential}` ; /:id/scan `{code}` ; /:id/confirm `{}` · agent relais/admin · unit + e2e (id de session gardé en mémoire de page seulement) |
+| 23 | écriture raccordée | POST /api/scans/collect `{pickup_code}` · unit + e2e |
+| 24 | écriture raccordée (unit seul) | POST OPS/orders/:ref/confirm-cash `{}` · execution.cash.confirm · e2e non joué |
+| 14 | NON raccordé | rattacher les cartons : `hub_unit_ids` viennent du Hub (groupe 2) |
+| 1-5, 6, 7, 9, 10-13 | NON raccordé (groupe 2) | chaîne Hub = moteur embarqué simulé (hub-render.js) : à brancher avec le retrait des mentions « simulation » |
+| 8, 20 | FERMÉS (sans writer) | réception déclarative 410 non exposée ; tri relais distinct inerte |
+
+Bloquants de certification : `indexedDB` (pièces du Hub, v11Db), « QR de test » et mentions « simulation » (SMS/WhatsApp, PO, KOMBOX) restent dans le moteur Hub embarqué (groupe 2, car les retirer sans fermer/raccorder les gestes laisserait un succès simulé). Garde anti-résidus étendue (indexedDB, QR de test, simulation, (simulé)) aux modules extraits : Finance, ECO, KPI, Ops, Expéditions, Relais.

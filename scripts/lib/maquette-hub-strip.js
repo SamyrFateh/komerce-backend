@@ -113,7 +113,7 @@ const actionReadOnly=action;
 action=function(a,id,b){if(READ_ONLY.has(a))return actionReadOnly(a,id,b);return tell('Indisponible : ce geste sera relié au serveur au lot C.',true);};
 processPhoneScan=function(){tell('Indisponible : le scan sera relié au serveur au lot C.',true);};
 {const c=INIT._context||{};hubConsultation=!!c.consultation;S.actor=INIT.actor;filter=c.market||'ALL';if(INIT.actor==='relay')S.relayTab='desk';}
-window.V43HubApi={setMarket:m=>{if(['ALL','KM','CM','CG'].includes(m)&&m!==filter){filter=m;render();}}};
+window.V43HubApi={setMarket:m=>{if(['ALL','KM','CM','CG'].includes(m)&&m!==filter){filter=m;render();}},refresh:()=>{render();}};
 render();
 `, 'start V43');
 }

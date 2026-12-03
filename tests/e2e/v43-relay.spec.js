@@ -180,3 +180,45 @@ test.afterAll(() => {
   const keep = (prev.resultats || []).filter(r => !results.some(n => n.id === r.id));
   fs.writeFileSync(file, JSON.stringify({ ...prev, viewport: '1440x900@1', resultats: [...keep, ...results] }, null, 1) + '\n');
 });
+
+// ---- Lot C : gestes d'écriture du Comptoir Relais (API simulée : méthode, route, corps, anti double-clic, refus, relecture) ----
+test('lot C : attestation de réception (refus puis succès), remise par code et session client : requêtes exactes et relecture', async ({ page }) => {
+  const writes = [], reads = [];
+  const onWrite = async (m, p, b, n) => {
+    if (n === 1) return { status: 409, json: { code: 'RELAY_RECEIPT_GAP_UNDECLARED', error: 'Écart non déclaré' } };
+    await new Promise(r => setTimeout(r, 300));
+    if (p.endsWith('/client-session/open')) return { status: 200, json: { sessionId: 'sess-1', orders: [] } };
+    return { status: 201, json: { ok: true, success: true } };
+  };
+  await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, onWrite });
+  await tab(page, 'Réception & tri');
+  const rc = page.locator('[data-wform="receiveShipment"]');
+  await expect(rc.locator('[name=target] option')).toHaveText(['KM · EXP-TEST-1']);
+  await rc.locator('[name=scanned_labels]').fill('LBL-1\nLBL-2');
+  await rc.locator('[name=proof_ref]').fill('PR-1');
+  await rc.locator('[data-w=receiveShipment]').click();
+  await expect(rc.locator('[data-w-out]')).toHaveText('RELAY_RECEIPT_GAP_UNDECLARED · Écart non déclaré');
+  await expect(rc.locator('[name=scanned_labels]')).toHaveValue('LBL-1\nLBL-2');
+  const before = reads.filter(u => u.endsWith('/relay-shipments')).length;
+  await rc.locator('[data-w=receiveShipment]').dblclick();
+  await expect(page.locator('[data-wform="receiveShipment"] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes.length).toBe(2);
+  expect(writes[1]).toEqual({ method: 'POST', path: '/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive', body: { scanned_labels: ['LBL-1', 'LBL-2'], proof_ref: 'PR-1' } });
+  expect(reads.filter(u => u.endsWith('/relay-shipments')).length).toBe(before + 1);
+  await tab(page, 'Remise client');
+  const co = page.locator('[data-wform="collect"]');
+  await co.locator('[name=pickup_code]').fill('AB12-CD34');
+  await co.locator('[data-w=collect]').click();
+  await expect(page.locator('[data-wform="collect"] [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  const se = page.locator('[data-wform="session"]');
+  await se.locator('[name=credential]').fill('TOK-1');
+  await se.locator('[data-w=sessionOpen]').click();
+  await expect(page.locator('[data-wform="session"] [data-w=sessionOpen] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await page.locator('[data-wform="session"] [name=code]').fill('ART-1');
+  await page.locator('[data-wform="session"] [data-w=sessionScan]').click();
+  await expect(page.locator('[data-wform="session"] [data-w=sessionScan] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await page.locator('[data-wform="session"] [data-w=sessionConfirm]').click();
+  await expect(page.locator('[data-wform="session"] [data-w=sessionConfirm] + [data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes.slice(2).map(w => [w.path, w.body])).toEqual([['/api/scans/collect', { pickup_code: 'AB12-CD34' }], ['/api/pickup/client-session/open', { credential: 'TOK-1' }],
+    ['/api/pickup/client-session/sess-1/scan', { code: 'ART-1' }], ['/api/pickup/client-session/sess-1/confirm', {}]]);
+});

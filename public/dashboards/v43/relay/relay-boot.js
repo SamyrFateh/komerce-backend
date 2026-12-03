@@ -1,4 +1,4 @@
-/** Démarrage du Comptoir Relais V43 (lectures seules) : capacités et lectures serveur, puis rendu de la maquette. Refus ou échec : message neutre, rien de simulé. */
+/** Démarrage du Comptoir Relais V43 : capacités et lectures serveur, rendu de la maquette ; gestes (lot C) par V43RelayWriter puis RELECTURE complète. Refus ou échec : message neutre, rien de simulé. */
 (async function () {
   'use strict';
   const app = document.getElementById('app');
@@ -25,6 +25,28 @@
     // « Autres actions » : hors #app (pixel du corps extrait intact), resynchronisé après chaque rendu du moteur selon l'onglet actif.
     const other = document.getElementById('other-actions');
     const sync = () => { const b = app.querySelector('.v43-nav .tab.active button'), k = b && b.dataset.id; other.innerHTML = k === 'tri' || k === 'pickup' ? window.V43RelayViews.other(k, state._relay) : ''; };
+    // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
+    let sessionId = null;
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest && ev.target.closest('[data-w]');
+      if (!b || b.disabled) return;
+      const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43RelayWriter, name = form.getAttribute('data-wform');
+      const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
+      const [mk, ref] = String(f.target || '').split('|');
+      const out = b.nextElementSibling;
+      const req = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), sessionOpen: () => W.sessionOpen(f), sessionScan: () => W.sessionScan(sessionId, f),
+        sessionConfirm: () => W.sessionConfirm(sessionId), collect: () => W.collect(f), confirmCash: () => W.confirmCash(mk, ref) }[kind]();
+      b.disabled = true; out.textContent = 'Envoi en cours…';
+      const r = await W.run(fetch, req);
+      if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (kind === 'sessionOpen') sessionId = r.data && r.data.sessionId;
+      if (kind === 'sessionConfirm') sessionId = null;
+      let msg = 'Enregistré par le serveur ; lecture rafraîchie.';
+      try { const act = app.querySelector('.v43-nav .tab.active button'), fresh = await window.V43RelayAdapter.load(fetchJson); if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id; Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh); window.V43HubApi.refresh(); sync(); }
+      catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
+      await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message
+      const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
+    });
     new MutationObserver(sync).observe(app, { childList: true });
     window.V43HubRender(state);
     sync();

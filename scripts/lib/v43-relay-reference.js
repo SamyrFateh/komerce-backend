@@ -86,6 +86,7 @@ function extractRelayReference(js, ast) {
     if (n !== expected) throw new Error('Relais : transformation ' + id + ' : ' + n + ' occurrence(s), ' + expected + ' attendue(s)');
     code = code.split(from).join(to); applied[id] = n;
   }
+  if (/localStorage|indexedDB|QR de test|simulation|\(simulé\)/.test(code)) throw new Error('Relais : résidu de prototype dans le rendu extrait');
   return { code, manifest: { statements: picked.map(p => ({ selector: p.sel.slice(0, 80), referenceSha256: sha(p.src), length: p.src.length })), transforms: applied } };
 }
 /** Fonctions du modèle simulé de la référence qui ne doivent être ni déclarées ni appelées dans le module servi. */

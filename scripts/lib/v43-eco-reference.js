@@ -153,7 +153,7 @@ function extractEcoReference(js, ast) {
   const code = applyTransforms(picked.map(p => p.src).join('\n'), applied);
   const leftover = CALC_FUNCTIONS.filter(f => new RegExp('(?<![.\\w$])' + f + '\\(').test(code));
   if (leftover.length) throw new Error('ECO : fonction(s) de calcul de la référence encore appelée(s) : ' + leftover.join(', '));
-  if (/\son\w+="|localStorage|indexedDB|data\.rows|data\.ships|655\.957|Math\.random|démo|fictif|maquette|DEMO-/i.test(code)) throw new Error('ECO : résidu de prototype : ' + (code.match(/.{40}(on\w+="|localStorage|data\.rows|data\.ships|655\.957|démo|fictif|maquette|DEMO-).{20}/i) || [''])[0]);
+  if (/\son\w+="|localStorage|indexedDB|QR de test|simulation|\(simulé\)|data\.rows|data\.ships|655\.957|Math\.random|démo|fictif|maquette|DEMO-/i.test(code)) throw new Error('ECO : résidu de prototype : ' + (code.match(/.{40}(on\w+="|localStorage|data\.rows|data\.ships|655\.957|démo|fictif|maquette|DEMO-).{20}/i) || [''])[0]);
   return { code, manifest: { statements: picked.map(p => ({ selector: p.sel, referenceSha256: sha(p.src), length: p.src.length })), transforms: applied } };
 }
 

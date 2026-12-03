@@ -53,7 +53,7 @@ function extractShippingReference(js, ast) {
   }
   const inline = (code.match(/\sonclick="/g) || []).length;
   if (inline) throw new Error('Expéditions : gestionnaire inline résiduel : ' + inline);
-  if (/localStorage|control52|lot4PhysicalRows|refundRequests|exemples fictifs|\(mock\)|AJ01/.test(code)) throw new Error('Expéditions : résidu de prototype dans le rendu extrait');
+  if (/localStorage|indexedDB|QR de test|simulation|\(simulé\)|control52|lot4PhysicalRows|refundRequests|exemples fictifs|\(mock\)|AJ01/.test(code)) throw new Error('Expéditions : résidu de prototype dans le rendu extrait');
   return { code, manifest: { statements: picked.map(p => ({ selector: p.sel, referenceSha256: sha(p.src), length: p.src.length })).concat([{ selector: "expr:shippingV4=()=>lot4ReadOnly('shipping')", referenceSha256: sha(js.slice(finalWiring[0].start, finalWiring[0].end)), length: finalWiring[0].end - finalWiring[0].start }]), transforms: applied } };
 }
 function extractShippingPage(js, ast, heading) {

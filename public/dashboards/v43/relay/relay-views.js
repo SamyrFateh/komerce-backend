@@ -1,5 +1,5 @@
 /**
- * Vues du Comptoir Relais V43 pour Réception & tri et Remise client : LECTURES SEULES, depuis INIT._relay (relay-adapter.js).
+ * Vues du Comptoir Relais V43 pour Réception & tri et Remise client : lectures depuis INIT._relay (relay-adapter.js) ; gestes d'écriture (lot C) dans « Autres actions » via relay-writer.js.
  * Aucun calcul métier : quantités, écarts et reliquats sont ceux du serveur ; une donnée absente s'affiche « Non projeté », jamais 0.
  */
 (function (root) {
@@ -9,6 +9,31 @@
   const v = n => (n == null ? NP : E(n));
   const note = t => '<section class="card" data-projection="non-projete"><h2>' + NP + '</h2><p class="muted">' + E(t) + '</p></section>';
   const SESSION = 'Sessions de retrait client : aucune lecture d’état de session n’existe (client-session/* = écritures, lot C). ' + NP + '.';
+
+  const inp = (n, l, x) => '<label class="field">' + l + '<input name="' + n + '" autocomplete="off"' + (x || '') + '></label>';
+  const chk = (n, l) => '<label class="field"><input type="checkbox" name="' + n + '"> ' + l + '</label>';
+  const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
+  const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
+  /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
+  function gestures(tab, R) {
+    if (!R.canScan) return '';
+    const sh = [], pk = [];
+    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
+    const ord = (R.orders || []).filter(o => o.rail === 'cash' && o.market).map(o => opt(o.market + '|' + o.ref, o.market + ' · ' + o.ref));
+    if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
+      + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
+      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
+      + chk('declare_unreceived', 'Déclarer non reçue') + chk('close_with_gap', 'Clôturer avec écart') + inp('proof_ref', 'Référence de preuve') + go('receiveShipment', 'Attester la réception') + '</div>'
+      + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
+      + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
+      + inp('note', 'Précision') + go('receiveParcel', 'Réceptionner le colis') + '</div></section>';
+    return '<section class="card" data-v43-gestures><h2>Gestes de remise</h2>'
+      + '<div data-wform="session"><h3>Session de retrait client</h3>' + inp('credential', 'Code ou QR de la session client') + go('sessionOpen', 'Ouvrir la session')
+      + inp('code', 'Code de l’article scanné') + go('sessionScan', 'Scanner l’article') + go('sessionConfirm', 'Confirmer la remise') + '</div>'
+      + '<div data-wform="collect"><h3>Remise par code de retrait</h3>' + inp('pickup_code', 'Code de retrait') + go('collect', 'Remettre le colis') + '</div>'
+      + '<div data-wform="confirmCash"><h3>Espèces encaissées à la remise</h3><label class="field">Commande<select name="target">' + (ord.join('') || opt('', 'Aucune commande')) + '</select></label>' + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
+  }
 
   function lookupForm(R) {
     if (!R.canScan) return '';
@@ -57,7 +82,7 @@
   let H = null;
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
-  function other(tab, R, h) { h = h || H; return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + '</details>'; }
-  const api = { page, other, tri, pickup, lookupOut };
+  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"' + (g ? ' open' : '') + '><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
+  const api = { page, other, tri, pickup, lookupOut, gestures };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -25,9 +25,10 @@ function workspace(code, data) {
   return { scope: { code, name: data.name || 'Marché ' + code, currency: data.currency || 'XAF' }, summary: { transit_ready: ready.length, transit_active: inTransit.length, customs_pending: shipments.length, customs_declared: 0, customs_candidates: 0 },
     signals: {}, transit: { ready, in_transit: inTransit, history: [] }, customs: { shipments, candidates: [] } };
 }
-async function mountShipping(page, { role = 'admin', markets = ['CM', 'KM'], memberships = null, models = {}, reads = [], writes = [], deny = [] } = {}) {
+async function mountShipping(page, { role = 'admin', markets = ['CM', 'KM'], memberships = null, models = {}, reads = [], writes = [], deny = [], onWrite = null } = {}) {
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname;
+    if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: p, body: rq.postDataJSON() }); return r.fulfill(await onWrite(rq.method(), p, rq.postDataJSON(), writes.length)); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + p); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (p.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, p.slice('/dashboards/v43/'.length)) });
     if (p.startsWith('/api/')) reads.push(p + u.search);
