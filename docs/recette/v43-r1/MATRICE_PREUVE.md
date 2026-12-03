@@ -658,3 +658,16 @@ Branche de session de la référence reprise (ancienne plage R01 supprimée ; tr
 | (annulation) | écriture raccordée | « Quitter la remise » (`pickup-cancel`) | POST …/client-session/:id/cancel (si une session serveur existe ; sinon affichage seul) |
 
 Résidus nommés : état « scanné » par article non lisible (le serveur ne donne que des compteurs par commande) : les articles restent « À scanner pour remise », la progression est en compteurs ; « Annuler les scans » retiré (aucun writer) ; l'identifiant de session n'est jamais stocké : un rechargement de page ne peut pas reprendre la session (elle expire ou se ferme côté serveur) ; QR client à scanner : le champ accepte le code saisi ou transmis par le lecteur clavier. Pixel remise : 3,246 % (3,25 avant).
+
+## B5 — preuves de lecture, état du report candidat
+
+| Destination | Contrat serveur / preuve | Résidus ouverts |
+|---|---|---|
+| Documentation | 46996569336 / lecture sans écriture | Pixel 5,13 % |
+| Paramètres | 46996569336 / session et config | Pixel 9,855 % |
+| Certifications | 46996569336 / providers capabilities | Pixel 62,357 % |
+| Utilisateurs | 47006535130 / identité + matrice équipes | Pixel, writers lot C |
+| Marchés & responsables | 47008504535 / registre, dossier, équipe, réseau, capacités | Pixel, préparation fine, création agents |
+| Documents & notifications | 47010278863 SQL/contrats ; 47010682738 Chromium | Pixel, grands registres, contexte B4, notifications historiques non liées |
+
+Aucun geste de mutation B5 certifié ; les preuves ci-dessus portent sur les lecteurs et la navigation. Report isolé, sans bascule.
