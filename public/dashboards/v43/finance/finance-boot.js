@@ -50,6 +50,7 @@
       const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
       if(host && mount)void mount({root:host,document,fetch,marketCode:state.market,
         confirm:window.confirm.bind(window),prompt:window.prompt.bind(window),
+        onCentralDecision:()=>{if(!posting&&!busy){tab='Contre-écritures de garde';draw();}},
         onBusyChange:value=>{posting=value;}}).catch(()=>{
           if(host.isConnected)host.textContent='Garde non disponible ou accès refusé.';
         });

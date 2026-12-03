@@ -62,3 +62,22 @@ test('un bouton ancien ne reprend pas une autre correction enregistrée par un a
  expect(f.posts.length).toBe(1);expect(x.mounted.pending()).toBe(true);
  expect(walk(x.root).some(n=>typeof n.textContent==='string'&&n.textContent.includes('Autre correction'))).toBe(true);
 });
+
+test('déclaration de perte : même poste et clé après perte de réponse, aucune seconde déclaration',async()=>{
+ const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const posts=[];let committed=false,first=true;
+ const fetch=async(url,o)=>{let data;
+  if(o.method==='POST'){posts.push({url,...o});expect(mem.size).toBe(1);committed=true;if(first){first=false;throw Error('Réponse perdue');}
+   data={ok:true,action:'decide_custody_loss',result:{loss_id:reversal,holder_id:target,amount_kmf:25}};
+  }else if(url.endsWith('/custody/reversals'))data={market:'KM',actor_id:actor,truncated:false,targets:[]};
+  else if(url.endsWith('/custody/losses/'+reversal))data={market:'KM',actor_id:actor,proof:{loss_id:reversal,holder_id:target,actor_id:actor,kind:'LOSS',deposit_ref:null,amount_kmf:'25.00',reason:'Perte documentée'}};
+  else data={scope:{code:'KM'},custody:{holders:committed?[]:[{holder_id:target,full_name:'Détenteur',balance_kmf:25}],transfers:[]}};
+  return {ok:true,json:async()=>data};};
+ const setup=async()=>{const root=mk('div');const mounted=await api.mount({root,document:{createElement:mk},fetch,state,storage,locks:{request:async(k,o,fn)=>fn()},uuid:()=>key,confirm:()=>true});return {root,mounted,button:label=>walk(root).find(n=>n.tag==='button'&&n.textContent===label)};};
+ let x=await setup();const fields=walk(x.root).filter(n=>n.tag==='input');fields[0].value='25';fields[1].value='Perte documentée';
+ await x.button('Enregistrer la perte').listeners.click();expect(x.mounted.pending()).toBe(true);
+ x=await setup();expect(x.button('Enregistrer la perte')).toBe(undefined);
+ await x.button('Reprendre la même correction').listeners.click();expect(posts.length).toBe(2);expect(posts[0]).toEqual(posts[1]);
+ expect(JSON.parse(posts[0].body)).toEqual({holder_id:target,amount_kmf:'25.00',reason:'Perte documentée'});
+ expect(posts[0].url.endsWith('/custody/losses')).toBe(true);expect(mem.size).toBe(0);
+});

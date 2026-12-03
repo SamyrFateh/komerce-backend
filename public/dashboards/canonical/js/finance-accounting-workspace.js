@@ -544,6 +544,7 @@
     if (context.user && context.user.role === 'admin' && (!context.secureCash || context.actions.loss) && (custody.holders || []).length) {
       const loss = makeButton(doc, 'Décider une perte (décision centrale)', 'decide-custody-loss');
       loss.addEventListener('click', async () => {
+        if(context.secureCash && context.onCentralDecision){context.onCentralDecision();return;}
         const holder = pickOne(context, 'Détenteur concerné ? (numéro)', custody.holders.map(row => ({ label: `${row.full_name} — ${formatKmf(row.balance_kmf)}`, id: row.holder_id })));
         if (!holder) return;
         const amount = context.prompt('Montant de la perte (KMF)');
@@ -765,11 +766,11 @@
 
   // Adaptation de présentation : mêmes sections/actions canoniques, sans
   // réintroduire le shell historique ni ses lectures automatiques.
-  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onBusyChange=()=>{}}) {
+  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, onBusyChange=()=>{}}) {
     const url = endpointFor(marketCode);
     const identity={}; root.__cashIdentity=identity;
     const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
-    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,secureCash:true,current,pending:false,blocked:false,actions:{},user:{}};
+    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,onCentralDecision,secureCash:true,current,pending:false,blocked:false,actions:{},user:{}};
     const controls=()=>Array.from(root.querySelectorAll('[data-workspace-action]'));
     context.lock=value=>{
       controls().forEach(b=>{b.disabled=value;});

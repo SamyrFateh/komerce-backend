@@ -4,31 +4,33 @@
   const id=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
   const decimal=v=>typeof v==='string'&&/^\d{1,12}(?:\.\d{1,2})?$/.test(v)&&Number(v)>0&&Number(v)<1e12;
   const money=v=>decimal(String(v))?Number(v).toFixed(2):null;
-  const kinds=['RECEIVED','CONTROL','LOSS'];
+  const kinds=['RECEIVED','CONTROL','LOSS'], operationKinds=[...kinds,'DECLARE_LOSS'];
   const eligible=s=>s?.role==='admin'&&s.caps?.role==='admin'&&s.caps.destinations?.includes('cash')&&/^[A-Z]{2}$/.test(s.market)&&s.scopes?.includes(s.market);
   const base=market=>'/api/admin/workspaces/accounting/market/'+encodeURIComponent(market);
-  const route=op=>base(op.market)+'/custody/'+(op.kind==='LOSS'?'losses/'+encodeURIComponent(op.target):encodeURIComponent(op.depositRef))+'/reversal';
-  const action=op=>op.kind==='LOSS'?'reverse_custody_loss':'reverse_custody_receipt';
-  const body=op=>({...op.kind==='LOSS'?{}:{receipt_id:op.target},amount_kmf:op.amount,reason:op.reason});
+  const route=op=>op.kind==='DECLARE_LOSS'?base(op.market)+'/custody/losses':base(op.market)+'/custody/'+(op.kind==='LOSS'?'losses/'+encodeURIComponent(op.target):encodeURIComponent(op.depositRef))+'/reversal';
+  const action=op=>op.kind==='DECLARE_LOSS'?'decide_custody_loss':op.kind==='LOSS'?'reverse_custody_loss':'reverse_custody_receipt';
+  const body=op=>({...(op.kind==='DECLARE_LOSS'?{holder_id:op.target}:op.kind==='LOSS'?{}:{receipt_id:op.target}),amount_kmf:op.amount,reason:op.reason});
   function targetValid(t){
     return !!t&&id(t.target_id)&&kinds.includes(t.kind)&&
       (t.kind==='LOSS'?id(t.holder_id):typeof t.deposit_ref==='string'&&t.deposit_ref.length>0)&&
       money(t.amount_kmf)!==null&&money(t.remaining_kmf)!==null&&Number(t.remaining_kmf)<=Number(t.amount_kmf);
   }
   function validOperation(op,actor,market){
-    return !!op&&op.actor===actor&&op.market===market&&id(op.key)&&id(op.target)&&kinds.includes(op.kind)&&
-      (op.kind==='LOSS'?op.depositRef===null:typeof op.depositRef==='string'&&op.depositRef.length>0)&&
+    return !!op&&op.actor===actor&&op.market===market&&id(op.key)&&id(op.target)&&operationKinds.includes(op.kind)&&
+      (['LOSS','DECLARE_LOSS'].includes(op.kind)?op.depositRef===null:typeof op.depositRef==='string'&&op.depositRef.length>0)&&
       typeof op.amount==='string'&&money(op.amount)===op.amount&&
-      typeof op.reason==='string'&&op.reason===op.reason.trim()&&op.reason.length>=(op.kind==='LOSS'?10:3)&&op.reason.length<=2000&&
+      typeof op.reason==='string'&&op.reason===op.reason.trim()&&op.reason.length>=(['LOSS','DECLARE_LOSS'].includes(op.kind)?10:3)&&op.reason.length<=2000&&
       (op.reversalId===null||id(op.reversalId));
   }
   function receiptMatches(result,op){
     const r=result?.result;
+    if(op.kind==='DECLARE_LOSS')return result?.ok===true&&result.action===action(op)&&id(r?.loss_id)&&r.holder_id===op.target&&money(r.amount_kmf)===op.amount;
     return result?.ok===true&&result.action===action(op)&&id(r?.reversal_id)&&
       money(r.amount_kmf)===op.amount&&(op.kind==='LOSS'||r.deposit_ref===op.depositRef);
   }
   function proofMatches(result,op){
     const p=result?.proof;
+    if(op.kind==='DECLARE_LOSS')return result?.market===op.market&&result.actor_id===op.actor&&p?.loss_id===op.reversalId&&p.holder_id===op.target&&p.actor_id===op.actor&&p.kind==='LOSS'&&p.deposit_ref===null&&money(p.amount_kmf)===op.amount&&p.reason===op.reason;
     return result?.market===op.market&&result.actor_id===op.actor&&p?.reversal_id===op.reversalId&&
       p.target_id===op.target&&p.actor_id===op.actor&&p.kind===(op.kind==='LOSS'?'LOSS_REVERSAL':'REVERSAL')&&
       p.deposit_ref===op.depositRef&&money(p.amount_kmf)===op.amount&&p.reason===op.reason;
@@ -54,7 +56,11 @@
          !Array.isArray(data.targets)||data.targets.length>200||typeof data.truncated!=='boolean'||
          !data.targets.every(targetValid)||new Set(data.targets.map(t=>t.target_id)).size!==data.targets.length)throw Error('Autorité ou lecture des cibles incohérente.');
       actor=data.actor_id;key='komerce:v43:custody-reversal:'+actor+':'+market;
-      return data;
+      const workspace=await request(base(market));
+      if(workspace?.scope?.code!==market||!Array.isArray(workspace.custody?.holders))throw Error('Détenteurs de garde non projetés.');
+      const holders=workspace.custody.holders.filter(h=>id(h.holder_id)&&h.holder_id!==actor&&money(h.balance_kmf)!==null);
+      if(new Set(holders.map(h=>h.holder_id)).size!==holders.length)throw Error('Détenteurs de garde ambigus.');
+      return {...data,holders};
     }
     function load(){
       const raw=storage.getItem(key);
@@ -87,7 +93,7 @@
     function draw(message=''){
       if(!current())return;
       host.replaceChildren();
-      host.appendChild(make('h2','Contre-écritures de garde · '+market));
+      host.appendChild(make('h2','Pertes et contre-écritures de garde · '+market));
       host.appendChild(make('p','Décision centrale motivée. Les faits d’origine ne sont jamais supprimés. Le plafond restant n’est pas une autorisation : les règles de garde sont vérifiées par le serveur.','muted'));
       const feedback=make('p',message,'v4-status');feedback.setAttribute('role','status');host.appendChild(feedback);
       if(blocked||!list)return;
@@ -102,6 +108,15 @@
         return;
       }
       host.appendChild(button('Actualiser les cibles',async()=>{list=await read();draw();}));
+      for(const h of list.holders){
+        const p=make('section',null,'panel');
+        p.appendChild(make('h3','Déclarer une perte · '+(h.full_name||h.holder_id)));
+        p.appendChild(make('p','Détenteur : '+h.holder_id+' · Garde actuelle : '+h.balance_kmf+' KMF'));
+        const form=make('div',null,'v4-form'),amount=input(form,'Montant de perte (KMF)'),reason=input(form,'Motif détaillé (10 caractères minimum)');
+        amount.setAttribute('inputmode','decimal');reason.setAttribute('maxlength','2000');
+        form.appendChild(button('Enregistrer la perte',()=>startLoss(h,amount.value.trim(),reason.value.trim())));
+        p.appendChild(form);host.appendChild(p);
+      }
       if(list.truncated)host.appendChild(make('p','Liste limitée aux 200 cibles récentes. Les autres ne sont pas représentées ici.','muted'));
       if(!list.targets.length)host.appendChild(make('p','Aucune cible avec un montant restant positif.','muted'));
       for(const t of list.targets){
@@ -115,6 +130,18 @@
         form.appendChild(button('Enregistrer la contre-écriture',()=>start(t,amount.value.trim(),reason.value.trim())));
         p.appendChild(form);host.appendChild(p);
       }
+    }
+    async function startLoss(h,amount,reason){
+      if(op){draw('Une décision antérieure doit être résolue.');return;}
+      if(!decimal(amount)||Number(amount)>Number(h.balance_kmf)||reason.length<10||reason.length>2000){draw('Montant ou motif invalide.');return;}
+      list=await read();
+      const actual=list.holders.find(x=>x.holder_id===h.holder_id);
+      if(!actual||money(actual.balance_kmf)!==money(h.balance_kmf)){draw('La garde a changé. Relire avant de préparer la perte.');return;}
+      const next={actor,market,kind:'DECLARE_LOSS',target:h.holder_id,depositRef:null,amount:money(amount),reason,key:uuid(),reversalId:null};
+      if(!validOperation(next,actor,market))throw Error('Décision invalide.');
+      if(!confirm('Constater '+next.amount+' KMF de perte pour '+(h.full_name||h.holder_id)+' ?'))return;
+      if(!current())return;
+      save(next);await submit();
     }
     async function start(t,amount,reason){
       if(op){draw('Une correction antérieure doit être résolue.');return;}
@@ -144,14 +171,14 @@
           if(!current())return;
           const result=await request(route(op),op);
           if(!receiptMatches(result,op))throw Error('Accusé de contre-écriture incohérent.');
-          save({...op,reversalId:result.result.reversal_id});
+          save({...op,reversalId:op.kind==='DECLARE_LOSS'?result.result.loss_id:result.result.reversal_id});
         }
-        const proof=await request(url+'?reversal_id='+encodeURIComponent(op.reversalId));
+        const proof=await request(op.kind==='DECLARE_LOSS'?base(market)+'/custody/losses/'+encodeURIComponent(op.reversalId):url+'?reversal_id='+encodeURIComponent(op.reversalId));
         if(!proofMatches(proof,op))throw Error('Preuve exacte non retrouvée.');
         const workspace=await request(base(market));
         if(workspace?.scope?.code!==market||!Array.isArray(workspace.custody?.holders)||!Array.isArray(workspace.custody?.transfers))throw Error('Relecture de garde incohérente.');
         list=await read();
-        const ref=op.reversalId;clear();draw('Contre-écriture confirmée · '+ref);
+        const ref=op.reversalId,label=op.kind==='DECLARE_LOSS'?'Perte confirmée':'Contre-écriture confirmée';clear();draw(label+' · '+ref);
       }catch(e){draw(e.message+' · Correction conservée, aucun nouveau geste.');}
     }
     try{
