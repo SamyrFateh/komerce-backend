@@ -36,9 +36,6 @@
       boxFill: f => { const [m, unit] = split(f.box), [, alloc, from] = split(f.source); return W.boxFill(m, unit, { ...f, allocation_id: alloc, from_unit_id: from }); },
       boxUnfill: f => { const [m, unit] = split(f.box), [, alloc] = split(f.source); return W.boxUnfill(m, unit, { ...f, allocation_id: alloc }); },
       boxClose: f => { const [m, unit] = split(f.box); return W.boxClose(m, unit, f); },
-      shipmentOpen: f => W.shipmentOpen(f.market, f),
-      boxAttach: f => { const [m, unit] = split(f.box); return W.boxAttach(m, unit, f); },
-      boxDetach: f => { const [m, unit] = split(f.box); return W.boxDetach(m, unit); },
     };
     document.addEventListener('click', async ev => {
       const pr = ev.target.closest && ev.target.closest('[data-print]');
@@ -151,11 +148,63 @@
       });
       sync();
     }
+    // C14 : montage dans les trois sections de constitution du départ, sans modifier
+    // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
+    const departureSelection=new Map();
+    function mountDeparture(){
+      const head=app.querySelector('.dispatch-head');
+      const tab=app.querySelector('.tabs .tab.active [data-do="open"]');
+      if(!head||!tab||head.dataset.c14Mounted)return;
+      const key=tab.dataset.id||'';
+      if(!key.startsWith('ship:'))return;
+      const market=key.slice(5).split('|')[0];
+      if(!(state._hub.markets||[]).includes(market)||(selectedMarket!=='ALL'&&selectedMarket!==market))return;
+      const panels=app.querySelectorAll('.dispatch-panel');
+      if(panels.length!==2)return;
+      head.dataset.c14Mounted='true';
+      const scope=selectedMarket,top=head.querySelector('.top');
+      const old=top.querySelector('[data-do="new-ship"]');if(old)old.remove();
+      const counts=top.querySelector('.pack-counts');if(counts)counts.remove();
+      while(top.nextSibling)top.nextSibling.remove();
+      const holder=document.createElement('div');head.appendChild(holder);
+      let selection=departureSelection.get(market)||'';
+      if(!(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===selection))selection='';
+      const current=()=>head.isConnected&&app.querySelector('.dispatch-head')===head&&selectedMarket===scope&&state._hub.markets.includes(market);
+      function draw(){
+        const h=V.departurePanel(state._hub,market,selection);
+        holder.innerHTML=h.create+h.nav;panels[0].innerHTML=h.current;panels[1].innerHTML=h.available;
+        const select=holder.querySelector('[data-c14-select]');
+        select.addEventListener('change',()=>{if(G.isBusy()||otherBusy){select.value=selection;return;}selection=select.value;departureSelection.set(market,selection);draw();});
+      }
+      draw();
+      async function runDeparture(ev){
+        const b=ev.target.closest?.('[data-c14]');
+        if(!b||!current()||!state._hub.canWrite||G.isBusy()||otherBusy)return;
+        const action=b.dataset.c14,create=action==='shipment-open';
+        const ref=String(create?holder.querySelector('[data-c14-reference]').value:selection).trim();
+        const code=panels[1].querySelector('[data-c14-scan]')?.value||'';
+        const fields=[...holder.querySelectorAll('input,select,button'),...panels[1].querySelectorAll('input,button')];
+        fields.forEach(x=>x.disabled=true);
+        const context={market,reference:ref,code,current:()=>current()&&(create?holder.querySelector('[data-c14-reference]')?.value.trim()===ref:selection===ref&&panels[1].querySelector('[data-c14-scan]')?.value===code)};
+        let success=false;
+        try{
+          await G.run(action,ref,b,{departure:context,tell:(msg,err)=>{
+            success=!err;
+            if(current())panels[1].querySelector('[data-c14-status]').textContent=msg;
+            else{const toast=document.getElementById('toast');if(toast){toast.textContent=msg;toast.className='toast'+(err?' bad':'');toast.style.display='block';}}
+          }});
+          if(success&&create&&(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===ref)){
+            departureSelection.set(market,ref);const next=app.querySelector('[data-c14-select]');if(next&&Array.from(next.options).some(o=>o.value===ref)){next.value=ref;next.dispatchEvent(new Event('change'));}
+          }
+        }finally{if(current())fields.forEach(x=>x.disabled=false);}
+      }
+      holder.addEventListener('click',runDeparture);panels[1].addEventListener('click',runDeparture);
+    }
     if(typeof MutationObserver!=='undefined'){
-      const observer=new MutationObserver(()=>{void mountReceipt();});
+      const observer=new MutationObserver(()=>{void mountReceipt();mountDeparture();});
       observer.observe(app,{childList:true});
     }
-    void mountReceipt();
+    void mountReceipt();mountDeparture();
     // Le générateur conserve le bouton de la référence initialement désactivé.
     // Les champs réels du poste, et eux seuls, commandent son activation.
     const updateSeal=()=>{

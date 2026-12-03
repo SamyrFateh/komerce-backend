@@ -197,3 +197,30 @@ test('réception qualité : PO exacte, observations structurées, contexte péri
  expect(()=>G.GESTURES['receive-quality'](W,H,{receipt:{...receipt,current:()=>false}},'receive-quality','PO-1')).toThrow(/Contexte/);
  expect(()=>G.GESTURES['receive-quality'](W,H,{receipt:{...receipt,market:'CM'}},'receive-quality','PO-1')).toThrow(/Contexte/);
 });
+
+describe('C14 constitution du départ : ouverture sans garde attestée, scan réel et dossier exact',()=>{
+ const H={markets:['KM'],canWrite:true,shipments:[{market:'KM',reference:'EXP-1'}],boxes:[{market:'KM',id:'BOX',state:'PACKED',shipment:null,shipmentStage:null}]};
+ const ctx=(reference='EXP-1',current=()=>true)=>({departure:{market:'KM',reference,code:'QR',current}});
+ const call=(a,h,c,send)=>G.GESTURES[a](W,h,c,a,'',null,send);
+ const resolve=()=>jest.fn(async()=>({ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BOX'}})}));
+ test('ouvrir vide, ni transitaire, ni mode, ni attestation',()=>{
+  expect(call('shipment-open',H,ctx('EXP-2'))).toEqual([W.shipmentOpen('KM',{reference:'EXP-2',hub_unit_ids:[]})]);
+  expect(()=>call('shipment-open',H,ctx())).toThrow(/existe/);
+ });
+ test('rattacher et retirer seulement le carton résolu du bon dossier',async()=>{
+  const send=resolve();
+  expect(await call('shipment-attach',H,ctx(),send)).toEqual([W.boxAttach('KM','BOX',{shipment_reference:'EXP-1'})]);
+  expect(send.mock.calls[0][1].method).toBe('GET');
+  const attached={...H,boxes:[{...H.boxes[0],shipment:'EXP-1',shipmentStage:'hub_ready'}]};
+  expect(await call('shipment-detach',attached,ctx(),resolve())).toEqual([W.boxDetach('KM','BOX')]);
+  await expect(call('shipment-attach',attached,ctx(),resolve())).rejects.toThrow(/déjà rattachée/);
+  await expect(call('shipment-detach',H,ctx(),resolve())).rejects.toThrow(/non rattachée/);
+  await expect(call('shipment-attach',H,ctx('EXP-1',()=>false),resolve())).rejects.toThrow(/Contexte/);
+ });
+ test('article ou QR inconnu et changement de contexte pendant la résolution : refus',async()=>{
+  const reply=jest.fn(async()=>({ok:true,status:200,json:async()=>({label:{target_type:'ARTICLE',allocation_id:'AL'}})}));
+  await expect(call('shipment-attach',H,ctx(),reply)).rejects.toThrow(/KOMBOX/);
+  const c=ctx();const send=jest.fn(async()=>{c.departure.current=()=>false;return {ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BOX'}})};});
+  await expect(call('shipment-attach',H,c,send)).rejects.toThrow(/Contexte/);
+ });
+});

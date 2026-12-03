@@ -189,3 +189,25 @@ test('réception V3 sur le dossier PO : variantes exactes, quantités et preuve,
   refuse=false;await submit.click();await expect(page.locator('#toast')).toContainText('Enregistré par le serveur');
   expect(writes).toHaveLength(2);expect(reads.filter(x=>x==='/api/hub/board')).toHaveLength(2);
 });
+
+test('C14 : création du dossier vide depuis le poste de constitution, refus sans effacer la référence',async({page})=>{
+ const writes=[];let refuse=true;
+ await mountHub(page,{role:'agent_hub',seed,writes,patch:api=>{patch(api);const d=api.dossiers.KM;d.open_shipments=[];const b=d.boxes.find(x=>x.reference==='KM-AJ01-M-001');b.state='PACKED';},onWrite:async(path,body,api)=>{
+  if(refuse)return {status:409,json:{code:'SHIPMENT_CONFLICT',error:'Dossier refusé'}};
+  api.dossiers.KM.open_shipments=[{reference:body.reference,forwarder_name:null,transport_mode:null,box_count:0}];
+  return {status:201,json:{ok:true,result:{reference:body.reference,stage:'hub_ready'}}};
+ }});
+ await pack(page);
+ const ship=page.locator('[data-do=open][data-id="ship:KM|AJ01|SEA"]');
+ // Depuis le Kanban opérations, le flux correspondant à la KOMBOX fermée.
+ await page.locator('[data-do=view][data-id=board]').click();
+ await page.locator('[data-do=hub-review-tab][data-id=operations]').click();
+ await ship.first().click();
+ await page.locator('[data-c14-reference]').fill('EXP-C14');
+ await page.locator('[data-c14="shipment-open"]').click();
+ await expect(page.locator('[data-c14-status]')).toContainText('SHIPMENT_CONFLICT');
+ await expect(page.locator('[data-c14-reference]')).toHaveValue('EXP-C14');
+ refuse=false;await page.locator('[data-c14="shipment-open"]').click();
+ await expect(page.locator('[data-c14-select] option[value="EXP-C14"]')).toHaveCount(1);
+ expect(writes).toEqual([1,2].map(()=>({method:'POST',path:OPS+'KM/boxes/shipment',body:{hub_unit_ids:[],reference:'EXP-C14'}})));
+});
