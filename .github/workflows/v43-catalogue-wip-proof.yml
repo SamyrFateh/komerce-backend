@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'd2f4e46a72e1609b074cb543f2a7ad47159f7e61'
+          ref: '1f03b1cec06d38c474f91b8fd18d9cf46a504555'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "d2f4e46a72e1609b074cb543f2a7ad47159f7e61"
+          test "$(git rev-parse HEAD)" = "1f03b1cec06d38c474f91b8fd18d9cf46a504555"
           V43_OUT=/tmp/v43-first node scripts/v43-front-build.js
           V43_OUT=/tmp/v43-second node scripts/v43-front-build.js
           diff -qr /tmp/v43-first /tmp/v43-second
@@ -39,6 +39,9 @@ jobs:
           git status --short
       - name: Existing canonical builder and provenance gates
         run: npx jest --runInBand --no-coverage tests/unit/v43-front-build.test.js tests/unit/v43-provenance.test.js
+      - run: npx playwright install --with-deps chromium
+      - name: Targeted Catalogue read-only journeys
+        run: npx playwright test v43-catalogue --workers=1
       - name: Retain generated candidate (no commit, no deployment)
         if: always()
         uses: actions/upload-artifact@v4
