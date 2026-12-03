@@ -2488,7 +2488,7 @@ Meta Graph monté : oui.
 | dashboard | business-rules | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | catalog | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | dashboard | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| dashboard | decision-signals | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| dashboard | decision-signals | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | dashboard | economic-engine | static-code, data-read | 30 | **DECLARED_AND_OBSERVED** |
 | dashboard | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
