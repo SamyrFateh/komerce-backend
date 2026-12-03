@@ -51,7 +51,7 @@
     close.type = 'button';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
-    const buttons = Object.entries(labels).filter(([action]) => !unresolved.has(state.market + ':' + row.ref) && row.actions.includes(action)).map(([action, label]) => {
+    const buttons = Object.entries(labels).filter(([action]) => !unresolved.has(state.market + ':' + row.ref) && row.actions.includes(action) && (!state.agent || action !== 'resolve')).map(([action, label]) => {
       const button = document.createElement('button');
       button.type = 'submit';
       button.value = action;
@@ -62,7 +62,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       const action = event.submitter?.value;
-      if (busy || !row.actions.includes(action) || !Object.hasOwn(labels, action)) return;
+      if (busy || !row.actions.includes(action) || !Object.hasOwn(labels, action) || (state.agent && action === 'resolve')) return;
       if (action === 'resolve' && note.value.trim().length < 3) {
         status.textContent = 'Saisissez un motif de résolution de 3 à 500 caractères.';
         return;
@@ -77,12 +77,14 @@
       let feedback, snoozedUntil;
       try {
         const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
-        const response = await fetch('/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/' + encodeURIComponent(row.ref) + '/' + action, {
+        const endpoint = state.agent ? '/api/agent/action-center/' : '/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/';
+        const response = await fetch(endpoint + encodeURIComponent(row.ref) + '/' + action, {
           method: 'POST', credentials: 'same-origin',
           headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
-        const receipt = await response.json();
+        const payload = await response.json();
+        const receipt = state.agent ? { ok:response.ok, result:payload, error:payload.error } : payload;
         if (!response.ok) feedback = receipt.error || 'Action refusée.';
         else if (receipt.ok === true && receipt.result?.signal_ref === row.ref && receipt.result.status === expectedStatus[action]) {
           feedback = 'Accusé de réception reçu.';

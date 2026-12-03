@@ -72,3 +72,9 @@ test('le report compare l’échéance de l’accusé et l’incertitude conserv
  expect(source).toContain('role, snoozedUntil,');
  expect(source).toContain('L’état observé ne permet pas d’attribuer le changement');
 });
+
+test('les gestes terrain passent par le writer agent sans résolution manuelle', () => {
+ const source=read(file);
+ expect(source).toContain("state.agent ? '/api/agent/action-center/'");
+ expect(source).toContain("state.agent && action === 'resolve'");
+});

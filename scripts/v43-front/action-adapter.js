@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
   const AC = '/api/admin/action-center/market/';
+  const AGENT = '/api/agent/action-center';
+  const isAgent = role => ['agent_hub', 'agent_relais', 'agent_transitaire'].includes(role);
   const nz = v => (v === undefined || v === '' ? null : v);
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('action')) return [];
@@ -33,6 +35,12 @@
   /** Chargement : capacités, puis deux lectures du marché choisi (actifs, résolus) ; un marché hors périmètre n'appelle rien. */
   async function load(fetchJson, { market } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
+    if (isAgent(caps.role) && caps.destinations?.includes('action')) {
+      const active = await optional(fetchJson, AGENT);
+      if (active?.role !== caps.role) return { denied: true };
+      return { role:caps.role, caps, agent:true, market:'—', scopes:[], active:list(active), history:null,
+        scope:{name:'Signaux qui me sont attribués'} };
+    }
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
     const code = market || scopes[0];
@@ -45,13 +53,14 @@
   async function verifySignal(fetchJson, { market, ref, expected, role, snoozedUntil }) {
     try {
       const session = await fetchJson('/api/market-delegation/session/capabilities');
-      if (session.role !== role || !scopesFor(session).includes(market)) return 'refused';
-      const endpoint = AC + encodeURIComponent(market);
+      const agent = isAgent(role);
+      if (session.role !== role || !(agent ? session.destinations?.includes('action') : scopesFor(session).includes(market))) return 'refused';
+      const endpoint = agent ? AGENT : AC + encodeURIComponent(market);
       for (let offset = 0; offset < 1000;) {
         const query = new URLSearchParams({ limit: '100', offset: String(offset) });
-        query.set('status', expected);
+        if (!agent || expected === 'snoozed') query.set('status', expected);
         const page = await fetchJson(endpoint + '?' + query);
-        if (page?.scope?.market?.code !== market || !Array.isArray(page.signals)
+        if ((agent ? page?.role !== role : page?.scope?.market?.code !== market) || !Array.isArray(page.signals)
           || page.pagination?.offset !== offset || !Number.isSafeInteger(page.pagination.total)) return 'uncertain';
         const found = page.signals.find(signal => signal.signal_ref === ref);
         if (found) {

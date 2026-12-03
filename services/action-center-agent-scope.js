@@ -41,7 +41,7 @@ function httpError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
 }
 
-async function resolveScope(user) {
+async function resolveScope(user, executor = db) {
   const scope = user && AGENT_SCOPES[user.role];
   if (!scope) throw httpError(403, 'Rôle sans accès à l’Action Center agent', 'agent_action_center_role_forbidden');
   if (scope.relayBound && !user.relais_id) {
@@ -49,7 +49,7 @@ async function resolveScope(user) {
   }
   let marketIds = null;
   if (scope.marketBound) {
-    const { rows } = await db.query(
+    const { rows } = await executor.query(
       'SELECT market_id FROM operator_market_scopes WHERE user_id = $1 AND revoked_at IS NULL',
       [user.id]
     );
@@ -86,6 +86,7 @@ function publicSignal(row) {
     recommendation: row.recommendation || null,
     owner_role: row.owner_role,
     status: row.status,
+    ...(row.status === 'snoozed' ? { snoozed_until: row.snoozed_until } : {}),
     created_at: row.created_at,
     entity_type: row.entity_type || null,
     exception_evidence: {observed_at:row.updated_at||row.created_at||null,closure:signalAdminService.isAutoResolved?.(row.signal_type)?'source_reconciliation':'manual_control',proof_status:'not_established'},
@@ -95,7 +96,6 @@ function publicSignal(row) {
 
 const SCOPE_SQL = `
   s.owner_role = ANY($1::text[])
-  AND s.status IN ('open','acknowledged')
   AND ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL}
   AND ($3::uuid[] IS NULL OR s.market_id = ANY($3::uuid[]))
   AND (
@@ -106,14 +106,18 @@ const SCOPE_SQL = `
           SELECT 1 FROM parcels p WHERE p.id::text = s.entity_id::text AND p.relais_id = $2::uuid))
   )`;
 
+const ACTIVE_SQL = "s.status IN ('open','acknowledged')";
+
 async function listForAgent(user, query = {}) {
   const { ownerRoles, relaisId, marketIds } = await resolveScope(user);
   const { limit, offset } = normalizePage(query);
+  const statusSql = query.status === 'snoozed'
+    ? "s.status = 'snoozed' AND s.snoozed_until > NOW()" : ACTIVE_SQL;
   const { rows } = await db.query(
     `SELECT s.signal_ref, s.signal_type, s.severity, s.title, s.summary, s.recommendation,
-            s.owner_role, s.status, s.created_at, s.updated_at, s.entity_type
+            s.owner_role, s.status, s.created_at, s.updated_at, s.entity_type, s.snoozed_until
        FROM signals s
-      WHERE ${SCOPE_SQL}
+      WHERE ${SCOPE_SQL} AND ${statusSql}
       ORDER BY CASE s.severity WHEN 'urgent' THEN 1 WHEN 'critical' THEN 2 WHEN 'warning' THEN 3 ELSE 4 END,
                s.created_at DESC, s.signal_ref ASC
       LIMIT $4 OFFSET $5`,
@@ -124,7 +128,7 @@ async function listForAgent(user, query = {}) {
             COUNT(*) FILTER (WHERE s.severity IN ('urgent','critical')) AS urgent,
             COUNT(*) FILTER (WHERE s.severity = 'warning') AS warning,
             COUNT(*) FILTER (WHERE s.severity NOT IN ('urgent','critical','warning')) AS info
-       FROM signals s WHERE ${SCOPE_SQL}`,
+       FROM signals s WHERE ${SCOPE_SQL} AND ${statusSql}`,
     [ownerRoles, relaisId, marketIds]
   );
   const total = Number(count.total) || 0;
@@ -142,7 +146,7 @@ async function listForAgent(user, query = {}) {
 async function findInScope(user, signalRef) {
   const { ownerRoles, relaisId, marketIds } = await resolveScope(user);
   const { rows } = await db.query(
-    `SELECT s.signal_ref, s.status, s.market_id FROM signals s WHERE ${SCOPE_SQL} AND s.signal_ref = $4 LIMIT 1`,
+    `SELECT s.signal_ref, s.status, s.market_id FROM signals s WHERE ${SCOPE_SQL} AND ${ACTIVE_SQL} AND s.signal_ref = $4 LIMIT 1`,
     [ownerRoles, relaisId, marketIds, String(signalRef || '')]
   );
   if (!rows[0]) throw httpError(404, 'Signal introuvable dans votre périmètre', 'agent_action_center_signal_not_in_scope');

@@ -95,3 +95,18 @@ describe('lot 7 — signaux de commandes simulées exclus (services/action-cente
     expect(src).toMatch(/\$\{EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL\}/);
   });
 });
+
+test('relit un report non échu sans élargir le périmètre ni le writer', async () => {
+ const actor={role:'agent_relais',relais_id:'r1'};
+ const deadline='2026-12-05T10:00:00Z';
+ mockQuery.mockResolvedValueOnce({rows:[{signal_ref:'KSG-000003',status:'snoozed',snoozed_until:deadline}]})
+  .mockResolvedValueOnce({rows:[{total:'1'}]});
+ const result=await service.listForAgent(actor,{status:'snoozed',offset:'0'});
+ expect(result.signals[0]).toMatchObject({snoozed_until:deadline,actions:[]});
+ expect(mockQuery.mock.calls[0][0]).toContain("s.snoozed_until > NOW()");
+ expect(mockQuery.mock.calls[0][1].slice(0,3)).toEqual([['relais'],'r1',null]);
+ mockQuery.mockResolvedValueOnce({rows:[]});
+ await expect(service.snooze(actor,'KSG-000003',24)).rejects.toMatchObject({status:404});
+ expect(mockQuery.mock.calls.at(-1)[0]).toContain("s.status IN ('open','acknowledged')");
+ expect(mockSnooze).not.toHaveBeenCalled();
+});

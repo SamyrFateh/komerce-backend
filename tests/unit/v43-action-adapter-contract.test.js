@@ -153,3 +153,17 @@ test('un report relu avec une autre échéance ne confirme pas l’accusé reçu
     snoozedUntil:'2026-12-04T22:00:00Z'})).resolves.toBe('different');
   expect(read.mock.calls[1][0]).toContain('status=snoozed');
 });
+
+test('le Relais utilise exclusivement son lecteur agent et retrouve un report exact', async () => {
+ const role='agent_relais';
+ const session={role,destinations:['action']};
+ const deadline='2026-12-05T10:00:00Z';
+ const page={role,signals:[{signal_ref:'KSG-000003',status:'snoozed',snoozed_until:deadline,actions:[]}],
+  pagination:{offset:0,total:1}};
+ const read=jest.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(page);
+ await expect(adapter.verifySignal(read,{market:'—',role,ref:'KSG-000003',expected:'snoozed',snoozedUntil:deadline})).resolves.toBe('confirmed');
+ expect(read.mock.calls[1][0]).toBe('/api/agent/action-center?limit=100&offset=0&status=snoozed');
+ const load=jest.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(page);
+ await expect(adapter.load(load)).resolves.toMatchObject({agent:true,role,scopes:[]});
+ expect(load.mock.calls[1][0]).toBe('/api/agent/action-center');
+});

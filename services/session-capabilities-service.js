@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        authenticated user id, persisted role
  * @outputs       session_capability_projection
- * @depends       none
+ * @depends       services/action-center-agent-scope.js
  * @used-by       routes/market-delegation-session.js
- * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry
+ * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry, operator_market_scopes
  * @db-write      none
  * @db-txn        none
  * @doctrine      capability_is_the_authority_not_role, relay_id_is_server_boundary, read_only_projection, front_shows_only_what_server_allows
@@ -16,6 +16,7 @@
  * @version       2026-12
  */
 'use strict';
+
 
 /**
  * Règles d'accès aux destinations du back-office V43 : miroir des gardes des lectures existantes (une destination n'est offerte que si la
@@ -123,6 +124,15 @@ async function getSessionCapabilities(db, { userId }) {
   }
   const role = user.role;
   const destinations = destinationsFor({ role, markets });
+  if (['agent_hub', 'agent_relais', 'agent_transitaire'].includes(role)) {
+    const { resolveScope } = require('./action-center-agent-scope');
+    try {
+      await resolveScope({ ...user, id: userId }, db);
+      destinations.push('action');
+    } catch (error) {
+      if (error.status !== 403) throw error;
+    }
+  }
   return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }) };
 }
 

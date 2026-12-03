@@ -15,10 +15,11 @@ const { destinationsFor, contextualFor } = require('../../services/session-capab
 const app = express();
 app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
 
-function setDb({ role, relais_id = null, central = [], memberships = [], relay = null }) {
+function setDb({ role, relais_id = null, central = [], memberships = [], relay = null, transitScopes = [] }) {
   db.query.mockImplementation(async sql => {
     const s = String(sql);
     if (s.includes('FROM users')) return { rows: [{ role, relais_id }] };
+    if (s.includes('FROM operator_market_scopes')) return { rows: transitScopes };
     if (s.includes('FROM relais')) return { rows: relay ? [relay] : [] };
     if (s.includes('FROM assignment_memberships')) return { rows: memberships };
     return { rows: central.map(market_code => ({ market_code })) };
@@ -56,14 +57,14 @@ test('admin : 20 destinations, marchés affectés, en lecture seule', async () =
   expect(r.headers['cache-control']).toBe('private, no-store');
   expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
 });
-test('agent Hub : Hub seul, jamais Relais ni Caisse', async () => {
+test('agent Hub : Hub, Documentation et Alertes terrain', async () => {
   setDb({ role: 'agent_hub' });
-  expect((await get()).body.destinations).toEqual(['hub', 'docs']);
+  expect((await get()).body.destinations).toEqual(['hub', 'docs', 'action']);
 });
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();
-  expect(ok.body.destinations).toEqual(['hub', 'relay', 'cash', 'docs']);
+  expect(ok.body.destinations).toEqual(['hub', 'relay', 'cash', 'docs', 'action']);
   expect(ok.body.relay).toEqual({ relais_id: 'r1', name: 'Relais A', market_code: 'CM' });
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: false } });
   expect((await get()).body.relay).toBeNull();
@@ -154,4 +155,13 @@ test('Prestataires est disponible via network.read ou provider.manage', () => {
   expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:[capability]}]}))
     .toEqual(['providers','docs']);
  }
+});
+
+test('les Alertes terrain apparaissent selon le périmètre du centre d’actions agent', async () => {
+ setDb({role:'agent_hub'});
+ expect((await get()).body.destinations).toContain('action');
+ setDb({role:'agent_relais'});
+ expect((await get()).body.destinations).not.toContain('action');
+ setDb({role:'agent_transitaire',transitScopes:[{market_id:'market-1'}]});
+ expect((await get()).body.destinations).toContain('action');
 });
