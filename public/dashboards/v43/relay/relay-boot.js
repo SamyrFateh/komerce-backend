@@ -29,7 +29,7 @@
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     document.addEventListener('click', async ev => {
       const b = ev.target.closest && ev.target.closest('[data-w]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || blocked) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43RelayWriter, name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const [mk, ref] = String(f.target || '').split('|');
@@ -43,18 +43,42 @@
       try {
       const r = await W.run(fetch, req);
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
-      let msg = 'Enregistré par le serveur ; lecture rafraîchie.';
-      try { const act = app.querySelector('.v43-nav .tab.active button'), fresh = await window.V43RelayAdapter.load(fetchJson); if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id; Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh); window.V43HubApi.refresh(); sync(); }
-      catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
+      try { await reread(); }
+      catch (e) { invalidate(); return; }
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message
-      const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
+      const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]');
+      if (again && again.nextElementSibling) again.nextElementSibling.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
       } finally { busy = false; if (b.isConnected) b.disabled = false; }
     });
     // Gestes par les BOUTONS DE LA MAQUETTE (point d'appel unique : T24 de v43-hub-prune.js) : un bouton = un writer = une réponse serveur = une relecture ; un envoi à la fois ; refus tel quel, saisie conservée.
     // 24 « Confirmer l'encaissement » ; remise V35 : « Vérifier le code » = client-session/open (code lu dans le champ de la maquette, jamais affiché ni conservé), champ de scan « Valider » = un scan par article, « Confirmer la remise » = confirm, « Quitter la remise » = cancel (si une session serveur existe).
     // Session (identifiant, compteurs) = réponses serveur, en mémoire de page (relay-session.js) ; « Préparer la remise » = choix d'affichage sans écriture.
     const SES = window.V43RelaySession, W0 = () => window.V43RelayWriter;
-    const reread = async () => { const act = app.querySelector('.v43-nav .tab.active button'), fresh = await window.V43RelayAdapter.load(fetchJson); if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id; Object.keys(state).forEach(k => delete state[k]); Object.assign(state, fresh); window.V43HubApi.refresh(); sync(); };
+    let blocked = false;
+    const reread = async () => {
+      const act = app.querySelector('.v43-nav .tab.active button');
+      const fresh = await window.V43RelayAdapter.load(fetchJson);
+      if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
+        throw new Error('Périmètre du comptoir non relu.');
+      }
+      const previous = state._relay, next = fresh._relay;
+      if ((previous?.reads?.collections && !next?.reads?.collections) || previous?.marketCodes?.some(market =>
+        (previous.kombox?.markets[market] && !next?.kombox?.markets[market]) ||
+        (previous.workspace?.markets[market] && !next?.workspace?.markets[market]))) {
+        throw new Error('Lectures du comptoir incomplètes.');
+      }
+      if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
+      Object.keys(state).forEach(k => delete state[k]);
+      Object.assign(state, fresh);
+      window.V43HubApi.refresh();
+      sync();
+    };
+    const invalidate = () => {
+      blocked = true;
+      app.innerHTML = '<section class="card"><h2>Relecture du comptoir impossible</h2>'
+        + '<p role="status">Enregistré par le serveur. Actualisez la page pour relire le comptoir avant toute autre opération.</p></section>';
+      other.innerHTML = '';
+    };
     const val = (c, sel) => { const e = c.$(sel); return e && e.value != null ? String(e.value).trim() : ''; };
     const wipe = (c, sel) => { const e = c.$(sel); if (e) e.value = ''; };
     // La réponse du GET prévaut sur les compteurs d'une mutation ; aucun scan/confirm tant que sa lecture n'est pas rétablie.
@@ -143,6 +167,7 @@
     window.V43HubGestures = {
       has: a => Object.prototype.hasOwnProperty.call(GESTURES, a) || a === 'pickup-open' || a === 'pickup-cancel' || a === 'relay-receipt-cancel',
       run: async (a, id, b, c) => {
+        if (blocked) return;
         if (busy) return c.tell('Un envoi est déjà en cours.', true);
         if (state._relay?.canScan !== true) return c.tell('Poste en consultation.', true);
         if (a === 'relay-receipt-cancel') { delete state._relay.receiptDraft; c.render(); return; }
@@ -173,7 +198,7 @@
           try { if (SES.id()) await readSession(); }
           catch (e) { c.render(); return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + (SES.id() ? ' Utilisez Vérifier le code sans saisir de nouveau code.' : ''), true); }
           try { await reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
-          catch (e) { c.tell('Enregistré par le serveur ; relecture impossible, actualisez la page.', true); }
+          catch (e) { invalidate(); }
         } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
       },
     };
