@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '47b1125baa00de44044d5fa9c787c94ce528f156'
+          ref: '23a55c9bc7a283819f2506bb642b2cb960343045'
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -25,13 +25,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Exact candidate and generated files
         run: |
-          test "$(git rev-parse HEAD)" = "47b1125baa00de44044d5fa9c787c94ce528f156"
+          test "$(git rev-parse HEAD)" = "23a55c9bc7a283819f2506bb642b2cb960343045"
           node scripts/v43-front-build.js
           git diff --exit-code
-      - name: Targeted downstream unit contracts
-        run: npx jest --runInBand --no-coverage tests/unit/v43-shipping-boot.test.js tests/unit/v43-writers.test.js tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-session.test.js tests/unit/v43-relay-adapter-contract.test.js tests/unit/v43-shipping-adapter-contract.test.js
+      - name: Targeted pickup unit and provenance contracts
+        run: npx jest --runInBand --no-coverage tests/unit/v43-relay-boot.test.js tests/unit/v43-relay-session.test.js tests/unit/v43-provenance.test.js tests/unit/pickup-client-session.test.js
       - run: npx playwright install --with-deps chromium
-      - name: Targeted Chromium downstream technical fixtures
-        run: npx playwright test v43-shipping-write v43-relay --workers=1
-      - name: Canonical quick preflight
-        run: npm run pr:preflight -- --quick --base ef13ab63ba70326b4fccf68f29f9fc21500a5baf
+      - name: Targeted Chromium pickup scenarios
+        run: npx playwright test v43-relay --workers=1 --grep '22-23|C22 :'
+      - name: Canonical quick preflight against validated downstream candidate
+        run: npm run pr:preflight -- --quick --base 47b1125baa00de44044d5fa9c787c94ce528f156
