@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 248,
+            "count": 280,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7921,6 +7921,76 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/action/action-adapter.js",
+                "resolvedPath": "public/dashboards/v43/action/action-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/action-boot.js",
+                "resolvedPath": "public/dashboards/v43/action/action-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/action-reader.js",
+                "resolvedPath": "public/dashboards/v43/action/action-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/action-reference.js",
+                "resolvedPath": "public/dashboards/v43/action/action-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/action-views.js",
+                "resolvedPath": "public/dashboards/v43/action/action-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/index.html",
+                "resolvedPath": "public/dashboards/v43/action/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/action/provenance.json",
+                "resolvedPath": "public/dashboards/v43/action/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/commerce-adapter.js",
+                "resolvedPath": "public/dashboards/v43/commerce/commerce-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/commerce-boot.js",
+                "resolvedPath": "public/dashboards/v43/commerce/commerce-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/commerce-reader.js",
+                "resolvedPath": "public/dashboards/v43/commerce/commerce-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/commerce-reference.js",
+                "resolvedPath": "public/dashboards/v43/commerce/commerce-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/commerce-views.js",
+                "resolvedPath": "public/dashboards/v43/commerce/commerce-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/index.html",
+                "resolvedPath": "public/dashboards/v43/commerce/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/commerce/provenance.json",
+                "resolvedPath": "public/dashboards/v43/commerce/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/eco/eco-adapter.js",
                 "resolvedPath": "public/dashboards/v43/eco/eco-adapter.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8006,6 +8076,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/hub/hub-views.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/hub/hub-writer.js",
+                "resolvedPath": "public/dashboards/v43/hub/hub-writer.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/hub/hub.css",
                 "resolvedPath": "public/dashboards/v43/hub/hub.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8061,6 +8141,41 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/pilot/index.html",
+                "resolvedPath": "public/dashboards/v43/pilot/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/pilot-adapter.js",
+                "resolvedPath": "public/dashboards/v43/pilot/pilot-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/pilot-boot.js",
+                "resolvedPath": "public/dashboards/v43/pilot/pilot-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/pilot-reader.js",
+                "resolvedPath": "public/dashboards/v43/pilot/pilot-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/pilot-reference.js",
+                "resolvedPath": "public/dashboards/v43/pilot/pilot-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/pilot-views.js",
+                "resolvedPath": "public/dashboards/v43/pilot/pilot-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/pilot/provenance.json",
+                "resolvedPath": "public/dashboards/v43/pilot/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/relay/index.html",
                 "resolvedPath": "public/dashboards/v43/relay/index.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8093,6 +8208,51 @@
               {
                 "declared": "dashboards/v43/relay/relay-views.js",
                 "resolvedPath": "public/dashboards/v43/relay/relay-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/relay/relay-writer.js",
+                "resolvedPath": "public/dashboards/v43/relay/relay-writer.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/index.html",
+                "resolvedPath": "public/dashboards/v43/shipping/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/provenance.json",
+                "resolvedPath": "public/dashboards/v43/shipping/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-adapter.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-adapter.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-boot.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-boot.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-reader.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-reader.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-reference.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-reference.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-views.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-views.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/shipping/shipping-writer.js",
+                "resolvedPath": "public/dashboards/v43/shipping/shipping-writer.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8608,7 +8768,7 @@
             ]
           },
           "tests": {
-            "count": 240,
+            "count": 255,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -8771,6 +8931,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/e2e/v43-commerce.spec.js",
+                "resolvedPath": "tests/e2e/v43-commerce.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/e2e/v43-eco.spec.js",
                 "resolvedPath": "tests/e2e/v43-eco.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8781,8 +8946,18 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/e2e/v43-hub-write.spec.js",
+                "resolvedPath": "tests/e2e/v43-hub-write.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/e2e/v43-ops.spec.js",
                 "resolvedPath": "tests/e2e/v43-ops.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-pilot.spec.js",
+                "resolvedPath": "tests/e2e/v43-pilot.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -8793,6 +8968,16 @@
               {
                 "declared": "tests/e2e/v43-shell.spec.js",
                 "resolvedPath": "tests/e2e/v43-shell.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-shipping-write.spec.js",
+                "resolvedPath": "tests/e2e/v43-shipping-write.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v43-shipping.spec.js",
+                "resolvedPath": "tests/e2e/v43-shipping.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9756,6 +9941,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v43-commerce-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v43-commerce-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-commerce-boot.test.js",
+                "resolvedPath": "tests/unit/v43-commerce-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v43-eco-adapter-contract.test.js",
                 "resolvedPath": "tests/unit/v43-eco-adapter-contract.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9786,8 +9981,33 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v43-hub-writers.test.js",
+                "resolvedPath": "tests/unit/v43-hub-writers.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-kpi-provenance.test.js",
+                "resolvedPath": "tests/unit/v43-kpi-provenance.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v43-ops-adapter-contract.test.js",
                 "resolvedPath": "tests/unit/v43-ops-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-ops-boot.test.js",
+                "resolvedPath": "tests/unit/v43-ops-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-pilot-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v43-pilot-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-pilot-boot.test.js",
+                "resolvedPath": "tests/unit/v43-pilot-boot.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9801,8 +10021,23 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v43-shipping-adapter-contract.test.js",
+                "resolvedPath": "tests/unit/v43-shipping-adapter-contract.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-shipping-boot.test.js",
+                "resolvedPath": "tests/unit/v43-shipping-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v43-tokens.test.js",
                 "resolvedPath": "tests/unit/v43-tokens.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/v43-writers.test.js",
+                "resolvedPath": "tests/unit/v43-writers.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9813,7 +10048,7 @@
             ]
           }
         },
-        "totalFiles": 569,
+        "totalFiles": 616,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

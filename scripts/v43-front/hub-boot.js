@@ -61,6 +61,7 @@
       try { await reread(); } catch (e) { msg = 'Enregistré par le serveur ; relecture impossible, actualisez la page.'; }
       const again = document.querySelector('[data-wform="' + name + '"] [data-w="' + kind + '"]'); if (again && again.nextElementSibling) again.nextElementSibling.textContent = msg;
     });
+    window.V43HubGestures.configure({ W, send: fetch, reread, hub: () => state._hub });
     window.V43HubRender(state);
     paint();
     window.addEventListener('message', e => {

@@ -349,16 +349,16 @@
   {
    "id": "hub/agent-tableau",
    "statut": "mesuré",
-   "diffPixels": 65897,
-   "totalPixels": 1041318,
-   "pct": 6.328,
+   "diffPixels": 83651,
+   "totalPixels": 1377272,
+   "pct": 6.074,
    "sizeMaquette": [
     1394,
-    747
+    988
    ],
    "sizeApp": [
     1394,
-    747
+    988
    ]
   },
   {
@@ -424,31 +424,31 @@
   {
    "id": "relais/tri",
    "statut": "mesuré",
-   "diffPixels": 6,
-   "totalPixels": 418200,
-   "pct": 0.001,
+   "diffPixels": 17776,
+   "totalPixels": 751366,
+   "pct": 2.366,
    "sizeMaquette": [
     1394,
-    300
+    539
    ],
    "sizeApp": [
     1394,
-    300
+    539
    ]
   },
   {
    "id": "relais/remise",
    "statut": "mesuré",
-   "diffPixels": 3294,
-   "totalPixels": 315044,
-   "pct": 1.046,
+   "diffPixels": 21064,
+   "totalPixels": 648210,
+   "pct": 3.25,
    "sizeMaquette": [
     1394,
-    226
+    465
    ],
    "sizeApp": [
     1394,
-    226
+    465
    ]
   }
  ]

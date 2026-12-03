@@ -62,20 +62,20 @@ describe('formulaires et adaptateur', () => {
   test('aucune balise form ni gestionnaire inline ; réservés à l\'agent Hub ; gestes fermés toujours listés', () => {
     const h = V.gestures(H);
     expect(h).not.toMatch(/<form|\son\w+=/);
-    for (const k of ['preparePo', 'submitPo', 'sentPo', 'authorize', 'confirmPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueArticleLabels', 'issueBoxLabel', 'createBox', 'boxFill', 'boxUnfill', 'boxClose', 'boxAdvance', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
-    expect(h).toContain('value="KM|A1|F1"');
+    for (const k of ['preparePo', 'submitPo', 'sentPo', 'receivePackage', 'receiptCheck', 'receiptQuality', 'physicalCode', 'issueBoxLabel', 'boxAdvance', 'shipmentOpen', 'boxAttach', 'boxDetach']) expect(h).toContain('data-w="' + k + '"');
+    expect(h).not.toMatch(/data-w="(authorize|confirmPo|createBox|boxFill|boxUnfill|boxClose|issueArticleLabels)"/); // portés par les boutons de la maquette (hub-gestures)
     const c = V.gestures({ canWrite: false });
     expect(c).not.toContain('data-w=');
     expect(c).toContain('DECLARATIVE_RECEIVE_CLOSED');
   });
   test('adaptateur : identifiants serveur projetés sans calcul ; écriture seulement pour agent_hub', () => {
-    const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product_name: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
-    expect(T).toEqual({ canWrite: true, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM' }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null }],
+    const T = A.writeTargets({ purchase_orders: [{ id: 'P1', reference: 'R', market: 'KM' }] }, { KM: { boxes: [{ unit_id: 'U', reference: 'KB', state: 'OPEN', shipment_ref: null }], fillable: [{ allocation_id: 'A', from_unit_id: 'F', order_ref: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] } }, { role: 'agent_hub', markets: [{ market_code: 'KM' }] });
+    expect(T).toEqual({ canWrite: true, markets: ['KM'], pos: [{ id: 'P1', reference: 'R', market: 'KM', amount: null, currency: null }], boxes: [{ market: 'KM', id: 'U', reference: 'KB', state: 'OPEN', shipment: null, contents: [] }],
       fillable: [{ market: 'KM', allocation_id: 'A', from_unit_id: 'F', from_ref: undefined, order: 'O', product: 'L', quantity: 1, purchase_order_id: 'P1', product_sku_id: 'K', relais_id: null }] });
     expect(A.writeTargets({}, {}, { role: 'admin', markets: [] }).canWrite).toBe(false);
   });
   test('contrat : champs serveur lus ($d, $b, $f) présents dans le sérialiseur du dossier', () => {
     const svc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'hub-procurement-dossier.js'), 'utf8');
-    for (const k of ['unit_id', 'reference', 'state', 'shipment_ref', 'allocation_id', 'from_unit_id', 'from_unit_ref', 'order_ref', 'product_name', 'quantity', 'purchase_order_id', 'product_sku_id', 'relais_id']) expect(svc).toContain(k);
+    for (const k of ['unit_id', 'reference', 'state', 'shipment_ref', 'allocation_id', 'from_unit_id', 'from_unit_ref', 'order_ref', 'product', 'quantity', 'purchase_order_id', 'product_sku_id', 'relais_id']) expect(svc).toContain(k);
   });
 });
