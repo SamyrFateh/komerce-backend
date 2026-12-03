@@ -204,6 +204,8 @@ test('C14 : création du dossier vide depuis le poste de constitution, refus san
  // Depuis le Kanban opérations, le flux correspondant à la KOMBOX fermée.
  await page.locator('[data-do=hub-review-tab][data-id=operations]').click();
  await ship.first().click();
+ await expect(page.locator('.v41-head .title')).toHaveText('Constitution du départ');
+ await expect(page.locator('[data-c14-reference]')).toBeVisible({timeout:5000});
  await page.locator('[data-c14-reference]').fill('EXP-C14');
  await page.locator('[data-c14="shipment-open"]').click();
  await expect(page.locator('[data-c14-status]')).toContainText('SHIPMENT_CONFLICT');

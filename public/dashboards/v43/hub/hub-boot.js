@@ -161,11 +161,14 @@
       if(!(state._hub.markets||[]).includes(market)||(selectedMarket!=='ALL'&&selectedMarket!==market))return;
       const panels=app.querySelectorAll('.dispatch-panel');
       if(panels.length!==2)return;
+      // V41/V42 déplacent les actions de .top vers le bandeau unifié, hors .dispatch-head.
+      const scope=selectedMarket,top=head.querySelector('.top')||app.querySelector('.v41-head .v41-actions');
+      if(!top)return;
       head.dataset.c14Mounted='true';
-      const scope=selectedMarket,top=head.querySelector('.top');
-      const old=top.querySelector('[data-do="new-ship"]'),writable=!!old&&state._hub.canWrite;if(old)old.remove();
+      const old=top.querySelector('[data-do="new-ship"]'),writable=!!old&&!old.hidden&&!old.disabled&&state._hub.canWrite;if(old)old.remove();
       const counts=top.querySelector('.pack-counts');if(counts)counts.remove();
-      while(top.nextSibling)top.nextSibling.remove();
+      if(head.contains(top)){while(top.nextSibling)top.nextSibling.remove();}
+      else head.replaceChildren();
       const holder=document.createElement('div');head.appendChild(holder);
       let selection=departureSelection.get(market)||'';
       if(!(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===selection))selection='';
