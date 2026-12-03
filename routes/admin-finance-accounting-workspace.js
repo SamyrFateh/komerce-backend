@@ -348,7 +348,7 @@ function readReceiptOperation(type) {
       const proof=await custody.receiptOperationProof(db,{actorId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey,type});
       if(!proof)return res.status(404).json({code:'custody_operation_not_found',error:'Opération introuvable.'});
       res.set('Cache-Control','private, no-store');
-      return res.json({market:req.workspaceMarket.code,actor_id:req.user.id,proof});
+      return res.json({market:req.workspaceMarket.code,market_id:req.workspaceMarket.id,actor_id:req.user.id,proof});
     }catch(error){return sendWorkspaceError(error,res,next);}
   };
 }

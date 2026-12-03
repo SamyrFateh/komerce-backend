@@ -214,6 +214,40 @@
     return result?.actor_id===op.actor&&result.market===op.market&&!!r&&p?.deposit_ref===r.deposit_ref&&
       p.kind===r.kind&&Number(p.amount_kmf)===r.amount_kmf&&stableJson(p.request)===stableJson(op.body);
   }
+  function receiptOperationValid(op,actor,market) {
+    const b=op?.body;
+    const decimal=(v,zero)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&(zero||v>0)&&v<1e12&&Number(v.toFixed(2))===v;
+    const reason=v=>typeof v==='string'&&v.trim().length>=3&&v.length<=2000;
+    if(!op||op.actor!==actor||op.market!==market||!cashUuid(op.key)||!['receipt','control'].includes(op.type)||
+       typeof op.depositRef!=='string'||!op.depositRef||op.depositRef.length>200||!b||typeof b!=='object'||Array.isArray(b))return false;
+    const fields=Object.keys(b).sort().join(',');
+    if(op.type==='receipt'){
+      if(b.outcome==='received'){
+        if(!['outcome,received_amount','outcome,proof_ref,received_amount'].includes(fields)||!decimal(b.received_amount,false)||
+           (b.proof_ref!==undefined&&(typeof b.proof_ref!=='string'||b.proof_ref.length>200)))return false;
+      }else if(b.outcome!=='refused'||fields!=='outcome,reason'||!reason(b.reason))return false;
+    }else if(!['controlled_kmf','controlled_kmf,reason'].includes(fields)||!decimal(b.controlled_kmf,true)||
+        (b.controlled_kmf===0?!reason(b.reason):b.reason!==undefined&&!reason(b.reason)))return false;
+    return op.receipt===null||receiptResultValid(op.receipt,op);
+  }
+  function receiptResultValid(r,op){
+    if(!r||r.deposit_ref!==op.depositRef)return false;
+    if(op.type==='control')return cashUuid(r.control_id)&&r.controlled_kmf===op.body.controlled_kmf&&r.state===(r.controlled_kmf>0?'CLOSED':'CONTROL_REJECTED');
+    if(!cashUuid(r.receipt_id))return false;
+    if(op.body.outcome==='refused')return r.state==='REFUSED';
+    return ['ACCEPTED','ACCEPTED_PARTIAL','TO_CONTROL'].includes(r.state)&&typeof r.received_kmf==='number'&&Number.isFinite(r.received_kmf)&&r.received_kmf>0&&
+      /^[A-Z]{3}$/.test(r.received_currency||'')&&typeof r.discrepancy_kmf==='number'&&Number.isFinite(r.discrepancy_kmf)&&r.discrepancy_kmf>=0;
+  }
+  function receiptExpected(op,marketId){
+    const b=op.body;
+    return {actor:op.actor,market:marketId,type:op.type,deposit_ref:op.depositRef,...(op.type==='control'
+      ? {controlled_kmf:b.controlled_kmf,reason:b.reason??null}
+      : {outcome:b.outcome,received_amount:b.received_amount??null,proof_ref:b.proof_ref??null,proof_url:null,reason:b.reason??null})};
+  }
+  function receiptOperationMatches(data,op){
+    return data?.actor_id===op.actor&&data.market===op.market&&cashUuid(data.market_id)&&receiptResultValid(data.proof?.result,op)&&
+      stableJson(data.proof.request)===stableJson(receiptExpected(op,data.market_id))&&stableJson(data.proof.result)===stableJson(op.receipt);
+  }
   function declarationRecovery({storage,locks,uuid,fetch:fetchFn,actor,market}) {
     if(!storage||!locks?.request||typeof uuid!=='function'||!cashUuid(actor))throw Error('Reprise persistante indisponible.');
     const keys=cashKeys(actor,market),url=endpointFor(market,'deposits');
@@ -221,29 +255,32 @@
       const raw=storage.getItem(keys.declaration);
       if(raw===null)return null;
       const p=JSON.parse(raw);
-      if(!declarationValid(p,actor,market))throw Error('Preuve locale de remise invalide.');
+      if(!(p?.type?receiptOperationValid(p,actor,market):declarationValid(p,actor,market)))throw Error('Preuve locale de remise invalide.');
       return p;
     };
     const centralPending=()=>storage.getItem(keys.central)!==null;
     const save=op=>storage.setItem(keys.declaration,JSON.stringify(op));
-    const create=body=>{
-      const op={actor,market,key:uuid(),body:JSON.parse(JSON.stringify(body)),receipt:null};
-      if(!declarationValid(op,actor,market))throw Error('Déclaration invalide.');
+    const create=(body,detail=null)=>{
+      const op={actor,market,key:uuid(),body:JSON.parse(JSON.stringify(body)),receipt:null,...(detail||{})};
+      if(!(op.type?receiptOperationValid(op,actor,market):declarationValid(op,actor,market)))throw Error(op.type?'Geste de garde invalide.':'Déclaration invalide.');
       if(centralPending()||load())throw Error('Une opération de garde antérieure doit être résolue.');
       save(op);return op;
     };
     async function resolve(op,reload,authorize){
-      if(!declarationValid(op,actor,market)||centralPending()||stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée ou autre opération en attente.');
-      await authorize();
+      const valid=p=>p.type?receiptOperationValid(p,actor,market):declarationValid(p,actor,market);
+      if(!valid(op)||centralPending()||stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée ou autre opération en attente.');
+      await authorize(op);
+      const postUrl=op.type?endpointFor(market,'custody/'+encodeURIComponent(op.depositRef)+'/'+op.type):url;
+      const proofUrl=(op.type?endpointFor(market,'custody/'+op.type):url)+'/operation/'+encodeURIComponent(op.key);
       if(!op.receipt){
-        const result=await jsonRequest(fetchFn,url,{method:'POST',body:op.body,headers:{'Idempotency-Key':op.key,'X-Custody-Actor':actor}});
-        const receipt=cashReceipt({url,body:op.body},result);
-        const next={...op,receipt:{deposit_ref:receipt.deposit_ref,kind:receipt.kind,amount_kmf:receipt.amount_kmf}};
-        if(!declarationValid(next,actor,market))throw Error('Accusé de remise incohérent.');
+        const result=await jsonRequest(fetchFn,postUrl,{method:'POST',body:op.body,headers:{'Idempotency-Key':op.key,'X-Custody-Actor':actor}});
+        const receipt=cashReceipt({url:postUrl,body:op.body},result);
+        const next={...op,receipt:op.type?receipt:{deposit_ref:receipt.deposit_ref,kind:receipt.kind,amount_kmf:receipt.amount_kmf}};
+        if(!valid(next))throw Error('Accusé de remise incohérent.');
         save(next);op=next;
       }
-      const result=await jsonRequest(fetchFn,url+'/operation/'+encodeURIComponent(op.key));
-      if(!declarationMatches(result,op))throw Error('Preuve de déclaration incohérente.');
+      const result=await jsonRequest(fetchFn,proofUrl);
+      if(!(op.type?receiptOperationMatches(result,op):declarationMatches(result,op)))throw Error(op.type?'Preuve du geste de garde incohérente.':'Preuve de déclaration incohérente.');
       await reload();
       // La relecture a réussi, mais ne peut pas effacer une autre opération.
       if(stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée.');
@@ -264,17 +301,20 @@
         if(context.recovery.centralPending()||context.recovery.load()){
           await context.reload({message:'Une opération de garde antérieure doit être résolue.'});return null;
         }
-        if(options.url!==endpointFor(context.marketCode,'deposits')){
+        const prefix=endpointFor(context.marketCode,'custody')+'/';
+        const tail=options.url.startsWith(prefix)?options.url.slice(prefix.length).split('/'):null;
+        const detail=tail?.length===2&&['receipt','control'].includes(tail[1])?{type:tail[1],depositRef:decodeURIComponent(tail[0])}:null;
+        if(!detail&&options.url!==endpointFor(context.marketCode,'deposits')){
           // Les autres gestes restent sous leurs gardes actuelles. Ne pas
           // les présenter comme idempotents ; conserver leur blocage historique.
           context.pending=false;context.lock(false);
           return runSecureCashActionLegacy(context,button,{...options,confirmMessage:null});
         }
-        await context.authorizeDeclaration();
+        await context.authorizeDeclaration(detail||{});
         if(!context.current())return null;
-        const op=context.recovery.create(options.body);
+        const op=context.recovery.create(options.body,detail);
         const receipt=await context.recovery.resolve(op,()=>context.reload(),context.authorizeDeclaration);
-        await context.reload({message:'Remise confirmée · '+receipt.deposit_ref});
+        await context.reload({message:(options.successMessage||'Geste confirmé')+' · '+receipt.deposit_ref});
         return receipt;
       });
     }catch(error){
@@ -893,9 +933,10 @@
         table.appendChild(tbody);wrap.appendChild(table);slot.appendChild(wrap);
       }}
     };
-    context.authorizeDeclaration=async()=>{
+    context.authorizeDeclaration=async(op={})=>{
       const a=await jsonRequest(fetchFn,url+'/custody/actions');
-      if(!current()||a?.market!==marketCode||a.actor?.id!==context.user.id||a.actor?.role!==context.user.role||a.actions?.declare!==true)throw Error('Autorité de déclaration modifiée.');
+      const capability=op.type==='receipt'?'receive':op.type==='control'?'review':'declare';
+      if(!current()||a?.market!==marketCode||a.actor?.id!==context.user.id||a.actor?.role!==context.user.role||a.actions?.[capability]!==true)throw Error('Autorité du geste de garde modifiée.');
     };
     context.reload=async({readOnly=false,message=''}={})=>{
       const [payload,authority]=await Promise.all([jsonRequest(fetchFn,url),jsonRequest(fetchFn,url+'/custody/actions')]);
@@ -929,9 +970,12 @@
       else if(central)setFeedback(root,'Une décision centrale est en attente. Ouvrir Contre-écritures de garde pour la résoudre.','critical');
       else if(saved){
         const displayed=stableJson(saved);
-        const summary=text(doc,'p','muted','Déclaration conservée : '+saved.body.declared_amount+' '+saved.body.declared_currency+' · '+(saved.body.recipient_user_id||saved.body.destination_id)+' · Référence '+(saved.body.reference||'—')+' · Régularisation '+(saved.body.regularizes_deposit_ref||'—'));
+        const description=saved.type
+          ? (saved.type==='control'?'Contrôle':saved.body.outcome==='refused'?'Refus':'Réception')+' conservé · '+saved.depositRef+' · '+(saved.body.controlled_kmf??saved.body.received_amount??'—')+' · Preuve '+(saved.body.proof_ref||'—')+' · Motif '+(saved.body.reason||'—')
+          : 'Déclaration conservée : '+saved.body.declared_amount+' '+saved.body.declared_currency+' · '+(saved.body.recipient_user_id||saved.body.destination_id)+' · Référence '+(saved.body.reference||'—')+' · Régularisation '+(saved.body.regularizes_deposit_ref||'—');
+        const summary=text(doc,'p','muted',description);
         root.appendChild(summary);
-        const retry=text(doc,'button','primary',saved.receipt?'Relire la déclaration':'Reprendre la même déclaration');
+        const retry=text(doc,'button','primary',saved.type?(saved.receipt?'Relire le geste':'Reprendre le même geste'):(saved.receipt?'Relire la déclaration':'Reprendre la même déclaration'));
         retry.type='button';
         retry.addEventListener('click',async()=>{
           if(!current()||context.pending)return;
@@ -941,11 +985,11 @@
               if(!current())return;
               const p=context.recovery.load();
               if(context.recovery.centralPending()||!p||stableJson(p)!==displayed){await context.reload({message:'Opération modifiée dans un autre onglet.'});return;}
-              if(!p.receipt&&!confirm('Reprendre exactement cette déclaration ?'))return;
+              if(!p.receipt&&!confirm('Reprendre exactement ce geste ? '+description))return;
               const receipt=await context.recovery.resolve(p,()=>context.reload(),context.authorizeDeclaration);
-              await context.reload({message:'Remise confirmée · '+receipt.deposit_ref});
+              await context.reload({message:'Geste confirmé · '+receipt.deposit_ref});
             });
-          }catch(e){setFeedback(root,e.message+' · Déclaration conservée.','critical');}
+          }catch(e){setFeedback(root,e.message+' · Geste conservé.','critical');}
           finally{context.pending=false;context.lock(context.blocked);retry.disabled=false;}
         });
         root.appendChild(retry);
