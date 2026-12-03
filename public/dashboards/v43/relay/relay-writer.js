@@ -5,7 +5,7 @@
  *   receiveShipment POST /api/admin/workspaces/operations/market/:m/relay-shipments/:ref/receive {scanned_labels | box_reference/confirm_whole_shipment/close_with_gap/declare_unreceived, proof_ref?}
  *   receiveParcel   POST …/operations/market/:m/parcels/:ref/receive {reason, note?}  (confirmation manuelle ; colis local seulement, sinon 409 serveur)
  *   sessionOpen     POST /api/pickup/client-session/open {credential} ; sessionScan POST …/:id/scan {code} ; sessionConfirm POST …/:id/confirm {}
- *   collect         POST /api/scans/collect {pickup_code}  (writer canonique ; …/parcels/:ref/collect répond toujours 409 PICKUP_CODE_REQUIRED, non utilisé)
+ *   Remise client (geste 23, doctrine V35) = SESSION de retrait uniquement : open, un scan par article, confirm. Le circuit hérité POST /api/scans/collect {pickup_code} n'est plus utilisé.
  *   confirmCash     POST …/operations/market/:m/orders/:ref/confirm-cash {}
  */
 (function (root) {
@@ -28,8 +28,7 @@
   const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential) } });
   const sessionScan = (id, f) => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/scan', body: { code: s(f.code) } });
   const sessionConfirm = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/confirm', body: {} });
-  const collect = f => ({ method: 'POST', url: '/api/scans/collect', body: { pickup_code: s(f.pickup_code) } });
-  const confirmCash = (market, ref) => ({ method: 'POST', url: ops(market, 'orders', ref, 'confirm-cash'), body: {} });
+    const confirmCash = (market, ref) => ({ method: 'POST', url: ops(market, 'orders', ref, 'confirm-cash'), body: {} });
   async function run(send, req) {
     let r;
     try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req.body) }); }
@@ -38,6 +37,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, collect, confirmCash, run };
+  const api = { receiveShipment, receiveParcel, sessionOpen, sessionScan, sessionConfirm, confirmCash, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);
