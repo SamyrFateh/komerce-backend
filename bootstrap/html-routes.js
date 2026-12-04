@@ -155,8 +155,24 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
   app.get(/^\/dashboards\/v42(\/|$)/, (_req, res, next) => (hubV42Enabled() ? next() : res.status(404).end()));
   app.get('/admin/hub-v42', (_req, res) => (hubV42Enabled() ? sendCanonicalAdmin(res) : res.status(404).end()));
 
+  // Candidat V43 R1 (back-office = maquette) : même mécanisme, désactivé par défaut (404). Page autonome (shell horizontal unique) ;
+  // aucune autorité ici, la session et les droits restent ceux des API existantes. Les routes opérationnelles ne sont pas touchées.
+  const v43Enabled = () => process.env.V43_FRONT === '1';
+  app.get(/^\/dashboards\/v43(\/|$)/, (_req, res, next) => (v43Enabled() ? next() : res.status(404).end()));
+  function sendV43Admin(res) {
+    res.setHeader('X-Admin-Generation', 'v43-r1');
+    sendHtml(res, path.join(publicDir, 'dashboards', 'v43', 'index.html'));
+  }
+  app.get(/^\/admin\/v43(\/.*)?$/, (_req, res) => (v43Enabled() ? sendV43Admin(res) : res.status(404).end()));
+
+  // Porte d'entrée commune après login. Les liens métier historiques explicites
+  // (y compris les requêtes contextuelles) restent inchangés durant D0.
+  app.get('/admin', (req, res) => {
+    if (v43Enabled() && Object.keys(req.query || {}).length === 0) return sendV43Admin(res);
+    return sendCanonicalAdmin(res);
+  });
+
   [
-    '/admin',
     '/admin/commerce',
     '/admin/orders',
     '/admin/operations',

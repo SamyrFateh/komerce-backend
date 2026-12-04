@@ -83,3 +83,14 @@ test('A1 admin : READ sans membership, borné à assignment, aucun ACT synthéti
   expect(db.query.mock.calls[1][1]).toEqual([ids.market,ids.assignment]);
   expect(result.settlements).toEqual([]);
 });
+
+test('rejeu REQUESTED : vérifie la délégation mais ne duplique pas son audit', async () => {
+  const db = executor();
+  mockAuthz(db, ['finance.act', 'finance.read']);
+  db.query.mockResolvedValueOnce({ rows: [{ id: ids.settlement, market_id: ids.market, assignment_id: ids.assignment, status: 'RECEIVED' }] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ same_request: true }] });
+  const result = await service.requestSettlement(db, { marketCode: 'CM', actorUserId: ids.user, settlementId: ids.settlement, idempotencyKey: 'transition-000000000000001' });
+  expect(result.status).toBe('RECEIVED');
+  expect(db.query).toHaveBeenCalledTimes(7);
+  expect(db.query.mock.calls.some(([sql]) => /INSERT INTO market_delegation_audit/.test(sql))).toBe(false);
+});

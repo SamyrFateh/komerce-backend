@@ -1,0 +1,296 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "eco",
+ "embedded": "integratedEcoHtml",
+ "embeddedEcoSha256": "ff64dfef5224984b884df6122bdd0b7b14670c9e937bac443d7e397b3bfdc3a7",
+ "bodies": [
+  "Vue d’ensemble",
+  "Centres de coûts",
+  "Activité",
+  "Rentabilité",
+  "Refacturation marchés",
+  "Activité du Hub",
+  "Règles d’imputation"
+ ],
+ "statements": [
+  {
+   "selector": "decl:defs",
+   "referenceSha256": "95a9134c7b09e42aa041b0ca683d0c7ff87ed62e9b6bfd1084677d82cd66fc35",
+   "length": 1426
+  },
+  {
+   "selector": "decl:markets",
+   "referenceSha256": "d6b3aec0ce47f6bb9a73543abca8044411ba02ce24fca0b02c92dfe3c2b9a180",
+   "length": 163
+  },
+  {
+   "selector": "decl:flagShapes",
+   "referenceSha256": "7b4f5816cdf00794327d160c92b2b50026aff1b268d74f1e87171ff0abb2db28",
+   "length": 1304
+  },
+  {
+   "selector": "fn:marketText",
+   "referenceSha256": "f983a947afe731efe3dabebb52d70bf4e0335abadb41bc771527753e226de9df",
+   "length": 145
+  },
+  {
+   "selector": "fn:marketFlag",
+   "referenceSha256": "d39a4e08cbbeaab26bfca4ecfe9deec335b5bc119c8ec636a6f028bcab8cc42c",
+   "length": 210
+  },
+  {
+   "selector": "fn:marketIdentity",
+   "referenceSha256": "4f669fc257dd0473574a2f85028c1fd7800d39d1505e180e56bb021a18b536f7",
+   "length": 270
+  },
+  {
+   "selector": "decl:postDefs",
+   "referenceSha256": "7cd55340371f2cf486ae8a0fa40613d5201b74f1552039565148f117ffef2e33",
+   "length": 155
+  },
+  {
+   "selector": "fn:esc",
+   "referenceSha256": "8bdd15cb947d30ba6b7278f30733527c6532a161e84126608ff1752b5deadbb7",
+   "length": 126
+  },
+  {
+   "selector": "fn:monthLabel",
+   "referenceSha256": "4cec66a3cdb3e68081fcbd3c9e40d3d9547d00e42417bc8a5c8096cc5d3f3797",
+   "length": 144
+  },
+  {
+   "selector": "fn:metric",
+   "referenceSha256": "f2dd5c5e6c2f1a55b356cc41729fe3f2be9256ec5b06dcb3ae08ff8150861fdf",
+   "length": 160
+  },
+  {
+   "selector": "fn:metrics",
+   "referenceSha256": "b69995e8c2c1944ec7921c4ef2b2718ee8a921baf12652ac5c5268fb474af101",
+   "length": 345
+  },
+  {
+   "selector": "fn:bar",
+   "referenceSha256": "ae63a045cff26fa5e9327dfebb17117f887ddc95d4824bfee7a1668975bb96f2",
+   "length": 207
+  },
+  {
+   "selector": "fn:situ",
+   "referenceSha256": "89b1fc52a128a92ce338f2d826867105701d2ffce54cb7ee5cd0ed3ebc16cebd",
+   "length": 125
+  },
+  {
+   "selector": "fn:button",
+   "referenceSha256": "385d363944627e55b756ec3a8c2caa4f6ece0e43de558c056aa74a664a273694",
+   "length": 112
+  },
+  {
+   "selector": "decl:ruleLabels",
+   "referenceSha256": "f2425fde56ab49a09f25f7abbb55fde42351e68a0d5c194695162ce7663718fd",
+   "length": 170
+  },
+  {
+   "selector": "fn:ruleOf",
+   "referenceSha256": "2be96f98109253d8dee276abe6b214e048ab5191735585bbcc36ce01a4a28b7c",
+   "length": 188
+  },
+  {
+   "selector": "fn:ruleFallback",
+   "referenceSha256": "6048a40377a2c78b5815bf502b9da327e3bb57fe872dd4abdbfbb44640c2f0bf",
+   "length": 361
+  },
+  {
+   "selector": "fn:rulePanel",
+   "referenceSha256": "0fc6f77b1c4dd9d46328ec68e82802e0392fdf885adf59d02b6563c842a44283",
+   "length": 449
+  },
+  {
+   "selector": "fn:rulesView",
+   "referenceSha256": "9fb3569b18252731be3fe8edfdd21bcf8e2c7296b42525af63282ca1474d5d43",
+   "length": 2096
+  },
+  {
+   "selector": "fn:allocationSummary",
+   "referenceSha256": "fed6e5480964cb9c34d0d59557bcc67a2e8e82461355997ee35c924a9baca9e3",
+   "length": 2019
+  },
+  {
+   "selector": "fn:shipAllocPanel",
+   "referenceSha256": "5bcf30c07ed8c4ce169076a2dec0a7809dbe1eccf752b511860352d4b108773d",
+   "length": 2517
+  },
+  {
+   "selector": "fn:sourceLocked",
+   "referenceSha256": "69906816886d2ebea611845df54c77493141365eaa404deb4b9c377caadb53d7",
+   "length": 133
+  },
+  {
+   "selector": "fn:centerView",
+   "referenceSha256": "ab7af64a4aef20ba87f8fb5b5e317695d1b0c1f945a478d747dfee63a69659f9",
+   "length": 4760
+  },
+  {
+   "selector": "fn:railCards",
+   "referenceSha256": "8adfab5f7c590fb60c419ff1cca8a3e6bfc4275d4d8ce3c7cfcc5a1b49f63572",
+   "length": 494
+  },
+  {
+   "selector": "fn:shipDetail",
+   "referenceSha256": "e3b84b35adcd56bb2033e5883d68755950656fd1aceafa259dd1801fb3684a89",
+   "length": 3046
+  },
+  {
+   "selector": "fn:activity",
+   "referenceSha256": "c1d4d7985ef31063ec861b52ef5bbd95a7763f147958b1c23ffdb612ca2d46da",
+   "length": 3112
+  },
+  {
+   "selector": "fn:coeff",
+   "referenceSha256": "f21f5d27333f2097a477bbc48d508ce22923afb27c4b0e2c211a86fbc1b61d97",
+   "length": 130
+  },
+  {
+   "selector": "fn:chart",
+   "referenceSha256": "267f4cdb9ab183e3bceef190e4459fb9af73590eef0ef98ad1f927035bab2871",
+   "length": 1033
+  },
+  {
+   "selector": "fn:profitability",
+   "referenceSha256": "25ee0d05793d03ffa4cd7d858d3115865d2a10f9cdb76e8a532cdb51eafaeeef",
+   "length": 2353
+  },
+  {
+   "selector": "fn:hub",
+   "referenceSha256": "84fc06f657acdf3f377f8d0708e44c14fd762133de77bb7281156ae3dd720247",
+   "length": 2436
+  },
+  {
+   "selector": "decl:navItems",
+   "referenceSha256": "93eedd207f36517ada0278cbd53095db72e1e2cc7bc6062d26655e43d7da83e2",
+   "length": 253
+  },
+  {
+   "selector": "fn:navButton",
+   "referenceSha256": "9c02a1971c642de856c0545babfe122649bdfeff2c5520d68d06e326984124ff",
+   "length": 346
+  },
+  {
+   "selector": "fn:overview",
+   "referenceSha256": "564c1b59fee02193a8eb181001a03d83e1c724d0a11bd10bb382e8bf79f09643",
+   "length": 3258
+  }
+ ],
+ "transforms": {
+  "M01-markets-name": 1,
+  "M02-rate-KMF": 1,
+  "M03-rate-XAF": 2,
+  "M04-rate-DJF": 1,
+  "M05-rate-EUR": 1,
+  "M06-markets-scope": 1,
+  "B01-bar": 1,
+  "B02-situ": 1,
+  "C01-rows": 1,
+  "C02-kpi": 1,
+  "C04-center-totals": 1,
+  "C05-post-totals": 1,
+  "C06-no-writer": 1,
+  "C07-no-operation-panel": 1,
+  "C08-readonly-tag": 1,
+  "C09-family-totals": 1,
+  "C10-post-line": 1,
+  "C11-ref": 1,
+  "C12-note": 1,
+  "A00-effort": 1,
+  "A01-prelude": 1,
+  "A02-closed": 1,
+  "A03-weight": 1,
+  "A04-articles": 1,
+  "A05-row": 1,
+  "A06-total": 1,
+  "A08-range": 1,
+  "A09-ratio": 1,
+  "R01-rail-stats": 1,
+  "R02-rail-kg": 1,
+  "S01-prelude": 1,
+  "S02-weight": 1,
+  "S03-articles": 1,
+  "S04-subtotal": 1,
+  "S05-match": 1,
+  "S06-sources-note": 1,
+  "P01-alloc": 1,
+  "P02-coef": 1,
+  "P03-no-lines": 1,
+  "P04-no-balance": 1,
+  "S08-ship-allocation": 2,
+  "L01-ledger": 1,
+  "L02-control": 1,
+  "F01-range": 1,
+  "F02-coef": 1,
+  "F03a-neg": 1,
+  "F03b-neg": 1,
+  "F03c-neg": 1,
+  "F03d-neg": 2,
+  "F03e-neg": 1,
+  "F04-cover": 1,
+  "F05-count": 1,
+  "F06-note": 1,
+  "G01-series": 1,
+  "G02-label": 1,
+  "H01-base": 1,
+  "H02-xaf": 1,
+  "H03-issued": 2,
+  "H04-rows": 1,
+  "H05-name": 1,
+  "H06-center": 1,
+  "H07-ledger": 1,
+  "H08-unallocated": 1,
+  "H09-market-base": 1,
+  "H10-xaf-cell": 1,
+  "H11-xaf-head": 1,
+  "O01-prelude": 1,
+  "O02-closed": 1,
+  "O03-weight": 1,
+  "O04-received": 1,
+  "O05-note": 1,
+  "V01-readonly": 1,
+  "V02-hypothesis": 1,
+  "V03-nature-note": 1,
+  "V04-local": 1,
+  "V05-nature-head": 1,
+  "C03-central-share": 1,
+  "Z01-strip-mention-a": 6,
+  "Z02-strip-mention-b": 1
+ },
+ "calcFunctionsNotCarried": [
+  "cents",
+  "sum",
+  "scopeRows",
+  "centralShare",
+  "centralResidual",
+  "totals",
+  "costRows",
+  "splitCents",
+  "allocationLedger",
+  "shipmentAllocation",
+  "shipmentRows",
+  "shipStats",
+  "profit",
+  "rangePeriods",
+  "ratio",
+  "hubBillingBase",
+  "lot3MultiSummary",
+  "seed",
+  "save",
+  "operationPanel",
+  "bindOperation",
+  "scenarioView"
+ ],
+ "frame": {
+  "scopeSha256": "94290acfb4fc71eacbc248b07b4d468ec9e9bf509038b431661fbe60a245dce3",
+  "tabsSha256": "ec04411d2a7b2e7f703ce83282a49345b21577670eee8928ae12d946d6b7ccc4",
+  "extraSha256": "22de77a254b7bf9725a3bd8d1c517320eb58375520cd4a854494d1735654c14e",
+  "contextSha256": "9c1d706645bff06971b42744d6912406744c8258d80031773ab11eeb7e18036d",
+  "rootSha256": "328b62b8ada991abd27b16beaa6e87f99c2cf52459020f03b20e92a8d16eb989"
+ },
+ "generatedSha256": "25481a4a6bfac0e11c481e5130497b9941cb059102af841788ecd614801629c5"
+}

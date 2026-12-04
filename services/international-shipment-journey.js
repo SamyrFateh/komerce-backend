@@ -124,16 +124,23 @@ async function transition(market,actor,reference,body={},database=db){
     // A dossier transition cannot substitute for individual COMBOX scan confirmations.
     if(target==='forwarder_received'&&s.hub_draft&&await custodyScans.needsScanCoverage(client,s.id))
       await custodyScans.requireScanCoverage(client,s.id,'CARRIER_ACCEPTED');
-    if(target==='in_transit'&&s.hub_draft){
-      if(await custodyScans.needsScanCoverage(client,s.id))
-        await custodyScans.requireScanCoverage(client,s.id,'CARRIER_LOADED');
-      if(s.transport_mode==='sea'&&!s.container_reference)
-        fail(409,'JOURNEY_CONTAINER_REQUIRED','Référence conteneur obligatoire avant départ maritime');
-      if(s.transport_mode==='sea'&&body.container_sealed!==true)
-        fail(409,'JOURNEY_CONTAINER_SEAL_REQUIRED','Attestation explicite de fermeture du conteneur et départ requise');
+    if(target==='in_transit'){
+      if(await custodyScans.hasDepartures(client,s.id)){
+        // Le dossier est consolidé quand le dernier départ individuel est attesté.
+        await custodyScans.requireScanCoverage(client,s.id,'CARRIER_DEPARTED');
+      }else{
+        if(s.hub_draft){
+          if(await custodyScans.needsScanCoverage(client,s.id))
+            await custodyScans.requireScanCoverage(client,s.id,'CARRIER_LOADED');
+          if(s.transport_mode==='sea'&&!s.container_reference)
+            fail(409,'JOURNEY_CONTAINER_REQUIRED','Référence conteneur obligatoire avant départ maritime');
+          if(s.transport_mode==='sea'&&body.container_sealed!==true)
+            fail(409,'JOURNEY_CONTAINER_SEAL_REQUIRED','Attestation explicite de fermeture du conteneur et départ requise');
+        }
+        if(!s.tracking_reference&&!s.bill_of_lading_ref)
+          fail(409,'JOURNEY_TRACKING_REQUIRED','Suivi ou connaissement requis avant départ');
+      }
     }
-    if(target==='in_transit'&&!s.tracking_reference&&!s.bill_of_lading_ref)
-      fail(409,'JOURNEY_TRACKING_REQUIRED','Suivi ou connaissement requis avant départ');
     if(target==='customs_released'){
       if(!s.customs_shipment_id)fail(409,'JOURNEY_CUSTOMS_REQUIRED','Dossier douane lié requis');
       const {rows:[c]}=await client.query(
@@ -339,14 +346,13 @@ async function list(market,database=db){
       ?(Number(r.volume_m3)*Number(r.freight_rate_kmf_per_m3)).toFixed(2):null}));
 }
 // V35 R4 : projection PAR KOMBOX (dates, acteurs, preuves). Lecture seule, aucune donnée client ni article.
-// Un départ différé est normal : une box n'est « en transit » que si SA prise en charge (CARRIER_LOADED) est prouvée
-// ET que le dossier est parti ; jamais « en transit » une fois réceptionnée par le relais. Aucun départ global inventé.
+// Le départ individuel fait foi pour cette box. Le départ groupé s'appuie sur le chargement attesté et l'étape du dossier. Aucun départ global inventé.
 const ARRIVED=new Set(['arrived','customs_released','local_delivery','relay_received']);
 function deriveBoxStatus({custody={},shipmentStage,relayReceived=false}){
   if(relayReceived)return {key:'relay_received',color:'green'};
   const loaded=!!custody.CARRIER_LOADED;
   if(loaded&&ARRIVED.has(shipmentStage))return {key:'arrived_awaiting_relay',color:'orange'};
-  if(loaded&&shipmentStage==='in_transit')return {key:'in_transit',color:'blue'};
+  if(custody.CARRIER_DEPARTED||(loaded&&shipmentStage==='in_transit'))return {key:'in_transit',color:'blue'};
   if(loaded)return {key:'loaded_awaiting_departure',color:'orange'};
   if(custody.CARRIER_ACCEPTED)return {key:'carrier_accepted',color:'orange'};
   if(custody.HUB_HANDOVER)return {key:'hub_handed_over',color:'orange'};
@@ -361,7 +367,7 @@ function summarizeBoxes(boxes){
 }
 async function loadBoxJourney(q,shipment){
   const {rows}=await q.query(
-    `SELECT u.id AS unit_id,u.reference,c.event_type,c.occurred_at,c.actor_id,c.proof_ref,
+    `SELECT u.id AS unit_id,u.reference,c.event_type,c.occurred_at,c.actor_id,c.proof_ref,c.transport_evidence,
             (SELECT COUNT(DISTINCT a.order_item_id)::int FROM hub_box_effective_placements pl
                JOIN hub_purchase_allocations a ON a.id=pl.allocation_id WHERE pl.box_unit_id=u.id) AS items,
             (SELECT COUNT(DISTINCT a.order_item_id)::int FROM hub_box_effective_placements pl
@@ -378,7 +384,7 @@ async function loadBoxJourney(q,shipment){
       relay_received:Number(r.items)>0&&Number(r.receipted)===Number(r.items)});
     const b=boxes.get(r.unit_id);
     if(r.event_type){b.custody[r.event_type]=r.occurred_at;
-      b.proofs.push({event_type:r.event_type,occurred_at:r.occurred_at,actor_id:r.actor_id,proof_ref:r.proof_ref});}
+      b.proofs.push({event_type:r.event_type,occurred_at:r.occurred_at,actor_id:r.actor_id,proof_ref:r.proof_ref,...(r.transport_evidence?{transport:r.transport_evidence}:{})});}
   }
   const list=[...boxes.values()].map(b=>({unit_id:b.unit_id,reference:b.reference,proofs:b.proofs,
     status:deriveBoxStatus({custody:b.custody,shipmentStage:shipment.stage,relayReceived:b.relay_received})}));

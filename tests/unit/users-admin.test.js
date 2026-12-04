@@ -31,7 +31,7 @@ describe('Users admin — rôles V1 et affectation marchés', () => {
 
   test('gestion des affectations : actions serveur, pas de mot de passe administrateur', () => {
     expect(source).toContain("method: granted ? 'POST' : 'DELETE'");
-    expect(source).toContain("scope_role: 'manager'");
+    expect(source).toContain('scope_role: level');
     expect(source).toContain("'/api/admin/users/markets'");
     expect(source).toContain('data-market-assignments');
     expect(source).not.toMatch(/new_password|password_hash|Mot de passe provisoire/);
@@ -162,4 +162,18 @@ describe('Invitation responsable marché — composant premium conservant le con
     expect(css).toContain('.kmc-users-invite-fields');
     expect(css).toContain(':focus-visible');
   });
+});
+
+test('un niveau existant est conservé ou changé explicitement ; pas de mutation hors des marchés proposés',()=>{
+ const before=new Map([['KM','manager'],['CM','viewer'],['CG','manager']]);
+ const after=new Map([['KM','viewer'],['DJ','manager']]);
+ expect(admin.assignmentChanges(before,after,['KM','CM','DJ'])).toEqual([{code:'KM',level:'viewer'},{code:'DJ',level:'manager'},{code:'CM',level:null}]);
+ expect(admin.scopeMatches([{market_code:'KM',scope_role:'viewer'}],'KM','viewer')).toBe(true);
+ expect(admin.scopeMatches([{market_code:'KM',scope_role:'manager'}],'KM','viewer')).toBe(false);
+});
+test('registre de gestion : lecture paginée de tous les responsables, pas de clients',async()=>{
+ const users=Array.from({length:201},(_,i)=>({id:String(i),role:'market_operator'}));
+ const read=async url=>{const offset=Number(url.split('offset=')[1]);return{ok:true,json:async()=>({total:users.length,users:users.slice(offset,offset+100)})};};
+ const res=await admin.readAllOperators(read);
+ expect((await res.json()).users).toHaveLength(201);
 });

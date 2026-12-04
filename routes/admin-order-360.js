@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_admin, order_reference
  * @outputs       authorized_order_360_projection, purchasing_projection_only_when_admin_guard_matches
- * @depends       middleware/auth, middleware/require-market-delegated-role, middleware/require-market-delegated-capability, middleware/require-dashboard-global-authority, services/order-360, services/golden-upstream-evidence
+ * @depends       middleware/auth, middleware/require-market-delegated-role, middleware/require-market-delegated-capability, middleware/require-dashboard-global-authority, services/order-360, services/checkout-observation-reader, services/golden-upstream-evidence
  * @used-by       bootstrap/api-routes.js
  * @db-read       orders, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, dashboard_global_access_grants
  * @db-write      none
@@ -24,6 +24,7 @@ const { attachMarketDelegatedRoleFor } = require('../middleware/require-market-d
 const { attachAuthorizedMarketsForCapability } = require('../middleware/require-market-delegated-capability');
 const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
 const order360 = require('../services/order-360');
+const {readCheckoutObservation}=require('../services/checkout-observation-reader');
 const { listAuthorizedMarketsForCapability } = require('../services/market-delegation-service');
 const { projectGoldenEvidence } = require('../services/golden-e2e-cockpit');
 const { projectUpstreamEvidence } = require('../services/golden-upstream-evidence');
@@ -121,6 +122,18 @@ router.get(
     }
   }
 );
+
+// Exact G01 correlation, same read authority as Commande 360. Input keys
+// travel in headers, never in the browser address or the order payload.
+router.get('/checkout-observation/:marketCode',authenticate,
+  attachMarketDelegatedRoleFor(['admin','market_operator']),requireRole(['admin','market_operator']),attachOrder360Authority,
+  async(req,res,next)=>{
+    try{
+      const data=await readCheckoutObservation(db,{marketCode:req.params.marketCode,buyerId:req.get('X-Checkout-Observation-Buyer'),
+        key:req.get('X-Checkout-Observation-Key'),central:req.dashboardGlobalAuthority===true,authorizedMarkets:req.authorizedMarkets});
+      res.set('Cache-Control','private, no-store');res.json(data);
+    }catch(e){if(e?.code?.startsWith('CHECKOUT_OBSERVATION_')&&e.status)return res.status(e.status).json({code:e.code,error:e.message});next(e);}
+  });
 
 router.get(
   '/golden-upstream',

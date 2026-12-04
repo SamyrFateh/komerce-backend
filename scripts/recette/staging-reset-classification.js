@@ -136,6 +136,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('economic_structure_cost_events', 'structure de couts par periode (saisie admin)', true),
   F('economic_group_period_closures', 'historique append-only des clotures groupe'),
   F('hub_internal_invoices', 'factures internes Hub figees et preuve du reglement'),
+  F('finance_operation_closures', 'registre terminal append-only de reprise Finance; conserver les clés closes et enregistrées pour interdire les écritures tardives, notamment sur les factures Hub préservées'),
   F('economic_cost_centers', 'referentiel des centres de couts'),
   F('economic_cost_families', 'familles de postes du referentiel'),
   F('economic_cost_resources', 'ressources du referentiel'),

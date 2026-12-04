@@ -211,35 +211,167 @@
   // Central B4 workstation, separate from the market journal. No provider
   // request is initiated here; the existing supplier settlement writer records
   // a debit/refund already attested by its evidence.
-  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user}={}) {
+  // Finance centrale : une opération par acteur, indépendamment du marché
+  // affiché. La preuve d'origine et les montants natifs ne sont jamais recalculés.
+  const supplierUuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+  const supplierDecimal=v=>typeof v==='string'&&/^\d{1,18}(?:\.\d{1,4})?$/.test(v);
+  const supplierMoney=v=>supplierDecimal(v)?v.replace(/^0+(?=\d)/,'').replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,''):null;
+  const supplierDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
+  function supplierBodyValid(b){
+    if(!b||Object.keys(b).sort().join(',')!=='amount_currency,currency,debit_amount,debit_at,debit_currency,fee_amount,fee_currency,idempotency_key,kind,proof_ref')return false;
+    const c=['EUR','USD','AED','CNY','KMF','XAF','DJF'];
+    const minor={EUR:2,USD:2,AED:2,CNY:2,KMF:0,XAF:0,DJF:0};
+    const native=(value,currency)=>supplierMoney(value)!==null&&(supplierMoney(value).split('.')[1]||'').length<=minor[currency];
+    return ['payment','goods_refund','fee_refund','other_refund'].includes(b.kind)&&/^[A-Z]{3}$/.test(b.currency)&&c.includes(b.debit_currency)&&c.includes(b.fee_currency)&&
+      ['amount_currency','debit_amount','fee_amount'].every(k=>supplierMoney(b[k])!==null)&&supplierMoney(b.amount_currency)!=='0'&&supplierMoney(b.debit_amount)!=='0'&&
+      native(b.debit_amount,b.debit_currency)&&native(b.fee_amount,b.fee_currency)&&
+      (b.kind==='payment'||supplierMoney(b.fee_amount)==='0')&&supplierDate(b.debit_at)!==null&&Date.parse(b.debit_at)<=Date.now()&&
+      typeof b.proof_ref==='string'&&b.proof_ref.trim()===b.proof_ref&&b.proof_ref.length>0&&b.proof_ref.length<=189&&(b.idempotency_key==='finance-ui:'+b.proof_ref||(typeof b.idempotency_key==='string'&&b.idempotency_key.startsWith('finance-ui:op:')&&supplierUuid(b.idempotency_key.slice(14))));
+  }
+  function supplierReceiptMatches(r,op){
+    const b=op.body;
+    return !!r&&supplierUuid(r.id)&&r.supplier_execution_payment_id===op.paymentId&&r.recorded_by===op.actor&&
+      ['kind','currency','debit_currency','fee_currency','proof_ref','idempotency_key'].every(k=>r[k]===b[k])&&
+      ['amount_currency','debit_amount','fee_amount'].every(k=>supplierMoney(r[k])===supplierMoney(b[k]))&&
+      supplierDate(r.debit_at)===supplierDate(b.debit_at)&&(r.notes==null||r.notes==='')&&
+      supplierMoney(r.amount_kmf)!==null&&supplierMoney(r.fees_kmf)!==null;
+  }
+  function supplierRecovery({storage,locks,actor,request}){
+    if(!storage||!locks?.request||!supplierUuid(actor))throw Error('Reprise persistante Finance indisponible.');
+    const key='komerce:v43:supplier-finance:'+actor;
+    const prefix='/api/purchasing/supplier-payments';
+    const valid=p=>p&&p.actor===actor&&supplierUuid(p.paymentId)&&supplierBodyValid(p.body)&&(p.receipt===null||supplierReceiptMatches(p.receipt,p));
+    const load=()=>{const raw=storage.getItem(key);if(raw===null)return null;const p=JSON.parse(raw);if(!valid(p))throw Error('Preuve locale Finance invalide.');return p;};
+    const save=p=>storage.setItem(key,JSON.stringify(p));
+    const create=(paymentId,body)=>{
+      const p={actor,paymentId,body:JSON.parse(JSON.stringify(body)),receipt:null};
+      if(!valid(p))throw Error('Règlement invalide : vérifier les champs natifs et la preuve.');
+      if(load())throw Error('Un règlement précédent doit être résolu.');
+      save(p);return p;
+    };
+    async function resolve(p,authorize,reload){
+      if(!valid(p)||JSON.stringify(load())!==JSON.stringify(p))throw Error('Règlement local modifié.');
+      await authorize();
+      const url=prefix+'/'+encodeURIComponent(p.paymentId)+'/finance-settlements';
+      if(!p.receipt){
+        const result=await request(url,p.body,{'X-Finance-Actor':actor});
+        if(typeof result?.idempotent_replay!=='boolean'||!supplierReceiptMatches(result.settlement,p))throw Error('Accusé de règlement incohérent.');
+        p={...p,receipt:result.settlement};save(p);
+      }
+      const proof=await request(url+'/'+encodeURIComponent(p.receipt.id));
+      if(!supplierReceiptMatches(proof?.settlement,p)||proof.settlement.id!==p.receipt.id||
+        supplierMoney(proof.settlement.amount_kmf)!==supplierMoney(p.receipt.amount_kmf)||
+        supplierMoney(proof.settlement.fees_kmf)!==supplierMoney(p.receipt.fees_kmf))throw Error('Preuve de règlement incohérente.');
+      await reload();
+      if(JSON.stringify(load())!==JSON.stringify(p))throw Error('Preuve locale Finance modifiée.');
+      storage.removeItem(key);return p.receipt;
+    }
+    async function close(p,authorize,reload){
+      if(!valid(p)||p.receipt||JSON.stringify(load())!==JSON.stringify(p))throw Error('Règlement local modifié ou déjà confirmé.');
+      await authorize();
+      const url=prefix+'/'+encodeURIComponent(p.paymentId)+'/finance-settlements/close';
+      const out=await request(url,{acknowledgement:'EXTERNAL_ACTION_RECONCILED',content:p.body},{'X-Finance-Actor':actor});
+      const t=out?.terminal,q=t?.request,b=p.body;
+      if(t?.status!=='CLOSED_NOT_EXECUTED'||t.actor_id!==actor||t.payment_id!==p.paymentId||t.operation_key!==b.idempotency_key||
+         !Number.isFinite(Date.parse(t.closed_at))||!q||q.actor!==actor||q.payment_id!==p.paymentId||
+         !['kind','currency','debit_currency','fee_currency','proof_ref','idempotency_key'].every(k=>q[k]===b[k])||
+         !['amount_currency','debit_amount','fee_amount'].every(k=>supplierMoney(q[k])===supplierMoney(b[k]))||
+         supplierDate(q.debit_at)!==supplierDate(b.debit_at))throw Error('Accusé terminal fournisseur incohérent.');
+      await reload();await authorize();
+      if(JSON.stringify(load())!==JSON.stringify(p))throw Error('Preuve locale Finance modifiée.');
+      storage.removeItem(key);return t;
+    }
+    return {load,create,resolve,close,withLock:fn=>locks.request(key,{mode:'exclusive'},fn)};
+  }
+
+  async function mountSupplierPayments({root,document:doc,fetch:fetchFn,user,variant='canonical',recoveryOptions,onBusyChange=()=>{}}={}) {
     if(user?.role!=='finance')return;
     const prefix='/api/purchasing/supplier-payments';
-    let offset=0,pending=false,seq=0;
-    async function request(url,body) {
-      const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'include',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const v43=variant==='v43', cls=(canonical,compact)=>v43?compact:canonical;
+    let offset=0,pending=false,seq=0,blocked=false;
+    let submitControls=[],recovery=null,actor=null;
+    async function request(url,body,headers={}) {
+      const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'include',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})});
       const data=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(data.error||'HTTP '+r.status);
+      if(!r.ok)throw Object.assign(new Error(data.error||'HTTP '+r.status),{status:r.status});
       return data;
     }
     const identity={};root.__supplierFinanceIdentity=identity;
     const current=()=>root.__supplierFinanceIdentity===identity&&root.isConnected!==false;
+    async function authorize(){
+      const me=await request('/api/auth/me'),caps=await request('/api/market-delegation/session/capabilities');
+      if(!current()||!supplierUuid(me?.id)||me.role!=='finance'||caps?.role!=='finance'||caps.financePosting!==true||(actor&&actor!==me.id))throw Error('Autorité Finance centrale modifiée.');
+      actor=me.id;
+      if(!recovery){if(typeof recoveryOptions?.uuid!=='function')throw Error('Clé de reprise Finance indisponible.');recovery=supplierRecovery({...recoveryOptions,actor,request});}
+    }
     async function load(message='') {
       const n=++seq;
+      if(v43)await authorize();
       const data=await request(prefix+'/finance-queue?limit=50&offset='+offset);
       if(!current()||n!==seq)return;
+      if(!Array.isArray(data.payments))throw new Error('File Finance non projetée.');
+      const saved=v43?recovery.load():null;
+      blocked=!!saved;
       root.replaceChildren();
-      root.appendChild(text(doc,'h2','kmc-workspace-title','Règlements fournisseurs — Finance centrale'));
-      root.appendChild(text(doc,'p','kmc-workspace-note','Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
-      const feedback=text(doc,'p','kmc-workspace-note',message);feedback.setAttribute('role','status');root.appendChild(feedback);
+      submitControls=[];
+      root.appendChild(text(doc,'h2',cls('kmc-workspace-title',''),'Règlements fournisseurs — Finance centrale'));
+      root.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Constater un débit déjà vérifié, après engagement et autorisation Hub. Aucun paiement externe déclenché.'));
+      const feedback=text(doc,'p',cls('kmc-workspace-note','v4-status'),message);feedback.setAttribute('role','status');root.appendChild(feedback);
+      if(saved){
+        const desc=saved.body.kind+' · Paiement '+saved.paymentId+' · '+saved.body.amount_currency+' '+saved.body.currency+' · Débit '+saved.body.debit_amount+' '+saved.body.debit_currency+' · Frais '+saved.body.fee_amount+' '+saved.body.fee_currency+' · Date '+saved.body.debit_at+' · Preuve '+saved.body.proof_ref;
+        root.appendChild(text(doc,'p','muted','Règlement conservé : '+desc));
+        const retry=text(doc,'button','primary',saved.receipt?'Relire le règlement':'Confirmer le même règlement');retry.type='button';
+        const displayed=JSON.stringify(saved);
+        retry.addEventListener('click',async()=>{
+          if(pending||!current())return;
+          pending=true;retry.disabled=true;onBusyChange(true);
+          try{
+            await recovery.withLock(async()=>{
+              if(!current())return;
+              const p=recovery.load();
+              if(!p||JSON.stringify(p)!==displayed){await load('Règlement modifié dans un autre onglet.');return;}
+              if(!p.receipt&&!recoveryOptions.confirm('Reprendre exactement ce règlement ? '+desc))return;
+              const receipt=await recovery.resolve(p,authorize,()=>load());
+              await load('Règlement enregistré · '+receipt.id+' · preuve '+receipt.proof_ref+'.');
+            });
+          }catch(err){feedback.textContent=err.message+' · Règlement conservé.';}
+          finally{pending=false;retry.disabled=false;onBusyChange(false);submitControls.forEach(b=>{b.disabled=blocked;});}
+        });
+        root.appendChild(retry);
+        if(!saved.receipt){
+          const close=text(doc,'button','primary','Clôturer la clé sans règlement');close.type='button';
+          root.appendChild(text(doc,'p','muted','Clôture de la clé uniquement après rapprochement bancaire. Elle n’annule aucun débit ni remboursement externe.'));
+          close.addEventListener('click',async()=>{
+            if(pending||!current())return;pending=true;close.disabled=true;onBusyChange(true);
+            try{
+              await recovery.withLock(async()=>{
+                if(!current())return;const p=recovery.load();
+                if(!p||JSON.stringify(p)!==displayed){await load('Règlement modifié dans un autre onglet.');return;}
+                if(!recoveryOptions.confirm('Clôturer définitivement la clé ? Je confirme avoir rapproché le fait bancaire. Aucun débit externe n’est annulé ; ne pas le répéter. '+desc))return;
+                const terminal=await recovery.close(p,authorize,()=>load());
+                await load('Clé clôturée sans règlement · '+terminal.operation_key+'. Relire le dossier avant nouvelle décision.');
+              });
+            }catch(err){feedback.textContent=err.message+' · Règlement conservé.';}
+            finally{pending=false;close.disabled=false;onBusyChange(false);}
+          });
+          root.appendChild(close);
+        }
+      }
       for(const row of data.payments||[]) {
-        const card=doc.createElement('section');card.className='kmc-workspace-section';
-        card.appendChild(text(doc,'h3','kmc-workspace-subtitle',row.supplier_name+' · '+(row.payment_ref||row.id)));
+        const card=doc.createElement('section');card.className=cls('kmc-workspace-section','card');
+        card.appendChild(text(doc,'h3',cls('kmc-workspace-subtitle',''),row.supplier_name+' · '+(row.payment_ref||row.id)));
         card.appendChild(text(doc,'p','', 'Attendu : '+row.expected_amount+' '+row.currency+' · Consigné : '+row.recorded_amount+' '+row.currency));
-        const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
-        po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);
-        card.appendChild(text(doc,'p','kmc-workspace-note','Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
-        if(row.can_record===true){
+        // La route dossier PO est réservée à Achats/Hub. En V43 Finance
+        // conserve l'identité et les preuves projetées par sa propre file.
+        if(v43)card.appendChild(text(doc,'p','muted','PO : '+(row.purchase_order_id||'Non projeté')));
+        else {
+          const po=text(doc,'a','kmc-workspace-action','Dossier PO / preuves');
+          po.href='/admin/workspaces/purchasing?po='+encodeURIComponent(row.purchase_order_id);card.appendChild(po);
+        }
+        card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Engagement : '+(row.commitment_proof||'absent')+' · Autorisation : '+(row.authorization_proof||'absente')));
+        if(row.can_record===true&&!blocked){
           const form=doc.createElement('form');
+          if(v43)form.className='v4-form';
           const fields={};
           const add=(name,label,opts={})=>{
             const wrap=text(doc,'label','',label);
@@ -257,31 +389,100 @@
           add('fee_amount','Frais réels',{decimal:true,required:false});
           add('debit_at','Date de valeur (ISO avec fuseau, ex. 2026-01-01T10:00:00Z)');
           add('proof_ref','Référence unique du relevé / reçu');
-          const submit=text(doc,'button','kmc-workspace-action','Consigner le règlement');submit.type='submit';form.appendChild(submit);
+          const submit=text(doc,'button',cls('kmc-workspace-action','primary'),'Consigner le règlement');submit.type='submit';form.appendChild(submit);submitControls.push(submit);
           form.addEventListener('submit',async e=>{
-            e.preventDefault();if(pending||!current())return;
+            e.preventDefault();if(pending||blocked||!current())return;
             const proof=fields.proof_ref.value.trim();if(!proof)return;
-            pending=true;submit.disabled=true;
-            const body={kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:'finance-ui:'+proof};
-            try{await request(prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements',body);
-              try{await load('Règlement enregistré.');}catch(_){feedback.textContent='Règlement enregistré ; actualisation indisponible.';}
-            }catch(err){feedback.textContent=err.message;}finally{pending=false;submit.disabled=false;}
+            pending=true;onBusyChange(true);submitControls.forEach(b=>{b.disabled=true;});
+            const body=Object.freeze({kind:fields.kind.value,currency:row.currency,amount_currency:fields.amount_currency.value,debit_currency:fields.debit_currency.value,debit_amount:fields.debit_amount.value,fee_currency:fields.fee_currency.value,fee_amount:fields.fee_amount.value||'0',debit_at:fields.debit_at.value,proof_ref:proof,idempotency_key:v43?'finance-ui:op:'+recoveryOptions.uuid():'finance-ui:'+proof});
+            const url=prefix+'/'+encodeURIComponent(row.id)+'/finance-settlements';
+            if(v43){
+              try{
+                await recovery.withLock(async()=>{
+                  if(!current())return;
+                  await authorize();
+                  if(recovery.load()){await load('Un règlement précédent doit être résolu.');return;}
+                  if(!supplierBodyValid(body)||!supplierUuid(row.id))throw Error('Règlement invalide : vérifier les champs natifs et la preuve.');
+                  if(!recoveryOptions.confirm('Consigner '+body.kind+' · '+body.amount_currency+' '+body.currency+' · Débit '+body.debit_amount+' '+body.debit_currency+' · Frais '+body.fee_amount+' '+body.fee_currency+' · Date '+body.debit_at+' · Preuve '+proof+' ?'))return;
+                  const op=recovery.create(row.id,body);
+                  const receipt=await recovery.resolve(op,authorize,()=>load());
+                  await load('Règlement enregistré · '+receipt.id+' · preuve '+receipt.proof_ref+'.');
+                });
+              }catch(err){
+                try{await load(err.message);}catch(_){blocked=true;feedback.textContent=err.message+' · Ne pas renouveler le règlement.';}
+              }finally{pending=false;onBusyChange(false);submitControls.forEach(b=>{b.disabled=blocked;});}
+              return;
+            }
+            let receipt=null,retry=null;
+            // Une relecture du total ne prouve pas l'acte. Seul l'accusé
+            // du writer canonique (création ou rejeu identique) le confirme.
+            async function attest(){
+              const result=await request(url,body);
+              const s=result?.settlement;
+              if(!s?.id || s.supplier_execution_payment_id!==row.id ||
+                 s.idempotency_key!==body.idempotency_key || s.proof_ref!==body.proof_ref ||
+                 s.kind!==body.kind || s.currency!==body.currency ||
+                 typeof result.idempotent_replay!=='boolean')throw Error('Accusé de règlement non exploitable');
+              receipt=s;
+            }
+            const refresh=async()=>load('Règlement enregistré · '+receipt.id+' · preuve '+receipt.proof_ref+'.');
+            const recover=message=>{
+              blocked=true;feedback.textContent=message;
+              submitControls.forEach(b=>{b.disabled=true;});
+              if(retry)return;
+              retry=text(doc,'button',cls('kmc-workspace-action','back'),'');
+              retry.type='button';
+              retry.addEventListener('click',async()=>{
+                if(pending||!current())return;
+                pending=true;onBusyChange(true);retry.disabled=true;
+                try{
+                  // Reprise volontaire, sans changer un seul champ ni la clé.
+                  // Le serveur revalide le grant B4 et l'identité du règlement.
+                  if(!receipt)await attest();
+                  retry.textContent='Relire la file Finance';
+                  await refresh();
+                }catch(err){
+                  feedback.textContent=receipt
+                    ? 'Règlement confirmé · '+receipt.id+' ; relecture indisponible. Écritures bloquées.'
+                    : 'Règlement non confirmé. '+err.message+' · Ne pas modifier la preuve ; reprendre le même règlement.';
+                }finally{
+                  pending=false;onBusyChange(blocked);retry.disabled=false;
+                }
+              });
+              retry.textContent=receipt?'Relire la file Finance':'Confirmer le même règlement';
+              root.appendChild(retry);
+            };
+            try{
+              await attest();
+              try{await refresh();}catch(_){recover('Règlement confirmé · '+receipt.id+' ; actualisation indisponible. Relire avant toute nouvelle écriture.');}
+            }catch(err){
+              if(Number.isInteger(err.status)&&err.status>=400&&err.status<500&&err.status!==408)feedback.textContent=err.message;
+              else recover('Résultat non confirmé. Confirmer le même règlement, avec sa preuve et sa clé inchangées. Aucun nouveau débit externe.');
+            }finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(b=>{b.disabled=false;});}
           });
           card.appendChild(form);
-        }else card.appendChild(text(doc,'p','kmc-workspace-note','Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
+        }else card.appendChild(text(doc,'p',cls('kmc-workspace-note','muted'),'Action indisponible : autorisation, séparation des acteurs ou preuve de débit non établie.'));
         root.appendChild(card);
       }
       const p=data.pagination||{};const count=(data.payments||[]).length;
-      const nav=doc.createElement('nav');
+      const nav=doc.createElement('nav');if(v43)nav.className='toolbar';
       for(const [label,start,disabled] of [['Précédent',Math.max(0,offset-50),offset===0],['Suivant',offset+50,count<50||(p.total!=null&&offset+count>=p.total)]]) {
-        const b=text(doc,'button','kmc-workspace-action',label);b.type='button';b.disabled=disabled;
-        b.addEventListener('click',()=>{if(!pending){offset=start;load().catch(err=>{feedback.textContent=err.message;});}});nav.appendChild(b);
+        const b=text(doc,'button',cls('kmc-workspace-action','back'),label);b.type='button';b.disabled=disabled;
+        b.addEventListener('click',async()=>{
+          if(disabled||pending||blocked||!current())return;
+          const previous=offset;
+          pending=true;onBusyChange(true);submitControls.forEach(x=>{x.disabled=true;});
+          offset=start;
+          try{await load();}catch(err){offset=previous;feedback.textContent=err.message;}
+          finally{pending=false;onBusyChange(blocked);if(!blocked)submitControls.forEach(x=>{x.disabled=false;});}
+        });nav.appendChild(b);
       }
       root.appendChild(nav);
+      if(!v43)blocked=false;
     }
-    try{await load();}catch(err){if(current()){root.replaceChildren();root.appendChild(text(doc,'p','kmc-workspace-note',err.message));}}
+    try{await load();}catch(err){if(current()){root.replaceChildren();root.appendChild(text(doc,'p',cls('kmc-workspace-note','note'),err.message));}}
     return {reload:load};
   }
 
-  return Object.freeze({ endpointFor, mount, mountSupplierPayments, TABS });
+  return Object.freeze({ endpointFor, mount, mountSupplierPayments, supplierRecovery, TABS });
 });

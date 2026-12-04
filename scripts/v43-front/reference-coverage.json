@@ -1,0 +1,121 @@
+{
+  "pilot": {
+    "lot": "B3",
+    "render": "extracted",
+    "provenance": "pilot/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "commerce": {
+    "lot": "B3",
+    "render": "extracted",
+    "provenance": "commerce/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "action": {
+    "lot": "B3",
+    "render": "extracted",
+    "provenance": "action/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "ops": {
+    "lot": "B3",
+    "render": "extracted",
+    "provenance": "ops/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "hub": {
+    "lot": "B1",
+    "render": "extracted",
+    "read": "connected"
+  },
+  "shipping": {
+    "lot": "B3",
+    "render": "extracted",
+    "provenance": "shipping/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "relay": {
+    "lot": "B1.3",
+    "render": "extracted",
+    "provenance": "relay/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "sourcing": {
+    "lot": "B4",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "sourcing/provenance.json"
+  },
+  "catalog": {
+    "lot": "B4",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "catalog/provenance.json"
+  },
+  "stock": {
+    "lot": "B4",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "stock/provenance.json"
+  },
+  "orders": {
+    "lot": "B4",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "orders/provenance.json"
+  },
+  "clients": {
+    "lot": "B4",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "clients/provenance.json"
+  },
+  "communications": {
+    "lot": "B5",
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "communications/provenance.json"
+  },
+  "eco": {
+    "lot": "B2",
+    "render": "extracted",
+    "provenance": "eco/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "cash": {
+    "lot": "B2-bis",
+    "render": "extracted",
+    "provenance": "finance/provenance.json",
+    "read": "connected_with_gaps"
+  },
+  "markets": {
+    "lot": "B5",
+    "render": "hybrid",
+    "read": "connected_with_gaps",
+    "provenance": "markets/provenance.json"
+  },
+  "users": {
+    "lot": "B5",
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "users/provenance.json"
+  },
+  "settings": {
+    "lot": "B5",
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "settings/provenance.json"
+  },
+  "providers": {
+    "lot": "B5",
+    "render": "extracted",
+    "read": "connected_with_gaps",
+    "provenance": "providers/provenance.json"
+  },
+  "docs": {
+    "lot": "B5",
+    "render": "extracted",
+    "read": "connected",
+    "provenance": "docs/provenance.json"
+  }
+}

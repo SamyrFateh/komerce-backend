@@ -462,7 +462,44 @@ export function buildCheckoutRecentChoices(
   return entries;
 }
 
+// Opt-in G01 reference for the actual checkout. No network writer, no new
+// payment rail, no override of the normal checkout's guards or key generation.
+function _clearCheckoutObservationReference(){
+  const output=document.getElementById('ck-observation-reference');
+  if(output){output.value='';output.hidden=true;}
+}
+function _mountCheckoutObservation(od,host){
+  if(typeof location==='undefined'||!new URLSearchParams(location.search).has('recette_checkout'))return;
+  const panel=document.createElement('section'),button=document.createElement('button'),output=document.createElement('textarea'),status=document.createElement('p');
+  panel.className='k-ck-group';button.type='button';button.textContent='Préparer la référence de recette G01';
+  output.id='ck-observation-reference';output.readOnly=true;output.hidden=true;output.setAttribute('aria-label','Référence exacte de checkout à transmettre à l’observateur');
+  status.setAttribute('role','status');
+  button.addEventListener('click',async()=>{
+    if(button.disabled||state.orderData!==od)return;
+    const mode=od.payment_mode||'cash_relais',confirm=document.getElementById('btn-confirm-order');
+    if(od.relayStatus!=='ready'||!od.selectedRelaisId||!_checkoutPayable().ready||!['cash_relais','stripe_eur','mobile_money','paypal_eur'].includes(mode)||
+      confirm?.dataset.busy==='1'||state.pendingStripeOrderRef||state.pendingMobileMoneyOrderRef||state.pendingPaypalOrderRef){
+      status.textContent='Finalisez la préparation du checkout sans confirmer la commande ; une tentative déjà engagée doit être relue.';return;
+    }
+    button.disabled=true;_clearCheckoutObservationReference();
+    try{
+      const identity=getCurrentIdentity();
+      const raw=await apiGet('/api/auth/me',{retries:0}),me=raw?.user||raw;
+      if(!panel.isConnected||state.orderData!==od||od.payment_mode!==mode||!identity?.id||me?.id!==identity.id||me.role!=='client'||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(me.id)||confirm?.dataset.busy==='1'||
+        state.pendingStripeOrderRef||state.pendingMobileMoneyOrderRef||state.pendingPaypalOrderRef||od.relayStatus!=='ready'||!od.selectedRelaisId||!_checkoutPayable().ready)
+        throw Error('Identifiez-vous avec le compte client puis relisez le checkout.');
+      const field=mode==='mobile_money'?'mobileMoneyAttemptKey':'checkoutAttemptKey';
+      if(!state[field])state[field]=genIdempotencyKey();
+      output.value=me.id+'|'+state[field]+'|'+mode;output.hidden=false;
+      status.textContent='Transmettez cette référence à l’observateur autorisé. Figez l’avant avant de confirmer. Tout changement du checkout peut invalider cette référence.';
+    }catch(e){if(panel.isConnected)status.textContent=e.message||'Référence indisponible.';}
+    finally{button.disabled=false;}
+  });
+  panel.append(button,output,status);host.appendChild(panel);
+}
 function _invalidateCheckoutPaymentAttempt() {
+  _clearCheckoutObservationReference();
   state.checkoutAttemptKey = null;
   state.pendingStripeOrderRef = null;
   state.pendingPaypalOrderRef = null;
@@ -1610,6 +1647,7 @@ function _setCheckoutLineIncluded(index, included) {
 
   // Toute modification de sélection invalide une tentative de
   // paiement construite pour l'ancienne sélection.
+  _clearCheckoutObservationReference();
   state.checkoutAttemptKey = null;
   state.pendingStripeOrderRef = null;
   state.pendingPaypalOrderRef = null;
@@ -2362,6 +2400,7 @@ export function renderCheckout() {
       ? window.matchMedia('(min-width: 900px)').matches
       : window.innerWidth >= 900;
     (isDesktopCheckout ? checkoutAside : body.parentElement).appendChild(confirmBtn);
+    _mountCheckoutObservation(od,checkoutAside);
 
     /* ── Payment switching ── */
     // stripeCardWrap reste dans body (inline sous les chips)

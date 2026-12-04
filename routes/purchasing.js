@@ -298,10 +298,23 @@ router.get('/supplier-payments/finance-queue',authenticate,financePostingAuthori
 });
 async function recordFinanceSettlement(req,res,next){
   try{
-    const out=await settlements.recordSettlement(db,req.params.payment_id,req.body||{},req.user.id,{requireB4:true});
+    const expectedActor=req.get('X-Finance-Actor');
+    const out=await settlements.recordSettlement(db,req.params.payment_id,req.body||{},req.user.id,{requireB4:true,...(expectedActor===undefined?{}:{expectedActor})});
     res.status(out.idempotent_replay?200:201).json(out);
   }catch(err){groupedError(err,res,next);}
 }
+router.get('/supplier-payments/:payment_id/finance-settlements/:settlement_id',authenticate,financePostingAuthority,async(req,res,next)=>{
+  try{
+    res.set('Cache-Control','private, no-store');
+    return res.json(await settlements.readFinanceSettlement(db,req.params.payment_id,req.params.settlement_id,req.user.id));
+  }catch(err){groupedError(err,res,next);}
+});
+router.post('/supplier-payments/:payment_id/finance-settlements/close',authenticate,financePostingAuthority,async(req,res,next)=>{
+  try{
+    res.set('Cache-Control','private, no-store');
+    return res.json(await settlements.closeFinanceOperation(db,req.params.payment_id,req.body,req.user.id,req.get('X-Finance-Actor')));
+  }catch(err){groupedError(err,res,next);}
+});
 router.post('/supplier-payments/:payment_id/finance-settlements',authenticate,financePostingAuthority,recordFinanceSettlement);
 // Historical URI retained solely as an alias of the same guarded Finance handler.
 // An admin/Purchasing session can no longer invoke a settlement writer.

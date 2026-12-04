@@ -537,7 +537,51 @@ async function revokeInvitation(executor, {
   return rows[0];
 }
 
+// A prepared V43 action has one transaction-local terminal fact; no token, email or free text.
+const TEAM_OPERATION_UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const TEAM_OPERATION_CAPS=Object.freeze({
+  invite:['team.invite'], capabilities:['team.grant','team.revoke'],
+  revoke_member:['team.revoke'], revoke_invitation:['team.revoke'],
+});
+async function authorizeTeamOperation(executor,{marketCode,actorUserId,expectedActor,expectedAssignment,correlationId,operation,targetId,forWrite=false}){
+  const db=requireExecutor(executor),required=Object.hasOwn(TEAM_OPERATION_CAPS,operation)?TEAM_OPERATION_CAPS[operation]:null;
+  if(!required||expectedActor!==actorUserId||![expectedAssignment,correlationId].every(v=>typeof v==='string'&&TEAM_OPERATION_UUID.test(v))||
+      (operation==='invite'?targetId!==null:typeof targetId!=='string'||!TEAM_OPERATION_UUID.test(targetId)))
+    throw delegationError('TEAM_OPERATION_PREPARATION','Préparation de gestion invalide.',400);
+  const scope=await resolveAuthorization(db,{userId:actorUserId,marketCode,requiredCapability:required[0]});
+  if(scope.assignment_id!==expectedAssignment||!required.every(c=>scope.capabilities.includes(c))||!scope.capabilities.includes('team.read'))
+    throw delegationError('TEAM_OPERATION_SCOPE_CHANGED','Mandat ou capacité de gestion modifié.',403);
+  const {rows:[locked]}=await db.query("SELECT a.id FROM market_operating_assignments a JOIN markets m ON m.id=a.market_id WHERE a.id=$1 AND m.id=$2 AND a.status='ACTIVE' AND m.lifecycle_status=$3 FOR SHARE OF a,m",[scope.assignment_id,scope.market_id,scope.lifecycle_status]);
+  if(!locked)throw delegationError('TEAM_OPERATION_SCOPE_CHANGED','Mandat modifié.',409);
+  if(forWrite)await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['v43_team_operation:'+actorUserId+':'+correlationId]);
+  const {rows}=await db.query("SELECT payload_after FROM market_delegation_audit WHERE action='TEAM_OPERATION_COMMITTED' AND actor_user_id=$1 AND market_id=$2 AND assignment_id=$3 AND correlation_id=$4",[actorUserId,scope.market_id,scope.assignment_id,correlationId]);
+  if(forWrite&&rows.length)throw delegationError('TEAM_OPERATION_ALREADY_COMMITTED','Préparation déjà exécutée. Relire la preuve sans renvoyer.',409);
+  const p={scope,actorUserId,correlationId,operation,targetId};
+  return {preparation:p,rows};
+}
+function teamOperationFact(p,{outcome,objectId}){
+  const outcomes={invite:['membership','invitation'],capabilities:['capabilities'],revoke_member:['revoked_membership'],revoke_invitation:['revoked_invitation']};
+  if(!outcomes[p.operation]?.includes(outcome)||typeof objectId!=='string'||!TEAM_OPERATION_UUID.test(objectId)||(p.targetId!==null&&p.targetId!==objectId))
+    throw delegationError('TEAM_OPERATION_FACT_INVALID','Résultat de gestion divergent.',409);
+  return {state:'COMMITTED',actor_id:p.actorUserId,assignment_id:p.scope.assignment_id,correlation_id:p.correlationId,operation:p.operation,target_id:p.targetId,outcome,object_id:objectId};
+}
+async function recordTeamOperation(db,p,result){
+  if(!p)return;
+  const fact=teamOperationFact(p,result);
+  await audit(db,{actorUserId:p.actorUserId,marketId:p.scope.market_id,assignmentId:p.scope.assignment_id,membershipId:p.scope.membership_id,action:'TEAM_OPERATION_COMMITTED',after:fact,correlationId:p.correlationId});
+}
+async function readTeamOperation(db,args){
+  const {preparation:p,rows}=await authorizeTeamOperation(db,args);
+  const market={code:p.scope.market_code};
+  if(!rows.length)return {market,assignment_id:p.scope.assignment_id,team_recovery:null};
+  const fact=rows[0].payload_after;
+  if(rows.length!==1||fact?.state!=='COMMITTED'||fact.actor_id!==p.actorUserId||fact.assignment_id!==p.scope.assignment_id||fact.correlation_id!==p.correlationId||fact.operation!==p.operation||fact.target_id!==p.targetId)
+    throw delegationError('TEAM_OPERATION_FACT_INVALID','Preuve de reprise divergente.',409);
+  return {market,assignment_id:p.scope.assignment_id,team_recovery:teamOperationFact(p,{outcome:fact.outcome,objectId:fact.object_id})};
+}
+
 module.exports = {
+  authorizeTeamOperation, recordTeamOperation, readTeamOperation,
   INVITATION_TTL_HOURS,
   normalizeMarketCode,
   normalizeEmail,

@@ -202,6 +202,8 @@ module.exports = {
       'tests/unit/supplier-payment-state.test.js',
       'tests/unit/supplier-payment-settlement-service.test.js',
       'tests/unit/purchasing-supplier-payment-settlements-route.test.js',
+      'tests/unit/supplier-finance-recovery-proof.test.js',
+      'tests/unit/supplier-finance-terminal-closure.test.js',
       'tests/integration/supplier-payment-settlements-real-db.test.js',
       'tests/unit/supplier-payment-review.test.js',
       'tests/unit/supplier-payment-orchestrator.test.js',
@@ -309,6 +311,8 @@ module.exports = {
     exposes: [
       'GET /api/purchasing',
       'GET /api/purchasing/suppliers',
+      'GET /api/purchasing/supplier-payments/:payment_id/finance-settlements/:settlement_id',
+      'POST /api/purchasing/supplier-payments/:payment_id/finance-settlements/close',
       'POST /api/purchasing/suppliers',
       'POST /api/purchasing/suppliers/:id/map',
       'DELETE /api/purchasing/suppliers/:id',

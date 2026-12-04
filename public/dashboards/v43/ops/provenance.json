@@ -1,0 +1,179 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "ops",
+ "status": "extracted",
+ "bodies": [
+  "Supervision des opérations"
+ ],
+ "statements": [
+  {
+   "selector": "decl:esc",
+   "referenceSha256": "3c92ebb904547e92d071dbc97d51adcb00d7dbeba9dabdd84405e71a14c58b50",
+   "length": 112
+  },
+  {
+   "selector": "fn:panel",
+   "referenceSha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299",
+   "length": 94
+  },
+  {
+   "selector": "fn:link",
+   "referenceSha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc",
+   "length": 278
+  },
+  {
+   "selector": "fn:band",
+   "referenceSha256": "dab37ba6dbbac622d0fd8d29e7e7e6a5607a08d16f5b1bcad7c4a831fe3b318a",
+   "length": 103
+  },
+  {
+   "selector": "fn:simpleTable",
+   "referenceSha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3",
+   "length": 259
+  },
+  {
+   "selector": "fn:qtable",
+   "referenceSha256": "2084f363451e8c64995f6f05a0f8ef347ca513684b43aae07f612595fd772e8b",
+   "length": 374
+  },
+  {
+   "selector": "fn:card",
+   "referenceSha256": "6c0297ad8ada206d829f72b16e18b55b0b5ec3fa44dedbb0b594b6754855b94d",
+   "length": 223
+  },
+  {
+   "selector": "fn:cards",
+   "referenceSha256": "257bacc146b0d12ff76cb39860006cca9b2123b320fcfefa250d57b7ca47a971",
+   "length": 81
+  },
+  {
+   "selector": "decl:oldCard",
+   "referenceSha256": "544e9a125b168fa1a89cb93fcccb3008c05775d2c0aeea6f8c4046c5652823f5",
+   "length": 19
+  },
+  {
+   "selector": "expr:card=k=>oldCard(k)",
+   "referenceSha256": "0731a5ad1c960b78951fedc9ff9b99d7b66ca0d1592f4472c6e80bd7b6a1cd91",
+   "length": 289
+  },
+  {
+   "selector": "decl:oldMetricCard",
+   "referenceSha256": "29667f673dab2ab989423c665a3e54887db47efdf1e1d4413a59e41911cfa9fb",
+   "length": 25
+  },
+  {
+   "selector": "expr:card=k=>oldMetricCard(k)",
+   "referenceSha256": "84a629637c4f032d4c88337e36ad0f359dd19a2aa07f92ca9e24b9651cb47bf0",
+   "length": 300
+  },
+  {
+   "selector": "fn:opsV4",
+   "referenceSha256": "3f17a95757498ece0b136de7d168f5f359cd133a3b7aa445cf4b7b6dbde366fa",
+   "length": 486
+  },
+  {
+   "selector": "decl:phase52",
+   "referenceSha256": "ddce1c628ededc53c04f38fda0aab06747e99089f9d1a003bf676e0a1694dc53",
+   "length": 473
+  },
+  {
+   "selector": "decl:health52",
+   "referenceSha256": "2cfbf6cb86ceaf5a4c58ab39cffce3e10e52df460f971db2a502fc0414354f1d",
+   "length": 155
+  },
+  {
+   "selector": "fn:stageLabel52",
+   "referenceSha256": "17d8c26911be1d6c5d0abd48abc54cfa4c2d688a212e7a69c9aa252503f43def",
+   "length": 84
+  },
+  {
+   "selector": "fn:phaseFor52",
+   "referenceSha256": "2c93ee25408bd7e8c1204e9d403571385d747fc554f5027f31e9e4a2a492b03a",
+   "length": 71
+  },
+  {
+   "selector": "decl:opsFilter52",
+   "referenceSha256": "0237a31c2cc6caa769933577cfc10938f30129a645bfd5c33bc74ea3a509ec08",
+   "length": 41
+  },
+  {
+   "selector": "fn:opsChain52",
+   "referenceSha256": "f9630d8ba4e5fd23ad61bdedddefe4a749d69e0f4b9d881bf3d842cf3364878b",
+   "length": 3283
+  },
+  {
+   "selector": "decl:previousOps52",
+   "referenceSha256": "d6a9477c1848dce049266cbcc7acd8ae4634a0d2cbc01f9fc202a4a9bb3deba7",
+   "length": 26
+  },
+  {
+   "selector": "expr:opsV4=()=>opsChain52()+previousOps52()",
+   "referenceSha256": "a5e4dfb7b9b1837669c4d94664705463671be72d9a970a4fe68cea073d1f4ae4",
+   "length": 150
+  },
+  {
+   "selector": "expr:for(const k of ['blocked','orders','active','transit','available','pendingC",
+   "referenceSha256": "c6b0d5a71cbdeccb7e61b9245707a50803f31c2c007f9293231937f2f7f0a05d",
+   "length": 183
+  }
+ ],
+ "transforms": {
+  "M1-active": 1,
+  "M2-transit": 1,
+  "M3-available": 1,
+  "M4-pending-cash": 1,
+  "T00-uncertified": 1,
+  "T01-kpi-freshness": 1,
+  "T02-kpi-open": 1,
+  "T03-kpi-open-wrap1": 1,
+  "T03b-kpi-open-wrap2": 1,
+  "T04-link-nav": 1,
+  "T05-ages": 1,
+  "T06-population": 1,
+  "T07-pop-def": 1,
+  "T08-total": 1,
+  "T09-count-rows": 1,
+  "T10-count-rows-title": 1,
+  "T11-contract": 1,
+  "T12-poste": 1,
+  "T13-open-360": 1,
+  "T14-select-health": 1,
+  "T15-select-phase": 1,
+  "T16-select-cell": 1,
+  "T17-select-clear": 1,
+  "T18-select-phase-all": 1,
+  "T19-select-phase-health": 1,
+  "T20-counts": 9
+ },
+ "metricsSha256": "0259958742f7e27495205f2c4d236ad9d68dc22aad6c202fc2fa63bca509ec30",
+ "notCarried": [
+  "control52",
+  "position52",
+  "extra52",
+  "orderState52",
+  "orderRows",
+  "sample",
+  "visibleAll52",
+  "openRecord",
+  "myEx",
+  "money"
+ ],
+ "frame": {
+  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48"
+ },
+ "consumption": {
+  "page": "ops/index.html",
+  "scripts": [
+   "/dashboards/v43/ops/ops-reference.js",
+   "/dashboards/v43/ops/ops-views.js",
+   "/dashboards/v43/ops/ops-boot.js"
+  ],
+  "rendersWith": "V43OpsReference"
+ },
+ "handWritten": [
+  "ops-reader.js : lecteurs E (aucun corps de page)",
+  "ops-views.js : refus, sélecteur de marché, état du détail"
+ ],
+ "generatedSha256": "b6e5132fa8c9da66a1b65f7259f8d0a2a9f66685c4563cf618cee4e3b7668b5f"
+}

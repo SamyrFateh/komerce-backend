@@ -304,3 +304,11 @@ test('domain errors preserve status and code', async () => {
   expect(res.status).toBe(400);
   expect(res.body.code).toBe('action_center_signal_ref_invalid');
 });
+
+test('un geste V43 préparé sous un autre acteur refuse avant le writer', async () => {
+  const res = await request(app()).post('/api/admin/action-center/market/CM/signals/KSG-000001/acknowledge')
+    .set('X-Action-Operation', '00000000-0000-4000-8000-000000000001')
+    .set('X-Action-Actor', 'ancien-admin');
+  expect(res.status).toBe(403);
+  expect(mockSignalAdmin.acknowledgeByRef).not.toHaveBeenCalled();
+});

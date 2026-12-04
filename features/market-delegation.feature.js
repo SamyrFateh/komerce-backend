@@ -151,6 +151,9 @@ module.exports = {
     services: [
       'services/capability-registry.js',
       'services/market-delegation-service.js',
+      'services/central-user-operation-service.js',
+      'services/management-preparation-fence.js',
+      'services/market-delegation-network-operation-service.js',
       'services/market-delegation-read-authority.js',
       'services/market-scope-projector.js',
       'services/market-operator-provisioning.js',
@@ -159,6 +162,7 @@ module.exports = {
       'services/market-delegation-network-service.js',
       'services/market-delegation-provider-service.js',
       'services/market-delegation-catalog-service.js',
+      'services/session-capabilities-service.js',
       'services/market-ready-to-sell-projection.js',
       'services/market-delegation-local-offer-service.js',
       'services/market-delegation-local-stock-service.js',
@@ -176,6 +180,8 @@ module.exports = {
       'routes/market-delegation-network.js',
       'routes/market-delegation-provider.js',
       'routes/market-delegation-catalog.js',
+      'routes/market-delegation-session.js',
+      'routes/market-delegation-management-recovery.js',
       'routes/market-delegation-local-offer.js',
       'routes/market-local-stock.js',
       'routes/market-delegation-client.js',
@@ -215,6 +221,7 @@ module.exports = {
       'tests/unit/market-delegation-catalog-service.test.js',
       'tests/unit/market-ready-to-sell-projection.test.js',
       'tests/unit/market-delegation-catalog-routes.test.js',
+      'tests/unit/session-capabilities.test.js',
       'tests/unit/market-delegation-local-offer-service.test.js',
       'tests/unit/market-delegation-local-offer-routes.test.js',
       'tests/unit/market-delegation-client-routes.test.js',
@@ -330,6 +337,8 @@ module.exports = {
       'GET /api/market-delegation/markets/:marketCode/client-cases/disputes', // client.case.handle
       'PUT /api/market-delegation/markets/:marketCode/client-cases/disputes/:disputeId', // client.case.handle
       'GET /api/market-delegation/markets/:marketCode/settlements', // finance.read
+      'GET /api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey',
+      'POST /api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey/close',
       'POST /api/market-delegation/markets/:marketCode/settlements/:settlementId/request', // finance.act
       'POST /api/market-delegation/markets/:marketCode/settlements/:settlementId/receive', // settlement.receive
       'GET /api/market-delegation/markets/:marketCode/structure-events', // pricing.read
@@ -373,7 +382,7 @@ module.exports = {
       { fn: 'listStructureEvents', file: 'services/market-delegation-structure-event-service.js' },
       { fn: 'recordStructureEvent', file: 'services/market-delegation-structure-event-service.js' },
     ],
-    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments'],
+    consumes: ['notifications', 'decision-signals', 'local-stock', 'market', 'auth', 'auth-identity', 'infrastructure', 'logistics', 'catalog', 'providers-services', 'orders', 'settlement', 'economic-engine', 'market-autonomy', 'dashboard', 'payments', 'sourcing', 'market-control-plane'],
   },
 
   authority: 'backend-core — cette feature possède la délégation d’autorité marché et son équipe ; elle ne possède ni le référentiel market, ni operator_market_scopes, ni users.role, ni les règles GROUP, ni les fonctions terrain mutualisées, ni la vérité monétaire du settlement.',

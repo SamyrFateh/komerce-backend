@@ -1,0 +1,718 @@
+/* B5 : lectures et gestes canoniques bornés au contexte. */
+(async function(){'use strict';
+const main=document.getElementById('main'),id=document.body.dataset.destination;
+const fetchJson=async url=>{const r=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture refusée');return r.json();};
+let caps=null,market='ALL',tab='',version=0,state=null,query='',selected='',filter='all',detailTab='overview',communicationSelected='',orderReference='',clientId='',communicationFilter=emptyCommunicationFilter();
+function emptyCommunicationFilter(){return{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};}
+const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Accès indisponible</h2><p class="muted">Lecture non autorisée ou indisponible.</p></section>';};
+async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();}catch(e){if(v===version){state=null;denied();}}}
+function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='markets'&&state.central&&state.selected&&window.KomerceMarketsManagement){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><button class="button" data-b5-market-control="prepare">Préparation, livrabilité et cycle de vie</button></details>');}if(id==='users'&&state.canManageUsers&&window.KomerceCanonicalUsersAdmin){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}}
+document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
+document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
+async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
+let guideOpening=false;
+async function openDocumentation(){
+ if(id!=='docs'||!state?.allowed('docs')||guideOpening||main.querySelector('[data-v43-guide]'))return;
+ const v=version;guideOpening=true;
+ const host=document.createElement('section'),status=document.createElement('p'),close=document.createElement('button');
+ host.setAttribute('data-v43-guide','');status.setAttribute('role','status');status.textContent='Lecture du guide…';
+ close.type='button';close.className='button';close.textContent='Retour aux procédures';
+ host.append(close,status);main.append(host);
+ let active=true;
+ const current=()=>active&&version===v&&host.isConnected;
+ close.addEventListener('click',()=>{active=false;host.remove();});
+ try{
+  const fresh=await fetchJson('/api/market-delegation/session/capabilities');
+  if(!current())return;
+  if(!fresh?.destinations?.includes('docs')||!['admin','market_operator','finance','sourcing','agent_hub','agent_relais','agent_transitaire','support'].includes(fresh.role))throw Error('Documentation non autorisée.');
+  const response=await fetch('/admin/documentation',{credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html'}});
+  if(!response.ok||response.redirected)throw Error('Documentation indisponible.');
+  const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+  if(!current())return;
+  const source=parsed.querySelector('main.kmc-documentation');
+  if(!source||source.querySelectorAll('.doc-chapter').length!==17)throw Error('Guide incomplet.');
+  // Only static documentation content, never the canonical navigation or scripts.
+  source.querySelectorAll('script,iframe,object,embed,form,base,link,meta').forEach(node=>node.remove());
+  source.querySelectorAll('*').forEach(node=>Array.from(node.attributes).forEach(attr=>{if(/^on/i.test(attr.name)||attr.name==='srcdoc')node.removeAttribute(attr.name);}));
+  const map={
+   '/admin/orders':'orders','/admin/workspaces/catalog':'catalog','/admin/import-runtime':'sourcing',
+   '/admin/workspaces/pricing':'eco','/admin/workspaces/purchasing':'purchase','/admin/hub':'hub',
+   '/admin/hub?branch=operations':'hub','/admin/workspaces/shipping-customs':'shipping','/admin/relais-live':'relay',
+   '/dashboards/canonical/access.html':'markets','/dashboards/canonical/market-autonomy.html':'markets',
+   '/dashboards/canonical/market-catalog.html':'catalog','/admin/finance':'cash',
+   '/admin/workspaces/accounting':'cash','/admin/users':'users','/admin/providers':'providers','/admin/settings':'settings'
+  };
+  source.querySelectorAll('a[href]').forEach(link=>{
+   const href=link.getAttribute('href');
+   if(href.startsWith('#'))return;
+   if(/^\/dashboards\/canonical\/manual\/screens\/[A-Za-z0-9_]+\.png$/.test(href)||/^\/(?:KM|CM|CG)$/.test(href))return;
+   const dest=map[href];
+   if(dest&&[...(fresh.destinations||[]),...(fresh.contextual||[])].includes(dest)){
+    const button=parsed.createElement('button');button.type='button';button.className='button';button.textContent=link.textContent;button.dataset.docDestination=dest;link.replaceWith(button);
+   }else{
+    const label=parsed.createElement('span');label.textContent=link.textContent+' (poste non autorisé ou non raccordé)';link.replaceWith(label);
+   }
+  });
+  source.querySelectorAll('img[src]').forEach(img=>{if(!/^\/dashboards\/canonical\/manual\/screens\/[A-Za-z0-9_]+\.png$/.test(img.getAttribute('src')))img.remove();});
+  const content=document.importNode(source,true);content.removeAttribute('id');
+  const note=document.createElement('p');note.className='note';note.textContent='Le filtre métier est documentaire. Il ne donne aucun droit. Les illustrations historiques restent des maquettes, non des preuves V43.';
+  host.append(note,content);status.textContent='';
+  if(!window.KomerceDocumentation?.mount)throw Error('Interactions documentaires indisponibles.');
+  window.KomerceDocumentation.mount(content,fresh.role);
+  content.addEventListener('click',event=>{
+   const button=event.target.closest('[data-doc-destination]');if(!button||!current())return;
+   const page=button.dataset.docDestination;
+   if([...(fresh.destinations||[]),...(fresh.contextual||[])].includes(page))window.parent.postMessage({type:'km-v43-navigate',page},location.origin);
+  });
+  host.scrollIntoView?.({block:'start'});
+ }catch(e){if(current())status.textContent=e.message;}
+ finally{guideOpening=false;}
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest('[data-b5-doc-guide]');
+ if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation();}
+});
+const centralIdentity=async()=>{
+ const me=await fetchJson('/api/auth/me');
+ if(!me?.id||me.role!=='admin')throw Error('Acteur central non confirmé.');
+ return me.id;
+};
+const centralJournal=actor=>'km-v43-central-management:'+actor;
+const centralLeadUuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+function centralLeadPreparation(raw,actor,scope){
+ try{
+  const p=JSON.parse(raw);
+  if(p?.actor!==actor||p.action!=='replace-lead'||p.target!==scope||!centralLeadUuid(p.id)||!centralLeadUuid(p.assignment_id)||!centralLeadUuid(p.from_membership_id)||!centralLeadUuid(p.to_membership_id)||p.from_membership_id===p.to_membership_id)return null;
+  return p;
+ }catch{return null;}
+}
+async function recoverCentralLead(actor,scope,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralLeadPreparation(raw,actor,scope);
+  if(!p)throw Error('Préparation de transfert non rapprochable.');
+  const response=await fetch('/api/admin/markets/'+scope+'/control-plane',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Delegation-Assignment':p.assignment_id,'X-Recovery-Lead-From':p.from_membership_id,'X-Recovery-Lead-To':p.to_membership_id}});
+  const data=await response.json().catch(()=>null),fact=data?.lead_recovery;
+  if(!response.ok||data?.market?.code!==scope||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.correlation_id!==p.id||fact.assignment_id!==p.assignment_id||fact.from_membership_id!==p.from_membership_id||fact.to_membership_id!==p.to_membership_id)throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);
+  return fact;
+ });
+}
+function centralUserPreparation(raw,actor){
+ try{
+  const p=JSON.parse(raw),action={invite:'POST invitation',grant:'POST market-scopes',revoke:'DELETE market-scopes',resend:'POST resend-invitation'};
+  if(p?.actor!==actor||!centralLeadUuid(p.id)||!Object.hasOwn(action,p.userOperation)||p.action!==action[p.userOperation]||
+  (p.userOperation==='invite'?p.target!==null:!centralLeadUuid(p.target))||!Array.isArray(p.marketCodes)||p.marketCodes.length>20||
+  p.marketCodes.some(c=>typeof c!=='string'||!/^[A-Z]{2}$/.test(c))||new Set(p.marketCodes).size!==p.marketCodes.length||
+  (p.userOperation==='invite'&&(p.marketCodes.length===0||p.scopeRole!=='manager'))||
+  (p.userOperation==='grant'&&(p.marketCodes.length!==1||!['viewer','manager'].includes(p.scopeRole)))||
+  (p.userOperation==='revoke'&&(p.marketCodes.length!==1||p.scopeRole!==null))||
+  (p.userOperation==='resend'&&(p.marketCodes.length!==0||p.scopeRole!==null)))return null;
+  return {...p,marketCodes:[...p.marketCodes].sort()};
+ }catch{return null;}
+}
+async function recoverCentralUser(actor,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralUserPreparation(raw,actor);
+  if(!p)throw Error('Préparation utilisateur non rapprochable.');
+  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Management-Preparation':'user-v43','X-Recovery-User-Operation':p.userOperation,...(p.target?{'X-Recovery-User-Target':p.target}:{}),...(p.marketCodes.length?{'X-Recovery-User-Markets':p.marketCodes.join(',')}:{}),...(p.scopeRole?{'X-Recovery-User-Scope':p.scopeRole}:{})};
+  const response=await fetch('/api/admin/users/markets',{credentials:'same-origin',cache:'no-store',headers});
+  const data=await response.json().catch(()=>null),f=data?.user_recovery;
+  if(!response.ok||f?.state!=='COMMITTED'||f.actor_id!==actor||f.correlation_id!==p.id||f.operation!==p.userOperation||f.target_id!==p.target||
+  JSON.stringify(f.market_codes)!==JSON.stringify(p.marketCodes)||f.scope_role!==p.scopeRole||!centralLeadUuid(f.user_id)||(p.target!==null&&f.user_id!==p.target)||f.invitation_sent!==null)
+   throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return f;
+ });
+}
+function centralMarketPreparation(raw,actor,scope){
+ try{
+  const p=JSON.parse(raw),op=p?.marketOperation;
+  if(p?.actor!==actor||!centralLeadUuid(p.id)||!['provision','reprovision','timezone','lifecycle','assignment','attest','revoke'].includes(op)||p.action!==op||
+   !/^[A-Z]{2}$/.test(p.target||'')||(scope!=='ALL'&&scope!==p.target)||
+   (op==='provision'?(p.marketId!==null||p.marketStatus!==null||p.assignmentId!==null||p.assignmentStatus!==null):(!centralLeadUuid(p.marketId)||!['PROVISIONING','ACTIVE','SUSPENDED','CLOSED'].includes(p.marketStatus)))||
+   (p.assignmentId===null?p.assignmentStatus!==null:(!centralLeadUuid(p.assignmentId)||!['DRAFT','ACTIVE','SUSPENDED','ENDED'].includes(p.assignmentStatus)))||
+   (['provision','reprovision','attest','revoke'].includes(op)&&!centralLeadUuid(p.selection))||
+   (op==='reprovision'&&(p.marketStatus!=='PROVISIONING'||(p.assignmentStatus!==null&&p.assignmentStatus!=='ENDED')))||
+   (op==='timezone'&&(p.marketStatus!=='PROVISIONING'||p.assignmentStatus!=='ACTIVE'||typeof p.selection!=='string'||!/^[A-Za-z0-9_+/-]{1,100}$/.test(p.selection)))||
+   (op==='lifecycle'&&!['ACTIVE','SUSPENDED'].includes(p.selection))||
+   (op==='assignment'&&(!['ACTIVE','SUSPENDED','ENDED'].includes(p.selection)||!['ACTIVE','SUSPENDED'].includes(p.assignmentStatus))))return null;
+  return p;
+ }catch{return null;}
+}
+function centralMarketHeaders(p){
+ return {'X-Management-Preparation':'market-v43',...(p.marketId?{'X-Management-Market-Id':p.marketId}:{}),
+ ...(p.assignmentId?{'X-Management-Assignment':p.assignmentId}:{}),...(p.marketStatus?{'X-Management-Market-Status':p.marketStatus}:{}),
+ ...(p.assignmentStatus?{'X-Management-Assignment-Status':p.assignmentStatus}:{})};
+}
+async function recoverCentralMarket(actor,scope,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralMarketPreparation(raw,actor,scope);
+  if(!p)throw Error('Préparation marché non rapprochable.');
+  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,...centralMarketHeaders(p),'X-Recovery-Market-Operation':p.marketOperation,'X-Recovery-Market-Selection':p.selection};
+  const response=await fetch('/api/admin/markets/'+p.target+'/control-plane',{credentials:'same-origin',cache:'no-store',headers});
+  const data=await response.json().catch(()=>null),f=data?.market_recovery,provisioning=['provision','reprovision'].includes(p.marketOperation),document=['attest','revoke'].includes(p.marketOperation);
+  if(!response.ok||data?.market?.code!==p.target||f?.state!=='COMMITTED'||f.actor_id!==actor||f.correlation_id!==p.id||
+   f.operation!==p.marketOperation||f.market_code!==p.target||f.market_id!==p.marketId||f.assignment_id!==p.assignmentId||
+   f.market_status!==p.marketStatus||f.assignment_status!==p.assignmentStatus||f.selection!==p.selection||!centralLeadUuid(f.result_market_id)||
+   (p.marketId!==null&&f.result_market_id!==p.marketId)||(provisioning?(!centralLeadUuid(f.result_assignment_id)||f.result_assignment_id===p.assignmentId):f.result_assignment_id!==p.assignmentId)||
+   !centralLeadUuid(f.object_id)||(!document&&f.object_id!==f.result_market_id)||(p.marketOperation==='revoke'&&f.object_id!==p.selection))
+   throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return f;
+ });
+}
+const managementFenceVersion='v43-fence-1';
+function managementCancelInput(p,family,spec){
+ if(p?.fenceVersion!==managementFenceVersion)return null;
+ return {protocol:managementFenceVersion,family,correlationId:p.id,spec};
+}
+function sameManagementProof(a,b){
+ if(a===b)return true;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>sameManagementProof(x,b[i]));
+ return !!a&&!!b&&typeof a==='object'&&typeof b==='object'&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameManagementProof(a[k],b[k]));
+}
+function centralMarketCancelInput(raw,actor,scope){
+ const lead=centralLeadPreparation(raw,actor,scope);
+ if(lead)return managementCancelInput(lead,'lead',{marketCode:scope,expectedAssignment:lead.assignment_id,fromMembershipId:lead.from_membership_id,toMembershipId:lead.to_membership_id});
+ const p=centralMarketPreparation(raw,actor,scope);
+ return p?managementCancelInput(p,'market',{marketCode:p.target,operation:p.marketOperation,selection:p.selection,marketId:p.marketId,assignmentId:p.assignmentId,marketStatus:p.marketStatus,assignmentStatus:p.assignmentStatus}):null;
+}
+function centralUserCancelInput(raw,actor){
+ const p=centralUserPreparation(raw,actor);
+ return p?managementCancelInput(p,'user',{operation:p.userOperation,targetId:p.target,marketCodes:p.marketCodes,scopeRole:p.scopeRole}):null;
+}
+async function requestManagementCancellation(actor,input){
+ if(!input)throw Error('Préparation non clôturable.');
+ const response=await fetch('/api/market-delegation/management/recovery/cancel',{method:'POST',credentials:'same-origin',cache:'no-store',
+  headers:{Accept:'application/json','Content-Type':'application/json','X-Delegation-Actor':actor},body:JSON.stringify(input)});
+ const data=await response.json().catch(()=>null);
+ const expected={state:'NOT_EXECUTED',actor_id:actor,...input};
+ if(!response.ok||!sameManagementProof(data?.recovery,expected))
+  throw Error(data?.error||'Aucune preuve terminale exacte. Préparation conservée.');
+ return data.recovery;
+}
+async function cancelCentralPreparation(actor,current,authority,parse){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),input=parse(raw);
+  if(!input)throw Error('Préparation non clôturable.');
+  if(!window.confirm('Clôturer définitivement cette préparation si elle n’a pas été exécutée ? Le serveur interdira ensuite son exécution tardive.'))return false;
+  await requestManagementCancellation(actor,input);
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return true;
+ });
+}
+async function centralWrite(actor,action,target,run){
+ const storage=window.localStorage,locks=window.navigator?.locks;
+ const key=centralJournal(actor);
+ if(!locks?.request)throw Error('Protection inter-onglets indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||storage.getItem(key))throw Error('Une opération centrale reste à rapprocher côté serveur.');
+  if(await centralIdentity()!==actor)throw Error('Acteur central modifié.');
+  const id=window.crypto.randomUUID();
+  let entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString(),fenceVersion:managementFenceVersion});
+  const prepare=proof=>{
+   if(action==='replace-lead'){
+    const {assignment_id,from_membership_id,to_membership_id}=proof||{};
+    entry=JSON.stringify({...JSON.parse(entry),assignment_id,from_membership_id,to_membership_id});
+    if(!centralLeadPreparation(entry,actor,target))throw Error('Préparation de transfert invalide.');
+   }else if(proof?.userOperation){
+    const {userOperation,marketCodes,scopeRole}=proof;
+    entry=JSON.stringify({...JSON.parse(entry),userOperation,marketCodes,scopeRole});
+    if(!centralUserPreparation(entry,actor))throw Error('Préparation utilisateur invalide.');
+   }else if(proof?.marketOperation){
+    const {marketOperation,marketId,assignmentId,marketStatus,assignmentStatus,selection}=proof;
+    entry=JSON.stringify({...JSON.parse(entry),marketOperation,marketId,assignmentId,marketStatus,assignmentStatus,selection});
+    if(!centralMarketPreparation(entry,actor,target))throw Error('Préparation marché invalide.');
+   }
+   storage.setItem(key,entry);
+  };
+  try{
+   const result=await run({Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':id},prepare);
+   if(await centralIdentity()!==actor||storage.getItem(key)!==entry)throw Error('Préparation ou acteur modifié.');
+   storage.removeItem(key);
+   return result;
+  }catch(error){
+   if(storage.getItem(key)===entry)throw Error('Rapprochement serveur requis · '+id);
+   throw error;
+  }
+ });
+}
+let controlOpening=false;
+async function openCentralMarket(action){
+ if(id!=='markets'||!state?.central||controlOpening||main.querySelector('dialog[open]'))return;
+ const adapter=window.V43B5Adapter,component=window.KomerceMarketsManagement;
+ const row=state.selected;
+ const scope=action==='new'?'ALL':row?.code;
+ if(!scope||!['new','prepare','ACTIVE','SUSPENDED'].includes(action))return;
+ if(action==='new'&&market!=='ALL')return;
+ if(action!=='new'&&(!/^[A-Z]{2}$/.test(scope)||!state.marketRows?.some(m=>m.code===scope)))return;
+ if(!component?.mount)return;
+ const v=version;
+ controlOpening=true;
+ const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
+ root.className='kmc-access-panel kmc-markets-mgmt';status.setAttribute('role','status');
+ close.type='button';close.className='button';close.textContent='Fermer';
+ let active=true,busy=false,uncertain=false,actor;
+ const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
+ const base='/api/admin/markets';
+ const read=async url=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(actor?{'X-Delegation-Actor':actor}:{})}});
+  const body=await response.json().catch(()=>null);
+  if(!current())throw Error('Contexte modifié');
+  return {response,body};
+ };
+ const checked=async url=>{
+  const {response,body}=await read(url);
+  if(!response.ok||!body)throw Object.assign(Error(body?.error||'Lecture refusée'),{status:response.status,code:body?.code});
+  return body;
+ };
+ const authority=async()=>{
+  const caps=await checked('/api/market-delegation/session/capabilities');
+  if(caps.role!=='admin'||caps.central!==true||!caps.destinations?.includes('markets'))throw Error('Autorité centrale indisponible.');
+ };
+ const recoverButton=document.createElement('button');
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de remplacement';recoverButton.hidden=true;
+ const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+ const cancelInput=raw=>centralMarketCancelInput(raw,actor,scope);
+ const showRecovery=()=>{try{
+  const raw=window.localStorage.getItem(centralJournal(actor)),lead=centralLeadPreparation(raw,actor,scope),prepared=centralMarketPreparation(raw,actor,scope);
+  recoverButton.hidden=!(lead||prepared);recoverButton.textContent=lead?'Relire la preuve de remplacement':'Relire la preuve de décision';cancelButton.hidden=!cancelInput(raw);
+ }catch{recoverButton.hidden=true;cancelButton.hidden=true;}};
+ recoverButton.addEventListener('click',async()=>{
+  if(busy||!current())return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;
+  try{
+   const raw=window.localStorage.getItem(centralJournal(actor));
+   if(centralLeadPreparation(raw,actor,scope)){
+    await recoverCentralLead(actor,scope,current,authority);
+    status.textContent='Remplacement confirmé par audit. Fermez puis rouvrez le dossier pour relire le titulaire actuel. Aucun nouvel envoi.';
+   }else{
+    const f=await recoverCentralMarket(actor,scope,current,authority);
+    status.textContent='Décision marché traitée · '+f.object_id+' · Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+   }
+   uncertain=false;
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;showRecovery();}
+ });
+ cancelButton.addEventListener('click',async()=>{
+  if(busy||!current())return;
+  busy=true;close.disabled=true;cancelButton.disabled=true;recoverButton.disabled=true;
+  try{
+   if(await cancelCentralPreparation(actor,current,authority,cancelInput)){uncertain=false;status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';}
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;cancelButton.disabled=false;recoverButton.disabled=false;showRecovery();}
+ });
+ const allowedRead=url=>url===base||url===base+'/central-authority'||/^\/api\/admin\/markets\/[A-Z]{2}\/(?:control-plane|exit-readiness)$/.test(url)&&(scope==='ALL'||url.split('/')[4]===scope);
+ const guardedFetch=async(url,options={})=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const method=options.method||'GET';
+  if(method==='GET'){
+   if(!allowedRead(url))throw Error('Lecture hors périmètre.');
+   const {response,body}=await read(url);
+   if(response.ok&&url.endsWith('/control-plane')&&body?.market?.code!==url.split('/')[4])throw Error('Marché divergent.');
+   return {ok:response.ok,status:response.status,json:async()=>body};
+  }
+  let body;try{body=JSON.parse(options.body);}catch{throw Error('Données invalides.');}
+  const plan=adapter.centralMarketPlan(scope,url,method,body);
+  if(!plan||busy||uncertain)throw Error('Décision indisponible : relire avant reprise.');
+  busy=true;close.disabled=true;
+  try{
+   return await centralWrite(actor,plan.kind,plan.code,async (headers,prepare)=>{
+   await authority();
+   let before=null;
+   if(plan.kind==='provision'){
+    const list=await checked(base);
+    if(!Array.isArray(list.markets)||list.markets.some(m=>m.code===plan.code))throw Error('Marché déjà existant ou liste incomplète.');
+   }else before=await checked(plan.url);
+   if(!adapter.centralMarketAllowed(plan,before,body))throw Error('Préparation ou transition non autorisée.');
+   if(plan.kind==='assignment'&&body.status==='ENDED'){
+    const exit=await checked(base+'/'+plan.code+'/exit-readiness');
+    if(exit.market_code!==plan.code||exit.assignment?.id!==before.assignment.id||exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
+   }
+   if(!current())throw Error('Contexte modifié');
+   let preparation=body,preparedHeaders={};
+   if(plan.kind!=='replace-lead'){
+    const selection=['provision','reprovision'].includes(plan.kind)?body.central_referent_user_id:plan.kind==='timezone'?body.business_timezone:
+      ['lifecycle','assignment'].includes(plan.kind)?body.status:plan.kind==='attest'?body.carrier_id:url.split('/')[6];
+    preparation={marketOperation:plan.kind,marketId:before?.market?.id??null,assignmentId:before?.assignment?.id??null,
+      marketStatus:before?.market?.lifecycle_status??null,assignmentStatus:before?.assignment?.status??null,selection};
+    preparedHeaders=centralMarketHeaders(preparation);
+   }
+   uncertain=true;prepare(preparation);
+   const response=await fetch(url,{...options,headers:{...options.headers,...headers,...preparedHeaders},credentials:'same-origin',cache:'no-store'});
+   const receipt=await response.json().catch(()=>null);
+   if(!current())throw Error('Contexte modifié');
+   if(!response.ok)throw Object.assign(Error(receipt?.error||'Décision refusée'),{status:response.status,code:receipt?.code});
+   const proof=adapter.centralMarketPlan(scope,url,method,body,receipt);
+   if(!proof||(plan.kind==='replace-lead'&&receipt?.correlation_id!==headers['X-Correlation-Id'])||!proof.verify(await checked(proof.url),before))throw Error('Accusé reçu, résultat non confirmé par le contrôle serveur.');
+   uncertain=false;status.textContent='État confirmé par relecture du marché '+plan.code+'.';
+   return {ok:true,status:response.status,json:async()=>receipt};
+   });
+  }catch(e){if(current()){status.textContent=e.message;showRecovery();}throw e;}
+  finally{busy=false;close.disabled=false;}
+ };
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+ dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
+ try{
+  actor=await centralIdentity();
+  await authority();
+  const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
+  if(pending){status.textContent='Rapprochement serveur requis · '+pending.id;showRecovery();}
+  if(['ACTIVE','SUSPENDED'].includes(action)){
+   const currentMarket=await checked(base+'/'+scope+'/control-plane');
+   const target=action;
+   if(adapter.centralMarketAllowed({code:scope,kind:'lifecycle'},currentMarket,{status:target})&&window.confirm(component.confirmMessage(currentMarket.market,{target}))){
+    await guardedFetch(base+'/'+scope+'/lifecycle',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({status:target})});
+   }else status.textContent='Transition non exécutée. Consultez les prérequis.';
+  }
+ }catch(e){if(current()&&!uncertain)status.textContent=e.message;}
+ try{if(current())await component.mount(root,{document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new',verifiedManagement:true});}
+ catch(e){if(current())status.textContent=e.message;}
+ finally{controlOpening=false;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-market-control]');
+ if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl);
+});
+let openingUsers=false;
+async function openCentralUsers(){
+ if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;
+ const component=window.KomerceCanonicalUsersAdmin;
+ if(typeof component?.render!=='function')return;
+ const v=version;
+ openingUsers=true;
+ let dialog,active=false;
+ try{
+  // Revalidate the canonical global grant before mounting; cached role is not authority.
+  const allowed=await fetchJson('/api/admin/users/markets');
+  if(v!==version||!state?.central||!state.canManageUsers)return;
+  if(!Array.isArray(allowed?.markets)||!allowed.markets.length){await draw();return;}
+  dialog=document.createElement('dialog');
+  const root=document.createElement('div'),close=document.createElement('button');
+  close.type='button';close.className='button';close.textContent='Fermer';
+  const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
+  const actor=await centralIdentity();
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
+  if(pending)status.textContent='Rapprochement serveur requis · '+pending.id;
+  let pendingWrites=0;
+  const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
+  const authority=async()=>{
+   const r=await fetch('/api/admin/users/markets',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor}});
+   if(!r.ok||!current())throw Error('Autorité centrale indisponible.');
+  };
+  const recoverButton=document.createElement('button');
+  recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve utilisateur';recoverButton.hidden=true;
+  const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+  const cancelInput=raw=>centralUserCancelInput(raw,actor);
+  const showRecovery=()=>{try{const raw=window.localStorage.getItem(centralJournal(actor));recoverButton.hidden=!centralUserPreparation(raw,actor);cancelButton.hidden=!cancelInput(raw);}catch{recoverButton.hidden=true;cancelButton.hidden=true;}};
+  recoverButton.addEventListener('click',async()=>{
+   if(pendingWrites||!current())return;
+   pendingWrites++;close.disabled=true;recoverButton.disabled=true;
+   try{
+    const f=await recoverCentralUser(actor,current,authority);
+    status.textContent='Décision utilisateur traitée · '+f.user_id+' · '+(['invite','resend'].includes(f.operation)?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+   }catch(error){if(current())status.textContent=error.message;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;recoverButton.disabled=false;showRecovery();}
+  });
+  cancelButton.addEventListener('click',async()=>{
+   if(pendingWrites||!current())return;
+   pendingWrites++;close.disabled=true;cancelButton.disabled=true;recoverButton.disabled=true;
+   try{if(await cancelCentralPreparation(actor,current,authority,cancelInput))status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';}
+   catch(e){if(current())status.textContent=e.message;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;cancelButton.disabled=false;recoverButton.disabled=false;showRecovery();}
+  });
+  const guardedFetch=async(url,options={})=>{
+   if(!current())throw Error('Contexte fermé ou modifié');
+   const method=(options.method||'GET').toUpperCase();
+   if(method==='GET')return fetch(url,{...options,headers:{...options.headers,'X-Delegation-Actor':actor}});
+   const base='/api/admin/users';
+   const match=/^\/api\/admin\/users\/([0-9a-f-]{36})\/(market-scopes|resend-invitation)(?:\/([A-Z]{2}))?$/i.exec(url);
+   const create=method==='POST'&&url===base;
+   const grant=method==='POST'&&match?.[2]==='market-scopes'&&!match[3];
+   const revoke=method==='DELETE'&&match?.[2]==='market-scopes'&&match[3];
+   const resend=method==='POST'&&match?.[2]==='resend-invitation'&&!match[3];
+   if(!create&&!grant&&!revoke&&!resend)throw Error('Geste central hors périmètre.');
+   const body=JSON.parse(options.body||'{}');
+   if(create&&(body.role!=='market_operator'||body.invite!==true))throw Error('Invitation hors périmètre.');
+   pendingWrites++;close.disabled=true;
+   try{
+    return await centralWrite(actor,method+' '+(match?.[2]||'invitation'),match?.[1]||null,async (headers,prepare)=>{
+     const authority=await fetch(base+'/markets',{credentials:'same-origin',cache:'no-store',headers});
+     if(!authority.ok||!current())throw Error('Autorité centrale indisponible.');
+     const userOperation=create?'invite':grant?'grant':revoke?'revoke':'resend';
+     const marketCodes=create?body.market_codes:grant?[body.market_code]:revoke?[match[3]]:[];
+     const scopeRole=create?'manager':grant?body.scope_role:null;
+     prepare({userOperation,marketCodes,scopeRole});
+     const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{...options.headers,...headers,'X-Management-Preparation':'user-v43'}});
+     const receipt=await response.clone().json().catch(()=>null);
+     if(!response.ok||!receipt)throw Error('Accusé central indisponible.');
+     const userId=create?receipt.id:match[1];
+     if(!/^[0-9a-f-]{36}$/i.test(userId||''))throw Error('Identité non confirmée.');
+     if(create&&(receipt.role!==body.role||receipt.full_name!==body.full_name||receipt.email!==String(body.email).trim().toLowerCase()))throw Error('Invitation divergente.');
+     if(resend&&(receipt.user_id!==userId||typeof receipt.invitation_sent!=='boolean'))throw Error('Renvoi divergent.');
+     if((grant||revoke)&&receipt.success!==true)throw Error('Affectation non confirmée.');
+     const check=await fetch(base+'/'+userId+'/market-scopes',{credentials:'same-origin',cache:'no-store',headers});
+     const data=check.ok?await check.json():null;
+     if(!current()||data?.user?.id!==userId||data.user.role!=='market_operator'||!Array.isArray(data.active))throw Error('Identité ou périmètre non relu.');
+     const has=(code,level)=>data.active.filter(s=>s.market_code===code&&s.scope_role===level).length===1;
+     if((create&&(data.active.length!==body.market_codes.length||!body.market_codes.every(code=>has(code,'manager'))))
+       ||(grant&&!has(body.market_code,body.scope_role))||(revoke&&data.active.some(s=>s.market_code===match[3])))throw Error('Affectation divergente.');
+     return response;
+    });
+   }catch(error){if(current()){status.textContent=error.message;showRecovery();}throw error;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;}
+  };
+  close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
+  dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
+  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+  dialog.append(heading,close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();active=true;showRecovery();
+  await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
+ }catch{
+  if(dialog&&active){dialog.close();}
+  else if(v===version&&state){await draw();}
+ }finally{openingUsers=false;}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-central-users]');
+ if(button&&main.contains(button))void openCentralUsers();
+});
+async function openMarketManager(kind,code){
+ // The extracted market dossier identifies its selected market in state.
+ if(!code&&id==='markets')code=state?.selected?.code;
+ const marketDetails=kind==='provider'&&id==='providers'
+  ?state?.providerMarkets?.find(entry=>entry.code===code):id==='markets'?state?.selected:null;
+ const canManage=kind==='team'?marketDetails?.teamActions:kind==='provider'?marketDetails?.canManage:kind==='network'&&marketDetails?.networkActions;
+ const component=kind==='team'?window.KomerceMarketTeam:window.KomerceMarketNetwork;
+ if(!canManage||!component||marketDetails.code!==code||main.querySelector('dialog[open]'))return;
+ const v=version,dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
+ root.className='kmc-workspace';root.setAttribute('aria-live','polite');status.setAttribute('role','status');
+ close.type='button';close.className='button';close.textContent='Fermer';
+ let active=true,busy=false,actor=null,storeKey=null,storage=null,locks=null;
+ const validId=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+ const pending=()=>storage.getItem(storeKey);
+ const pendingMessage=()=>{try{const p=JSON.parse(pending());return 'Décision non confirmée · référence '+(validId(p?.id)?p.id:'non disponible')+' · vérification serveur requise. Aucun nouvel envoi.';}catch{return 'Préparation locale illisible. Aucun nouvel envoi.';}};
+ const identity=async()=>{
+  const response=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+  const me=response.ok?await response.json():null;
+  if(!current()||!validId(me?.id)||(actor&&me.id!==actor))throw Error('Acteur modifié.');
+  return me.id;
+ };
+ const current=()=>active&&v===version&&root.isConnected;
+ const prefix='/api/market-delegation/markets/'+code+'/';
+ const readPaths=kind==='team'?['team']:kind==='provider'?['network/providers']:['network/relais','network/providers','network/relais-agents'];
+ const read=async url=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(actor?{'X-Delegation-Actor':actor}:{})}});
+  const data=await response.json().catch(()=>null);
+  if(!current())throw Error('Contexte fermé ou modifié');
+  if(!response.ok||!data)throw Object.assign(Error(data?.error||'Lecture refusée'),{status:response.status,code:data?.code});
+  if(url!=='/api/admin/dashboard/context'&&url!==prefix+'network/relais-agents'&&data?.market?.code!==code)throw Error('Marché relu divergent');
+  return data;
+ };
+ // Only the correlated invitation audit can release this journal, never a list match.
+ const recoverButton=document.createElement('button');
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent=kind==='team'||kind==='provider'?'Relire la preuve de gestion':'Relire la preuve de création';recoverButton.hidden=true;
+ const relayPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   const match=typeof p?.url==='string'&&p.url.match(/^\/api\/market-delegation\/markets\/([A-Z]{2})\/network\/relais\/([a-f0-9-]{36})\/agents\/invite$/i);
+   if(kind!=='network'||p?.kind!=='network'||p.method!=='POST'||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||!match||match[1]!==code||!validId(match[2]))return null;
+   return {...p,relais:match[2]};
+  }catch{return null;}
+ };
+ const teamPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   if(kind!=='team'||p?.kind!=='team'||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||typeof p.url!=='string'||!p.url.startsWith(prefix+'team/'))return null;
+   const parts=p.url.slice(prefix.length).split('/');
+   if(p.method==='POST'&&parts.length===2&&parts[1]==='invitations')return {...p,operation:'invite',target:null};
+   if(p.method==='PUT'&&parts.length===3&&validId(parts[1])&&parts[2]==='capabilities')return {...p,operation:'capabilities',target:parts[1]};
+   if(p.method==='DELETE'&&parts.length===2&&validId(parts[1]))return {...p,operation:'revoke_member',target:parts[1]};
+   if(p.method==='DELETE'&&parts.length===3&&parts[1]==='invitations'&&validId(parts[2]))return {...p,operation:'revoke_invitation',target:parts[2]};
+   return null;
+  }catch{return null;}
+ };
+ const networkPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   if(!['network','provider'].includes(kind)||p?.kind!==kind||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||typeof p.url!=='string'||!p.url.startsWith(prefix+'network/'))return null;
+   const parts=p.url.slice(prefix.length).split('/'),domain=parts[1]==='relais'?'relay':parts[1]==='providers'?'provider':null;
+   if(!domain||(kind==='provider'&&domain!=='provider'))return null;
+   const reader='network/'+parts[1],result=(operation,target=null,agent=null)=>({...p,networkOperation:domain+'_'+operation,target,agent,reader});
+   if(p.method==='POST'&&parts.length===2)return result('create');
+   if(!validId(parts[2]))return null;
+   if(p.method==='PUT'&&parts.length===3)return result('update',parts[2]);
+   if(p.method==='POST'&&parts.length===4&&['activate','suspend'].includes(parts[3]))return result(parts[3],parts[2]);
+   if(domain==='relay'&&p.method==='POST'&&parts.length===4&&parts[3]==='agents'&&validId(p.agent))return result('assign',parts[2],p.agent);
+   return null;
+  }catch{return null;}
+ };
+ const recoveryPreparation=raw=>relayPreparation(raw)||teamPreparation(raw)||networkPreparation(raw);
+ const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+ const cancelInput=raw=>{
+  const p=recoveryPreparation(raw);
+  if(p?.fenceVersion!=='v43-fence-1')return null;
+  const scope={marketCode:code,expectedAssignment:p.assignment};
+  const family=p.networkOperation?'network':p.operation?'team':'relay_invite';
+  const spec=p.networkOperation?{...scope,operation:p.networkOperation,targetId:p.target,agentId:p.agent}:p.operation?{...scope,operation:p.operation,targetId:p.target}:{...scope,relaisId:p.relais};
+  return {protocol:'v43-fence-1',family,correlationId:p.id,spec};
+ };
+ const showRecovery=()=>{const raw=storage&&pending();recoverButton.hidden=!recoveryPreparation(raw);cancelButton.hidden=!cancelInput(raw);};
+ cancelButton.addEventListener('click',async()=>{
+  if(busy||!current()||!storage||!locks||!actor)return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;cancelButton.disabled=true;
+  try{
+   await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    const raw=pending(),input=cancelInput(raw);
+    if(!input)throw Error('Préparation non clôturable.');
+    if(!window.confirm('Clôturer définitivement cette préparation si elle n’a pas été exécutée ? Le serveur interdira ensuite son exécution tardive.'))return;
+    await requestManagementCancellation(actor,input);
+    await identity();
+    if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+    storage.removeItem(storeKey);status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';
+   });
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;cancelButton.disabled=false;showRecovery();}
+ });
+ recoverButton.addEventListener('click',async()=>{
+  if(busy||!current()||!storage||!locks||!actor)return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;
+  try{
+   await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    const raw=pending(),p=recoveryPreparation(raw);
+    if(!p)throw Error('Préparation de reprise invalide.');
+    if(p.networkOperation){
+     const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Network-Operation':p.networkOperation,...(p.target?{'X-Recovery-Network-Target':p.target}:{}),...(p.agent?{'X-Recovery-Network-Agent':p.agent}:{})};
+     const response=await fetch(prefix+p.reader,{credentials:'same-origin',cache:'no-store',headers});
+     const data=await response.json().catch(()=>null),fact=data?.network_recovery;
+     if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.operation!==p.networkOperation||fact.target_id!==p.target||fact.agent_id!==p.agent||!validId(fact.object_id)||(p.target!==null&&fact.object_id!==p.target))
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+     await identity();
+     if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+     storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
+     status.textContent='Décision réseau traitée · '+fact.object_id+' · Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+     return;
+    }
+    if(p.operation){
+     const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Team-Operation':p.operation,...(p.target?{'X-Recovery-Team-Target':p.target}:{})};
+     const response=await fetch(prefix+'team',{credentials:'same-origin',cache:'no-store',headers});
+     const data=await response.json().catch(()=>null),fact=data?.team_recovery;
+     const outcomes={invite:['membership','invitation'],capabilities:['capabilities'],revoke_member:['revoked_membership'],revoke_invitation:['revoked_invitation']};
+     if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.operation!==p.operation||fact.target_id!==p.target||!outcomes[p.operation].includes(fact.outcome)||!validId(fact.object_id)||(p.target!==null&&fact.object_id!==p.target))
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+     await identity();
+     if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+     storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
+     status.textContent='Gestion confirmée par audit · '+fact.object_id+' · '+(fact.outcome==='invitation'?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+     return;
+    }
+    const response=await fetch(prefix+'network/relais',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Relay':p.relais}});
+    const data=await response.json().catch(()=>null),fact=data?.invitation_recovery;
+    if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.relais_id!==p.relais||fact.role!=='agent_relais'||!validId(fact.user_id)||!validId(fact.membership_id)||fact.invitation_sent!==null)
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+    await identity();
+    if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+    storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
+    status.textContent='Création confirmée par audit · '+fact.user_id+' · envoi et réception du lien non établis. Aucun nouvel envoi.';
+   });
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;}
+ });
+ const requestImpl=async(url,options={})=>{
+  if(!current())throw Error('Contexte fermé ou modifié');
+  const method=options.method||'GET';
+  if(method==='GET'){
+   if(url!=='/api/admin/dashboard/context'&&!readPaths.some(p=>url===prefix+p))throw Error('Lecture hors périmètre');
+   return read(url);
+  }
+  const plan=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body);
+  if(!plan||busy||!storage||!locks||!actor)throw Error('Geste indisponible : protection de reprise requise.');
+  busy=true;close.disabled=true;
+  try{
+   return await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    if(pending())throw Error('Une décision reste à vérifier côté serveur. Aucun nouvel envoi.');
+    const fresh=await read(plan.authorityUrl||plan.url);
+    if(!validId(fresh.assignment_id)||!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c))||(plan.requiresInvitation&&fresh.can_invite_agent!==true))throw Error('Droits ou affectation insuffisants.');
+    await identity();
+    const entry={id:window.crypto.randomUUID(),actor,market:code,assignment:fresh.assignment_id,kind,method,url,started:new Date().toISOString(),fenceVersion:'v43-fence-1'};
+    if(kind==='network'&&method==='POST'&&url.startsWith(prefix+'network/relais/')&&url.endsWith('/agents')&&validId(options.body?.user_id))entry.agent=options.body.user_id;
+    const serialized=JSON.stringify(entry);
+    storage.setItem(storeKey,serialized);
+    const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':fresh.assignment_id,'X-Correlation-Id':entry.id},body:options.body==null?undefined:JSON.stringify(options.body)});
+    const receipt=await response.json().catch(()=>null);
+    if(!current())throw Error('Contexte modifié');
+    if(!response.ok||receipt?.success!==true)throw Object.assign(Error(receipt?.error||'Accusé indisponible'),{status:response.status,code:receipt?.code});
+    const proof=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body,receipt,fresh);
+    if(!proof||(plan.requiresInvitation&&receipt.correlation_id!==entry.id)||!proof.verify(await read(proof.url)))throw Error('Accusé reçu, état non confirmé par la relecture.');
+    const after=await read(plan.authorityUrl||plan.url);
+    if(after.assignment_id!==fresh.assignment_id||!plan.capabilities.every(c=>after.actor_capabilities?.includes(c)))throw Error('Affectation ou capacité modifiée.');
+    await identity();
+    if(pending()!==serialized)throw Error('Préparation locale modifiée.');
+    storage.removeItem(storeKey);status.textContent='État relu sur le marché '+code+'.';
+    return receipt;
+   });
+  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;showRecovery();}throw e;}
+  finally{busy=false;close.disabled=false;}
+ };
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
+ dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
+ try{
+  actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
+  if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
+  if(pending()){status.textContent=pendingMessage();showRecovery();}
+ }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
+ component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
+  if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
+ }).catch(()=>{if(current())root.textContent='Gestion indisponible pour ce marché.';});
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-b5-market-manager]');
+ if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager,button.dataset.marketCode);
+});
+document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
+window.addEventListener('message',ev=>{
+ if(ev.origin!==location.origin||ev.source!==window.parent||ev.data?.type!=='km-v43-b5-market')return;
+ const {market:next,orderReference:ref='',clientId:client=''}=ev.data;
+ if(typeof next!=='string'||(next!=='ALL'&&!/^[A-Z]{2}$/.test(next)))return;
+ if(typeof ref!=='string'||!/^[A-Za-z0-9_-]{0,80}$/.test(ref)||typeof client!=='string'||
+   (client&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(client))||(ref&&client))return;
+ if(next===market&&ref===orderReference&&client===clientId&&state)return;
+ orderReference=id==='communications'?ref:'';
+ clientId=id==='communications'?client:'';
+ market=next;query='';selected='';filter='all';detailTab='overview';communicationSelected='';
+ communicationFilter=emptyCommunicationFilter();
+ if(orderReference)communicationFilter.context=orderReference;
+ state=null;main.innerHTML='';draw();
+});
+if(window.parent!==window){window.parent.postMessage({type:'km-v43-b5-ready',destination:id},location.origin);}else await draw();
+})();

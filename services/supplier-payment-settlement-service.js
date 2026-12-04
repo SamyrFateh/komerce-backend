@@ -8,8 +8,8 @@
  * @outputs       append_only_settlement_fact, settlement_list
  * @depends       services/cost-allocation/canonical-margin-writer.js, services/fx-authority.js (db injecté par l'appelant)
  * @used-by       routes/purchasing.js
- * @db-read       order_items, purchase_lines, purchase_order_authorizations, purchase_orders, suppliers, supplier_execution_payments, supplier_payment_settlements
- * @db-write      supplier_payment_settlements
+ * @db-read       order_items, purchase_lines, purchase_order_authorizations, purchase_orders, suppliers, supplier_execution_payments, supplier_payment_settlements, finance_operation_closures
+ * @db-write      supplier_payment_settlements, finance_operation_closures
  * @db-txn        recordSettlement (FOR UPDATE sur le paiement)
  * @doctrine      pricing_market_viability_cost_scope
  * @impact-areas  purchasing, economic-engine
@@ -227,10 +227,56 @@ async function assertB4Posting(client,paymentId,userId) {
   if(row.reconciliation_status!=='matched')throw fail(409,'FINANCE_B4_RECONCILIATION_REQUIRED','Rapprochement fournisseur non confirmé');
 }
 
+// Namespace is payment + original key, exactly matching the canonical writer's uniqueness.
+const supplierUiKey=k=>typeof k==='string'&&k.startsWith('finance-ui:')&&k.length<=200;
+const supplierClosureKey=(paymentId,k)=>paymentId.toLowerCase()+':'+k;
+function nativeClosureRequest(paymentId,userId,n){
+  return {payment_id:paymentId,actor:userId,kind:n.kind,currency:n.currency,amount_currency:fmt(n.amountCurrency,4),
+    debit_currency:n.native.currency,debit_amount:n.native.amount,fee_currency:n.native.feeCurrency,fee_amount:n.native.fee,
+    debit_at:n.native.at,proof_ref:n.proofRef,idempotency_key:n.key};
+}
+async function closeFinanceOperation(database,paymentId,payload,userId,expectedActor){
+  if(!UUID_RE.test(String(paymentId||''))||!UUID_RE.test(String(userId||''))||expectedActor!==userId)
+    throw fail(403,'FINANCE_SETTLEMENT_ACTOR_CHANGED','Acteur ou paiement invalide.');
+  if(!payload||Object.keys(payload).sort().join(',')!=='acknowledgement,content'||
+     payload.acknowledgement!=='EXTERNAL_ACTION_RECONCILED'||!payload.content||
+     Object.keys(payload.content).sort().join(',')!=='amount_currency,currency,debit_amount,debit_at,debit_currency,fee_amount,fee_currency,idempotency_key,kind,proof_ref')
+    throw fail(400,'FINANCE_SETTLEMENT_CLOSURE_INVALID','Préparation et rapprochement explicites requis.');
+  const n=normalizePayload(payload.content,true);
+  if(!supplierUiKey(n.key))throw fail(400,'FINANCE_SETTLEMENT_CLOSURE_INVALID','Clé Finance V43 requise.');
+  const run=fn=>typeof database.withTransaction==='function'?database.withTransaction(async client=>{
+    await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');return fn(client);
+  }):fn(database);
+  return run(async client=>{
+    // Same payment row lock and order of reads as recordSettlement.
+    const {rows:[pay]}=await client.query('SELECT id,currency FROM supplier_execution_payments WHERE id=$1 FOR UPDATE',[paymentId]);
+    if(!pay)throw fail(404,'SUPPLIER_PAYMENT_NOT_FOUND','Paiement introuvable.');
+    await assertB4Posting(client,paymentId,userId);
+    if(pay.currency!==n.currency)throw fail(409,'SETTLEMENT_CURRENCY_MISMATCH','Devise du paiement modifiée.');
+    const {rows:prior}=await client.query('SELECT id FROM supplier_payment_settlements WHERE supplier_execution_payment_id=$1 AND idempotency_key=$2 LIMIT 1',[paymentId,n.key]);
+    if(prior.length)throw fail(409,'FINANCE_SETTLEMENT_OPERATION_HAS_FACT','Un règlement existe. Relire le fait d’origine.');
+    const request=nativeClosureRequest(pay.id,userId,n),key=supplierClosureKey(pay.id,n.key);
+    const {rows:[existing]}=await client.query("SELECT *,request=$2::jsonb AS same_request FROM finance_operation_closures WHERE namespace='supplier-settlement' AND operation_key=$1",[key,JSON.stringify(request)]);
+    let row=existing;
+    if(row){
+      if(row.same_request!==true||row.actor_id!==userId)throw fail(409,'SETTLEMENT_IDEMPOTENCY_CONFLICT','Clé clôturée pour un autre contenu.');
+    }else{
+      const result=await client.query("INSERT INTO finance_operation_closures(namespace,operation_key,actor_id,action,request) VALUES('supplier-settlement',$1,$2::uuid,'SUPPLIER_SETTLEMENT',$3::jsonb) RETURNING *",[key,userId,JSON.stringify(request)]);
+      row=result.rows[0];
+    }
+    return {terminal:{status:'CLOSED_NOT_EXECUTED',actor_id:row.actor_id,payment_id:pay.id,operation_key:n.key,request:row.request,closed_at:row.closed_at}};
+  });
+}
+
 async function recordSettlement(database, paymentId, payload, userId, options = {}) {
   if (!UUID_RE.test(String(paymentId || ''))) throw fail(400, 'SUPPLIER_PAYMENT_ID_INVALID', 'payment_id (uuid) invalide');
+  if(options.expectedActor!=null&&(options.requireB4!==true||options.expectedActor!==userId))
+    throw fail(409,'FINANCE_SETTLEMENT_ACTOR_CHANGED','Acteur Finance modifié depuis la préparation.');
   const n = normalizePayload(payload, options.requireB4===true);
-  const run = (fn) => (typeof database.withTransaction === 'function' ? database.withTransaction(fn) : fn(database));
+  const run = (fn) => (typeof database.withTransaction === 'function' ? database.withTransaction(async client=>{
+    if(supplierUiKey(n.key))await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    return fn(client);
+  }) : fn(database));
   return run(async (client) => {
     const { rows: [pay] } = await client.query(
       `SELECT id, purchase_order_id, currency, status, real_debit_verified, expected_amount, observed_amount
@@ -243,8 +289,15 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
       `SELECT * FROM supplier_payment_settlements WHERE supplier_execution_payment_id = $1 AND idempotency_key = $2`,
       [paymentId, n.key]);
     if (existing) {
+      if(options.expectedActor!=null&&existing.recorded_by!==userId)
+        throw fail(409,'FINANCE_SETTLEMENT_ACTOR_CHANGED','Règlement déjà consigné par un autre acteur.');
       if (!sameContent(existing, n)) throw fail(409, 'SETTLEMENT_IDEMPOTENCY_CONFLICT', 'idempotency_key déjà utilisée avec un contenu différent');
       return { settlement: shape(existing), idempotent_replay: true };
+    }
+
+    if(supplierUiKey(n.key)){
+      const {rows:closed}=await client.query("SELECT operation_key FROM finance_operation_closures WHERE namespace='supplier-settlement' AND operation_key=$1",[supplierClosureKey(pay.id,n.key)]);
+      if(closed.length)throw fail(409,'FINANCE_SETTLEMENT_OPERATION_CLOSED','Cette clé a été définitivement clôturée sans règlement.');
     }
 
     if (n.currency !== pay.currency) {
@@ -288,6 +341,19 @@ async function recordSettlement(database, paymentId, payload, userId, options = 
   });
 }
 
+// Lecture bornée à un fait exact, pas à une ressemblance de total ni à un autre
+// règlement du même fournisseur. L'autorité B4 est revérifiée par le service.
+async function readFinanceSettlement(database,paymentId,settlementId,userId){
+  if(!UUID_RE.test(String(paymentId||''))||!UUID_RE.test(String(settlementId||'')))
+    throw fail(400,'FINANCE_SETTLEMENT_ID_INVALID','Identifiant de paiement ou règlement invalide.');
+  await assertB4Posting(database,paymentId,userId);
+  const {rows}=await database.query(
+    'SELECT * FROM supplier_payment_settlements WHERE supplier_execution_payment_id=$1 AND id=$2 AND recorded_by=$3 AND debit_currency IS NOT NULL LIMIT 2',
+    [paymentId,settlementId,userId]);
+  if(rows.length!==1)throw fail(404,'FINANCE_SETTLEMENT_PROOF_NOT_FOUND','Règlement Finance introuvable pour cet acteur.');
+  return {settlement:shape(rows[0])};
+}
+
 async function listSettlements(database, paymentId) {
   if (!UUID_RE.test(String(paymentId || ''))) throw fail(400, 'SUPPLIER_PAYMENT_ID_INVALID', 'payment_id (uuid) invalide');
   const { rows: [pay] } = await database.query('SELECT id FROM supplier_execution_payments WHERE id = $1', [paymentId]);
@@ -297,4 +363,4 @@ async function listSettlements(database, paymentId) {
   return { payment_id: paymentId, settlements: rows.map(shape) };
 }
 
-module.exports = { recordSettlement, listSettlements, listFinanceQueue, KINDS, _internals: { toUnits, normalizePayload, assertB4Posting, normalizeNative, nativeProjection } };
+module.exports = { recordSettlement, closeFinanceOperation, readFinanceSettlement, listSettlements, listFinanceQueue, KINDS, _internals: { toUnits, normalizePayload, assertB4Posting, normalizeNative, nativeProjection } };

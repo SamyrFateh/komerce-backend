@@ -443,6 +443,47 @@ async function reconcileStructuralBaseline(client, baseline) {
   return reconciled;
 }
 
+// A staging snapshot may contain a deployment of a feature branch whose
+// migration is not yet in the git history of the dump commit. Recognize only
+// the explicitly listed schema-only migration, and only on full catalog proof.
+const POST_SNAPSHOT_PROBES = Object.freeze({
+  '465_hub_box_departure_proof.sql': async (client) => {
+    const { rows: [row] } = await client.query(`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='hub_box_custody_scans'
+            AND column_name='transport_evidence' AND data_type='jsonb'
+            AND is_nullable='YES' AND column_default IS NULL
+        )
+        AND EXISTS (
+          SELECT 1 FROM pg_constraint c
+          WHERE c.conrelid=to_regclass('public.hub_box_custody_scans')
+            AND c.conname='hub_box_custody_scans_event_type_check'
+            AND c.contype='c' AND c.convalidated
+            AND pg_get_constraintdef(c.oid) =
+              'CHECK ((event_type = ANY (ARRAY[''HUB_HANDOVER''::text, ''CARRIER_ACCEPTED''::text, ''CARRIER_LOADED''::text, ''CARRIER_DEPARTED''::text])))'
+        ) AS represented
+    `);
+    return row?.represented === true;
+  },
+});
+
+async function reconcilePostSnapshotBaseline(client, baseline, availableMigrations) {
+  const reconciled = new Set(baseline);
+  const available = new Set(availableMigrations);
+  for (const [filename, probe] of Object.entries(POST_SNAPSHOT_PROBES)) {
+    if (!available.has(filename)) continue;
+    if (await probe(client)) {
+      reconciled.add(filename);
+      console.log(`[ci-migrate] Snapshot structure verified for ${filename}.`);
+    } else {
+      reconciled.delete(filename);
+    }
+  }
+  return reconciled;
+}
+
 async function main() {
   const client = await db.getClient();
   try {
@@ -454,10 +495,11 @@ async function main() {
       )
     `);
 
-    const gitBaseline = await reconcileStructuralBaseline(client, baselineFromDumpCommit());
-    const fullBaseline = new Set([...gitBaseline, ...CI_EXCLUDED]);
-
     const all = listMigrationFiles();
+    const gitBaseline = await reconcilePostSnapshotBaseline(
+      client, await reconcileStructuralBaseline(client, baselineFromDumpCommit()), all
+    );
+    const fullBaseline = new Set([...gitBaseline, ...CI_EXCLUDED]);
     const toBaseline = all.filter((f) => fullBaseline.has(f));
     const toApply = all.filter((f) => !fullBaseline.has(f));
 
@@ -500,6 +542,8 @@ if (require.main === module) {
 module.exports = {
   CI_EXCLUDED,
   STRUCTURAL_PROBES,
+  POST_SNAPSHOT_PROBES,
+  reconcilePostSnapshotBaseline,
   baselineFromDumpCommit,
   reconcileStructuralBaseline,
   main,

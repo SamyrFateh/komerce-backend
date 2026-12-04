@@ -20,11 +20,12 @@
  */
 'use strict';
 
-function periodClause(alias, { marketId, from, to }, params) {
+function periodClause(alias, { marketId, from, to, toExclusive }, params) {
   const where = [];
   if (marketId) { params.push(marketId); where.push(`${alias}.market_id = $${params.length}`); }
   if (from) { params.push(from); where.push(`${alias}.occurred_at >= $${params.length}`); }
   if (to) { params.push(to); where.push(`${alias}.occurred_at <= $${params.length}`); }
+  if (toExclusive) { params.push(toExclusive); where.push(`${alias}.occurred_at < $${params.length}`); }
   return where.length ? ` AND ${where.join(' AND ')}` : '';
 }
 
@@ -77,7 +78,12 @@ async function projection(client, scope = {}) {
      SELECT currency, SUM(GREATEST(COALESCE(committed, 0) - COALESCE(settled, 0), 0))::text AS remaining_native
        FROM per_po GROUP BY currency HAVING SUM(GREATEST(COALESCE(committed, 0) - COALESCE(settled, 0), 0)) > 0
       ORDER BY currency`, params)).rows;
-  const freshness = (await client.query('SELECT MAX(created_at) AS last_projected_at, COUNT(*)::int AS total FROM financial_movements')).rows[0];
+  // Freshness describes this market's entire journal (not the selected period).
+  // A movement in another market must not make an empty journal appear populated.
+  const freshnessParams = [];
+  const freshness = (await client.query(
+    `SELECT MAX(m.created_at) AS last_projected_at, COUNT(*)::int AS total FROM financial_movements m
+      WHERE true${periodClause('m', {marketId:scope.marketId}, freshnessParams)}`, freshnessParams)).rows[0];
   return {
     basis: 'financial_movements',
     period_basis: 'occurred_at',
@@ -194,7 +200,12 @@ async function listMovements(client, scope = {}) {
   const limit = Math.min(Math.max(parseInt(scope.limit, 10) || 50, 1), 200);
   const offset = Math.max(parseInt(scope.offset, 10) || 0, 0);
   const total = (await client.query(`SELECT COUNT(*)::int AS n FROM financial_movements m WHERE true${where}`, params)).rows[0].n;
-  params.push(limit, offset);
+  const rows = await movementRows(client, where, params, limit, offset);
+  return { total, limit, offset, rows };
+}
+
+async function movementRows(client, where, filterParams, limit, offset) {
+  const params = [...filterParams, limit, offset];
   const { rows } = await client.query(
     `SELECT m.id, m.source_kind, m.facet, m.direction, m.category, m.state, m.amount_native::text AS amount_native, m.currency,
             m.amount_eur::text AS amount_eur, m.fx_status, m.occurred_at, m.provenance->>'reference' AS reference,
@@ -204,7 +215,40 @@ async function listMovements(client, scope = {}) {
       WHERE true${where}
       ORDER BY m.occurred_at DESC, m.id
       LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
-  return { total, limit, offset, rows: rows.map(row => ({ ...row, label: categoryLabel(row.category), state_label: stateLabel(row.state) })) };
+  return rows.map(row => ({ ...row, label: categoryLabel(row.category), state_label: stateLabel(row.state) }));
+}
+
+// Export borné à un marché serveur, à une période UTC explicite et à un
+// snapshot SQL unique. Refuser plutôt que tronquer un journal.
+const MAX_EXPORT_ROWS = 10000;
+function exportError(code, message, status = 400) {
+  return Object.assign(new Error(message), { code, status });
+}
+function exportPeriod(from, to) {
+  const parse = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v ? Date.parse(v) : NaN;
+  const a = parse(from), b = parse(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a || b - a > 366 * 86400000) {
+    throw exportError('JOURNAL_EXPORT_PERIOD_INVALID', 'Période UTC explicite requise (366 jours maximum, fin exclue).');
+  }
+  return { from: new Date(a).toISOString(), toExclusive: new Date(b).toISOString() };
+}
+function csvCell(value, numeric = false) {
+  let text = value == null ? '' : String(value);
+  // Les décimaux stricts restent exploitables ; aucun texte de provenance ne
+  // peut être interprété comme une formule Excel/LibreOffice.
+  if (!(numeric && /^-?\d+(?:\.\d+)?$/.test(text)) && (/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@＝＋－＠]/u.test(text) || /^[\t\r\n]/.test(text))) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+async function exportMovementsCsv(client, { marketId, marketCode, from, to }) {
+  if (!marketId || !/^[A-Z]{2}$/.test(marketCode || '')) throw exportError('JOURNAL_EXPORT_SCOPE_REQUIRED', 'Marché serveur requis.', 403);
+  const period = exportPeriod(from, to), params = [];
+  const where = periodClause('m', { marketId, ...period }, params);
+  const rows = await movementRows(client, where, params, MAX_EXPORT_ROWS + 1, 0);
+  if (rows.length > MAX_EXPORT_ROWS) throw exportError('JOURNAL_EXPORT_TOO_LARGE', 'Plus de 10000 mouvements : réduire la période, aucun export tronqué.', 409);
+  const header = ['Marché','Début UTC inclus','Fin UTC exclue','ID mouvement','Source','Facette','Sens','Catégorie','État','Montant natif','Devise native','Montant EUR attesté','État FX','Date du mouvement UTC','Référence','Nombre de pièces'];
+  const values = rows.map(r => [marketCode,from,to,r.id,r.source_kind,r.facet,r.direction,r.category,r.state,r.amount_native,r.currency,r.amount_eur,r.fx_status,new Date(r.occurred_at).toISOString(),r.reference,r.documents]);
+  return '\uFEFF' + [header,...values].map((row, i) => row.map((value, col) => csvCell(value, i > 0 && [9,11,15].includes(col))).join(',')).join('\r\n') + '\r\n';
 }
 
 // Pièces : toutes les pièces rattachées + les décaissements réglés SANS pièce (anomalie à traiter).
@@ -297,4 +341,4 @@ async function reconcileWithSources(client, scope = {}) {
   return { ok: checks.every(check => check.ok), checks };
 }
 
-module.exports = { summarize, projection, customerCashSubtotal, listMovements, listDocuments, reconcileWithSources };
+module.exports = { summarize, projection, customerCashSubtotal, listMovements, listDocuments, reconcileWithSources, exportMovementsCsv };

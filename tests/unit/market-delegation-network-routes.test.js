@@ -10,9 +10,9 @@ const routeSource = fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation
 const bootstrapSource = fs.readFileSync(path.join(ROOT, 'bootstrap', 'api-routes.js'), 'utf8');
 
 describe('market-delegation network routes', () => {
-  test('all seven network routes are authenticated', () => {
+  test('all eight network routes are authenticated', () => {
     const routeDeclarations = routeSource.match(/router\.(get|post|put|delete)\([^\n]+/g) || [];
-    expect(routeDeclarations).toHaveLength(7);
+    expect(routeDeclarations).toHaveLength(8);
     expect(routeDeclarations.every(line => line.includes('authenticate'))).toBe(true);
   });
 

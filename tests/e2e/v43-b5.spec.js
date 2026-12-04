@@ -1,0 +1,158 @@
+'use strict';
+/** @e2e v43-b5.spec.js — B5 : autorisations, lectures et navigation, fixtures uniquement */
+const path=require('path');const {test,expect}=require('@playwright/test');
+const V43=path.join(__dirname,'../../public/dashboards/v43');
+const ORIGIN='http://komerce.test';
+const caps={role:'admin',central:true,destinations:['docs','settings','providers','users','markets','communications','cash','eco','hub'],markets:[{market_code:'KM',capabilities:[]}]};
+async function mount(page,id,session=caps,reads=[]){
+ await page.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
+ if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+ if(u.pathname.startsWith('/dashboards/canonical/'))return r.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
+ reads.push(u.pathname);
+ if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
+ if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
+ if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
+ if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:u.searchParams.get('market'),total:2,records:[{id:'invoice:11111111-1111-4111-8111-111111111111',kind:'doc',category:'Facture',market_code:'KM',reference:'FAC-1',client_id:'22222222-2222-4222-8222-222222222222',order_reference:'K000001',emitted_at:'2026-11-29T10:00:00Z',state:'generated',pdf_ready:true,amount:'12 EUR'},{id:'outbound:33333333-3333-4333-8333-333333333333',kind:'notif',category:'Commandes',market_code:'KM',event:'order_created',channel:'WhatsApp',state:'sent',order_reference:'K000001',emitted_at:'2026-11-29T10:01:00Z'}]}});
+ if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:[{code:'KM',name:'Comores',currency:'KMF',lifecycle_status:'ACTIVE',assignment_status:'ACTIVE'},{code:'DJ',name:'Djibouti',currency:'DJF',lifecycle_status:'PLANNED'}]}});
+ if(u.pathname.endsWith('/control-plane'))return r.fulfill({json:{market:{code:'KM',business_timezone:'Indian/Comoro'},assignment:{status:'ACTIVE'},readiness:{ready_for_activation:true}}});
+ if(u.pathname.endsWith('/team'))return r.fulfill({json:{market:{code:'KM'},members:[]}});
+ if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:[{market:{code:'KM'},members:[{full_name:'Equipe KM',user_role:'market_operator',status:'ACTIVE',is_operating_lead:true}]}]}});
+ if(u.pathname==='/api/admin/users'){const role=u.searchParams.get('role');return r.fulfill({json:role==='agent_hub'?{total:1,users:[{role,full_name:'Agent test',email:'agent@example.test',account_activation_required:true,market_scopes:[{market_code:'KM'}]}]}:{total:0,users:[]}});}
+ if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:{providers:[{provider:'p',records:[{capability:'x',highest_proof:'E2E',runtime_decision:{allowed:false,reason:'GAP'}}]}]}});
+ return r.fulfill({status:404});});
+ await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');}
+test('Documentation : parcours autorisé, pas de lecture métier',async({page})=>{const reads=[];await mount(page,'docs',caps,reads);await expect(page.getByRole('heading',{name:'Procédures par responsabilité'})).toBeVisible();await expect(page.locator('[data-km-nav="hub"]')).toBeVisible();await expect(page.locator('[data-km-nav="shipping"]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
+test('Paramètres : renvois propriétaires du rendu final, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'settings',caps,reads);await expect(page.getByText('Référentiel de devises et autorité FX')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
+test('Certifications : registre direct, décision runtime, aucun onglet central redondant',async({page})=>{const reads=[];await mount(page,'providers',caps,reads);await expect(page.getByText('Refusé · GAP')).toBeVisible();await expect(page.locator('[data-b5-tab]')).toHaveCount(0);expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/providers/capabilities']);});
+test('Accès direct sans destination : refus sans lecture métier',async({page})=>{const reads=[];await mount(page,'settings',{...caps,destinations:[]},reads);await expect(page.locator('[data-v43-denied]')).toBeVisible();expect(reads).toEqual(['/api/market-delegation/session/capabilities']);});
+
+// Comparaison finale de ce premier sous-lot à données équivalentes. Les lectures
+// fournisseur et réseau ne sont pas assimilées à une preuve réelle : fixtures de test.
+const {compare}=require('./pixel-v42/diff');
+const REF=path.join(__dirname,'../../docs/recette/v43-r1/Komerce_V43_R1_centre_documents_notifications.html');
+const OUT=path.join(__dirname,'../../docs/recette/v43-r1/pixel');
+const fs=require('fs');
+const pixelCases=[
+ ['docs',''],['settings',''],['providers',''],['users',''],['markets',''],
+ ['communications','Documents émis','communications-documents'],
+ ['communications','Notifications émises','communications-notifications'],
+ ['communications','Suivi des émissions','communications-suivi']
+];
+for(const [id,tab,label=id] of pixelCases){
+ test('pixel B5/'+id+(tab?' · '+tab:''),async({browser})=>{
+  test.skip(!process.env.PIXEL_V43,'mesure de provenance finale');
+  const c1=await browser.newContext({viewport:{width:1440,height:900}}),c2=await browser.newContext({viewport:{width:1440,height:900}});
+  try{
+   const pm=await c1.newPage(),pa=await c2.newPage();
+   await pm.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));await pm.goto('file://'+REF);
+   const fixture=await pm.evaluate(({id,tabName})=>{
+    role='admin';market=['users','markets','communications'].includes(id)?'ALL':'KM';page=id;tab=tabName;render();
+    const teamRows=id==='markets'?mkRows.map(row=>({market:{code:row.code},members:row.lead?[{full_name:row.lead,is_operating_lead:true}]:[]})):
+      Object.entries(auditTeams).map(([code,rows])=>({market:{code},members:rows.map(row=>({full_name:row.name,user_role:row.profile,status:row.state}))}));
+    const marketRows=id==='markets'?mkRows.map(row=>({code:row.code,name:row.name,currency:row.currency,lifecycle_status:row.status,assignment_status:row.assignment})):[];
+    const users=id==='users'?l5UserList().map(u=>({full_name:u.name,email:u.email,role:u.role,market_scopes:u.scopes.map(code=>({market_code:code})),account_activation_required:u.state==='Invitation préparée'})):[];
+    const communications=id==='communications'?ccScoped().map((row,i)=>({
+      id:(row.kind==='doc'?'transaction':row.channel==='In-app'?'inapp':'outbound')+':11111111-1111-4111-8111-'+String(i).padStart(12,'0'),
+      kind:row.kind,category:row.cat,market_code:row.m,reference:row.id,client_id:row.client,order_reference:row.ord,
+      emitted_at:row.date.replace(' ','T')+':00Z',state:row.state,event:row.event,channel:row.channel,amount:row.amount
+    })):[];
+    return {destinations:rights[role].slice(),users,marketRows,teamRows,communications,config:{market_code:'KM',name:markets.KM[0],created_at:'Non chargée'},
+      network:{market:{code:'KM'},relais:(auditRelays.KM||[]).map(r=>({name:r.name,address:r.address,is_active:r.state==='Actif'}))},
+      certifications:{providers:id==='providers'?[...document.querySelectorAll('#main .table tbody tr')].map(tr=>{const cells=[...tr.cells].map(td=>td.innerText);return{provider:cells[0],records:[{capability:cells[1],highest_proof:cells[2],runtime_decision:null}]};}):[]}};
+   },{id,tabName:tab});
+   await pa.clock.setFixedTime(new Date('2026-11-30T09:00:00Z'));
+   await pa.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
+    if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+    if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:{...caps,destinations:fixture.destinations,markets:['KM','CM','CG'].map(market_code=>({market_code,capabilities:[]}))}});
+    if(u.pathname.endsWith('/config'))return r.fulfill({json:fixture.config});
+    if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:fixture.network});
+    if(u.pathname.endsWith('/providers/capabilities'))return r.fulfill({json:fixture.certifications});
+    if(u.pathname==='/api/admin/users'){const users=fixture.users.filter(u0=>u0.role===u.searchParams.get('role'));return r.fulfill({json:{users,total:users.length}});}
+    if(u.pathname==='/api/admin/markets')return r.fulfill({json:{markets:fixture.marketRows}});
+    if(u.pathname.endsWith('/central/team-matrix'))return r.fulfill({json:{authority:'dashboard_global_access_grants',markets:fixture.teamRows}});
+    if(u.pathname==='/api/admin/communications')return r.fulfill({json:{market_code:null,total:fixture.communications.length,records:fixture.communications}});
+    return r.fulfill({status:404});});
+   await pa.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');await expect(pa.locator('#main > *').first()).toBeVisible();
+   if(id==='communications'&&tab!=='Documents émis')await pa.getByRole('button',{name:tab,exact:true}).click();
+   for(const p of [pm,pa]){await p.evaluate(()=>document.fonts.ready);await p.addStyleTag({content:'::-webkit-scrollbar{display:none}html{scrollbar-width:none}'});}
+   const a=await pm.locator('#main').screenshot(),b=await pa.locator('#main').screenshot();
+   const result=compare(a,b,path.join(OUT,'b5--'+label+'.diff.png'));
+   // Compare homologous panels without masking content. Keep the whole-page measurement above.
+   const mockPanels=pm.locator('#main > section.panel');
+   const appPanels=pa.locator('#main > section.panel');
+   const panelCount=await mockPanels.count();
+   await expect(appPanels).toHaveCount(panelCount);
+   const panels=[];
+   for(let i=0;i<panelCount;i++){
+    const title=await mockPanels.nth(i).locator('h2').innerText();
+    if(id!=='users')await expect(appPanels.nth(i).locator('h2')).toHaveText(title);
+    panels.push({title,...compare(await mockPanels.nth(i).screenshot(),await appPanels.nth(i).screenshot())});
+   }
+   const residuals={
+    docs:['Mention de maquette en pied retirée.','Lien du cockpit raccordé et notice adaptée.'],
+    settings:['Mention de maquette en pied retirée.'],
+    users:['États d’activation issus du registre serveur, actions indisponibles et mentions de simulation retirées.'],
+    markets:['Niveaux de readiness, référents et contrôles sans champ serveur correspondant affichés Non projeté. Les actions d’écriture restent indisponibles.'],
+    communications:['Identifiants canoniques typés, horodatage avec secondes et libellés de statut serveur. Mention de simulation remplacée par la notice du registre.'],
+    providers:['Bandeau de simulation et pied de version du prototype retirés.','Périmètre du registre global affiché.','Décision runtime absente affichée Non projeté.','Notice de raccordement remplacée par la source effectivement consultée.']
+   };
+   const report={id,tab,...result,panels,residuals:residuals[id]};
+   fs.mkdirSync(OUT,{recursive:true});
+   fs.writeFileSync(path.join(OUT,'b5--'+label+'.json'),JSON.stringify(report,null,2));
+   console.log('B5 PIXEL '+id+' '+JSON.stringify(report));
+  }finally{await c1.close();await c2.close();}
+ });
+}
+
+test('Utilisateurs : registre central, équipes locales, recherche et mutations désactivées',async({page})=>{
+ const reads=[];await mount(page,'users',caps,reads);
+ await expect(page.getByText('Agent test')).toBeVisible();
+ await expect(page.getByText('Equipe KM')).toBeVisible();
+ await expect(page.getByRole('button',{name:'+ Nouvel utilisateur'})).toBeDisabled();
+ await page.locator('#l5-query').fill('absent');await page.locator('#l5-query').press('Tab');
+ await expect(page.getByText('Aucun utilisateur dans ce périmètre.')).toBeVisible();
+ expect(reads.filter(x=>x==='/api/admin/users')).toHaveLength(7);
+});
+test('Utilisateurs : responsable local refusé sans lecture centrale',async({page})=>{
+ const reads=[];await mount(page,'users',{...caps,role:'market_operator',central:false},reads);
+ await expect(page.locator('[data-v43-denied]')).toBeVisible();
+ expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
+});
+
+test('Marchés : registre, dossier propriétaire et accès, sans écriture',async({page})=>{
+ const reads=[];await mount(page,'markets',caps,reads);
+ await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+ await expect(page.getByText('Djibouti')).toBeVisible();
+ await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeEnabled();
+ await page.locator('[data-b5-market-open="KM"]').click();
+ await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
+ await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
+ await page.getByRole('button',{name:'Équipe & accès'}).click();
+ await expect(page.getByRole('heading',{name:'Équipe et accès au marché'})).toBeVisible();
+ await expect(page.getByText('Equipe KM').first()).toBeVisible();
+ expect(reads).toContain('/api/admin/markets/KM/control-plane');
+ await page.getByRole('button',{name:'Réseau & relais'}).click();await expect(page.getByRole('heading',{name:'Réseau de relais'})).toBeVisible();
+ await page.getByRole('button',{name:'← Marchés'}).click();
+ await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
+});
+
+test('Communications : documents, notifications, filtres et états distincts',async({page})=>{
+ const reads=[];await mount(page,'communications',caps,reads);
+ await expect(page.getByText('FAC-1')).toBeVisible();
+ await page.getByRole('button',{name:'Consulter'}).click();
+ await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toBeVisible();
+ await page.getByRole('button',{name:'Notifications émises'}).click();
+ await expect(page.getByText('order_created')).toBeVisible();
+ await expect(page.getByRole('row').filter({hasText:'order_created'}).getByText('Envoyé',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Suivi des émissions'}).click();
+ await expect(page.getByText('Notifications envoyées')).toBeVisible();
+ await page.locator('#cc-query').fill('absent');
+ await expect(page.getByText('Aucun résultat dans ce périmètre.')).toBeVisible();
+ expect(reads).toEqual(['/api/market-delegation/session/capabilities','/api/admin/communications']);
+});
+test('Communications : délégué, aucun bouton PDF',async({page})=>{
+ const reads=[];await mount(page,'communications',{...caps,central:false,role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]},reads);
+ await expect(page.getByText('FAC-1')).toBeVisible();
+ await page.getByRole('button',{name:'Consulter'}).click();
+ await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toHaveCount(0);
+});

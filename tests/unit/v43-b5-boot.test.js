@@ -1,0 +1,64 @@
+'use strict';
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief B5 : boot réel, contexte parent, refus et protection contre lectures obsolètes.
+ */
+const fs=require('fs'),path=require('path');
+const src=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/b5-boot.js'),'utf8');
+const flush=()=>new Promise(r=>setImmediate(r));
+function mount(load){
+ const main={innerHTML:''},listeners={},parent={postMessage:jest.fn()};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'settings',title:'Paramètres',subtitle:'Configuration'}},addEventListener:jest.fn()};
+ const win={parent,V43B5Adapter:{load},V43B5Reference:()=>({body:()=>'<section>Lecture</section>',heading:()=>'<h1>Paramètres</h1>',tab:()=> 'Marchés'}),addEventListener:(k,fn)=>{listeners[k]=fn;}};
+ new Function('window','document','location','fetch',src)(win,doc,{origin:'http://komerce.test'},jest.fn());
+ const message=(market,origin='http://komerce.test',source=parent)=>listeners.message({origin,source,data:{type:'km-v43-b5-market',market}});
+ return{main,parent,message};
+}
+test('aucune lecture avant contexte authentique du shell ; refus du message étranger',async()=>{
+ const load=jest.fn(async()=>({denied:false,caps:{}})),h=mount(load);
+ expect(h.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-b5-ready',destination:'settings'},'http://komerce.test');
+ h.message('KM','http://evil.test');h.message('KM','http://komerce.test',{});h.message('x');
+ expect(load).not.toHaveBeenCalled();
+ h.message('KM');await flush();expect(load).toHaveBeenCalledWith(expect.any(Function),expect.objectContaining({id:'settings',market:'KM'}));expect(h.main.innerHTML).toContain('Lecture');
+});
+test('changement de marché : une ancienne réponse ne peut réafficher le premier marché',async()=>{
+ let resolveOld;const load=jest.fn().mockImplementationOnce(()=>new Promise(r=>{resolveOld=r;})).mockResolvedValueOnce({denied:true});
+ const h=mount(load);h.message('KM');h.message('CG');await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
+ resolveOld({denied:false,caps:{}});await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
+});
+
+test('les gestionnaires montés dans le dossier marché réutilisent les dépendances canoniques',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/markets/index.html'),'utf8');
+ for(const script of ['admin-context','market-team','market-network']){
+  expect(html).toContain('/dashboards/canonical/js/'+script+'.js');
+ }
+ expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind===\'provider\'})');
+});
+
+test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
+ expect(html).toContain('/dashboards/canonical/js/users-admin.js');
+ expect(html).toContain('/dashboards/canonical/js/decision-primitives.js');
+ expect(src).toContain("await fetchJson('/api/admin/users/markets')");
+ expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
+ expect(src).toContain('root.isConnected');
+});
+
+test('une décision centrale perdue reste bloquée après réouverture et dans un autre onglet',async()=>{
+ const vm=require('node:vm');
+ const values=new Map();
+ const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const fragment=src.slice(src.indexOf('const centralIdentity='),src.indexOf('let controlOpening=false;'));
+ const load=()=>vm.runInNewContext(fragment+'\ncentralWrite',{
+  fetchJson:async()=>({id:'admin-test',role:'admin'}),
+  window:{localStorage:storage,crypto:{randomUUID:()=> 'correlation-test'},navigator:{locks:{request:(_key,_options,fn)=>fn({})}}}
+ });
+ await expect(load()('admin-test','provision','KM',async (_headers,prepare)=>{
+  prepare();throw Error('Accusé perdu');
+ })).rejects.toThrow('correlation-test');
+ const writer=jest.fn();
+ await expect(load()('admin-test','invitation',null,writer)).rejects.toThrow('reste à rapprocher');
+ expect(writer).not.toHaveBeenCalled();
+ expect(JSON.stringify([...values.values()])).not.toContain('Accusé perdu');
+});

@@ -60,6 +60,12 @@ interfaces, autorité, invariants). Ce registre est l'index — pas le détail.
 | 29 | `market-delegation` | feature | backend | [`market-delegation.feature.js`](../../features/market-delegation.feature.js) | staging | Mandat d'exploitation d'un Market ID, plafond de capacités, équipe locale, audit et projection d'autorisation |
 | 30 | `external-provider-contracts` | transversal | backend | [`external-provider-contracts.feature.js`](../../features/external-provider-contracts.feature.js) | staging | Autorité transverse de qualification et de preuve des contrats API externes (Conversation, KNOWN/DERIVED/UNKNOWN, P0→P4), sans posséder les adapters métier |
 | 31 | `supplier-connectivity` | feature | backend | [`supplier-connectivity.feature.js`](../../features/supplier-connectivity.feature.js) | staging | Autorité d'identité provider, Supplier Order Identity opaque et contrats d'adapter fail-closed, sans transfert des décisions métier |
+| 32 | `local-stock` | feature | backend | [`local-stock.feature.js`](../../features/local-stock.feature.js) | staging | Stock local : autorité sur les unités et disponibilités locales |
+| 33 | `market-autonomy` | feature | backend | [`market-autonomy.feature.js`](../../features/market-autonomy.feature.js) | staging | Autonomie opérationnelle du responsable pays dans son mandat |
+| 34 | `market-control-plane` | feature | backend | [`market-control-plane.feature.js`](../../features/market-control-plane.feature.js) | staging | Provisioning, cycle de vie et contrôle des marchés |
+| 35 | `market` | feature | backend | [`market.feature.js`](../../features/market.feature.js) | production | Référentiel des marchés, pays et devises |
+| 36 | `providers-services` | feature | backend | [`providers-services.feature.js`](../../features/providers-services.feature.js) | staging | Cycle de vie des fournisseurs de services, offres physiques et demandes |
+| 37 | `settlement` | feature | backend | [`settlement.feature.js`](../../features/settlement.feature.js) | staging | Règlement marché, factures Hub et registre terminal des préparations financières |
 
 > ⚠️ **Note sur les lignes #19/#20 vs #22/#23** : le dépôt dashboards contient un
 > sous-dossier `dashboards/` imbriqué (donc `public/dashboards/**` une fois déployé)

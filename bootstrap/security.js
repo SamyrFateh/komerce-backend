@@ -90,10 +90,11 @@ function buildHelmetOptions() {
   };
 }
 
+// V43 : le Hub (/dashboards/v43/hub/) est affiché dans un iframe same-origin par le shell V43 (/admin/v43).
 // Pilote V42 (maquette = front) : la page /dashboards/v42/ est affichée dans un iframe
 // same-origin par le shell canonique (/admin/hub-v42). Seul ce préfixe autorise
 // frame-ancestors 'self' ; tout le reste garde frame-ancestors 'none'.
-const SAME_ORIGIN_FRAMEABLE_PREFIXES = Object.freeze(['/dashboards/v42/']);
+const SAME_ORIGIN_FRAMEABLE_PREFIXES = Object.freeze(['/dashboards/v42/', '/dashboards/v43/']);
 
 function isSameOriginFrameable(path) {
   return typeof path === 'string' && SAME_ORIGIN_FRAMEABLE_PREFIXES.some(prefix => path.startsWith(prefix));

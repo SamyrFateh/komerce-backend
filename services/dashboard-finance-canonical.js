@@ -93,13 +93,18 @@ async function getRefunds(periodWindow, market = null) {
     params.push(market.id);
     marketClause = `AND o.market_id = $${params.length}`;
   }
+  // Match the canonical real/simulation cohort without using order creation dates.
+  if (isValidScope(periodWindow.filters?.simulation_scope)) {
+    params.push(periodWindow.filters.simulation_scope);
+    marketClause += ` AND o.simulation_scope = $${params.length}`;
+  } else marketClause += ' AND o.simulation_scope IS NULL';
 
   const { rows } = await db.query(`
     SELECT
       COUNT(*)::int AS count,
-      COALESCE(SUM(r.amount_kmf), 0)::bigint AS total_kmf,
-      COALESCE(SUM(r.amount_kmf) FILTER (WHERE r.refund_method = 'stripe'), 0)::bigint AS stripe_kmf,
-      COALESCE(SUM(r.amount_kmf) FILTER (WHERE r.refund_method = 'store_credit'), 0)::bigint AS store_credit_kmf
+      COALESCE(SUM(r.amount_kmf), 0)::numeric AS total_kmf,
+      COALESCE(SUM(r.amount_kmf) FILTER (WHERE r.refund_method = 'stripe'), 0)::numeric AS stripe_kmf,
+      COALESCE(SUM(r.amount_kmf) FILTER (WHERE r.refund_method = 'store_credit'), 0)::numeric AS store_credit_kmf
     FROM refunds r
     JOIN orders o ON o.id = r.order_id
     WHERE r.status = 'completed'
@@ -156,6 +161,11 @@ async function getRecentRefunds(periodWindow, market = null) {
     params.push(market.id);
     marketClause = `AND o.market_id = $${params.length}`;
   }
+  // Match the canonical real/simulation cohort without using order creation dates.
+  if (isValidScope(periodWindow.filters?.simulation_scope)) {
+    params.push(periodWindow.filters.simulation_scope);
+    marketClause += ` AND o.simulation_scope = $${params.length}`;
+  } else marketClause += ' AND o.simulation_scope IS NULL';
 
   const { rows } = await db.query(`
     SELECT
@@ -169,7 +179,7 @@ async function getRecentRefunds(periodWindow, market = null) {
       AND r.completed_at >= $1
       AND r.completed_at <= $2
       ${marketClause}
-    ORDER BY r.completed_at DESC
+    ORDER BY r.completed_at DESC, r.id DESC
     LIMIT 20
   `, params);
 

@@ -267,3 +267,9 @@ describe('Golden upstream route', () => {
     expect(inline.headers['content-disposition']).toBeUndefined();
   });
 });
+
+test('la corrélation checkout refuse un marché ou des en-têtes invalides sans servir un dossier', async()=>{
+ const response=await require('supertest')(app()).get('/api/admin/entities/checkout-observation/ALL');
+ expect([400,401,403]).toContain(response.status);
+ expect(response.body.order).toBeUndefined();
+});

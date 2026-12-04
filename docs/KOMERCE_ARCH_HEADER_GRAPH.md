@@ -6,19 +6,19 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 853
-- Files with full headers: 788
+- Scanned code files: 855
+- Files with full headers: 790
 - Files with lite headers: 65
-- Files with any headers: 853
+- Files with any headers: 855
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2207
-- Edges: 11058
+- Graph nodes: 2211
+- Edges: 11084
 - DB tables: 270
-- Doctrines: 871
-- Impact areas: 213
-- Unresolved code edges: 1024
+- Doctrines: 872
+- Impact areas: 214
+- Unresolved code edges: 1025
 - Tables multi-écrivains directs (>=2): 101
 - Avertissements db-write / db-write-via en chevauchement: 13
 
@@ -51,7 +51,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - market: 10
 - market-autonomy: 4
 - market-control-plane: 5
-- market-delegation: 41
+- market-delegation: 43
 - markets: 1
 - notification: 22
 - notifications: 2
@@ -93,10 +93,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 27
 - presenter: 1
-- route: 140
+- route: 141
 - route-manifest: 1
 - schema: 1
-- service: 526
+- service: 527
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -382,6 +382,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/market-delegation-payment-accounts.js — market-delegation-payment-accounts-api (market-delegation, high, full)
 - routes/market-delegation-performance.js — market-delegation-performance-api (market-delegation, high, full)
 - routes/market-delegation-provider.js — market-delegation-provider-api (market-delegation, high, full)
+- routes/market-delegation-session.js — market-delegation-session-api (market-delegation, high, full)
 - routes/market-delegation-settlement.js — market-delegation-settlement-api (market-delegation, high, full)
 - routes/market-delegation-team.js — market-delegation-team-api (market-delegation, high, full)
 - routes/market-local-stock.js — market-local-stock-api (market-delegation, high, full)
@@ -634,6 +635,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/relay-parcel-item-reconciliation.js — relay-parcel-item-reconciliation (logistics, high, full)
 - services/relay-shipment-receipt.js — relay-shipment-receipt-owner (logistics, high, full)
 - services/sav-replacement-order.js — sav-replacement-order (orders, high, full)
+- services/session-capabilities-service.js — session-capabilities-read-service (market-delegation, high, full)
 - services/shared-cart-library.js — shared-cart-library-service (shared-cart, high, full)
 - services/shared-cart-queries.js — shared-cart-db-query-service (shared-cart, high, full)
 - services/shared-cart-user-cleanup.js — shared-cart-user-cleanup-boundary (shared-cart, high, full)
@@ -1153,6 +1155,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - uses: auth routes -> utils/auth-session.js (auth routes)
 - uses: b-modal-approche-c-hybrid.js -> public/boutique/js/b-share-cart.js (b-modal-approche-c-hybrid.js)
 - uses: b-modal-core.js (openModal) -> public/boutique/js/b-modal-product-fields.js (b-modal-core.js (openModal))
+- uses: back-office V43 shell -> routes/market-delegation-session.js (back-office V43 shell)
 - depends: bootstrap/api-routes.js -> routes/economic-engine.js (routes/economic-engine.js)
 - depends: bootstrap/server-lifecycle.js -> node:http (node:http)
 - depends: bootstrap/startup-migrations.js -> scripts/fix-schema.js (scripts/fix-schema.js)
@@ -1258,7 +1261,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - depends: middleware/require-verified-identity.js -> db (db)
 - depends: middleware/soft-auth.js -> db (db)
 - depends: middleware/upload-hub.js -> middleware/upload.js (validateMagicBytes) (middleware/upload.js (validateMagicBytes))
-- depends: middleware/upload.js -> fs (fs)
 
 ## Files Still Without Headers Or Aggregation
 

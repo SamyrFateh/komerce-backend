@@ -96,6 +96,7 @@ module.exports = {
     ],
     scripts: [
       'scripts/recette/staging-e2e-provision.js',
+      'scripts/v43-finance-terminal-pg-proof.js',
       'scripts/recette/staging-chromium-credentials-preflight.js',
       'scripts/recette/summarize-staging-chromium.js',
       'scripts/.boutique-360-baseline.json',
@@ -278,6 +279,7 @@ module.exports = {
       '.github/copilot-instructions.md',
       '.github/pull_request_template.md',
       '.github/workflows/pr-enforcement.yml',
+      '.github/workflows/v43-finance-convergence-proof.yml',
       '.github/workflows/staging-e2e-provision.yml',
       '.github/workflows/staging-canonical-chromium-audit.yml',
       '.github/workflows/nightly-e2e-certification.yml',
@@ -556,6 +558,7 @@ module.exports = {
       'payments — bootstrap/api-routes.js monte les routes payment',
       'recommendations — bootstrap/api-routes.js monte les routes recommendations',
       'shared-cart — bootstrap/api-routes.js monte les routes shared-cart',
+      'settlement — bootstrap/api-routes.js monte le routeur de règlement ; scripts/v43-finance-terminal-pg-proof.js exerce les services de règlement marché et factures Hub sur PostgreSQL isolé, sans nouvelle autorité métier',
       'wallet — bootstrap/api-routes.js monte les routes wallet',
     ],
   },

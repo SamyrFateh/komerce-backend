@@ -1,0 +1,121 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "commerce",
+ "status": "extracted",
+ "bodies": [
+  "Commerce"
+ ],
+ "statements": [
+  {
+   "selector": "decl:esc",
+   "referenceSha256": "3c92ebb904547e92d071dbc97d51adcb00d7dbeba9dabdd84405e71a14c58b50",
+   "length": 112
+  },
+  {
+   "selector": "fn:panel",
+   "referenceSha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299",
+   "length": 94
+  },
+  {
+   "selector": "fn:link",
+   "referenceSha256": "706078250acb398cc8c49c4c44470016f8c91ee98da9f19d0d319a97fb150dcc",
+   "length": 278
+  },
+  {
+   "selector": "fn:band",
+   "referenceSha256": "dab37ba6dbbac622d0fd8d29e7e7e6a5607a08d16f5b1bcad7c4a831fe3b318a",
+   "length": 103
+  },
+  {
+   "selector": "fn:card",
+   "referenceSha256": "6c0297ad8ada206d829f72b16e18b55b0b5ec3fa44dedbb0b594b6754855b94d",
+   "length": 223
+  },
+  {
+   "selector": "fn:cards",
+   "referenceSha256": "257bacc146b0d12ff76cb39860006cca9b2123b320fcfefa250d57b7ca47a971",
+   "length": 81
+  },
+  {
+   "selector": "decl:oldCard",
+   "referenceSha256": "544e9a125b168fa1a89cb93fcccb3008c05775d2c0aeea6f8c4046c5652823f5",
+   "length": 19
+  },
+  {
+   "selector": "expr:card=k=>oldCard(k)",
+   "referenceSha256": "0731a5ad1c960b78951fedc9ff9b99d7b66ca0d1592f4472c6e80bd7b6a1cd91",
+   "length": 289
+  },
+  {
+   "selector": "decl:oldMetricCard",
+   "referenceSha256": "29667f673dab2ab989423c665a3e54887db47efdf1e1d4413a59e41911cfa9fb",
+   "length": 25
+  },
+  {
+   "selector": "expr:card=k=>oldMetricCard(k)",
+   "referenceSha256": "84a629637c4f032d4c88337e36ad0f359dd19a2aa07f92ca9e24b9651cb47bf0",
+   "length": 300
+  },
+  {
+   "selector": "fn:simpleTable",
+   "referenceSha256": "df0491306bdeb139e2779a24255764aeac103692ad98392f9f5273a529d7e3b3",
+   "length": 259
+  },
+  {
+   "selector": "expr:metrics.paid[2]=",
+   "referenceSha256": "343c8fb991393b99f8fa1f5e0145b136427deae1e890b72553ac3b780cd113a4",
+   "length": 51
+  },
+  {
+   "selector": "expr:for(const k of ['blocked','orders'",
+   "referenceSha256": "c6b0d5a71cbdeccb7e61b9245707a50803f31c2c007f9293231937f2f7f0a05d",
+   "length": 183
+  },
+  {
+   "selector": "fn:commerceV4",
+   "referenceSha256": "7b701535189928ce1089810903c2470ae445b79f8bcfd0b75a70732f16c03cb0",
+   "length": 546
+  }
+ ],
+ "transforms": {
+  "M1-paid": 1,
+  "M2-orders": 1,
+  "M3-buyers": 1,
+  "M4-pending": 1,
+  "T01-kpi-freshness": 1,
+  "T02-kpi-open": 1,
+  "T03-kpi-open-wrap1": 1,
+  "T03b-kpi-open-wrap2": 1,
+  "T04-link-nav": 1,
+  "T00-uncertified": 1,
+  "T05-assortment": 1,
+  "T06-price-gap": 1
+ },
+ "metricsSha256": "5b2bded6509af292ef8ee48b0cd2b6eae9b4dba1765d1fd0e3a31606cc86814b",
+ "notCarried": [
+  "sample",
+  "money",
+  "myEx",
+  "fluxScale",
+  "orderRows",
+  "control52"
+ ],
+ "frame": {
+  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48"
+ },
+ "consumption": {
+  "page": "commerce/index.html",
+  "scripts": [
+   "/dashboards/v43/commerce/commerce-reference.js",
+   "/dashboards/v43/commerce/commerce-views.js",
+   "/dashboards/v43/commerce/commerce-boot.js"
+  ],
+  "rendersWith": "V43CommerceReference"
+ },
+ "handWritten": [
+  "commerce-reader.js : lecteurs E (aucun corps de page)",
+  "commerce-views.js : refus, sélecteurs de marché et de période, Autres actions"
+ ],
+ "generatedSha256": "d9c87090f04a49fb5513e904df7daadc4713a7a695a284627144d4df108fc387"
+}

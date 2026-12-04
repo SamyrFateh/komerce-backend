@@ -1,0 +1,83 @@
+/**
+ * Vues du Comptoir Relais V43 pour Réception & tri et Remise client : lectures depuis INIT._relay (relay-adapter.js) ; gestes d'écriture (lot C) dans « Autres actions » via relay-writer.js.
+ * Aucun calcul métier : quantités, écarts et reliquats sont ceux du serveur ; une donnée absente s'affiche « Non projeté », jamais 0.
+ */
+(function (root) {
+  'use strict';
+  const NP = 'Non projeté';
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const v = n => (n == null ? NP : E(n));
+  const note = t => '<section class="card" data-projection="non-projete"><h2>' + NP + '</h2><p class="muted">' + E(t) + '</p></section>';
+  const SESSION = 'Sessions de retrait client : aucune lecture d’état de session n’existe (client-session/* = écritures, lot C). ' + NP + '.';
+
+  const inp = (n, l, x) => '<label class="field">' + l + '<input name="' + n + '" autocomplete="off"' + (x || '') + '></label>';
+  const chk = (n, l) => '<label class="field"><input type="checkbox" name="' + n + '"> ' + l + '</label>';
+  const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
+  const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
+  /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
+  function gestures(tab, R) {
+    if (!R.canScan) return '';
+    const sh = [], pk = [];
+    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
+    if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
+      + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition (aucun bouton de maquette ; « Confirmer le contrôle de cette KOMBOX » = tri sans writer)</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
+      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
+      + chk('declare_unreceived', 'Déclarer non reçue') + chk('close_with_gap', 'Clôturer avec écart') + inp('proof_ref', 'Référence de preuve') + go('receiveShipment', 'Attester la réception') + '</div>'
+      + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local (aucun bouton de maquette)</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
+      + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
+      + inp('note', 'Précision') + go('receiveParcel', 'Réceptionner le colis') + '</div></section>';
+    return ''; // remise client : gestes portés par les boutons de la maquette (relay-boot.js) ; aucun formulaire manuel
+  }
+
+  function lookupForm(R) {
+    if (!R.canScan) return '';
+    return '<section class="card" id="v43LookupCard"><h2>Consulter un scan (lecture)</h2><p class="muted">Aucun état n’est modifié : le serveur indique le contenu attendu, sans attester la réception.</p>'
+      + '<div class="row"><select id="v43LookupKind" aria-label="Type de scan"><option value="box">KOMBOX</option><option value="label">Étiquette article</option><option value="bag">Sac d’une expédition</option></select>'
+      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><input id="v43LookupShip" placeholder="Expédition (sac)" autocomplete="off">'
+      + '<select id="v43LookupMarket" data-market-selector aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
+      + '<button class="btn" data-do="v43-lookup">Consulter</button></div><div id="v43LookupOut" aria-live="polite"></div></section>';
+  }
+  function lookupOut(r) {
+    if (!r || r.denied) return '<div class="notice" data-projection="non-projete">Consultation refusée pour ce rôle, cette affectation ou ce marché.</div>';
+    if (r.unavailable) return '<div class="notice" data-projection="non-projete">Code inconnu ou hors de ce relais : ' + NP + '.</div>';
+    if (r.kind === 'box') return '<h3>KOMBOX ' + v(r.box) + ' · expédition ' + v(r.shipment) + '</h3>' + (r.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Repère : ' + (i.repere == null ? NP : E(i.repere)) + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.attested ? 'Reçu ' + v(i.received) : 'Non attesté') + '</strong></div>').join('') || '<div class="empty">Aucun article attendu dans cette KOMBOX pour ce relais.</div>');
+    if (r.kind === 'label') return '<div class="list-row"><div class="grow"><b>Étiquette ' + v(r.type) + '</b><div class="muted">Repère ' + v(r.alias) + ' · unité ' + v(r.unit) + '</div></div><strong>' + (r.inBox ? 'Dans la KOMBOX ' + v(r.box) : 'Non rangée') + '</strong></div>';
+    if (r.kind === 'bag') return '<h3>Sac ' + v(r.bag) + ' · KOMBOX ' + v(r.box) + '</h3><p class="muted">Commande ' + v(r.order) + ' · colis ' + v(r.parcel) + ' · expédition ' + v(r.shipment) + ' (' + v(r.stage) + ')</p>' + (r.contents.map(c => '<div class="list-row"><div class="grow"><b>' + v(c.product) + '</b></div><strong>' + v(c.quantity) + '</strong></div>').join('') || '');
+    return '';
+  }
+
+  function tri(R, h) {
+    const head = '<h3>Détail des expéditions (lecture V35)</h3>';
+    const K = R.kombox;
+    if (!K || !K.read) return head + note('Lectures V35 des expéditions du relais non disponibles : aucune valeur affichée plutôt qu’un zéro.') + lookupForm(R);
+    const parts = Object.entries(K.markets).map(([code, m]) => {
+      if (!m) return '<section class="card" data-projection="non-projete"><h2>Marché ' + E(code) + '</h2><p class="muted">Expéditions : ' + NP + ' (lecture refusée ou indisponible pour ce rôle ou cette affectation).</p></section>';
+      const boxes = m.shipments.flatMap(s => s.boxes), orders = new Set(boxes.flatMap(b => b.orders.map(o => o.ref)));
+      const sum = '<section class="card"><div class="eyebrow">POSTE RELAIS · ' + E(R.label || NP) + ' · ' + E(code) + '</div><h1 class="title">Réception et tri</h1><div class="dispatch-summary"><div><small>Expéditions</small><strong>' + m.shipments.length + '</strong></div><div><small>KOMBOX confiées</small><strong>' + boxes.length + '</strong></div><div><small>Commandes alimentées</small><strong>' + orders.size + '</strong></div></div></section>';
+      const ships = m.shipments.map(s => '<section class="card"><div class="row"><h2>Expédition ' + E(s.reference) + '</h2><span class="grow"></span>' + h.stateTag(s.receivable ? 'À réceptionner' : String(s.stage), s.receivable ? 'amber' : '') + '</div><p class="muted">' + E(s.forwarder || NP) + ' · ' + E(s.mode || NP) + '</p>'
+        + (s.boxes.map(b => '<h3>KOMBOX ' + E(b.ref) + ' <small class="muted">' + E(b.state) + '</small></h3>' + b.orders.map(o => '<div class="muted">Commande ' + E(o.ref) + '</div>' + o.items.map(i => '<div class="list-row"><div class="grow"><b>' + v(i.product) + '</b><div class="muted">Commandé ' + v(i.ordered) + ' · expédié ' + v(i.shipped) + ' · reliquat ' + v(i.missing) + ' · remis ' + v(i.handed) + (i.incident ? ' · incident ouvert' : '') + '</div></div><strong>Attendu ' + v(i.expected) + ' · ' + (i.received == null ? 'Non attesté' : 'Reçu ' + E(i.received) + ' · écart ' + v(i.gap)) + '</strong></div>').join('')).join('')).join('') || '<div class="empty">Aucune KOMBOX confiée à ce relais dans cette expédition.</div>') + '</section>').join('');
+      return sum + (ships || '<section class="card"><div class="empty">Aucune expédition à afficher pour ce relais.</div></section>');
+    });
+    return head + (parts.join('') || note('Aucun marché lisible pour ce rôle.')) + '<section class="card" data-projection="non-projete"><h2>Tri par unité</h2><p class="muted">Le contrôle est lu par article (attestation de réception). Le tri par unité physique : ' + NP + '.</p></section>' + lookupForm(R);
+  }
+
+  function pickup(R, h) {
+    const head = '<h3>Détail des remises (lecture V35)</h3>';
+    const rows = (R.orders || []);
+    const byRef = {};
+    for (const m of Object.values((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) for (const b of s.boxes) for (const o of b.orders) (byRef[o.ref] = byRef[o.ref] || []).push(...o.items);
+    const list = rows.map(o => '<div class="list-row"><div class="grow"><b>' + E(o.ref) + '</b><div class="muted">' + E((R.names && R.names[o.client]) || 'Client') + (byRef[o.ref] ? ' · ' + byRef[o.ref].map(i => E(i.product) + ' remis ' + v(i.handed) + (i.received == null ? ' (réception non attestée)' : ' / reçu ' + E(i.received))).join(' ; ') : '') + '</div></div><strong>Prêtes ' + v(o.facts.ready) + ' · remises ' + v(o.facts.handed) + '</strong></div>').join('');
+    const parts = Object.entries((R.workspace && R.workspace.markets) || {}).map(([code, w]) => !w ? '<div class="notice" data-projection="non-projete">Colis du marché ' + E(code) + ' : ' + NP + '.</div>'
+      : '<div class="muted">Marché ' + E(code) + ' · colis à remettre ' + v(w.toCollect) + ' · à réceptionner ' + v(w.toReceive) + '</div>' + (w.parcels.map(p => '<div class="list-row"><div class="grow"><b>' + E(p.ref) + '</b><div class="muted">Commande ' + E(p.order) + '</div></div><strong>' + v(p.items) + ' article(s)</strong></div>').join('') || '<div class="empty">Aucun colis disponible à remettre.</div>')).join('');
+    return head + '<section class="card"><h2>Commandes du relais</h2>' + (list || '<div class="empty">Aucune commande.</div>') + '</section><section class="card"><h2>Colis disponibles</h2>' + (parts || '<div class="notice" data-projection="non-projete">' + NP + '.</div>') + '</section><section class="card" data-projection="non-projete"><h2>Sessions de retrait</h2><p class="muted">' + E(SESSION) + '</p></section>';
+  }
+
+  /** Corps de page : rendu EXTRAIT de la référence (relay-reference.js) sur l'environnement de lecteurs ; ce module n'écrit aucun corps de page. */
+  let H = null;
+  function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
+  /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
+  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"' + (g ? ' open' : '') + '><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
+  const api = { page, other, tri, pickup, lookupOut, gestures };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -267,7 +267,8 @@ describe('bootstrap/security', () => {
       expect(buildFrameableHelmetOptions().contentSecurityPolicy.directives.frameAncestors).toEqual(["'self'"]);
       expect(buildHelmetOptions().contentSecurityPolicy.directives.frameAncestors).toEqual(["'none'"]);
       expect(isSameOriginFrameable('/dashboards/v42/index.html')).toBe(true);
-      for (const p of ['/dashboards/v42', '/dashboards/canonical/index.html', '/admin/hub-v42', '/dashboards/v42x/a', '', undefined]) {
+      expect(isSameOriginFrameable('/dashboards/v43/hub/index.html')).toBe(true);
+      for (const p of ['/dashboards/v42', '/dashboards/canonical/index.html', '/admin/hub-v42', '/dashboards/v42x/a', '/dashboards/v43', '/dashboards/v43x/a', '/admin/v43', '/dashboards/v44/a', '', undefined]) {
         expect(isSameOriginFrameable(p)).toBe(false);
       }
       const { frameAncestors, ...rest } = buildFrameableHelmetOptions().contentSecurityPolicy.directives;

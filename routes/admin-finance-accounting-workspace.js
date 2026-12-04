@@ -24,6 +24,7 @@ const { authenticate, requireRole } = require('../middleware/auth');
 const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
 const { requireMarketDelegatedCapability } = require('../middleware/require-market-delegated-capability');
 const workspace = require('../services/finance-accounting-workspace');
+const { resolveAuthorization } = require('../services/market-delegation-service');
 const log = require('../utils/logger').child({ module: 'admin-finance-accounting-workspace' });
 
 const router = express.Router();
@@ -46,6 +47,9 @@ const requireFinanceAct = requireMarketDelegatedCapability('finance.act');
 // Garde : recevoir, refuser et déclarer une remise de garde exigent l'habilitation du Market
 // (le relais est borné par son rattachement serveur) ; le contrôle final exige finance.act.
 const requireCustodyReceive = requireMarketDelegatedCapability('cash.custody.receive');
+// A proof GET checks the same capability, without the mutation's authorization audit.
+const requireFinanceActRead = requireMarketDelegatedCapability('finance.act', {audit:false});
+const requireCustodyReceiveRead = requireMarketDelegatedCapability('cash.custody.receive', {audit:false});
 
 async function requireRelayMarketBinding(req, res, next) {
   try {
@@ -91,6 +95,11 @@ function requireDepositMarketAccess(req, res, next) {
     return requireRelayMarketBinding(req, res, next);
   }
   return requireCustodyReceive(req, res, next);
+}
+
+function requireDepositProofMarketAccess(req,res,next) {
+  if(req.user?.role==='agent_relais')return requireRelayMarketBinding(req,res,next);
+  return requireCustodyReceiveRead(req,res,next);
 }
 
 // Décision centrale (pertes, contre-écritures) : rôle admin ET autorité dashboard globale ;
@@ -161,6 +170,12 @@ async function resolveRequestedMarket(req, res, next) {
   }
 }
 
+// Keep the legacy call shape when no recovery header is present.
+function recoveryArgs(req) {
+  const key=req.get('Idempotency-Key'),actor=req.get('X-Custody-Actor');
+  return key===undefined&&actor===undefined?[]:[{key,actor}];
+}
+
 function actionActor(req) {
   return {
     id: req.user && req.user.id,
@@ -196,11 +211,52 @@ router.get('/market/:marketCode', requireWorkspaceReadAccess, async (req, res, n
       from: req.query.from,
       to: req.query.to,
       hours: req.query.hours,
+      ...(req.user.role==='agent_relais'?{relayActorId:req.user.id}:{}),
     });
     return res.json(payload);
   } catch (err) {
     log.error({ err, market: req.workspaceMarket && req.workspaceMarket.code }, '[finance-accounting-workspace] read failed');
     return sendWorkspaceError(err, res, next);
+  }
+});
+
+// Projection du geste, sans audit ni écriture. Les POST conservent leurs gardes.
+async function cashActionAuthority(req, res, next) {
+  try {
+    const user = req.user, market = req.workspaceMarket;
+    const allows = async capability => {
+      try {
+        const grant = await resolveAuthorization(db, { userId: user.id, marketCode: market.code, requiredCapability: capability });
+        return String(grant.market_id) === String(market.id);
+      } catch (error) {
+        if ([403, 404, 409].includes(error.status)) return false;
+        throw error;
+      }
+    };
+    const receive = await allows('cash.custody.receive');
+    const review = ['admin', 'market_operator'].includes(user.role) && await allows('finance.act');
+    const loss = user.role === 'admin' && await hasDashboardGlobalAuthority(user.id);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: market.code, actor: { id: user.id, role: user.role },
+      actions: { declare: user.role === 'agent_relais' || receive, receive, review, loss } });
+  } catch (error) { return next(error); }
+}
+router.get('/market/:marketCode/custody/actions', requireWorkspaceReadAccess, cashActionAuthority);
+
+// Les preuves de décision centrale ne sont pas ajoutées au workspace de
+// lecture délégué : même garde admin + grant global que les deux writers.
+router.get('/market/:marketCode/custody/reversals', requireCentralAuthority, async (req, res, next) => {
+  try {
+    if (Object.keys(req.query).some(k => k !== 'reversal_id')) return res.status(400).json({ code: 'custody_reversal_query_invalid', error: 'Paramètre de lecture interdit.' });
+    const custody = require('../services/cash-custody-service');
+    const market = req.workspaceMarket;
+    const result = Object.hasOwn(req.query, 'reversal_id')
+      ? { proof: await custody.reversalProof(db, market.id, req.query.reversal_id) }
+      : await custody.reversalTargets(db, market.id);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: market.code, actor_id: req.user.id, ...result });
+  } catch (error) {
+    return sendWorkspaceError(error, res, next);
   }
 });
 
@@ -217,6 +273,19 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
     const reporting = require('../services/financial-journal-reporting');
     if (req.params.view === 'summary') return res.json(await reporting.projection(db, scope));
     if (req.params.view === 'movements') {
+      if (req.query.format === 'csv') {
+        // L'export historique est admin-only ; ne pas élargir cette autorité.
+        if (req.user.role !== 'admin') return res.status(403).json({ code: 'JOURNAL_EXPORT_FORBIDDEN', error: 'Export réservé à l’administrateur.' });
+        if (Object.keys(req.query).some(k => !['format','from','to'].includes(k))) {
+          return res.status(400).json({ code: 'JOURNAL_EXPORT_QUERY_INVALID', error: 'Seule une période explicite est autorisée.' });
+        }
+        const { from, to } = req.query;
+        const code = req.workspaceMarket.code;
+        const csv = await reporting.exportMovementsCsv(db, { marketId: scope.marketId, marketCode: code, from, to });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="komerce-journal-' + code + '-' + from + '-' + to + '.csv"');
+        return res.send(csv);
+      }
       return res.json(await reporting.listMovements(db, { ...scope, state: req.query.state, direction: req.query.direction, limit: req.query.limit, offset: req.query.offset }));
     }
     if (req.params.view === 'documents') return res.json(await reporting.listDocuments(db, scope));
@@ -227,13 +296,33 @@ router.get('/market/:marketCode/journal/:view(summary|movements|documents|reconc
   }
 });
 
+// Lecture de sa propre déclaration, avec exactement la même autorité que le POST.
+router.get('/market/:marketCode/deposits/operation/:operationKey', requireDepositAction, requireDepositProofMarketAccess, async (req,res,next)=>{
+  try {
+    const deposits=require('../services/cash-deposit-service');
+    const proof=await deposits.declarationProof(db,{agentId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey});
+    if(!proof)return res.status(404).json({code:'deposit_operation_not_found',error:'Déclaration introuvable.'});
+    res.set('Cache-Control','private, no-store');
+    return res.json({market:req.workspaceMarket.code,actor_id:req.user.id,proof:{request:proof.request,deposit_ref:proof.deposit_ref,kind:proof.movement_kind,amount_kmf:proof.amount_kmf,status:proof.status}});
+  }catch(error){return sendWorkspaceError(error,res,next);}
+});
+
 router.post('/market/:marketCode/deposits', requireDepositAction, rejectClientAgentAuthority, requireDepositMarketAccess, async (req, res, next) => {
   try {
-    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req));
+    const result = await workspace.createDeposit(req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req));
     return res.status(201).json({ ok: true, action: 'create_cash_deposit', result });
   } catch (err) {
     return sendWorkspaceError(err, res, next);
   }
+});
+
+router.get('/market/:marketCode/deposits/review/operation/:operationKey', requireVerificationAction, requireFinanceActRead, async(req,res,next)=>{
+  try{
+    const proof=await workspace.reviewOperationProof(db,{marketId:req.workspaceMarket.id,actorId:req.user.id,operationKey:req.params.operationKey});
+    if(!proof)return res.status(404).json({code:'deposit_review_operation_not_found',error:'Revue introuvable.'});
+    res.set('Cache-Control','private, no-store');
+    return res.json({market:req.workspaceMarket.code,market_id:req.workspaceMarket.id,actor_id:req.user.id,proof});
+  }catch(error){return sendWorkspaceError(error,res,next);}
 });
 
 router.post('/market/:marketCode/deposits/:depositRef/verify', requireVerificationAction, requireFinanceAct, async (req, res, next) => {
@@ -242,7 +331,7 @@ router.post('/market/:marketCode/deposits/:depositRef/verify', requireVerificati
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req)
+      actionActor(req), ...recoveryArgs(req)
     );
     return res.json({ ok: true, action: 'verify_cash_deposit', result });
   } catch (err) {
@@ -256,7 +345,7 @@ router.post('/market/:marketCode/deposits/:depositRef/dispute', requireVerificat
       req.params.depositRef,
       req.body || {},
       req.workspaceMarket,
-      actionActor(req)
+      actionActor(req), ...recoveryArgs(req)
     );
     return res.json({ ok: true, action: 'dispute_cash_deposit', result });
   } catch (err) {
@@ -275,20 +364,69 @@ function custodyHandler(action, run) {
   };
 }
 
+// Lecture de sa propre preuve, sous les mêmes capacités que le geste.
+function readReceiptOperation(type) {
+  return async (req,res,next)=>{
+    try {
+      const custody=require('../services/cash-custody-service');
+      const proof=await custody.receiptOperationProof(db,{actorId:req.user.id,marketId:req.workspaceMarket.id,operationKey:req.params.operationKey,type});
+      if(!proof)return res.status(404).json({code:'custody_operation_not_found',error:'Opération introuvable.'});
+      res.set('Cache-Control','private, no-store');
+      return res.json({market:req.workspaceMarket.code,market_id:req.workspaceMarket.id,actor_id:req.user.id,proof});
+    }catch(error){return sendWorkspaceError(error,res,next);}
+  };
+}
+router.get('/market/:marketCode/custody/receipt/operation/:operationKey', requireCustodyAction, requireCustodyReceiveRead, readReceiptOperation('receipt'));
+router.get('/market/:marketCode/custody/control/operation/:operationKey', requireVerificationAction, requireFinanceActRead, readReceiptOperation('control'));
+
 router.post('/market/:marketCode/custody/:depositRef/receipt', requireCustodyAction, requireCustodyReceive, custodyHandler('record_custody_receipt',
-  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.receiveTransfer(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/:depositRef/control', requireVerificationAction, requireFinanceAct, custodyHandler('control_final_reception',
-  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.controlFinal(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/:depositRef/reversal', requireCentralAuthority, custodyHandler('reverse_custody_receipt',
-  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.reverseReceipt(req.params.depositRef, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
+
+router.get('/market/:marketCode/custody/losses/:lossId', requireCentralAuthority, async (req, res, next) => {
+  try {
+    const custody = require('../services/cash-custody-service');
+    const proof = await custody.lossProof(db, req.workspaceMarket.id, req.params.lossId);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ market: req.workspaceMarket.code, actor_id: req.user.id, proof });
+  } catch (error) {
+    return sendWorkspaceError(error, res, next);
+  }
+});
 
 router.post('/market/:marketCode/custody/losses', requireCentralAuthority, custodyHandler('decide_custody_loss',
-  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.decideLoss(req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
 router.post('/market/:marketCode/custody/losses/:lossId/reversal', requireCentralAuthority, custodyHandler('reverse_custody_loss',
-  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req))));
+  req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
+
+// Same existing authority as each writer, without mutation-audit on the guard.
+// The terminal decision itself is the durable fact, not a financial event.
+function closeCashOperation(type){
+  return async(req,res,next)=>{
+    try{
+      const closure=require('../services/cash-operation-closure');
+      const terminal=await db.withTransaction(async client=>{
+        await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        return closure.close(client,{type,key:req.get('Idempotency-Key'),actor:req.user.id,market:req.workspaceMarket.id,expectedActor:req.get('X-Custody-Actor'),body:req.body});
+      });
+      res.set('Cache-Control','private, no-store');return res.json({market:req.workspaceMarket.code,terminal});
+    }catch(error){return sendWorkspaceError(error,res,next);}
+  };
+}
+router.post('/market/:marketCode/operations/declare/close',requireDepositAction,requireDepositProofMarketAccess,closeCashOperation('declare'));
+router.post('/market/:marketCode/operations/receipt/close',requireCustodyAction,requireCustodyReceiveRead,closeCashOperation('receipt'));
+router.post('/market/:marketCode/operations/control/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('control'));
+router.post('/market/:marketCode/operations/verify/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('verify'));
+router.post('/market/:marketCode/operations/dispute/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('dispute'));
+router.post('/market/:marketCode/operations/reversal/close',requireCentralAuthority,closeCashOperation('reversal'));
+router.post('/market/:marketCode/operations/loss/close',requireCentralAuthority,closeCashOperation('loss'));
+router.post('/market/:marketCode/operations/reverse_loss/close',requireCentralAuthority,closeCashOperation('reverse_loss'));
 
 module.exports = router;
 module.exports._test = {
@@ -299,6 +437,7 @@ module.exports._test = {
   requireWorkspaceReadAccess,
   requireDepositMarketAccess,
   requireCentralAuthority,
+  cashActionAuthority,
   actionActor,
   sendWorkspaceError,
 };

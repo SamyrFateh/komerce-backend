@@ -1,0 +1,153 @@
+/* Shared composition for the V43 shell and its independently mounted modules. */
+body:has(> header #km-global-navigation) > header {
+  box-sizing: border-box;
+  min-height: var(--km-shell-height);
+  padding: 6px var(--km-page-gutter);
+  gap: var(--km-content-gap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  background: var(--km-color-nav);
+}
+.km-brand { display: block; width: 132px; max-height: 28px; object-fit: contain; object-position: left; }
+#km-global-navigation { flex: 1 1 320px; min-width: 0; }
+#km-global-navigation .km-domains,
+body > #nav .km-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#km-global-navigation button,
+body > #nav .km-destinations button {
+  min-height: var(--km-control-height);
+  padding: 4px 10px;
+}
+#km-global-navigation button { border: 0; border-radius: 6px; background: transparent; color: inherit; }
+#km-global-navigation button.active { background: var(--km-color-nav-active); }
+body > #nav:has(.km-destinations) { padding: 0; }
+body > #nav .km-destinations {
+  box-sizing: border-box;
+  min-height: var(--km-subnav-height);
+  padding: 2px var(--km-page-gutter);
+}
+body > #integrated-stage:not([hidden]) { padding: 0; }
+#integrated-stage.hub-direct .integrated-toolbar { display: none; }
+body.km-compact-module > :is(main, #app) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 0 var(--km-page-gutter) var(--km-page-gutter);
+}
+.km-compact-hero {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: var(--km-hero-min-height);
+  gap: 8px var(--km-content-gap);
+  margin: 0 0 var(--km-content-gap);
+  padding: 6px 0;
+  min-width: 0;
+}
+.km-compact-hero > * { min-width: 0; }
+.km-compact-hero :is(h1, .title) {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.km-compact-hero :is(.sub, .eyebrow) { font-size: 12px; line-height: 1.3; }
+.km-compact-hero :is(button, select, summary) { min-height: var(--km-control-height); }
+.km-compact-context { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.km-compact-context:empty { display: none; }
+.km-market { display: inline-flex; align-items: center; min-width: 0; }
+.km-market > select {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.km-market-trigger, .km-market-option, .km-market-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+.km-market-trigger, .km-market-option, .km-compact-context select {
+  min-height: var(--km-control-height);
+  border: 1px solid var(--km-color-line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--km-color-surface);
+  color: var(--km-color-ink);
+}
+.km-market img, .km-market-label img { width: 18px; height: 12px; object-fit: contain; flex: none; }
+.km-market-list {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  min-width: min(190px, calc(100vw - 16px));
+  border: 1px solid var(--km-color-line);
+  border-radius: 6px;
+  padding: 4px;
+  background: var(--km-color-surface);
+  color: var(--km-color-ink);
+  overflow: auto;
+}
+.km-market-list:popover-open { display: grid; gap: 4px; }
+.km-market-option { width: 100%; }
+.km-market-option[aria-selected="true"] { border-color: var(--km-color-brand); }
+.km-market :focus-visible, .km-compact-context :focus-visible, #km-global-navigation :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+body:has(> header #km-global-navigation) > header {
+  height: auto;
+  overflow: visible;
+  color: var(--km-color-surface);
+  border: 0;
+}
+body > #nav:has(.km-destinations) { top: var(--km-shell-rendered-height, var(--km-shell-height)); }
+body > #nav .km-destinations { overflow: visible; }
+body > #nav .km-destinations button { padding-block: 4px; }
+#km-global-navigation ~ .grow { display: none; }
+.km-market[hidden], header.km-market-in-module > .km-market,
+header.km-period-in-module > #period { display: none; }
+.km-compact-return {
+  display: flex;
+  padding-block: 4px;
+}
+.km-compact-return > .km-compact-context { margin-inline-start: 0; }
+.km-compact-return button { min-height: var(--km-control-height); }
+body:has(> header #km-global-navigation) > header .profile { display: inline; color: inherit; }
+.km-compact-hero label.pill:has(.km-market) {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  gap: 6px;
+}
+[data-compact-back] {
+  min-width: var(--km-control-height);
+  border: none;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--km-color-ink);
+  font-size: 18px;
+}
+@media (max-width: 1100px) {
+  #km-global-navigation { order: 1; flex-basis: 100%; }
+}
+.km-compact-hero:has(.km-compact-shortcuts) > .grow { flex: 0 1 auto; }
+.km-compact-hero .km-compact-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  order: 1;
+}
+.km-compact-hero:has(.km-compact-shortcuts) > :is(.pill, .km-compact-context) { order: 2; }
+.km-compact-hero:has(.km-compact-shortcuts) > .pill:nth-of-type(2) { margin-inline-start: auto; }
+.km-compact-hero [data-compact-period-label] { display: none; }
