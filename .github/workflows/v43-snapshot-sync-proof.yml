@@ -1,0 +1,109 @@
+name: V43 — snapshot synchronization proof
+on:
+  pull_request:
+    branches:
+      - feat/v43-r1-raccordement-integral
+    paths:
+      - '.github/workflows/v43-snapshot-sync-proof.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fa30278fe47268096bbdfae9e00a8d9836f53e6a'
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Confirm exact candidate
+        run: test "$(git rev-parse HEAD)" = "fa30278fe47268096bbdfae9e00a8d9836f53e6a"
+      - name: Unit regressions
+        run: npx jest --config jest.unit.config.js --runInBand --forceExit --no-coverage --runTestsByPath tests/unit/ci-migrate.test.js tests/unit/audit-golden-staging-deep-clean.test.js tests/unit/arch-header-sql-declarations.test.js tests/unit/staging-reset-classification.test.js
+      - name: Governance and canonical preflight
+        run: |
+          npm run arch:gen
+          node scripts/arch-header-sql-check.js
+          node scripts/ci-refresh-governance-projections.js
+          npm run business-graph:ratchet-check
+          npm run business-graph:disposition-check
+          node scripts/feature-360-check.js
+          npm run pr:preflight -- --quick --base a8268a9527dcb98e88cb7fd5f4601a12003daec0
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: komerce
+          POSTGRES_PASSWORD: komerce
+          POSTGRES_DB: komerce_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U komerce -d komerce_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://komerce:komerce@localhost:5432/komerce_test
+      KOMERCE_DISABLE_CRONS: 'true'
+      JWT_SECRET: ci-test-jwt-secret
+      ADMIN_PASSWORD: ci-test-admin-password
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      QR_SECRET: ci-test-qr-secret
+      AUTHKEY_API_KEY: ci-test-authkey
+      PAYPAL_CLIENT_ID: ci-test-paypal-client
+      PAYPAL_CLIENT_SECRET: ci-test-paypal-secret
+      PAYPAL_WEBHOOK_ID: ci-test-paypal-webhook
+      META_WA_APP_SECRET: ci-test-meta-secret
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fa30278fe47268096bbdfae9e00a8d9836f53e6a'
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Reproduce actual snapshot and CI bootstrap
+        run: |
+          test "$(git rev-parse HEAD)" = "fa30278fe47268096bbdfae9e00a8d9836f53e6a"
+          PGPASSWORD=komerce psql -v ON_ERROR_STOP=1 -h localhost -U komerce -d komerce_test -f docs/db/railway-live-schema.sql
+          node scripts/ci-db-bootstrap.js
+          PGPASSWORD=komerce psql -v ON_ERROR_STOP=1 -h localhost -U komerce -d komerce_test -c "SELECT filename, checksum FROM schema_migrations WHERE filename IN ('465_hub_box_departure_proof.sql','466_finance_operation_closures.sql') ORDER BY filename"
+      - name: Verify the exact live-snapshot recognition is not a blanket exemption
+        run: |
+          node - <<'NODE'
+          const db = require('./db');
+          const { POST_SNAPSHOT_PROBES } = require('./scripts/ci-migrate');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const c = await db.getClient();
+            try {
+              await c.query('BEGIN');
+              const probe = POST_SNAPSHOT_PROBES['465_hub_box_departure_proof.sql'];
+              assert.equal(await probe(c), true);
+              await c.query('ALTER TABLE public.hub_box_custody_scans DROP COLUMN transport_evidence');
+              assert.equal(await probe(c), false);
+              await c.query('ROLLBACK');
+              await c.query('BEGIN');
+              await c.query('ALTER TABLE public.hub_box_custody_scans DROP CONSTRAINT hub_box_custody_scans_event_type_check');
+              assert.equal(await probe(c), false);
+              await c.query('ROLLBACK');
+            } finally { c.release(); await db.pool.end(); }
+          })().catch(e => { console.error(e); process.exit(1); });
+          NODE
