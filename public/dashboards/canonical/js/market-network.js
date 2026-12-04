@@ -190,7 +190,7 @@
     return card;
   }
 
-  function renderRelaisItem(relais, marketCode, canUpdate, canSuspend, refresh, agents = [], islandOptions = []) {
+  function renderRelaisItem(relais, marketCode, canUpdate, canSuspend, refresh, agents = [], islandOptions = [], canInvite = false) {
     const card = el('article', 'kmc-team-member');
     const head = el('div', 'kmc-team-member-head');
     const copy = el('div', 'kmc-team-member-copy');
@@ -201,6 +201,27 @@
     card.appendChild(head);
 
     if(canUpdate){const edit=el('details');edit.appendChild(el('summary','','Modifier les coordonnées'));edit.appendChild(renderRelaisCreateForm(marketCode,true,refresh,islandOptions,relais));card.appendChild(edit);}
+    if (relais.is_active && canInvite && requestImpl) {
+      const form=el('details');form.appendChild(el('summary','','Inviter un nouvel agent relais'));
+      const inputs={};
+      for(const [key,label,type] of [['full_name','Nom complet','text'],['email','Email professionnel','email'],['phone','Téléphone (facultatif)','tel']]){
+        const wrap=el('label','kmc-team-capability',label),input=global.document.createElement('input');
+        input.type=type;input.className='kmc-team-input';wrap.appendChild(input);form.appendChild(wrap);inputs[key]=input;
+      }
+      const submit=el('button','kmc-workspace-action','Créer et inviter'),status=el('p','kmc-team-help');
+      submit.type='button';status.setAttribute('role','status');
+      submit.addEventListener('click',async()=>{
+        const body=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
+        if(!body.full_name||!body.email||!global.confirm('Créer uniquement un agent pour le relais '+relais.name+' ? Le destinataire choisira son mot de passe.'))return;
+        submit.disabled=true;
+        try{
+          const result=await request('/api/market-delegation/markets/'+encodeURIComponent(marketCode)+'/network/relais/'+encodeURIComponent(relais.id)+'/agents/invite',{method:'POST',body});
+          global.alert(result.invitation_sent===true?'Identité créée et invitation confiée au service email. Réception non prouvée.':'Identité créée. Envoi de l’invitation non confirmé ; faire vérifier par l’Admin, sans recréer le compte.');
+          await refresh();
+        }catch(e){status.textContent=e.message;submit.disabled=false;}
+      });
+      form.appendChild(submit);form.appendChild(status);card.appendChild(form);
+    }
     if (relais.is_active && canUpdate && agents.length) {
       const row = el('div', 'kmc-team-form-row');
       const select = global.document.createElement('select');
@@ -429,7 +450,7 @@
 
         const list = el('div', 'kmc-team-list');
         if (!(relaisData.relais || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun relais dans ce Market ID.'));
-        (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents, relaisData.island_options || [])));
+        (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents, relaisData.island_options || [],relaisData.can_invite_agent===true)));
         section.appendChild(list);
       } else if (relaisError && relaisError !== 'absent') {
         section.appendChild(el('div', 'kmc-team-empty', `${relaisError.message}${relaisError.code ? ` · ${relaisError.code}` : ''}`));

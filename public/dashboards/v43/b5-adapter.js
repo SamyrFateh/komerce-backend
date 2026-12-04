@@ -231,6 +231,11 @@ function managementPlan(market,kind,url,method,body,receipt,before){
   const active=p[3]==='activate';
   return plan(reader,[relay?(active?'network.update':'network.suspend'):'provider.manage'],d=>d[rows]?.some(x=>x.id===p[2]&&(relay?x.is_active===active:x.status===(active?'active':'suspended'))));
  }
+ if(relay&&method==='POST'&&p.length===5&&p[3]==='agents'&&p[4]==='invite'&&typeof body?.full_name==='string'&&typeof body?.email==='string'){
+  return {url:prefix+'network/relais-agents',authorityUrl:prefix+reader,capabilities:['network.update'],requiresInvitation:true,
+    verify:d=>uuid(receipt?.user_id)&&receipt.role==='agent_relais'&&receipt.relais_id===p[2]&&receipt.assignment_id===before?.assignment_id&&
+      Array.isArray(d?.agents)&&d.agents.some(x=>x.id===receipt.user_id&&x.relais_id===p[2]&&x.email===body.email.trim().toLowerCase()&&x.full_name===body.full_name.trim())};
+ }
  if(relay&&method==='POST'&&p.length===4&&p[3]==='agents'&&uuid(body?.user_id)){
   return {url:prefix+'network/relais-agents',authorityUrl:prefix+reader,capabilities:['network.update'],verify:d=>Array.isArray(d?.agents)&&d.agents.some(x=>x.id===body.user_id&&x.relais_id===p[2])};
  }

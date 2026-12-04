@@ -10,7 +10,7 @@
  * @used-by       bootstrap/api-routes.js, market operator dashboard
  * @db-read       none
  * @db-write      none
- * @db-write-via:market-delegation-network-service relais
+ * @db-write-via:market-delegation-network-service relais, users, assignment_memberships, membership_capabilities, credential_action_tokens
  * @db-write-via:market-delegation-service market_delegation_audit
  * @db-txn        explicit
  * @doctrine      capabilities_authorize_network_actions, client_market_id_never_authority, suspend_not_delete
@@ -22,6 +22,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { sendCredentialLink } = require('../services/credential-invitation-email');
 const { islandOptionsFor } = require('../services/relais-mutation-service');
 const { authenticate } = require('../middleware/auth');
 const {
@@ -33,6 +34,8 @@ const {
   setRelaisActive,
   listRelaisAgents,
   assignAgentToRelais,
+  inviteRelayAgent,
+  canInviteRelayAgent,
 } = require('../services/market-delegation-network-service');
 
 function correlationId(req) {
@@ -83,12 +86,14 @@ router.get('/markets/:marketCode/network/relais', authenticate, async (req, res,
         capability: 'network.read',
       });
       const relais = await listRelais(client, { marketId: authz.market_id });
-      return { authz, relais };
+      const canInvite=req.headers?.['x-delegation-actor']!==undefined&&await canInviteRelayAgent(client,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role});
+      return { authz, relais, canInvite };
     });
     res.json({
       market: { code: result.authz.market_code, name: result.authz.market_name, currency: result.authz.currency },
       assignment_id: result.authz.assignment_id,
       actor_capabilities: result.authz.capabilities,
+      ...(req.headers?.['x-delegation-actor']!==undefined?{can_invite_agent:result.canInvite}:{}),
       // Valeurs d'île admises par le routage ; vide hors marché insulaire (alors island_code est sans objet).
       island_options: islandOptionsFor(result.authz.market_code),
       relais: result.relais,
@@ -221,6 +226,26 @@ router.post('/markets/:marketCode/network/relais/:relaisId/activate', authentica
   } catch (error) {
     if (sendDelegationError(res, error)) return;
     next(error);
+  }
+});
+
+router.post('/markets/:marketCode/network/relais/:relaisId/agents/invite', authenticate, async (req, res, next) => {
+  try {
+    const result=await withTransaction(client=>inviteRelayAgent(client,{
+      marketCode:req.params.marketCode,relaisId:req.params.relaisId,actorUserId:req.user.id,actorRole:req.user.role,
+      expectedActor:req.headers['x-delegation-actor'],expectedAssignment:req.headers['x-delegation-assignment'],
+      correlationId:req.headers['x-correlation-id'],body:req.body,
+    }));
+    // No repeat email on a replay, and never expose the activation token.
+    let invitationSent=null;
+    if(!result.replayed){
+      try{invitationSent=!!(await sendCredentialLink({email:result.email,token:result.token,purpose:'account_activation'})).sent;}catch{invitationSent=false;}
+    }
+    res.set('Cache-Control','private, no-store');
+    res.status(result.replayed?200:201).json({success:true,...result.fact,replayed:result.replayed,invitation_sent:invitationSent});
+  }catch(error){
+    if(error.code==='23505')return res.status(409).json({code:'RELAY_INVITE_DUPLICATE',error:'Identité ou référence déjà existante.'});
+    if(!sendDelegationError(res,error))next(error);
   }
 });
 
