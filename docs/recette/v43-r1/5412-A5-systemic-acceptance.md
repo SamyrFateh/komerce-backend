@@ -48,3 +48,9 @@ Pour chaque étape : SHA exact, environnement, rôle/grant effectif, référence
 
 ## Coordination
 Comparaison au 04/12 00:50 Paris des SHA e360c6e et Finance 494ffacae4852a60c2a3f9069f461c5ccab838a2, tous deux par rapport à 6d38e10dac6ad46c277951a983c59c7fa58284c4 : quatre chemins partagés (public/dashboards/v43/v43-data.js, scripts/v43-front-build.js, services/session-capabilities-service.js, tests/unit/session-capabilities.test.js). Refaire la comparaison sur les têtes exactes avant report ; cette intersection n'établit pas à elle seule un conflit textuel. Aucun report, déploiement ou certification autorisé par cette matrice.
+
+## Avancement de code — f1442c78 (non certifié)
+
+G01 est raccordé : le mode opt-in `?recette_checkout=1` de la boutique prépare la clé d’idempotence effectivement utilisée par le checkout (clé dédiée mobile money le cas échéant), sans créer de commande. L’observateur saisit la référence exacte en mémoire, marché verrouillé, puis fige NOT_OBSERVED uniquement avant création. Cette absence n’est pas une preuve terminale de non-exécution. Le GET privé de corrélation exige l’autorité Commande 360, lit acheteur/clé/marché et le commit réel ; après création, vérifie le rail et la référence, puis lit les projections autorisées Hub, Opérations et communications en parallèle. Le registre et l’acquittement applicatif horodaté sont distincts de la livraison externe. Les clés ne figurent pas dans l’URL. Les changements d’identité, de droit, de rail ou une lecture divergente effacent l’avant. 42 assertions isolées réussies ; validation Jest, PostgreSQL, Chromium, contrat généré et parcours réel restant à faire.
+
+Le retour des capacités `contextual` est raccordé au GET session ; conserver également `sourcingWrite` de convergence lors de la composition. Ouvertures exactes G06–G10 non clôturées. Aucun verdict de certification, aucun report ni bascule staging.
