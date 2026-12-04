@@ -36,6 +36,7 @@ const {
   replaceTeamMemberCapabilities,
   revokeTeamMember,
   revokeInvitation,
+  authorizeTeamOperation, recordTeamOperation, readTeamOperation,
 } = require('../services/market-delegation-team-service');
 
 function correlationId(req) {
@@ -81,6 +82,20 @@ async function authorization(client, req, capability) {
   });
 }
 
+// Legacy callers retain the existing contract. The prepared V43 path must bind
+// the server-authorized mandate before any writer is called.
+function teamOperationArgs(req,operation,targetId){
+  return {marketCode:req.params.marketCode,actorUserId:req.user.id,expectedActor:req.headers['x-delegation-actor'],expectedAssignment:req.headers['x-delegation-assignment'],correlationId:req.headers['x-correlation-id'],operation,targetId};
+}
+async function preparedTeamWrite(client,req,authz,operation,targetId){
+  if(req.headers['x-delegation-assignment']===undefined)return null;
+  const {preparation:p}=await authorizeTeamOperation(client,{...teamOperationArgs(req,operation,targetId),forWrite:true});
+  if(p.scope.assignment_id!==authz.assignment_id||p.scope.membership_id!==authz.membership_id){
+    const error=new Error('Mandat ou acteur modifié.');error.code='TEAM_OPERATION_SCOPE_CHANGED';error.status=409;throw error;
+  }
+  return p;
+}
+
 router.get('/central/team-matrix', authenticate, requireAdmin, requireDashboardGlobalAuthority, async (req, res, next) => {
   try {
     res.set('Cache-Control', 'private, no-store');
@@ -94,6 +109,10 @@ router.get('/central/team-matrix', authenticate, requireAdmin, requireDashboardG
 router.get('/markets/:marketCode/team', authenticate, async (req, res, next) => {
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
+    if(req.headers['x-recovery-team-operation']!==undefined){
+      const recovery=await withTransaction(client=>readTeamOperation(client,teamOperationArgs(req,req.headers['x-recovery-team-operation'],req.headers['x-recovery-team-target']??null)));
+      res.set('Cache-Control','private, no-store');return res.json(recovery);
+    }
     const result = await withTransaction(async (client) => {
       const authz = await resolveCanonicalMarketRead(resolveAuthorization, client, {
         userId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode, primaryCapability: 'team.read',
@@ -131,6 +150,7 @@ router.post('/markets/:marketCode/team/invitations', authenticate, async (req, r
     const { email, capabilities = [] } = req.body || {};
     const result = await withTransaction(async (client) => {
       const authz = await authorization(client, req, 'team.invite');
+      const prepared=await preparedTeamWrite(client,req,authz,'invite',null);
       const invited = await inviteTeamMember(client, {
         assignmentId: authz.assignment_id,
         actorUserId: req.user.id,
@@ -142,6 +162,7 @@ router.post('/markets/:marketCode/team/invitations', authenticate, async (req, r
       if (invited.kind === 'membership') {
         await projectAssignment(client, authz.assignment_id);
       }
+      await recordTeamOperation(client,prepared,{outcome:invited.kind,objectId:invited.kind==='membership'?invited.membership?.id:invited.invitation?.id});
       return invited;
     });
 
@@ -204,6 +225,7 @@ router.put('/markets/:marketCode/team/:membershipId/capabilities', authenticate,
         error.status = 403;
         throw error;
       }
+      const prepared=await preparedTeamWrite(client,req,authz,'capabilities',req.params.membershipId);
       const updated = await replaceTeamMemberCapabilities(client, {
         assignmentId: authz.assignment_id,
         membershipId: req.params.membershipId,
@@ -212,6 +234,7 @@ router.put('/markets/:marketCode/team/:membershipId/capabilities', authenticate,
         correlationId: correlationId(req),
       });
       await projectAssignment(client, authz.assignment_id);
+      await recordTeamOperation(client,prepared,{outcome:'capabilities',objectId:updated.membership?.id});
       return updated;
     });
     res.json({ success: true, ...result });
@@ -226,6 +249,7 @@ router.delete('/markets/:marketCode/team/:membershipId', authenticate, async (re
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const revoked = await withTransaction(async (client) => {
       const authz = await authorization(client, req, 'team.revoke');
+      const prepared=await preparedTeamWrite(client,req,authz,'revoke_member',req.params.membershipId);
       const result = await revokeTeamMember(client, {
         assignmentId: authz.assignment_id,
         membershipId: req.params.membershipId,
@@ -233,6 +257,7 @@ router.delete('/markets/:marketCode/team/:membershipId', authenticate, async (re
         correlationId: correlationId(req),
       });
       await projectAssignment(client, authz.assignment_id);
+      await recordTeamOperation(client,prepared,{outcome:'revoked_membership',objectId:result?.id});
       return result;
     });
     res.json({ success: true, revoked });
@@ -247,13 +272,16 @@ router.delete('/markets/:marketCode/team/invitations/:invitationId', authenticat
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const revoked = await withTransaction(async (client) => {
       const authz = await authorization(client, req, 'team.revoke');
-      return revokeInvitation(client, {
+      const prepared=await preparedTeamWrite(client,req,authz,'revoke_invitation',req.params.invitationId);
+      const result=await revokeInvitation(client, {
         assignmentId: authz.assignment_id,
         invitationId: req.params.invitationId,
         actorUserId: req.user.id,
         actorMembershipId: authz.membership_id,
         correlationId: correlationId(req),
       });
+      await recordTeamOperation(client,prepared,{outcome:'revoked_invitation',objectId:result?.id});
+      return result;
     });
     res.json({ success: true, revoked });
   } catch (error) {

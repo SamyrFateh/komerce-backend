@@ -177,3 +177,59 @@ async function centralLeadRecoveryFixture(source,server,assert){
 test('A3 : preuve historique exacte de remplacement sans réécriture ni données libres',async()=>{
  await centralLeadRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-provisioning-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function teamOperationRecoveryFixture(front,server,assert){
+ const U='11111111-1111-4111-8111-111111111111',A='22222222-2222-4222-8222-222222222222',T='33333333-3333-4333-8333-333333333333',K='44444444-4444-4444-8444-444444444444',M='55555555-5555-4555-8555-555555555555';
+ const a=server.indexOf('const TEAM_OPERATION_UUID='),b=server.indexOf('module.exports =',a);
+ let scope=A,caps=['team.read','team.invite','team.grant','team.revoke'],rows=[],locked=true,queries=[],audits=[];
+ const core=Function('requireExecutor','delegationError','resolveAuthorization','audit',server.slice(a,b)+'\nreturn {authorizeTeamOperation,recordTeamOperation,readTeamOperation};')(x=>x,(code,msg,status)=>Object.assign(Error(msg),{code,status}),async(db,o)=>{if(!caps.includes(o.requiredCapability))throw Error('denied');return {assignment_id:scope,market_id:M,market_code:'KM',membership_id:U,lifecycle_status:'ACTIVE',capabilities:caps};},async(db,o)=>{audits.push(o);rows=[{payload_after:o.after}];});
+ const db={query:async(sql,params)=>{queries.push({sql,params});return {rows:sql.includes('FOR SHARE')?(locked?[{id:A}]:[]):rows};}};
+ const args={marketCode:'KM',actorUserId:U,expectedActor:U,expectedAssignment:A,correlationId:K};
+ for(const [operation,targetId,outcome] of [['invite',null,'membership'],['invite',null,'invitation'],['capabilities',T,'capabilities'],['revoke_member',T,'revoked_membership'],['revoke_invitation',T,'revoked_invitation']]){
+  rows=[];const input={...args,operation,targetId};
+  assert((await core.readTeamOperation(db,input)).team_recovery===null,'absence not a terminal fact');
+  const {preparation}=await core.authorizeTeamOperation(db,{...input,forWrite:true});
+  await core.recordTeamOperation(db,preparation,{outcome,objectId:T});
+  const proof=await core.readTeamOperation(db,input);
+  assert(proof.team_recovery.outcome===outcome&&proof.team_recovery.object_id===T,'exact fact '+outcome);
+  assert(Boolean(await error(()=>core.authorizeTeamOperation(db,{...input,forWrite:true}))),'duplicate blocked');
+  assert(Boolean(await error(()=>core.readTeamOperation(db,{...input,expectedActor:T}))),'actor refused');
+ }
+ const input={...args,operation:'capabilities',targetId:T};rows=[];
+ assert(queries.some(x=>x.sql.includes('pg_advisory_xact_lock')),'operation key serialized');
+ assert(audits.every(x=>x.action==='TEAM_OPERATION_COMMITTED'&&x.marketId===M&&!Object.hasOwn(x.after,'email')&&!Object.hasOwn(x.after,'token')),'audit minimal');
+ scope=T;assert(Boolean(await error(()=>core.readTeamOperation(db,input))),'mandate refused');scope=A;
+ caps=['team.read','team.grant'];assert(Boolean(await error(()=>core.readTeamOperation(db,input))),'revoke required');caps=['team.read','team.grant','team.revoke'];
+ locked=false;assert(Boolean(await error(()=>core.readTeamOperation(db,input))),'mandate lock');locked=true;
+ const x=fixture(),main=mk('main');main.querySelector=()=>main.children.find(n=>n.open)||null;
+ let mode='lost',request,posts=0,actorNow=U;
+ const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/team/invitations';
+ const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'invite',target_id:null,outcome:'invitation',object_id:T};
+ const window={KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/team',capabilities:['team.invite']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const fetch=async(u,o)=>{
+  if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
+  if(o.method==='POST'){posts++;throw Error('lost');}
+  if(o.headers?.['X-Recovery-Team-Operation']){
+   assert(u.endsWith('/team')&&!o.method&&o.headers['X-Correlation-Id']===K,'read-only exact correlation');
+   if(mode==='actor')actorNow=T;
+   return response({market:{code:'KM'},assignment_id:A,team_recovery:mode==='absent'?null:mode==='wrong'?{...fact,operation:'revoke_member'}:fact},mode==='denied'?403:200);
+  }
+  return response({market:{code:'KM'},assignment_id:A,actor_capabilities:['team.invite']});
+ };
+ const start=front.indexOf('async function openMarketManager('),end=front.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
+ const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',teamActions:true}},'markets',1,fetch,()=>{});
+ await open('team','KM');await error(()=>request(url,{method:'POST',body:{email:'private@example.invalid',capabilities:['team.read']}}));
+ const raw=x.storage.getItem(key);assert(raw&&!raw.includes('private@example.invalid'),'journal no PII');
+ main.querySelector().close();await open('team','KM');
+ const button=main.querySelector().children.find(n=>n.textContent==='Relire la preuve de gestion');
+ assert(button&&!button.hidden,'reopen team recovery');
+ for(const m of ['absent','wrong','denied','actor']){
+  mode=m;await button.listeners.click();assert(x.storage.getItem(key)===raw&&posts===1,'conservative '+m);actorNow=U;
+ }
+ mode='committed';await button.listeners.click();
+ assert(x.storage.getItem(key)===null&&posts===1,'release without repeat');
+ assert(main.querySelector().children.some(n=>n.textContent?.includes('Lien non récupéré')),'no recovered token claim');
+}
+test('A3 : preuve terminale équipe, quatre gestes et reprise sans nouvel envoi',async()=>{
+ await teamOperationRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-delegation-team-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});

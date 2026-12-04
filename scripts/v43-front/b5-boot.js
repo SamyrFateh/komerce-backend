@@ -354,7 +354,7 @@ async function openMarketManager(kind,code){
  };
  // Only the correlated invitation audit can release this journal, never a list match.
  const recoverButton=document.createElement('button');
- recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de création';recoverButton.hidden=true;
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent=kind==='team'?'Relire la preuve de gestion':'Relire la preuve de création';recoverButton.hidden=true;
  const relayPreparation=raw=>{
   try{
    const p=JSON.parse(raw);
@@ -363,14 +363,40 @@ async function openMarketManager(kind,code){
    return {...p,relais:match[2]};
   }catch{return null;}
  };
+ const teamPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   if(kind!=='team'||p?.kind!=='team'||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||typeof p.url!=='string'||!p.url.startsWith(prefix+'team/'))return null;
+   const parts=p.url.slice(prefix.length).split('/');
+   if(p.method==='POST'&&parts.length===2&&parts[1]==='invitations')return {...p,operation:'invite',target:null};
+   if(p.method==='PUT'&&parts.length===3&&validId(parts[1])&&parts[2]==='capabilities')return {...p,operation:'capabilities',target:parts[1]};
+   if(p.method==='DELETE'&&parts.length===2&&validId(parts[1]))return {...p,operation:'revoke_member',target:parts[1]};
+   if(p.method==='DELETE'&&parts.length===3&&parts[1]==='invitations'&&validId(parts[2]))return {...p,operation:'revoke_invitation',target:parts[2]};
+   return null;
+  }catch{return null;}
+ };
+ const recoveryPreparation=raw=>relayPreparation(raw)||teamPreparation(raw);
  recoverButton.addEventListener('click',async()=>{
   if(busy||!current()||!storage||!locks||!actor)return;
   busy=true;close.disabled=true;recoverButton.disabled=true;
   try{
    await locks.request(storeKey,{mode:'exclusive'},async()=>{
     await identity();
-    const raw=pending(),p=relayPreparation(raw);
+    const raw=pending(),p=recoveryPreparation(raw);
     if(!p)throw Error('Préparation de reprise invalide.');
+    if(p.operation){
+     const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Team-Operation':p.operation,...(p.target?{'X-Recovery-Team-Target':p.target}:{})};
+     const response=await fetch(prefix+'team',{credentials:'same-origin',cache:'no-store',headers});
+     const data=await response.json().catch(()=>null),fact=data?.team_recovery;
+     const outcomes={invite:['membership','invitation'],capabilities:['capabilities'],revoke_member:['revoked_membership'],revoke_invitation:['revoked_invitation']};
+     if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.operation!==p.operation||fact.target_id!==p.target||!outcomes[p.operation].includes(fact.outcome)||!validId(fact.object_id)||(p.target!==null&&fact.object_id!==p.target))
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+     await identity();
+     if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+     storage.removeItem(storeKey);recoverButton.hidden=true;
+     status.textContent='Gestion confirmée par audit · '+fact.object_id+' · '+(fact.outcome==='invitation'?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+     return;
+    }
     const response=await fetch(prefix+'network/relais',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Relay':p.relais}});
     const data=await response.json().catch(()=>null),fact=data?.invitation_recovery;
     if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.relais_id!==p.relais||fact.role!=='agent_relais'||!validId(fact.user_id)||!validId(fact.membership_id)||fact.invitation_sent!==null)
@@ -416,7 +442,7 @@ async function openMarketManager(kind,code){
     storage.removeItem(storeKey);status.textContent='État relu sur le marché '+code+'.';
     return receipt;
    });
-  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;recoverButton.hidden=!(storage&&relayPreparation(pending()));}throw e;}
+  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;recoverButton.hidden=!(storage&&recoveryPreparation(pending()));}throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
@@ -426,7 +452,7 @@ async function openMarketManager(kind,code){
  try{
   actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
   if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
-  if(pending()){status.textContent=pendingMessage();recoverButton.hidden=!relayPreparation(pending());}
+  if(pending()){status.textContent=pendingMessage();recoverButton.hidden=!recoveryPreparation(pending());}
  }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
  component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
