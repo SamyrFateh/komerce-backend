@@ -3,12 +3,11 @@
   'use strict';
   const main = document.getElementById('main');
   const portalEntry = /^\/admin\/?$/.test(window.location?.pathname || '');
-  // Ces trois postes ont encore des lectures/gestes non raccordés à V43.
+  // Ces deux postes ont encore des lectures/gestes non raccordés à V43.
   // Compatibilité temporaire sur la porte commune uniquement, jamais un droit.
   const compatibilityLanding = new Map([
     ['finance', '/admin/workspaces/accounting'],
     ['sourcing', '/admin/import-runtime'],
-    ['support', '/admin/pilotage'],
   ]);
   let entryUser = null;
   const fetchJson = async url => {

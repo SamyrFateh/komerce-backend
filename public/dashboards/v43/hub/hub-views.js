@@ -266,7 +266,11 @@
       +'<table><thead><tr>'+columns.map(column=>'<th>'+E(column)+'</th>').join('')+'</tr></thead><tbody>'
       +(rows.length?rows.map(row=>'<tr><td>'+(row.reference?'<button type="button" data-hub-consult-detail="'+E(row.market+'|'+row.reference)+'"'+disabled+'>'+E(row.reference)+'</button>':'Non projeté')+'</td>'
        +[row.market,row.phase,row.status,row.expected].map(cell=>'<td>'+E(cell??'Non projeté')+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="5">Aucune commande dans ce périmètre.</td></tr>')
-      +'</tbody></table>'+(detail?'<section class="card"><h3>'+E(detail.reference)+' · '+E(detail.market)+'</h3><dl>'+facts.map(([label,key])=>'<dt>'+E(label)+'</dt><dd>'+E(detail[key]??'Non projeté')+'</dd>').join('')+'</dl></section>':'')+'</section>';
+      +'</tbody></table>'+(detail?'<section class="card"><h3>'+E(detail.reference)+' · '+E(detail.market)+'</h3><dl>'+facts.map(([label,key])=>{
+        const note=detail.stageNotes?.[key];
+        return '<dt>'+E(label)+'</dt><dd>'+E(detail[key]??'Non projeté')
+          +(note?'<br><small>'+E(note)+'</small>':'')+'</dd>';
+      }).join('')+(detail.stageNotes?.labels?'<dt>Étiquettes</dt><dd>'+E(detail.stageNotes.labels)+'</dd>':'')+'</dl></section>':'')+'</section>';
   }
   const api = { boardConsultation, purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;

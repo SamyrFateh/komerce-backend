@@ -71,3 +71,9 @@ Les quatre lanceurs de démonstration « Tester le poste Transitaire » sont cla
 ### Contrôle Chromium des portes
 
 Cinq scénarios isolés reproduisent la navigation. Sur `/admin`, Finance, Sourcing et Support prennent encore leur repli historique. Sur `/admin/v43`, Finance avec grant ouvre Finance & comptabilité, Sourcing avec grant ouvre Sourcing & import, Support ouvre le Hub et dispose d'Aide. Sans autorité Finance ou Sourcing, le poste spécialisé n'est ni affiché ni monté. Les projections navigateur sont construites par le véritable sélecteur serveur de destinations avec des données simulées. Les scénarios démontrent l'entrée et le montage, aucun parcours métier complet ni retrait de repli.
+
+### Support depuis `/admin`
+
+La bascule Support est raccordée sur la branche Work. La navigation historique autorise le tableau global Hub et la documentation. Le tableau historique consomme `GET /api/hub/board` et les notes de synthèse par étape. L'ancien journal de suivi par étape réservé à admin, agent Hub et responsable marché ne s'ouvre pas pour Support. V43 reprend les notes serveur des étapes lors de l'ouverture du détail de la commande et filtre les champs non projetés.
+
+Le scénario Chromium sur API simulée ouvre `/admin` avec le profil Support, vérifie le montage du Hub en lecture seule et ouvre la Documentation. Un autre scénario vérifie la note d'étape, l'absence de lecture dossier et l'absence d'écriture. Les replis Finance et Sourcing sont toujours testés. Le parcours Support réel reste à inclure dans la certification staging.

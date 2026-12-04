@@ -48,7 +48,7 @@ test('porte /admin : 401 avant login redirige une seule fois vers la connexion',
 });
 test.each([
   ['admin', 'pilot'], ['market_operator', 'hub'], ['agent_hub', 'hub'],
-  ['agent_relais', 'relay'], ['agent_transitaire', 'shipping'],
+  ['agent_relais', 'relay'], ['agent_transitaire', 'shipping'], ['support', 'hub'],
 ])('porte /admin : %s utilise les seules destinations serveur', async (role, destination) => {
   const user = { role }, projected = { denied: false, role, destinations: [destination] };
   const fetchMock = jest.fn(async () => ({ ok: true, json: async () => user }));
@@ -62,7 +62,6 @@ test.each([
 test.each([
   ['finance', '/admin/workspaces/accounting'],
   ['sourcing', '/admin/import-runtime'],
-  ['support', '/admin/pilotage'],
 ])('compatibilité provisoire : %s conserve son poste historique', async (role, url) => {
   const load = jest.fn(), renderSpy = jest.fn(), replace = jest.fn();
   await boot({ pathname: '/admin', load, renderSpy, replace, fetchMock: jest.fn(async () => ({ ok: true, json: async () => ({ role }) })) });

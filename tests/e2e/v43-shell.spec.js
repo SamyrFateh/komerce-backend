@@ -74,8 +74,6 @@ const profileEntries = [
     caps: { financePosting: true, financeMarkets: ['KM'] }, domains: ['Opérations', 'Gestion', 'Aide'] },
   { role: 'sourcing', fallback: '/admin/import-runtime', title: 'Sourcing & import',
     caps: { sourcingWrite: true }, domains: ['Opérations', 'Offre', 'Aide'] },
-  { role: 'support', fallback: '/admin/pilotage', title: 'Hub',
-    caps: {}, domains: ['Opérations', 'Aide'] },
 ];
 for (const profile of profileEntries) {
   test(profile.role + ' : entrée historique et destinations V43 vérifiées séparément', async ({ page }) => {
@@ -91,6 +89,20 @@ for (const profile of profileEntries) {
     expect(writes).toEqual([]);
   });
 }
+
+test('support : /admin ouvre le Hub en lecture seule et propose la documentation', async ({ page }) => {
+  const reads = [], writes = [];
+  await mount(page, { me: 'support', entry: '/admin', markets: ['KM'], reads, writes });
+  await expect(page).toHaveURL(ORIGIN + '/admin');
+  await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
+  const hub = page.frameLocator('iframe[title="Hub"]');
+  await expect(hub.getByRole('heading', { name: 'Suivi des commandes au Hub' })).toBeVisible();
+  expect(reads.filter(url => url.startsWith('/api/hub/'))).toEqual(['/api/hub/board']);
+  await domains(page).filter({ hasText: 'Aide' }).click();
+  await expect(dests(page)).toHaveText(['Documentation']);
+  await expect(page.locator('iframe[title="Documentation"]')).toBeVisible();
+  expect(writes).toEqual([]);
+});
 
 for (const [role, caps] of [
   ['finance', { financePosting: false, financeMarkets: [] }],

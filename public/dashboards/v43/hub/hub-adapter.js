@@ -68,6 +68,7 @@
     return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
   const BOARD_READERS=Object.freeze(['agent_relais','finance','sourcing','support']);
+  const CONSULTATION_STAGES = ['po', 'supplier', 'reception', 'labels', 'cartons', 'departure', 'remaining'];
   async function boardConsultation(fetchJson,$caps) {
     if(!$caps)$caps=await fetchJson('/api/market-delegation/session/capabilities');
     if(!BOARD_READERS.includes($caps.role)||!$caps.destinations?.includes('hub'))return {denied:true};
@@ -78,7 +79,8 @@
     const safe=value=>typeof value==='string'?value:null;
     const rows=board.orders.filter(order=>order&&markets.includes(order.market)).map(order=>{
       const projected=Object.fromEntries(fields.map(key=>[key,safe(order[key])]));
-      return {...projected,market:order.market,phase:projected.current_phase,status:projected.current_status,expected:projected.current_expected};
+      const stageNotes=Object.fromEntries(CONSULTATION_STAGES.map(key=>[key,safe(order.stage_notes?.[key])]));
+      return {...projected,stageNotes,market:order.market,phase:projected.current_phase,status:projected.current_status,expected:projected.current_expected};
     });
     return {boardOnly:true,markets,rows};
   }
