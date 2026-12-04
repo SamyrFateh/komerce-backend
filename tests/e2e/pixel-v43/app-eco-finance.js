@@ -27,14 +27,27 @@ const journalReconciliation = () => ({ ok: true, checks: [{ name: 'order_payment
 const settlements = code => ({ market: { code, name: 'Marché ' + code, currency: 'XAF' }, assignment_id: 'a1', settlements: [{ id: 's1', amount: '100000', currency: 'XAF', source: 'HUB', source_reference: 'REF', status: 'PAID', requested_at: '2026-11-05T10:00:00Z', paid_at: '2026-11-06T10:00:00Z', payment_reference: 'PAY-1', received_at: null }] });
 const stripeProofs = (market='CM') => ({ market, period_basis:'order_created_at_utc', amount_basis:'stored_order_amounts', month: 11, year: 2026, count: 1, page: 1, limit: 25, total_count: 1, total_pages: 1, total_eur: 61, total_kmf: 30000, transactions: [{ komerce_reference: 'K-80', stripe_payment_id: 'pi_1', amount_eur: 61, amount_kmf: 30000, created_at: '2026-11-12T10:00:00Z', client_name: 'X', client_email: 'x@example.test', stripe_status: 'succeeded', stripe_amount_eur: 61 }] });
 
-async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null } = {}) {
+async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, relay = null, reads = [], writes = [], deny = {}, models = {}, financeModels = {}, workspaces = {}, proofs = null, caps = {}, entry = null } = {}) {
+  const origin = entry ? ORIGIN.replace(/^http:/, 'https:') : ORIGIN;
   const ms = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['pricing.read', 'finance.read'] })) : null);
-  await page.route(ORIGIN + '/**', async r => {
+  await page.route(origin + '/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname;
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + p); return r.fulfill({ status: 405, body: 'readonly' }); }
+    if (p === '/admin') return r.fulfill({ contentType: 'text/html', path: path.join(V43, 'index.html') });
+    if (p.startsWith('/dashboards/canonical/')) {
+      return r.fulfill({ path: path.join(V43, '../canonical', p.slice('/dashboards/canonical/'.length)) });
+    }
     if (p.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, p.slice('/dashboards/v43/'.length)) });
     if (p.startsWith('/api/')) reads.push(p + u.search);
-    if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: ms }); return r.fulfill({ status: c.status, json: c.json }); }
+    if (p === '/api/auth/me') {
+      return r.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role, full_name: 'Session Finance' } });
+    }
+    if (p === '/api/purchasing/supplier-payments/finance-queue') {
+      return role === 'finance' && caps.financePosting === true
+        ? r.fulfill({ json: { payments: [] } })
+        : r.fulfill({ status: 403, json: { code: 'forbidden' } });
+    }
+    if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: ms, ...caps }); return r.fulfill({ status: c.status, json: c.json }); }
     if (deny.all || (deny.prefix && p.startsWith(deny.prefix))) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
     const cash = /^\/api\/admin\/dashboard\/finance\/market\/([A-Z]{2})$/.exec(p);
     if (cash) return role === 'agent_relais' ? r.fulfill({ status: 403, json: { code: 'forbidden' } }) : r.fulfill({ json: financeModels[cash[1]] || { customer_cash: { available: false, reason: 'no_documented_customer_cash' } } });
@@ -44,7 +57,8 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     if (m) return role === 'admin' ? r.fulfill({ json: m[2] === 'settlements' ? settlements(m[1]) : hubInvoices(m[1]) }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     m = /^\/api\/admin\/workspaces\/accounting\/market\/([A-Z]{2})(?:\/journal\/(\w+))?$/.exec(p);
     if (m) {
-      if (!ms && role !== 'admin' && role !== 'agent_relais') return r.fulfill({ status: 403, json: { code: 'forbidden' } });
+      if (role === 'finance' && !caps.financeMarkets?.includes(m[1])) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
+      if (!ms && role !== 'admin' && role !== 'agent_relais' && role !== 'finance') return r.fulfill({ status: 403, json: { code: 'forbidden' } });
       if (!m[2]) return r.fulfill({ json: workspaces[m[1]] || workspace(m[1], role==='agent_relais') });
       if (role === 'agent_relais') return r.fulfill({ status: 403, json: { error: 'Le journal financier n’est pas accessible à ce rôle.' } });
       return r.fulfill({ json: { summary: journalSummary, movements: journalMovements, documents: journalDocuments, reconciliation: journalReconciliation }[m[2]]() });
@@ -52,7 +66,7 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     if (p === '/api/admin/finance/stripe-proofs') return role === 'admin' ? r.fulfill({ json: {...(proofs || stripeProofs(u.searchParams.get('market'))),market:u.searchParams.get('market'),month:Number(u.searchParams.get('month')),year:Number(u.searchParams.get('year'))} }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
-  await page.goto(ORIGIN + '/dashboards/v43/' + kind + '/index.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + (entry || '/dashboards/v43/' + kind + '/index.html'), { waitUntil: 'domcontentloaded' });
 }
 /** Marché à l'état initial du seed de la maquette (scénario de garde sans remise, aucun dépôt ni encaissement) : mêmes clés que le sérialiseur serveur. */
 const seedWorkspace = (code, name) => { const w = workspace(code); const z = o => Object.fromEntries(Object.keys(o).map(k => [k, typeof o[k] === 'number' ? 0 : o[k]]));

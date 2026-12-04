@@ -69,25 +69,6 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
   expect(writes).toEqual([]);
 });
 
-const profileEntries = [
-  { role: 'finance', fallback: '/admin/workspaces/accounting', title: 'Finance & comptabilité',
-    caps: { financePosting: true, financeMarkets: ['KM'] }, domains: ['Opérations', 'Gestion', 'Aide'] },
-];
-for (const profile of profileEntries) {
-  test(profile.role + ' : entrée historique et destinations V43 vérifiées séparément', async ({ page }) => {
-    const reads = [], writes = [];
-    await mount(page, { me: profile.role, entry: '/admin', markets: ['KM'], caps: profile.caps, reads, writes });
-    await expect(page).toHaveURL(ORIGIN + profile.fallback);
-    expect(reads).toEqual(['/api/auth/me']);
-
-    await page.goto(ORIGIN + '/admin/v43', { waitUntil: 'domcontentloaded' });
-    await expect(domains(page)).toHaveText(profile.domains);
-    await expect(page.locator('iframe.integrated-frame[title=' + JSON.stringify(profile.title) + ']')).toBeVisible();
-    expect(reads).toContain('/api/market-delegation/session/capabilities');
-    expect(writes).toEqual([]);
-  });
-}
-
 test('support : /admin ouvre le Hub en lecture seule et propose la documentation', async ({ page }) => {
   const reads = [], writes = [];
   await mount(page, { me: 'support', entry: '/admin', markets: ['KM'], reads, writes });
@@ -107,7 +88,8 @@ for (const [role, caps] of [
   ['sourcing', { sourcingWrite: false }],
 ]) {
   test(role + ' : aucun poste spécialisé sans autorité serveur', async ({ page }) => {
-    await mount(page, { me: role, markets: ['KM'], caps });
+    await mount(page, { me: role, entry: '/admin', markets: ['KM'], caps });
+    await expect(page).toHaveURL(ORIGIN + '/admin');
     await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
     await expect(page.locator('iframe.integrated-frame[title="Hub"]')).toBeVisible();
     await expect(page.locator('iframe[src$="/finance/index.html"], iframe[src$="/sourcing/index.html"]')).toHaveCount(0);

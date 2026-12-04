@@ -3,7 +3,6 @@
   'use strict';
   const main = document.getElementById('main');
   const portalEntry = /^\/admin\/?$/.test(window.location?.pathname || '');
-  // L'entrée Finance conserve la comptabilité historique jusqu'à validation des gestes.
   let entryUser = null;
   const fetchJson = async url => {
     if (url === '/api/auth/me' && entryUser) return entryUser;
@@ -21,10 +20,7 @@
         }
         throw err;
       }
-      if (entryUser?.role === 'finance') {
-        window.location.replace('/admin/workspaces/accounting');
-        return;
-      }
+
     }
     const state = await window.KomerceV43Data.load(fetchJson);
     if (state.denied) { main.innerHTML = '<section class="panel" data-v43-denied><h2>Accès refusé</h2><p class="muted">Ce rôle n’a pas accès au back-office V43.</p></section>'; return; }

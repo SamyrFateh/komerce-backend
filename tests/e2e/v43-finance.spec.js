@@ -25,6 +25,28 @@ const tab = async (page, label) => {
   } else await page.locator('.tabs button', { hasText: label }).click();
 };
 
+for (const financePosting of [true, false]) {
+  test('Finance depuis /admin : ' + (financePosting ? 'file centrale et journal' : 'journal délégué sans règlement'), async ({ page }) => {
+    const reads = [], writes = [];
+    await mount(page, 'finance', {
+      role: 'finance', entry: '/admin', markets: ['KM', 'CM'], reads, writes,
+      caps: { financePosting, financeMarkets: ['KM'] },
+    });
+    await expect(page).toHaveURL(/\/admin$/);
+    const frame = page.frameLocator('iframe[title="Finance & comptabilité"]');
+    const queue = frame.getByRole('heading', { name: 'Règlements fournisseurs — Finance centrale' });
+    if (financePosting) await expect(queue).toBeVisible();
+    await frame.locator('details').filter({ hasText: 'Autres actions' }).locator('summary').click();
+    await frame.getByRole('button', { name: 'Journal & pièces', exact: true }).click();
+    await expect(frame.getByRole('heading', { name: 'Mouvements', exact: true })).toBeVisible();
+    await expect(frame.getByText('REC-1', { exact: true })).toBeVisible();
+    expect(reads.some(url => url.includes('/market/KM/journal/movements'))).toBe(true);
+    expect(reads.some(url => url.includes('/accounting/market/CM'))).toBe(false);
+    expect(reads.some(url => url.includes('/finance-queue'))).toBe(financePosting);
+    expect(writes).toEqual([]);
+  });
+}
+
 test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
   await mount(page, 'finance', { role: 'admin', writes, reads });

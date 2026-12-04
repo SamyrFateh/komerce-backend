@@ -81,3 +81,7 @@ Le scénario Chromium sur API simulée ouvre `/admin` avec le profil Support, v�
 ### Sourcing depuis `/admin`
 
 Le repli Sourcing est retiré sur la branche Work. Le shell sélectionne le poste Sourcing uniquement si la projection serveur l'autorise. Les outils V43 montent les contrôleurs historiques Import Runtime et Sourcing Workspace avec le garde et la relecture du résultat S1–S3. Depuis `/admin`, Chromium sur API simulée ouvre Sources, Candidats et Fournisseurs sous le rôle Sourcing, et exécute un replay manuel confirmé avec relecture canonique. Les refus sans droit et la révocation en cours d'opération restent couverts. Le repli Finance reste en place. La certification sur staging est ouverte.
+
+### Finance depuis `/admin`
+
+Le dernier repli est retiré sur la branche Work. Finance centrale ouvre la file des règlements fournisseurs via le contrôleur canonique et lit le journal et les pièces de son marché. Une session à lecture déléguée ouvre le même journal dans son marché, sans montage de la file centrale ni appel au lecteur de règlements fournisseur. Les deux parcours ont été vérifiés dans Chromium depuis `/admin`, sur origine HTTPS et API simulées. Les tests unitaires de règlement et de reprise couvrent l'identité, les refus et la vérification du résultat. Le règlement réel et ses effets croisés restent à certifier sur staging.
