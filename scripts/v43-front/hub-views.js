@@ -17,15 +17,27 @@
     ['Réception déclarative (sans scan)', 'fermée côté serveur (410 DECLARATIVE_RECEIVE_CLOSED) : la réception passe par le scan du colis fournisseur'],
     ['Envoi de notifications client, invitations d’équipe, pièces jointes à une PO', 'aucun writer serveur raccordé à ce poste : geste fermé'],
   ];
+  function groupedReceipts(receipts) {
+    if (!receipts?.length) return '';
+    const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+    return '<section class="card"><h2>Livraisons groupées reçues</h2>' + receipts.map(receipt => {
+      const arrival = receipt.receivedAt && new Date(receipt.receivedAt);
+      const time = arrival && Number.isFinite(arrival.getTime()) ? '<time datetime="' + E(receipt.receivedAt) + '">' + E(format.format(arrival)) + '</time>' : NP;
+      return '<div class="dirline"><b>' + E(receipt.reference || NP) + '</b><span>Arrivée ' + time + ' · '
+        + receipt.markets.map(row => E(row.market) + ' : ' + E(row.quantity ?? NP) + ' articles reçus').join(' · ')
+        + '</span></div>';
+    }).join('') + '</section>';
+  }
   function gestures(H) {
     const closed = '<section class="card" data-v43-closed><h2>Gestes fermés</h2><ul>' + CLOSED.map(c => '<li><b>' + E(c[0]) + '</b> : ' + E(c[1]) + '.</li>').join('') + '</ul></section>';
-    if (!H || !H.canWrite) return closed;
+    const receipts = groupedReceipts(H?.groupedReceipts);
+    if (!H?.canWrite) return receipts + closed;
     const pos = (H.pos || []).map(p => opt(p.id, p.reference + (p.market ? ' · ' + p.market : '')));
     const poM = (H.pos || []).map(p => opt(p.market + '|' + p.id, p.reference + ' · ' + p.market));
     const bx = (H.boxes || []).map(b => opt(b.market + '|' + b.id, b.market + ' · ' + b.reference + ' · ' + (b.state || NP)));
     const fl = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id + '|' + f.from_unit_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP) + ' · ×' + (f.quantity == null ? NP : f.quantity)));
     const al = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP)));
-    return '<section class="card" data-v43-gestures><h2>Autres actions : gestes absents de la maquette</h2>'
+    return receipts + '<section class="card" data-v43-gestures><h2>Autres actions : gestes absents de la maquette</h2>'
       + block('receivePackage', 'Réception : scan du colis fournisseur hors contrôle par variante', inp('reference', 'Référence scannée') + inp('tracking_ref', 'Suivi transporteur') + inp('komerce_inbound_tag', 'Étiquette d’arrivée') + inp('location_ref', 'Emplacement') + go('receivePackage', 'Réceptionner'))
       + block('receiptQuality', 'Réception : étape qualité d’un colis reçu', sel('target', 'PO', poM, 'Aucune PO') + inp('unit_id', 'Réception (identifiant)') + inp('to_state', 'Étape (IDENTIFIED ou QUALITY_CHECKED)') + go('receiptQuality', 'Valider l’étape'))
       + block('physicalCode', 'Étiquetage : code physique (le scan d’étiquette de la maquette n’a ni preuve ni variante)', sel('purchase_order_id', 'PO', pos, 'Aucune PO') + inp('product_sku_id', 'Variante produit (identifiant)') + inp('code', 'Code')

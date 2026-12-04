@@ -168,7 +168,11 @@
       if(!r||!r.current()||r.market!==p.market||r.id!==p.id)throw Error('Contexte de réception modifié.');
       return [W.receiptCheck(p.market,{...r.payload,purchase_order_id:p.id})];
     },
-    'new-box': (W, H, c, a, id) => [W.createBox(need(marketOfGroup(id), 'Marché inconnu.'), {})],
+    'new-box': (W, H, c, a, id) => {
+      const [market, relay, mode] = String(id || '').split('|');
+      const rail = { SEA: 'SEA_STANDARD', AIR: 'AIR_EXPRESS' }[mode];
+      return [W.createBox(need(market, 'Marché inconnu.'), relay && rail ? { workshop: { relay, rail } } : {})];
+    },
     'scan-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
     'add-unit': (W, H, c, a, id, b, send) => move(W, H, c, a, id, true, send),
     'scan-remove': (W, H, c, a, id, b, send) => move(W, H, c, a, id, false, send),

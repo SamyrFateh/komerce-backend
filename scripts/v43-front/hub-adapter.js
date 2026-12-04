@@ -14,6 +14,25 @@
     const codes = [...new Set(($caps.markets || []).map($m => $m.market_code))].sort();
     return { consultation: CONSULT[$caps.role] !== false, market: codes.length === 1 ? codes[0] : 'ALL' };
   }
+  // A supplier package can appear in several market dossiers. Join only by
+  // the physical package ID and keep each market's quantity as a separate fact.
+  function groupedReceipts(dossiers, caps) {
+    const allowed = new Set((caps.markets || []).map(market => market.market_code));
+    const packages = new Map();
+    for (const [market, dossier] of Object.entries(dossiers)) {
+      if (!allowed.has(market)) continue;
+      for (const receipt of dossier.receipts || []) {
+        if (!receipt.id || receipt.single_purchase_order !== false) continue;
+        const entry = packages.get(receipt.id) || {
+          id: receipt.id, reference: receipt.reference, receivedAt: receipt.received_at, markets: [],
+        };
+        entry.markets.push({ market, quantity: receipt.qty });
+        packages.set(receipt.id, entry);
+      }
+    }
+    return [...packages.values()];
+  }
+
   /** Identifiants serveur des gestes (lot C) : projection des lectures déjà faites (tableau, dossiers), sans calcul ni écriture. Libellés = champs serveur ou « Non projeté ». */
   function writeTargets($board, $dossiers, $caps, $adm) {
     const pos = [], boxes = [], fillable = [], shipments = [], anomalyLines = [];
@@ -85,7 +104,7 @@
     const _hub = writeTargets($board, $dossiers, $caps, $adm);
     // « Étiquette vérifiée » = KOMBOX sortie du Hub (DISPATCHED) ; fermée (PACKED) = encore à vérifier : le bouton « Vérifier QR » de la maquette reste actif (l'adaptateur V42 les marquait déjà vérifiées).
     for (const b of state.boxes || []) { const t = _hub.boxes.find(x => x.reference === b.id); if (t && t.state === 'PACKED') b.verified = false; }
-    return { ...state, _context: context($caps), _hub, _recipeOrders: ($board.orders || []).map(o => ({ market:o.market, reference:o.reference })) };
+    return { ...state, _context: context($caps), _hub: { ..._hub, groupedReceipts: groupedReceipts($dossiers, $caps) }, _recipeOrders: ($board.orders || []).map(o => ({ market:o.market, reference:o.reference })) };
   }
   const api = { load, boardConsultation, context, writeTargets, ACTORS, CONSULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubAdapter = api;

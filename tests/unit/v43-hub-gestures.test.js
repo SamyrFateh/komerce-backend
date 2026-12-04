@@ -61,7 +61,7 @@ describe('boutons de la maquette -> requêtes', () => {
     expect(SERVED).toMatch(/a==='v5-next'/); expect(SERVED).toMatch(/v5PrevAction\('buy'/);
   });
   test('KOMBOX : créer, remplir, retirer, fermer (poids saisi dans la maquette)', async () => {
-    expect(req('new-box', 'KM|R1|SEA')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes', body: {} });
+    expect(req('new-box', 'KM|R1|SEA')[0]).toEqual({ method: 'POST', url: '/api/admin/workspaces/operations/market/KM/boxes', body: { workshop: { relay: 'R1', rail: 'SEA_STANDARD' } } });
     const boxReply=jest.fn(async()=>({ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BU'}})}));
     G.configure({W,send:boxReply,hub:()=>H}); await G.run('identify-box','',null,ctx);
     expect(ctx.select).toHaveBeenCalledWith(expect.objectContaining({id:'KM-BOX-1'}));

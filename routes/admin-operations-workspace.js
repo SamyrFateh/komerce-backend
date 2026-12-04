@@ -626,12 +626,25 @@ router.post(
   async (req, res, next) => {
     try {
       const body = req.body || {};
+      let workshop = null;
+      if (body.workshop != null) {
+        const { relay, rail } = body.workshop;
+        if (typeof relay !== 'string' || !relay || relay.length > 32 || !['SEA_STANDARD', 'AIR_EXPRESS'].includes(rail)) {
+          return res.status(400).json({ code: 'BOX_WORKSHOP_INVALID', error: 'Atelier KOMBOX invalide' });
+        }
+        const { rows: [destination] } = await db.query(
+          'SELECT short_code FROM relais WHERE market_id = $1 AND short_code = $2 AND is_active = TRUE',
+          [req.workspaceMarket.id, relay]
+        );
+        if (!destination) return res.status(422).json({ code: 'BOX_WORKSHOP_RELAY_UNKNOWN', error: 'Relais absent du marché' });
+        workshop = { market_id: req.workspaceMarket.id, relay: destination.short_code, rail };
+      }
       // A2 : un rejeu après coupure renvoie la même KOM-BOX ; la clé est portée par le marché.
       const out = await hubOps.createOperatorUnitCommand({
         unit_type: 'MARKET_PARCEL', ...(body.reference ? { reference: body.reference } : {}),
       }, req.user.id, {
         idempotencyKey: req.get('Idempotency-Key') || '',
-        idempotencyScope: req.workspaceMarket.id,
+        idempotencyScope: req.workspaceMarket.id, workshop,
       });
       // V35 : l'identité QR de la KOMBOX naît avec elle ; un rejeu idempotent renvoie le même jeton.
       if (out.status >= 200 && out.status < 300 && out.body && out.body.physical_unit) {

@@ -1,0 +1,17 @@
+# Clôture V43 après audit Opus
+
+[Audit indépendant](https://github.com/SamyrFateh/komerce-backend/pull/5403#issuecomment-7417691831) sur `51d046d3`. La CI officielle et le Chromium intégré référencés par Opus portent sur `820b6434`. Le second utilise des réponses API simulées.
+
+## Correctifs Hub
+
+| Écart | Changement | Preuve et limite |
+| --- | --- | --- |
+| P2-1 KOMBOX vide | La création canonique accepte le relais et le rail de l’atelier. Le serveur valide le relais actif du marché et les codes de rail, puis conserve l’atelier dans l’événement de garde initial. La relecture rattache la boîte vide à cet atelier. Dès qu’un contenu est attesté, ses affectations priment. Les anciennes boîtes sans provenance atelier restent visibles dans la vue globale, avec un libellé explicite. | Chromium sur API simulée ouvre l’atelier, crée la boîte, relit la référence et vérifie le compte des boîtes ouvertes. À reproduire avec le POST réel, la relecture dossier, le QR canonique et PostgreSQL. |
+| P2-2 Risque PO | Les seuils de la maquette et l’action « Confirmer la vérification » sont retirés du produit servi. Les contrôles et anomalies fournisseur lus par le poste restent visibles. | Aucun signal canonique correspondant au contrôle montant/quantité, ni writer de validation de ce contrôle, n’a été identifié dans les routes Hub, achats et opérations inspectées. Recetter une PO au-dessus de l’ancien seuil sans blocage ajouté et vérifier le maintien des refus canoniques. |
+| P2-3 Livraison groupée | La projection des colis fournisseur déjà reçus joint les dossiers autorisés par identifiant exact de l’unité physique et affiche l’heure serveur et les quantités reçues par marché. | Chromium simulé vérifie l’unicité du colis, l’heure exacte et les deux quantités. Le GET actuel renseigne `received_at` après réception. Une livraison groupée annoncée, son heure prévisionnelle et un geste de réception groupée avant la première réception restent sans preuve d’autorité dans ce delta. |
+
+## Validation à reprendre sur la convergence
+
+Après fusion initiale et déploiement coordonné, relever le SHA effectif du backend, puis rejouer les neuf scénarios du §6 de l’audit. Pour chaque acteur, relever le marché, les références liées, la requête issue de l’interface, le résultat serveur, la relecture et les effets associés dans les espaces habilités. Les fournisseurs externes doivent être en mode test. Le guide existant doit laisser les écritures dans les postes métier et distinguer enregistrement, émission, acquittement applicatif et preuve externe.
+
+La continuité Finance, Sourcing et Support depuis `/admin`, le recadrage pixel, la réconciliation individuelle des 422 gestes et la contre-revue Opus restent à établir.

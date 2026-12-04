@@ -64,6 +64,22 @@ test('agent transitaire sans destination Hub : refus sans lecture du tableau', a
   expect(writes).toEqual([]);
 });
 
+test('livraison groupée : un même colis reçu et son heure, sans fusion par libellé', async ({ page }) => {
+  const writes = [];
+  await mountHub(page, { role: 'admin', seed, writes, patch: api => {
+    for (const [market, qty] of [['KM', 2], ['CM', 3]]) {
+      api.dossiers[market].receipts = [{ id: 'shared-package', reference: 'LIV-42', qty,
+        received_at: '2026-11-29T10:00:00Z', single_purchase_order: false }];
+    }
+  } });
+  const receipt = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Livraisons groupées reçues' }) });
+  await expect(receipt.getByText('LIV-42', { exact: true })).toHaveCount(1);
+  await expect(receipt.locator('time')).toHaveAttribute('datetime', '2026-11-29T10:00:00Z');
+  await expect(receipt).toContainText('KM : 2 articles reçus');
+  await expect(receipt).toContainText('CM : 3 articles reçus');
+  expect(writes).toEqual([]);
+});
+
 const results = [];
 test.afterAll(() => {
   if (!process.env.PIXEL_V43 || !results.length) return;
