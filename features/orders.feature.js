@@ -237,6 +237,8 @@ module.exports = {
       'order_item_cost_imputations: RW',
       'order_items: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
       'order_status_history: RW',
+      'pickup_client_sessions: RW!', // QR pickup lifecycle, owned by orders
+      'pickup_client_session_items: RW!', // exact handover evidence
       'orders: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
       'incidents: R',
       'international_shipment_relay_receipts: R',

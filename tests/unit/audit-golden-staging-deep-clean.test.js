@@ -34,6 +34,13 @@ describe('politique de classification', () => {
       .forEach((t) => expect(policy.classes.preserve).toContain(t));
     expect([...policy.classes.delete_all, ...policy.classes.retention_financial]).not.toContain('business_rules_history');
   });
+  it('préserve les preuves de retrait et les notes PO immuables jusqu’à revue de rétention', () => {
+    for (const table of ['pickup_client_sessions', 'pickup_client_session_items', 'purchase_order_stage_notes']) {
+      expect(policy.classes.preserve).toContain(table);
+      expect(policy.classes.delete_all).not.toContain(table);
+      expect(policy.classes.retention_financial).not.toContain(table);
+    }
+  });
   it('une nouvelle table non classée est détectée', () => {
     expect(sc.classifyTables(['orders', 'brand_new_table'], policy).unclassified).toEqual(['brand_new_table']);
   });
