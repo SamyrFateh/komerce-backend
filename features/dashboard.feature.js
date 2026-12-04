@@ -904,6 +904,8 @@ module.exports = {
       // B5 : contrats de provenance et lectures
       'tests/unit/v43-b5.test.js',
       'tests/unit/v43-b5-boot.test.js',
+      'tests/unit/b5-legacy-frame.test.js',
+      'tests/unit/purchase-boot.test.js',
       'tests/unit/v43-b5-reference.test.js',
       'tests/e2e/v43-b5.spec.js',
       'tests/unit/v43-render.test.js',
