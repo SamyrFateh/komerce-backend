@@ -45,14 +45,26 @@ test('admin : chaîne lue sur le recensement serveur, détail par phase et par �
   expect(writes).toEqual([]);
   expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !u.startsWith('/api/admin/dashboard/operations/market/'))).toEqual([]);
 });
-test('responsable marché et agent relais : accès refusé, aucune lecture de supervision', async ({ page }) => {
-  for (const role of ['market_operator', 'agent_relais']) {
-    const reads = [];
-    await mountOps(page, { role, markets: ['KM'], models, reads, memberships: role === 'market_operator' ? [{ market_code: 'KM', capabilities: ['operations.read'] }] : null });
+test('responsable marché : supervision limitée au marché portant operations.read', async ({ page }) => {
+  const reads = [], writes = [];
+  await mountOps(page, { role: 'market_operator', markets: ['KM', 'CM'], models, reads, writes,
+    memberships: [{ market_code: 'KM', capabilities: ['operations.read'] }, { market_code: 'CM', capabilities: ['client.read'] }] });
+  await expect(page.locator('#main')).toContainText(models.KM.rows.length + ' commandes positionnées');
+  expect(reads.filter(u => u.includes('/operations/'))).toEqual(['/api/admin/dashboard/operations/market/KM']);
+  await expect(page.locator('select#market option[value="CM"]')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+for (const role of ['market_operator', 'agent_relais']) {
+  test(role + ' sans capacité operations.read : refus sans lecture de supervision', async ({ page }) => {
+    const reads = [], writes = [];
+    await mountOps(page, { role, markets: ['KM'], models, reads, writes,
+      memberships: [{ market_code: 'KM', capabilities: ['client.read'] }] });
     await expect(page.locator('[data-v43-denied]')).toBeVisible();
     expect(reads.filter(u => u.includes('/operations/'))).toEqual([]);
-  }
-});
+    expect(writes).toEqual([]);
+  });
+}
 test('marché refusé par le serveur : « Non projeté », jamais un zéro', async ({ page }) => {
   await mountOps(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();

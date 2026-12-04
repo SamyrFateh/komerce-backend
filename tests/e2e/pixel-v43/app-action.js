@@ -35,6 +35,7 @@ async function mountAction(page, { role = 'admin', markets = ['CM', 'KM'], membe
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + p); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (p.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, p.slice('/dashboards/v43/'.length)) });
     if (p.startsWith('/api/')) reads.push(p + u.search);
+    if (p === '/api/auth/me') return r.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role } });
     if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, memberships }); return r.fulfill({ status: c.status, json: c.json }); }
     const m = /^\/api\/admin\/action-center\/market\/([A-Z]{2})$/.exec(p);
     if (m) {
