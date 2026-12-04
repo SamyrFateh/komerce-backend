@@ -81,7 +81,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 745 | 745 | 0 |
+| backend | 36 | 36 | 747 | 747 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -223,14 +223,14 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 207
-- tests: 217
+- dash: 333
+- tests: 288
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
-- interfaces exposed: 92
+- interfaces exposed: 107
 - internal APIs: 0
 - dependencies (consumes): 28 — market-control-plane, shared-cart, incident-management, orders, infrastructure, payments, refunds, logistics, inventory, local-stock, economic-engine, wallet, auth, auth-identity, market-delegation, customs, documents, notifications, purchasing, supplier-connectivity, external-provider-contracts, business-rules, decision-signals, market, market-delegation, sourcing, catalog, market-autonomy
-- consumers: 10 — economic-engine, infrastructure, market-control-plane, market-delegation, market-operator-dashboard, orders, purchasing, sourcing, admin-dashboard, decision-signals
+- consumers: 11 — economic-engine, infrastructure, market-control-plane, market-delegation, market-operator-dashboard, orders, purchasing, settlement, sourcing, admin-dashboard, decision-signals
 
 ### decision-signals _(piloting-capability)_
 
@@ -252,16 +252,16 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Generer et conserver un PDF officiel privé (facture, remboursement, wallet, retrait, douane) après événement confirmé ; exposer au client authentifié uniquement ses factures et remboursements essentiels.
 
-- services: 9
+- services: 10
 - routes: 3
 - migrations: 7
 - utils: 5
-- tests: 18
+- tests: 21
 - tables owned (lifecycle): 2 — `invoices`, `transaction_documents`
 - tables written: 2
-- interfaces exposed: 9
+- interfaces exposed: 11
 - internal APIs: 0
-- dependencies (consumes): 9 — logistics, catalog, auth, infrastructure, orders, customs, wallet, refunds, auth-identity
+- dependencies (consumes): 12 — logistics, catalog, auth, infrastructure, orders, customs, wallet, refunds, auth-identity, market, market-delegation, notifications
 - consumers: 11 — auth-identity, customs, dashboard, logistics, orders, payments, platform-ops, purchasing, refunds, wallet, admin-dashboard
 
 ### economic-engine _(business-feature)_
@@ -321,9 +321,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - validators: 1
 - bootstrap: 9
 - migrations: 9
-- scripts: 114
+- scripts: 115
 - docs: 61
-- ci: 26
+- ci: 27
 - assets: 33
 - db: 16
 - routes: 1
@@ -333,7 +333,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - tables written: 10
 - interfaces exposed: 4
 - internal APIs: 11
-- dependencies (consumes): 17 — market, auth, auth-identity, catalog, customs, dashboard, economic-engine, inventory, logistics, market-delegation, notifications, platform-ops, orders, payments, recommendations, shared-cart, wallet
+- dependencies (consumes): 18 — market, auth, auth-identity, catalog, customs, dashboard, economic-engine, inventory, logistics, market-delegation, notifications, platform-ops, orders, payments, recommendations, shared-cart, settlement, wallet
 - consumers: 34 — auth, auth-identity, auth-passkey, business-rules, catalog, customs, dashboard, documents, economic-engine, external-provider-contracts, incident-management, inventory, local-stock, logistics, loyalty, market, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, notifications, orders, payments, platform-ops, providers-services, purchasing, recommendations, refunds, settlement, shared-cart, sourcing, unsold-resolution, wallet, decision-signals
 
 ### inventory _(business-feature)_
@@ -382,7 +382,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Faire transiter un colis du scan initial au retrait final, avec tracking client et transporteur.
 
 - middleware: 1
-- migrations: 17
+- migrations: 18
 - docs: 7
 - utils: 3
 - services: 65
@@ -424,7 +424,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 0
 - internal APIs: 0
 - dependencies (consumes): 2 — infrastructure, notifications
-- consumers: 19 — catalog, customs, dashboard, economic-engine, infrastructure, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, payments, providers-services, purchasing, recommendations, refunds, settlement, wallet
+- consumers: 20 — catalog, customs, dashboard, documents, economic-engine, infrastructure, local-stock, logistics, market-autonomy, market-control-plane, market-delegation, market-operator-dashboard, orders, payments, providers-services, purchasing, recommendations, refunds, settlement, wallet
 
 ### market-autonomy _(business-feature)_
 
@@ -446,7 +446,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Montrer à l’administration centrale, pour chaque marché, l’état réel de sa mise en exploitation et la liste explicite des écarts, sans rien écrire ni décider d’autorisation.
 
 - scripts: 2
-- services: 4
+- services: 5
 - routes: 1
 - tests: 12
 - tables owned (lifecycle): 1 — `market_delivery_attestations`
@@ -454,7 +454,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 7
 - internal APIs: 11
 - dependencies (consumes): 15 — orders, market, market-delegation, providers-services, payments, logistics, dashboard, catalog, decision-signals, market-autonomy, economic-engine, sourcing, auth-identity, auth, infrastructure
-- consumers: 2 — dashboard, orders
+- consumers: 3 — dashboard, market-delegation, orders
 
 ### market-delegation _(business-feature)_
 
@@ -463,15 +463,15 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - migrations: 24
 - config: 1
 - middleware: 4
-- services: 20
-- routes: 16
-- tests: 54
+- services: 24
+- routes: 18
+- tests: 55
 - tables owned (lifecycle): 11 — `market_operating_assignments`, `assignment_memberships`, `membership_capabilities`, `assignment_capability_ceiling`, `market_cash_control_policies`, `capability_registry`, `client_requests`, `ceiling_templates`, `ceiling_template_capabilities`, `market_delegation_audit`, `market_team_invitations`
 - tables written: 11
-- interfaces exposed: 50
+- interfaces exposed: 52
 - internal APIs: 35
-- dependencies (consumes): 16 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments
-- consumers: 14 — dashboard, dashboard, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, settlement, unsold-resolution, decision-signals
+- dependencies (consumes): 18 — notifications, decision-signals, local-stock, market, auth, auth-identity, infrastructure, logistics, catalog, providers-services, orders, settlement, economic-engine, market-autonomy, dashboard, payments, sourcing, market-control-plane
+- consumers: 15 — dashboard, dashboard, documents, economic-engine, infrastructure, logistics, market-autonomy, market-control-plane, market-operator-dashboard, notifications, orders, payments, settlement, unsold-resolution, decision-signals
 
 ### market-operator-dashboard _(unclassified)_
 
@@ -495,24 +495,24 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - utils: 2
 - services: 16
 - routes: 4
-- tables owned (lifecycle): 5 — `client_notifications`, `alerts`, `conversation_messages`, `conversation_attachments`, `notification_log`
+- tables owned (lifecycle): 5 — `client_notifications`, `notification_log`, `alerts`, `conversation_messages`, `conversation_attachments`
 - tables written: 5
 - interfaces exposed: 6
 - internal APIs: 10
 - dependencies (consumes): 8 — market-delegation, orders, logistics, auth-identity, incident-management, platform-ops, infrastructure, auth
-- consumers: 14 — auth, auth-identity, catalog, dashboard, infrastructure, logistics, loyalty, market, market-delegation, orders, payments, purchasing, refunds, shared-cart
+- consumers: 15 — auth, auth-identity, catalog, dashboard, documents, infrastructure, logistics, loyalty, market, market-delegation, orders, payments, purchasing, refunds, shared-cart
 
 ### orders _(business-feature)_
 
 > Faire exister une commande, de la creation au statut final, avec un cout figure et une reference lisible.
 
 - utils: 1
-- services: 33
+- services: 34
 - routes: 11
 - boutique: 3
-- tests: 67
-- tables owned (lifecycle): 12 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `recipients`, `sms_log`, `customs_history`, `relay_return_compensations`, `order_delivery_waves`, `order_checkout_idempotency`
-- tables written: 14
+- tests: 68
+- tables owned (lifecycle): 14 — `order_items`, `orders`, `disputes`, `order_comments`, `order_item_cost_imputations`, `order_status_history`, `recipients`, `sms_log`, `customs_history`, `pickup_client_sessions`, `pickup_client_session_items`, `relay_return_compensations`, `order_delivery_waves`, `order_checkout_idempotency`
+- tables written: 16
 - interfaces exposed: 27
 - internal APIs: 30
 - dependencies (consumes): 25 — dashboard, market-control-plane, market-delegation, platform-ops, infrastructure, decision-signals, incident-management, business-rules, wallet, economic-engine, logistics, catalog, market-autonomy, local-stock, market, purchasing, loyalty, payments, auth, auth-identity, customs, documents, notifications, refunds, shared-cart
@@ -523,11 +523,11 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 > Encaisser un paiement (carte, PayPal, Mobile Money, especes au retrait) et confirmer son etat de facon idempotente.
 
 - scripts: 1
-- services: 23
+- services: 24
 - routes: 7
 - migrations: 10
 - boutique: 4
-- tests: 37
+- tests: 44
 - tables owned (lifecycle): 13 — `market_payment_providers`, `market_central_collection_modes`, `cash_collections`, `cash_deposit_allocations`, `cash_deposits`, `market_cash_destinations`, `cash_confirmation_controls`, `mobile_money_transactions`, `paypal_events_processed`, `stripe_events_processed`, `cash_custody_losses`, `cash_custody_receipts`, `market_payment_accounts`
 - tables written: 13
 - interfaces exposed: 25
@@ -590,10 +590,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 1
 - migrations: 19
 - scripts: 14
-- tests: 94
+- tests: 96
 - tables owned (lifecycle): 16 — `suppliers`, `purchase_lines`, `purchase_orders`, `product_suppliers`, `purchase_order_authorizations`, `hub_authorization_grants`, `purchase_order_stage_notes`, `supplier_execution_payments`, `supplier_payment_settlements`, `manual_purchase_executions`, `purchase_variance_decisions`, `supplier_execution_events`, `supplier_execution_fulfillments`, `supplier_execution_order_lines`, `supplier_execution_orders`, `supplier_execution_payment_proofs`
 - tables written: 16
-- interfaces exposed: 23
+- interfaces exposed: 25
 - internal APIs: 14
 - dependencies (consumes): 14 — documents, supplier-connectivity, external-provider-contracts, sourcing, catalog, infrastructure, orders, auth, dashboard, market, economic-engine, notifications, incident-management, logistics
 - consumers: 9 — catalog, dashboard, logistics, orders, payments, platform-ops, refunds, sourcing, decision-signals
@@ -632,16 +632,16 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 > Tracer de bout en bout le règlement dû à un opérateur pays : READY attesté centralement, REQUESTED par le pays, PAID centralement, RECEIVED par le pays.
 
-- migrations: 2
+- migrations: 3
 - services: 2
 - routes: 1
-- tests: 5
-- tables owned (lifecycle): 3 — `market_settlements`, `hub_internal_invoices`, `market_settlement_events`
-- tables written: 3
-- interfaces exposed: 6
+- tests: 9
+- tables owned (lifecycle): 4 — `market_settlements`, `hub_internal_invoices`, `market_settlement_events`, `finance_operation_closures`
+- tables written: 4
+- interfaces exposed: 9
 - internal APIs: 5
-- dependencies (consumes): 5 — market, market-delegation, auth, auth-identity, infrastructure
-- consumers: 1 — market-delegation
+- dependencies (consumes): 6 — market, market-delegation, auth, auth-identity, infrastructure, dashboard
+- consumers: 2 — infrastructure, market-delegation
 
 ### shared-cart _(business-feature)_
 
@@ -675,7 +675,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - interfaces exposed: 30
 - internal APIs: 24
 - dependencies (consumes): 7 — infrastructure, catalog, purchasing, economic-engine, customs, auth, dashboard
-- consumers: 6 — catalog, catalog, dashboard, market-control-plane, purchasing, admin-dashboard
+- consumers: 7 — catalog, catalog, dashboard, market-control-plane, market-delegation, purchasing, admin-dashboard
 
 ### supplier-connectivity _(integration-adapter)_
 
@@ -772,7 +772,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `ceiling_template_capabilities` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `ceiling_templates` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `charges` | `economic-engine` | multi-writer-resolved-by-classification-signal | economic-engine, infrastructure | — |
-| `client_notifications` | `notifications` | single-writer | notifications | dashboard |
+| `client_notifications` | `notifications` | single-writer | notifications | dashboard, documents |
 | `client_requests` | `market-delegation` | declared-table-owner | market-delegation | notifications |
 | `competitor_prices` | `economic-engine` | single-writer | economic-engine | — |
 | `conversation_attachments` | `notifications` | declared-table-owner | notifications | — |
@@ -812,6 +812,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `exchange_rates` | `economic-engine` | single-writer | economic-engine | dashboard |
 | `fabrics` | `platform-ops` | single-writer | platform-ops | economic-engine |
 | `finance_config` | `economic-engine` | multi-writer-resolved-by-classification-signal | economic-engine, infrastructure | loyalty |
+| `finance_operation_closures` | `settlement` | declared-table-owner | settlement | — |
 | `financial_movement_documents` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `financial_movements` | `economic-engine` | declared-table-owner | economic-engine | — |
 | `fx_public_reference_quotes` | `market` | declared-table-owner | market | — |
@@ -868,10 +869,10 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `market_settlements` | `settlement` | declared-table-owner | settlement | market-delegation |
 | `market_team_invitations` | `market-delegation` | declared-table-owner | market-delegation | — |
 | `market_transport_sale_rates` | `logistics` | declared-table-owner | logistics | — |
-| `markets` | `market` | declared-table-owner | market | catalog, dashboard, local-stock, market-autonomy, market-control-plane, market-delegation, providers-services, recommendations, settlement |
+| `markets` | `market` | declared-table-owner | market | catalog, dashboard, documents, local-stock, market-autonomy, market-control-plane, market-delegation, providers-services, recommendations, settlement |
 | `membership_capabilities` | `market-delegation` | declared-table-owner | market-delegation | market-control-plane |
 | `mobile_money_transactions` | `payments` | single-writer | payments | — |
-| `notification_log` | `notifications` | declared-table-owner | notifications, platform-ops | — |
+| `notification_log` | `notifications` | declared-table-owner | notifications, platform-ops | documents |
 | `operator_market_scopes` | `market` | declared-table-owner | market | market-delegation |
 | `order_checkout_idempotency` | `orders` | declared-table-owner | orders | — |
 | `order_comments` | `orders` | multi-writer-resolved-by-classification-signal | dashboard, orders | — |
@@ -893,6 +894,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `paypal_events_processed` | `payments` | single-writer | payments | — |
 | `physical_offers` | `providers-services` | single-writer | providers-services | market-delegation |
 | `physical_outcome_receipts` | `infrastructure` | single-writer | infrastructure | — |
+| `pickup_client_session_items` | `orders` | declared-table-owner | orders | — |
+| `pickup_client_sessions` | `orders` | declared-table-owner | orders | — |
 | `pickup_code_generations` | `logistics` | declared-table-owner | logistics | — |
 | `pickup_collect_failures` | `logistics` | declared-table-owner | logistics | — |
 | `pickup_print_tokens` | `logistics` | declared-table-owner | infrastructure, logistics | — |
@@ -1181,6 +1184,21 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/admin/workspaces/accounting/market/{id}/deposits` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/accounting/market/{id}/deposits/{id}/dispute` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/accounting/market/{id}/deposits/{id}/verify` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/custody/actions` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/custody/reversals` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/deposits/operation/{id}` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/deposits/review/operation/{id}` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/custody/receipt/operation/{id}` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/custody/control/operation/{id}` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `GET /api/admin/workspaces/accounting/market/{id}/custody/losses/{id}` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/declare/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/receipt/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/control/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/verify/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/dispute/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/reversal/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/loss/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
+| `POST /api/admin/workspaces/accounting/market/{id}/operations/reverse_loss/close` | dashboard | `routes/admin-finance-accounting-workspace.js` (resolved-owned) |
 | `GET /api/admin/workspaces/operations/market/{id}` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
 | `GET /api/admin/workspaces/operations/market/{id}/supply/receipt-checks` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/operations/market/{id}/supply/receipt-checks` | dashboard | `routes/admin-operations-workspace.js` (resolved-owned) |
@@ -1197,6 +1215,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/declare` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/customs/shipments/{id}/update` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
 | `POST /api/admin/workspaces/shipping-customs/market/{id}/parcels/{id}/confirm-transit` | dashboard | `routes/admin-shipping-customs-workspace.js` (resolved-owned) |
+| `GET /api/admin/communications` | documents | `routes/admin/documents.js` (resolved-owned) |
+| `GET /api/admin/communications/{id}/download` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/documents` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/documents/summary` | documents | `routes/admin/documents.js` (resolved-owned) |
 | `GET /api/admin/documents/{id}` | documents | `routes/admin/documents.js` (resolved-owned) |
@@ -1493,6 +1513,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/market-delegation/markets/{id}/client-cases/disputes` | market-delegation | `routes/market-delegation-client-case.js` (resolved-owned) |
 | `PUT /api/market-delegation/markets/{id}/client-cases/disputes/{id}` | market-delegation | `routes/market-delegation-client-case.js` (resolved-owned) |
 | `GET /api/market-delegation/markets/{id}/settlements` | market-delegation | `routes/market-delegation-settlement.js` (resolved-owned) |
+| `GET /api/market-delegation/markets/{id}/settlements/operations/{id}/{id}` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
+| `POST /api/market-delegation/markets/{id}/settlements/operations/{id}/{id}/close` | market-delegation | `routes/market-delegation-team.js` (resolved-owned) |
 | `POST /api/market-delegation/markets/{id}/settlements/{id}/request` | market-delegation | `routes/market-delegation-settlement.js` (resolved-owned) |
 | `POST /api/market-delegation/markets/{id}/settlements/{id}/receive` | market-delegation | `routes/market-delegation-settlement.js` (resolved-owned) |
 | `GET /api/market-delegation/markets/{id}/structure-events` | market-delegation | `routes/market-delegation-structure-event.js` (resolved-owned) |
@@ -1594,6 +1616,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `POST /api/providers-services/inquiries` | providers-services | `routes/providers-services.js` (resolved-owned) |
 | `GET /api/purchasing` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `GET /api/purchasing/suppliers` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `GET /api/purchasing/supplier-payments/{id}/finance-settlements/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
+| `POST /api/purchasing/supplier-payments/{id}/finance-settlements/close` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `POST /api/purchasing/suppliers` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `POST /api/purchasing/suppliers/{id}/map` | purchasing | `routes/purchasing.js` (resolved-owned) |
 | `DELETE /api/purchasing/suppliers/{id}` | purchasing | `routes/purchasing.js` (resolved-owned) |
@@ -1622,6 +1646,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | `GET /api/admin/market-settlements/markets/{id}/settlements` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
 | `POST /api/admin/market-settlements/markets/{id}/settlements/ready` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
 | `POST /api/admin/market-settlements/settlements/{id}/paid` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
+| `GET /api/admin/market-settlements/markets/{id}/settlements/operations/{id}/{id}` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
+| `POST /api/admin/market-settlements/markets/{id}/settlements/operations/{id}/{id}/close` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
+| `POST /api/admin/market-settlements/markets/{id}/hub-invoices/operations/{id}/close` | settlement | `routes/admin-market-settlement.js` (resolved-owned) |
 | `GET /api/shared-carts/public/{id}` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
 | `POST /api/shared-carts/from-cart-items` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
 | `POST /api/shared-carts/from-basket` | shared-cart | `routes/shared-cart.js` (resolved-owned) |
@@ -2045,6 +2072,9 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | documents | wallet (`wallet`) | ✔ |
 | documents | refunds (`refunds`) | ✔ |
 | documents | auth-identity (`auth-identity`) | ✔ |
+| documents | market (`market (périmètre du registre de communications)`) | ✔ |
+| documents | market-delegation (`market-delegation (autorité client.read résolue côté serveur)`) | ✔ |
+| documents | notifications (`notifications (lecture du journal d’émission et des états in-app)`) | ✔ |
 | economic-engine | local-stock (`local-stock (provenance LOCAL_STOCK : applicabilité de la chaîne import au CDR ; preuve: services/pricing-engine.js -> services/local-stock-service.js)`) | ✔ |
 | economic-engine | refunds (`refunds (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
 | economic-engine | platform-ops (`platform-ops (dépendance data cross-feature observée et gouvernée par O5)`) | ✔ |
@@ -2082,6 +2112,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | infrastructure | payments (`payments — bootstrap/api-routes.js monte les routes payment`) | ✔ |
 | infrastructure | recommendations (`recommendations — bootstrap/api-routes.js monte les routes recommendations`) | ✔ |
 | infrastructure | shared-cart (`shared-cart — bootstrap/api-routes.js monte les routes shared-cart`) | ✔ |
+| infrastructure | settlement (`settlement — bootstrap/api-routes.js monte le routeur de règlement ; scripts/v43-finance-terminal-pg-proof.js exerce les services de règlement marché et factures Hub sur PostgreSQL isolé, sans nouvelle autorité métier`) | ✔ |
 | infrastructure | wallet (`wallet — bootstrap/api-routes.js monte les routes wallet`) | ✔ |
 | inventory | orders (`orders (persistence via order-mutation-service ? LOT11)`) | ✔ |
 | inventory | catalog (`catalog (produit concerne)`) | ✔ |
@@ -2156,6 +2187,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | market-delegation | market-autonomy (`market-autonomy`) | ✔ |
 | market-delegation | dashboard (`dashboard`) | ✔ |
 | market-delegation | payments (`payments`) | ✔ |
+| market-delegation | sourcing (`sourcing`) | ✔ |
+| market-delegation | market-control-plane (`market-control-plane`) | ✔ |
 | market-operator-dashboard | market (`market (markets, Currency Boundary ; operator_market_scopes uniquement comme projection de compatibilité des surfaces non encore migrées)`) | ✔ |
 | market-operator-dashboard | auth (`auth (authenticate, requireRole + capabilities market-scoped)`) | ✔ |
 | market-operator-dashboard | dashboard (`dashboard (admin-dashboard-market routes, admin-context, canonical navigation/app.js, operations workspace, admin-finance-accounting-workspace — projection Finance pays et actions explicitement déléguées, jamais autorité globale implicite)`) | ✔ |
@@ -2273,6 +2306,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 | settlement | auth (`auth (garde des routes centrales)`) | ✔ |
 | settlement | auth-identity (`auth-identity (users comme identité des acteurs attestant/demandant/payant/recevant)`) | ✔ |
 | settlement | infrastructure (`infrastructure (DB et bootstrap)`) | ✔ |
+| settlement | dashboard (`dashboard (routes/admin-market-settlement.js consomme hasDashboardGlobalAuthority de middleware/require-dashboard-global-authority.js : grant global explicite, sans élargir les droits ni transférer la vérité de règlement)`) | ✔ |
 | shared-cart | recommendations (`recommendations (modal partagé consomme suggestions via interface /api/boutique/suggestions)`) | ✔ |
 | shared-cart | platform-ops (`platform-ops (monitoring/exploitation transverse observé dans le code)`) | ✔ |
 | shared-cart | infrastructure (`infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)`) | ✔ |
@@ -2340,12 +2374,13 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 - **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ signals — table "signals" : lifecycle owner = decision-signals (db.tables "!"), mais aussi écrite par orders
 - **[WRITER-NOT-OWNER]** _[KNOWN_DEBT]_ sourcing_candidates — table "sourcing_candidates" : lifecycle owner = sourcing (db.tables "!"), mais aussi écrite par catalog
 
-### TOPOLOGIE ATTENDUE — hors dette (46)
+### TOPOLOGIE ATTENDUE — hors dette (47)
 
 - **[DASH-MANIFEST-DUPLICATE-COPY]** admin-dashboard — "public/features/admin-dashboard.feature.js" est une copie déclarée de "public/dashboards/features/admin-dashboard.feature.js" (APP_FEATURE_REGISTRY.md) — non chargée comme nœud séparé, résolue uniquement contre le canonique
 - **[DASH-MANIFEST-DUPLICATE-COPY]** legacy-control-tower — "public/features/legacy-control-tower.feature.js" est une copie déclarée de "public/dashboards/features/legacy-control-tower.feature.js" (APP_FEATURE_REGISTRY.md) — non chargée comme nœud séparé, résolue uniquement contre le canonique
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> loyalty — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "loyalty"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> platform — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "platform"
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** dashboard -> settlement — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "dashboard" vers "settlement"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> auth-passkey — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "auth-passkey"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> business-rules — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "business-rules"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> decision-signals — dépendance cross-feature observée (canal: static-code, 4 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "decision-signals"
@@ -2355,8 +2390,7 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> loyalty — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "loyalty"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> market-control-plane — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "market-control-plane"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> providers-services — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "providers-services"
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> purchasing — dépendance cross-feature observée (canal: static-code, 4 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "purchasing"
-- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> settlement — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "settlement"
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> purchasing — dépendance cross-feature observée (canal: static-code, 5 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "purchasing"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> sourcing — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "sourcing"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** infrastructure -> unsold-resolution — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "infrastructure" vers "unsold-resolution"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** inventory -> payments — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "inventory" vers "payments"
@@ -2368,6 +2402,7 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** market -> orders — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "market" vers "orders"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** market-autonomy -> market-control-plane — dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez "market-autonomy" vers "market-control-plane"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** market-delegation -> market-operator-dashboard — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "market-delegation" vers "market-operator-dashboard"
+- **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** payments -> dashboard — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "payments" vers "dashboard"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** platform-ops -> auth-passkey — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "platform-ops" vers "auth-passkey"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** platform-ops -> notifications — dépendance cross-feature observée (canal: static-code, 4 preuve(s)) sans contract.consumes déclaré chez "platform-ops" vers "notifications"
 - **[OBSERVED-UNDECLARED-FEATURE-DEPENDENCY]** platform-ops -> payments — dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez "platform-ops" vers "payments"
@@ -2391,7 +2426,7 @@ Seules INVALID_DECLARATION, ACTIONABLE_DRIFT et KNOWN_DEBT constituent de la det
 
 ### LIMITES DU GÉNÉRATEUR — hors dette (12)
 
-- **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:backend — 30 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/canonical-pricing-atelier-views.test.js: path.join(CANONICAL, 'js', 'pricing-atelier-views.js') — limitation du modèle statique O5, jamais inventé
+- **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:backend — 41 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé
 - **[DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED]** scope:boutique — 1 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope boutique (ex. public/boutique/tests/unit/modal-cart-sku-guard.test.js: bundleConfigPath) — limitation du modèle statique O5, jamais inventé
 - **[EXPOSE-ENTRY-UNPARSED]** logistics / GET/POST /api/parcels — entrée contract.exposes non parseable (attendu "METHOD /path")
 - **[EXPOSE-ENTRY-UNPARSED]** orders / GET/POST /api/orders — entrée contract.exposes non parseable (attendu "METHOD /path")
@@ -2416,7 +2451,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2470 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2647 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2490,10 +2525,10 @@ Meta Graph monté : oui.
 | dashboard | customs | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | dashboard | decision-signals | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | dashboard | documents | static-code, data-write, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| dashboard | economic-engine | static-code, data-read | 30 | **DECLARED_AND_OBSERVED** |
+| dashboard | economic-engine | static-code, data-read | 33 | **DECLARED_AND_OBSERVED** |
 | dashboard | external-provider-contracts | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | incident-management | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
-| dashboard | infrastructure | static-code | 113 | **DECLARED_AND_OBSERVED** |
+| dashboard | infrastructure | static-code | 115 | **DECLARED_AND_OBSERVED** |
 | dashboard | inventory | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | logistics | static-code, data-read, data-write | 41 | **DECLARED_AND_OBSERVED** |
@@ -2501,13 +2536,14 @@ Meta Graph monté : oui.
 | dashboard | market | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-autonomy | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | market-control-plane | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| dashboard | market-delegation | static-code | 31 | **DECLARED_AND_OBSERVED** |
+| dashboard | market-delegation | static-code | 36 | **DECLARED_AND_OBSERVED** |
 | dashboard | notifications | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| dashboard | orders | static-code, data-write, data-read | 16 | **DECLARED_AND_OBSERVED** |
-| dashboard | payments | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| dashboard | orders | static-code, data-write, data-read | 17 | **DECLARED_AND_OBSERVED** |
+| dashboard | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | dashboard | platform | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | purchasing | static-code, data-read | 8 | **DECLARED_AND_OBSERVED** |
 | dashboard | refunds | static-code | 1 | **DECLARED_AND_OBSERVED** |
+| dashboard | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
 | dashboard | shared-cart | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | dashboard | sourcing | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | dashboard | supplier-connectivity | static-code | 3 | **DECLARED_AND_OBSERVED** |
@@ -2527,6 +2563,9 @@ Meta Graph monté : oui.
 | documents | customs | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | documents | infrastructure | static-code | 25 | **DECLARED_AND_OBSERVED** |
 | documents | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| documents | market | data-read | 1 | **DECLARED_AND_OBSERVED** |
+| documents | market-delegation | static-code | 2 | **DECLARED_AND_OBSERVED** |
+| documents | notifications | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | documents | orders | data-read | 3 | **DECLARED_AND_OBSERVED** |
 | documents | refunds | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | documents | wallet | data-read | 2 | **DECLARED_AND_OBSERVED** |
@@ -2567,15 +2606,15 @@ Meta Graph monté : oui.
 | infrastructure | loyalty | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | infrastructure | market-control-plane | static-code | 1 | **OBSERVED_UNDECLARED** |
-| infrastructure | market-delegation | static-code | 20 | **DECLARED_AND_OBSERVED** |
+| infrastructure | market-delegation | static-code | 22 | **DECLARED_AND_OBSERVED** |
 | infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | infrastructure | orders | static-code | 6 | **DECLARED_AND_OBSERVED** |
-| infrastructure | payments | static-code | 10 | **DECLARED_AND_OBSERVED** |
+| infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | infrastructure | platform-ops | static-code | 7 | **DECLARED_AND_OBSERVED** |
 | infrastructure | providers-services | static-code | 2 | **OBSERVED_UNDECLARED** |
-| infrastructure | purchasing | static-code | 4 | **OBSERVED_UNDECLARED** |
+| infrastructure | purchasing | static-code | 5 | **OBSERVED_UNDECLARED** |
 | infrastructure | recommendations | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| infrastructure | settlement | static-code | 1 | **OBSERVED_UNDECLARED** |
+| infrastructure | settlement | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | infrastructure | shared-cart | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | infrastructure | sourcing | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | unsold-resolution | static-code | 1 | **OBSERVED_UNDECLARED** |
@@ -2638,27 +2677,29 @@ Meta Graph monté : oui.
 | market-control-plane | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | market | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | market-autonomy | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| market-control-plane | market-delegation | static-code, data-read | 16 | **DECLARED_AND_OBSERVED** |
+| market-control-plane | market-delegation | static-code, data-read | 18 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | payments | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | sourcing | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| market-delegation | auth | static-code | 17 | **DECLARED_AND_OBSERVED** |
-| market-delegation | auth-identity | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| market-delegation | auth | static-code | 19 | **DECLARED_AND_OBSERVED** |
+| market-delegation | auth-identity | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | catalog | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
-| market-delegation | dashboard | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| market-delegation | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 30 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 34 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-autonomy | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| market-delegation | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-operator-dashboard | static-code | 1 | **OBSERVED_UNDECLARED** |
 | market-delegation | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | orders | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | providers-services | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
 | market-delegation | settlement | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
+| market-delegation | sourcing | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | catalog | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | infrastructure | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | market-operator-dashboard | market | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -2699,13 +2740,14 @@ Meta Graph monté : oui.
 | payments | auth | static-code | 9 | **DECLARED_AND_OBSERVED** |
 | payments | auth-identity | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | payments | business-rules | static-code | 3 | **DECLARED_AND_OBSERVED** |
+| payments | dashboard | static-code | 1 | **OBSERVED_UNDECLARED** |
 | payments | documents | static-code | 10 | **DECLARED_AND_OBSERVED** |
 | payments | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| payments | infrastructure | static-code, interface | 54 | **DECLARED_AND_OBSERVED** |
+| payments | infrastructure | static-code, interface | 55 | **DECLARED_AND_OBSERVED** |
 | payments | logistics | static-code, data-read | 17 | **DECLARED_AND_OBSERVED** |
 | payments | loyalty | static-code | 7 | **DECLARED_AND_OBSERVED** |
-| payments | market | static-code | 4 | **DECLARED_AND_OBSERVED** |
-| payments | market-delegation | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
+| payments | market | static-code | 5 | **DECLARED_AND_OBSERVED** |
+| payments | market-delegation | static-code, data-read | 14 | **DECLARED_AND_OBSERVED** |
 | payments | notifications | static-code | 18 | **DECLARED_AND_OBSERVED** |
 | payments | orders | static-code, data-read | 23 | **DECLARED_AND_OBSERVED** |
 | payments | platform-ops | static-code | 5 | **DECLARED_AND_OBSERVED** |
@@ -2776,6 +2818,7 @@ Meta Graph monté : oui.
 | refunds | wallet | static-code, data-read | 3 | **DECLARED_AND_OBSERVED** |
 | settlement | auth | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | settlement | auth-identity | data-read | 1 | **DECLARED_AND_OBSERVED** |
+| settlement | dashboard | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | settlement | infrastructure | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | settlement | market | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | settlement | market-delegation | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
@@ -2815,6 +2858,7 @@ Meta Graph monté : oui.
 
 - `dashboard` → `loyalty` (canaux: static-code)
 - `dashboard` → `platform` (canaux: static-code)
+- `dashboard` → `settlement` (canaux: static-code)
 - `infrastructure` → `auth-passkey` (canaux: static-code)
 - `infrastructure` → `business-rules` (canaux: static-code)
 - `infrastructure` → `decision-signals` (canaux: static-code)
@@ -2825,7 +2869,6 @@ Meta Graph monté : oui.
 - `infrastructure` → `market-control-plane` (canaux: static-code)
 - `infrastructure` → `providers-services` (canaux: static-code)
 - `infrastructure` → `purchasing` (canaux: static-code)
-- `infrastructure` → `settlement` (canaux: static-code)
 - `infrastructure` → `sourcing` (canaux: static-code)
 - `infrastructure` → `unsold-resolution` (canaux: static-code)
 - `inventory` → `payments` (canaux: static-code)
@@ -2837,6 +2880,7 @@ Meta Graph monté : oui.
 - `market` → `orders` (canaux: static-code)
 - `market-autonomy` → `market-control-plane` (canaux: static-code)
 - `market-delegation` → `market-operator-dashboard` (canaux: static-code)
+- `payments` → `dashboard` (canaux: static-code)
 - `platform-ops` → `auth-passkey` (canaux: static-code)
 - `platform-ops` → `notifications` (canaux: static-code)
 - `platform-ops` → `payments` (canaux: static-code)
@@ -2885,7 +2929,7 @@ Meta Graph monté : oui.
 
 ### Dynamic dependencies non résolues statiquement (limitation du modèle, jamais inventées)
 
-- scope `backend` : 30 appel(s) — ex. `tests/unit/modal-mobile-canonical.test.js`: `CSS_BUNDLES_PATH`, `tests/unit/canonical-purchasing-workspace-boundary.test.js`: `path.join(ROOT, WORKSPACE`, `tests/unit/canonical-pricing-atelier-views.test.js`: `path.join(CANONICAL, 'js', 'pricing-atelier-views.js'`
+- scope `backend` : 41 appel(s) — ex. `tests/unit/modal-mobile-canonical.test.js`: `CSS_BUNDLES_PATH`, `tests/unit/canonical-purchasing-workspace-boundary.test.js`: `path.join(ROOT, WORKSPACE`, `tests/unit/v43-b5.test.js`: `path.join(V43,id,'b5-reference.js'`
 - scope `boutique` : 1 appel(s) — ex. `public/boutique/tests/unit/modal-cart-sku-guard.test.js`: `bundleConfigPath`
 
 ## O6 — Dependency Disposition
@@ -2899,15 +2943,15 @@ Composition-root owners (dérivés de l'ownership des fichiers wiring, pas du no
 | Family | N | Policy |
 |---|---|---|
 | PROJECTION | 0 | projection-dependency-policy |
-| COMPOSITION_ROOT_WIRING | 18 | application-wiring-not-consumption |
-| NON_RUNTIME_TEST | 17 | non-runtime-evidence |
+| COMPOSITION_ROOT_WIRING | 17 | application-wiring-not-consumption |
+| NON_RUNTIME_TEST | 19 | non-runtime-evidence |
 | TECHNICAL_PRIMITIVE | 0 | technical-dependency-policy |
 | BUSINESS_TRANSVERSAL_SERVICE | 0 | business-dependency-declare-candidate |
 | CROSS_FEATURE_DIRECT_IMPORT | 0 | boundary-remediation-required |
 | BUSINESS_FEATURE_INTERFACE | 0 | business-dependency-declare-candidate |
 | PILOTING_CAPABILITY | 0 | piloting-capability-dependency |
 | UNCLASSIFIED | 0 | _(bloquant si > 0)_ |
-| **TOTAL** | **35** | |
+| **TOTAL** | **36** | |
 
 ### Projection dependencies
 
@@ -2929,7 +2973,6 @@ Bootstrap/cron/error-handler qui montent ou déclenchent une feature. Pas une co
 - `infrastructure` → `market-control-plane` — business-file-import, RUNTIME_ONLY
 - `infrastructure` → `providers-services` — business-file-import, RUNTIME_AND_TEST
 - `infrastructure` → `purchasing` — business-file-import, MIXED
-- `infrastructure` → `settlement` — business-file-import, RUNTIME_ONLY
 - `infrastructure` → `sourcing` — business-file-import, RUNTIME_ONLY
 - `infrastructure` → `unsold-resolution` — business-file-import, RUNTIME_ONLY
 - `platform-ops` → `auth-passkey` — business-file-import, RUNTIME_ONLY
@@ -2944,6 +2987,7 @@ Preuves 100 % tests/. Visible mais hors dette de contrat runtime.
 
 - `dashboard` → `loyalty` — business-file-import, TEST_ONLY
 - `dashboard` → `platform` — business-file-import, TEST_ONLY
+- `dashboard` → `settlement` — business-file-import, TEST_ONLY
 - `inventory` → `payments` — business-file-import, TEST_ONLY
 - `logistics` → `dashboard` — business-file-import, TEST_ONLY
 - `loyalty` → `logistics` — business-file-import, TEST_ONLY
@@ -2953,6 +2997,7 @@ Preuves 100 % tests/. Visible mais hors dette de contrat runtime.
 - `market` → `dashboard` — business-file-import, TEST_ONLY
 - `market` → `market-delegation` — business-file-import, TEST_ONLY
 - `market` → `orders` — business-file-import, TEST_ONLY
+- `payments` → `dashboard` — business-file-import, TEST_ONLY
 - `platform-ops` → `payments` — business-file-import, TEST_ONLY
 - `purchasing` → `decision-signals` — business-file-import, TEST_ONLY
 - `purchasing` → `refunds` — business-file-import, TEST_ONLY

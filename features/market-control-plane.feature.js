@@ -70,6 +70,7 @@ module.exports = {
       'services/market-control-plane.js',
       'services/central-authority.js',
       'services/market-provisioning-service.js',
+      'services/central-market-operation-service.js',
       'services/market-delivery-proof-service.js',
     ],
     routes: [

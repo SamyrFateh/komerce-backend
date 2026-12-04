@@ -1,0 +1,189 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "relay",
+ "status": "extracted",
+ "embedded": "integratedHubHtml",
+ "embeddedHubSha256": "4d532471c65034e74b42ceed30edd7c19a90fcd353d25e8e19d6db884b35a487",
+ "bodies": [
+  "Réception & tri",
+  "Remise client"
+ ],
+ "statements": [
+  {
+   "selector": "fn:relayPage",
+   "referenceSha256": "bf1ec449157e23d850c6c9c5066107052abb684ab871d30b7a5f16577326918d",
+   "length": 3532
+  },
+  {
+   "selector": "fn:relayOrdersPanel",
+   "referenceSha256": "c94bcfa9153b33908a409263003ba65bce19b8b59924a52ef59143c99f5fa719",
+   "length": 5338
+  },
+  {
+   "selector": "fn:d8Parts",
+   "referenceSha256": "a4bef5acb31db6d10b7941d56d56f693bc764478fea52332fec5d386adfcb972",
+   "length": 101
+  },
+  {
+   "selector": "decl:v34Labels",
+   "referenceSha256": "e096f23ed8210f78eb971da6a7c077b5daa009d18a581a21c3b268fa86469280",
+   "length": 87
+  },
+  {
+   "selector": "decl:v38Labels",
+   "referenceSha256": "ed5e5af47b5aab3d151c63d330715a27391a22f798def1aaba67feba418c700d",
+   "length": 51
+  },
+  {
+   "selector": "decl:v38Names",
+   "referenceSha256": "a5ac0212d71b93268b5eaa58548b8a0028cd844e03f296962ac168b9fd933df1",
+   "length": 102
+  },
+  {
+   "selector": "fn:v38Strip",
+   "referenceSha256": "57c7dd18f99f10f8b5da5e559e1b5fa13045604e7e3d2675a8981b305771e4e9",
+   "length": 323
+  },
+  {
+   "selector": "fn:v38Insert",
+   "referenceSha256": "0bc76925ce6df9e5a98e46b0872d182b44c506c9dc03f8cc626296f61ccfd2d8",
+   "length": 374
+  },
+  {
+   "selector": "decl:v38OldRelay",
+   "referenceSha256": "3ad78634710f5909476f7bbb432296e12c230f97865f8daa64fb28b4a2f5b5c9",
+   "length": 28
+  },
+  {
+   "selector": "expr:relayPage=function(){const html=v38OldRelay();",
+   "referenceSha256": "f9e1c46853498eeb733eda00aa5b1be4e35f2d55dfdf8bdbc5e34a5d7806827f",
+   "length": 268
+  },
+  {
+   "selector": "decl:v41PreviousInsert",
+   "referenceSha256": "4aec0897194699041641404442591e1ec8d551d1cc3b85f0f8c6faffabdea765",
+   "length": 34
+  },
+  {
+   "selector": "expr:v38Insert=function(html,states,selector){\n const frag=d8Parts(v41PreviousIn",
+   "referenceSha256": "bf6d5e27b3b11cfc765c454bb5f4a94e82c377c7e0d72bbe43aebfaed3c8074c",
+   "length": 1752
+  },
+  {
+   "selector": "decl:v42HeaderBase",
+   "referenceSha256": "dd09d0e03370410a117ae015585e53333688fe151e5cd7c62abc8cec627b78da",
+   "length": 30
+  },
+  {
+   "selector": "expr:v38Insert=function(html,states,selector){\n const frag=d8Parts(v42HeaderBase",
+   "referenceSha256": "dedeaa10a24e241f98d65e9dea29c98be516a458902a12b263cd3161f9ddaed5",
+   "length": 1112
+  },
+  {
+   "selector": "decl:v43BaseRelay,v43BaseAction,v43BaseRender,v43BaseScan",
+   "referenceSha256": "ee9367cbc23332136dd41306d520d82ec17356e962081d6bb21cdeeff5c94abf",
+   "length": 96
+  },
+  {
+   "selector": "expr:relayPage=function(){if(!S.relayTab)S.relayTab='desk';",
+   "referenceSha256": "5a35ec949b77f66c50c9cae60267ca615d2ccc73fc4de1bda71a05b3da5c9934",
+   "length": 408
+  }
+ ],
+ "transforms": {
+  "S01-units": 1,
+  "S02-missing": 1,
+  "S03-item-class": 1,
+  "S04-item-state": 1,
+  "S05-item-order": 1,
+  "S06-group": 1,
+  "S07-eyebrow": 1,
+  "S08-clear": 1,
+  "S09-finish": 1,
+  "S10-count": 4,
+  "S11-credential-help": 1,
+  "S12-credential-input": 1,
+  "S13-counter": 1,
+  "S14-progress": 1,
+  "S15-unit-status": 1,
+  "T01-base-chain": 1,
+  "T02-nav": 1,
+  "T03-tab-final": 1,
+  "T04-other-tabs": 1,
+  "T05-tab-v38": 1,
+  "T06-tab-page": 1,
+  "T07-boxes": 1,
+  "T08-active": 1,
+  "T09-box-done": 2,
+  "T10-contents": 1,
+  "T11-contents-active": 5,
+  "T12-order": 7,
+  "T13-order-map": 1,
+  "T14-order-ready": 1,
+  "T15-order-set": 1,
+  "T16-label": 1,
+  "T17-qr-box": 1,
+  "T18-qr-unit": 3,
+  "T19-weight": 1,
+  "T20-departed": 1,
+  "T21-article": 3,
+  "T22-sort-hint": 3,
+  "T23-unit-code": 3,
+  "T24-qr-note": 1,
+  "T25-finish-gesture": 1,
+  "T26-open-pickup": 1,
+  "T27-session": 1,
+  "T28-count": 1,
+  "T29-orders": 1,
+  "T30-arrival-tag": 1,
+  "T32-missing-class": 1,
+  "T33-paid-card": 1,
+  "T34-paid-unit": 1,
+  "T35-blocked-note": 1,
+  "T36-client-sim": 1,
+  "T37-local-note": 1,
+  "T38-no-box": 1,
+  "T39-active-receipt": 1,
+  "T40-receipt-label": 1,
+  "T41-transfer-label": 1
+ },
+ "notCarried": [
+  "relayBoxes",
+  "boxContents",
+  "relayOrder",
+  "relayScope",
+  "pickupEligible",
+  "pickupUnits",
+  "pickupOwner",
+  "pickupPaid",
+  "pickupSession",
+  "sortHint",
+  "qrSvg",
+  "v38Physical",
+  "boxDeparted",
+  "product",
+  "S.pos",
+  "S.boxes",
+  "S.units"
+ ],
+ "engine": {
+  "strippedBodySha256": "83088e6d6fa9db505f19120d5df89ca7689249b09ba8258c8b787720f427130e",
+  "strippedJsSha256": "1b303bfd5e34f646cac3505e1a0b9681a221a1a27b799e0f445c7a0c6b19f711",
+  "hubRenderSha256": "14e2a234af56559aee9d97f3aad6418ee07ca9e9b5542b5136740881bf8b98d5",
+  "hubCssSha256": "52d3a90ed990553f2176d431442c71447711f5b6896d4728c44ad991c6d540c2"
+ },
+ "consumption": {
+  "page": "relay/index.html",
+  "scripts": [
+   "/dashboards/v43/hub/hub-render.js",
+   "/dashboards/v43/relay/relay-reference.js",
+   "/dashboards/v43/relay/relay-boot.js"
+  ],
+  "rendersWith": "V43HubRender + V43RelayReference"
+ },
+ "handWritten": [
+  "relay-views.js : « Autres actions » (consultation de scan, détail V35) hors maquette ; relay-reader.js : lecteurs E (aucun corps de page)"
+ ],
+ "generatedSha256": "3f32b8b368d35be88159587920c8411fea2a29aad637dd475b823d3aafd68fea"
+}

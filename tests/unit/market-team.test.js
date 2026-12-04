@@ -22,3 +22,16 @@ describe('market-team — libellés des capacités', () => {
 });
 
 require('../helpers/canon-market-domain-modules').proveDeniedModule('market-team','KomerceMarketTeam');
+test('le poste équipe embarqué résout son marché puis respecte le refus du transport canonique',async()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../../public/dashboards/canonical/js/market-team.js'),'utf8');
+ const resolveExplicitMarket=jest.fn(()=>({marketCode:'KM'}));
+ const window={document:{getElementById:()=>null},KomerceAdminContext:{resolveExplicitMarket}};
+ require('node:vm').runInNewContext(source,{window});
+ const root={querySelector:()=>null,classList:{contains:()=>true},appendChild:jest.fn()};
+ const transport=jest.fn().mockResolvedValueOnce({markets:[{code:'KM'}]})
+  .mockRejectedValueOnce(Object.assign(Error('Refus'),{status:403}));
+ await window.KomerceMarketTeam.mount({root,marketCode:'KM',requestImpl:transport});
+ expect(resolveExplicitMarket).toHaveBeenCalledWith({markets:[{code:'KM'}]},'?market=KM');
+ expect(transport.mock.calls.map(([url])=>url)).toEqual(['/api/admin/dashboard/context','/api/market-delegation/markets/KM/team']);
+ expect(root.appendChild).not.toHaveBeenCalled();
+});

@@ -50,6 +50,7 @@ module.exports = {
       'retrait partiel parcel-scoped avec rotation one-shot du secret order-level',
       'compatibilité verify→collect : le code courant est revalidé atomiquement à chaque remise physique',
       'tracking client et transitaire',
+      'départs KomBox indépendants avec preuve append-only et clôture du dossier après couverture du manifeste',
       'relais et transporteurs',
       'consignes hub prescrites au scan : repack, mesure volume, photo de scelle (bornes de responsabilite)',
       'saisie volumes produits (POST /hub/volume) et photos de scelle (POST /hub/photo)',
@@ -91,6 +92,7 @@ module.exports = {
       'migrations/364_shipment_relay_receipts.sql',
       'migrations/427_hub_opaque_scan_labels.sql',
       'migrations/450_hub_supplier_receipt_quality.sql',
+      'migrations/465_hub_box_departure_proof.sql',
     ],
     docs: [
       'docs/doctrine/DOCTRINE_DENSITE_VALEUR.md',

@@ -1,0 +1,92 @@
+{
+ "reference": "Komerce_V43_R1_centre_documents_notifications.html",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "destination": "action",
+ "status": "extracted",
+ "bodies": [
+  "Alertes & exceptions"
+ ],
+ "statements": [
+  {
+   "selector": "decl:esc",
+   "referenceSha256": "3c92ebb904547e92d071dbc97d51adcb00d7dbeba9dabdd84405e71a14c58b50",
+   "length": 112
+  },
+  {
+   "selector": "fn:panel",
+   "referenceSha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299",
+   "length": 94
+  },
+  {
+   "selector": "fn:tabs",
+   "referenceSha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9",
+   "length": 202
+  },
+  {
+   "selector": "fn:qtable",
+   "referenceSha256": "2084f363451e8c64995f6f05a0f8ef347ca513684b43aae07f612595fd772e8b",
+   "length": 374
+  },
+  {
+   "selector": "decl:isSupervisor",
+   "referenceSha256": "989a5fe246a34e98ccce193939cf3c8f9d3ecf2c298dd22b076534768860ab40",
+   "length": 68
+  },
+  {
+   "selector": "decl:ownerName",
+   "referenceSha256": "a5b50ebe4f72b9582dee7f5a623e27acc687367eaf0976db912a2a823f3b92a2",
+   "length": 31
+  },
+  {
+   "selector": "fn:exButton",
+   "referenceSha256": "042d747be514e8d8dd9e7db6ba9aec3278ee7fb369f9bfda0492c5055ab9934e",
+   "length": 109
+  },
+  {
+   "selector": "fn:exContent",
+   "referenceSha256": "0a5efc92d32c5ac0069eddbcd478b6d6cd9320372783bb3185dd438b7b856536",
+   "length": 598
+  }
+ ],
+ "transforms": {
+  "T01-supervisor": 1,
+  "T02-owner": 1,
+  "T03-tab-click": 1,
+  "T04-open-signal": 1,
+  "T05-population": 1,
+  "T06-late": 1,
+  "T07-delegated": 1,
+  "T08-count": 1,
+  "T09-post": 1
+ },
+ "notCarried": [
+  "owners",
+  "scopeEx",
+  "myEx",
+  "exEvent",
+  "exSeq",
+  "criticalOnly",
+  "allExContent",
+  "exceptionRows",
+  "refundRequests",
+  "isMarketRole",
+  "roles"
+ ],
+ "frame": {
+  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48"
+ },
+ "consumption": {
+  "page": "action/index.html",
+  "scripts": [
+   "/dashboards/v43/action/action-reference.js",
+   "/dashboards/v43/action/action-views.js",
+   "/dashboards/v43/action/action-boot.js"
+  ],
+  "rendersWith": "V43ActionReference"
+ },
+ "handWritten": [
+  "action-reader.js : lecteurs E (aucun corps de page)",
+  "action-views.js : refus, sélecteur de marché, Autres actions"
+ ],
+ "generatedSha256": "c2b45352e959b9d28ab20c6011f97635e4e4223c13cab167e8343a561f7953dd"
+}

@@ -8,7 +8,7 @@
  * @outputs       market_scoped_accounting_projection, delegated_cash_deposit_mutations
  * @depends       db, services/cash-deposit-service.js, services/cash-custody-service.js, services/market-delegation-service.js
  * @used-by       routes/admin-finance-accounting-workspace.js
- * @db-read       orders, cash_collections, cash_deposits, cash_custody_movements, users, relais, invoices
+ * @db-read       orders, cash_collections, cash_deposits, cash_custody_movements, users, relais, invoices, market_delegation_audit
  * @db-write      none
  * @db-write-via:cash-deposit-service cash_deposits
  * @db-write-via:market-delegation-service market_delegation_audit
@@ -24,6 +24,7 @@ const db = require('../db');
 const deposits = require('./cash-deposit-service');
 const custody = require('./cash-custody-service');
 const { audit } = require('./market-delegation-service');
+const closure = require('./cash-operation-closure');
 
 class FinanceAccountingWorkspaceError extends Error {
   constructor(code, message, status = 400) {
@@ -71,7 +72,7 @@ function normalizeFilters({ from, to, hours } = {}) {
   };
 }
 
-async function queryCollections(marketId, filters) {
+async function queryCollections(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            cc.amount_kmf,
@@ -85,13 +86,14 @@ async function queryCollections(marketId, filters) {
      WHERE o.market_id = $1
        AND cc.confirmed_at::date BETWEEN $2 AND $3
        AND (r.id IS NULL OR r.market_id = $1)
+       ${relayId?'AND cc.relais_id = $4 AND o.relais_id = $4':''}
      ORDER BY cc.confirmed_at DESC
      LIMIT 100
-  `, [marketId, filters.from, filters.to]);
+  `, [marketId, filters.from, filters.to, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
-async function queryDeposits(marketId) {
+async function queryDeposits(marketId, actorId = null) {
   const { rows } = await db.query(`
     SELECT cd.deposit_ref,
            cd.amount_kmf,
@@ -113,14 +115,15 @@ async function queryDeposits(marketId) {
       JOIN relais r ON r.id = u.relais_id AND r.market_id = $1
       LEFT JOIN users v ON v.id = cd.verified_by
      WHERE cd.movement_kind = 'LEGACY'
+       ${actorId?'AND cd.agent_id = $2 AND (cd.market_id IS NULL OR cd.market_id = $1)':''}
      ORDER BY CASE cd.status WHEN 'pending' THEN 0 WHEN 'disputed' THEN 1 ELSE 2 END,
               cd.deposited_at DESC
      LIMIT 200
-  `, [marketId]);
+  `, [marketId, ...(actorId?[actorId]:[])]);
   return rows;
 }
 
-async function queryUncollected(marketId, filters) {
+async function queryUncollected(marketId, filters, relayId = null) {
   const { rows } = await db.query(`
     SELECT o.reference AS order_ref,
            o.total_kmf,
@@ -140,13 +143,14 @@ async function queryUncollected(marketId, filters) {
        AND NOT EXISTS (
          SELECT 1 FROM cash_collections cc WHERE cc.order_id = o.id
        )
+       ${relayId?'AND o.relais_id = $3':''}
      ORDER BY o.created_at ASC
      LIMIT 100
-  `, [marketId, filters.hours]);
+  `, [marketId, filters.hours, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
-async function queryInvoices(marketId) {
+async function queryInvoices(marketId, relayId = null) {
   const { rows } = await db.query(`
     SELECT i.invoice_number,
            o.reference AS order_ref,
@@ -159,9 +163,10 @@ async function queryInvoices(marketId) {
       FROM invoices i
       JOIN orders o ON o.id = i.order_id
      WHERE o.market_id = $1
+       ${relayId?"AND o.relais_id = $2 AND o.payment_mode = 'cash_relais'":''}
      ORDER BY i.created_at DESC
      LIMIT 100
-  `, [marketId]);
+  `, [marketId, ...(relayId?[relayId]:[])]);
   return rows;
 }
 
@@ -230,9 +235,55 @@ async function queryReconciliation(marketId, filters) {
   };
 }
 
-async function buildWorkspace({ market, from, to, hours } = {}) {
+// Relay cash orders/collections belong to the relay; custody belongs to the
+// authenticated holder. Never combine these different perimeters into a
+// market closure or infer a closure from a transfer out.
+async function buildRelayWorkspace(market, filters, binding){
+  const actorId=binding?.user_id,relayId=binding?.relais_id;
+  if(!actorId||!relayId)throw new FinanceAccountingWorkspaceError('relay_scope_required','Rattachement serveur du relais requis.',403);
+  const mid=market.id;
+  const [expectedResult,collectedResult,collections,depositRows,uncollected,invoices,snapshot,holders,transfers,legacy,held,awaitingResult]=await Promise.all([
+    db.query(`SELECT COALESCE(SUM(o.total_kmf),0)::numeric AS expected_kmf,COUNT(*)::int AS expected_count
+       FROM orders o JOIN relais r ON r.id=o.relais_id AND r.market_id=$1
+      WHERE o.market_id=$1 AND o.relais_id=$4 AND o.payment_mode='cash_relais'
+        AND o.status IN ('available','collected') AND o.created_at::date BETWEEN $2 AND $3`,[mid,filters.from,filters.to,relayId]),
+    db.query(`SELECT COALESCE(SUM(cc.amount_kmf),0)::numeric AS collected_kmf,COUNT(*)::int AS collection_count
+       FROM cash_collections cc JOIN orders o ON o.id=cc.order_id
+       JOIN relais r ON r.id=cc.relais_id AND r.market_id=$1
+      WHERE o.market_id=$1 AND cc.relais_id=$4 AND o.relais_id=$4 AND cc.confirmed_at::date BETWEEN $2 AND $3`,[mid,filters.from,filters.to,relayId]),
+    queryCollections(mid,filters,relayId),queryDeposits(mid,actorId),queryUncollected(mid,filters,relayId),queryInvoices(mid,relayId),
+    custody.snapshot(db,mid),custody.holdings(db,mid,null,actorId),custody.transferRows(db,mid,200,actorId),custody.legacyToRegularize(db,mid,actorId),
+    custody.holdingOf(db,actorId,mid),
+    db.query(`SELECT COALESCE(SUM(d.amount_kmf),0)::numeric AS awaiting_kmf FROM cash_deposits d
+      WHERE d.market_id=$1 AND d.agent_id=$2 AND d.movement_kind<>'LEGACY' AND d.status='pending'`,[mid,actorId]),
+  ]);
+  const expected=expectedResult.rows[0]||{},collected=collectedResult.rows[0]||{};
+  const expectedKmf=Number(expected.expected_kmf||0),collectedKmf=Number(collected.collected_kmf||0);
+  const reconciliation={period:{from:filters.from,to:filters.to},expected_kmf:expectedKmf,expected_count:Number(expected.expected_count||0),
+    collected_kmf:collectedKmf,collection_count:Number(collected.collection_count||0),gap_collection_kmf:expectedKmf-collectedKmf,
+    held_kmf:held,awaiting_reply_kmf:Number(awaitingResult.rows[0]?.awaiting_kmf||0),
+    transferred_kmf:null,closed_kmf:null,lost_kmf:null,gap_closure_kmf:null};
+  return {
+    scope:{...publicMarket(market),name:binding.relais_name||market.code,relay_scoped:true},filters,
+    summary:{expected_kmf:expectedKmf,collected_kmf:collectedKmf,held_kmf:held,closed_kmf:null,
+      transfers_to_act:transfers.filter(r=>['DECLARED','AWAITING_PROOF','TO_CONTROL'].includes(r.state)).length,
+      holders_over_ceiling:holders.filter(r=>r.over_ceiling).length,holders_overdue:holders.filter(r=>r.overdue).length,
+      legacy_to_regularize:legacy.length,legacy_to_regularize_kmf:legacy.reduce((n,r)=>n+r.remaining_kmf,0),
+      pending_deposits:depositRows.filter(r=>r.status==='pending').length,disputed_deposits:depositRows.filter(r=>r.status==='disputed').length,
+      uncollected_orders:uncollected.length,uncollected_kmf:uncollected.reduce((n,r)=>n+Number(r.total_kmf||0),0),invoices:invoices.length},
+    reconciliation,deposits:depositRows,uncollected,collections,invoices,
+    custody:{limits:snapshot.limits,
+      // Only the authorised handoff directory is shared, not other holders' balances or internal destination metadata.
+      recipients:snapshot.recipients.map(({user_id,full_name,role,holding_limit_kmf})=>({user_id,full_name,role,holding_limit_kmf})),
+      destinations:snapshot.destinations.filter(d=>d.status==='ACTIVE').map(({id,kind,label,currency,status})=>({id,kind,label,currency,status})),
+      holders,transfers,legacy_to_regularize:legacy},
+  };
+}
+
+async function buildWorkspace({ market, from, to, hours, relayActorId } = {}) {
   const resolved = requireMarket(market);
   const filters = normalizeFilters({ from, to, hours });
+  if(relayActorId!==undefined)return buildRelayWorkspace(resolved,filters,await resolveActorRelaisInMarket(relayActorId,resolved.id));
   const [reconciliation, collections, depositRows, uncollected, invoices, custodySnapshot, holders, transfers, legacy] = await Promise.all([
     queryReconciliation(resolved.id, filters),
     queryCollections(resolved.id, filters),
@@ -369,11 +420,14 @@ function asWorkspaceError(err) {
 
 // Remise de garde : le remettant est la session ; relais lié au Market, ou personne habilitée
 // (cash.custody.receive, vérifiée par la route et la base). Le Market vient de la route.
-async function createDeposit(payload, market, actor = {}) {
+function recoveryFields(recovery) {
+  return recovery.key===undefined&&recovery.actor===undefined?{}:{operationKey:recovery.key,expectedActor:recovery.actor};
+}
+async function createDeposit(payload, market, actor = {}, recovery = {}) {
   const resolved = requireMarket(market);
   if (actor.role === 'agent_relais') await resolveActorRelaisInMarket(actor.id, resolved.id);
   try {
-    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload });
+    const deposit = await deposits.createDeposit({ agentId: actor.id, marketId: resolved.id, payload, ...recoveryFields(recovery) });
     return {
       deposit_ref: deposit.deposit_ref,
       kind: deposit.movement_kind,
@@ -385,57 +439,111 @@ async function createDeposit(payload, market, actor = {}) {
   }
 }
 
-async function custodyAction(market, work) {
+async function custodyAction(market, work, keyed = false) {
   const resolved = requireMarket(market);
   try {
-    return await deposits.withTransaction(db, client => work(client, resolved.id));
+    return await deposits.withTransaction(db, async client => {
+      if (keyed) await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+      return work(client, resolved.id);
+    });
   } catch (err) {
     throw asWorkspaceError(err);
   }
 }
 
-const receiveTransfer = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const receiveTransfer = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordReceipt(client, {
     actorId: actor.id, marketId, depositRef, outcome: body.outcome, receivedAmount: body.received_amount,
-    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason,
-  }));
+    proofRef: body.proof_ref, proofUrl: body.proof_url, reason: body.reason, ...recoveryFields(recovery),
+  }), recovery.key != null);
 
-const controlFinal = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const controlFinal = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.recordControl(client, {
-    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason,
-  }));
+    actorId: actor.id, marketId, depositRef, controlledKmf: body.controlled_kmf, reason: body.reason, ...recoveryFields(recovery),
+  }), recovery.key != null);
 
-const reverseReceipt = (depositRef, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const reverseReceipt = (depositRef, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseReceipt(client, {
     actorId: actor.id, marketId, depositRef, receiptId: body.receipt_id, amountKmf: body.amount_kmf, reason: body.reason,
-  }));
+    ...recoveryFields(recovery),
+  }), recovery.key != null);
 
-const decideLoss = (body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const decideLoss = (body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.decideLoss(client, {
     actorId: actor.id, marketId, holderId: body.holder_id, amountKmf: body.amount_kmf, reason: body.reason, depositRef: body.deposit_ref,
-  }));
+    ...recoveryFields(recovery),
+  }), recovery.key != null);
 
-const reverseLoss = (lossId, body = {}, market, actor = {}) => custodyAction(market, (client, marketId) =>
+const reverseLoss = (lossId, body = {}, market, actor = {}, recovery = {}) => custodyAction(market, (client, marketId) =>
   custody.reverseLoss(client, {
     actorId: actor.id, marketId, lossId, amountKmf: body.amount_kmf, reason: body.reason,
-  }));
+    ...recoveryFields(recovery),
+  }), recovery.key != null);
 
-async function reviewDeposit({ reference, market, actor, target, mutate, auditAction, afterNote }) {
+// La revue historique est un événement d'audit, pas le statut courant du
+// dépôt : une contestation peut être suivie d'une vérification légale.
+async function reviewOperationProof(executor,{marketId,actorId,operationKey,expected=null}){
+  if(!marketId||!actorId||typeof operationKey!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(operationKey))throw new FinanceAccountingWorkspaceError('deposit_review_key_invalid','Clé, acteur et marché requis.',400);
+  const {rows}=await executor.query(
+    `SELECT a.payload_after->'review_request' AS request,
+      a.payload_after->'review_result' AS result,
+      (a.payload_after->'review_request'=$4::jsonb) AS same_request,
+      (a.actor_user_id=$2::uuid AND a.market_id=$3::uuid AND a.action IN ('CASH_DEPOSIT_VERIFIED','CASH_DEPOSIT_DISPUTED')) AS same_scope,
+      a.action, a.payload_after->>'deposit_ref' AS audited_ref, a.payload_after->>'status' AS audited_status,
+      a.payload_before->>'status' AS previous_status, a.payload_after->>'note' AS audited_note,
+      d.deposit_ref, d.agent_id, d.movement_kind, r.market_id AS current_market
+      FROM market_delegation_audit a
+      LEFT JOIN cash_deposits d ON d.id::text=a.payload_after->>'review_deposit_id'
+      LEFT JOIN users u ON u.id=d.agent_id
+      LEFT JOIN relais r ON r.id=u.relais_id
+      WHERE a.payload_after->>'review_operation_key'=$1 LIMIT 2`,[operationKey,actorId,marketId,expected===null?null:JSON.stringify(expected)]);
+  if(!rows.length)return null;
+  const r=rows[0],q=r.request,p=r.result;
+  if(rows.length!==1||r.same_scope!==true||(expected!==null&&r.same_request!==true)||
+     !q||!p||q.actor!==actorId||q.market!==marketId||r.current_market!==marketId||
+     !r.agent_id||r.agent_id===actorId||r.movement_kind!=='LEGACY'||
+     q.deposit_ref!==r.deposit_ref||r.audited_ref!==q.deposit_ref||p.deposit_ref!==q.deposit_ref||
+     r.audited_status!==q.target||p.status!==q.target||r.audited_note!==q.note||
+     !(DEPOSIT_REVIEW_TRANSITIONS[r.previous_status]||[]).includes(q.target)||
+     r.action!==(q.target==='verified'?'CASH_DEPOSIT_VERIFIED':'CASH_DEPOSIT_DISPUTED')||
+     typeof p.verified_at!=='string'||!Number.isFinite(Date.parse(p.verified_at))){
+    throw new FinanceAccountingWorkspaceError('deposit_review_operation_conflict','Clé ou preuve de revue incohérente.',409);
+  }
+  return {request:q,result:p};
+}
+
+async function reviewDeposit({ reference, market, actor, target, mutate, auditAction, afterNote, recovery={} }) {
   const resolved = requireMarket(market);
+  const keyed=recovery.key!=null;
+  if(recovery.actor!=null&&recovery.actor!==actor.id)throw new FinanceAccountingWorkspaceError('deposit_review_actor_changed','Acteur modifié depuis la préparation.',409);
+  const ref=String(reference||'').trim().toUpperCase();
+  if(keyed&&(!actor.id||recovery.actor!==actor.id||typeof recovery.key!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(recovery.key)||
+    !/^KDP-\d{6,}$/.test(ref)||(afterNote!=null&&typeof afterNote!=='string')||
+    (target==='disputed'&&!(afterNote||'').trim())))throw new FinanceAccountingWorkspaceError('deposit_review_key_invalid','Clé ou contenu de revue invalide.',400);
+  const exact={actor:actor.id,market:resolved.id,deposit_ref:ref,target,note:afterNote||null};
   try {
     return await withDepositTransaction(async client => {
+      if(keyed){
+        await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-deposit-review:'+recovery.key]);
+        const prior=await reviewOperationProof(client,{marketId:resolved.id,actorId:actor.id,operationKey:recovery.key,expected:exact});
+        if(prior)return prior.result;
+        await closure.assertOpen(client,'cash-deposit-review',recovery.key,actor.id,resolved.id);
+      }
       const deposit = await resolveDeposit(reference, resolved.id, client, { lock: true });
       assertReviewable(deposit, target, actor);
       const updated = await mutate(client, deposit);
+      const result={ deposit_ref: updated.deposit_ref, status: updated.status, verified_at: updated.verified_at };
+      const evidence=keyed?{review_operation_key:recovery.key,review_request:exact,review_result:{...result,verified_at:new Date(result.verified_at).toISOString()},review_deposit_id:deposit.id}:{};
       await audit(client, {
         actorUserId: actor.id,
         marketId: resolved.id,
         capability: 'finance.act',
         action: auditAction,
         before: { deposit_ref: deposit.deposit_ref, status: deposit.status, amount_kmf: deposit.amount_kmf, previous_notes: deposit.notes || null },
-        after: { deposit_ref: deposit.deposit_ref, status: target, note: afterNote || null },
+        after: { deposit_ref: deposit.deposit_ref, status: target, note: afterNote || null, ...evidence },
       });
-      return { deposit_ref: updated.deposit_ref, status: updated.status, verified_at: updated.verified_at };
+      return keyed?evidence.review_result:result;
     });
   } catch (err) {
     if (err instanceof deposits.CashDepositError) {
@@ -445,18 +553,18 @@ async function reviewDeposit({ reference, market, actor, target, mutate, auditAc
   }
 }
 
-async function verifyDeposit(reference, body, market, actor = {}) {
+async function verifyDeposit(reference, body, market, actor = {}, recovery = {}) {
   const notes = body && body.notes;
   return reviewDeposit({
-    reference, market, actor, target: 'verified', auditAction: 'CASH_DEPOSIT_VERIFIED', afterNote: notes,
+    reference, market, actor, target: 'verified', auditAction: 'CASH_DEPOSIT_VERIFIED', afterNote: notes, recovery,
     mutate: (client, deposit) => deposits.verifyDeposit({ depositId: deposit.id, verifierId: actor.id, notes, dbClient: client }),
   });
 }
 
-async function disputeDeposit(reference, body, market, actor = {}) {
+async function disputeDeposit(reference, body, market, actor = {}, recovery = {}) {
   const reason = body && body.reason;
   return reviewDeposit({
-    reference, market, actor, target: 'disputed', auditAction: 'CASH_DEPOSIT_DISPUTED', afterNote: reason,
+    reference, market, actor, target: 'disputed', auditAction: 'CASH_DEPOSIT_DISPUTED', afterNote: reason, recovery,
     mutate: (client, deposit) => deposits.disputeDeposit({ depositId: deposit.id, verifierId: actor.id, reason, dbClient: client }),
   });
 }
@@ -473,6 +581,7 @@ module.exports = {
   reverseReceipt,
   decideLoss,
   reverseLoss,
+  reviewOperationProof,
   verifyDeposit,
   disputeDeposit,
 };

@@ -6,12 +6,12 @@
  * @criticality   high
  * @inputs        central finance actor, canonical market code, attested amount, payment reference
  * @outputs       READY creation and central PAID transition
- * @depends       middleware/auth.js, services/market-delegation-service.js, services/market-settlement-service.js, services/hub-internal-invoice-service.js
+ * @depends       middleware/auth.js, middleware/require-dashboard-global-authority.js, services/market-delegation-service.js, services/market-settlement-service.js, services/hub-internal-invoice-service.js
  * @used-by       bootstrap/api-routes.js, central finance workspace
  * @db-read       none
  * @db-write      none
- * @db-write-via:market-settlement-service market_settlements, market_settlement_events
- * @db-write-via:hub-internal-invoice-service hub_internal_invoices
+ * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures
+ * @db-write-via:hub-internal-invoice-service hub_internal_invoices, finance_operation_closures
  * @db-txn        explicit
  * @doctrine      ready_is_central_attestation, paid_is_central_only, market_currency_server_derived
  * @impact-areas  settlement, finance, market-delegation
@@ -27,7 +27,19 @@ const { resolveActiveAssignmentByMarketCode } = require('../services/market-dele
 const settlement = require('../services/market-settlement-service');
 const hubInvoices = require('../services/hub-internal-invoice-service');
 
-const centralFinance = [authenticate, requireRole(['admin', 'finance'])];
+const { hasDashboardGlobalAuthority } = require('../middleware/require-dashboard-global-authority');
+
+// Preserve the historic central administrator's authority. A Finance role
+// alone is not a global grant; delegated finance.read/act is not central.
+async function requireCentralFinanceGrant(req,res,next) {
+  try {
+    if(req.user?.role==='admin')return next();
+    if(req.user?.role!=='finance'||!(await hasDashboardGlobalAuthority(req.user.id)))
+      return res.status(403).json({code:'FINANCE_CENTRAL_AUTHORITY_REQUIRED',error:'Autorité Finance centrale explicite requise'});
+    return next();
+  } catch(error){return next(error);}
+}
+const centralFinance = [authenticate, requireRole(['admin', 'finance']), requireCentralFinanceGrant];
 
 function correlationId(req) {
   const raw = req.headers['x-correlation-id'];
@@ -89,6 +101,30 @@ router.get('/markets/:marketCode/settlements', ...centralFinance, async (req, re
   }
 });
 
+router.get('/markets/:marketCode/settlements/operations/:action/:operationKey', ...centralFinance, async(req,res,next)=>{
+  try{
+    if(!['READY','PAID'].includes(req.params.action))return res.status(403).json({code:'SETTLEMENT_PROOF_ACTION_FORBIDDEN'});
+    const authz=await resolveActiveAssignmentByMarketCode(db,req.params.marketCode);
+    const proof=await settlement.readOperationProof(db,{marketId:authz.market_id,actorUserId:req.user.id,action:req.params.action,operationKey:req.params.operationKey});
+    res.set('Cache-Control','private, no-store');
+    if(!proof)return res.status(404).json({code:'SETTLEMENT_PROOF_NOT_FOUND'});
+    return res.json({market:authz.market_code,actor_id:req.user.id,proof});
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
+router.post('/markets/:marketCode/settlements/operations/:action/:operationKey/close', ...centralFinance, async(req,res,next)=>{
+  try{
+    if(!['READY','PAID'].includes(req.params.action))return res.status(403).json({code:'SETTLEMENT_PROOF_ACTION_FORBIDDEN'});
+    const result=await withTransaction(async client=>{
+      const authz=await resolveActiveAssignmentByMarketCode(client,req.params.marketCode);
+      const terminal=await settlement.closeOperation(client,{marketId:authz.market_id,assignmentId:authz.assignment_id,actorUserId:req.user.id,
+        action:req.params.action,operationKey:req.params.operationKey,expectedContext:req.get('X-Settlement-Context'),body:req.body});
+      return {market:authz.market_code,terminal};
+    },'BEGIN ISOLATION LEVEL READ COMMITTED');
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
 router.post('/markets/:marketCode/settlements/ready', ...centralFinance, async (req, res, next) => {
   try {
     assertAllowedBody(req.body, ['amount', 'source_reference', 'period_start', 'period_end', 'attestation_note']);
@@ -105,8 +141,10 @@ router.post('/markets/:marketCode/settlements/ready', ...centralFinance, async (
         attestationNote: body.attestation_note,
         actorUserId: req.user.id,
         correlationId: correlationId(req),
+        idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
       });
-    });
+    }, 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.status(201).json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;
@@ -122,7 +160,9 @@ router.post('/settlements/:settlementId/paid', ...centralFinance, async (req, re
       actorUserId: req.user.id,
       paymentReference: req.body && req.body.payment_reference,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+        expectedContext: req.get('X-Settlement-Context'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row.after });
   } catch (error) {
     if (sendKnownError(res, error)) return;
@@ -153,6 +193,8 @@ router.post('/markets/:marketCode/hub-invoices', ...centralFinance, async (req, 
     const { from, to, evidence_hash: evidenceHash } = req.body || {};
     const invoice = await withTransaction(client => hubInvoices.issue(client, {
       marketCode: req.params.marketCode, from, to, evidenceHash, actorId: req.user.id,
+      ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
+      ...(req.get('Idempotency-Key')===undefined?{}:{operationKey:req.get('Idempotency-Key')}),
     }), 'BEGIN ISOLATION LEVEL SERIALIZABLE');
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }
@@ -164,9 +206,20 @@ router.post('/markets/:marketCode/hub-invoices/:invoiceId/payment', ...centralFi
     const { amount_kmf: amountKmf, reference } = req.body || {};
     const invoice = await withTransaction(client => hubInvoices.recordPayment(client, {
       marketCode: req.params.marketCode, invoiceId: req.params.invoiceId, amountKmf, reference, actorId: req.user.id,
+      ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
+      ...(req.get('Idempotency-Key')===undefined?{}:{operationKey:req.get('Idempotency-Key')}),
     }));
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }
+});
+
+router.post('/markets/:marketCode/hub-invoices/operations/:kind/close', ...centralFinance, async(req,res,next)=>{
+  try{
+    const terminal=await withTransaction(client=>hubInvoices.closeOperation(client,{kind:req.params.kind,marketCode:req.params.marketCode,
+      actorId:req.user.id,expectedActor:req.get('X-Finance-Actor'),operationKey:req.get('Idempotency-Key'),body:req.body}),
+      'BEGIN ISOLATION LEVEL READ COMMITTED');
+    res.set('Cache-Control','private, no-store');res.json({terminal});
+  }catch(error){sendInvoiceError(res,error,next);}
 });
 
 module.exports = router;

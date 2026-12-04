@@ -18,6 +18,8 @@ jest.mock('../../scripts/run-migrations', () => ({
 const {
   reconcileStructuralBaseline,
   STRUCTURAL_PROBES,
+  POST_SNAPSHOT_PROBES,
+  reconcilePostSnapshotBaseline,
 } = require('../../scripts/ci-migrate');
 
 describe('ci-migrate — structural baseline reconciliation', () => {
@@ -113,4 +115,29 @@ describe('ci-migrate — structural baseline reconciliation', () => {
     expect(baseline.has('423_dashboard_refresh_notifications.sql')).toBe(true);
   });
 
+});
+
+describe('CI snapshot from a feature deployment — 465', () => {
+  const migration = '465_hub_box_departure_proof.sql';
+  it('requires both the exact JSONB column and validated four-event constraint', () => {
+    const source = String(POST_SNAPSHOT_PROBES[migration]);
+    for (const token of ['transport_evidence', 'jsonb', 'is_nullable', 'column_default', 'hub_box_custody_scans_event_type_check', 'convalidated', 'pg_get_constraintdef', 'HUB_HANDOVER', 'CARRIER_ACCEPTED', 'CARRIER_LOADED', 'CARRIER_DEPARTED']) expect(source).toContain(token);
+  });
+  it('recognizes 465 outside the dump commit only on affirmative evidence', async () => {
+    const before = new Set(['460_pickup_client_sessions.sql']);
+    const client = {query: jest.fn().mockResolvedValue({rows:[{represented:true}]})};
+    expect(await reconcilePostSnapshotBaseline(client, before, [migration])).toEqual(new Set([...before, migration]));
+    expect(before.has(migration)).toBe(false);
+    expect(client.query).toHaveBeenCalledTimes(1);
+  });
+  it('leaves absent or partial structure pending, even if the git baseline contains 465', async () => {
+    const client = {query: jest.fn().mockResolvedValue({rows:[{represented:false}]})};
+    expect(await reconcilePostSnapshotBaseline(client, new Set([migration]), [migration])).toEqual(new Set());
+    expect(await reconcilePostSnapshotBaseline(client, new Set(), [migration])).toEqual(new Set());
+  });
+  it('does not inspect or baseline a migration absent from the candidate', async () => {
+    const client = {query: jest.fn()};
+    expect(await reconcilePostSnapshotBaseline(client, new Set(), [])).toEqual(new Set());
+    expect(client.query).not.toHaveBeenCalled();
+  });
 });

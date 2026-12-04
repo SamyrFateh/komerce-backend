@@ -330,6 +330,7 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
       throw badRequest('Plan de sac invalide', 'HUB_ORDER_BAG_PLAN_INVALID');
     }
     if (orderId && unitType !== 'HANDLING_UNIT') throw badRequest('Un sac client exige HANDLING_UNIT', 'HUB_ORDER_BAG_REQUIRES_HANDLING_UNIT');
+    const workshop = unitType === 'MARKET_PARCEL' ? options.workshop : null;
     let idempotency = null;
     if (options.idempotencyKey !== undefined) {
       const key = String(options.idempotencyKey == null ? '' : options.idempotencyKey).trim();
@@ -340,6 +341,7 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
       // Le contenu demandé (hors référence générée) : une référence absente reste « absente ».
       const fingerprint = require('crypto').createHash('sha256').update(JSON.stringify({
         unit_type: unitType, reference: payload.reference ? reference : null, order_id: orderId, bag_plan: bagPlan,
+        ...(workshop ? { workshop } : {}),
         external_ref: payload.external_ref ? String(payload.external_ref).trim() : null,
         location_ref: payload.location_ref ? String(payload.location_ref).trim() : null,
       })).digest('hex');
@@ -361,6 +363,7 @@ async function createOperatorUnitCommand(payload, userId, options = {}) {
         initialState: 'RECEIVED',
         details: {
           operator_created: true,
+          ...(workshop ? { workshop } : {}),
           ...(idempotency ? { idempotency_scope: idempotency.scope, request_fingerprint: idempotency.fingerprint } : {}),
         },
       });

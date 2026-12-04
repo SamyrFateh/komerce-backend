@@ -18,7 +18,7 @@
 'use strict';
 
 (function bootMarketTeam(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, requestImpl = null } = {}) {
 
   const LABELS = Object.freeze({
     'pricing.read': 'Lire les prix',
@@ -86,6 +86,7 @@
   }
 
   async function request(url, options = {}) {
+    if(requestImpl)return requestImpl(url,options);
     const response = await global.fetch(url, {
       method: options.method || 'GET',
       credentials: 'include',
@@ -527,9 +528,9 @@
   }
 
   global.KomerceMarketTeam = Object.freeze({
-    mount: ({ root, marketCode = null } = {}) => {
+    mount: ({ root, marketCode = null, requestImpl = null } = {}) => {
       if (!root) throw new Error('market-team_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, requestImpl }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');

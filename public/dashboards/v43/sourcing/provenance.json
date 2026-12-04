@@ -1,0 +1,83 @@
+{
+ "destination": "sourcing",
+ "status": "partial",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "statements": [
+  {
+   "name": "slStatus",
+   "referenceSha256": "85c034582f3f7e2e203d7848b52d7233d5df8103f3c6c3b1c2618af1580b6d4f"
+  },
+  {
+   "name": "slBtn",
+   "referenceSha256": "58204131d37c0e4ae187494afbf2f0ae6ccb80fbf97d169c147fe1fdf0f6c756"
+  },
+  {
+   "name": "slTag",
+   "referenceSha256": "abd989d09acc3a5c161ef7db2e810db6c02793c71898d93734b5109238e7d324"
+  },
+  {
+   "name": "slPanel",
+   "referenceSha256": "58c7d72ad5548f29e971bb627aaa45ce10c742a6a7199029a9c79304a8ee4f13"
+  },
+  {
+   "name": "slKV",
+   "referenceSha256": "dba9c152b0a67c60a0871322e62b4c97e7ea507ef8092a78d7a246ea509bfe82"
+  },
+  {
+   "name": "slTable",
+   "referenceSha256": "adafe6c1fa3a01feb687ec838acfa151a29e5382025dbbf8d87bb67b0ea1b11f"
+  },
+  {
+   "name": "slMetric",
+   "referenceSha256": "109c7c72e70f976ab098f7178c2177e3e99341251a4ba9cd16333457a314ee6a"
+  },
+  {
+   "name": "slOverview",
+   "referenceSha256": "55733769c5bad50491081226dfd75f9eccb32f0cad83b3013e60cee789968ffb"
+  },
+  {
+   "name": "slPassages",
+   "referenceSha256": "70135b489fb4394cc9662cf5d3d1457be15c9ee2e0f0375e1fda62b68af82ff5"
+  },
+  {
+   "name": "slSourcesView",
+   "referenceSha256": "9b7d2ec1eacc3a78963870df690eda439432d46a70f8ffd527edc4cf40173b0b"
+  },
+  {
+   "name": "slSourceDetail",
+   "referenceSha256": "025c78aa134aee33455c2ef76a117c6a19e0c106b3f1a3aa7f7a29e03fecd28a"
+  }
+ ],
+ "transforms": {
+  "slBtn:onclick=\"${fn}\" ${disabled?'disabled':''}": 1,
+  "slMetric:onclick=\"${fn}\"": 1,
+  "slMetric:${n}": 1,
+  "slOverview:onclick=\"${v==='source'?`slPush('source',{source:'${r.source}'})`:v==='population'?\"slPush('population',{kind:'received'})\":`slPush('${v}')`}\"": 1,
+  "slOverview:c.ready>c.handoff": 1,
+  "slOverview:c.action?slPanel": 1,
+  "slOverview:r.items.filter(i=>i.action).map(i=>[esc(i.name),esc(i.reason),i.action==='source'?slBtn('Corriger la donnée source',`slPush('item',{item:'${i.ref}'})`):slBtn('Consulter le dossier',`slPush('item',{item:'${i.ref}'})`)])": 1,
+  "slOverview:esc(slStatus[r.status]||r.status)": 1,
+  "slOverview:['Certification fournisseur','Non projeté']": 1,
+  "slOverview:Le verdict du serveur ne sera jamais déduit des compteurs de la maquette.": 1,
+  "slPassages:onchange=\"sl.filter=this.value;render()\"": 1,
+  "slPassages:onchange=\"sl.status=this.value;render()\"": 1,
+  "slPassages:onchange=\"sl.q=this.value;render()\"": 1,
+  "slPassages:value=\"${s.ref}\"": 1,
+  "slPassages:${slStatus[k]}": 1,
+  "slPassages:c.received,c.ready,c.discarded,c.action,c.handoff": 1,
+  "slSourcesView:slStatus[s.state],s.on?'ok':''": 1,
+  "slSourcesView:s.ready?'Prête (simulation)':'À vérifier'": 1,
+  "slSourcesView:s.on?'ON · Arrêter':'OFF · Activer'": 1,
+  "slSourceDetail:['État',slStatus[s.state]]": 1,
+  "slSourceDetail:s.on?'ON':'OFF'": 1,
+  "slSourceDetail:aucune capacité fournisseur réelle n’est présumée dans cette maquette.": 1
+ },
+ "generatedSha256": "dda9991173f6c3742ee8eb41116f217c833a613e96e435f3119310d2d8f9d53d",
+ "readerSha256": "cc6ae84b211b6d92d21e6d766bacd754ae4b26e6a7eb64586c66190cf1d620d0",
+ "pageSha256": "86c57e0f32c3cee156126838e59c55ab5438055c77a8329ca0e48a7c8fc27fd6",
+ "toolsPageSha256": "86c57e0f32c3cee156126838e59c55ab5438055c77a8329ca0e48a7c8fc27fd6",
+ "legacyPageSha256": "9fc57e268775770f9cabc7aa87bb1000aecf64f0bcbb5b3b3d594e748faaa904",
+ "legacyPanelSha256": "a668a75c42752d9e28de6fd9e4605e35afe05f4cb2bd698b0f10cf3c53bec476",
+ "legacyPanelCssSha256": "963d150925a49776bae8b2cd401f1da8df71f19629fceeb8a094ac914aac89ee",
+ "toolsSha256": "8a007e68f9d458b58493d612d86b8631f58508fefcbbecf08484ae04c6b3cff7"
+}

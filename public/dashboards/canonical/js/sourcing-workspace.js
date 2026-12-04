@@ -300,6 +300,63 @@
     } finally {submit.disabled = false;}
   }
 
+  async function classifyBoutique(context, doc, row, button) {
+    const path = ENDPOINT + '/candidates/' + encodeURIComponent(row.candidate_ref);
+    const editor = openCandidateForm(context, 'Classer en boutique · ' + row.candidate_ref,
+      'Confirmez une paire commerciale active. La remise éventuelle crée un brouillon inactif.', button);
+    editor.submit.disabled = true;
+    try {
+      const data = await jsonRequest(context.fetch, path + '/boutique-category-options');
+      if (data.candidate_ref !== row.candidate_ref) throw new Error('Dossier candidat différent.');
+      const pairs = Array.isArray(data.categories) ? data.categories : [];
+      if (!pairs.length) throw new Error('Aucune classification active disponible.');
+      const label = text(doc, 'label', 'kmc-sourcing-editor-field', 'Catégorie et sous-catégorie');
+      const select = doc.createElement('select');
+      const empty = text(doc, 'option', '', 'Choisir une classification');
+      empty.value = '';
+      select.appendChild(empty);
+      pairs.forEach((pair, index) => {
+        const option = text(doc, 'option', '', pair.category_label + ' · ' + pair.subcategory_label);
+        option.value = String(index);
+        select.appendChild(option);
+      });
+      select.required = true;
+      label.appendChild(select);
+      editor.form.insertBefore(label, editor.form.querySelector('.kmc-sourcing-editor-actions'));
+      editor.submit.disabled = false;
+      editor.form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const pair = select.value === '' ? null : pairs[Number(select.value)];
+        if (!pair || editor.submit.disabled) return;
+        editor.submit.disabled = true;
+        let acknowledged = false;
+        try {
+          const answer = await jsonRequest(context.fetch, path + '/confirm-boutique-category', {
+            method:'POST', body:{category:pair.category,subcategory:pair.subcategory},
+          });
+          acknowledged = answer?.result?.confirmed === true;
+          if (!acknowledged) throw new Error('Confirmation non acquise.');
+          const observed = await jsonRequest(context.fetch, ENDPOINT + '?candidate_ref=' + encodeURIComponent(row.candidate_ref));
+          const candidate = observed.candidates?.find(entry => entry.candidate_ref === row.candidate_ref);
+          const review = candidate?.commercial_taxonomy_review;
+          if (review?.status !== 'CONFIRMED' || review.category !== pair.category || review.subcategory !== pair.subcategory) {
+            throw new Error('Classification attendue non retrouvée. Relisez le dossier avant de reprendre.');
+          }
+          editor.close();
+          await context.reload();
+          const draft = answer.result.draft_created === true && candidate.product_ref;
+          setFeedback(context.root, draft ? 'Classification relue · brouillon Catalogue ' + draft
+            : 'Classification relue · ' + (answer.result.next_step || 'Remise Catalogue à vérifier.'), 'positive');
+        } catch (error) {
+          editor.feedback.textContent = error.message;
+          if (!acknowledged) editor.submit.disabled = false;
+        }
+      });
+    } catch (error) {
+      editor.feedback.textContent = error.message;
+    }
+  }
+
   function renderCandidates(rootNode, ui, doc, payload, context) {
     const slot = createSection(rootNode, ui, 'Exceptions fournisseur à résoudre',
       'Uniquement les faits fournisseur corrigeables ici. Les classements, traductions et validations sont dans le Catalogue.');
@@ -439,8 +496,18 @@
           url: ENDPOINT + '/candidates/' + encodeURIComponent(row.candidate_ref) + '/promote',
           body: {},
           runningMessage: 'Transmission du candidat en cours…',
-          onSuccess: response => {
+          onSuccess: async response => {
             const productRef = response?.result?.product_ref || null;
+            if (context.embedded) {
+              const observed = await jsonRequest(context.fetch, ENDPOINT + '?candidate_ref=' + encodeURIComponent(row.candidate_ref));
+              if (!productRef || !observed.candidates?.some(candidate =>
+                candidate.candidate_ref === row.candidate_ref && candidate.product_ref === productRef)) {
+                throw new Error('Remise Catalogue non confirmée par la relecture. Vérifiez le dossier.');
+              }
+              await context.reload();
+              setFeedback(context.root, productRef + ' relu dans le Catalogue. La publication relève du Catalogue.', 'positive');
+              return;
+            }
             if (productRef) {
               row.product_ref = productRef;
               const promoted = text(doc, 'small', 'kmc-cand-ref', `Produit Catalogue : ${productRef}`);
@@ -455,11 +522,18 @@
         }));
         actions.appendChild(promote);
       }
+      if (context.embedded && !row.product_ref && row.supplier_category
+          && !['imported_to_catalog','rejected','archived','quarantined'].includes(row.state)
+          && row.scan_result?.sourcing_decision !== 'EXCLUDED') {
+        const classify = makeButton(doc, 'Classer en boutique', 'classify-boutique');
+        classify.addEventListener('click', () => classifyBoutique(context, doc, row, classify));
+        actions.appendChild(classify);
+      }
       const link = text(doc, 'a', 'kmc-workspace-nav-link', 'Catalogue');
       link.href = '/admin/workspaces/catalog?search=' + encodeURIComponent(
         row.product_ref || row.candidate_ref || '');
       link.setAttribute('data-workspace-action', 'view-catalog');
-      actions.appendChild(link);
+      if (!context.embedded || context.user.role === 'admin') actions.appendChild(link);
       tr.appendChild(actions);
       tbody.appendChild(tr);
     });
@@ -551,6 +625,14 @@
     panel.appendChild(heading);
     panel.appendChild(supplier);
     panel.appendChild(editor);
+    const replay = doc.createElement('input');
+    replay.type = 'checkbox';
+    if (context.embedded) {
+      const label = doc.createElement('label');
+      label.appendChild(replay);
+      label.appendChild(text(doc, 'span', '', 'Rejouer les données fournies'));
+      panel.appendChild(label);
+    }
     panel.appendChild(feedback);
     panel.appendChild(submit);
     panel.appendChild(cancel);
@@ -565,6 +647,7 @@
         ? 'supplier_product_id,product_name,purchase_price,currency'
         : '[{"supplier_product_id":"REF-1","product_name":"Produit","purchase_price":100,"currency":"AED"}]';
       editor.value = '';
+      replay.checked = false;
       feedback.textContent = 'Le Fournisseur central Hub est sélectionné par défaut. Choisissez un fournisseur réel enregistré si vous le connaissez.';
         supplier.replaceChildren();
         supplier.disabled = true;
@@ -620,15 +703,17 @@
       } else {
         body = { supplier_id: selectedSupplierId, source_type: 'csv', csv_text: raw };
       }
+      const replaying = context.embedded && replay.checked;
+      if (replaying && !context.confirm('Relancer le traitement de ces données fournisseur ?')) return;
       feedback.textContent = 'Transmission en cours…';
       const result = await runAction(context, submit, {
-        url: `${ENDPOINT}/imports`,
+        url: replaying ? `${ENDPOINT}/import-runs/replay` : `${ENDPOINT}/imports`,
         body,
         successMessage: `${mode === 'manual' ? 'Import manuel' : 'Import CSV'} lancé. Suivez son passage dans le cockpit Sourcing.`,
       });
       // runAction recharge le panneau uniquement en cas de succès.
       // En cas d'échec, l'import reste modifiable, sans état trompeur.
-      if (!result) feedback.textContent = 'Import non envoyé. Vérifiez les données et le message d’erreur affiché.';
+      if (!result) feedback.textContent = 'Vérifiez le message d’erreur et le dernier passage avant de reprendre.';
     });
   }
 
@@ -842,6 +927,7 @@
         : [
             {key:'imports',label:'Importer',count:(payload.imports || []).length,render:renderImports},
             {key:'candidates',label:'Candidats Sourcing',count:open,render:renderCandidates},
+            ...(context.embedded ? [{key:'portfolio',label:'Portefeuille',count:(payload.portfolio?.products || []).length,render:renderPortfolio}] : []),
           ];
     const nav = doc.createElement('nav');
     nav.className = 'kmc-sourcing-tabs';
@@ -905,8 +991,9 @@
     }
     const context = {
       focusCandidateRef: new URLSearchParams(focusSearch || '').get('candidate_ref'),
+      embedded: options.embedded === true,
       partnerManagement: search.get('mode') === 'partners',
-      activeTab: ['imports','candidates','suppliers'].includes(new URLSearchParams(focusSearch || '').get('tab'))
+      activeTab: ['imports','candidates','suppliers','portfolio'].includes(new URLSearchParams(focusSearch || '').get('tab'))
         ? new URLSearchParams(focusSearch || '').get('tab') : 'imports',
       selectTab: null,
       root: rootNode,

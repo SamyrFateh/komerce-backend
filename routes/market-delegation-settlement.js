@@ -10,7 +10,7 @@
  * @used-by       bootstrap/api-routes.js, market operator dashboard
  * @db-read       none
  * @db-write      none
- * @db-write-via:market-settlement-service market_settlements, market_settlement_events
+ * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures
  * @db-write-via:market-delegation-service market_delegation_audit
  * @db-txn        explicit
  * @doctrine      client_market_id_never_authority, amount_currency_never_delegated_input, operator_never_marks_paid
@@ -30,10 +30,10 @@ function correlationId(req) {
   return raw ? String(raw).slice(0, 200) : null;
 }
 
-async function withTransaction(work) {
+async function withTransaction(work, isolation = 'BEGIN') {
   const client = await db.getClient();
   try {
-    await client.query('BEGIN');
+    await client.query(isolation);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -91,6 +91,22 @@ router.get('/markets/:marketCode/settlements', authenticate, async (req, res, ne
   }
 });
 
+router.get('/markets/:marketCode/settlements/operations/:action/:operationKey', authenticate, async(req,res,next)=>{
+  try{
+    const result=await settlement.readOperationProof(db,{marketCode:req.params.marketCode,actorUserId:req.user.id,action:req.params.action,operationKey:req.params.operationKey});
+    res.set('Cache-Control','private, no-store');
+    if(!result.proof)return res.status(404).json({code:'SETTLEMENT_PROOF_NOT_FOUND'});
+    return res.json(result);
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
+router.post('/markets/:marketCode/settlements/operations/:action/:operationKey/close', authenticate, async(req,res,next)=>{
+  try{
+    const result=await withTransaction(client=>settlement.closeOperation(client,{marketCode:req.params.marketCode,actorUserId:req.user.id,action:req.params.action,operationKey:req.params.operationKey,expectedContext:req.get('X-Settlement-Context'),body:req.body}),'BEGIN ISOLATION LEVEL READ COMMITTED');
+    res.set('Cache-Control','private, no-store');res.json(result);
+  }catch(error){if(!sendKnownError(res,error))next(error);}
+});
+
 router.post('/markets/:marketCode/settlements/:settlementId/request', authenticate, async (req, res, next) => {
   try {
     assertDelegatedBody(req.body, []);
@@ -99,7 +115,9 @@ router.post('/markets/:marketCode/settlements/:settlementId/request', authentica
       actorUserId: req.user.id,
       settlementId: req.params.settlementId,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;
@@ -116,7 +134,9 @@ router.post('/markets/:marketCode/settlements/:settlementId/receive', authentica
       settlementId: req.params.settlementId,
       receiptNote: req.body && req.body.receipt_note,
       correlationId: correlationId(req),
-    }));
+      idempotencyKey: req.get('Idempotency-Key'),
+      expectedContext: req.get('X-Settlement-Context'),
+    }), 'BEGIN ISOLATION LEVEL READ COMMITTED');
     res.json({ success: true, settlement: row });
   } catch (error) {
     if (sendKnownError(res, error)) return;

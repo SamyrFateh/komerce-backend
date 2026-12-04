@@ -1,0 +1,82 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief Provenance et consommation de Pilotage et de Commerce V43 : hash de chaque statement repris de la référence gelée, transformations bornées (occurrence unique),
+ * module servi = module du manifeste, aucune fonction ni donnée du modèle simulé (sample, money à taux de change, myEx, comparatif) déclarée ni appelée, tout identifiant libre fourni par E ;
+ * le module rend les valeurs des lecteurs E, un indicateur sans lecture reste « Non certifié » / « Non projeté », jamais un zéro ni une valeur de la maquette.
+ * @komerce-arch v43-front
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { parse } = require('@babel/parser');
+const traverse = require('@babel/traverse').default;
+
+const ROOT = path.join(__dirname, '..', '..');
+const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const html = fs.readFileSync(path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html'), 'utf8');
+const js = html.slice(html.indexOf('</style><script>') + '</style><script>'.length, html.lastIndexOf('</script>'));
+const ast = parse(js, { sourceType: 'script' });
+const MODULES = [['pilot', 'Pilot', 'pilotV4'], ['commerce', 'Commerce', 'commerceV4']];
+
+for (const [id, Name, fn] of MODULES) {
+  describe(Name + ' V43 : corps de la maquette extrait, modèle simulé remplacé par des lecteurs E', () => {
+    const lib = require('../../scripts/lib/v43-' + id + '-reference');
+    const prov = JSON.parse(fs.readFileSync(path.join(V43, id, 'provenance.json'), 'utf8'));
+    const served = fs.readFileSync(path.join(V43, id, id + '-reference.js'), 'utf8');
+    test('provenance : hash de chaque statement (dont ' + fn + '), transformations bornées, module servi = module du manifeste, page consommatrice', () => {
+      expect(prov.referenceSha256).toBe(sha(html));
+      const regen = lib['extract' + Name + 'Reference'](js, ast);
+      expect(regen.manifest.statements).toEqual(prov.statements);
+      expect(regen.manifest.transforms).toEqual(prov.transforms);
+      expect(regen.manifest.metricsSha256).toBe(prov.metricsSha256);
+      expect(prov.statements.map(s => s.selector)).toContain('fn:' + fn);
+      expect(Object.values(prov.transforms).every(n => n >= 1)).toBe(true);
+      expect(sha(served)).toBe(prov.generatedSha256);
+      expect(prov.status).toBe('extracted');
+      expect(require('../../scripts/v43-front/reference-coverage.json')[id]).toMatchObject({ render: 'extracted', provenance: id + '/provenance.json' });
+      const page = fs.readFileSync(path.join(V43, id, 'index.html'), 'utf8');
+      for (const f of ['reader', 'reference', 'views']) expect(page).toContain('/dashboards/v43/' + id + '/' + id + '-' + f + '.js');
+    });
+    test('aucune fonction ni donnée du modèle simulé n\'est déclarée ni appelée ; tout identifiant libre est fourni par l\'environnement E', () => {
+      for (const f of lib.NOT_CARRIED) expect(new RegExp('(?<![.\\w$])' + f + '\\b').test(served)).toBe(false);
+      expect(served).not.toMatch(/localStorage|Math\.random|\son\w+="|\(mock\)|exemple|fictive|AJ01|492|655\.957/);
+      const parsed = parse(served.replace(/^\/\*.*\*\/\n/, ''), { sourceType: 'script' });
+      const free = new Set(); traverse(parsed, { Program(p) { for (const n of Object.keys(p.scope.globals)) free.add(n); } });
+      expect([...free].sort()).toEqual(['String', 'globalThis', 'window']);
+      const names = ast.program.body.filter(n => n.type === 'FunctionDeclaration' || n.type === 'VariableDeclaration').flatMap(n => n.type === 'FunctionDeclaration' ? [n.id.name] : n.declarations.map(d => d.id.name));
+      for (const f of ['sample', 'money', 'myEx']) expect(names).toContain(f);
+    });
+  });
+}
+
+describe('Pilotage V43 : le module rend les lecteurs E ; rentabilité = résultat ECO', () => {
+  require(path.join(V43, 'pilot', 'pilot-reference.js'));
+  const reader = require('../../scripts/v43-front/pilot-reader.js');
+  const h = { esc: x => String(x) };
+  const S = { role: 'admin', market: 'KM', period: '30 jours', caps: { destinations: ['pilot', 'eco'] }, scope: { name: 'Comores', currency: 'KMF' }, generatedAt: '2026-11-27T10:40:00.000Z',
+    kpis: { paid: { value: '2436000', unit: 'KMF' }, alerts: { value: '2' }, delays: null, result: { value: '300', unit: 'KMF', status: 'PROVISIONAL', month: '2026-11-01', reasons: ['SHIPMENT_CHARGES_PENDING_RECONCILIATION'] } }, cash: null };
+  test('valeurs serveur, résultat ECO tel quel, lien vers ECO selon la session, fraîcheur du serveur ; absence = Non projeté / Non certifié', () => {
+    const out = globalThis.V43PilotReference(reader.make(S, h, 'Comores')).body().replace(/[\u202f\u00a0]/g, ' ');
+    for (const t of ['2 436 000 KMF', '300 KMF', 'Novembre 2026 UTC · provisoire', 'Novembre : provisoire', 'SHIPMENT_CHARGES_PENDING_RECONCILIATION', '27/11 10:40 UTC', 'data-km-nav="eco"']) expect(out).toContain(t);
+    expect(out).toContain('Non certifié'); expect(out).toContain('Non projeté'); expect(out).not.toMatch(/<div class="value[^"]*">0<\/div>|Comparatif|fictive|exemple/);
+    expect(globalThis.V43PilotReference(reader.make({ ...S, caps: { destinations: ['pilot'] } }, h, 'Comores')).body()).toContain('Lecture seule');
+  });
+});
+describe('Commerce V43 : le module rend les lecteurs E ; aucun KPI inventé', () => {
+  require(path.join(V43, 'commerce', 'commerce-reference.js'));
+  const reader = require('../../scripts/v43-front/commerce-reader.js');
+  const h = { esc: x => String(x) };
+  const S = { role: 'admin', market: 'KM', period: '7 jours', caps: { destinations: ['commerce', 'orders'] }, scope: { name: 'Comores', currency: 'KMF' }, generatedAt: null,
+    kpis: { paid: { value: '830000', unit: 'KMF' }, orders: '12' }, buyers: { paid: '4', completeness: 'partial', unidentified: '1' }, products: [{ name: 'Savon', quantity: '32', revenue: { value: '830', unit: 'KMF' } }] };
+  test('ventes payées, commandes, acheteurs et assortiment du serveur ; indicateur sans lecture = Non certifié ; décision sans compteur = Non projeté', () => {
+    const out = globalThis.V43CommerceReference(reader.make(S, h, 'Comores')).body().replace(/[\u202f\u00a0]/g, ' ');
+    for (const t of ['830 000 KMF', '>12<', '>4<', 'comptes identifiés', 'Savon', '830 KMF']) expect(out).toContain(t);
+    expect(out).toMatch(/Paiements en attente[\s\S]*?Non certifié/); expect(out).toContain('Non projeté'); expect(out).not.toMatch(/Produit A|exemple|fictive/);
+    const none = globalThis.V43CommerceReference(reader.make({ ...S, kpis: {}, buyers: null, products: null }, h, 'Comores')).body();
+    expect(none).not.toMatch(/<div class="value[^"]*">0<\/div>/); expect(none).toContain('Non projeté');
+  });
+});

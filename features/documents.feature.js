@@ -61,6 +61,7 @@ module.exports = {
     services: [
       'services/documents/pickup-proof.js',
       'services/documents/document-service.js',
+      'services/documents/communications-registry.js',
       'services/documents/refund-receipt.js',
       'services/documents/document-reconciliation.js',
       'services/documents/customs-invoice.js',
@@ -94,6 +95,9 @@ module.exports = {
       'tests/unit/customs-invoice-html.test.js',
       'tests/unit/customs-invoice.test.js',
       'tests/unit/document-service.test.js',
+      'tests/unit/communications-registry.test.js',
+      'tests/unit/communications-registry-route.test.js',
+      'tests/integration/communications-registry-postgres.test.js',
       'tests/unit/documents.test.js',
       'tests/unit/logo-base64.test.js',
       'tests/unit/pickup-proof-html.test.js',
@@ -134,6 +138,9 @@ module.exports = {
       'customs_shipment_parcels: R',
       'customs_shipments: R',
       'invoices: RW',
+      'markets: R',
+      'notification_log: R',
+      'client_notifications: R',
       'order_items: R',
       'orders: R',
       'parcel_items: R',
@@ -151,6 +158,8 @@ module.exports = {
 
   contract: {
     exposes: [
+      'GET /api/admin/communications',
+      'GET /api/admin/communications/:id/download',
       'GET /api/admin/documents',
       'GET /api/admin/documents/summary',
       'GET /api/admin/documents/:id',
@@ -174,6 +183,9 @@ module.exports = {
       'wallet',
       'refunds',
       'auth-identity',
+      'market (périmètre du registre de communications)',
+      'market-delegation (autorité client.read résolue côté serveur)',
+      'notifications (lecture du journal d’émission et des états in-app)',
     ],
   },
 
@@ -196,9 +208,9 @@ module.exports = {
   // et répondent 404 pour un document absent comme pour un document étranger.
   security: {
     status: 'CONFIRMED_PROTECTED',
-    authedRoutesDetected: 9,
-    totalRoutes: 9,
-    note: '3 routes admin, 4 routes facture historiques et 2 routes Mon Komerce sont protégées ; aucune route publique de document ne subsiste.',
+    authedRoutesDetected: 11,
+    totalRoutes: 11,
+    note: '5 routes admin, 4 routes facture historiques et 2 routes Mon Komerce sont protégées ; aucune route publique de document ne subsiste.',
   },
 
   authority: 'backend-core — tout changement de gabarit de document doit etre valide par le proprietaire de document-service.js',

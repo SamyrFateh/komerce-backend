@@ -242,6 +242,36 @@ describe('b-checkout', () => {
     getCurrentIdentity.mockReturnValue(null);
   });
 
+  test.each(['cash_relais','mobile_money'])('la recette G01 prépare une clé exacte sans créer de commande (%s)', async mode => {
+    const buyer='11111111-1111-4111-8111-111111111111';
+    window.history.replaceState({},'', '?recette_checkout=1');
+    try {
+      renderCheckout();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const button=[...document.querySelectorAll('button')].find(item=>item.textContent==='Préparer la référence de recette G01');
+      expect(button).toBeDefined();
+      button.click();
+      const output=document.getElementById('ck-observation-reference');
+      expect(output.hidden).toBe(true);
+      state.cart=[{product:{id:'g01-test',price_kmf:1000},qty:1}];
+      Object.assign(state.orderData,{payment_mode:mode,relayStatus:'ready',selectedRelaisId:'relay-g01'});
+      setConfirmedCheckoutQuote();
+      getCurrentIdentity.mockReturnValue({id:buyer});
+      apiGet.mockResolvedValueOnce({id:'22222222-2222-4222-8222-222222222222',role:'client'});
+      button.click();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      expect(output.hidden).toBe(true);
+      apiGet.mockResolvedValueOnce({id:buyer,role:'client'});
+      button.click();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      const key=mode==='mobile_money'?state.mobileMoneyAttemptKey:state.checkoutAttemptKey;
+      expect(key).toBeTruthy();
+      expect(output.value).toBe(buyer+'|'+key+'|'+mode);
+      expect(output.hidden).toBe(false);
+      expect(apiPost).not.toHaveBeenCalled();
+    } finally { window.history.replaceState({},'', '/'); }
+  });
+
   test('P0 — Acheter maintenant isole le checkout et conserve le panier personnel', () => {
     const existing = { product: { id: 'robe', sku_id: 'sku-xl', price_kmf: 7990 },
       sku_id: 'sku-xl', qty: 2, variant_combo: { Taille: 'XL' } };
@@ -2178,4 +2208,12 @@ describe('récap checkout : produit manuel sans snapshot (#3900 R5)', () => {
     expect(src).toContain("name: rawProduct.name || it.name || it.product_name || ''");
     expect(src).toContain("image_url: rawProduct.image_url || rawProduct.image || it.image_url || it.image || ''");
   });
+});
+
+test('la préparation opt-in du checkout réutilise la clé du writer',()=>{
+ const fs=require('node:fs');
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../../js/b-checkout.js'),'utf8');
+ expect(source).toContain('recette_checkout');
+ expect(source).toContain('idempotencyKey: state.checkoutAttemptKey');
+ expect(source).toContain('idempotencyKey: state.mobileMoneyAttemptKey');
 });

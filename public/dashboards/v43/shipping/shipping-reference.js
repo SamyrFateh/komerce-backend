@@ -1,0 +1,19 @@
+/* Généré par scripts/v43-front-build.js depuis la référence gelée V43 R1 (statements repris par nom, transformations bornées : voir provenance.json). Ne pas éditer à la main. */
+(function(root){
+'use strict';
+root.V43ShippingReference=function(E){
+let role=E.role,market=E.market,page='shipping',period=E.period,tab=E.tab||'';
+const rights=E.rights,visibleMarkets=()=>E.visible,scopeName=()=>E.scopeLabel(),contextKey=()=>'';
+const pages={shipping:["Expéditions & douane","Suivre les départs, le transit, la douane et les remises."]};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function panel(title,body){return `<section class="panel"><h2>${title}</h2>${body}</section>`}
+function link(title,sub,to){return `<div class="line"><div class="grow"><div class="title">${title}</div><div class="muted">${sub}</div></div>${rights[role].includes(to)?`<button data-km-nav="${to}">Ouvrir →</button>`:'<span class="pill">Lecture seule</span>'}</div>`}
+function tabs(items){if(!tab||!items.includes(tab))tab=items[0];return `<div class="tabs">${items.map(t=>`<button class="${tab===t?'on':''}" data-tab="${t}">${t}</button>`).join('')}</div>`}
+function simpleTable(cols,rows){return `<div class="sheet"><table class="table"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+function qtable(cols,rows){return `<div class="sheet"><table class="table v4-queue"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map((v,i)=>`<td>${i===r.length-1?v:esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">Aucun dossier dans ce périmètre.</td></tr>`}</tbody></table></div>`;}
+const phase52=[['ORDER','Commande',[['ORDER','Commande']],'orders'],['PURCHASING','Achat fournisseur',[['PURCHASING','Achat'],['SUPPLIER','Fournisseur']],'purchase'],['HUB','Réception Hub',[['HUB_RECEIVING','Réception Hub'],['HUB_CONTROL','Contrôle Hub']],'hub'],['CUSTOMS','Transport / Douane',[['FORWARDER','Transitaire'],['TRANSPORT','Transport'],['CUSTOMS','Douane']],'shipping'],['RELAY','Relais',[['RELAY','Relais']],'relay'],['HANDOFF','Remise client',[],'orders']];
+function stageLabel52(s){return phase52.flatMap(p=>p[2]).find(a=>a[0]===s)?.[1]||s;}
+function lot4ReadOnly(kind){const list=E.rows(),options=['En transit','En douane','Manifestes & preuves','Coûts documentés'].filter(o=>!E.hiddenTabs.includes(o));const t=tabs(options);let b='';if(tab===options[0]||tab===options[1]){const rows=tab==='En douane'?list.filter(x=>x.stage==='CUSTOMS'):list;b=panel(tab,qtable(['Commande','Marché','Unités','Jalon','Signal','Dossier'],rows.map(x=>[esc(x.ref),esc(x.market),esc(x.units),esc(stageLabel52(x.stage)),esc(x.cause),rights[role].includes('orders')?`<button class="open-row" data-km-click="opsOpen52('${x.ref}','${x.market}')">Ouvrir</button>`:'Consultation'])));}else if(tab==='Coûts documentés'){b=panel('Transport et douane','<p>Les coûts documentés relèvent des justificatifs de l’expédition et du moteur ECO. Aucun coût fictif saisi ici.</p>'+link('Prix & économie','Coûts et rapprochements','eco'));}else{b=panel('Manifestes & preuves',simpleTable(['Marché','Commande liée','Jalon observé','Preuve'],list.map(x=>[x.market,x.ref,stageLabel52(x.stage),x.proof])));}return t+b+'<p class="muted">Supervision. Les scans, remises et attestations physiques se font exclusivement dans le poste de référence.</p>';}
+return {heading:()=>`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`,body:()=>lot4ReadOnly('shipping'),tab:()=>tab};
+};
+})(typeof window!=='undefined'?window:globalThis);

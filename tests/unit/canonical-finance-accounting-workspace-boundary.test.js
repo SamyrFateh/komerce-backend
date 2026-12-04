@@ -78,6 +78,11 @@ test('Workspace utilise deposit_ref et conserve Order 360 comme drill-down', () 
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/.*$/gm, '');
   expect(executable).not.toContain('agent_id');
-  expect(executable).not.toContain('market_id');
+  // The opaque market UUID is read only from the server proof for comparison.
+  // No outgoing query or body can choose the authority by market_id.
+  expect(executable).toContain('cashUuid(data.market_id)');
+  expect(executable).toContain('receiptExpected(op,data.market_id)');
+  expect(executable).toContain('cashUuid(t.market_id)');
+  expect(executable.replace(/\b(?:data|t)\.market_id\b/g, 'serverProofId')).not.toContain('market_id');
   expect(executable).not.toMatch(/[?&]market_id=/);
 });

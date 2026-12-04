@@ -353,7 +353,7 @@ test('UI : actions de garde — réception par le destinataire, preuve finale pa
   expect(src).toContain("row.state === 'DECLARED' && String(row.recipient_user_id) === String(user.id)");
   expect(src).toContain("row.state === 'AWAITING_PROOF' && String(row.remitter_id) !== String(user.id)");
   expect(src).toContain("String(row.remitter_id) !== String(user.id) && String(row.received_by) !== String(user.id)");
-  expect(src).toContain("context.user.role === 'admin' && (custody.holders || []).length");
+  expect(src).toContain("context.user.role === 'admin' && (!context.secureCash || context.actions.loss) && (custody.holders || []).length");
   expect(src).toContain('custody/losses');
 });
 

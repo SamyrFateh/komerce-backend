@@ -217,7 +217,7 @@ async function acknowledgeByRef(signalRef, marketId = null, executor = db) {
       WHERE signal_ref = $1
         AND market_id IS NOT DISTINCT FROM $2::uuid
         AND (status = 'open' OR ${ELAPSED_WRITER_SQL})
-      RETURNING id, signal_ref, status`,
+      RETURNING id, signal_ref, status, updated_at`,
     [signalRef, exactMarketId(marketId)]
   );
   return result.rows[0] || null;
@@ -256,7 +256,7 @@ async function snoozeByRef(signalRef, rawHours, marketId = null, executor = db) 
       WHERE signal_ref = $1
         AND market_id IS NOT DISTINCT FROM $3::uuid
         AND (status IN ('open','acknowledged') OR ${ELAPSED_WRITER_SQL})
-      RETURNING id, signal_ref, status, snoozed_until`,
+      RETURNING id, signal_ref, status, snoozed_until, updated_at`,
     [signalRef, hours.toString(), exactMarketId(marketId)]
   );
   return result.rows[0] || null;
@@ -296,7 +296,7 @@ async function resolveByRef(signalRef, userId, marketId = null, executor = db, n
         AND market_id IS NOT DISTINCT FROM $3::uuid
         AND status IN ('open','acknowledged','snoozed')
         AND signal_type <> ALL($5::text[])
-      RETURNING id, signal_ref, status, resolved_at`,
+      RETURNING id, signal_ref, status, resolved_at, updated_at, meta->>'resolution_note' AS resolution_note`,
     [signalRef, userId, exactMarketId(marketId), normalizeResolutionNote(note), AUTO_RESOLVED_TYPES]
   );
   return result.rows[0] || null;

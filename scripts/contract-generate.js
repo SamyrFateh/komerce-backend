@@ -200,6 +200,8 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/admin/dashboard/finance/market/{marketCode}', method: 'get', schema: null },
   // LOT 3A — Canonical Order 360
   { prefix: '/api/admin/entities/orders/{orderReference}', method: 'get', schema: null },
+  { prefix: '/api/admin/entities/checkout-observation/{marketCode}', method: 'get', schema: null },
+  { prefix: '/api/market-delegation/management/recovery/cancel', method: 'post', schema: null },
   // LOT 3B — Canonical Client 360
   { prefix: '/api/admin/entities/clients/{clientPhone}', method: 'get', schema: null },
   // LOT 3C — Canonical Product 360
@@ -359,6 +361,36 @@ const ROUTE_SCHEMA_MAP = [
 // ── 4. Champs de réponse connus (extraits de A2 + tests intégration) ─────────
 // Format : chemin → méthode → { fields: [...], source: 'test|scan|UNKNOWN' }
 const KNOWN_RESPONSES = {
+  // V43 Finance: successful response shapes read from the canonical routes/services.
+  '/api/admin/workspaces/accounting/market/{marketCode}/custody/actions': { get: { fields: ['market','actor','actions'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/custody/reversals': { get: { fields: ['market','actor_id','targets','truncated','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/deposits/operation/{operationKey}': { get: { fields: ['market','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/deposits/review/operation/{operationKey}': { get: { fields: ['market','market_id','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/custody/receipt/operation/{operationKey}': { get: { fields: ['market','market_id','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/custody/control/operation/{operationKey}': { get: { fields: ['market','market_id','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/custody/losses/{lossId}': { get: { fields: ['market','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/declare/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/receipt/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/control/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/verify/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/dispute/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/reversal/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/loss/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/workspaces/accounting/market/{marketCode}/operations/reverse_loss/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}': { get: { fields: ['market','actor_id','proof'], source: 'route-read' } },
+  '/api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/admin/market-settlements/markets/{marketCode}/hub-invoices/operations/{kind}/close': { post: { fields: ['terminal'], source: 'route-read' } },
+  '/api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}': { get: { fields: ['market','actor_id','proof'], source: 'route-read' } },
+  '/api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close': { post: { fields: ['market','terminal'], source: 'route-read' } },
+  '/api/purchasing/supplier-payments/{payment_id}/finance-settlements/{settlement_id}': { get: { fields: ['settlement'], source: 'service-read' } },
+  '/api/purchasing/supplier-payments/{payment_id}/finance-settlements/close': { post: { fields: ['terminal'], source: 'service-read' } },
+  '/api/admin/entities/checkout-observation/{marketCode}': { get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'service-read' } },
+  '/api/admin/markets/{marketCode}/assignment/replace-lead': { post: { fields: ['assignment_id','from_membership_id','to_membership_id','from_user_id','to_user_id','reason','handover_reference','correlation_id','replayed'], source: 'service-read' } },
+  '/api/admin/workspaces/sourcing/operation-actor': { get: { fields: ['actor','role'], source: 'route-read' } },
+  '/api/pickup/client-session/{id}': { get: { fields: ['sessionId','status','expiresAt','orders'], source: 'service-read' } },
+  '/api/market-delegation/management/recovery/cancel': { post: { fields: ['recovery'], source: 'route-read' } },
+  '/api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite': { post: { fields: ['success','user_id','relais_id','membership_id','assignment_id','role','correlation_id','replayed','invitation_sent'], source: 'route-read' } },
+  '/api/markets/{marketCode}/local-stock/receipts/{key}': { get: { fields: ['market','idempotency_key','receipt'], source: 'service-read' } },
   '/api/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   '/api/markets/{code}/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   '/api/hub/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
@@ -995,6 +1027,17 @@ const KNOWN_RESPONSES = {
     ], source: 'test' },
   },
 
+  '/api/admin/entities/checkout-observation/{marketCode}': {
+    get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'test' },
+  },
+  // V43 private communications registry, observed in communications-registry-route.test.js.
+  '/api/admin/communications': {
+    get: { fields: ['records','total','limit','offset','market_code','coverage'], source: 'test' },
+  },
+  '/api/admin/communications/{id}/download': {
+    get: { fields: [], source: 'test' },
+  },
+
   // D-06 — admin documents : transaction_documents admin view
   '/api/admin/documents': {
     get: { fields: ['documents', 'total', 'limit', 'offset'], source: 'test' },
@@ -1174,6 +1217,10 @@ const KNOWN_RESPONSES = {
   // HTTP → source 'route-read'.
   '/api/orders/{id}/cancel': {
     post: { fields: ['success','reference','status','refund','message'], source: 'route-read' }
+  },
+  // GET /api/market-delegation/session/capabilities : routes/market-delegation-session.js (V43 R1) ; tests/unit/session-capabilities.test.js asserte ces champs.
+  '/api/market-delegation/session/capabilities': {
+    get: { fields: ['role','central','relay','markets','destinations','contextual','sourcingWrite','financePosting','financeMarkets'], source: 'test' }
   },
   // GET /api/admin/costing/orders|products|relais : routes/admin-costing.js, top-level
   // de chaque res.json(...) lu directement dans le handler (pas de test) → 'route-read'.
@@ -2963,6 +3010,27 @@ const SUCCESS_STATUS_OVERRIDES = Object.freeze({
 // KNOWN_RESPONSES (pas un schéma de corps, juste un code de statut documenté en plus).
 // Format : "METHOD /chemin/{param}" → { [code]: { description } }
 const RESPONSE_OVERRIDES = {
+  'GET /api/admin/communications': {
+    '200': { description: 'Registre privé, limité au périmètre serveur', content: { 'application/json': { schema: {
+      type: 'object', 'x-contract-status': 'test', required: ['records','total','limit','offset','market_code','coverage'],
+      properties: {
+        records: { type: 'array', items: { type: 'object', properties: {
+          id:{type:'string'}, kind:{enum:['doc','notif']}, source:{type:'string'}, reference:{type:['string','null']},
+          client_id:{type:['string','null']}, market_code:{type:['string','null']}, order_reference:{type:['string','null']},
+          emitted_at:{type:['string','null']}, category:{type:'string'}, event:{type:['string','null']},
+          channel:{type:['string','null']}, state:{type:'string'}, amount:{type:['string','null']}, pdf_ready:{type:'boolean'}
+        } } },
+        total:{type:'integer'},limit:{type:'integer'},offset:{type:'integer'},market_code:{type:['string','null']},coverage:{type:'object'}
+      }
+    } } } },
+    '400': {description:'Filtre invalide'}, '401': {description:'Session requise'},
+    '403': {description:'Autorité ou marché refusé'}, '404': {description:'Marché introuvable'},
+  },
+  'GET /api/admin/communications/{id}/download': {
+    '200': { description:'PDF original privé dont le SHA-256 est vérifié', content:{'application/pdf':{schema:{type:'string',format:'binary','x-contract-status':'test'}}} },
+    '400':{description:'Filtre invalide'},'401':{description:'Session requise'},'403':{description:'Autorité centrale requise'},
+    '404':{description:'Document indisponible ou hors périmètre'},
+  },
   'GET /api/client-requests/{ref}/attachments/{id}': {
     '200': { description: 'Photo privée du dossier', content: {
       'image/jpeg': { schema: { type: 'string', format: 'binary', 'x-contract-status': 'route-read' } },

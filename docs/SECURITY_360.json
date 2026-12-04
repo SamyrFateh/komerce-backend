@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-02T23:09:59.662Z",
+  "generatedAt": "2026-12-04T14:55:06.900Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 932,
-    "protected": 875,
+    "total": 963,
+    "protected": 906,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -493,6 +493,21 @@
       "level": "PROTECTED",
       "roles": [
         "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/communications/{id}/download",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/communications",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
       ]
     },
     {
@@ -1118,6 +1133,14 @@
       ]
     },
     {
+      "key": "GET /api/admin/entities/checkout-observation/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
       "key": "GET /api/admin/entities/clients/{clientPhone}",
       "level": "PROTECTED",
       "roles": [
@@ -1326,6 +1349,14 @@
       ]
     },
     {
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/operations/{kind}/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
       "key": "GET /api/admin/market-settlements/markets/{marketCode}/hub-invoices",
       "level": "PROTECTED",
       "roles": [
@@ -1335,6 +1366,22 @@
     },
     {
       "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "GET /api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -1363,6 +1410,13 @@
       "roles": [
         "admin",
         "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -2179,6 +2233,26 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/actions",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/control/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/custody/losses/{lossId}/reversal",
       "level": "PROTECTED",
       "roles": [
@@ -2189,7 +2263,37 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/losses/{lossId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/custody/losses",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/receipt/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/reversals",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -2219,6 +2323,26 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/review/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/deposits",
       "level": "PROTECTED",
       "roles": [
@@ -2230,6 +2354,86 @@
     },
     {
       "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/journal/{view}(summary|movements|documents|reconciliation)",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/control/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/declare/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/dispute/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/loss/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/receipt/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/reversal/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/reverse_loss/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/operations/verify/close",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -3358,6 +3562,14 @@
     },
     {
       "key": "POST /api/admin/workspaces/sourcing/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/operation-actor",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4681,6 +4893,11 @@
       ]
     },
     {
+      "key": "POST /api/market-delegation/management/recovery/cancel",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/market-delegation/markets/{marketCode}/cash-control-policy",
       "level": "PROTECTED",
       "roles": []
@@ -4811,6 +5028,11 @@
       "roles": []
     },
     {
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents",
       "level": "PROTECTED",
       "roles": []
@@ -4856,6 +5078,16 @@
       "roles": []
     },
     {
+      "key": "POST /api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/market-delegation/markets/{marketCode}/settlements",
       "level": "PROTECTED",
       "roles": []
@@ -4892,6 +5124,11 @@
     },
     {
       "key": "GET /api/market-delegation/markets/{marketCode}/team",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/session/capabilities",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4946,6 +5183,11 @@
     },
     {
       "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{marketCode}/local-stock/receipts/{key}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5921,6 +6163,16 @@
         "admin",
         "agent_hub"
       ]
+    },
+    {
+      "key": "GET /api/purchasing/supplier-payments/{payment_id}/finance-settlements/{settlement_id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/purchasing/supplier-payments/{payment_id}/finance-settlements/close",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/purchasing/supplier-payments/{payment_id}/finance-settlements",

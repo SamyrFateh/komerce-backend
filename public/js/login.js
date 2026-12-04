@@ -46,35 +46,15 @@
       var banner   = document.getElementById('error-banner');
 
       // UX de landing uniquement — jamais une frontière d'autorisation.
-      // Le runtime Canonical conserve sa propre liste de rôles internes admis,
-      // puis chaque API revalide rôle, scope et capabilities côté serveur.
-      var ROLE_DEFAULT_LANDING = Object.freeze({
-        admin: '/admin/pilotage',
-        market_operator: '/admin/pilotage',
-        finance: '/admin/workspaces/accounting',
-        sourcing: '/admin/import-runtime',
-        agent_hub: '/admin/workspaces/operations',
-        agent_relais: '/admin/workspaces/operations',
-        agent_transitaire: '/admin/workspaces/shipping-customs',
-      });
-
-      function landingFor(user) {
-        var role = user && user.role;
-        return ROLE_DEFAULT_LANDING[role] || '/admin';
-      }
-
-      function nextUrl(user) {
-        var params = new URLSearchParams(window.location.search);
-        var next   = params.get('next');
-
-        // `/admin` est le portail unique : après authentification on ouvre la
-        // première surface métier utile au rôle, sans inventer de permission.
-        if (!next || next === '/admin' || next === '/admin/') return landingFor(user);
-
-        // Sécurité : accepter uniquement les chemins internes. Les droits sur
-        // la destination restent vérifiés par le runtime/API après navigation.
-        if (next.startsWith('/') && !next.startsWith('//')) return next;
-        return landingFor(user);
+      // Le serveur choisit la génération à /admin ; chaque runtime applique
+      // ensuite les destinations effectivement permises par la session.
+      function nextUrl() {
+        var next = new URLSearchParams(window.location.search).get('next');
+        if (!next || next === '/admin' || next === '/admin/') return '/admin';
+        // Un lien explicite interne conserve sa destination et son contexte.
+        // Rejeter les chemins ambigus (backslash, contrôles, origine externe).
+        if (next.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f\u007f]/.test(next)) return next;
+        return '/admin';
       }
 
       function showError(msg) {
@@ -134,10 +114,8 @@
             return;
           }
 
-          // Authentification uniquement. Le rôle retourné sert ici à choisir une
-          // landing ergonomique depuis `/admin`; il ne confère aucun droit.
-          var user = data.user || data;
-          window.location.replace(nextUrl(user));
+          // Authentification uniquement ; la porte /admin résout la landing.
+          window.location.replace(nextUrl());
 
         } catch (err) {
           setLoading(false);
@@ -241,7 +219,7 @@
             showError('Code expiré ou invalide. Vérifiez le code ou demandez-en un nouveau.');
             otp.value = ''; otp.focus(); return;
           }
-          window.location.replace(nextUrl(result.data.user));
+          window.location.replace(nextUrl());
         } catch (_) { showError('Erreur réseau — vérifiez votre connexion.'); }
         finally { setOtpBusy(false); }
       }

@@ -34,12 +34,26 @@ test('Sourcing garde Hero + décisions puis ses vrais outils métier',()=>{
   expect(workspace).toContain('renderSuppliers(rootNode');
 });
 
-test('front sourcing shows commercial suggestion and hides customs category correction',()=>{
-  expect(workspace).not.toContain('boutique-category-options');
-  expect(workspace).not.toContain('confirm-boutique-category');
+test('Sourcing V43 embedded confirms the commercial pair only, and rereads the exact candidate',()=>{
+  const start=workspace.indexOf('async function classifyBoutique(');
+  const classification=workspace.slice(start,workspace.indexOf('function renderCandidates(',start));
+  expect(classification).toContain("path + '/boutique-category-options'");
+  expect(classification).toContain('data.candidate_ref !== row.candidate_ref');
+  expect(classification).toContain("path + '/confirm-boutique-category'");
+  expect(classification).toContain("method:'POST', body:{category:pair.category,subcategory:pair.subcategory}");
+  expect(classification).toContain("review?.status !== 'CONFIRMED' || review.category !== pair.category || review.subcategory !== pair.subcategory");
+  expect(classification).toContain("ENDPOINT + '?candidate_ref=' + encodeURIComponent(row.candidate_ref)");
+  expect(classification).not.toMatch(/customs|douane|tariff/i);
+  expect(workspace).toContain("if (context.embedded && !row.product_ref && row.supplier_category");
   expect(workspace).toContain("'/admin/workspaces/catalog?search='");
-  expect(workspace).toContain('sourcingRemedy');
   expect(workspace).not.toContain('Catégorie Komerce ·');
+});
+
+test('commercial or customs classification is not a supplier-data remedy',()=>{
+  const row={state:'scanned',purchase_price:10,currency:'EUR',scan_result:{sourcing_decision:'TEST'},supplier_category:'Lights'};
+  expect(sourcingWorkspace.sourcingRemedy(row)).toBeNull();
+  expect(sourcingWorkspace.sourcingRemedy({...row,purchase_price:null}).key).toBe('update-candidate');
+  expect(sourcingWorkspace.sourcingRemedy({...row,scan_result:null}).key).toBe('scan-candidate');
 });
 
 test('promotion UI is limited to scanned TEST candidates without an existing product',()=>{

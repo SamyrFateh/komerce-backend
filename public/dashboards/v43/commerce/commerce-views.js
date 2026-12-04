@@ -1,0 +1,39 @@
+/**
+ * Rendu Commerce V43 : colle d'affichage. Le CORPS de la page vient du module extrait de la référence (commerce-reference.js, généré par scripts/v43-front-build.js,
+ * provenance hachée) ; les valeurs viennent de l'adaptateur par les lecteurs purs de commerce-reader.js. Ici : refus par rôle et par marché, sélecteur de marché,
+ * et « Autres actions » (ce qui sort de la maquette : horloges de décision du serveur). Aucun calcul, aucun geste d'écriture.
+ */
+(function (root) {
+  'use strict';
+  const R = () => root.V43CommerceReader || require('./commerce-reader.js');
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NPT = '<div class="note" data-projection="non-projete">Non projeté : la lecture de Commerce n’est pas fournie par le serveur pour ce marché.</div>';
+  const v = x => (x == null ? 'Non projeté' : esc(x));
+  function instance(s) {
+    const E = R().make(s, { esc }, s.scope && s.scope.name ? s.scope.name : 'Marché ' + s.market);
+    return { E, ref: root.V43CommerceReference(E) };
+  }
+  function others(s) {
+    if (!s.kpis) return '';
+    const w = s.window || {}, sig = (s.signals || []).map(x => '<tr><td>' + v(x.label) + '</td><td>' + v(x.helper) + '</td><td>' + v(x.count) + '</td></tr>').join('');
+    return '<details><summary>Autres actions</summary><section class="panel"><h2>Période et indicateurs hors maquette</h2><div class="sheet"><table class="table"><tbody>'
+      + '<tr><td>Fenêtre de la cohorte</td><td data-commerce-window>' + v(w.from) + ' → ' + v(w.to) + '</td></tr><tr><td>Fuseau de la journée commerciale</td><td>' + v(w.timezone) + '</td></tr>'
+      + '<tr><td>Panier moyen des ventes payées</td><td>' + (s.kpis.basket ? v(s.kpis.basket.value) + ' ' + v(s.kpis.basket.unit) : 'Non projeté') + '</td></tr>'
+      + '<tr><td>Produits actifs vendus</td><td>' + v(s.kpis.soldProducts) + '</td></tr>'
+      + '<tr><td>Achats payés sans compte identifié</td><td>' + v(s.buyers && s.buyers.unidentified) + '</td></tr></tbody></table></div></section>'
+      + '<section class="panel"><h2>Signaux de décision du serveur</h2><div class="sheet"><table class="table"><thead><tr><th>Signal</th><th>Précision</th><th>Nombre</th></tr></thead><tbody>'
+      + (sig || '<tr><td colspan="3">Aucun signal</td></tr>') + '</tbody></table></div></section></details>';
+  }
+  function render(el, s) {
+    const { E, ref } = instance(s);
+    let heading = ref.heading();
+    const pills = [...heading.matchAll(/<span class="pill">[^<]*<\/span>/g)];
+    if (s.scopes.length > 1 && pills[0]) heading = heading.replace(pills[0][0], '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
+    el.innerHTML = heading + (s.kpis ? ref.body() : '<div class="panel"><h2>Commerce</h2>' + NPT + '</div>');
+    const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
+    if (slot) slot.innerHTML = others(s);
+    return E;
+  }
+  const api = { render, instance, others };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43CommerceViews = api;
+})(typeof window !== 'undefined' ? window : globalThis);

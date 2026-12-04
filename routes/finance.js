@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/*
  * @used-by       bootstrap/api-routes.js
- * @db-read       exchange_rates, orders, relais, users
+ * @db-read       exchange_rates, markets, orders, relais, users
  * @db-write      none
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
@@ -51,13 +51,27 @@ function sanitizePeriod(month, year) {
   return { m, y, debut, fin, label: `${String(m).padStart(2, '0')}-${y}` };
 }
 
-function csvEscape(val) {
-  const s = String(val ?? '').replace(/\"/g, '""');
-  return /[,"\n]/.test(s) ? `"${s}"` : s;
+function csvEscape(val, numeric = false) {
+  let s = String(val ?? '');
+  if (!(numeric && /^-?\d+(?:\.\d+)?$/.test(s)) &&
+      (/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@＝＋－＠]/u.test(s) || /^[\t\r\n]/.test(s))) s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
 }
 
 function csvRow(...cols) {
-  return cols.map(csvEscape).join(',') + '\r\n';
+  return cols.map((v,i)=>csvEscape(v,[5,6,7,8,9,14,15].includes(i))).join(',') + '\r\n';
+}
+
+// V43 explicitly requests the historical group-wide commercial reports.
+// An omitted scope retains the legacy contract; a market filter is never ignored.
+function commercialExportPeriod(query){
+  if(Object.hasOwn(query,'market')||Object.hasOwn(query,'market_id')||Object.hasOwn(query,'marketId')||
+     (query.scope!==undefined&&query.scope!=='global'))return null;
+  if(query.scope===undefined)return {...sanitizePeriod(query.month,query.year),explicitGlobal:false};
+  if(typeof query.month!=='string'||!/^(?:[1-9]|1[0-2])$/.test(query.month)||
+    typeof query.year!=='string'||!/^20(?:2[4-9]|[3-9][0-9])$/.test(query.year))return null;
+  const p=sanitizePeriod(query.month,query.year);
+  return {...p,debut:new Date(Date.UTC(p.y,p.m-1,1)),fin:new Date(Date.UTC(p.y,p.m,1)),explicitGlobal:true,label:'groupe-'+p.label};
 }
 
 // ── GET /api/finance/summary → DÉPLACÉ vers /api/dashboard/finance ────────────
@@ -76,7 +90,10 @@ router.get('/summary', ...adminOnly, (req, res) => {
 
 router.get('/export', ...adminOnly, async (req, res, next) => {
   try {
-    const { m, y, debut, fin, label } = sanitizePeriod(req.query.month, req.query.year);
+    const period=commercialExportPeriod(req.query);
+    if(!period)return res.status(400).json({error:'invalid_export_scope_or_period'});
+    const {debut,fin,label,explicitGlobal}=period;
+    res.set('Cache-Control','private, no-store');
 
     const { rows } = await db.query(`
       SELECT
@@ -104,7 +121,8 @@ router.get('/export', ...adminOnly, async (req, res, next) => {
       WHERE o.created_at >= $1
         AND o.created_at <  $2
         AND o.status != 'cancelled'
-      ORDER BY o.created_at ASC
+        ${explicitGlobal?'AND o.simulation_scope IS NULL':''}
+      ORDER BY o.created_at ASC, o.id ASC
     `, [debut, fin]);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -154,7 +172,16 @@ router.get('/export', ...adminOnly, async (req, res, next) => {
 
 router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
   try {
-    const { m, y, debut, fin } = sanitizePeriod(req.query.month, req.query.year);
+    const scoped = req.query.market !== undefined;
+    if (Object.hasOwn(req.query, 'market_id') || Object.hasOwn(req.query, 'marketId')) return res.status(400).json({error:'client_market_id_forbidden'});
+    if(scoped && (typeof req.query.market !== 'string' || !/^[A-Z]{2}$/.test(req.query.market) ||
+      typeof req.query.month!=='string'||!/^(?:[1-9]|1[0-2])$/.test(req.query.month)||
+      typeof req.query.year!=='string'||!/^20(?:2[4-9]|[3-9][0-9])$/.test(req.query.year))) return res.status(400).json({error:'invalid_market_or_period'});
+    const period = sanitizePeriod(req.query.month, req.query.year);
+    const {m,y}=period;
+    const debut=scoped?new Date(Date.UTC(y,m-1,1)):period.debut;
+    const fin=scoped?new Date(Date.UTC(y,m,1)):period.fin;
+    res.set('Cache-Control','private, no-store');
 
     // Pagination bornée avant tout accès au PSP, y compris sans query params.
     const positiveInteger = (value, fallback) => {
@@ -171,20 +198,29 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
     const limit = Math.min(requestedLimit, 50);
     const offset = (page - 1) * limit;
 
+    let market=null;
+    if(scoped){
+      const {rows}=await db.query('SELECT id, code FROM markets WHERE code=$1 AND is_active=TRUE LIMIT 1',[req.query.market]);
+      if(rows.length!==1)return res.status(404).json({error:'market_not_found'});
+      market=rows[0];
+    }
+    const marketFilter=market?' AND o.market_id = $3 AND o.simulation_scope IS NULL':'';
+    const params=market?[debut,fin,market.id]:[debut,fin];
+    const scope=market?{market:market.code,period_basis:'order_created_at_utc',amount_basis:'stored_order_amounts'}:{};
     // Totaux du mois calculés en SQL, indépendants de la page enrichie.
     const { rows: [totals] } = await db.query(`
-      SELECT COUNT(*) AS total_count, COALESCE(SUM(o.total_eur), 0) AS total_eur
+      SELECT COUNT(*) AS total_count, COALESCE(SUM(o.total_eur), 0) AS total_eur${market?', COALESCE(SUM(o.total_kmf), 0) AS total_kmf':''}
       FROM orders o
       WHERE o.payment_mode = 'stripe_eur'
         AND o.payment_status = 'paid'
         AND o.created_at >= $1
-        AND o.created_at < $2
-    `, [debut, fin]);
+        AND o.created_at < $2${marketFilter}
+    `, params);
     const totalCount = Number(totals.total_count);
     const totalEur = Number(totals.total_eur);
     const pagination = { page, limit, total_count: totalCount, total_pages: Math.ceil(totalCount / limit) };
     if (totalCount === 0) {
-      return res.json({ month: m, year: y, count: 0, total_eur: 0, total_kmf: 0, ...pagination, transactions: [] });
+      return res.json({ ...scope, month: m, year: y, count: 0, total_eur: 0, total_kmf: 0, ...pagination, transactions: [] });
     }
 
     // Récupérer uniquement les commandes de la page courante.
@@ -194,18 +230,16 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
         o.stripe_payment_id,
         o.total_eur,
         o.total_kmf,
-        o.created_at,
-        u.full_name AS client_name,
-        u.email     AS client_email
+        o.created_at${market?'':', u.full_name AS client_name, u.email AS client_email'}
       FROM orders o
-      LEFT JOIN users u ON u.id = o.user_id
+      ${market?'':'LEFT JOIN users u ON u.id = o.user_id'}
       WHERE o.payment_mode    = 'stripe_eur'
         AND o.payment_status  = 'paid'
         AND o.created_at     >= $1
-        AND o.created_at      < $2
+        AND o.created_at      < $2${marketFilter}
       ORDER BY o.created_at DESC, o.id DESC
-      LIMIT $3 OFFSET $4
-    `, [debut, fin, limit, offset]);
+      LIMIT $${params.length+1} OFFSET $${params.length+2}
+    `, [...params, limit, offset]);
 
     // Enrichir avec les détails Stripe si la clé est configurée
     const transactions = [];
@@ -232,28 +266,33 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
         try {
           const intent = await stripe.paymentIntents.retrieve(order.stripe_payment_id);
           tx.stripe_status        = intent.status;
-          tx.stripe_amount_eur    = intent.amount / 100;
+          tx.stripe_amount_eur    = market && intent.currency!=='eur'?null:intent.amount / 100;
+          if(market && intent.currency!=='eur')tx.stripe_error='PSP_CURRENCY_MISMATCH';
           tx.stripe_created       = new Date(intent.created * 1000).toISOString();
-          tx.stripe_receipt_email = intent.receipt_email;
-          tx.stripe_last4         = intent.payment_method
-            ? (await stripe.paymentMethods.retrieve(intent.payment_method))?.card?.last4
-            : null;
+          if(!market){
+            tx.stripe_receipt_email = intent.receipt_email;
+            tx.stripe_last4 = intent.payment_method ? (await stripe.paymentMethods.retrieve(intent.payment_method))?.card?.last4 : null;
+          }
         } catch (stripeErr) {
-          tx.stripe_error = stripeErr.message;
+          tx.stripe_error = market?'PSP_READ_FAILED':stripeErr.message;
         }
       }
 
-      transactions.push(tx);
+      if(market){
+        const {komerce_reference,amount_eur,amount_kmf,created_at,stripe_status,stripe_amount_eur,stripe_error}=tx;
+        transactions.push({komerce_reference,amount_eur,amount_kmf,created_at,stripe_status:stripe_status??null,stripe_amount_eur:stripe_amount_eur??null,stripe_error:stripe_error??null});
+      }else transactions.push(tx);
     }
 
-    const rates = await getRates();
+    const totalKmf = market?Number(totals.total_kmf):Math.round(totalEur * (await getRates()).eur_kmf);
 
     res.json({
+      ...scope,
       month:        m,
       year:         y,
       count:        transactions.length,
       total_eur:    parseFloat(totalEur.toFixed(2)),
-      total_kmf:    Math.round(totalEur * rates.eur_kmf),
+      total_kmf:    totalKmf,
       ...pagination,
       transactions,
     });
@@ -267,8 +306,11 @@ router.get('/stripe-proofs', ...adminOnly, async (req, res, next) => {
 
 router.get('/report', ...adminOnly, async (req, res, next) => {
   try {
-    const { m, y, debut, fin, label } = sanitizePeriod(req.query.month, req.query.year);
-    const rates = await getRates();
+    const period=commercialExportPeriod(req.query);
+    if(!period)return res.status(400).json({error:'invalid_export_scope_or_period'});
+    const {debut,fin,label,explicitGlobal}=period;
+    const rates = explicitGlobal?null:await getRates();
+    res.set('Cache-Control','private, no-store');
 
     // Données agrégées du mois
     const { rows: [kpi] } = await db.query(`
@@ -290,9 +332,10 @@ router.get('/report', ...adminOnly, async (req, res, next) => {
         COUNT(*) FILTER (WHERE status = 'collected')                   AS nb_livrees
       FROM orders
       WHERE created_at >= $1 AND created_at < $2
+      ${explicitGlobal?'AND simulation_scope IS NULL':''}
     `, [debut, fin]);
 
-    const moisLabel = debut.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    const moisLabel = debut.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', ...(explicitGlobal?{timeZone:'UTC'}:{}) });
     const marge_kmf = parseFloat(kpi.ca_kmf) - parseFloat(kpi.couts_reels_kmf);
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -311,12 +354,13 @@ router.get('/report', ...adminOnly, async (req, res, next) => {
       .fontSize(22).font('Helvetica-Bold')
       .text('KOMERCE', 50, 22)
       .fontSize(11).font('Helvetica')
-      .text(`Rapport financier — ${moisLabel}`, 50, 50);
+      .text(`${explicitGlobal?'Synthèse commerciale groupe':'Rapport financier'} — ${moisLabel}`, 50, 50);
     doc.fillColor(or).circle(doc.page.width - 60, 40, 22).fill();
     doc.fillColor('white').fontSize(9).font('Helvetica-Bold')
       .text('KMF', doc.page.width - 72, 36);
 
     doc.moveDown(4);
+    if(explicitGlobal)doc.fillColor('#333').fontSize(9).text('Tous marchés · commandes créées durant le mois UTC · hors simulation. Indicateurs historiques des commandes, pas une clôture ni un résultat ECO. Coûts renseignés uniquement.');
 
     // ── KPIs principaux ───────────────────────────────────────────────────────
     doc.fillColor(bleu).fontSize(13).font('Helvetica-Bold').text('Synthèse du mois', 50);
@@ -330,7 +374,7 @@ router.get('/report', ...adminOnly, async (req, res, next) => {
       ['dont Espèces', `${parseInt(kpi.ca_cash_kmf).toLocaleString('fr')} KMF`],
       ['dont Stripe', `${parseFloat(kpi.ca_stripe_eur).toFixed(0)} EUR`],
       ['Coûts réels', `${parseInt(kpi.couts_reels_kmf).toLocaleString('fr')} KMF`],
-      ['Marge nette', `${marge_kmf > 0 ? '+' : ''}${Math.round(marge_kmf).toLocaleString('fr')} KMF`],
+      ['CA - coûts renseignés', `${marge_kmf > 0 ? '+' : ''}${Math.round(marge_kmf).toLocaleString('fr')} KMF`],
       ['Marge moy. %', `${parseFloat(kpi.marge_moy_pct).toFixed(1)}%`],
     ];
 
@@ -352,10 +396,14 @@ router.get('/report', ...adminOnly, async (req, res, next) => {
     doc.moveDown();
 
     // ── Taux de change ────────────────────────────────────────────────────────
-    doc.fillColor(bleu).fontSize(13).font('Helvetica-Bold').text('Taux de change utilisés');
-    doc.moveDown(0.4);
-    doc.font('Helvetica').fontSize(9).fillColor('#333');
-    doc.text(`1 EUR = ${rates.eur_kmf} KMF  ·  1 AED = ${rates.toJSON().aed_kmf ?? 'n/d (aucune observation approuvée)'} KMF`, { indent: 10 });
+    if(explicitGlobal){
+      doc.fillColor('#333').font('Helvetica').fontSize(9).text('Montants historiques des commandes. Aucun taux courant appliqué ; consulter ECO et le journal pour les preuves économiques et financières.');
+    }else{
+      doc.fillColor(bleu).fontSize(13).font('Helvetica-Bold').text('Taux indicatifs courants (non appliqués aux montants historiques)');
+      doc.moveDown(0.4);
+      doc.font('Helvetica').fontSize(9).fillColor('#333');
+      doc.text(`1 EUR = ${rates.eur_kmf} KMF  ·  1 AED = ${rates.toJSON().aed_kmf ?? 'n/d (aucune observation approuvée)'} KMF`, { indent: 10 });
+    }
     doc.moveDown();
 
     // ── Pied de page ──────────────────────────────────────────────────────────

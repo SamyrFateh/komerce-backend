@@ -71,6 +71,11 @@ describe('bootstrap/api-routes', () => {
     jest.resetModules();
   });
 
+  test('monte le refus définitif des préparations sous le préfixe marché', () => {
+    const source = require('node:fs').readFileSync(require.resolve('../../bootstrap/api-routes'), 'utf8');
+    expect(source).toMatch(/app\.use\('\/api\/market-delegation', marketDelegationManagementRecoveryRouter\)/);
+  });
+
   test('expose bien les deux fonctions de montage', () => {
     const apiRoutes = loadApiRoutes();
     expect(typeof apiRoutes.mountApiRoutesBeforeStripeOwnedBlocks).toBe('function');

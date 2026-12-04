@@ -62,7 +62,13 @@ function agentAction(handler) {
     async (req, res, next) => {
       try {
         res.set('Cache-Control', 'private, no-store');
-        res.json(await handler(req));
+        const operation = req.get('X-Action-Operation');
+        if (operation !== undefined) {
+          if (req.get('X-Action-Actor') !== String(req.user.id)) return res.status(403).json({ error: 'Acteur du signal modifié.' });
+          if (!/^[a-f0-9-]{36}$/i.test(operation)) return res.status(400).json({ error: 'Référence de geste invalide.' });
+          res.set('X-Action-Operation', operation);
+        }
+        res.json(await handler(req, operation !== undefined));
       } catch (error) {
         if (error && error.status) return res.status(error.status).json({ error: error.message, code: error.code });
         return next(error);
@@ -71,7 +77,7 @@ function agentAction(handler) {
   ];
 }
 
-router.post('/:signalRef/acknowledge', ...agentAction(req => scopeService.acknowledge(req.user, req.params.signalRef)));
-router.post('/:signalRef/snooze', ...agentAction(req => scopeService.snooze(req.user, req.params.signalRef, req.body && req.body.hours)));
+router.post('/:signalRef/acknowledge', ...agentAction((req, proof) => scopeService.acknowledge(req.user, req.params.signalRef, proof)));
+router.post('/:signalRef/snooze', ...agentAction((req, proof) => scopeService.snooze(req.user, req.params.signalRef, req.body && req.body.hours, proof)));
 
 module.exports = router;

@@ -74,7 +74,7 @@ function makeUi(role, result, status = 200, config = {}) {
     };
   };
   vm.runInNewContext(script, { document, fetch,
-    window: { confirm: () => config.confirm===true, crypto: { randomUUID: () =>
+    window: { document, fetch, confirm: () => config.confirm===true, crypto: { randomUUID: () =>
       '00000000-0000-4000-8000-'+String(++uuidCounter).padStart(12,'0') } } }, { timeout: 1000 });
   return { nodes, elements, calls };
 }

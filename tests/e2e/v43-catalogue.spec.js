@@ -1,0 +1,102 @@
+'use strict';
+/** B4 Catalogue : lecture seule, identité du dossier, refus inter-marchés. Fixtures API, aucun serveur ni DB. */
+const path=require('node:path');
+const {test,expect}=require('@playwright/test');
+const ORIGIN='http://komerce.test';
+const V43=path.join(__dirname,'../../public/dashboards/v43');
+const caps={role:'admin',destinations:['catalog'],markets:[{market_code:'KM'},{market_code:'CM'}]};
+async function mount(page,session=caps){
+ const calls=[];
+ await page.route(ORIGIN+'/**',async route=>{
+  const req=route.request(),u=new URL(req.url());
+  if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname});return route.fulfill({status:405});}
+  if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe title="Catalogue" src="/dashboards/v43/catalog/index.html" style="width:1200px;height:900px"></iframe>'});
+  if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+  if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
+  calls.push({method:req.method(),path:u.pathname,query:u.search});
+  if(u.pathname==='/api/auth/me')return route.fulfill({json:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}});
+  if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
+  if(u.pathname.endsWith('/catalog/authorized-markets'))return route.fulfill({json:{market_codes:['KM']}});
+  if(u.pathname==='/api/admin/workspaces/catalog'){
+   if(u.searchParams.has('dossier_product_ref'))return route.fulfill({json:{product_ref:'KPR-TEST-1',identity:{title_fr:'Produit test',description_fr:'Dossier serveur'},catalogue_gate:{technically_certified:false},media:{gallery:[]}}});
+   if(u.searchParams.has('refinery_view'))return route.fulfill({json:{scope:{mode:'refinery_preparation'},refinery:{scope:'refinery_readonly_diagnostic',coverage:{in_approval_queue:0},unprepared:[],recheck:[]},approval:[]}});
+   return route.fulfill({json:{scope:{mode:'global_catalog_registry'},products:[{product_ref:'KPR-TEST-1',candidate_ref:'KSC-TEST-1',name:'Produit test',work_status:'approval_pending',requires_arbitration:true},{candidate_ref:'KSC-TEST-2',name:'Candidat seul'}],categories:[{key:'test',label:'Catégorie test',is_active:true,subcategories:[]}],summary:{registry_total:2,operator_arbitrations:1},registry_page:{total:2}}});
+  }
+  if(u.pathname.endsWith('/KPR-TEST-1/quality'))return route.fulfill({json:{product_ref:'KPR-TEST-1',frozen:false,reports:0,active_reports:0,notes:[]}});
+  if(u.pathname.endsWith('/KM/catalog/exposure'))return route.fulfill({json:{market:{code:'KM',currency:'KMF'},exposure:[{product_ref:'KPR-TEST-1',product_name:'Assortiment KM',decision_recorded:true,commercial_exposure:'DISABLED'}],ready_to_sell:{market:{code:'KM',currency:'KMF'},items:[],summary:{total:0},pagination:{total:0}}}});
+  return route.fulfill({status:404});
+ });
+ await page.goto(ORIGIN+'/');
+ const frame=page.frameLocator('iframe');
+ await expect(frame.locator('#main')).toHaveText('Périmètre en attente.');
+ const send=market=>page.locator('iframe').evaluate((f,m)=>f.contentWindow.postMessage({type:'km-v43-catalog-market',market:m},location.origin),market);
+ return {frame,send,calls};
+}
+test('registre, taxonomie, dossier produit et retour, mutations inertes',async({page})=>{
+ const {frame:f,send,calls}=await mount(page);
+ expect(calls).toHaveLength(0);
+ await send('ALL');
+ await expect(f.getByRole('heading',{name:'Registre produits'})).toBeVisible();
+ await f.getByRole('button',{name:'Taxonomie boutique'}).click();
+ await expect(f.getByText('Catégorie test',{exact:true})).toBeVisible();
+ await expect(f.getByRole('button',{name:'Créer la catégorie'})).toBeDisabled();
+ await f.getByRole('button',{name:'Registre produits'}).click();
+ await f.locator('[data-catalog-ref="KPR-TEST-1"]').click();
+ await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toHaveCount(1);
+ await expect(f.locator('dd').filter({hasText:/^Dossier serveur$/})).toBeVisible();
+ await expect(f.getByRole('button',{name:'Approuver la fiche'})).toBeDisabled();
+ await f.getByRole('button',{name:'← Registre produits'}).click();
+ await expect(f.getByRole('heading',{name:'Registre produits'})).toBeVisible();
+ expect(calls.some(c=>c.query.includes('dossier_product_ref=KPR-TEST-1'))).toBe(true);
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+test('marché autorisé, onglets non projetés et refus sans repli global',async({page})=>{
+ const {frame:f,send,calls}=await mount(page);
+ await send('KM');await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ await f.getByRole('button',{name:'Suspendus'}).click();
+ await expect(f.getByText('Non projeté : lecture indisponible pour cet onglet.')).toBeVisible();
+ await send('CM');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
+ expect(calls.some(c=>c.path.endsWith('/CM/catalog/exposure'))).toBe(false);
+ expect(calls.some(c=>c.path==='/api/admin/workspaces/catalog')).toBe(false);
+});
+test('absence de destination interdit toute lecture catalogue',async({page})=>{
+ const {frame:f,send,calls}=await mount(page,{...caps,destinations:[]});
+ await send('ALL');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
+ expect([...new Set(calls.map(c=>c.path))]).toEqual(['/api/market-delegation/session/capabilities']);
+});
+
+test('la recherche et les états disponibles interrogent le registre canonique',async({page})=>{
+ const {frame:f,send,calls}=await mount(page);
+ await send('ALL');
+ await f.getByLabel('Recherche',{exact:true}).fill('Produit test');
+ await f.getByRole('button',{name:'Rechercher',exact:true}).click();
+ await expect(f.getByLabel('Recherche',{exact:true})).toHaveValue('Produit test');
+ await f.locator('select[data-catalog-status]').selectOption('approved');
+ await expect(f.locator('select[data-catalog-status]')).toHaveValue('approved');
+ const reads=calls.filter(c=>c.path==='/api/admin/workspaces/catalog'&&!c.query.includes('refinery_view'));
+ expect(new URLSearchParams(reads.at(-1).query).get('search')).toBe('Produit test');
+ expect(new URLSearchParams(reads.at(-1).query).get('status')).toBe('validated');
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+test('les actions historiques chargent leurs assets uniquement dans leur cadre', async({page})=>{
+ await page.setViewportSize({width:1440,height:1050});
+ const assets=[];
+ page.on('request',req=>{if(req.url().includes('/dashboards/canonical/'))assets.push(req.url());});
+ const {frame:f,send,calls}=await mount(page);
+ await send('KM');
+ await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ expect(assets).toEqual([]);
+ await f.locator('#other-actions summary').click();
+ expect(assets).toEqual([]);
+ await f.getByRole('button',{name:'Décider les prix pays'}).click();
+ const pricing=f.frameLocator('iframe[title="Décisions de prix pays"]');
+ await expect(pricing.locator('head script[src$="market-catalog-pricing-list.js"]')).toBeAttached();
+ await expect(f.locator('head link[href*="/canonical/"]')).toHaveCount(0);
+ await f.getByRole('button',{name:'Fermer',exact:true}).click();
+ await f.getByRole('button',{name:'Offres et stock locaux'}).click();
+ const offers=f.frameLocator('iframe[title="Offres et stock locaux"]');
+ await expect(offers.locator('head script[src$="market-local-offer.js"]')).toBeAttached();
+ await f.getByRole('button',{name:'Fermer',exact:true}).click();
+ expect(calls.every(call=>call.method==='GET')).toBe(true);
+});

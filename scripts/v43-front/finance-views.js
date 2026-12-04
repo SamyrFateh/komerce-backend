@@ -1,0 +1,195 @@
+/**
+ * Rendu Finance & comptabilité V43 : affichage seul des valeurs projetées par le serveur (adaptateur). Aucune somme, aucun FX, aucun écart calculé ici.
+ * Valeur absente ou lecture refusée = « Non projeté » (jamais zéro, jamais « conforme »). Classes de la référence V43 (v43.css).
+ */
+(function (root) {
+  'use strict';
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NP = '<span class="muted" data-projection="non-projete">Non projeté</span>';
+  const components = typeof module !== 'undefined' && module.exports ? require('../../public/dashboards/v43/v43-components') : root.V43Components;
+  const TABS = components.FINANCE_TABS;
+  const num = (v, cur) => { if (v == null) return NP; const n = Number(v); const t = Number.isFinite(n) ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n) : esc(v); return t + (cur ? ' ' + esc(cur) : ''); };
+  const mon = m => (m ? num(m.amount, m.currency) : NP);
+  const day = d => (d ? esc(String(d).slice(0, 10)) : NP);
+  const STATE = { DECLARED: 'Déclaré', AWAITING_PROOF: 'Preuve attendue', TO_CONTROL: 'À contrôler', ACCEPTED: 'Transfert accepté', ACCEPTED_PARTIAL: 'Transfert partiel accepté', REFUSED: 'Refusée', CLOSED: 'Réception finale contrôlée', CONTROL_REJECTED: 'Contrôle rejeté', pending: 'En attente', verified: 'Vérifié', disputed: 'Contesté', PAID: 'Payé', ISSUED: 'Émise', OUTSTANDING: 'Dû', requires_action: 'À traiter' };
+  const st = s => (s == null ? NP : esc(STATE[s] || s));
+  const tbl = (cols, rows) => '<div class="sheet"><table class="table"><thead><tr>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + (rows.length ? rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') : '<tr><td colspan="' + cols.length + '">Aucune ligne</td></tr>') + '</tbody></table></div>';
+  const panel = components.panel;
+  const np = (msg) => '<div class="note" data-projection="non-projete">Non projeté : ' + esc(msg) + '</div>';
+  const kpi = (l, v, sub) => '<div class="card"><div class="label">' + esc(l) + '</div><b>' + v + '</b>' + (sub ? '<div class="muted">' + esc(sub) + '</div>' : '') + '</div>';
+  function journal(s) {
+    if (!s.rights.journal) return panel('Journal & pièces', np('le journal financier n’est pas accessible à ce rôle.'));
+    const j = s.journal; if (!j.summary && !j.movements && !j.documents) return panel('Journal & pièces', np('lecture du journal non fournie pour ce marché.'));
+    const sm = j.summary;
+    return (sm ? panel('Flux par catégorie et état', (sm.complete ? '' : '<div class="note">Montants EUR incomplets : ' + esc(sm.unavailable) + ' mouvement(s) sans conversion (comptés à part, jamais à zéro).</div>')
+      + tbl(['Sens', 'Catégorie', 'État', 'Mouvements', 'EUR connus', 'Devises natives'], sm.lines.map(l => [esc(l.direction), esc(l.label), esc(l.state), esc(l.movements), num(l.eur, 'EUR'), l.native.map(n => num(n.total, n.currency)).join(' · ')]))
+      + '<h3>Niveaux de coût (ECO reste l’autorité)</h3>' + tbl(['Niveau', 'Libellé', 'Source'], sm.levels.map(c => [esc(c.level), esc(c.label), c.sourceMissing ? NP : 'Source disponible']))) : panel('Flux par catégorie', np('synthèse du journal non fournie.')))
+      + (j.movements ? panel('Mouvements', tbl(['Date', 'Catégorie', 'État', 'Montant natif', 'EUR', 'Pièces', 'Référence'], j.movements.rows.map(m => [day(m.at), esc(m.label), esc(m.state), mon(m.native), m.eur == null ? NP : num(m.eur, 'EUR'), esc(m.documents == null ? '—' : m.documents), esc(m.reference || '—')])) + '<p class="muted">' + esc(j.movements.rows.length) + ' sur ' + esc(j.movements.total) + ' mouvements.</p>') : '')
+      + (j.documents ? panel('Pièces', tbl(['Date', 'Catégorie', 'Type', 'Référence', 'Montant'], j.documents.documents.map(d => [day(d.at), esc(d.label), esc(d.kind), esc(d.ref), mon(d.native)]))
+        + '<h3>Décaissements réglés sans pièce</h3>' + tbl(['Date', 'Catégorie', 'Référence', 'Montant'], j.documents.missing.map(d => [day(d.at), esc(d.label), esc(d.reference || '—'), mon(d.native)]))) : '');
+  }
+  function valider(s) {
+    const w = s.workspace, parts = [];
+    if (s.role === 'finance' && s.caps?.financePosting === true) parts.push('<details class="panel" data-v43-finance-legacy="supplier"><summary>Autres actions — règlements fournisseurs</summary><section id="v43-supplier-payments" aria-label="Règlements fournisseurs"><p class="muted">Ouvrez ce panneau pour lire la file Finance.</p></section></details>');
+    if (s.market === 'ALL') return parts.join('');
+    parts.push(s.rights.central ? (s.settlements ? panel('Règlements de marché', tbl(['Montant', 'État', 'Source', 'Demandé', 'Payé', 'Référence de paiement', 'Reçu'], s.settlements.rows.map(r => [mon(r.amount), st(r.status), esc(r.source || '—'), day(r.requestedAt), day(r.paidAt), esc(r.paymentReference || '—'), day(r.receivedAt)]))) : panel('Règlements de marché', np('lecture non fournie par le serveur.'))) : panel('Règlements de marché', np('réservés à la finance centrale.')));
+    parts.push(w ? panel('Transferts de garde à traiter', tbl(['Référence', 'État', 'Déclaré', 'Reçu', 'Contrôlé', 'De', 'Vers', 'Destination', 'Preuve / motif'], w.transfers.map(t => [esc(t.ref), st(t.status), mon(t.amount), mon(t.received), mon(t.controlled), esc(t.from || '—'), esc(t.to || '—'), esc(t.destination || '—'), esc(t.proof || t.refusal || '—')]))) : '');
+    return parts.join('');
+  }
+  function rapprochements(s) {
+    const w = s.workspace, parts = [];
+    if (w) { const r = w.reconciliation; parts.push(panel('Rapprochement du cash', '<div class="grid">' + kpi('Attendu', mon(r.expected)) + kpi('Encaissé', mon(r.collected)) + kpi('Écart de collecte', mon(r.gap), 'Calculé par le serveur') + kpi('En attente de dépôt', mon(r.awaiting)) + '</div>')); parts.push(panel('Commandes cash non encaissées', tbl(['Commande', 'Montant', 'État', 'Créée', 'Relais'], w.uncollected.map(u => [esc(u.order), mon(u.amount), esc(u.status || '—'), day(u.at), esc(u.relay || '—')])))); }
+    const rc = s.journal.reconciliation;
+    parts.push(s.rights.journal ? (rc ? panel('Journal contre sources', tbl(['Contrôle', 'Journal', 'Source', 'Résultat'], rc.checks.map(c => [esc(c.name || '—'), num(c.journal), num(c.source), c.ok ? 'Concordant' : 'Écart à traiter']))) : panel('Journal contre sources', np('lecture non fournie.'))) : panel('Journal contre sources', np('non accessible à ce rôle.')));
+    return parts.join('');
+  }
+  function factures(s) {
+    if (!s.rights.central) return panel('Détail · refacturation Hub', np('réservée à la finance centrale.'));
+    const h = s.hubInvoice; if (!h) return panel('Détail · refacturation Hub', np('lecture non fournie par le serveur.'));
+    const i = h.invoice;
+    return panel('Détail · refacturation Hub · mois courant', '<p class="muted">Base analytique ECO, distincte du journal et du règlement. Aucune facture n’est émise ici.</p>'
+      + (i ? tbl(['Facture', 'Montant KMF', 'Réglée', 'Référence', 'Reste dû KMF'], [[st(i.status), num(i.amountKmf, 'KMF'), day(i.paidAt), esc(i.reference || '—'), num(i.outstanding, 'KMF')]]) : tbl(['Relevé', 'Total KMF', 'Couverture', 'Émissible'], [[h.statement ? 'Relevé interne' : NP, h.statement ? num(h.statement.totalKmf, 'KMF') : NP, h.statement ? esc(h.statement.coverage || '—') : NP, h.canIssue ? 'Oui' : 'Non']])));
+  }
+  const simpleTableLocal = (cols, rows) => tbl(cols, rows.map(r => r.map(esc)));
+  const MON_ZERO = { amount: '0', currency: 'KMF' };
+  const plain = v => String(v == null ? '' : v);
+  const npText = 'Non projeté';
+  const moneyText = m => (m ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(m.amount)) + (m.currency ? ' ' + m.currency : '') : null);
+  /** Une seule valeur par rôle de détenteur (aucune somme côté front) : liste vide = 0 (liste complète du serveur), un détenteur = son solde, plusieurs = non projeté. */
+  function holderBalance(w, pred) {
+    const hs = w.holders.filter(pred);
+    if (hs.length === 0) return MON_ZERO;
+    return hs.length === 1 && hs[0].balance ? hs[0].balance : null;
+  }
+  function cashSnapshot(s) {
+    const w = s.workspace; if (!w) return null;
+    const isRelay = h => h.role === 'agent_relais';
+    return {
+      // transferRows is capped: even an empty list cannot attest a market total.
+      balances: { relay: w.relayScoped?w.summary.held:holderBalance(w, isRelay),
+        collector: w.relayScoped?null:holderBalance(w, h => !isRelay(h)),
+        final: null, controlled: w.relayScoped?null:w.summary.closed },
+      rows: w.transfers.map(t => ({ id: plain(t.ref || '—'), from: plain(t.from || '—'), to: plain(t.to || t.destination || '—'), state: t.status || '', proof: plain(t.proof), reason: t.refusal ? plain(t.refusal) : '',
+        receiptProof: '', controlProof: '', amount: t.amount, accepted: t.received || null })),
+      cash: [], hold: {}, legacy: false };
+  }
+  function custodyExtras(s) {
+    const w = s.workspace, x = w.summary;
+    return panel('Signaux de garde', '<div class="grid">' + kpi('Transferts à traiter', x.transfersToAct == null ? NP : esc(x.transfersToAct)) + kpi('Détenteurs au-dessus du plafond', x.overCeiling == null ? NP : esc(x.overCeiling)) + kpi('Détenteurs en retard', x.overdue == null ? NP : esc(x.overdue)) + kpi('Dépôts historiques à régulariser', x.legacy == null ? NP : esc(x.legacy)) + '</div>')
+      + panel('Contrôle des réceptions', tbl(['Référence', 'État', 'Reçu', 'Contrôlé', 'Écart', 'Motif'], w.transfers.map(t => [esc(t.ref || '—'), st(t.status), mon(t.received), mon(t.controlled), mon(t.discrepancy), esc(t.refusal || '—')])))
+      + panel('Garde par détenteur', tbl(['Détenteur', 'Rôle', 'Garde', 'Depuis', 'Plafond', 'Retard'], w.holders.map(h => [esc(h.name || '—'), esc(h.role || '—'), mon(h.balance), day(h.since), h.overCeiling ? 'Au-dessus' : 'Dans la limite', h.overdue ? 'En retard' : 'À jour'])))
+      + panel('Dépôts historiques', tbl(['Référence', 'Montant', 'Mode', 'État', 'Date', 'Relais', 'Agent'], w.deposits.map(d => [esc(d.ref), mon(d.amount), esc(d.method || '—'), st(d.status), day(d.at), esc(d.relay || '—'), esc(d.agent || '—')])))
+      + panel('Encaissements', tbl(['Commande', 'Montant', 'Date', 'Relais'], w.collections.map(c => [esc(c.order), mon(c.amount), day(c.at), esc(c.relay || '—')])));
+  }
+  function pspBody(s, period, simpleTable, cols) {
+    if (!s.rights.central) return np('les transactions PSP sont réservées à la finance centrale.');
+    const monthInput = '<label class="pill">Mois <input type="month" id="psp-month" value="' + esc(period || '') + '"></label>';
+    if (!s.psp) return np('lecture PSP non fournie par le serveur.') + '<div class="toolbar">' + monthInput + '</div>';
+    const p = s.psp;
+    const paging = Number.isInteger(p.page) && Number.isInteger(p.totalPages) && Number.isInteger(p.totalCount)
+      ? '<div class="toolbar"><span class="muted">' + esc(p.totalCount) + ' commandes du mois · page ' + esc(p.totalPages === 0 ? 0 : p.page) + ' / ' + esc(p.totalPages) + '</span><button data-psp-page="' + esc(p.page - 1) + '"' + (p.page <= 1 ? ' disabled' : '') + '>Précédent</button><button data-psp-page="' + esc(p.page + 1) + '"' + (p.page >= p.totalPages ? ' disabled' : '') + '>Suivant</button></div>' : '';
+    const fmt = (v, c) => (v == null ? npText : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(Number(v)) + ' ' + c);
+    const rows = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText)]);
+    const wide = p.rows.map(r => [r.reference, 'EUR', r.error ? 'Erreur PSP' : (r.status || npText), fmt(r.eur, 'EUR'), r.error ? 'Erreur PSP' : fmt(r.pspEur, 'EUR'), r.at ? String(r.at).slice(0, 10) : npText]);
+    const scopeNote = '<p class="muted">Marché '+esc(s.market)+' · commandes Stripe actuellement payées, créées durant le mois UTC (hors simulation). Montants Komerce d’origine, non recalculés. Ce n’est pas le relevé bancaire du mois.</p>';
+    if (cols.length > 3) return scopeNote + simpleTable(cols, wide) + '<div class="toolbar">'+monthInput+'</div>' + paging;
+    // Table de la référence d'abord (même position) ; contrôles propres au serveur (mois, totaux, pagination) sous la table.
+    return scopeNote + simpleTable(cols, rows) + '<div class="toolbar">' + monthInput + '<span class="muted">Total commandes du mois : ' + num(p.totalEur, 'EUR') + ' · ' + num(p.totalKmf, 'KMF') + ' · ' + esc(p.month) + '/' + esc(p.year) + ' · le montant PSP est lu auprès du PSP, jamais recalculé ici.</span></div>' + paging;
+  }
+  function refundHistory(s) {
+    if (!s.rights.journal || s.market === 'ALL') return '';
+    const r = s.refunds;
+    return panel('Remboursements finalisés · 30 jours', r
+      ? '<p class="muted">Événements de remboursement finalisés · ' + day(r.from) + ' au ' + day(r.to)
+        + (r.timezone ? ' · ' + esc(r.timezone) : '') + '. Montants de diagnostic KMF du serveur, pas des montants natifs du payeur.</p>'
+        + '<div class="grid">' + kpi('Nombre finalisé', esc(r.count)) + kpi('Total finalisé (base KMF)', mon(r.total)) + '</div>'
+        + tbl(['Commande', 'Montant (base KMF)', 'Mode', 'Finalisé'], r.rows.map(x => [esc(x.order), mon(x.amount), esc(x.method), day(x.at)]))
+        + '<p class="muted">' + esc(r.rows.length) + ' sur ' + esc(r.count) + ' remboursements finalisés · 20 derniers maximum.</p>'
+      : np('lecture des remboursements finalisés indisponible pour ce marché.'));
+  }
+  function refundEligible(s) {
+    return s.caps?.role===s.role&&s.caps?.destinations?.includes('cash')&&
+      (s.role==='admin'||s.role==='agent_relais'&&s.workspace?.relayScoped===true);
+  }
+  function refundActions(s) {
+    return refundEligible(s)?panel('Opérations de remboursement','<p class="muted">'+(s.role==='admin'?'Parcours administrateur global, tous marchés.':'Remises d’espèces affectées à votre identité au relais.')+' Les actes restent soumis aux habilitations et activations serveur.</p><button class="primary" data-tab="Gérer les remboursements">Ouvrir les opérations de remboursement</button>'):'';
+  }
+  function refundWorkspace(s){
+    if(!refundEligible(s))return panel('Remboursements',np('accès au parcours de remboursement non autorisé.'));
+    return '<section class="panel" id="v43-refund-actions"><h2>Opérations de remboursement · '+(s.role==='admin'?'groupe':'mon relais')+'</h2><p class="muted">Les réservations, décisions et règlements sont distincts. Aucune relance aveugle après une réponse incertaine. Le virement Mobile Money se réalise dans le portail officiel.</p><p id="g8-env" class="muted">Vérification…</p><p id="g8-status" role="status">Chargement de la session…</p>'+
+      (s.role==='admin'?'<a data-g6-sav-compensation-entry hidden href="/g6-sav-compensation.html" target="_top">Décisions SAV après reprise</a>':'')+
+      '<div class="toolbar"><h3 id="g8-title">Obligations en attente</h3><button id="g8-refresh" type="button">Actualiser</button></div><div id="g8-list" aria-label="Remboursements disponibles"></div></section>';
+  }
+  function closing(s, now = new Date()) {
+    if (!s.rights.journal || s.market === 'ALL') return panel('Clôtures & exports', np('journal non accessible pour ce périmètre.'));
+    const rc = s.journal?.reconciliation;
+    const eco = s.economicClosing;
+    const labels = { CLOSED: 'Clôturé (ECO)', PROVISIONAL: 'Provisoire (ECO)', REOPENED: 'Réouvert (ECO)' };
+    const close = panel('Clôtures', '<p class="muted">Aucune clôture comptable autonome attestée par ce poste. Le résultat et la décision économique restent dans ECO.</p>'
+      + (eco ? '<p>État économique · période ' + esc(eco.periodStart) + ' : ' + esc(labels[eco.status] || eco.status) + '</p>' : np('état économique non fourni.'))
+      + (s.caps?.destinations?.includes('eco') ? '<button data-km-nav="eco">Consulter Prix & économie</button>' : ''));
+    const control = panel('Journal contre sources · historique du marché', rc && rc.checks.length
+      ? '<p class="muted">Contrôle des sources, toutes périodes. Un rapprochement concordant ne vaut pas clôture.</p>'
+        + tbl(['Contrôle','Journal','Source','Résultat'], rc.checks.map(c => [esc(c.name || '—'),num(c.journal),num(c.source),c.ok?'Concordant':'Écart à traiter']))
+      : np('rapprochement non disponible.'));
+    const admin = s.role === 'admin' && s.caps?.role === 'admin' && s.caps?.destinations?.includes('cash') && /^[A-Z]{2}$/.test(s.market);
+    const y=now.getUTCFullYear(),m=now.getUTCMonth(),from=new Date(Date.UTC(y,m,1)).toISOString().slice(0,10),to=new Date(Date.UTC(y,m+1,1)).toISOString().slice(0,10);
+    const exp = panel('Export du journal', admin
+      ? '<p class="muted">CSV des mouvements de '+esc(s.market)+' uniquement, toutes natures et états. Montants natifs et EUR attestés, sans calcul. Période UTC, fin exclue, 366 jours / 10 000 mouvements maximum. Ce fichier n’est pas un bilan ni une clôture.</p>'
+        + '<form class="v4-form" method="get" target="_blank" action="/api/admin/workspaces/accounting/market/'+esc(s.market)+'/journal/movements"><input type="hidden" name="format" value="csv"><label>Du (inclus) <input name="from" type="date" required value="'+from+'"></label><label>Au (exclu) <input name="to" type="date" required value="'+to+'"></label><button class="primary" type="submit">Exporter le journal CSV</button></form>'
+      : '<p class="muted">Export réservé à l’administrateur. Les lectures du journal restent accessibles suivant les droits du marché.</p>');
+    const commercial = admin?panel('Exports commerciaux historiques · groupe',
+      '<p class="muted">Tous marchés, indépendamment du marché affiché. Commandes créées durant le mois UTC, hors simulation. Le CSV contient les données de commande et les coordonnées client autorisées aux administrateurs. Le PDF est une synthèse commerciale, pas un résultat ECO ni une clôture.</p>'+
+      '<form class="v4-form" method="get" target="_blank" action="/api/admin/finance/export"><input type="hidden" name="scope" value="global"><label>Mois (1–12) <input name="month" type="number" min="1" max="12" required value="'+(m+1)+'"></label><label>Année <input name="year" type="number" min="2024" max="2099" required value="'+y+'"></label><button class="primary" type="submit">Exporter les commandes CSV · groupe</button><button type="submit" formaction="/api/admin/finance/report">Synthèse commerciale PDF · groupe</button></form>'):'';
+    return close+control+exp+commercial;
+  }
+  function tabExtras(s, tab) {
+    return tab === 'À valider' ? refundHistory(s) + refundActions(s) : '';
+  }
+  function reconciliationState(s, tab) {
+    if (tab === 'Clôtures & exports') return npText;
+    const rc = s.journal && s.journal.reconciliation;
+    return rc ? (rc.ok ? 'Concordant' : 'Écart à traiter') : npText;
+  }
+  function env(s, tab, period) {
+    const w = s.workspace, cur = s.customerCash && s.customerCash.native[0] && s.customerCash.native[0].currency;
+    const name = s.market === 'ALL' ? 'Finance centrale' : w && w.market ? plain(w.marketName || w.market) : s.market;
+    const value = () => { const c = s.customerCash; return c && c.native.length ? c.native.map(mon).join(' · ') : NP; };
+    return {
+      role: s.role, market: s.market, tab, kpiVisible: s.rights.journal, period: '30 jours', rights: { [s.role]: s.caps ? (s.caps.destinations || []).concat(s.caps.contextual || []) : [] }, markets: { [s.market]: [name, cur || ''] }, visible: s.market === 'ALL' ? [] : [s.market],
+      scopeLabel: () => esc(name) + (cur ? ' · ' + esc(cur) : ''),
+      metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
+      notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),
+      reconciliationState: t => reconciliationState(s, t), tabExtras: t => tabExtras(s, t),
+      billing: () => '', closing: () => closing(s), cashSnapshot: () => cashSnapshot(s), custodyExtras: () => '',
+      money: m => (m == null ? NP : (typeof m === 'object' ? mon(m) : esc(m))), identity: new Proxy({}, { get: (_, k) => String(k) }),
+      stateLabels: new Proxy({}, { get: (_, k) => STATE[k] || String(k) }), attribution: null,
+    };
+  }
+  const DETAILS = {
+    'Journal & pièces': journal,
+    'Détail PSP': (s, period) => (s.rights.central ? panel('Détail · transactions PSP', pspBody(s, period, components.simpleTable || simpleTableLocal, ['Capture', 'Devise', 'État', 'Montant Komerce EUR', 'Montant PSP EUR', 'Date'])) : panel('Détail · transactions PSP', np('réservées à la finance centrale.'))),
+    'Détail de la garde': s => (s.workspace ? custodyExtras(s) : panel('Garde cash', np('lecture non fournie.'))),
+    'Gérer les remises': s => s.workspace && s.market !== 'ALL' ? '<details class="panel" data-v43-finance-legacy="custody"><summary>Autres actions — remises</summary><div id="v43-custody-actions"><p class="muted">Ouvrez ce panneau pour lire les habilitations de garde.</p></div></details>' : panel('Garde cash', np('marché et lecture de garde requis.')),
+    'Détail des rapprochements': rapprochements,
+    'Gérer les remboursements': refundWorkspace,
+    'Détail de la refacturation': factures,
+    'Contre-écritures de garde': s => root.V43CustodyReversalActions?.eligible(s) ? '<section class="panel" id="v43-custody-reversal-actions"><p class="muted">Lecture des preuves de garde…</p></section>' : panel('Contre-écritures de garde', np('décision centrale requise.')),
+    'Gérer les règlements marché': s => root.V43MarketSettlementActions?.eligible(s) ? '<section class="panel" id="v43-market-settlement-actions"><p class="muted">Lecture des règlements…</p></section>' : panel('Règlements marché', np('marché et habilitation requis.')),
+    'Gérer les factures Hub': s => s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)) ? '<section class="panel" id="v43-hub-invoice-actions"><p class="muted">Lecture du relevé…</p></section>' : panel('Factures Hub', np('actes réservés au poste central.')),
+  };
+  function render(el, s, tab, period) {
+    const ref = root.V43FinanceReference(env(s, tab, period));
+    // Fonctions hors maquette (données serveur sans équivalent dans la référence) : accessibles ici, jamais ajoutées au corps des onglets de la référence.
+    const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
+    let heading = ref.heading();
+    if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
+    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
+    el.innerHTML = heading + ref.context() + scopeNote + body;
+    const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence
+    if (slot) slot.innerHTML = other; else el.innerHTML += other;
+  }
+  const api = { render, TABS, env, refundHistory, refundActions, refundEligible, refundWorkspace, closing };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43FinanceViews = api;
+})(typeof window !== 'undefined' ? window : globalThis);

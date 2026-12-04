@@ -53,6 +53,10 @@
   // Identifiants : jamais de valeur secrète en mémoire JS. Seul l'état d'affichage est gardé ;
   // les champs sont lus dans le DOM au moment de l'envoi puis vidés.
   let credentialsState = null;
+  const DEFAULT_ENTRY_PATH = '/admin/import-runtime';
+  let entryPath = DEFAULT_ENTRY_PATH;
+  let request = (...args) => global.fetch(...args);
+  let embedded = false;
   let mountedRoot = null;
   let lastPayload = null;
   // Les refresh de navigation sont séquencés : seule la lecture la plus récente,
@@ -578,7 +582,7 @@
   }
 
     async function api(path, options = {}) {
-    const res = await global.fetch(path, {
+    const res = await request(path, {
       method: options.method || 'GET',
       credentials:'include',
       headers:{
@@ -591,6 +595,7 @@
     try { body = await res.json(); } catch (_) { body = null; }
     if (!res.ok) {
       const error = new Error(body?.error || `HTTP ${res.status}`);
+      error.status = res.status;
       error.code = body?.code || null;
       error.details = body?.details || null;
       throw error;
@@ -670,7 +675,7 @@
     const q = new URLSearchParams();
     if (runRef) q.set('run', runRef);
     if (view && view !== 'overview') q.set('view', view);
-    return '/admin/import-runtime' + (q.toString() ? '?' + q.toString() : '');
+    return entryPath + (q.toString() ? '?' + q.toString() : '');
   }
 
   // Les filtres de Passages vivent dans l'URL : Back / Forward / rechargement les retrouvent.
@@ -683,7 +688,7 @@
     if (filters?.state) q.set('f_state', filters.state);
     if (filters?.period && filters.period !== 'all') q.set('f_period', filters.period);
     if (filters?.q) q.set('f_q', filters.q);
-    return '/admin/import-runtime?' + q.toString();
+    return entryPath + '?' + q.toString();
   }
 
   // Contexte d'origine d'un détail technique : il sert à savoir où revenir (contrôle, produit).
@@ -704,7 +709,7 @@
     q.set('view', 'history');
     if (stageKey) q.set('stage', stageKey);
     carryContext(q, ctx);
-    return '/admin/import-runtime?' + q.toString();
+    return entryPath + '?' + q.toString();
   }
 
   // Un clic répond à la question posée : un chiffre → les objets qui le composent ; une étape → ce qui s'y passe ;
@@ -714,7 +719,7 @@
     if (runRef) q.set('run', runRef);
     q.set('view', 'population');
     q.set('kind', kind);
-    return '/admin/import-runtime?' + q.toString();
+    return entryPath + '?' + q.toString();
   }
 
   // origin = 'handoff' quand le produit est ouvert depuis Remise au Catalogue (le retour y revient).
@@ -725,7 +730,7 @@
     q.set('kind', POPULATION_KINDS.includes(kind) ? kind : 'received');
     if (supplierProductId) q.set('item', supplierProductId);
     if (origin === 'handoff') q.set('origin', 'handoff');
-    return '/admin/import-runtime?' + q.toString();
+    return entryPath + '?' + q.toString();
   }
 
   function drillUrl(runRef, drill) {
@@ -741,7 +746,7 @@
     if (runRef) q.set('run', runRef);
     q.set('view', 'history');
     carryContext(q, ctx);
-    return '/admin/import-runtime?' + q.toString();
+    return entryPath + '?' + q.toString();
   }
 
   function elapsedLabel(startedAt, finishedAt = null) {
@@ -901,6 +906,9 @@
         ${evidence}
       </section>`;
     }
+    if (embedded && viewer?.role !== 'admin') {
+      return '<p class="kir-wizard-note">Configuration des identifiants réservée à l’administration.</p>';
+    }
     const st = credentialsState && credentialsState.ref === ref ? credentialsState : null;
     const configured = credentialsConfigured(source);
     const open = !configured || Boolean(st?.open);
@@ -914,6 +922,7 @@
       return `<section class="kir-credentials" data-credentials-panel="${esc(ref)}" data-credentials-context="${context}">
         ${status}${notice}
         <button type="button" class="kir-wizard-secondary" data-credentials-open data-source-ref="${esc(ref)}">Modifier les identifiants</button>
+        ${embedded && source.credential_in_vault === true ? `<button type="button" class="kir-wizard-secondary" data-credentials-revoke data-source-ref="${esc(ref)}">Révoquer les identifiants</button>` : ''}
       </section>`;
     }
     const inputs = fields.map(field => `<label class="kir-wizard-field">${esc(field.label || field.key)}
@@ -964,6 +973,24 @@
   }
 
   function bindCredentials(root) {
+    root.querySelectorAll?.('[data-credentials-revoke]').forEach(button => button.addEventListener('click', async () => {
+      if (!embedded || viewer?.role !== 'admin' || !global.confirm('Révoquer les identifiants de cette source ?')) return;
+      const ref = button.getAttribute('data-source-ref');
+      button.disabled = true;
+      try {
+        const path = '/api/admin/workspaces/sourcing/sources/' + encodeURIComponent(ref) + '/credentials';
+        await api(path + '/revoke', { method:'POST', body:{} });
+        const observed = await api(path + '/status');
+        if (observed?.result?.source_ref !== ref || observed.result.configured !== false) {
+          throw new Error('Révocation non confirmée par la relecture des identifiants.');
+        }
+        credentialsState = { ref, open:false, saving:false, error:null, notice:'Révocation relue.' };
+        await refresh({ preserve:true });
+      } catch (error) {
+        credentialsState = { ref, open:false, saving:false, error:error.message, notice:null };
+        if (lastPayload) render(root, lastPayload);
+      }
+    }));
     root.querySelectorAll?.('[data-credentials-open]').forEach(button => button.addEventListener('click', () => {
       credentialsState = { ref:button.getAttribute('data-source-ref'), open:true, saving:false, error:null, notice:null };
       rerenderWizard();
@@ -1548,7 +1575,7 @@
     const items = Array.isArray(run.action_items) ? run.action_items : [];
     const count = num(run.accounting?.action_required);
     const back = urlFor(run.run_ref, 'exceptions');
-    const workspace = withReturnTo('/admin/import-runtime', back, 'Retour à Action requise');
+    const workspace = withReturnTo(entryPath, back, 'Retour à Action requise');
     const rows = items.map(item => {
       const title = item.product_name || item.supplier_product_id || (item.reason === 'Anomalie de comptage' ? 'Comptage du passage' : 'Produit à examiner');
       const candidateRef = item.candidate_ref || '';
@@ -3008,7 +3035,7 @@
   }
 
   async function refresh({ preserve = false } = {}) {
-    if (!mountedRoot || !global.document.contains(mountedRoot) || global.location.pathname !== '/admin/import-runtime') {
+    if (!mountedRoot || !global.document.contains(mountedRoot) || global.location.pathname !== entryPath) {
       releaseListeners();
       return;
     }
@@ -3058,6 +3085,7 @@
       // Une erreur issue d'une lecture devenue obsolète ne doit ni repeindre l'écran ni afficher une alerte.
       if (!refreshStillCurrent(token)) return;
       // Jamais réafficher le passage précédent sous l'URL d'un autre : le contexte suit le KIR demandé.
+      if (embedded && (error.status === 401 || error.status === 403)) lastPayload = null;
       const sameRun = !run || lastPayload?.selected?.run_ref === run;
       if (lastPayload && sameRun) {
         render(mountedRoot, lastPayload);
@@ -3075,12 +3103,15 @@
   async function mount(options = {}) {
     if (!options.root) throw new Error('canonical_import_runtime_root_missing');
     viewer = options.user || null;
+    embedded = ['/dashboards/v43/sourcing/tools.html', '/dashboards/v43/sourcing/tools-legacy.html'].includes(options.entryPath);
+    entryPath = embedded ? options.entryPath : DEFAULT_ENTRY_PATH;
+    request = embedded && typeof options.fetch === 'function' ? options.fetch : (...args) => global.fetch(...args);
     mountedRoot = options.root;
     if (global.__KOMERCE_LEGACY_PROOF__ !== true) {
       const locationQuery = new URLSearchParams(global.location?.search || '');
       if (locationQuery.get('view') === 'handoff') {
         locationQuery.delete('view');
-        const next = '/admin/import-runtime' + (locationQuery.toString() ? '?' + locationQuery.toString() : '');
+        const next = entryPath + (locationQuery.toString() ? '?' + locationQuery.toString() : '');
         global.history?.replaceState?.({}, '', next);
       }
     }

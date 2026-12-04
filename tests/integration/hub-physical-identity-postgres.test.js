@@ -22,6 +22,7 @@ const {
   moveAllocationQuantity,
   recordPhysicalUnitOutcome,
 } = require('../../services/hub-physical-identity');
+const { listEmptyBoxes } = require('../../services/hub-procurement-dossier');
 
 const {observeSupplierReceipt,attestSupplierReturn,listSupplierReceiptChecks}=require('../../services/hub-supplier-receipt-quality');
 
@@ -250,9 +251,21 @@ beforeAll(async () => {
       ADD COLUMN order_id uuid, ADD COLUMN bag_plan jsonb`);
     await client.query(`ALTER TABLE hub_physical_unit_placements
       ADD COLUMN evidence_method text, ADD COLUMN evidence_code text, ADD COLUMN evidence_ref text`);
-    for (const name of ['263_purchase_lines_foundation.sql', '264_purchase_line_progress_view.sql', '265_hub_allocations_purchase_line.sql', '266_purchase_orders_grouped_form.sql', '306_purchase_line_progress_physical.sql', '309_hub_placement_guard_exclude_outcomes.sql', '404_manual_purchase_executions.sql', '414_purchase_line_received_quantity.sql', '425_purchase_line_confirmed_currency.sql', '427_hub_opaque_scan_labels.sql', '450_hub_supplier_receipt_quality.sql']) {
+    for (const name of ['263_purchase_lines_foundation.sql', '264_purchase_line_progress_view.sql', '265_hub_allocations_purchase_line.sql', '266_purchase_orders_grouped_form.sql', '306_purchase_line_progress_physical.sql', '309_hub_placement_guard_exclude_outcomes.sql', '404_manual_purchase_executions.sql', '414_purchase_line_received_quantity.sql', '425_purchase_line_confirmed_currency.sql', '427_hub_opaque_scan_labels.sql', '450_hub_supplier_receipt_quality.sql', '459_hub_combox_label_at_creation.sql']) {
       await client.query(fs.readFileSync(path.join(__dirname, '../../migrations', name), 'utf8').replace(/public\./g, `${schema}.`));
     }
+    // Vue de lecture de migration 394, restituée dans le schéma jetable pour exécuter le vrai SELECT du dossier.
+    await client.query(`CREATE TABLE hub_box_bags (bag_unit_id uuid NOT NULL, box_unit_id uuid NOT NULL);
+      CREATE VIEW hub_box_effective_placements AS
+        SELECT p.id AS placement_id, p.physical_unit_id AS box_unit_id,
+               NULL::uuid AS bag_unit_id, p.allocation_id, p.quantity
+          FROM hub_physical_unit_placements p
+          JOIN hub_physical_units u ON u.id=p.physical_unit_id AND u.unit_type='MARKET_PARCEL'
+         WHERE p.removed_at IS NULL
+        UNION ALL
+        SELECT p.id AS placement_id, l.box_unit_id, l.bag_unit_id, p.allocation_id, p.quantity
+          FROM hub_box_bags l
+          JOIN hub_physical_unit_placements p ON p.physical_unit_id=l.bag_unit_id AND p.removed_at IS NULL`);
   } finally {
     client.release();
   }
@@ -285,6 +298,37 @@ afterAll(async () => {
 });
 
 describe('HUB-001 — market-safe physical identity', () => {
+  test('empty operator KOMBOX keeps its creation workshop in PostgreSQL and is visible only in that market dossier', async () => {
+    const marketA = id();
+    const marketB = id();
+    const actorA = id();
+    const actorB = id();
+    await query('INSERT INTO markets(id) VALUES ($1),($2)', [marketA, marketB]);
+    await query('INSERT INTO users(id) VALUES ($1),($2)', [actorA, actorB]);
+    const boxA = await transact((client) => createPhysicalUnit(client, {
+      reference: 'KOM-BOX-WORKSHOP-A', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorA,
+      details: { operator_created: true, workshop: { market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' } },
+    }));
+    const boxB = await transact((client) => createPhysicalUnit(client, {
+      reference: 'KOM-BOX-WORKSHOP-B', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorB,
+      details: { operator_created: true, workshop: { market_id: marketB, relay: 'CM01', rail: 'AIR_EXPRESS' } },
+    }));
+
+    const [persisted] = (await query(`SELECT details->'workshop' AS workshop
+      FROM hub_custody_events WHERE physical_unit_id=$1 AND event_type='STATE_TRANSITION' AND from_state IS NULL`, [boxA.id])).rows;
+    expect(persisted.workshop).toEqual({ market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' });
+
+    const scopedDb = { query };
+    const [dossierA, dossierB] = await Promise.all([
+      listEmptyBoxes({ marketId: marketA, limit: 20, offset: 0 }, scopedDb),
+      listEmptyBoxes({ marketId: marketB, limit: 20, offset: 0 }, scopedDb),
+    ]);
+    expect(dossierA.map((row) => row.unit_id)).toEqual([boxA.id]);
+    expect(dossierA[0].workshop).toEqual({ market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' });
+    expect(dossierB.map((row) => row.unit_id)).toEqual([boxB.id]);
+    expect(dossierB[0].workshop).toEqual({ market_id: marketB, relay: 'CM01', rail: 'AIR_EXPRESS' });
+  });
+
   test('mixed-market inbound is allowed, outbound is fail-closed until explicit physical split', async () => {
     const km = await seedPurchase({ qty: 1, supplierUnitRef: 'KM-UNIT' });
     const cm = await seedPurchase({ qty: 1, supplierUnitRef: 'CM-UNIT' });

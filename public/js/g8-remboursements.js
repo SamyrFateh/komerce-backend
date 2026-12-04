@@ -16,14 +16,20 @@
  * @version       2026-11
  */
 'use strict';
-(function initG8Operator() {
-  const state = document.querySelector('#g8-status');
-  const list = document.querySelector('#g8-list');
-  const title = document.querySelector('#g8-title');
-  const env = document.querySelector('#g8-env');
-  const back = document.querySelector('#g8-back');
-  const refresh = document.querySelector('#g8-refresh');
+(function exposeG8Operator(global) {
+function mount({root=global.document,document=global.document,fetch:fetchFn=global.fetch.bind(global),expectedRole=null,onBusyChange=()=>{}}={}){
+  const embedded=root!==document;
+  const current=()=>!embedded||root.isConnected!==false;
+  let writing=false;
+  const state = root.querySelector('#g8-status');
+  const list = root.querySelector('#g8-list');
+  const title = root.querySelector('#g8-title');
+  const env = root.querySelector('#g8-env');
+  const back = root.querySelector('#g8-back');
+  const refresh = root.querySelector('#g8-refresh');
+  if(!state||!list||!title||!env||!refresh)throw Error('Poste de remboursement incomplet.');
   let userRole = null;
+  let actorId = null;
 
   const fieldDefs = Object.freeze({
     holder_id: 'Identifiant UUID du détenteur au relais',
@@ -49,7 +55,10 @@
   }
   function node(tag, className, content) {
     const el = document.createElement(tag);
-    if (className) el.className = className;
+    if (className) {
+      const compact={case:'panel','proof-form':'v4-form',action:'primary','action-warning':'primary',hint:'muted','case-summary':'muted',empty:'muted','case-head':'toolbar',field:'field'};
+      el.className=className+(embedded?' '+className.split(' ').map(c=>compact[c]||'').filter(Boolean).join(' '):'');
+    }
     if (content !== undefined) el.textContent = String(content);
     return el;
   }
@@ -72,15 +81,25 @@
       options.headers['Content-Type'] = 'application/json';
       options.body = JSON.stringify(payload || {});
     }
-    const response = await fetch(url, options);
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(body.error || 'Accès ou action refusé (' + response.status + ')');
-      error.status = response.status;
-      error.code = body.code || '';
-      throw error;
-    }
-    return body;
+    if(!current())throw Error('Poste fermé.');
+    const mutation=method==='POST';
+    if(mutation&&writing)throw Error('Une opération est déjà en cours.');
+    if(mutation){writing=true;onBusyChange(true);}
+    try{
+      if(mutation&&embedded){
+        const info=await json('/api/auth/me'),actor=info.user||info;
+        if(!current()||actor.id!==actorId||actor.role!==userRole)throw Error('Session modifiée.');
+      }
+      const response = await fetchFn(url, {...options,cache:'no-store'});
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(body.error || 'Accès ou action refusé (' + response.status + ')');
+        error.status = response.status;
+        error.code = body.code || '';
+        throw error;
+      }
+      return body;
+    }finally{if(mutation){writing=false;onBusyChange(false);}}
   }
   function inputForm(parent, action, definitions, endpoint, caution, requireConfirmation) {
     const form = append(parent, 'form', 'proof-form');
@@ -208,7 +227,7 @@
     }
   }
   function ensureReservationForm() {
-    if (userRole !== 'admin' || document.querySelector('#g8-new-reservation')) return;
+    if (userRole !== 'admin' || root.querySelector('#g8-new-reservation')) return;
     const panel = node('details', 'case');
     panel.id = 'g8-new-reservation';
     panel.style.marginBottom = '20px';
@@ -266,7 +285,7 @@
     list.parentNode.insertBefore(panel, list);
   }
   function ensureItemRefundForm() {
-    if (userRole !== 'admin' || document.querySelector('#g8-item-refund')) return;
+    if (userRole !== 'admin' || root.querySelector('#g8-item-refund')) return;
     const panel = node('details','case'); panel.id='g8-item-refund'; panel.style.marginBottom='20px';
     const summary=append(panel,'summary','case-head','N26a · Remboursement PSP partiel d’une ligne');
     summary.style.cursor='pointer';
@@ -370,7 +389,7 @@
     list.parentNode.insertBefore(panel,list);
   }
   function ensureN27RemnantForm() {
-    if (userRole !== 'admin' || document.querySelector('#g8-n27-remnant')) return;
+    if (userRole !== 'admin' || root.querySelector('#g8-n27-remnant')) return;
     const panel=node('details','case'); panel.id='g8-n27-remnant'; panel.style.marginBottom='20px';
     const summary=append(panel,'summary','case-head','N27 · Décider le reliquat après retrait partiel');
     summary.style.cursor='pointer';
@@ -503,7 +522,8 @@
       const info = await json('/api/auth/me');
       const actor = info.user || info;
       userRole = actor.role;
-      if (!['admin', 'agent_relais'].includes(userRole)) {
+      actorId=actor.id;
+      if (!['admin', 'agent_relais'].includes(userRole)||(embedded&&(!actorId||expectedRole!==userRole))) {
         throw new Error('Seuls les administrateurs et agents relais habilités ont accès au parcours G8.');
       }
       if(userRole==='admin'){
@@ -516,11 +536,11 @@
           if(readiness.enabled===true)ensureN27RemnantForm();
         }catch(_){}
       }
-      const compensationEntry = document.querySelector('[data-g6-sav-compensation-entry]');
+      const compensationEntry = root.querySelector('[data-g6-sav-compensation-entry]');
       if (compensationEntry && userRole === 'admin') compensationEntry.hidden = false;
-      if (userRole === 'agent_relais') {
-        back.href = '/relais/';
-        document.querySelector('.brand').href = '/relais/';
+      if (userRole === 'agent_relais'&&!embedded) {
+        if(back)back.href = '/relais/';
+        const brand=root.querySelector('.brand');if(brand)brand.href='/relais/';
       }
       await load(false);
     } catch (error) {
@@ -529,5 +549,12 @@
       announce(error.message, 'error');
     }
   }
-  boot();
-}());
+  return boot();
+}
+const api={mount};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+else{
+  global.KomerceG8RefundOperator=api;
+  if(global.document?.querySelector('#g8-list'))void mount();
+}
+})(typeof window!=='undefined'?window:globalThis);

@@ -54,3 +54,13 @@ describe('V35 R4 — projection par KOMBOX', () => {
     expect(q.query.mock.calls[0][0]).not.toMatch(/o\.reference|recipient|phone|user_id/);
   });
 });
+
+
+test('un départ individuel ne fait pas partir les autres cartons chargés du dossier', () => {
+  const stage = 'forwarder_received';
+  const one = deriveBoxStatus({ custody: { CARRIER_LOADED: ago, CARRIER_DEPARTED: ago }, shipmentStage: stage });
+  const waiting = deriveBoxStatus({ custody: { CARRIER_LOADED: ago }, shipmentStage: stage });
+  expect(one.key).toBe('in_transit');
+  expect(waiting.key).toBe('loaded_awaiting_departure');
+  expect(summarizeBoxes([{status:one}, {status:waiting}])).toMatchObject({ total:2, in_transit:1, partial_departure:true });
+});

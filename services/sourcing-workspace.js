@@ -158,6 +158,7 @@ async function listCandidates(focusedCandidateRef = null) {
             sc.supplier_delay_days,
             sc.weight_kg,
             sc.komerce_category,
+            sc.commercial_taxonomy_review,
             sc.estimated_weight_kg,
             sc.estimated_volume_m3,
             sc.purchase_price_kmf,
@@ -305,6 +306,7 @@ function projectSourceControl(source) {
   return {
     source_ref: source.source_ref,
     label: source.label || source.adapter_type || source.source_ref,
+    display_name: source.display_name ?? null,
     supplier_name: source.supplier_name || null,
     autopilot_enabled: Boolean(source.autopilot_enabled),
     autopilot_ready: autopilotReady,

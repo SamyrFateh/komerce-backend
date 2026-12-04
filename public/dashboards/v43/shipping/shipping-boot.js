@@ -1,0 +1,143 @@
+/** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
+(async function () {
+  'use strict';
+  const main = document.getElementById('main');
+  const fetchJson = async url => {
+    const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (!r.ok) {
+      const body = await r.json().catch(() => null);
+      const message = body?.error || body?.message || 'Lecture refusée (' + r.status + ').';
+      const e = new Error((body?.code ? body.code + ' · ' : '') + message);
+      e.status = r.status;
+      throw e;
+    }
+    return r.json();
+  };
+  const clearActions = () => { const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
+  const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
+  let state = null, tab = '', busy = false;
+  const A = window.V43ShippingAdapter;
+  const entry = new URLSearchParams(location.search);
+  const fromHub = entry.get('from') === 'hub';
+  const fromRecipe = entry.has('recette');
+  const initialMarket = fromHub || fromRecipe ? entry.get('market') : undefined;
+  const initialJourney = fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
+  async function load(market) {
+    const next = await A.load(fetchJson, { market, fromHub });
+    if (next.transit && ['admin', 'agent_hub', 'agent_transitaire'].includes(next.role)) {
+      try { next.journeys = (await A.loadJourneys(fetchJson, next.market)).shipments; }
+      catch (e) { next.journeys = null; }
+    }
+    return next;
+  }
+  const draw = () => {
+    main.dataset.compactMarket = state.market;
+    window.V43ShippingViews.render(main, state, tab);
+  };
+  async function reread(market, journeyRef) {
+    const fresh = await load(market);
+    if (fresh.denied || fresh.market !== market || !fresh.transit) throw new Error('Lecture indisponible');
+    if (journeyRef) fresh.journey = await A.loadJourney(fetchJson, market, journeyRef);
+    state = fresh;
+    draw();
+  }
+  function recover(market, journeyRef, message) {
+    denied();
+    main.innerHTML = '<section class="panel"><h2>Vérifier l’état du dossier</h2><p role="status">' + message
+      + '</p><button type="button" class="btn" data-reload-journey>Relire le dossier</button></section>';
+    const button = main.querySelector('[data-reload-journey]');
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      button.disabled = true;
+      try { await reread(market, journeyRef); }
+      catch (e) { main.querySelector('[role="status"]').textContent = message + ' Relecture toujours indisponible.'; }
+      finally { busy = false; if (button.isConnected) button.disabled = false; }
+    });
+  }
+  try {
+    const safeRef = value => /^[A-Za-z0-9_-]{1,80}$/.test(value || '');
+    if (fromRecipe && (!['G07','G08'].includes(entry.get('recette')) || !/^[A-Z]{2}$/.test(initialMarket || '')
+      || ![initialJourney, entry.get('box'), entry.get('order')].every(safeRef))) { denied(); return; }
+    state = await load(initialMarket);
+    if (state.denied) { denied(); return; }
+    if (initialJourney && state.transit) state.journey = await A.loadJourney(fetchJson, state.market, initialJourney);
+    if (fromRecipe && (state.market !== initialMarket || state.journey?.shipment?.reference !== initialJourney
+      || !state.journey?.hub_units?.some(unit => unit.reference === entry.get('box')
+        && unit.contents?.some(line => line.order_ref === entry.get('order'))))) { denied(); return; }
+    draw();
+    if (fromRecipe) [...main.querySelectorAll('[data-carrier-box]')].find(row => row.dataset.carrierBox === entry.get('box'))?.scrollIntoView?.();
+    document.addEventListener('click', ev => {
+      const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
+      if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
+      const t = ev.target.closest && ev.target.closest('[data-tab]');
+      if (t && !busy && state && main.contains(t)) { tab = t.getAttribute('data-tab'); draw(); }
+    });
+    // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
+    document.addEventListener('click', async ev => {
+      const b = ev.target.closest && ev.target.closest('[data-w]');
+      if (!b || b.disabled || !state || state.denied || !state.transit) return;
+      const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');
+      const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
+      if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
+      if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
+      const market = state.market;
+      f.reference = f.reference.trim();
+      if (!f.reference) { out.textContent = 'Saisissez une référence.'; return; }
+      const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
+      if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
+      const selector = document.getElementById('market');
+      busy = true; b.disabled = true; if (selector) selector.disabled = true;
+      out.textContent = 'Envoi en cours…';
+      try {
+        if (kind === 'readJourney') {
+          try {
+            state.journey = await A.loadJourney(fetchJson, market, f.reference);
+            draw();
+          } catch (e) { out.textContent = e.message; }
+          return;
+        }
+        const r = await W.run(fetch, factories[kind]());
+        const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
+        const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
+        if (!r.ok) {
+          if (r.status === 0 || r.status >= 500) recover(market, journeyRef, 'Résultat non confirmé. Relisez le dossier avant toute autre opération.');
+          else out.textContent = msg;
+          return;
+        }
+        try {
+          await reread(market, journeyRef);
+          const again = document.querySelector('[data-wform="' + kind + '"] [data-w-out]');
+          if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
+        } catch (e) {
+          recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
+        }
+      } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
+    });
+    document.addEventListener('change', async ev => {
+      if (['to_stage', 'event_type'].includes(ev.target?.name)) {
+        ev.target.closest('[data-wform]').querySelectorAll('[data-transition-fields]').forEach(fields => {
+          fields.hidden = fields.dataset.transitionFields !== ev.target.value;
+          const seal = fields.querySelector('[name="container_sealed"]');
+          if (seal) seal.checked = false;
+        });
+      }
+      if (!ev.target || ev.target.id !== 'market' || !state) return;
+      if (busy) { ev.target.value = state.market; return; }
+      busy = true;
+      try {
+        tab = '';
+        const market = ev.target.value;
+        clearActions();
+        const fresh = await load(market);
+        if (fresh.denied || fresh.market !== market) { denied(); return; }
+        state = fresh; draw();
+      } catch (e) { denied(); } finally { busy = false; }
+    });
+    window.parent.postMessage({ type: 'km-v43-shipping-ready' }, location.origin);
+  } catch (err) {
+    if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
+    main.innerHTML = '<section class="panel"><h2>Lecture impossible</h2><p class="muted">Les lectures des expéditions ne sont pas disponibles pour le moment. Aucune valeur n’est affichée.</p></section>';
+    console.error('v43-shipping', err);
+  }
+})();

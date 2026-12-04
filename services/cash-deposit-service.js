@@ -8,7 +8,7 @@
  * @outputs       cash_deposit_mutation_result
  * @depends       db.js, utils/currency.js, services/market-delegation-service.js, services/cash-custody-service.js
  * @used-by       routes/cash.js, services/finance-accounting-workspace.js
- * @db-read       cash_collections, cash_deposit_allocations, cash_deposits, cash_custody_movements, relais, users
+ * @db-read       cash_collections, cash_deposit_allocations, cash_deposits, cash_custody_movements, relais, users, market_delegation_audit
  * @db-write      cash_deposits, market_delegation_audit
  * @db-txn        caller_or_pool
  * @doctrine      single_cash_deposit_mutation_authority, stable_business_reference_at_browser_boundary
@@ -22,6 +22,7 @@ const db = require('../db');
 const { getCurrencyParity, roundToMinorUnit } = require('../utils/currency');
 const { audit } = require('./market-delegation-service');
 const custody = require('./cash-custody-service');
+const closure = require('./cash-operation-closure');
 
 const METHODS = Object.freeze(['mobile_money', 'bank', 'physical']);
 
@@ -103,7 +104,61 @@ async function resolveDeclaredAmount(payload = {}) {
  * serveur (relais de l'agent, ou `marketId` résolu par la route), jamais du client. Une remise
  * historique vérifiée peut être régularisée (`regularizes_deposit_ref`), jamais clôturée seule.
  */
-async function createDeposit({ agentId, marketId = null, payload = {}, dbClient = db }) {
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const DECLARATION_FIELDS = new Set(['recipient_user_id','destination_id','declared_amount','declared_currency','amount_kmf','deposit_method','reference','proof_url','period_start','period_end','notes','regularizes_deposit_ref']);
+function creationScope(agentId, marketId, operationKey) {
+  if (!agentId || !marketId || typeof operationKey !== 'string' || !UUID.test(operationKey)) throw new CashDepositError('deposit_operation_invalid','Acteur, marché et clé de déclaration requis.',400);
+}
+async function declarationProof(dbClient, { agentId, marketId, operationKey, expected = null }) {
+  creationScope(agentId,marketId,operationKey);
+  const { rows } = await dbClient.query(
+    `SELECT a.payload_after->'creation_request' AS request,
+            (a.payload_after->'creation_request' = $4::jsonb) AS same_request,
+            (a.actor_user_id = $2::uuid AND a.market_id = $3::uuid AND a.action = 'CASH_TRANSFER_DECLARED') AS same_scope,
+            d.deposit_ref, d.movement_kind, d.amount_kmf::text, d.status,
+            d.id IS NOT NULL AND d.deposit_ref = a.payload_after->>'deposit_ref'
+              AND d.movement_kind = a.payload_after->>'kind'
+              AND d.amount_kmf = (a.payload_after->>'announced_kmf')::numeric
+              AND d.declared_amount = (a.payload_after->>'declared_amount')::numeric
+              AND d.declared_currency = a.payload_after->>'declared_currency'
+              AND d.fx_rate_to_kmf = (a.payload_after->>'fx_rate_to_kmf')::numeric
+              AND d.recipient_user_id IS NOT DISTINCT FROM (a.payload_after->>'recipient_user_id')::uuid
+              AND d.destination_id IS NOT DISTINCT FROM (a.payload_after->>'destination_id')::uuid
+              AND leg.deposit_ref IS NOT DISTINCT FROM a.payload_after->>'regularizes' AS fact_matches
+       FROM market_delegation_audit a
+       LEFT JOIN cash_deposits d ON d.id::text = a.payload_after->>'creation_deposit_id'
+         AND d.agent_id = $2::uuid AND d.market_id = $3::uuid
+       LEFT JOIN cash_deposits leg ON leg.id = d.regularizes_deposit_id
+      WHERE a.payload_after->>'creation_operation_key' = $1 LIMIT 2`, [operationKey,agentId,marketId,expected===null?null:JSON.stringify(expected)]);
+  if (!rows.length) return null;
+  const row=rows[0];
+  if (rows.length!==1 || row.same_scope!==true || row.fact_matches!==true ||
+      !row.request || (expected!==null && row.same_request!==true)) {
+    throw new CashDepositError('deposit_operation_conflict','Clé de déclaration ou preuve incohérente.',409);
+  }
+  return { request:row.request, deposit_ref:row.deposit_ref, movement_kind:row.movement_kind, amount_kmf:row.amount_kmf, status:row.status };
+}
+
+async function createDeposit({ agentId, marketId = null, payload = {}, dbClient = db, operationKey = null, expectedActor = null }) {
+  if (expectedActor!=null && expectedActor!==agentId) throw new CashDepositError('deposit_actor_changed','Acteur modifié depuis la préparation.',409);
+  if (operationKey==null) return createDepositOnce({agentId,marketId,payload,dbClient});
+  creationScope(agentId,marketId,operationKey);
+  if (expectedActor!==agentId || !payload || typeof payload!=='object' || Array.isArray(payload) ||
+      Object.keys(payload).some(k=>!DECLARATION_FIELDS.has(k))) throw new CashDepositError('deposit_operation_invalid','Acteur et contenu exact de déclaration requis.',400);
+  const exact=JSON.parse(JSON.stringify(payload));
+  // Une déclaration à clé est traitée uniquement sur la transaction du writer.
+  // La recherche précède le taux de change, le contrôle du solde et l'INSERT.
+  return withTransaction(dbClient,async client=>{
+    await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-deposit-create:'+operationKey]);
+    const prior=await declarationProof(client,{agentId,marketId,operationKey,expected:exact});
+    if (prior) return prior;
+    await closure.assertOpen(client,'cash-deposit-create',operationKey,agentId,marketId);
+    return createDepositOnce({agentId,marketId,payload:exact,dbClient:client,evidence:{creation_operation_key:operationKey,creation_request:exact}});
+  });
+}
+
+async function createDepositOnce({ agentId, marketId = null, payload = {}, dbClient = db, evidence = null }) {
   if (!agentId) throw new CashDepositError('deposit_agent_required', 'Agent requis', 400);
   const recipientId = payload.recipient_user_id || null;
   const destinationId = payload.destination_id || null;
@@ -166,7 +221,8 @@ async function createDeposit({ agentId, marketId = null, payload = {}, dbClient 
         actorUserId: agentId, marketId: market, capability: custody.RECEIVE_CAPABILITY, action: 'CASH_TRANSFER_DECLARED',
         after: { deposit_ref: deposit.deposit_ref, kind: deposit.movement_kind, announced_kmf: deposit.amount_kmf,
           declared_amount: snap.declared_amount, declared_currency: snap.declared_currency, fx_rate_to_kmf: snap.fx_rate_to_kmf,
-          recipient_user_id: recipientId, destination_id: destinationId, regularizes: payload.regularizes_deposit_ref || null },
+          recipient_user_id: recipientId, destination_id: destinationId, regularizes: payload.regularizes_deposit_ref || null,
+          ...(evidence ? {...evidence, creation_deposit_id: deposit.id} : {}) },
       });
       return deposit;
     } catch (error) {
@@ -314,6 +370,7 @@ module.exports = {
   resolveDeclaredAmount,
   withTransaction,
   createDeposit,
+  declarationProof,
   verifyDeposit,
   disputeDeposit,
 };

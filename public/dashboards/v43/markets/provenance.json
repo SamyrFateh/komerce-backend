@@ -1,0 +1,142 @@
+{
+ "destination": "markets",
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bodies": [
+  "Registre des marchés",
+  "Vue d’ensemble",
+  "Équipe & accès",
+  "Réseau & relais"
+ ],
+ "statements": [
+  {
+   "selector": "var:mkStatus",
+   "sha256": "040c4a2a0b0a14e89d9469533c622f67b57ba2d7a6123b4dd071a78ae9419639"
+  },
+  {
+   "selector": "var:mkFlags",
+   "sha256": "d1579d94378cf0d7cf9b8daa210c5ce0949c76e6bd2d114c801be779171a63a8"
+  },
+  {
+   "selector": "var:mkChecks",
+   "sha256": "36867cadda6cf87aa431d1b01f03c17362f1297255d9438eb583fbf9af19d4f0"
+  },
+  {
+   "selector": "var:mkLimitLabels",
+   "sha256": "797ee4b98219e00fb22e720fa708e62119f3a82857488a27bae55c50a6cb63f3"
+  },
+  {
+   "selector": "var:mkB",
+   "sha256": "dc37178fec9c7be2481cc4468cf2b19691a58757861cd35e97139a24a41946fd"
+  },
+  {
+   "selector": "var:mkCard",
+   "sha256": "9867acc15eb4d010ed5731c14dede88f834ecff43b3caef997314d909715c762"
+  },
+  {
+   "selector": "var:mkChip",
+   "sha256": "b8dc215e38c49dbb6e2feaed54d41c5499a7478baa941314cd28fb51c2fafc8b"
+  },
+  {
+   "selector": "var:mkLifecycle",
+   "sha256": "c4a32ef1f42eef30b208f79162163ebeb54b26bc477439076b26ada75abbf7fa"
+  },
+  {
+   "selector": "var:mkFacts",
+   "sha256": "9c67eb714473c18932da36a6a74eed0312f82376b9fbdd244d477c6961af5bbc"
+  },
+  {
+   "selector": "var:mkIdentity",
+   "sha256": "2a718ef1fa66d51ade8654f7ac66d3fc446ae19d228b44fbc31c68d241dc2160"
+  },
+  {
+   "selector": "var:mkSelect",
+   "sha256": "15fa01d73cc245d43573f789305a769cddd3af6afe1345db1fa1167870bcd0af"
+  },
+  {
+   "selector": "fn:mkChecklist",
+   "sha256": "cefedf6c3b61dbf42c17f97db299eaf7a2c327d9332ddd9bff053bbebd8c9e49"
+  },
+  {
+   "selector": "fn:mkRegistry",
+   "sha256": "905cd72c32cd340c38c03438c3f569e420d6ab9183f898ba6d41518e8e111dd1"
+  },
+  {
+   "selector": "fn:mkOverview",
+   "sha256": "3b7b9c4b02dce26a853753496e5febaf8a96ac29b0f277496db4fdfc876149a8"
+  },
+  {
+   "selector": "fn:mkAccess",
+   "sha256": "8802122409de197d85f8c9c5c27ec4271aadeb74be57af1a8fadde41d2ea196b"
+  },
+  {
+   "selector": "fn:mkDossier",
+   "sha256": "a5417f3fae0a7e5db2644410e3a4aef8800cf5f1fbb9cbdea2896c9c50a02627"
+  },
+  {
+   "selector": "fn:auditNetwork",
+   "sha256": "192a2a95c44fea2b859b43ad942ddf8634a04208d1f4c7597bb72e4db395b067"
+  },
+  {
+   "selector": "expr:mkDossier:0",
+   "sha256": "467541118a9fefa81bc9a019ccc892747049b0eee5ea7c829a23cc41866cbbcd"
+  },
+  {
+   "selector": "expr:mkDossier:1",
+   "sha256": "c0f968700ebdcc6823f9cfa25095f29a2ce5bf8a45b6edc00c8a87f9e68072a6"
+  },
+  {
+   "selector": "expr:mkAccess",
+   "sha256": "c284c429d66abd81bbd59d87630c0c9f4a12c80ab0a73e56ca3cbecc71bf2d90"
+  }
+ ],
+ "transforms": {
+  "final-remove-operations": 1,
+  "final-network-tab": 1,
+  "final-local-back": 1,
+  "registry-query": 1,
+  "registry-metric-event": 1,
+  "registry-search-event": 1,
+  "registry-select-event": 1,
+  "registry-readiness": 1,
+  "registry-lead-cell": 1,
+  "registry-lead-count": 2,
+  "registry-lead-warning": 2,
+  "registry-footer": 1,
+  "dossier-tab-event": 1,
+  "dossier-op": 1,
+  "overview-readiness": 1,
+  "overview-ready": 1,
+  "overview-progress": 1,
+  "overview-history": 1,
+  "overview-history-empty": 1,
+  "overview-assignment": 1,
+  "overview-market-open": 1,
+  "overview-confirm": 1,
+  "overview-langue": 1,
+  "checklist-ready": 1,
+  "access-prototype-name": 1,
+  "access-prototype-placeholder": 1,
+  "access-limits": 1,
+  "access-level": 1,
+  "access-responsable": 1,
+  "access-authorities": 1,
+  "overview-lead": 1,
+  "access-lead": 1,
+  "local-team-form-writers": 1,
+  "network-form-writers": 1,
+  "team-component": 1,
+  "network-component": 1,
+  "local-team-read": 1,
+  "local-team-empty": 1,
+  "local-team-authority": 2,
+  "local-invitation-state": 1,
+  "network-relay-source": 1,
+  "network-agent-source": 1,
+  "network-empty": 1,
+  "network-agent-names": 1,
+  "network-provider-right": 1,
+  "registry-lead-label": 1,
+  "buttons-csp": 1
+ },
+ "generatedSha256": "970092ed4c67fa20ad8e076e7b626fddf3bfb126bf4dbd4fc71b56c373d82f1e"
+}

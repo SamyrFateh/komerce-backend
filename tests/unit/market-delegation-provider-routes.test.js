@@ -67,3 +67,9 @@ test('canonical admin lens only opts into central READ for network.read',()=>{
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain('resolveCanonicalMarketRead(resolveAuthorization, client, {');
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain("primaryCapability: 'network.read'");
 });
+
+test('le writer prestataire verrouille la préparation dans la transaction avant mutation',()=>{
+ const source=require('fs').readFileSync(require.resolve('../../routes/market-delegation-provider'),'utf8');
+ expect(source.indexOf("await client.query('BEGIN')")).toBeLessThan(source.indexOf('await guardPreparedWrite'));
+ expect(source.indexOf('await guardPreparedWrite')).toBeLessThan(source.indexOf("await client.query('COMMIT')"));
+});

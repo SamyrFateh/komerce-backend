@@ -53,3 +53,8 @@ test('monte /api/markets/:marketCode/local-stock (réception et exposition par l
    expect(source).toContain("const clientRequestsRouter = require('../routes/client-requests')");
    expect(source).toContain("app.use('/api', clientRequestsRouter)");
  });
+
+test('V43 R1 : la projection de capacités de session est montée une seule fois sous /api/market-delegation', () => {
+  expect(source).toMatch(/const marketDelegationSessionRouter = require\('\.\.\/routes\/market-delegation-session'\)/);
+  expect((source.match(/app\.use\('\/api\/market-delegation', marketDelegationSessionRouter\)/g) || [])).toHaveLength(1);
+});

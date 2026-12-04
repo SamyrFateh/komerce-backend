@@ -19,7 +19,8 @@ test('B4 : poste réservé à Finance, écrit uniquement le fait via la route au
   const make=tag=>({tag,children:[],style:{},listeners:{},appendChild(n){this.children.push(n);return n;},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(k,f){this.listeners[k]=f;}});
   const root=make('div'),doc={createElement:make};
   const payload={payments:[{id:'p1',purchase_order_id:'po1',supplier_name:'Fournisseur',payment_ref:'PAY1',currency:'USD',expected_amount:'12.00',recorded_amount:'0',commitment_proof:'C',authorization_proof:'A',can_record:true},{id:'p2',supplier_name:'Non autorisé',currency:'USD',expected_amount:'12',recorded_amount:'0',can_record:false}],pagination:{total:2}};
-  const fetch=jest.fn(async()=>({ok:true,json:async()=>payload}));
+  const receipt={settlement:{id:'s1',supplier_execution_payment_id:'p1',kind:'payment',currency:'USD',proof_ref:'BANK-1',idempotency_key:'finance-ui:BANK-1'},idempotent_replay:true};
+  const fetch=jest.fn(async(_url,options)=>({ok:true,json:async()=>options.method==='POST'?receipt:payload}));
   await ws.mountSupplierPayments({root,document:doc,fetch,user:{role:'admin'}});expect(fetch).not.toHaveBeenCalled();
   await ws.mountSupplierPayments({root,document:doc,fetch,user:{role:'finance'}});
   const walk=n=>[n,...n.children.flatMap(walk)];

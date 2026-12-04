@@ -362,3 +362,13 @@ describe('sourcing-workspace — rafraîchissement intersession sans destruction
     expect(source).toContain('Accès expiré ou non autorisé. Rechargez votre session.');
   });
 });
+
+test('le lecteur candidat fournit le classement relisible sur la référence ciblée', () => {
+ const source=require('fs').readFileSync(require.resolve('../../services/sourcing-workspace'),'utf8');
+ const read=source.split('async function listCandidates')[1].split('function sanitizePartner')[0];
+ expect(read).toContain('sc.commercial_taxonomy_review');
+ expect(read).toContain('sc.candidate_ref = $1');
+ expect(read).toMatch(/LIMIT 250`, \[focusedCandidateRef\]/);
+ const ui=require('fs').readFileSync(require.resolve('../../public/dashboards/canonical/js/sourcing-workspace'),'utf8');
+ expect(ui).toContain("review?.status !== 'CONFIRMED' || review.category !== pair.category || review.subcategory !== pair.subcategory");
+});

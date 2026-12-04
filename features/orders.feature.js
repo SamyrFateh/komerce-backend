@@ -74,6 +74,7 @@ module.exports = {
       'services/order-financial-closure-signal.js',
       'services/order-checkout-service.js',
       'services/order-checkout-idempotency.js',
+      'services/checkout-observation-reader.js',
       'services/public-cart-quote-service.js',
       'services/rct1-checkout-reference-guard.js',
       'services/hub-v1-fixture-checkout-guard.js',
@@ -205,6 +206,7 @@ module.exports = {
       'tests/unit/orders-cancel-route.test.js',
       'tests/unit/orders-create-route.test.js',
       'tests/unit/order-checkout-idempotency.test.js',
+      'tests/unit/v43-checkout-observation.test.js',
       'tests/integration/checkout-idempotency-postgres.test.js',
       'tests/unit/public-cart-quote-service.test.js',
       'tests/unit/order-checkout-market-lifecycle.test.js',
@@ -235,6 +237,8 @@ module.exports = {
       'order_item_cost_imputations: RW',
       'order_items: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
       'order_status_history: RW',
+      'pickup_client_sessions: RW!', // QR pickup lifecycle, owned by orders
+      'pickup_client_session_items: RW!', // exact handover evidence
       'orders: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
       'incidents: R',
       'international_shipment_relay_receipts: R',

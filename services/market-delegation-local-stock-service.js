@@ -113,11 +113,17 @@ async function declareReceipt(db, {
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`local_stock_receipt_key:${authz.market_id}:${idempotencyKey}`]);
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockKey]);
     const { rows: [prior] } = await db.query(
-      `SELECT payload_after FROM market_delegation_audit
+      `SELECT actor_user_id, payload_after FROM market_delegation_audit
         WHERE market_id = $1::uuid AND action = 'LOCAL_STOCK_RECEIPT' AND correlation_id = $2 LIMIT 1`,
       [authz.market_id, idempotencyKey]
     );
     if (prior) {
+      const expected = { product_id: productId, sku_id: skuId ?? null, relais_id: relaisId,
+        qty_received: qtyReceived, proof_ref: proof, note: cleanNote };
+      if (String(prior.actor_user_id) !== String(actorUserId) ||
+          Object.entries(expected).some(([key,value]) => (prior.payload_after?.[key] ?? null) !== value)) {
+        throw err('LOCAL_STOCK_RECEIPT_REPLAY_MISMATCH', 'Cette clé désigne une autre réception.', 409);
+      }
       await db.query('COMMIT');
       return { replayed: true, ...prior.payload_after };
     }
@@ -145,6 +151,21 @@ async function declareReceipt(db, {
   }
 }
 
+// Exact proof of an already committed receipt; same authority as the writer,
+// limited to the authenticated actor, canonical market and original key.
+async function getReceiptProof(db,{actorUserId,actorRole,marketCode,idempotencyKey}) {
+  const authz=await authorize(db,{actorUserId,actorRole,marketCode});
+  if(typeof idempotencyKey!=='string'||!idempotencyKey||idempotencyKey.length>200)
+    throw err('LOCAL_STOCK_IDEMPOTENCY_KEY_REQUIRED','Clé de réception requise.',400);
+  const {rows:[row]}=await db.query(
+    `SELECT payload_after FROM market_delegation_audit
+       WHERE market_id=$1::uuid AND correlation_id=$2 AND actor_user_id=$3::uuid
+         AND action='LOCAL_STOCK_RECEIPT' LIMIT 1`,
+    [authz.market_id,idempotencyKey,actorUserId]);
+  if(!row?.payload_after)throw err('LOCAL_STOCK_RECEIPT_NOT_FOUND','Réception introuvable.',404);
+  return {market:{code:authz.market_code},idempotency_key:idempotencyKey,receipt:row.payload_after};
+}
+
 async function setExposure(db, { actorUserId, actorRole, marketCode, productId, exposure, correlationId = null }) {
   const authz = await authorize(db, { actorUserId, actorRole, marketCode });
   if (!['ENABLED', 'DISABLED'].includes(exposure)) {
@@ -162,4 +183,4 @@ async function setExposure(db, { actorUserId, actorRole, marketCode, productId, 
   return row;
 }
 
-module.exports = { declareReceipt, setExposure, listMarketStock, POOL_LOCATION, CAPABILITY };
+module.exports = { declareReceipt, getReceiptProof, setExposure, listMarketStock, POOL_LOCATION, CAPABILITY };

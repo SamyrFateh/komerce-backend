@@ -1,0 +1,252 @@
+{
+ "destination": "catalog",
+ "status": "partial",
+ "generatedSha256": "77c9c9b8883ab1ac8642d4b7df840053f078824084600b99a8937cd1d997b21b",
+ "modules": {
+  "catalog-reference.generated": {
+   "partial": true,
+   "statements": [
+    {
+     "selector": "decl:cgTone",
+     "referenceSha256": "3f4347e1060fd11f34f183a1aa282ed5364a5b56b59b675e6bccc5ec91335cce"
+    },
+    {
+     "selector": "decl:cgTag",
+     "referenceSha256": "65477b43b22223297f1170f44ac2c461c94def09ba638a83bec3328ef1a856ed"
+    },
+    {
+     "selector": "decl:cgBtn",
+     "referenceSha256": "6aa74318e4f025b434b395fd0a04518c4d3f6e26f110cd0164632ebd2f2f950b"
+    },
+    {
+     "selector": "decl:cgPanel",
+     "referenceSha256": "da3776c06fd5815e2b26ae82f8d508b6a5aac71bca55d72ba7bb38d335187cff"
+    },
+    {
+     "selector": "fn:cgRegistry",
+     "referenceSha256": "6ec969004fe0e256daade29b0a97adce1befc622e80a6dc7a133975087fb73e7"
+    },
+    {
+     "selector": "expr:cgTaxonomy=function()",
+     "referenceSha256": "feb7e80a847de98b2e21c8012153824608f59c83cc05abb798cfdc14b5e5c283"
+    }
+   ],
+   "transforms": {
+    "tone": 1,
+    "status": 1,
+    "buttons": 1,
+    "product-read": 1,
+    "total": 1,
+    "arbitrations": 1,
+    "classification": 1,
+    "editorial": 1,
+    "approval": 1,
+    "rows": 1,
+    "cards": 1,
+    "search-enter": 1,
+    "filter": 1,
+    "category": 1,
+    "subcategory": 1,
+    "status-options": 1,
+    "search-action": 1,
+    "reset-action": 1,
+    "approved-action": 1,
+    "page-total": 1,
+    "approved": 1,
+    "icon": 1,
+    "action-label": 1,
+    "action-tone": 1,
+    "empty": 1,
+    "tax-final": 1,
+    "tax-active-class": 1,
+    "tax-active-label": 1,
+    "tax-toggle": 1,
+    "tax-edit": 1,
+    "tax-submit": 1,
+    "tax-save": 1,
+    "tax-subkey": 1,
+    "tax-sub-label": 1,
+    "tax-key": 1,
+    "tax-label": 1,
+    "tax-edit-label": 1
+   },
+   "generatedSha256": "da2c8e86182c3db6acca9f7ef9bfc4770e6c6fb5114779146761574c3c88ca40"
+  },
+  "catalog-dossier.generated": {
+   "partial": true,
+   "statements": [
+    {
+     "selector": "decl:cgTone",
+     "referenceSha256": "3f4347e1060fd11f34f183a1aa282ed5364a5b56b59b675e6bccc5ec91335cce"
+    },
+    {
+     "selector": "decl:cgTag",
+     "referenceSha256": "65477b43b22223297f1170f44ac2c461c94def09ba638a83bec3328ef1a856ed"
+    },
+    {
+     "selector": "decl:cgBtn",
+     "referenceSha256": "6aa74318e4f025b434b395fd0a04518c4d3f6e26f110cd0164632ebd2f2f950b"
+    },
+    {
+     "selector": "decl:cgPanel",
+     "referenceSha256": "da3776c06fd5815e2b26ae82f8d508b6a5aac71bca55d72ba7bb38d335187cff"
+    },
+    {
+     "selector": "decl:cgFacts",
+     "referenceSha256": "cbc9b9deea51d7d9f1aef13dcd8217035cc8222ef7992924fe6087b7fb6898d3"
+    },
+    {
+     "selector": "fn:cgSteps",
+     "referenceSha256": "8cb938e2c7f885bd5077c927824fdb97263d96c526463bd1fc1823ea1f9283d5"
+    },
+    {
+     "selector": "fn:cgMediaPanel",
+     "referenceSha256": "2f1ddf761b2fc06367f6afdef8af2a5668f53350816ef987860e3621ab485b09"
+    },
+    {
+     "selector": "fn:cgAction",
+     "referenceSha256": "47aa60198dfde76518ed192dc74c72cffeedb01f410fff3ed2657a151ebcd91a"
+    },
+    {
+     "selector": "fn:cgDossier",
+     "referenceSha256": "85bdf3ec35d71452dc62e9567c1121394d7d375fbcc491a4f04194df18a5d403"
+    },
+    {
+     "selector": "decl:lot2OldAction",
+     "referenceSha256": "6418c1ce3ebbee272eefc7a69715e726aa44a9b9f824e81a3008ea3a2f8bc59f"
+    },
+    {
+     "selector": "expr:cgAction=function(p)",
+     "referenceSha256": "944b590f630b7fe52acb18b39184466535b457e096c111ae7dfa734a7820a18b"
+    },
+    {
+     "selector": "fn:lot2QualityPanel",
+     "referenceSha256": "4aaeaad5497b70a602b1efe81a9a43193373845f3151bdd1c94c0335b96a836d"
+    },
+    {
+     "selector": "decl:lot2OldDossier",
+     "referenceSha256": "cb2c39d542a2e8ae85c900d7089fd00f32809592723dcf974a997493caee998b"
+    },
+    {
+     "selector": "expr:cgDossier=function(p)",
+     "referenceSha256": "d5cc88770c619e7a844a8425cfac84f6b44a4e6648441b066e5091e09a0e7a4b"
+    }
+   ],
+   "transforms": {
+    "tone": 1,
+    "status": 1,
+    "buttons": 1,
+    "steps": 1,
+    "steps-class": 1,
+    "steps-proof": 1,
+    "media-absent": 1,
+    "media-img": 1,
+    "media-proof": 1,
+    "media-select": 2,
+    "media-url": 1,
+    "media-confirm": 1,
+    "media-controls": 1,
+    "media-translation": 1,
+    "media-localized": 1,
+    "media-check": 1,
+    "edit-title": 1,
+    "edit-description": 1,
+    "family-options": 1,
+    "family-select": 1,
+    "family-note": 1,
+    "taxonomy-change": 1,
+    "taxonomy-sub": 1,
+    "approval-note": 1,
+    "approval-french": 1,
+    "approval-media": 1,
+    "approval-check": 1,
+    "reject-input": 1,
+    "source-note": 1,
+    "processing-note": 1,
+    "default-note": 1,
+    "dossier-source": 1,
+    "dossier-next": 1,
+    "dossier-icon": 1,
+    "supplier-default": 1,
+    "supplier-price": 1,
+    "supplier-weight": 1,
+    "dossier-original": 1,
+    "dossier-original-desc": 1,
+    "stock": 1,
+    "dimensions": 1,
+    "source-contract": 1,
+    "history-count": 1,
+    "history-empty": 1,
+    "quality-default": 1,
+    "quality-frozen": 1,
+    "quality-reports": 1,
+    "quality-note": 1,
+    "quality-reason": 1,
+    "quality-freeze": 1,
+    "quality-control": 1,
+    "diag-state": 1,
+    "diag-proof": 1
+   },
+   "generatedSha256": "79222cf5925e9ed8d37a7adfecda77da07f5f6a812cba0a830f38601d3b6b2fe"
+  },
+  "catalog-market.generated": {
+   "partial": true,
+   "statements": [
+    {
+     "selector": "fn:panel",
+     "referenceSha256": "1cb5da0533e6bcd869320f412d07d01882993e86927c392c622a45dcde27a299"
+    },
+    {
+     "selector": "fn:tabs",
+     "referenceSha256": "590bd6bcc133f395ada08cf740d518641c1243054d9797cfedea40dbbcce2cd9"
+    },
+    {
+     "selector": "fn:qtable",
+     "referenceSha256": "2084f363451e8c64995f6f05a0f8ef347ca513684b43aae07f612595fd772e8b"
+    },
+    {
+     "selector": "fn:domainV4",
+     "referenceSha256": "0749881b792d65c1414c974be855bade56003fb5f73605d192c27e78ad8c6438"
+    },
+    {
+     "selector": "domainV4:catalog:tabs",
+     "referenceSha256": "9f825d3d3bfa2f0ea13d5017e4b9796311a592b7be08f06e42f716bb131493eb"
+    },
+    {
+     "selector": "domainV4:catalog:return-prefix",
+     "referenceSha256": "5490151672fd4971a562e0a3118c11239b9c8f5b2df3ab08ce14ce7aae65a07e"
+    },
+    {
+     "selector": "expr:render=cgBaseRender",
+     "referenceSha256": "dbf3dd9962dc950df3e311c8b9a185e3b2a9b31fc36013887eed759efe974e99"
+    },
+    {
+     "selector": "render:catalog:global-markup",
+     "referenceSha256": "c1b42b496556283f8ea0e8df6b240cb5607f7bb41a98fd5adc7847e1382c7008"
+    }
+   ],
+   "transforms": {
+    "market-tab": 1,
+    "market-empty": 1,
+    "market-open": 1,
+    "global-dossier": 1,
+    "global-registry-tab": 1,
+    "global-taxonomy-tab": 1,
+    "global-notice": 1,
+    "global-tab-body": 1,
+    "global-notice-output": 1
+   },
+   "generatedSha256": "0dae4b0d4ba140f71981fef5e8ec446b6f35760ff41ef657235df8d8489a8ac3"
+  }
+ },
+ "handwritten": {
+  "catalog-adapter": "1dd462e0946a54c8f5d23d0b117332522eed6fa3cd963d9c99eb18b6970d26bc",
+  "catalog-reference-reader": "8c0a6901ba208c61e2b019e0a327d15c8b2b2231f6afd0ebb10191f919ae9107",
+  "catalog-dossier-reader": "1ec3651d43a3ffc52ddad654e875a5074b67470adcb0ddbbd0561a74b8e6a852",
+  "catalog-market-reader": "f771390ccfc4547c18b42be63ba9ae58f393daa7b35042ba001f99c3164aa477",
+  "catalog-surface": "babf7b7297b2b032082a8c7d99c66ce3a905fe167c744d83dbaf786526163bc2"
+ },
+ "referenceSha256": "0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98",
+ "bootSha256": "b8ac2aee2d3806ef6ec495d168abd3e7ed1446f7463d5d6347979cd61cdd795b",
+ "pageSha256": "2449a2b88f8498d0cfcda170baaaf11ab88a0ea319c6b45a984df8c2b5caa901"
+}
