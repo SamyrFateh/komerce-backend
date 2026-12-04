@@ -3,7 +3,7 @@
   'use strict';
   const TOOLS = '/dashboards/v43/sourcing/tools.html';
   const LEGACY = '/dashboards/v43/sourcing/tools-legacy.html';
-  const CSS = ['operations-workspace', 'import-runtime', 'sourcing-finish-v5'];
+  const CSS = ['tokens', 'base', 'operations-workspace', 'import-runtime', 'sourcing-finish-v5'];
   const JS = ['primitives', 'import-runtime', 'sourcing-workspace'];
   function panelURL(href, origin) {
     const url = new URL(href, origin);
@@ -60,6 +60,15 @@
       if (host) { host.setAttribute('role', 'alert'); host.textContent = 'Ouvrez les actions depuis Sourcing Live.'; }
       return false;
     }
+    const frame = win.frameElement;
+    const resize = () => {
+      const height = Math.ceil(doc.body.getBoundingClientRect().height);
+      if (height > 0) frame.style.height = height + 'px';
+    };
+    const observer = new win.ResizeObserver(resize);
+    observer.observe(doc.body);
+    win.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+    resize();
     doc.querySelector?.('[data-v43-sourcing-close]')?.addEventListener('click', () => {
       const panel = win.frameElement.closest('details[data-v43-sourcing-panel]');
       if (panel) { panel.open = false; panel.querySelector('summary')?.focus(); }

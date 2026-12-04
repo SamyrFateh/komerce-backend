@@ -10,6 +10,9 @@ const source = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43
 test.each([false, true])('les assets sont séquentiels, isolés et nettoyés en cas de refus (%s)', async fail => {
   const events = [];
   const root = { before: jest.fn() };
+  let height = 220;
+  let resize;
+  const disconnect = jest.fn();
   const doc = {
     documentElement: {},
     createElement: tag => ({ tag }),
@@ -18,10 +21,10 @@ test.each([false, true])('les assets sont séquentiels, isolés et nettoyés en 
       if (fail && element.src) element.onerror();
       else element.onload();
     } },
-    body: { append: jest.fn() },
+    body: { append: jest.fn(), style: {}, getBoundingClientRect: () => ({ height }) },
   };
   const frame = {
-    contentDocument: doc, contentWindow: { document: doc }, style: {},
+    contentDocument: doc, contentWindow: { document: doc, addEventListener: jest.fn(), ResizeObserver: function (callback) { resize = callback; this.observe = jest.fn(); this.disconnect = disconnect; } }, style: {},
     isConnected: true, remove: jest.fn(),
   };
   const window = {};
@@ -40,5 +43,14 @@ test.each([false, true])('les assets sont séquentiels, isolés et nettoyés en 
       '/dashboards/canonical/js/market-team.js',
     ]);
     expect(doc.body.append).toHaveBeenCalledWith(root);
+    expect(events).toContain('/dashboards/canonical/css/tokens.css');
+    expect(events).toContain('/dashboards/canonical/css/base.css');
+    expect(frame.style.height).toBe('220px');
+    height = 740;
+    resize();
+    expect(frame.style.height).toBe('740px');
+    height = 180;
+    resize();
+    expect(frame.style.height).toBe('180px');
   }
 });
