@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-03T09:04:52.387Z",
+  "generatedAt": "2026-12-04T07:23:52.125Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 935,
-    "protected": 878,
+    "total": 936,
+    "protected": 879,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -3373,6 +3373,14 @@
     },
     {
       "key": "POST /api/admin/workspaces/sourcing/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/operation-actor",
       "level": "PROTECTED",
       "roles": [
         "admin",
