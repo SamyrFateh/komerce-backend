@@ -370,12 +370,15 @@ for (const [id, row] of Object.entries(coverage)) {
 writes['v43-compact.css'] = compactSource('compact.css');
 writes['v43-compact.js'] = compactSource('compact.js');
 writes['v43.css'] = writes['v43.css'].replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)');
-for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html'))) {
+for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html') || name === 'sourcing/tools.html')) {
   const tokensLink = '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css">';
   const tokens = writes[rel].includes(tokensLink) ? '' : tokensLink;
   writes[rel] = writes[rel].replace('</head>', tokens
     + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
     + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
+}
+for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'sourcing/tools-legacy.html']) {
+  require('./lib/v43-sourcing-legacy-layout').assertNoCanonicalAssets(rel, writes[rel]);
 }
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);

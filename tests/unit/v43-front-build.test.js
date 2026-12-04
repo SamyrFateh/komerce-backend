@@ -19,7 +19,7 @@ const REF = path.join(ROOT, 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_
 const V43 = path.join(ROOT, 'public', 'dashboards', 'v43');
 // B5 : artefacts inclus dans les deux builds.
 const B5_GENERATED = ['b5-adapter.js','b5-boot.js', ...['docs','settings','providers','users','markets','communications'].flatMap(id=>['index.html','b5-reference.js','provenance.json'].map(f=>id+'/'+f))];
-const GENERATED = [...B5_GENERATED, 'purchase/index.html', 'purchase/purchase-boot.js', 'v43-compact.js', 'v43-compact.css', 'action/action-reference.js', 'action/provenance.json', 'action/index.html', 'action/action-adapter.js', 'action/action-reader.js', 'action/action-views.js', 'action/action-boot.js', 'pilot/pilot-reference.js', 'pilot/provenance.json', 'pilot/index.html', 'pilot/pilot-adapter.js', 'pilot/pilot-reader.js', 'pilot/pilot-views.js', 'pilot/pilot-boot.js', 'commerce/commerce-reference.js', 'commerce/provenance.json', 'commerce/index.html', 'commerce/commerce-adapter.js', 'commerce/commerce-reader.js', 'commerce/commerce-views.js', 'commerce/commerce-boot.js', 'shipping/shipping-reference.js', 'shipping/provenance.json', 'shipping/index.html', 'shipping/shipping-adapter.js', 'shipping/shipping-reader.js', 'shipping/shipping-views.js', 'shipping/shipping-boot.js', 'ops/ops-reference.js', 'ops/provenance.json', 'ops/index.html', 'ops/ops-adapter.js', 'ops/ops-reader.js', 'ops/ops-views.js', 'ops/ops-boot.js', 'eco/eco-reference.js', 'eco/provenance.json', 'relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
+const GENERATED = [...B5_GENERATED, ...['index.html','tools.html','tools-legacy.html','sourcing-tools.js','sourcing-reference.js','sourcing-read.js','sourcing-legacy-panel.js','sourcing-legacy-panel.css','provenance.json'].map(f=>'sourcing/'+f), 'purchase/index.html', 'purchase/purchase-boot.js', 'v43-compact.js', 'v43-compact.css', 'action/action-reference.js', 'action/provenance.json', 'action/index.html', 'action/action-adapter.js', 'action/action-reader.js', 'action/action-views.js', 'action/action-boot.js', 'pilot/pilot-reference.js', 'pilot/provenance.json', 'pilot/index.html', 'pilot/pilot-adapter.js', 'pilot/pilot-reader.js', 'pilot/pilot-views.js', 'pilot/pilot-boot.js', 'commerce/commerce-reference.js', 'commerce/provenance.json', 'commerce/index.html', 'commerce/commerce-adapter.js', 'commerce/commerce-reader.js', 'commerce/commerce-views.js', 'commerce/commerce-boot.js', 'shipping/shipping-reference.js', 'shipping/provenance.json', 'shipping/index.html', 'shipping/shipping-adapter.js', 'shipping/shipping-reader.js', 'shipping/shipping-views.js', 'shipping/shipping-boot.js', 'ops/ops-reference.js', 'ops/provenance.json', 'ops/index.html', 'ops/ops-adapter.js', 'ops/ops-reader.js', 'ops/ops-views.js', 'ops/ops-boot.js', 'eco/eco-reference.js', 'eco/provenance.json', 'relay/provenance.json', 'finance/finance-reference.js', 'finance/provenance.json', 'v43-tokens.css', 'v43.css', 'v43-render.js', 'v43-components.js', 'index.html', 'hub/index.html', 'hub/hub.css', 'hub/hub-render.js', 'hub/v42-adapter.js', 'hub/hub-adapter.js', 'hub/hub-boot.js', 'relay/index.html', 'relay/relay-adapter.js', 'relay/relay-views.js', 'relay/relay-boot.js', 'finance/index.html', 'finance/finance-adapter.js', 'finance/finance-views.js', 'finance/finance-boot.js'];
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8');
 function build() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v43-'));
@@ -49,6 +49,19 @@ describe('build V43 déterministe', () => {
   });
   test('les fichiers commités sont exactement la sortie du builder', () => {
     for (const f of GENERATED) expect(fs.readFileSync(path.join(V43, f)).equals(fs.readFileSync(path.join(a, f)))).toBe(true);
+  });
+  test('Sourcing : pages natives identiques, panneau fermé, aucun asset historique statique', () => {
+    const {assertNoCanonicalAssets}=require('../../scripts/lib/v43-sourcing-legacy-layout');
+    for (const root of [a,V43]) {
+      const page=read(root,'sourcing/index.html');
+      const alias=read(root,'sourcing/tools.html');
+      expect(alias).toBe(page);
+      expect(page).toContain('<details data-v43-sourcing-panel class="v43-legacy-panel">');
+      expect(page).not.toContain('<iframe');
+      expect(page).toContain('sourcing-reference.js');
+      for(const html of [page,alias,read(root,'sourcing/tools-legacy.html')]) expect(()=>assertNoCanonicalAssets('test',html)).not.toThrow();
+    }
+    expect(()=>assertNoCanonicalAssets('test','<script src="/dashboards/canonical/js/a.js"></script>')).toThrow();
   });
   test('le repli des partenaires a une ponctuation unique dans les postes Hub et Relais', () => {
     for (const root of [a, V43]) {

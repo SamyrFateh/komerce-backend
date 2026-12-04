@@ -43,16 +43,10 @@ function buildSourcing({html,js,ast}) {
  if(/\son(?:click|change|submit|keydown)=|localStorage|indexedDB|simulation|slFixtures/.test(code))throw Error('Sourcing: residual prototype handler');
  const generated="/* Generated from frozen V43 R1. */\n(function(root){'use strict';root.V43SourcingReference=function(E){const {esc,sl,slRuns,slSources}=E,slRun=()=>E.selected,slSource=()=>E.source,slCounts=r=>r.counts;\n"+code+"\nreturn {overview:slOverview,passages:slPassages,sources:slSourcesView,source:slSourceDetail,panel:slPanel,table:slTable,kv:slKV,button:slBtn};};})(window);\n";
  const runtime=fs.readFileSync(path.join(__dirname,'../v43-front/sourcing-read.js'),'utf8');
- const page='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Sourcing Live</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><script src="/dashboards/v43/sourcing/sourcing-reference.js"></script><script src="/dashboards/v43/sourcing/sourcing-read.js"></script></body></html>\n';
+ const {page,toolsPage,legacyPage}=require('./v43-sourcing-legacy-layout').buildSourcingShells();
  const tools=fs.readFileSync(path.join(__dirname,'../v43-front/sourcing-tools.js'),'utf8');
- const style=['operations-workspace','import-runtime','sourcing-finish-v5']
-   .map(name=>'<link rel="stylesheet" href="/dashboards/canonical/css/'+name+'.css">').join('');
- const dependencies=['primitives','import-runtime','sourcing-workspace']
-   .map(name=>'<script src="/dashboards/canonical/js/'+name+'.js"></script>').join('');
- const toolsPage='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Actions Sourcing</title>'
-   +'<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">'+style+'</head>'
-   +'<body><nav aria-label="Actions Sourcing"><a href="./index.html">Retour à Sourcing Live</a> · <a href="./tools.html?view=sources">Sources</a> · <a href="./tools.html?mode=manual">Import manuel</a> · <a href="./tools.html?tab=candidates">Candidats</a> · <a href="./tools.html?mode=partners">Fournisseurs</a> · <a href="./tools.html?tab=portfolio">Portefeuille</a></nav><main id="sourcing-tools"></main>'
-   +dependencies+'<script src="/dashboards/v43/sourcing/sourcing-tools.js"></script></body></html>\n';
- return {'sourcing/index.html':page,'sourcing/tools.html':toolsPage,'sourcing/sourcing-tools.js':tools,'sourcing/sourcing-reference.js':generated,'sourcing/sourcing-read.js':runtime,'sourcing/provenance.json':JSON.stringify({destination:'sourcing',status:'partial',referenceSha256:EXPECTED,statements:picked.map(x=>({name:x.name,referenceSha256:sha(x.source)})),transforms:applied,generatedSha256:sha(generated),readerSha256:sha(runtime),pageSha256:sha(page),toolsPageSha256:sha(toolsPage),toolsSha256:sha(tools)},null,1)+'\n'};
+ const panel=fs.readFileSync(path.join(__dirname,'../v43-front/sourcing-legacy-panel.js'),'utf8');
+ const panelCss=fs.readFileSync(path.join(__dirname,'../v43-front/sourcing-legacy-panel.css'),'utf8');
+ return {'sourcing/index.html':page,'sourcing/tools.html':toolsPage,'sourcing/tools-legacy.html':legacyPage,'sourcing/sourcing-legacy-panel.js':panel,'sourcing/sourcing-legacy-panel.css':panelCss,'sourcing/sourcing-tools.js':tools,'sourcing/sourcing-reference.js':generated,'sourcing/sourcing-read.js':runtime,'sourcing/provenance.json':JSON.stringify({destination:'sourcing',status:'partial',referenceSha256:EXPECTED,statements:picked.map(x=>({name:x.name,referenceSha256:sha(x.source)})),transforms:applied,generatedSha256:sha(generated),readerSha256:sha(runtime),pageSha256:sha(page),toolsPageSha256:sha(toolsPage),legacyPageSha256:sha(legacyPage),legacyPanelSha256:sha(panel),legacyPanelCssSha256:sha(panelCss),toolsSha256:sha(tools)},null,1)+'\n'};
 }
 module.exports={buildSourcing};

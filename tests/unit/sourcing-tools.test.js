@@ -141,9 +141,11 @@ test('la relecture fournisseur contrôle les champs du fournisseur exact sans en
 
 test('les liens des deux contrôleurs restent dans le cadre Sourcing', () => {
   expect(toolDestination('/admin/import-runtime?run=KIR-000123#source', origin))
-    .toBe('/dashboards/v43/sourcing/tools.html?run=KIR-000123#source');
+    .toBe('/dashboards/v43/sourcing/tools-legacy.html?run=KIR-000123#source');
   expect(toolDestination('/admin/workspaces/sourcing?candidate_ref=KSC-01', origin))
-    .toBe('/dashboards/v43/sourcing/tools.html?candidate_ref=KSC-01');
+    .toBe('/dashboards/v43/sourcing/tools-legacy.html?candidate_ref=KSC-01');
+  expect(toolDestination('/dashboards/v43/sourcing/tools.html?mode=manual', origin))
+    .toBe('/dashboards/v43/sourcing/tools-legacy.html?mode=manual');
   expect(toolDestination('https://outside.test/admin/import-runtime', origin)).toBeNull();
 });
 

@@ -10,6 +10,10 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## V43 conformité post-convergence — 04/12/2026
+
+Mandat [7422165861](https://github.com/SamyrFateh/komerce-backend/pull/5403#issuecomment-7422165861) : GPT responsable des étages 1 et 2, revue Opus, validation visuelle propriétaire. Sourcing : candidat d'isolation du panneau historique publié en branche dédiée par API GitHub, **prévol et Chromium à établir**. Aucun déploiement, aucune certification. Finance et les autres destinations restent ouvertes. M01/G6 gelés.
+
 ## HUB V35 + Responsable Hub V42 — #5239 (pilotage Opus, 01/12/2026)
 
 **État :** code fusionné sur main. #5371 (V35 + delta Responsable Hub, migrations 459 à 463) a été fusionné par le propriétaire (25cb9521e). #5375 (fidélité visuelle V42 des vues Direction Hub, Agent Hub, Relais et Transitaire) a été fusionné sur GO du propriétaire (0228385d9). La CI était verte sur les deux têtes. Staging suit main. **Prouvé en CI :** multi-PO dans une KOMBOX, PO répartie sur deux KOMBOX, retrait d'article (C9), poids à la fermeture, e2e de forme des 4 vues. **Non prouvé :** les gestes sur staging (recette). **Prochaine action :** recette staging par gestes (checklist du commentaire [7292838166](https://github.com/SamyrFateh/komerce-backend/pull/5371#issuecomment-7292838166)) et non-régression `[staging-op]`. Le détail est dans `docs/recette/responsable-hub-v35/HANDOFF_GPT_OPUS_SONNET.md` (phases C et D).
