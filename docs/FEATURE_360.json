@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 329,
+            "count": 333,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -7966,6 +7966,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/b5-legacy-frame.js",
+                "resolvedPath": "public/dashboards/v43/b5-legacy-frame.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/catalog/catalog-boot.js",
                 "resolvedPath": "public/dashboards/v43/catalog/catalog-boot.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8436,6 +8441,16 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/sourcing/sourcing-legacy-panel.css",
+                "resolvedPath": "public/dashboards/v43/sourcing/sourcing-legacy-panel.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/sourcing/sourcing-legacy-panel.js",
+                "resolvedPath": "public/dashboards/v43/sourcing/sourcing-legacy-panel.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/sourcing/sourcing-read.js",
                 "resolvedPath": "public/dashboards/v43/sourcing/sourcing-read.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8448,6 +8463,11 @@
               {
                 "declared": "dashboards/v43/sourcing/sourcing-tools.js",
                 "resolvedPath": "public/dashboards/v43/sourcing/sourcing-tools.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/sourcing/tools-legacy.html",
+                "resolvedPath": "public/dashboards/v43/sourcing/tools-legacy.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9013,7 +9033,7 @@
             ]
           },
           "tests": {
-            "count": 285,
+            "count": 288,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9428,6 +9448,11 @@
               {
                 "declared": "tests/unit/app.test.js",
                 "resolvedPath": "tests/unit/app.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/b5-legacy-frame.test.js",
+                "resolvedPath": "tests/unit/b5-legacy-frame.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10111,6 +10136,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/purchase-boot.test.js",
+                "resolvedPath": "tests/unit/purchase-boot.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/relay-boot.test.js",
                 "resolvedPath": "tests/unit/relay-boot.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10153,6 +10183,11 @@
               {
                 "declared": "tests/unit/sourcing-handoff-clean-queue.test.js",
                 "resolvedPath": "tests/unit/sourcing-handoff-clean-queue.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/sourcing-legacy-panel.test.js",
+                "resolvedPath": "tests/unit/sourcing-legacy-panel.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10443,7 +10478,7 @@
             ]
           }
         },
-        "totalFiles": 695,
+        "totalFiles": 702,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

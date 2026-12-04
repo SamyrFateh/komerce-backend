@@ -6396,6 +6396,27 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/sourcing/tools-legacy.html",
+        "resolvedPath": "public/dashboards/v43/sourcing/tools-legacy.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/sourcing/sourcing-legacy-panel.js",
+        "resolvedPath": "public/dashboards/v43/sourcing/sourcing-legacy-panel.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/sourcing/sourcing-legacy-panel.css",
+        "resolvedPath": "public/dashboards/v43/sourcing/sourcing-legacy-panel.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/sourcing/sourcing-tools.js",
         "resolvedPath": "public/dashboards/v43/sourcing/sourcing-tools.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -6503,6 +6524,13 @@
         "category": "dash",
         "declared": "dashboards/v43/b5-boot.js",
         "resolvedPath": "public/dashboards/v43/b5-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/b5-legacy-frame.js",
+        "resolvedPath": "public/dashboards/v43/b5-legacy-frame.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -7994,6 +8022,27 @@
         "category": "tests",
         "declared": "tests/unit/v43-b5-boot.test.js",
         "resolvedPath": "tests/unit/v43-b5-boot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-legacy-panel.test.js",
+        "resolvedPath": "tests/unit/sourcing-legacy-panel.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/b5-legacy-frame.test.js",
+        "resolvedPath": "tests/unit/b5-legacy-frame.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/purchase-boot.test.js",
+        "resolvedPath": "tests/unit/purchase-boot.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -54852,7 +54901,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2642
+        "filesObserved": 2647
       },
       "boutique": {
         "filesObserved": 221,
