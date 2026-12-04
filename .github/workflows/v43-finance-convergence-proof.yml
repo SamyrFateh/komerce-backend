@@ -1,0 +1,186 @@
+name: V43 Finance — isolated convergence proof
+on:
+  pull_request:
+    branches:
+      - feat/v43-r1-raccordement-integral
+    paths:
+      - 'services/**'
+      - 'routes/**'
+      - 'migrations/466_finance_operation_closures.sql'
+      - 'features/**'
+      - 'scripts/contract-generate.js'
+      - 'scripts/v43-finance-terminal-pg-proof.js'
+      - 'scripts/v43-front-build.js'
+      - 'scripts/v43-front/*finance*'
+      - 'public/dashboards/**'
+      - 'tests/**'
+      - '.github/workflows/v43-finance-convergence-proof.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate canonical contracts and V43 assets
+        run: |
+          npm run contract:generate
+          node scripts/v43-front-build.js
+          git diff --binary > /tmp/finance-generated.patch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finance-generated-contracts
+          path: |
+            /tmp/finance-generated.patch
+            docs/contract/openapi.json
+            docs/contract/DEBT.md
+          if-no-files-found: warn
+      - name: Check generated tree
+        run: git diff --exit-code -- docs/contract/openapi.json docs/contract/DEBT.md public/dashboards/v43
+      - name: Ownership and registry
+        if: success() || failure()
+        run: |
+          node scripts/feature-registry-check.js --strict
+          node scripts/registry-doc-check.js --strict
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Finance and shared session Jest
+        run: >-
+          npx jest --config jest.unit.config.js --runInBand --forceExit --no-coverage --runTestsByPath
+          tests/unit/admin-finance-accounting-workspace-route.test.js
+          tests/unit/admin-market-settlement-routes.test.js
+          tests/unit/cash-custody-loss-retry.test.js
+          tests/unit/cash-custody-receipt-retry.test.js
+          tests/unit/cash-custody-reversal-read.test.js
+          tests/unit/cash-custody-reversal-retry.test.js
+          tests/unit/cash-deposit-creation-retry.test.js
+          tests/unit/cash-deposit-review-retry.test.js
+          tests/unit/cash-operation-closure.test.js
+          tests/unit/finance-journal-workspace.test.js
+          tests/unit/finance-relay-isolation.test.js
+          tests/unit/hub-internal-invoice-actor-recovery.test.js
+          tests/unit/hub-internal-invoice-terminal-closure.test.js
+          tests/unit/market-delegation-settlement-service.test.js
+          tests/unit/market-settlement-operation-proof.test.js
+          tests/unit/market-settlement-service.test.js
+          tests/unit/market-settlement-terminal-closure.test.js
+          tests/unit/session-capabilities.test.js
+          tests/unit/supplier-finance-recovery-proof.test.js
+          tests/unit/supplier-finance-terminal-closure.test.js
+          tests/unit/v43-custody-declaration-recovery.test.js
+          tests/unit/v43-custody-receipt-recovery.test.js
+          tests/unit/v43-custody-reversal-actions.test.js
+          tests/unit/v43-custody-review-recovery.test.js
+          tests/unit/v43-custody-terminal-closure.test.js
+          tests/unit/v43-finance-adapter-contract.test.js
+          tests/unit/v43-finance-authority-boundaries.test.js
+          tests/unit/v43-finance-closing-export.test.js
+          tests/unit/v43-finance-custody.test.js
+          tests/unit/v43-finance-invoice-actions.test.js
+          tests/unit/v43-finance-legacy-exports.test.js
+          tests/unit/v43-finance-legacy-recovery-contract.test.js
+          tests/unit/v43-finance-market-boundaries.test.js
+          tests/unit/v43-finance-posting.test.js
+          tests/unit/v43-finance-refunds.test.js
+          tests/unit/v43-finance-review-boundaries.test.js
+          tests/unit/v43-g8-shared-mount.test.js
+          tests/unit/v43-market-settlement-actions.test.js
+          tests/unit/v43-psp-market-scope.test.js
+          tests/unit/v43-refund-export-boundaries.test.js
+          tests/unit/v43-supplier-settlement-persistence.test.js
+          tests/unit/market-settlement-migration.test.js
+          tests/unit/hub-internal-invoice-service.test.js
+          tests/unit/cash-deposit-service.test.js
+          tests/unit/cash-custody-service.test.js
+          tests/unit/supplier-payment-settlement-service.test.js
+          tests/unit/purchasing-supplier-payment-settlements-route.test.js
+          tests/unit/finance-accounting-workspace.test.js
+          tests/unit/canonical-finance-accounting-workspace-boundary.test.js
+          tests/unit/market-delegation-settlement-routes.test.js
+          tests/unit/sourcing-tools.test.js
+          tests/unit/v43-data.test.js
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: finance_proof
+          POSTGRES_PASSWORD: local_proof_only
+          POSTGRES_DB: v43_finance_proof
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U finance_proof -d v43_finance_proof"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      FINANCE_PROOF_DATABASE_URL: postgresql://finance_proof:local_proof_only@127.0.0.1:5432/v43_finance_proof
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Actual migration and terminal races on dedicated PostgreSQL 16
+        run: node scripts/v43-finance-terminal-pg-proof.js
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Existing Finance and cash browser scenarios (simulated API)
+        run: npx playwright test tests/e2e/v43-finance.spec.js tests/e2e/v43-c24-cash.spec.js tests/e2e/finance-accounting-workspace.spec.js tests/e2e/finance-journal-workspace.spec.js --workers=2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: finance-chromium-failures
+          path: |
+            .playwright-output/
+            playwright-report/
+          if-no-files-found: warn
