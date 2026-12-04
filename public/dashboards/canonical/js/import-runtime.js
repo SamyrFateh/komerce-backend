@@ -3103,7 +3103,7 @@
   async function mount(options = {}) {
     if (!options.root) throw new Error('canonical_import_runtime_root_missing');
     viewer = options.user || null;
-    embedded = options.entryPath === '/dashboards/v43/sourcing/tools.html';
+    embedded = ['/dashboards/v43/sourcing/tools.html', '/dashboards/v43/sourcing/tools-legacy.html'].includes(options.entryPath);
     entryPath = embedded ? options.entryPath : DEFAULT_ENTRY_PATH;
     request = embedded && typeof options.fetch === 'function' ? options.fetch : (...args) => global.fetch(...args);
     mountedRoot = options.root;

@@ -78,7 +78,8 @@ test('les rejets historiques pour FX ont une remédiation lisible directement su
 });
 
 test('le montage V43 borne la navigation interne et relit le statut des identifiants révoqués', () => {
-  expect(runtime).toContain("embedded = options.entryPath === '/dashboards/v43/sourcing/tools.html'");
+  expect(runtime).toContain("embedded = ['/dashboards/v43/sourcing/tools.html', '/dashboards/v43/sourcing/tools-legacy.html'].includes(options.entryPath)");
+  expect(runtime).toContain("request = embedded && typeof options.fetch === 'function' ? options.fetch");
   expect(runtime).toContain('global.location.pathname !== entryPath');
   expect(runtime).toContain("embedded && viewer?.role !== 'admin'");
   expect(runtime).toMatch(/await api\(path \+ '\/revoke'[\s\S]*await api\(path \+ '\/status'\)/);
