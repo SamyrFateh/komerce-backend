@@ -72,8 +72,6 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
 const profileEntries = [
   { role: 'finance', fallback: '/admin/workspaces/accounting', title: 'Finance & comptabilité',
     caps: { financePosting: true, financeMarkets: ['KM'] }, domains: ['Opérations', 'Gestion', 'Aide'] },
-  { role: 'sourcing', fallback: '/admin/import-runtime', title: 'Sourcing & import',
-    caps: { sourcingWrite: true }, domains: ['Opérations', 'Offre', 'Aide'] },
 ];
 for (const profile of profileEntries) {
   test(profile.role + ' : entrée historique et destinations V43 vérifiées séparément', async ({ page }) => {

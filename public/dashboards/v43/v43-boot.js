@@ -3,12 +3,7 @@
   'use strict';
   const main = document.getElementById('main');
   const portalEntry = /^\/admin\/?$/.test(window.location?.pathname || '');
-  // Ces deux postes ont encore des lectures/gestes non raccordés à V43.
-  // Compatibilité temporaire sur la porte commune uniquement, jamais un droit.
-  const compatibilityLanding = new Map([
-    ['finance', '/admin/workspaces/accounting'],
-    ['sourcing', '/admin/import-runtime'],
-  ]);
+  // L'entrée Finance conserve la comptabilité historique jusqu'à validation des gestes.
   let entryUser = null;
   const fetchJson = async url => {
     if (url === '/api/auth/me' && entryUser) return entryUser;
@@ -26,9 +21,8 @@
         }
         throw err;
       }
-      const compatible = compatibilityLanding.get(entryUser?.role);
-      if (compatible) {
-        window.location.replace(compatible);
+      if (entryUser?.role === 'finance') {
+        window.location.replace('/admin/workspaces/accounting');
         return;
       }
     }

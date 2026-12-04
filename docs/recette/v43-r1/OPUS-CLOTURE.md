@@ -77,3 +77,7 @@ Cinq scénarios isolés reproduisent la navigation. Sur `/admin`, Finance, Sourc
 La bascule Support est raccordée sur la branche Work. La navigation historique autorise le tableau global Hub et la documentation. Le tableau historique consomme `GET /api/hub/board` et les notes de synthèse par étape. L'ancien journal de suivi par étape réservé à admin, agent Hub et responsable marché ne s'ouvre pas pour Support. V43 reprend les notes serveur des étapes lors de l'ouverture du détail de la commande et filtre les champs non projetés.
 
 Le scénario Chromium sur API simulée ouvre `/admin` avec le profil Support, vérifie le montage du Hub en lecture seule et ouvre la Documentation. Un autre scénario vérifie la note d'étape, l'absence de lecture dossier et l'absence d'écriture. Les replis Finance et Sourcing sont toujours testés. Le parcours Support réel reste à inclure dans la certification staging.
+
+### Sourcing depuis `/admin`
+
+Le repli Sourcing est retiré sur la branche Work. Le shell sélectionne le poste Sourcing uniquement si la projection serveur l'autorise. Les outils V43 montent les contrôleurs historiques Import Runtime et Sourcing Workspace avec le garde et la relecture du résultat S1–S3. Depuis `/admin`, Chromium sur API simulée ouvre Sources, Candidats et Fournisseurs sous le rôle Sourcing, et exécute un replay manuel confirmé avec relecture canonique. Les refus sans droit et la révocation en cours d'opération restent couverts. Le repli Finance reste en place. La certification sur staging est ouverte.
