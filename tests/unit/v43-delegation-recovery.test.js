@@ -48,7 +48,7 @@ function local(shared,status=404){
  const document={createElement:mk,body:mk('body')};
  const body={product_id:id,sku_id:null,relais_id:assignment,qty_received:2,proof_ref:'P-1',note:null};
  const base='/api/markets/KM/local-stock';
- const window={localStorage:shared.storage,navigator:{locks:shared.locks},confirm:()=>true,KomerceMarketLocalOffer:{mount:async opts=>{request=opts.requestImpl}}};
+ const window={localStorage:shared.storage,navigator:{locks:shared.locks},confirm:()=>true,V43B5LegacyFrame:async()=>window,KomerceMarketLocalOffer:{mount:async opts=>{request=opts.requestImpl}}};
  const fetchJson=async()=>({id:readActor});
  const fetch=async(url,o)=>{
   if(url===base+'/receipts'&&o.method==='POST'){posts++;return response({error:'refus'},status);}
@@ -56,7 +56,7 @@ function local(shared,status=404){
   if(url===base){if(changeAfterRead)readActor=id;return response({market:{code:'KM'},stock:[]});}
   throw Error('unexpected '+url);
  };
- const open=new Function('window','document','fetch','fetchJson','show','source','let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
+ const open=new Function('window','document','fetch','fetchJson','show','source','const others={querySelector:()=>document.body};let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
  const resume=()=>document.body.children.find(n=>n.open).children.find(n=>n.textContent==='Relire / reprendre la réception').listeners.click();
  return {open,post:()=>request(base+'/receipts',{method:'POST',headers:{'Idempotency-Key':operation},body}),posts:()=>posts,proof:()=>{proof=true;},change:()=>{changeAfterRead=true;},resume};
 }

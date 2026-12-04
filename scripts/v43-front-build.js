@@ -380,7 +380,7 @@ for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html')
     + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
     + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
 }
-for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'sourcing/tools-legacy.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html']) {
+for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'sourcing/tools-legacy.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html', 'catalog/index.html']) {
   require('./lib/v43-sourcing-legacy-layout').assertNoCanonicalAssets(rel, writes[rel]);
 }
 for (const [rel, data] of Object.entries(writes)) {

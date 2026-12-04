@@ -44,17 +44,22 @@
     }).catch(()=>{if(current===generation){scope=null;main.textContent='Lecture impossible ou accès refusé.';}});
   });
   function appendPriceEntry(){
-    if(!scope||scope==='ALL'||!others.innerHTML||!window.KomerceMarketCatalogPricingList)return;
-    const entry=document.createElement('button');
-    entry.type='button';entry.className='button';entry.textContent='Décider les prix pays';
-    entry.addEventListener('click',()=>void openPricing());
+    if(!scope||scope==='ALL'||!others.innerHTML)return;
     const details=others.querySelector('details');
-    if(details){details.append(entry);if(window.KomerceMarketLocalOffer){const offers=document.createElement('button');offers.type='button';offers.className='button';offers.textContent='Offres et stock locaux';offers.addEventListener('click',()=>void openLocalOffer());details.append(offers);}}
+    if(!details)return;
+    for(const [label,open] of [['Décider les prix pays',openPricing],['Offres et stock locaux',openLocalOffer]]){
+      const entry=document.createElement('button');
+      entry.type='button';
+      entry.className='button';
+      entry.textContent=label;
+      entry.addEventListener('click',()=>void open());
+      details.append(entry);
+    }
   }
   async function openPricing(){
     if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
     const selected=scope,v=generation,adapter=window.V43CatalogAdapter;
-    const component=window.KomerceMarketCatalogPricingList;
+    let component;
     const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
     priceDialog=dialog;
     close.type='button';close.textContent='Fermer';status.setAttribute('role','status');
@@ -64,7 +69,7 @@
     close.addEventListener('click',()=>{if(!locked)dialog.close();});
     dialog.addEventListener('cancel',e=>{if(locked)e.preventDefault();});
     dialog.addEventListener('close',()=>{closed=true;revision++;dialog.remove();if(priceDialog===dialog)priceDialog=null;if(v===generation&&dirty)void show(selected,{...view,priceOpen:true});},{once:true});
-    dialog.append(close,status,root);document.body.append(dialog);dialog.showModal();
+    dialog.append(close,status,root);others.querySelector('details').append(dialog);dialog.showModal();
     async function render(filters={}){
       if(!current())return;
       const serial=++revision;
@@ -101,7 +106,11 @@
           recover:async()=>{if(valid()){notice('Décision non confirmée. Lecture serveur actualisée avant reprise.');await render();}}});
       }catch{if(valid())root.textContent='Lecture des prix impossible. Fermez puis rouvrez le dossier.';}
     }
-    await render();
+    try {
+      const legacy=await window.V43B5LegacyFrame(root,'Décisions de prix pays',['market-catalog-pricing-list'],['market-ready-to-sell','market-catalog-pricing-list']);
+      component=legacy.KomerceMarketCatalogPricingList;
+      if(current())await render();
+    } catch {notice('Actions de prix indisponibles. Fermez puis rouvrez le dossier.');}
   }
   function receiptMatches(proof,record){
     const row=proof?.receipt;
@@ -114,6 +123,7 @@
     if(deciding||priceDialog?.open||!scope||scope==='ALL')return;
     const selected=scope,v=generation;
     const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),resume=document.createElement('button'),close=document.createElement('button');
+    let component;
     root.className='kmc-workspace';priceDialog=dialog;
     close.type=resume.type='button';close.textContent='Fermer';resume.textContent='Relire / reprendre la réception';resume.hidden=true;status.setAttribute('role','status');
     let busy=false,closed=false,dirty=false,actor=null,storage=null,locks=null,storeKey=null,revision=0;
@@ -230,7 +240,7 @@
           revision++;root.replaceChildren();note('Décision non confirmée. Fermez puis rouvrez pour relire.');throw e;
         }finally{end();}
       };
-      await window.KomerceMarketLocalOffer.mount({root,marketCode:selected,requestImpl,receiptReady:Boolean(storage&&locks&&storeKey)});
+      await component.mount({root,marketCode:selected,requestImpl,receiptReady:Boolean(storage&&locks&&storeKey)});
       if(current()&&serial===revision&&!root.childElementCount)note('Offres locales indisponibles pour ce marché.');
     }
     close.addEventListener('click',()=>{if(!busy)dialog.close();});
@@ -242,10 +252,13 @@
         if(current())await render();
       }finally{end();}}catch(e){note(e.message);}
     });
-    dialog.append(close,resume,status,root);document.body.append(dialog);dialog.showModal();
+    dialog.append(close,resume,status,root);others.querySelector('details').append(dialog);dialog.showModal();
     try{
       actor=await identity();
       try{storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-local-receipt:'+actor+':'+selected;storage.getItem(storeKey);if(typeof locks?.request!=='function')locks=null;}catch{storage=null;locks=null;}
+      if(!current())return;
+      const legacy=await window.V43B5LegacyFrame(root,'Offres et stock locaux',['market-team'],['admin-context','market-local-offer']);
+      component=legacy.KomerceMarketLocalOffer;
       if(current()){sync();await render();}
     }catch(e){note(e.message);}
   }
