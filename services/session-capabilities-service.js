@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        authenticated user id, persisted role
  * @outputs       session_capability_projection
- * @depends       none
+ * @depends       middleware/require-sourcing-global-authority.js
  * @used-by       routes/market-delegation-session.js
- * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry
+ * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry, sourcing_global_access_grants
  * @db-write      none
  * @db-txn        none
  * @doctrine      capability_is_the_authority_not_role, relay_id_is_server_boundary, read_only_projection, front_shows_only_what_server_allows
@@ -44,7 +44,7 @@ const CONTEXTUAL_RULES = Object.freeze({ purchase: { roles: ['admin'] } });
 function contextualFor({ role }) { return Object.entries(CONTEXTUAL_RULES).filter(([, r]) => r.roles.includes(role)).map(([d]) => d); }
 
 /** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
-function destinationsFor({ role, markets }) {
+function destinationsFor({ role, markets, sourcingWrite = false }) {
   if (!role || role === 'client') return [];
   const held = new Set(markets.flatMap(m => m.capabilities));
   const out = new Set();
@@ -52,6 +52,7 @@ function destinationsFor({ role, markets }) {
   for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
     if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated) && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
   }
+  if (role === 'sourcing' && sourcingWrite) out.add('sourcing');
   return DESTINATION_ORDER.filter(d => out.has(d));
 }
 
@@ -110,8 +111,10 @@ async function getSessionCapabilities(db, { userId }) {
     if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name, market_code: rows[0].market_code || null };
   }
   const role = user.role;
-  const destinations = destinationsFor({ role, markets });
-  return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }) };
+  const sourcingWrite = ['admin', 'sourcing'].includes(role)
+    && await require('../middleware/require-sourcing-global-authority').hasSourcingGlobalAuthority(userId, db);
+  const destinations = destinationsFor({ role, markets, sourcingWrite });
+  return { role, central: role === 'admin', relay, markets, destinations, sourcingWrite, contextual: contextualFor({ role }) };
 }
 
 module.exports = { getSessionCapabilities, destinationsFor, contextualFor, CONTEXTUAL_RULES, DESTINATION_RULES, DESTINATION_ORDER };

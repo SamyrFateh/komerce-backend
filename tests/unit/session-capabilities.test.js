@@ -15,9 +15,10 @@ const { destinationsFor, contextualFor } = require('../../services/session-capab
 const app = express();
 app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
 
-function setDb({ role, relais_id = null, central = [], memberships = [], relay = null }) {
+function setDb({ role, relais_id = null, central = [], memberships = [], relay = null, sourcingGrant = false }) {
   db.query.mockImplementation(async sql => {
     const s = String(sql);
+    if (s.includes('FROM sourcing_global_access_grants')) return { rows: sourcingGrant ? [{ allowed: 1 }] : [] };
     if (s.includes('FROM users')) return { rows: [{ role, relais_id }] };
     if (s.includes('FROM relais')) return { rows: relay ? [relay] : [] };
     if (s.includes('FROM assignment_memberships')) return { rows: memberships };
@@ -133,4 +134,16 @@ test('B5: Mon marché et Paramètres suivent les capacités READ existantes sans
 test('B5 communications: métadonnées uniquement par capacité client.read et rôle de marché',()=>{
  expect(destinationsFor({role:'market_operator',markets:[{market_code:'KM',capabilities:['client.read']}]})).toEqual(['communications']);
  expect(destinationsFor({role:'agent_relais',markets:[{market_code:'KM',capabilities:['client.read']}]})).not.toContain('communications');
+});
+
+test('Sourcing : grant actif obligatoire pour le rôle dédié et pour les écritures admin',async()=>{
+ setDb({role:'sourcing',sourcingGrant:true});
+ expect((await get()).body).toMatchObject({destinations:['sourcing'],sourcingWrite:true});
+ expect(db.query.mock.calls.some(([sql,args])=>sql.includes('revoked_at IS NULL')&&sql.includes('sourcing_global_access_grants')&&args[0]==='u1')).toBe(true);
+ setDb({role:'sourcing'});
+ expect((await get()).status).toBe(403);
+ setDb({role:'admin'});
+ expect((await get()).body).toMatchObject({sourcingWrite:false,destinations:expect.arrayContaining(['sourcing'])});
+ setDb({role:'market_operator',sourcingGrant:true,memberships:[{market_code:'KM',capability:'team.read'}]});
+ expect((await get()).body).toMatchObject({sourcingWrite:false,destinations:['markets']});
 });

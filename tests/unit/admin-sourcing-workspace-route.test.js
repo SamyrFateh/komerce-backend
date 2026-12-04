@@ -20,6 +20,7 @@ jest.mock('../../middleware/auth', () => ({
 }));
 
 jest.mock('../../middleware/require-sourcing-global-authority', () => ({
+  hasSourcingGlobalAuthority: async () => mockSourcingAllowed,
   requireSourcingGlobalAuthority: (req, res, next) => {
     if (!mockSourcingAllowed) return res.status(403).json({ code: 'sourcing_global_access_denied' });
     req.sourcingGlobalAuthority = true;
@@ -526,4 +527,24 @@ test('canonical sourcing exposes boutique review, not customs, under global auth
   expect(result.status).toBe(200);
   expect(mockCalls.confirmCandidateBoutiqueCategory).toHaveBeenCalledWith(
     'KSC-001',{category:'Tech',subcategory:'Phones'},expect.objectContaining({role:'admin'}));
+});
+
+test('l’axe d’identité Sourcing est celui de la session authentifiée', async () => {
+  const response = await request(app()).get('/api/admin/workspaces/sourcing/operation-actor');
+  expect(response.body).toEqual({ actor: 'central-sourcing', role: 'admin' });
+  expect(response.headers['cache-control']).toContain('no-store');
+});
+
+test('une session différente est refusée par le serveur avant le writer et la lecture de preuve', async () => {
+  const base = '/api/admin/workspaces/sourcing';
+  const client = request(app());
+  for (const response of await Promise.all([
+    client.post(base + '/sources/api%3Acj/import-now').set('X-Sourcing-Actor', 'autre-admin'),
+    client.get(base + '?candidate_ref=KSC-000001').set('X-Sourcing-Actor', 'autre-admin'),
+  ])) {
+    expect(response.status).toBe(403);
+    expect(response.body.code).toBe('sourcing_actor_changed');
+  }
+  expect(mockCalls.runSourceImportNow).not.toHaveBeenCalled();
+  expect(mockCalls.buildWorkspace).not.toHaveBeenCalled();
 });
