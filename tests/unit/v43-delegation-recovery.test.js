@@ -294,3 +294,54 @@ async function networkOperationRecoveryFixture(front,server,assert){
 test('A3 : preuve réseau et prestataires, neuf gestes et rattachement exact',async()=>{
  await networkOperationRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-delegation-network-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function centralUserOperationFixture(front,server,assert){
+ const U='11111111-1111-4111-8111-111111111111',T='22222222-2222-4222-8222-222222222222',K='33333333-3333-4333-8333-333333333333';
+ let rows=[],global=true,audits=[],queries=[];
+ const mod={exports:{}};
+ Function('require','module',server)(()=>({delegationError:(code,msg,status)=>Object.assign(Error(msg),{code,status}),audit:async(db,a)=>{audits.push(a);rows=[{payload_after:a.after}];}}),mod);
+ const core=mod.exports,db={query:async(sql,params)=>{queries.push(sql);return {rows:sql.includes('dashboard_global_access_grants')?(global?[{}]:[]):rows};}};
+ const args={actorUserId:U,actorRole:'admin',expectedActor:U,correlationId:K,marker:'user-v43'};
+ for(const [operation,targetId,marketCodes,scopeRole] of [['invite',null,['KM','CM'],'manager'],['grant',T,['KM'],'viewer'],['revoke',T,['KM'],null],['resend',T,[],null]]){
+  rows=[];const input={...args,operation,targetId,marketCodes,scopeRole};
+  assert((await core.readCentralUserOperation(db,input)).user_recovery===null,'absence not terminal '+operation);
+  const p=await core.prepareCentralUserOperation(db,input);
+  const scopes=marketCodes.map(code=>({user_id:T,market_code:code,scope_role:scopeRole,email:'PRIVATE'}));
+  await core.recordCentralUserOperation(db,p,{userId:T,scopes,revoked:{market_code:'KM',revoked_at:'date'}});
+  const f=(await core.readCentralUserOperation(db,input)).user_recovery;
+  assert(f.state==='COMMITTED'&&f.user_id===T&&f.invitation_sent===null&&!JSON.stringify(f).includes('PRIVATE'),'minimal exact '+operation);
+  assert(Boolean(await error(()=>core.prepareCentralUserOperation(db,input))),'duplicate blocked');
+  assert(Boolean(await error(()=>core.readCentralUserOperation(db,{...input,expectedActor:T}))),'actor refused');
+ }
+ rows=[];const input={...args,operation:'grant',targetId:T,marketCodes:['KM'],scopeRole:'viewer'};
+ const p=await core.prepareCentralUserOperation(db,input);
+ assert(Boolean(await error(()=>core.recordCentralUserOperation(db,p,{userId:T,scopes:[{user_id:T,market_code:'CM',scope_role:'viewer'}]}))),'wrong scope refused');
+ global=false;assert(Boolean(await error(()=>core.readCentralUserOperation(db,input))),'global grant required');global=true;
+ assert(Boolean(await error(()=>core.readCentralUserOperation(db,{...input,actorRole:'market_operator'}))),'admin only');
+ assert(await core.prepareCentralUserOperation(db,{...input,marker:undefined})===null,'legacy unchanged');
+ assert(audits.length===4&&audits.every(a=>a.action==='CENTRAL_USER_OPERATION_COMMITTED'&&!Object.hasOwn(a,'marketId')),'global exact facts not attributed to arbitrary market');
+ assert(queries.some(q=>q.includes('pg_advisory_xact_lock')),'serialized correlation');
+ const x=fixture(),key='km-v43-central-management:'+U;
+ let mode='lost',identity=U,active=true,calls=0;
+ const window={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const f={state:'COMMITTED',actor_id:U,correlation_id:K,operation:'grant',target_id:T,market_codes:['KM'],scope_role:'viewer',user_id:T,invitation_sent:null};
+ const fetch=async(url,o)=>{
+  calls++;assert(url==='/api/admin/users/markets'&&!o.method&&o.headers['X-Recovery-User-Operation']==='grant'&&o.headers['X-Recovery-User-Markets']==='KM'&&o.headers['X-Recovery-User-Target']===T&&o.headers['X-Recovery-User-Scope']==='viewer','exact GET');
+  if(mode==='actor')identity=T;
+  return response({user_recovery:mode==='absent'?null:mode==='wrong'?{...f,scope_role:'manager'}:f},mode==='denied'?403:200);
+ };
+ const a=front.indexOf('const centralJournal='),b=front.indexOf('let controlOpening=',a);
+ const helpers=Function('window','centralIdentity','fetch',front.slice(a,b)+'\nreturn {centralWrite,recoverCentralUser,centralUserPreparation};')(window,async()=>identity,fetch);
+ await error(()=>helpers.centralWrite(U,'POST market-scopes',T,async(h,prepare)=>{prepare({userOperation:'grant',marketCodes:['KM'],scopeRole:'viewer',email:'PRIVATE'});throw Error('lost');}));
+ const raw=x.storage.getItem(key);assert(raw&&!raw.includes('PRIVATE')&&JSON.parse(raw).scopeRole==='viewer','minimal journal');
+ assert(helpers.centralUserPreparation(JSON.stringify({actor:U,id:K,action:'POST market-scopes',target:T}),U)===null,'legacy journal conservative');
+ const recover=()=>helpers.recoverCentralUser(U,()=>active,async()=>{});
+ for(const m of ['absent','wrong','denied','actor']){
+  mode=m;assert(Boolean(await error(recover))&&x.storage.getItem(key)===raw,'retained '+m);identity=U;
+ }
+ active=false;const beforeCalls=calls;assert(Boolean(await error(recover))&&calls===beforeCalls,'closed context');active=true;
+ mode='committed';assert((await recover()).user_id===T&&x.storage.getItem(key)===null,'exact release');
+}
+test('A3 : preuve centrale utilisateur, affectations exactes et aucun renvoi',async()=>{
+ await centralUserOperationFixture(read('scripts/v43-front/b5-boot.js'),read('services/central-user-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});

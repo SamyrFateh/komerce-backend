@@ -103,6 +103,38 @@ async function recoverCentralLead(actor,scope,current,authority){
   return fact;
  });
 }
+function centralUserPreparation(raw,actor){
+ try{
+  const p=JSON.parse(raw),action={invite:'POST invitation',grant:'POST market-scopes',revoke:'DELETE market-scopes',resend:'POST resend-invitation'};
+  if(p?.actor!==actor||!centralLeadUuid(p.id)||!Object.hasOwn(action,p.userOperation)||p.action!==action[p.userOperation]||
+  (p.userOperation==='invite'?p.target!==null:!centralLeadUuid(p.target))||!Array.isArray(p.marketCodes)||p.marketCodes.length>20||
+  p.marketCodes.some(c=>typeof c!=='string'||!/^[A-Z]{2}$/.test(c))||new Set(p.marketCodes).size!==p.marketCodes.length||
+  (p.userOperation==='invite'&&(p.marketCodes.length===0||p.scopeRole!=='manager'))||
+  (p.userOperation==='grant'&&(p.marketCodes.length!==1||!['viewer','manager'].includes(p.scopeRole)))||
+  (p.userOperation==='revoke'&&(p.marketCodes.length!==1||p.scopeRole!==null))||
+  (p.userOperation==='resend'&&(p.marketCodes.length!==0||p.scopeRole!==null)))return null;
+  return {...p,marketCodes:[...p.marketCodes].sort()};
+ }catch{return null;}
+}
+async function recoverCentralUser(actor,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralUserPreparation(raw,actor);
+  if(!p)throw Error('Préparation utilisateur non rapprochable.');
+  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Management-Preparation':'user-v43','X-Recovery-User-Operation':p.userOperation,...(p.target?{'X-Recovery-User-Target':p.target}:{}),...(p.marketCodes.length?{'X-Recovery-User-Markets':p.marketCodes.join(',')}:{}),...(p.scopeRole?{'X-Recovery-User-Scope':p.scopeRole}:{})};
+  const response=await fetch('/api/admin/users/markets',{credentials:'same-origin',cache:'no-store',headers});
+  const data=await response.json().catch(()=>null),f=data?.user_recovery;
+  if(!response.ok||f?.state!=='COMMITTED'||f.actor_id!==actor||f.correlation_id!==p.id||f.operation!==p.userOperation||f.target_id!==p.target||
+  JSON.stringify(f.market_codes)!==JSON.stringify(p.marketCodes)||f.scope_role!==p.scopeRole||!centralLeadUuid(f.user_id)||(p.target!==null&&f.user_id!==p.target)||f.invitation_sent!==null)
+   throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return f;
+ });
+}
 async function centralWrite(actor,action,target,run){
  const storage=window.localStorage,locks=window.navigator?.locks;
  const key=centralJournal(actor);
@@ -117,6 +149,10 @@ async function centralWrite(actor,action,target,run){
     const {assignment_id,from_membership_id,to_membership_id}=proof||{};
     entry=JSON.stringify({...JSON.parse(entry),assignment_id,from_membership_id,to_membership_id});
     if(!centralLeadPreparation(entry,actor,target))throw Error('Préparation de transfert invalide.');
+   }else if(proof?.userOperation){
+    const {userOperation,marketCodes,scopeRole}=proof;
+    entry=JSON.stringify({...JSON.parse(entry),userOperation,marketCodes,scopeRole});
+    if(!centralUserPreparation(entry,actor))throw Error('Préparation utilisateur invalide.');
    }
    storage.setItem(key,entry);
   };
@@ -267,6 +303,22 @@ async function openCentralUsers(){
   if(pending)status.textContent='Rapprochement serveur requis · '+pending.id;
   let pendingWrites=0;
   const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
+  const authority=async()=>{
+   const r=await fetch('/api/admin/users/markets',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor}});
+   if(!r.ok||!current())throw Error('Autorité centrale indisponible.');
+  };
+  const recoverButton=document.createElement('button');
+  recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve utilisateur';recoverButton.hidden=true;
+  const showRecovery=()=>{try{recoverButton.hidden=!centralUserPreparation(window.localStorage.getItem(centralJournal(actor)),actor);}catch{recoverButton.hidden=true;}};
+  recoverButton.addEventListener('click',async()=>{
+   if(pendingWrites||!current())return;
+   pendingWrites++;close.disabled=true;recoverButton.disabled=true;
+   try{
+    const f=await recoverCentralUser(actor,current,authority);
+    status.textContent='Décision utilisateur traitée · '+f.user_id+' · '+(['invite','resend'].includes(f.operation)?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+   }catch(error){if(current())status.textContent=error.message;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;recoverButton.disabled=false;showRecovery();}
+  });
   const guardedFetch=async(url,options={})=>{
    if(!current())throw Error('Contexte fermé ou modifié');
    const method=(options.method||'GET').toUpperCase();
@@ -285,8 +337,11 @@ async function openCentralUsers(){
     return await centralWrite(actor,method+' '+(match?.[2]||'invitation'),match?.[1]||null,async (headers,prepare)=>{
      const authority=await fetch(base+'/markets',{credentials:'same-origin',cache:'no-store',headers});
      if(!authority.ok||!current())throw Error('Autorité centrale indisponible.');
-     prepare();
-     const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{...options.headers,...headers}});
+     const userOperation=create?'invite':grant?'grant':revoke?'revoke':'resend';
+     const marketCodes=create?body.market_codes:grant?[body.market_code]:revoke?[match[3]]:[];
+     const scopeRole=create?'manager':grant?body.scope_role:null;
+     prepare({userOperation,marketCodes,scopeRole});
+     const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{...options.headers,...headers,'X-Management-Preparation':'user-v43'}});
      const receipt=await response.clone().json().catch(()=>null);
      if(!response.ok||!receipt)throw Error('Accusé central indisponible.');
      const userId=create?receipt.id:match[1];
@@ -302,13 +357,13 @@ async function openCentralUsers(){
        ||(grant&&!has(body.market_code,body.scope_role))||(revoke&&data.active.some(s=>s.market_code===match[3])))throw Error('Affectation divergente.');
      return response;
     });
-   }catch(error){if(current())status.textContent=error.message;throw error;}
+   }catch(error){if(current()){status.textContent=error.message;showRecovery();}throw error;}
    finally{pendingWrites--;close.disabled=pendingWrites>0;}
   };
   close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
-  dialog.append(heading,close,status,root);main.append(dialog);dialog.showModal();active=true;
+  dialog.append(heading,close,status,recoverButton,root);main.append(dialog);dialog.showModal();active=true;showRecovery();
   await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
  }catch{
   if(dialog&&active){dialog.close();}
