@@ -127,6 +127,9 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  const reads=[];await mount(page,'markets',caps,reads);
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
  await expect(page.getByText('Djibouti')).toBeVisible();
+ const create = page.locator('[data-b5-market-control="new"]');
+ await expect(create).toBeHidden();
+ await page.locator('details').filter({has:create}).locator('summary').click();
  await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeEnabled();
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
