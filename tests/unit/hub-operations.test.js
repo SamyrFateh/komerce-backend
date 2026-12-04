@@ -210,6 +210,20 @@ test('operator labels default to KOM-ITEM and KOM-BOX identities', async () => {
   }));
 });
 
+test('operator KOMBOX creation binds the selected workshop to its initial custody event', async () => {
+  hubPhysical.createPhysicalUnit.mockResolvedValue({ id: U2, reference: 'KOM-BOX-WORKSHOP', unit_type: 'MARKET_PARCEL', state: 'RECEIVED' });
+  const workshop = { market_id: A1, relay: 'AJ01', rail: 'SEA_STANDARD' };
+  const result = await hubOps.createOperatorUnitCommand({ unit_type: 'MARKET_PARCEL' }, 'user-1', {
+    idempotencyKey: 'workshop-create-1', idempotencyScope: A1, workshop,
+  });
+
+  expect(result.status).toBe(201);
+  expect(hubPhysical.createPhysicalUnit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+    unitType: 'MARKET_PARCEL',
+    details: expect.objectContaining({ operator_created: true, workshop }),
+  }));
+});
+
 test('quarantined receiving returns 202 and preserves incident result', async () => {
   hubPhysical.receiveSupplierPackage.mockResolvedValue({ quarantined: true, unit: { id: U1 }, incident: { id: I1 } });
   const result = await hubOps.receiveSupplierPackageCommand({

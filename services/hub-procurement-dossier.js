@@ -536,6 +536,25 @@ function pageWindow(raw, { fallback, max }) {
   return { limit, offset };
 }
 
+async function listEmptyBoxes({ marketId, limit, offset }, q = db) {
+  const { rows } = await q.query(`
+    SELECT u.id AS unit_id, u.reference, u.state, u.created_at, u.gross_weight_kg,
+           CASE WHEN creation.workshop->>'market_id' = $1::text THEN creation.workshop END AS workshop,
+           COUNT(*) OVER() AS total_count
+      FROM hub_physical_units u
+      LEFT JOIN hub_scan_labels label ON label.physical_unit_id = u.id AND label.target_type = 'COMBOX'
+      LEFT JOIN LATERAL (
+        SELECT e.details->'workshop' AS workshop FROM hub_custody_events e
+         WHERE e.physical_unit_id = u.id AND e.event_type = 'STATE_TRANSITION' AND e.from_state IS NULL
+         ORDER BY e.created_at ASC LIMIT 1
+      ) creation ON TRUE
+     WHERE u.unit_type = 'MARKET_PARCEL' AND u.state NOT IN ('DISPATCHED','SUPERSEDED','QUARANTINED')
+       AND COALESCE(u.market_id::text, creation.workshop->>'market_id', label.market_id::text, $1::text) = $1::text
+       AND NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = u.id)
+     ORDER BY u.created_at DESC, u.id LIMIT $2 OFFSET $3`, [marketId, limit, offset]);
+  return rows;
+}
+
 async function getDossier({ marketId, supplierId = null, viewer = null, now = new Date(), page = {} }, q = db) {
   const emptyBoxWindow = pageWindow(page.empty_boxes, { fallback: 20, max: 100 });
   const fillableWindow = pageWindow(page.fillable, { fallback: 200, max: 500 });
@@ -767,21 +786,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
   }
 
   // KOM-BOX vides (créées depuis le Hub, pas encore composées) : visibles pour pouvoir être remplies.
-  const { rows: emptyBoxRows } = await q.query(`
-    SELECT u.id AS unit_id, u.reference, u.state, u.created_at, u.gross_weight_kg,
-           CASE WHEN creation.workshop->>'market_id' = $1::text THEN creation.workshop END AS workshop,
-           COUNT(*) OVER() AS total_count
-      FROM hub_physical_units u
-      LEFT JOIN hub_scan_labels label ON label.physical_unit_id = u.id AND label.target_type = 'COMBOX'
-      LEFT JOIN LATERAL (
-        SELECT e.details->'workshop' AS workshop FROM hub_custody_events e
-         WHERE e.physical_unit_id = u.id AND e.event_type = 'STATE_TRANSITION' AND e.from_state IS NULL
-         ORDER BY e.created_at ASC LIMIT 1
-      ) creation ON TRUE
-     WHERE u.unit_type = 'MARKET_PARCEL' AND u.state NOT IN ('DISPATCHED','SUPERSEDED','QUARANTINED')
-       AND COALESCE(u.market_id::text, creation.workshop->>'market_id', label.market_id::text, $1::text) = $1::text
-       AND NOT EXISTS (SELECT 1 FROM hub_box_effective_placements p WHERE p.box_unit_id = u.id)
-     ORDER BY u.created_at DESC, u.id LIMIT $2 OFFSET $3`, [marketId, emptyBoxWindow.limit, emptyBoxWindow.offset]);
+  const emptyBoxRows = await listEmptyBoxes({ marketId, ...emptyBoxWindow }, q);
   const emptyBoxesTotal = emptyBoxRows.length ? Number(emptyBoxRows[0].total_count || emptyBoxRows.length) : 0;
   for (const r of emptyBoxRows) {
     if (!boxes.has(r.unit_id)) boxes.set(r.unit_id, { unit_id: r.unit_id, reference: r.reference, state: r.state, created_at: r.created_at || null, shipment_ref: null, shipment_stage: null, ...(r.workshop ? { workshop: { relay: r.workshop.relay, rail: r.workshop.rail } } : {}), gross_weight_kg: r.gross_weight_kg == null ? null : Number(r.gross_weight_kg), contents: [] });
@@ -1118,4 +1123,4 @@ async function getOrderCompleteness(orderId, q = db) {
   return { has_import: rows.length > 0, complete: rows.length > 0 && pending.length === 0, pending_items: pending };
 }
 
-module.exports = { resolveMarket, getDossier, getDirectorTodo, getTrace, poStage, getOrderCompleteness, orderStatus, withAge, TASK_OVERDUE_AFTER_H };
+module.exports = { resolveMarket, getDossier, getDirectorTodo, getTrace, listEmptyBoxes, poStage, getOrderCompleteness, orderStatus, withAge, TASK_OVERDUE_AFTER_H };

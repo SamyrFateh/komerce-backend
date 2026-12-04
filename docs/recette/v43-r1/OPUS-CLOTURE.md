@@ -6,7 +6,7 @@
 
 | Écart | Changement | Preuve et limite |
 | --- | --- | --- |
-| P2-1 KOMBOX vide | La création canonique accepte le relais et le rail de l’atelier. Le serveur valide le relais actif du marché et les codes de rail, puis conserve l’atelier dans l’événement de garde initial. La relecture rattache la boîte vide à cet atelier. Dès qu’un contenu est attesté, ses affectations priment. Les anciennes boîtes sans provenance atelier restent visibles dans la vue globale, avec un libellé explicite. | Chromium sur API simulée ouvre l’atelier, crée la boîte, relit la référence et vérifie le compte des boîtes ouvertes. À reproduire avec le POST réel, la relecture dossier, le QR canonique et PostgreSQL. |
+| P2-1 KOMBOX vide | La création canonique accepte le relais et le rail de l’atelier. Le serveur valide le relais actif du marché et les codes de rail, puis conserve l’atelier dans l’événement de garde initial. La relecture rattache la boîte vide à cet atelier. Dès qu’un contenu est attesté, ses affectations priment. Les anciennes boîtes sans provenance atelier restent visibles dans la vue globale, avec un libellé explicite. | Tests unitaires de route et de service ajoutés ; test PostgreSQL intégré ajouté pour la conservation de l’événement et l’isolation des deux dossiers. Exécution de cette preuve PostgreSQL toujours requise avant report. |
 | P2-2 Risque PO | Les seuils de la maquette et l’action « Confirmer la vérification » sont retirés du produit servi. Les contrôles et anomalies fournisseur lus par le poste restent visibles. | Aucun signal canonique correspondant au contrôle montant/quantité, ni writer de validation de ce contrôle, n’a été identifié dans les routes Hub, achats et opérations inspectées. Recetter une PO au-dessus de l’ancien seuil sans blocage ajouté et vérifier le maintien des refus canoniques. |
 | P2-3 Livraison groupée | La projection des colis fournisseur déjà reçus joint les dossiers autorisés par identifiant exact de l’unité physique et affiche l’heure serveur et les quantités reçues par marché. | Chromium simulé vérifie l’unicité du colis, l’heure exacte et les deux quantités. Le GET actuel renseigne `received_at` après réception. Une livraison groupée annoncée, son heure prévisionnelle et un geste de réception groupée avant la première réception restent sans preuve d’autorité dans ce delta. |
 
@@ -14,7 +14,7 @@
 
 Après fusion initiale et déploiement coordonné, relever le SHA effectif du backend, puis rejouer les neuf scénarios du §6 de l’audit. Pour chaque acteur, relever le marché, les références liées, la requête issue de l’interface, le résultat serveur, la relecture et les effets associés dans les espaces habilités. Les fournisseurs externes doivent être en mode test. Le guide existant doit laisser les écritures dans les postes métier et distinguer enregistrement, émission, acquittement applicatif et preuve externe.
 
-La continuité Finance, Sourcing et Support depuis `/admin`, le recadrage pixel, la réconciliation individuelle des 422 gestes et la contre-revue Opus restent à établir.
+L’entrée normale `/admin` est raccordée pour Finance, Sourcing et Support selon les capacités serveur, sans repli vers les anciens écrans. Les parcours ont des preuves Chromium locales sur API simulées ; leurs gestes réels restent à certifier sur staging. Le recadrage pixel est mesuré sans seuil. La réconciliation individuelle des 422 gestes et la contre-revue Opus restent à établir.
 
 ## Mesure pilote Hub après le lot D
 
@@ -44,11 +44,11 @@ Même protocole à 1440 × 900. Le tableau complet des Alertes et le graphe ou l
 
 ## Entrée normale des profils
 
-| Profil | Surface historique vérifiée | Continuité à démontrer avant retrait du repli |
+| Profil | Entrée V43 depuis `/admin` | Preuve locale et reste à faire |
 | --- | --- | --- |
-| Finance | `/admin/workspaces/accounting`. Lecteurs Synthèse, Journal, Rapprochements, Pièces justificatives et Garde des espèces. Le règlement fournisseur est monté par `mountSupplierPayments`. | Comparer les routes, les dossiers et les droits des gestes F1–F4, dont règlement et preuve de reprise, en session Finance via `/admin`. |
-| Sourcing | `/admin/import-runtime`. Cockpit des imports, suivi d'exécutions, actions sur sources, premier import, lien vers la saisie manuelle. Certaines actions, dont la révocation d'identifiants, sont réservées à l'admin. | Faire correspondre chaque opération accessible au rôle Sourcing avec S1–S3 et vérifier les refus admin-only dans le même contexte. |
-| Support | `/admin/pilotage`. La politique de navigation historique donne notamment accès à « Hub · Tous les marchés ». V43 projette Hub en consultation et Documentation pour ce rôle. | Vérifier les destinations et gestes historiques effectivement accessibles sous une session Support complète avant de modifier l'entrée. |
+| Finance | Le shell normal sélectionne Finance V43 si le serveur projette la destination ; le repli legacy a été retiré. | Chromium local couvre Finance centrale et lecture déléguée, avec contrôles de droits. Règlement réel et effets croisés à certifier sur staging. |
+| Sourcing | Le shell normal sélectionne Sourcing V43 si le serveur projette la destination ; le repli legacy a été retiré. | Chromium local couvre Sources, Candidats, Fournisseurs, replay et refus. Certification métier réelle à faire sur staging. |
+| Support | `/admin` ouvre Hub en consultation seule et Documentation ; le repli legacy a été retiré. | Chromium local couvre lecture Hub et note d'étape sans writer. Parcours réel à certifier sur staging. |
 
 ## Mesures Pilotage, Commerce, Finance et Expéditions
 
@@ -70,17 +70,17 @@ Les quatre lanceurs de démonstration « Tester le poste Transitaire » sont cla
 
 ### Contrôle Chromium des portes
 
-Cinq scénarios isolés reproduisent la navigation. Sur `/admin`, Finance, Sourcing et Support prennent encore leur repli historique. Sur `/admin/v43`, Finance avec grant ouvre Finance & comptabilité, Sourcing avec grant ouvre Sourcing & import, Support ouvre le Hub et dispose d'Aide. Sans autorité Finance ou Sourcing, le poste spécialisé n'est ni affiché ni monté. Les projections navigateur sont construites par le véritable sélecteur serveur de destinations avec des données simulées. Les scénarios démontrent l'entrée et le montage, aucun parcours métier complet ni retrait de repli.
+Les parcours Chromium depuis `/admin` ouvrent Finance et Sourcing uniquement avec leur capacité projetée, et ouvrent Hub en lecture seule avec Documentation pour Support. Sans autorité Finance ou Sourcing, le poste spécialisé n'est ni affiché ni monté. Les scénarios utilisent des API simulées ; ils prouvent l'entrée et le montage local, pas les transactions métier staging.
 
 ### Support depuis `/admin`
 
 La bascule Support est raccordée sur la branche Work. La navigation historique autorise le tableau global Hub et la documentation. Le tableau historique consomme `GET /api/hub/board` et les notes de synthèse par étape. L'ancien journal de suivi par étape réservé à admin, agent Hub et responsable marché ne s'ouvre pas pour Support. V43 reprend les notes serveur des étapes lors de l'ouverture du détail de la commande et filtre les champs non projetés.
 
-Le scénario Chromium sur API simulée ouvre `/admin` avec le profil Support, vérifie le montage du Hub en lecture seule et ouvre la Documentation. Un autre scénario vérifie la note d'étape, l'absence de lecture dossier et l'absence d'écriture. Les replis Finance et Sourcing sont toujours testés. Le parcours Support réel reste à inclure dans la certification staging.
+Le scénario Chromium sur API simulée ouvre `/admin` avec le profil Support, vérifie le montage du Hub en lecture seule et ouvre la Documentation. Un autre scénario vérifie la note d'étape, l'absence de lecture dossier et l'absence d'écriture. Les refus Finance et Sourcing sans autorité restent testés. Le parcours Support réel reste à inclure dans la certification staging.
 
 ### Sourcing depuis `/admin`
 
-Le repli Sourcing est retiré sur la branche Work. Le shell sélectionne le poste Sourcing uniquement si la projection serveur l'autorise. Les outils V43 montent les contrôleurs historiques Import Runtime et Sourcing Workspace avec le garde et la relecture du résultat S1–S3. Depuis `/admin`, Chromium sur API simulée ouvre Sources, Candidats et Fournisseurs sous le rôle Sourcing, et exécute un replay manuel confirmé avec relecture canonique. Les refus sans droit et la révocation en cours d'opération restent couverts. Le repli Finance reste en place. La certification sur staging est ouverte.
+Le repli Sourcing est retiré. Le shell sélectionne le poste uniquement si la projection serveur l'autorise. Les outils V43 montent les contrôleurs Import Runtime et Sourcing Workspace avec garde et relecture S1–S3. Depuis `/admin`, Chromium sur API simulée ouvre Sources, Candidats et Fournisseurs sous le rôle Sourcing, et exécute un replay manuel confirmé avec relecture canonique. Les refus sans droit et la révocation en cours d'opération restent couverts. Le repli Finance est également retiré. La certification sur staging est ouverte.
 
 ### Finance depuis `/admin`
 
@@ -96,7 +96,7 @@ Sur Chromium local, avec les fixtures et API simulées des suites, les neuf fich
 
 Le constructeur `scripts/v43-front-build.js`, exécuté vers un répertoire temporaire, reproduit octet pour octet les fichiers qu'il génère dans `public/dashboards/v43/`. `v43-boot.js` et `v43-data.js` sont les deux fichiers présents dans la destination mais hors de la sortie du constructeur. `git diff --check` est propre.
 
-La ventilation des 422 gestes identifiés dans la matrice est : 135 lectures raccordées, 4 écritures raccordées, 35 écarts, 8 écarts d'écriture du lot C, 4 non-applicables justifiés et **236 encore à inventorier**. Les statuts d'écriture raccordée décrivent le raccord et sa preuve locale, pas une certification sur staging.
+La ventilation des 422 gestes identifiés dans la matrice est : 135 lectures raccordées, 4 écritures raccordées, 36 écarts, 8 écarts d'écriture du lot C, 4 non-applicables justifiés et **235 encore à inventorier**. G0307 identifie le writer canonique existant mais le front non raccordé et le placement de réception groupée non prouvé. Les statuts d'écriture raccordée décrivent le raccord et sa preuve locale, pas une certification sur staging.
 
 ## Conditions externes encore ouvertes
 

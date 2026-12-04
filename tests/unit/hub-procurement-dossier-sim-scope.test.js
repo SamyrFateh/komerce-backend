@@ -8,7 +8,7 @@
  */
 'use strict';
 
-const { getDossier } = require('../../services/hub-procurement-dossier');
+const { getDossier, listEmptyBoxes } = require('../../services/hub-procurement-dossier');
 
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const poRow = (line, ref, scope, created) => ({
@@ -81,6 +81,19 @@ describe('dossier Hub - V42 pagination explicite des quantités à mettre en KOM
     expect(calls.find((c) => c[0] === 'boxes')[1]).toEqual([id(1), 20, 0]);
     expect(d.pagination.fillable.has_more).toBe(false);
   });
+});
+
+test('KOMBOX vide : lecteur joint l’atelier de création et filtre la boîte par marché exact', async () => {
+  const q = { query: jest.fn(async () => ({ rows: [{ unit_id: id(90), reference: 'BOX-90', state: 'RECEIVED',
+    workshop: { market_id: id(1), relay: 'AJ01', rail: 'SEA_STANDARD' }, total_count: 1 }] })) };
+  const rows = await listEmptyBoxes({ marketId: id(1), limit: 20, offset: 0 }, q);
+
+  expect(rows).toHaveLength(1);
+  expect(rows[0].workshop).toEqual({ market_id: id(1), relay: 'AJ01', rail: 'SEA_STANDARD' });
+  const [sql, params] = q.query.mock.calls[0];
+  expect(params).toEqual([id(1), 20, 0]);
+  expect(sql).toContain("creation.workshop->>'market_id' = $1::text");
+  expect(sql).toContain("COALESCE(u.market_id::text, creation.workshop->>'market_id', label.market_id::text, $1::text) = $1::text");
 });
 
 test('V42 — dossier Hub : poids physique unique par KOMBOX, absence conservée', async () => {

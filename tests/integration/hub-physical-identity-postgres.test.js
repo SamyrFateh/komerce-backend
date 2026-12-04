@@ -22,6 +22,7 @@ const {
   moveAllocationQuantity,
   recordPhysicalUnitOutcome,
 } = require('../../services/hub-physical-identity');
+const { listEmptyBoxes } = require('../../services/hub-procurement-dossier');
 
 const {observeSupplierReceipt,attestSupplierReturn,listSupplierReceiptChecks}=require('../../services/hub-supplier-receipt-quality');
 
@@ -285,6 +286,37 @@ afterAll(async () => {
 });
 
 describe('HUB-001 — market-safe physical identity', () => {
+  test('empty operator KOMBOX keeps its creation workshop in PostgreSQL and is visible only in that market dossier', async () => {
+    const marketA = id();
+    const marketB = id();
+    const actorA = id();
+    const actorB = id();
+    await query('INSERT INTO markets(id) VALUES ($1),($2)', [marketA, marketB]);
+    await query('INSERT INTO users(id) VALUES ($1),($2)', [actorA, actorB]);
+    const boxA = await transact((client) => createPhysicalUnit(client, {
+      reference: 'KOM-BOX-WORKSHOP-A', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorA,
+      details: { operator_created: true, workshop: { market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' } },
+    }));
+    const boxB = await transact((client) => createPhysicalUnit(client, {
+      reference: 'KOM-BOX-WORKSHOP-B', unitType: 'MARKET_PARCEL', initialState: 'RECEIVED', actorId: actorB,
+      details: { operator_created: true, workshop: { market_id: marketB, relay: 'CM01', rail: 'AIR_EXPRESS' } },
+    }));
+
+    const [persisted] = (await query(`SELECT details->'workshop' AS workshop
+      FROM hub_custody_events WHERE physical_unit_id=$1 AND event_type='STATE_TRANSITION' AND from_state IS NULL`, [boxA.id])).rows;
+    expect(persisted.workshop).toEqual({ market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' });
+
+    const scopedDb = { query };
+    const [dossierA, dossierB] = await Promise.all([
+      listEmptyBoxes({ marketId: marketA, limit: 20, offset: 0 }, scopedDb),
+      listEmptyBoxes({ marketId: marketB, limit: 20, offset: 0 }, scopedDb),
+    ]);
+    expect(dossierA.map((row) => row.unit_id)).toEqual([boxA.id]);
+    expect(dossierA[0].workshop).toEqual({ market_id: marketA, relay: 'AJ01', rail: 'SEA_STANDARD' });
+    expect(dossierB.map((row) => row.unit_id)).toEqual([boxB.id]);
+    expect(dossierB[0].workshop).toEqual({ market_id: marketB, relay: 'CM01', rail: 'AIR_EXPRESS' });
+  });
+
   test('mixed-market inbound is allowed, outbound is fail-closed until explicit physical split', async () => {
     const km = await seedPurchase({ qty: 1, supplierUnitRef: 'KM-UNIT' });
     const cm = await seedPurchase({ qty: 1, supplierUnitRef: 'CM-UNIT' });
