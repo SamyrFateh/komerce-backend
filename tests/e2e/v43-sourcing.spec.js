@@ -67,6 +67,24 @@ test('suivi, population, détail, sources, passages; GET uniquement',async({page
  await expect(f.getByRole('heading',{name:RUN+' · Fournisseur test'})).toBeVisible();
  expect(calls.every(c=>c.method==='GET'&&!/market_(code|id)|marketCode|marketId/.test(c.query))).toBe(true);
 });
+test('Passages : recherche et états filtrent uniquement la page serveur relue',async({page})=>{
+ const {f,calls}=await mount(page);
+ await f.getByRole('button',{name:'Passages',exact:true}).click();
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ await expect(f.getByText('Filtres appliqués aux passages de cette page.')).toBeVisible();
+ const initial=calls.length;
+ await f.getByRole('combobox',{name:'Source',exact:true}).selectOption('SRC-TEST');
+ await f.getByRole('combobox',{name:'État',exact:true}).selectOption('RUNNING');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toHaveCount(0);
+ await f.getByRole('combobox',{name:'État',exact:true}).selectOption('DONE');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ const search=f.getByRole('textbox',{name:'Rechercher un passage'});
+ await search.fill('absent');await search.press('Enter');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toHaveCount(0);
+ await search.fill(RUN);await f.getByRole('button',{name:'Rechercher',exact:true}).click();
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ expect(calls).toHaveLength(initial);
+});
 test('destination absente : aucun GET sourcing',async({page})=>{
  const {f,calls}=await mount(page,{...caps,destinations:[]});
  await expect(f.getByRole('alert')).toBeVisible();

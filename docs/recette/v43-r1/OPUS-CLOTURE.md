@@ -85,3 +85,7 @@ Le repli Sourcing est retiré sur la branche Work. Le shell sélectionne le post
 ### Finance depuis `/admin`
 
 Le dernier repli est retiré sur la branche Work. Finance centrale ouvre la file des règlements fournisseurs via le contrôleur canonique et lit le journal et les pièces de son marché. Une session à lecture déléguée ouvre le même journal dans son marché, sans montage de la file centrale ni appel au lecteur de règlements fournisseur. Les deux parcours ont été vérifiés dans Chromium depuis `/admin`, sur origine HTTPS et API simulées. Les tests unitaires de règlement et de reprise couvrent l'identité, les refus et la vérification du résultat. Le règlement réel et ses effets croisés restent à certifier sur staging.
+
+### Rapprochement Sourcing et Stock
+
+Vingt-deux lignes ont été renseignées sans modifier les 422 identifiants. Les preuves distinguent le geste Chromium réellement exécuté, les variantes partageant le même lecteur et le détail invendu encore à recetter. Sur Passages Sourcing, les contrôles source, état et recherche filtrent désormais la page serveur déjà chargée, comme l'indique le poste. La pagination conserve sa portée et aucune requête supplémentaire n'est émise pendant le filtrage.
