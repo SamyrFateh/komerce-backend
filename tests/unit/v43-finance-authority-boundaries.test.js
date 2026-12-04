@@ -25,17 +25,17 @@ async function runGuards(route,role){
  async function step(i){if(i===guards.length){advanced=true;return;}return guards[i](req,res,err=>{if(err)throw err;return step(i+1);});}
  await step(0);return {advanced,code:res.code,body:res.body};
 }
-test('all eight central routes deny Finance without a current grant; keep administrator and reject delegated role',async()=>{
+test('all nine central routes deny Finance without a current grant; keep administrator and reject delegated role',async()=>{
  let allowed=false,calls=0;
  const routes=loadRoute(read('routes/admin-market-settlement.js'),async id=>{expect(id).toBe('actor');calls++;return allowed;});
- expect(routes.length).toBe(8);
+ expect(routes.length).toBe(9);
  for(const route of routes){
   const denied=await runGuards(route,'finance');expect(denied.advanced).toBe(false);expect(denied.code).toBe(403);
   expect(denied.body.code).toBe('FINANCE_CENTRAL_AUTHORITY_REQUIRED');
   expect((await runGuards(route,'market_operator')).advanced).toBe(false);
   expect((await runGuards(route,'admin')).advanced).toBe(true);
  }
- expect(calls).toBe(8);
+ expect(calls).toBe(9);
  allowed=true;for(const route of routes)expect((await runGuards(route,'finance')).advanced).toBe(true);
  allowed=false;expect((await runGuards(routes[0],'finance')).advanced).toBe(false);
 });

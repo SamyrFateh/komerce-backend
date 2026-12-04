@@ -25,9 +25,15 @@
     const keys=Object.keys(op.body).sort().join(',');
     const valid=op.kind==='issue'?keys==='evidence_hash,from,to'&&op.body.from===op.period.from&&op.body.to===op.period.to&&digest(op.body.evidence_hash)&&amount(op.amount):
       op.kind==='payment'&&keys==='amount_kmf,reference'&&uuid(op.id)&&amount(op.body.amount_kmf)&&typeof op.body.reference==='string'&&op.body.reference.trim()===op.body.reference&&op.body.reference.length>=3&&op.body.reference.length<=200;
-    return valid&&(op.receipt===null||uuid(op.receipt?.id)&&receiptMatches(op.receipt,op));
+    return valid&&(op.operationKey===undefined||uuid(op.operationKey))&&(op.receipt===null||uuid(op.receipt?.id)&&receiptMatches(op.receipt,op));
   }
-  async function mount({root:host,document:doc,fetch:fetchFn,state,confirm,storage,locks,onBusyChange=()=>{},now=new Date()}){
+  function terminalMatches(t,op){
+    const q=t?.request,b=op.body;
+    return t?.status==='CLOSED_NOT_EXECUTED'&&t.operation_key===op.operationKey&&t.actor_id===op.actor&&t.market===op.market&&uuid(t.market_id)&&t.kind===op.kind&&Number.isFinite(Date.parse(t.closed_at))&&q&&
+      (op.kind==='issue'?Object.keys(q).sort().join(',')==='evidence_hash,from,to'&&q.from===b.from&&q.to===b.to&&q.evidence_hash===b.evidence_hash:
+        Object.keys(q).sort().join(',')==='amount_kmf,invoice_id,reference'&&q.invoice_id===op.id&&q.amount_kmf===b.amount_kmf&&q.reference===b.reference);
+  }
+  async function mount({root:host,document:doc,fetch:fetchFn,state,confirm,storage,locks,uuidFactory=()=>root.crypto.randomUUID(),onBusyChange=()=>{},now=new Date()}){
     if(!eligible(state))throw Error('Actes de refacturation non autorisés');
     const endpoint=base+encodeURIComponent(state.market)+'/hub-invoices';
     const identity={};host.__hubInvoiceIdentity=identity;
@@ -35,7 +41,7 @@
     let p=bounds(now),review=null,pending=false,operation=null,receipt=null,actor=null,key=null,blocked=false;
     const make=(tag,cls,label)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(label!=null)n.textContent=String(label);return n;};
     const request=async(url,body)=>{
-      const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','X-Finance-Actor':actor}:{})},...(body?{body:JSON.stringify(body)}:{})});
+      const r=await fetchFn(url,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body?{'Content-Type':'application/json','X-Finance-Actor':actor,...(operation?.operationKey?{'Idempotency-Key':operation.operationKey}:{})}:{})},...(body?{body:JSON.stringify(body)}:{})});
       const data=await r.json().catch(()=>null);
       if(!r.ok)throw Object.assign(Error(data?.error||'HTTP '+r.status),{status:r.status});
       return data;
@@ -94,7 +100,7 @@
               const reference=ref.value.trim();
               if(reference.length<3||reference.length>200){draw('Référence de règlement invalide.');return;}
               if(!confirm('Consigner le paiement déjà reçu de '+i.amount_kmf+' KMF pour cette facture ?'))return;
-              save({kind:'payment',actor,market:state.market,id:i.id,period:{...p},body:{amount_kmf:i.amount_kmf,reference},receipt:null});
+              save({kind:'payment',operationKey:uuidFactory(),actor,market:state.market,id:i.id,period:{...p},body:{amount_kmf:i.amount_kmf,reference},receipt:null});
               await submit();
             }));table.appendChild(form);
           }
@@ -106,7 +112,7 @@
           if(review.can_issue===true&&!operation){
             table.appendChild(button('Émettre la facture',async()=>{
               if(operation||!confirm('Émettre la facture sur le relevé vérifié de '+s.total_kmf+' KMF ?'))return;
-              save({kind:'issue',actor,market:state.market,period:{...p},amount:s.total_kmf,body:{from:p.from,to:p.to,evidence_hash:review.evidence_hash},receipt:null});
+              save({kind:'issue',operationKey:uuidFactory(),actor,market:state.market,period:{...p},amount:s.total_kmf,body:{from:p.from,to:p.to,evidence_hash:review.evidence_hash},receipt:null});
               await submit();
             }));
           }else if(!operation)table.appendChild(make('p','muted','Émission non autorisée par le relevé serveur.'));
@@ -118,6 +124,10 @@
         host.appendChild(make('p','muted','Opération conservée : '+desc));
         host.appendChild(make('p','muted',receipt?'Accusé exact reçu : '+receipt.id:'Opération non confirmée. Seule la reprise de la même opération est proposée.'));
         host.appendChild(button(receipt?'Relire la facture':'Confirmer la même opération',async()=>{if(receipt)await finish();else if(confirm('Reprendre exactement cette opération ? '+desc))await submit();}));
+        if(!receipt&&operation.operationKey){
+          host.appendChild(make('p','muted','Clôture de la clé uniquement après rapprochement. Elle n’annule ni facture, ni dette, ni paiement externe.'));
+          host.appendChild(button('Clôturer la clé sans écriture',async()=>{if(confirm('Clôturer définitivement cette clé ? Je confirme avoir rapproché le dossier et les faits bancaires. Aucun paiement externe n’est annulé.'))await closePending();}));
+        }
       }
     }
     async function read(){
@@ -135,6 +145,20 @@
         await authorize();storage.removeItem(key);review=data;const id=receipt.id;restore(null);draw('Facture confirmée · '+id);
       }catch(e){draw('Accusé reçu ; relecture non confirmée. '+e.message);}
     }
+    async function closePending(){
+      const op=operation;
+      if(!op?.operationKey||op.receipt)return;
+      try{
+        const content=op.kind==='issue'?op.body:{...op.body,invoice_id:op.id};
+        const data=await request(endpoint+'/operations/'+op.kind+'/close',{acknowledgement:'EXTERNAL_ACTION_RECONCILED',content});
+        if(!terminalMatches(data?.terminal,op))throw Error('Accusé terminal facture incohérent.');
+        const observed=await request(endpoint+'?from='+encodeURIComponent(op.period.from)+'&to='+encodeURIComponent(op.period.to));
+        if(!previewValid(observed,op.period))throw Error('Relecture du relevé indisponible.');
+        await authorize();
+        if(!current()||JSON.stringify(load())!==JSON.stringify(op))throw Error('Preuve locale modifiée.');
+        storage.removeItem(key);restore(null);review=observed;draw('Clé clôturée sans écriture · '+op.operationKey+'. Relire le dossier avant nouvelle décision.');
+      }catch(e){draw(e.message+' · Opération conservée.');}
+    }
     async function submit(){
       draw('Opération en cours…');
       try{
@@ -151,6 +175,6 @@
     }catch(e){blocked=true;draw(e.message);}
     return {locked};
   }
-  const api={mount,eligible,period,receiptMatches,previewValid};
+  const api={mount,eligible,period,receiptMatches,previewValid,terminalMatches};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43FinanceInvoiceActions=api;
 })(typeof window!=='undefined'?window:globalThis);

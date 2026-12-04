@@ -18,7 +18,7 @@ async function setup(responses,mem=new Map()){
   if(url==='/api/auth/me')return ok({id:actor,role:'finance'});
   if(url.endsWith('/session/capabilities'))return ok({role:'finance',financePosting:true,financeMarkets:['KM']});
   calls.push({url,...o});const x=responses.shift();if(x instanceof Error)throw x;return x;};
- const mounted=await api.mount({root,document:doc,fetch,state,storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true,onBusyChange:v=>busy.push(v),now:new Date('2026-12-03T00:00:00Z')});
+ const mounted=await api.mount({root,document:doc,fetch,state,storage,locks:{request:async(k,o,fn)=>fn()},confirm:()=>true,uuidFactory:()=> '33333333-3333-4333-8333-333333333333',onBusyChange:v=>busy.push(v),now:new Date('2026-12-03T00:00:00Z')});
  const button=label=>walk(root).find(n=>n.tag==='button'&&n.textContent===label);
  return {root,calls,busy,button,mounted,mem};
 }
@@ -36,6 +36,7 @@ test('émission : preuve du relevé, aucun montant client, relecture exacte',asy
  await x.button('Émettre la facture').listeners.click();
  expect(JSON.parse(x.calls[1].body)).toEqual({from:'2026-12-01',to:'2027-01-01',evidence_hash:hash});
  expect(x.calls[1].url).toBe('/api/admin/market-settlements/markets/KM/hub-invoices');
+ expect(x.calls[1].headers['Idempotency-Key']).toBe('33333333-3333-4333-8333-333333333333');
  expect(x.calls[2].method).toBe('GET');expect(x.mounted.locked()).toBe(false);
  expect(!!x.button('Consigner le règlement')).toBe(true);
 });
@@ -77,4 +78,18 @@ test('émission après remontage : même relevé, acteur et période, aucun nouv
 test('accusé d’un autre acteur refusé et preuve conservée',async()=>{
  const x=await setup([ok(issuePreview),ok({invoice:{...invoice,issued_by:'other'}})]);
  await x.button('Émettre la facture').listeners.click();expect(x.mem.size).toBe(1);expect(x.mounted.locked()).toBe(true);
+});
+
+test('clôture facture : perte de réponse et preuve divergente conservent la préparation',async()=>{
+ const x=await setup([ok(issuePreview),Error('lost')]);await x.button('Émettre la facture').listeners.click();
+ const op=JSON.parse([...x.mem.values()][0]),terminal={status:'CLOSED_NOT_EXECUTED',operation_key:op.operationKey,actor_id:actor,market_id:'44444444-4444-4444-8444-444444444444',market:'KM',kind:'issue',request:op.body,closed_at:'2026-12-04T00:00:00Z'};
+ const y=await setup([Error('lost close'),ok({terminal:{...terminal,operation_key:invoice.id}}),ok({terminal}),ok(issuePreview)],x.mem);
+ for(let i=0;i<3;i++){await y.button('Clôturer la clé sans écriture').listeners.click();expect(y.mem.size).toBe(i===2?0:1);}
+ expect(y.calls.slice(0,3).every(c=>c.url.endsWith('/operations/issue/close')&&c.headers['Idempotency-Key']===op.operationKey)).toBe(true);
+ expect(y.calls[3].method).toBe('GET');expect(y.mounted.locked()).toBe(false);
+});
+test('ancienne préparation sans clé : reprise historique seulement',async()=>{
+ const x=await setup([ok(issuePreview),Error('lost')]);await x.button('Émettre la facture').listeners.click();
+ const k=[...x.mem.keys()][0],op=JSON.parse(x.mem.get(k));delete op.operationKey;x.mem.set(k,JSON.stringify(op));
+ const y=await setup([],x.mem);expect(y.button('Clôturer la clé sans écriture')).toBe(undefined);expect(!!y.button('Confirmer la même opération')).toBe(true);
 });

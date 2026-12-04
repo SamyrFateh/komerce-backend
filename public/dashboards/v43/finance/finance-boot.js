@@ -49,7 +49,7 @@
     if (tab === 'Gérer les factures Hub') {
       const host=main.querySelector('#v43-hub-invoice-actions'),actions=window.V43FinanceInvoiceActions;
       if(host && actions?.eligible(state))void actions.mount({root:host,document,fetch,state,
-        storage:window.localStorage,locks:window.navigator.locks,
+        storage:window.localStorage,locks:window.navigator.locks,uuidFactory:()=>window.crypto.randomUUID(),
         confirm:window.confirm.bind(window),onBusyChange:value=>{posting=value;}}).catch(()=>{
           if(host.isConnected)host.textContent='Factures Hub non disponibles ou accès refusé.';
         });

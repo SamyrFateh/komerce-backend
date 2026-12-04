@@ -11,7 +11,7 @@
  * @db-read       none
  * @db-write      none
  * @db-write-via:market-settlement-service market_settlements, market_settlement_events, finance_operation_closures
- * @db-write-via:hub-internal-invoice-service hub_internal_invoices
+ * @db-write-via:hub-internal-invoice-service hub_internal_invoices, finance_operation_closures
  * @db-txn        explicit
  * @doctrine      ready_is_central_attestation, paid_is_central_only, market_currency_server_derived
  * @impact-areas  settlement, finance, market-delegation
@@ -194,6 +194,7 @@ router.post('/markets/:marketCode/hub-invoices', ...centralFinance, async (req, 
     const invoice = await withTransaction(client => hubInvoices.issue(client, {
       marketCode: req.params.marketCode, from, to, evidenceHash, actorId: req.user.id,
       ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
+      ...(req.get('Idempotency-Key')===undefined?{}:{operationKey:req.get('Idempotency-Key')}),
     }), 'BEGIN ISOLATION LEVEL SERIALIZABLE');
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }
@@ -206,9 +207,19 @@ router.post('/markets/:marketCode/hub-invoices/:invoiceId/payment', ...centralFi
     const invoice = await withTransaction(client => hubInvoices.recordPayment(client, {
       marketCode: req.params.marketCode, invoiceId: req.params.invoiceId, amountKmf, reference, actorId: req.user.id,
       ...(req.get('X-Finance-Actor')===undefined?{}:{expectedActor:req.get('X-Finance-Actor')}),
+      ...(req.get('Idempotency-Key')===undefined?{}:{operationKey:req.get('Idempotency-Key')}),
     }));
     res.json({ invoice });
   } catch (error) { sendInvoiceError(res, error, next); }
+});
+
+router.post('/markets/:marketCode/hub-invoices/operations/:kind/close', ...centralFinance, async(req,res,next)=>{
+  try{
+    const terminal=await withTransaction(client=>hubInvoices.closeOperation(client,{kind:req.params.kind,marketCode:req.params.marketCode,
+      actorId:req.user.id,expectedActor:req.get('X-Finance-Actor'),operationKey:req.get('Idempotency-Key'),body:req.body}),
+      'BEGIN ISOLATION LEVEL READ COMMITTED');
+    res.set('Cache-Control','private, no-store');res.json({terminal});
+  }catch(error){sendInvoiceError(res,error,next);}
 });
 
 module.exports = router;
