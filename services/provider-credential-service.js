@@ -444,6 +444,7 @@ async function status(sourceRef, { q = db, env = process.env } = {}) {
   return {
     source_ref: source.source_ref,
     auth_type: contract.mode,
+    activated_at: row?.activated_at || null,
     configured: state !== 'missing' && state !== 'not_required',
     connected: state === 'valid',
     credential_status: state,

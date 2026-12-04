@@ -1,7 +1,7 @@
 'use strict';
 const path=require('node:path');
 const {test,expect}=require('@playwright/test');
-const ORIGIN='http://komerce.test', V43=path.join(__dirname,'../../public/dashboards/v43');
+const ORIGIN='https://komerce.test', V43=path.join(__dirname,'../../public/dashboards/v43');
 const API='/api/admin/workspaces/sourcing',RUN='KIR-000123';
 const caps={role:'admin',destinations:['sourcing'],markets:[{market_code:'KM'}]};
 const selected={run_ref:RUN,provider:'Fournisseur test',source_ref:'SRC-TEST',started_at:'2026-12-01',sourcing_status:'DONE',accounting:{source_total:7,certified:3,deferred:2,duplicates:1,rejected:1,catalogued:2,action_required:3},action_items:[{supplier_product_id:'ART-TEST',product_name:'Article à examiner',reason:'Donnée fournisseur manquante'}],diagnostics:{provider_runtime_status:'CERTIFIED'},stages:[{key:'SOURCE_CONNECTED',status:'COMPLETED',processed:1,total:1}]};
@@ -20,22 +20,26 @@ async function mount(page,session=caps,deny=false,writeFixture=null){
    if(writeFixture?.candidate&&u.pathname===API+'/candidates/KSC-TEST/confirm-boutique-category'){
     const pair=req.postDataJSON();
     writeFixture.candidate.commercial_taxonomy_review={...pair,status:'CONFIRMED'};
-    return route.fulfill({json:{ok:true,result:{confirmed:true,draft_created:false,next_step:'Compléter la Raffinerie'}}});
+    return route.fulfill({json:{ok:true,action:'confirm_candidate_boutique_category',result:{confirmed:true,draft_created:false,next_step:'Compléter la Raffinerie'}}});
    }
    if(writeFixture&&u.pathname===API+'/import-runs/replay'){
     writeFixture.body=req.postDataJSON();
-    return route.fulfill({json:{ok:true,result:{import_ref:'KSI-000123'}}});
+    if (writeFixture.hold) await writeFixture.hold;
+    return route.fulfill({json:{ok:true,action:'replay_import',result:{import_ref:'KSI-000123'}}});
    }
    return route.fulfill({status:405});
   }
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(deny)return route.fulfill({status:403});
+  if(u.pathname===API+'/operation-actor')return session.sourcingWrite
+   ? route.fulfill({json:{role:session.role,actor:session.actor || 'actor-1'}})
+   : route.fulfill({status:403});
   if(u.pathname===API+'/import-cockpit')return route.fulfill({json:{source_controls:[source],source_requests:[],lots:[{run_ref:RUN}],selected}});
   if(u.pathname===API+'/catalog-suppliers')return route.fulfill({json:[{id:'supplier-1',name:'Central Hub',system_key:'central_hub'}]});
   if(u.pathname===API+'/candidates/KSC-TEST/boutique-category-options')return route.fulfill({json:{
    candidate_ref:'KSC-TEST',categories:[{category:'maison',subcategory:'luminaires',category_label:'Maison',subcategory_label:'Luminaires'}],
   }});
-  if(u.pathname===API)return route.fulfill({json:{summary:{},imports:[],candidates:writeFixture?.candidate?[writeFixture.candidate]:[],suppliers:[],portfolio:{products:[]}}});
+  if(u.pathname===API)return route.fulfill({json:{summary:{},imports:writeFixture?.body?[{import_ref:'KSI-000123'}]:[],candidates:writeFixture?.candidate?[writeFixture.candidate]:[],suppliers:[],portfolio:{products:[]}}});
   if(u.pathname===API+'/import-passages')return route.fulfill({json:{passages:[{run_ref:RUN,source_ref:'SRC-TEST',provider:'Fournisseur test',started_at:'2026-12-01',sourcing_status:'DONE',source_total:7,certified:3,discarded:2,action_required:1,catalogued:2}],offset:0,next_offset:null}});
   if(u.pathname===API+'/import-runs/'+RUN+'/population')return route.fulfill({json:{kind:'received',total:7,listed:1,items:[{supplier_product_id:'ART-TEST',product_name:'Article test',issue_label:'Retenu'}],unlisted:[{label:'Écartés dès la réception',count:6}]}});
   if(u.pathname===API+'/import-runs/'+RUN+'/items/ART-TEST')return route.fulfill({json:{run_ref:RUN,supplier_product_id:'ART-TEST',product_name:'Article test',candidate_ref:'KSC-TEST',product_ref:'KPR-TEST',certification:{outcome:'catalog_imported',sourcing_certified:true}}});
@@ -151,4 +155,35 @@ test('le classement boutique relit la paire exacte et expose la remise partielle
  const mutation=calls.findIndex(call=>call.method==='POST');
  expect(calls[mutation].path).toBe(API+'/candidates/KSC-TEST/confirm-boutique-category');
  expect(calls.slice(mutation+1).some(call=>call.method==='GET'&&call.query==='?candidate_ref=KSC-TEST')).toBe(true);
+});
+
+test('deux onglets Chromium partagent le verrou et le dossier incertain du replay', async ({page,context}) => {
+ const session={role:'sourcing',destinations:['sourcing'],sourcingWrite:true};
+ let release;
+ const first=await mount(page,session,false,{hold:new Promise(resolve=>{release=resolve;})});
+ const secondPage=await context.newPage();
+ const second=await mount(secondPage,session,false,{});
+ async function prepare(frame) {
+  await frame.getByRole('link',{name:'Import manuel'}).click();
+  const panel=frame.locator('#kmc-sourcing-panel-imports');
+  await panel.getByRole('button',{name:'Import manuel'}).click();
+  await panel.getByLabel('Données produit').fill('[{"supplier_product_id":"ART-TEST"}]');
+  await panel.getByLabel('Rejouer les données fournies').check();
+  return panel.getByRole('button',{name:'Vérifier et importer'});
+ }
+ const firstButton=await prepare(first.f);
+ const secondButton=await prepare(second.f);
+ page.once('dialog',dialog=>dialog.accept());
+ const sent=page.waitForRequest(request=>request.url().endsWith('/import-runs/replay'));
+ await firstButton.click();
+ await sent;
+ try {
+  secondPage.once('dialog',dialog=>dialog.accept());
+  await secondButton.click();
+  await expect(second.f.locator('[data-workspace-feedback]')).toContainText('opération Sourcing est en cours');
+  expect(second.calls.every(call=>call.method==='GET')).toBe(true);
+ } finally {
+  release();
+ }
+ await expect(first.f.locator('[data-workspace-feedback]')).toContainText('Import manuel lancé');
 });
