@@ -304,3 +304,24 @@ test('suspension du marché : is_active reste vrai ; mandat indépendant',()=>{
  expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},before)).toBe(true);
  expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},{market,assignment:{id:'other'}})).toBe(false);
 });
+
+test('gestion réseau : demande, accusé et lecture doivent concorder',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',base='/api/market-delegation/markets/KM/network/',market={code:'KM'};
+ const bad={id,name:'Autre',phone:'456',status:'pending'};
+ expect(a.managementPlan('KM','provider',base+'providers/'+id,'PUT',{name:'Demandé'},{provider:bad}).verify({market,providers:[bad]})).toBe(false);
+ expect(a.managementPlan('KM','provider',base+'providers','POST',{name:'Demandé',phone:'123'},{provider:bad}).verify({market,providers:[bad]})).toBe(false);
+ const relay={id,name:'Demandé',phone:'123',address:'Adresse',agent_name:null,island_code:'ANJ',is_active:true};
+ const body={name:' Demandé ',phone:'123',address:'Adresse',agent_name:'',island_code:'anj'};
+ const plan=a.managementPlan('KM','network',base+'relais','POST',body,{relais:relay});
+ expect(plan.verify({market,relais:[relay]})).toBe(true);
+ expect(plan.verify({market,relais:[{...relay,address:'Autre'}]})).toBe(false);
+});
+test('invitation membre existant : union des droits avant et demandés, aucun droit supplémentaire',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',url='/api/market-delegation/markets/KM/team/invitations',market={code:'KM'};
+ const member={membership_id:id,status:'ACTIVE',email:'test@example.invalid',capabilities:['network.read']};
+ const body={email:member.email,capabilities:['team.read']},before={members:[member]};
+ const receipt={kind:'membership',membership:{id},capabilities:member.capabilities};
+ expect(a.managementPlan('KM','team',url,'POST',body,receipt,before).verify({market,members:[member]})).toBe(false);
+ const expected=['network.read','team.read'];
+ expect(a.managementPlan('KM','team',url,'POST',body,{...receipt,capabilities:expected},before).verify({market,members:[{...member,capabilities:expected}]})).toBe(true);
+});

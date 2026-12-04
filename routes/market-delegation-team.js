@@ -93,6 +93,7 @@ router.get('/central/team-matrix', authenticate, requireAdmin, requireDashboardG
 
 router.get('/markets/:marketCode/team', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const result = await withTransaction(async (client) => {
       const authz = await resolveCanonicalMarketRead(resolveAuthorization, client, {
         userId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode, primaryCapability: 'team.read',
@@ -125,6 +126,7 @@ router.get('/markets/:marketCode/team', authenticate, async (req, res, next) => 
 
 router.post('/markets/:marketCode/team/invitations', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const { email, capabilities = [] } = req.body || {};
     const result = await withTransaction(async (client) => {
@@ -187,6 +189,7 @@ router.post('/team/invitations/:token/accept', authenticate, async (req, res, ne
 
 router.put('/markets/:marketCode/team/:membershipId/capabilities', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const capabilities = Array.isArray(req.body?.capabilities) ? req.body.capabilities : null;
     if (!capabilities) {
@@ -220,6 +223,7 @@ router.put('/markets/:marketCode/team/:membershipId/capabilities', authenticate,
 
 router.delete('/markets/:marketCode/team/:membershipId', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const revoked = await withTransaction(async (client) => {
       const authz = await authorization(client, req, 'team.revoke');
       const result = await revokeTeamMember(client, {
@@ -240,6 +244,7 @@ router.delete('/markets/:marketCode/team/:membershipId', authenticate, async (re
 
 router.delete('/markets/:marketCode/team/invitations/:invitationId', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const revoked = await withTransaction(async (client) => {
       const authz = await authorization(client, req, 'team.revoke');
       return revokeInvitation(client, {

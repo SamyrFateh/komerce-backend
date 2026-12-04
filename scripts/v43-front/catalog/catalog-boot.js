@@ -171,16 +171,15 @@
         }catch(e){
           // Even after a lost response, attempt the exact proof; never issue a second POST automatically.
           confirmed=await proof(p);
-          if(!confirmed){
-            if(!replay&&[400,403,404,422].includes(e.status)){storage.removeItem(storeKey);sync();}
-            throw e;
-          }
+          if(!confirmed)throw e; // Absence of proof is not a terminal decision, even on 4xx.
         }
         if(reply){p={...p,ack:true};save(p);}
         if(!confirmed)confirmed=await proof(p);
       }
       if(!confirmed)throw Error('Réception non confirmée. Conservez la clé et relisez avant reprise.');
       await read(base); // refresh the current pool, not a reconstruction of the receipt from its balance
+      await identity();
+      if(JSON.stringify(pending())!==JSON.stringify(p))throw Error('Préparation locale modifiée.');
       storage.removeItem(storeKey);sync();dirty=true;note('Réception relue dans l’audit du marché : '+p.body.proof_ref+'.');
       return confirmed.receipt;
     }

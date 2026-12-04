@@ -89,6 +89,7 @@ function rejectMarketId(body) {
 
 router.get('/markets/:marketCode/network/providers', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const result = await withTransaction(async (client) => {
       const authz = await resolveCanonicalMarketRead(resolveAuthorization, client, {
         userId: req.user.id, actorRole: req.user.role, marketCode: req.params.marketCode,
@@ -111,6 +112,7 @@ router.get('/markets/:marketCode/network/providers', authenticate, async (req, r
 
 router.post('/markets/:marketCode/network/providers', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
     const provider = await withTransaction(client => createProvider(client, {
@@ -129,6 +131,7 @@ router.post('/markets/:marketCode/network/providers', authenticate, async (req, 
 
 router.put('/markets/:marketCode/network/providers/:providerId', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
     const provider = await withTransaction(client => updateProvider(client, {
@@ -152,6 +155,7 @@ router.put('/markets/:marketCode/network/providers/:providerId', authenticate, a
 
 router.post('/markets/:marketCode/network/providers/:providerId/suspend', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const provider = await withTransaction(client => setProviderStatus(client, {
       marketCode: req.params.marketCode,
@@ -169,6 +173,7 @@ router.post('/markets/:marketCode/network/providers/:providerId/suspend', authen
 
 router.post('/markets/:marketCode/network/providers/:providerId/activate', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const provider = await withTransaction(client => setProviderStatus(client, {
       marketCode: req.params.marketCode,

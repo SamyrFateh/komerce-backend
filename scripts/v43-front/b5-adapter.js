@@ -178,7 +178,7 @@ async function load(fetchJson,{caps,id,market='ALL',tab='',selected='',orderRefe
   return{...build({caps,id,market,tab,data}),caps};
 }
 // An existing mutation and the independent canonical read that proves its result.
-function managementPlan(market,kind,url,method,body,receipt){
+function managementPlan(market,kind,url,method,body,receipt,before){
  if(!/^[A-Z]{2}$/.test(market)||!['team','network','provider'].includes(kind))return null;
  const prefix='/api/market-delegation/markets/'+market+'/';
  if(typeof url!=='string'||!url.startsWith(prefix))return null;
@@ -191,7 +191,11 @@ function managementPlan(market,kind,url,method,body,receipt){
    const email=body.email.trim().toLowerCase();
    if(receipt?.kind==='membership'){
     const id=receipt.membership?.id||receipt.membership?.membership_id;
-    return plan('team',['team.invite'],d=>uuid(id)&&d.members?.some(m=>m.membership_id===id&&m.status==='ACTIVE'&&String(m.email).toLowerCase()===email&&set(m.capabilities,receipt.capabilities)));
+    const previous=before?.members?.filter(m=>m.status==='ACTIVE'&&String(m.email).toLowerCase()===email)||[];
+    const expected=previous.length<=1&&Array.isArray(before?.members)&&(!previous.length||Array.isArray(previous[0].capabilities))
+      ? [...new Set([...(previous[0]?.capabilities||[]),...body.capabilities])]:null;
+    return plan('team',['team.invite'],d=>uuid(id)&&expected&&set(receipt.capabilities,expected)&&
+      (!previous.length||previous[0].membership_id===id)&&d.members?.some(m=>m.membership_id===id&&m.status==='ACTIVE'&&String(m.email).toLowerCase()===email&&set(m.capabilities,expected)));
    }
    const id=receipt?.invitation?.id;
    return plan('team',['team.invite'],d=>uuid(id)&&d.invitations?.some(i=>i.id===id&&i.status==='PENDING'&&String(i.email).toLowerCase()===email&&set(i.requested_capabilities,body.capabilities)));
@@ -206,16 +210,22 @@ function managementPlan(market,kind,url,method,body,receipt){
  const relay=p[1]==='relais',provider=p[1]==='providers';
  if((!relay&&!provider)||(kind==='provider'&&!provider))return null;
  const reader='network/'+p[1],field=relay?'relais':'provider',rows=p[1];
+ const normalize=(k,value)=>{const text=String(value??'').trim();return k==='island_code'?text.toUpperCase()||null:['agent_name','island','zone','hours','photo_url'].includes(k)?text||null:text;};
+ const fieldsFor=relay?['name','agent_name','phone','address','island','island_code']:['name','phone'];
+ const matchesFields=(actual,expected)=>actual&&Object.entries(expected).every(([k,v])=>Object.hasOwn(actual,k)&&actual[k]===v);
  if(method==='POST'&&p.length===2){
-  const id=receipt?.[field]?.id;
-  return plan(reader,[relay?'network.create':'provider.manage'],d=>uuid(id)&&d[rows]?.some(x=>x.id===id&&x.name===receipt[field].name&&x.phone===receipt[field].phone&&(relay?x.is_active===true:x.status===receipt[field].status)));
+  if(!body||Object.keys(body).some(k=>!fieldsFor.includes(k)&&body[k]!==undefined)||!['name','phone',...(relay?['address']:[])].every(k=>typeof body[k]==='string'&&body[k].trim()))return null;
+  const id=receipt?.[field]?.id,expected=Object.fromEntries(fieldsFor.filter(k=>body[k]!==undefined).map(k=>[k,normalize(k,body[k])]));
+  return plan(reader,[relay?'network.create':'provider.manage'],d=>uuid(id)&&matchesFields(receipt[field],expected)&&
+    (relay?receipt[field].is_active===true:receipt[field].status==='pending')&&d[rows]?.some(x=>x.id===id&&matchesFields(x,expected)&&(relay?x.is_active===true:x.status==='pending')));
  }
  if(!uuid(p[2]))return null;
  if(method==='PUT'&&p.length===3){
   const fields=Object.keys(body||{});
-  const permitted=relay?['name','agent_name','phone','address','island','island_code']:['name','phone'];
+  const permitted=fieldsFor;
   if(!fields.length||fields.some(k=>!permitted.includes(k)||typeof body[k]!=='string'))return null;
-  return plan(reader,[relay?'network.update':'provider.manage'],d=>receipt?.[field]?.id===p[2]&&d[rows]?.some(x=>x.id===p[2]&&fields.every(k=>Object.hasOwn(receipt[field],k)&&x[k]===receipt[field][k])));
+  const expected=Object.fromEntries(fields.map(k=>[k,normalize(k,body[k])]));
+  return plan(reader,[relay?'network.update':'provider.manage'],d=>receipt?.[field]?.id===p[2]&&matchesFields(receipt[field],expected)&&d[rows]?.some(x=>x.id===p[2]&&matchesFields(x,expected)));
  }
  if(method==='POST'&&p.length===4&&['activate','suspend'].includes(p[3])){
   const active=p[3]==='activate';

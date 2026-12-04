@@ -74,6 +74,7 @@ function rejectMarketId(body) {
 
 router.get('/markets/:marketCode/network/relais', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const result = await withTransaction(async (client) => {
       const authz = await authorizeNetwork(client, {
         actorUserId: req.user.id,
@@ -100,6 +101,7 @@ router.get('/markets/:marketCode/network/relais', authenticate, async (req, res,
 
 router.post('/markets/:marketCode/network/relais', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
     const relais = await withTransaction(client => createRelais(client, {
@@ -127,6 +129,7 @@ router.post('/markets/:marketCode/network/relais', authenticate, async (req, res
 
 router.put('/markets/:marketCode/network/relais/:relaisId', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
     const relais = await withTransaction(client => updateRelais(client, {
@@ -157,6 +160,7 @@ router.put('/markets/:marketCode/network/relais/:relaisId', authenticate, async 
 
 router.get('/markets/:marketCode/network/relais-agents', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const agents = await withTransaction(client => listRelaisAgents(client, {
       marketCode: req.params.marketCode, actorUserId: req.user.id, actorRole: req.user.role,
     }));
@@ -169,6 +173,7 @@ router.get('/markets/:marketCode/network/relais-agents', authenticate, async (re
 
 router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const result = await withTransaction(client => assignAgentToRelais(client, {
       marketCode: req.params.marketCode,
@@ -187,6 +192,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate
 
 router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const relais = await withTransaction(client => setRelaisActive(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,
@@ -203,6 +209,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticat
 
 router.post('/markets/:marketCode/network/relais/:relaisId/activate', authenticate, async (req, res, next) => {
   try {
+    if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     const relais = await withTransaction(client => setRelaisActive(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,

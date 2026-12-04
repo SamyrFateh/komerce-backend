@@ -207,7 +207,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-central-users]');
  if(button&&main.contains(button))void openCentralUsers();
 });
-function openMarketManager(kind,code){
+async function openMarketManager(kind,code){
  // The extracted market dossier identifies its selected market in state.
  if(!code&&id==='markets')code=state?.selected?.code;
  const marketDetails=kind==='provider'&&id==='providers'
@@ -218,13 +218,22 @@ function openMarketManager(kind,code){
  const v=version,dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
  root.className='kmc-workspace';root.setAttribute('aria-live','polite');status.setAttribute('role','status');
  close.type='button';close.className='button';close.textContent='Fermer';
- let active=true,busy=false,uncertain=false;
+ let active=true,busy=false,actor=null,storeKey=null,storage=null,locks=null;
+ const validId=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+ const pending=()=>storage.getItem(storeKey);
+ const pendingMessage=()=>{try{const p=JSON.parse(pending());return 'Décision non confirmée · référence '+(validId(p?.id)?p.id:'non disponible')+' · vérification serveur requise. Aucun nouvel envoi.';}catch{return 'Préparation locale illisible. Aucun nouvel envoi.';}};
+ const identity=async()=>{
+  const response=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'});
+  const me=response.ok?await response.json():null;
+  if(!current()||!validId(me?.id)||(actor&&me.id!==actor))throw Error('Acteur modifié.');
+  return me.id;
+ };
  const current=()=>active&&v===version&&root.isConnected;
  const prefix='/api/market-delegation/markets/'+code+'/';
  const readPaths=kind==='team'?['team']:kind==='provider'?['network/providers']:['network/relais','network/providers','network/relais-agents'];
  const read=async url=>{
   if(!current())throw Error('Contexte fermé ou modifié');
-  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(actor?{'X-Delegation-Actor':actor}:{})}});
   const data=await response.json().catch(()=>null);
   if(!current())throw Error('Contexte fermé ou modifié');
   if(!response.ok||!data)throw Object.assign(Error(data?.error||'Lecture refusée'),{status:response.status,code:data?.code});
@@ -239,28 +248,43 @@ function openMarketManager(kind,code){
    return read(url);
   }
   const plan=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body);
-  if(!plan||busy||uncertain)throw Error('Geste indisponible : relisez le dossier avant reprise.');
+  if(!plan||busy||!storage||!locks||!actor)throw Error('Geste indisponible : protection de reprise requise.');
   busy=true;close.disabled=true;
   try{
-   const fresh=await read(plan.authorityUrl||plan.url);
-   if(!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c)))throw Error('Droits insuffisants.');
-   if(!current())throw Error('Contexte modifié');
-   uncertain=true;
-   const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json'},body:options.body==null?undefined:JSON.stringify(options.body)});
-   const receipt=await response.json().catch(()=>null);
-   if(!current())throw Error('Contexte modifié');
-   if(!response.ok||receipt?.success!==true)throw Object.assign(Error(receipt?.error||'Accusé indisponible'),{status:response.status,code:receipt?.code});
-   const proof=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body,receipt);
-   if(!proof||!(proof.verify(await read(proof.url))))throw Error('Accusé reçu, état non confirmé par la relecture.');
-   uncertain=false;status.textContent='État relu sur le marché '+code+'.';
-   return receipt;
-  }catch(e){if(current())status.textContent=uncertain?'Décision non confirmée. Fermez puis rouvrez le dossier avant toute reprise.':e.message;throw e;}
+   return await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    if(pending())throw Error('Une décision reste à vérifier côté serveur. Aucun nouvel envoi.');
+    const fresh=await read(plan.authorityUrl||plan.url);
+    if(!validId(fresh.assignment_id)||!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c)))throw Error('Droits ou affectation insuffisants.');
+    await identity();
+    const entry={id:window.crypto.randomUUID(),actor,market:code,assignment:fresh.assignment_id,kind,method,url,started:new Date().toISOString()};
+    const serialized=JSON.stringify(entry);
+    storage.setItem(storeKey,serialized);
+    const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':entry.id},body:options.body==null?undefined:JSON.stringify(options.body)});
+    const receipt=await response.json().catch(()=>null);
+    if(!current())throw Error('Contexte modifié');
+    if(!response.ok||receipt?.success!==true)throw Object.assign(Error(receipt?.error||'Accusé indisponible'),{status:response.status,code:receipt?.code});
+    const proof=window.V43B5Adapter.managementPlan(code,kind,url,method,options.body,receipt,fresh);
+    if(!proof||!proof.verify(await read(proof.url)))throw Error('Accusé reçu, état non confirmé par la relecture.');
+    const after=await read(plan.authorityUrl||plan.url);
+    if(after.assignment_id!==fresh.assignment_id||!plan.capabilities.every(c=>after.actor_capabilities?.includes(c)))throw Error('Affectation ou capacité modifiée.');
+    await identity();
+    if(pending()!==serialized)throw Error('Préparation locale modifiée.');
+    storage.removeItem(storeKey);status.textContent='État relu sur le marché '+code+'.';
+    return receipt;
+   });
+  }catch(e){if(current())status.textContent=storage&&pending()?pendingMessage():e.message;throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
  dialog.append(close,status,root);main.append(dialog);dialog.showModal();
+ try{
+  actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
+  if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
+  if(pending())status.textContent=pendingMessage();
+ }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
  component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
  }).catch(()=>{if(current())root.textContent='Gestion indisponible pour ce marché.';});
