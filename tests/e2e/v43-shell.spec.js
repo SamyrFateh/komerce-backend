@@ -18,18 +18,22 @@ const V43 = path.join(__dirname, '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
 test.use({ viewport: { width: 1440, height: 900 } });
 
-async function mount(page, { me, markets, relay, writes = [], assets = V43, pilotRead }) {
+async function mount(page, { me, markets, relay, writes = [], assets = V43, pilotRead, entry = '/admin/v43', caps, reads = [] }) {
   const api = seedToApi(baseSeed);
   await page.route(ORIGIN + '/**', async route => {
     const u = new URL(route.request().url());
     if (route.request().method() !== 'GET') { writes.push(route.request().method() + ' ' + u.pathname); return route.fulfill({ status: 405, body: 'readonly' }); }
-    if (u.pathname === '/admin/v43' || u.pathname.startsWith('/admin/v43/')) return route.fulfill({ contentType: 'text/html', path: path.join(assets, 'index.html') });
+    if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
+    if (['/admin/workspaces/accounting', '/admin/import-runtime', '/admin/pilotage'].includes(u.pathname)) {
+      return route.fulfill({ contentType: 'text/html', body: '<h1>Poste historique</h1>' });
+    }
+    if (u.pathname === '/admin' || u.pathname === '/admin/v43' || u.pathname.startsWith('/admin/v43/')) return route.fulfill({ contentType: 'text/html', path: path.join(assets, 'index.html') });
     if (u.pathname === '/images/Logo_Komerce_white.png' || u.pathname.startsWith('/dashboards/canonical/assets/flags/')) {
       return route.fulfill({ path: path.join(V43, '../..', u.pathname) });
     }
     if (u.pathname.startsWith('/dashboards/v43/')) return route.fulfill({ path: path.join(assets, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname === '/api/auth/me') return route.fulfill({ json: { id: 'f761a3ed-0000-4000-8000-000000000001', role: me, full_name: 'Test Session' } });
-    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me, { markets, relay }); return route.fulfill({ status: c.status, json: c.json }); }
+    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(me, { markets, relay, ...caps }); return route.fulfill({ status: c.status, json: c.json }); }
     if (pilotRead && u.pathname.startsWith('/api/admin/dashboard/unified/market/')) {
       return route.fulfill(pilotRead(u.searchParams.get('period')));
     }
@@ -47,7 +51,7 @@ async function mount(page, { me, markets, relay, writes = [], assets = V43, pilo
     if (u.pathname === '/api/hub/dossier') return route.fulfill({ json: api.dossiers[u.searchParams.get('market')] });
     return route.fulfill({ status: 404, body: '' });
   });
-  await page.goto(ORIGIN + '/admin/v43', { waitUntil: 'domcontentloaded' });
+  await page.goto(ORIGIN + entry, { waitUntil: 'domcontentloaded' });
 }
 const domains = page => page.locator('#km-global-navigation .km-domains button');
 const dests = page => page.locator('#nav .km-destinations button');
@@ -64,6 +68,41 @@ test('admin : shell horizontal unique, 6 domaines, session lue sur le serveur', 
   await expect(page.frameLocator('iframe[title="Pilotage"]').locator('[data-projection="non-projete"]')).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+const profileEntries = [
+  { role: 'finance', fallback: '/admin/workspaces/accounting', title: 'Finance & comptabilité',
+    caps: { financePosting: true, financeMarkets: ['KM'] }, domains: ['Opérations', 'Gestion', 'Aide'] },
+  { role: 'sourcing', fallback: '/admin/import-runtime', title: 'Sourcing & import',
+    caps: { sourcingWrite: true }, domains: ['Opérations', 'Offre', 'Aide'] },
+  { role: 'support', fallback: '/admin/pilotage', title: 'Hub',
+    caps: {}, domains: ['Opérations', 'Aide'] },
+];
+for (const profile of profileEntries) {
+  test(profile.role + ' : entrée historique et destinations V43 vérifiées séparément', async ({ page }) => {
+    const reads = [], writes = [];
+    await mount(page, { me: profile.role, entry: '/admin', markets: ['KM'], caps: profile.caps, reads, writes });
+    await expect(page).toHaveURL(ORIGIN + profile.fallback);
+    expect(reads).toEqual(['/api/auth/me']);
+
+    await page.goto(ORIGIN + '/admin/v43', { waitUntil: 'domcontentloaded' });
+    await expect(domains(page)).toHaveText(profile.domains);
+    await expect(page.locator('iframe.integrated-frame[title=' + JSON.stringify(profile.title) + ']')).toBeVisible();
+    expect(reads).toContain('/api/market-delegation/session/capabilities');
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const [role, caps] of [
+  ['finance', { financePosting: false, financeMarkets: [] }],
+  ['sourcing', { sourcingWrite: false }],
+]) {
+  test(role + ' : aucun poste spécialisé sans autorité serveur', async ({ page }) => {
+    await mount(page, { me: role, markets: ['KM'], caps });
+    await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
+    await expect(page.locator('iframe.integrated-frame[title="Hub"]')).toBeVisible();
+    await expect(page.locator('iframe[src$="/finance/index.html"], iframe[src$="/sourcing/index.html"]')).toHaveCount(0);
+  });
+}
 
 test('navigation entre 3 destinations puis retour avec contexte conservé (marché, période, destination)', async ({ page }) => {
   await mount(page, { me: 'admin' });

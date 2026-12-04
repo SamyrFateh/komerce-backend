@@ -67,3 +67,7 @@ Onze contrôles Chromium sur les fixtures existantes. La comparaison alignée s�
 Les quatre autres vues Finance restent mesurées en brut dans cette campagne. Les écarts de l'en-tête et de la zone plus large d'Expéditions restent visibles dans les mesures séparées. Aucun de ces chiffres n'est un seuil de certification.
 
 Les quatre lanceurs de démonstration « Tester le poste Transitaire » sont classés non applicables dans la matrice. L'ouverture de l'outil d'import manuel Sourcing est renseignée comme navigation raccordée, avec contrôle d'accès direct et sans mutation à l'ouverture.
+
+### Contrôle Chromium des portes
+
+Cinq scénarios isolés reproduisent la navigation. Sur `/admin`, Finance, Sourcing et Support prennent encore leur repli historique. Sur `/admin/v43`, Finance avec grant ouvre Finance & comptabilité, Sourcing avec grant ouvre Sourcing & import, Support ouvre le Hub et dispose d'Aide. Sans autorité Finance ou Sourcing, le poste spécialisé n'est ni affiché ni monté. Les projections navigateur sont construites par le véritable sélecteur serveur de destinations avec des données simulées. Les scénarios démontrent l'entrée et le montage, aucun parcours métier complet ni retrait de repli.
