@@ -106,6 +106,13 @@ test('l’entrée standard des commandes masque le contrôle G01, la recette le 
   const orders='/dashboards/v43/orders/index.html';
   await mount(page,core,orders);
   await expect(page.getByText(ref,{exact:true})).toBeVisible();
+  for(const name of ['Bloquées','Paiement en attente','Historique']){
+    await page.getByRole('button',{name,exact:true}).click();
+    await expect(page.locator('[data-projection="non-projete"]')).toBeVisible();
+    await expect(page.getByText(ref,{exact:true})).toHaveCount(0);
+  }
+  await page.getByRole('button',{name:'Toutes',exact:true}).click();
+  await expect(page.getByText(ref,{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
   await page.goto(origin+orders+'?recette=1');
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toBeVisible();
