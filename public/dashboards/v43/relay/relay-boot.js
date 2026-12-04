@@ -9,15 +9,15 @@
   };
   const denied = () => { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle ou cette affectation n’a pas accès au Comptoir Relais.</p></section>'; };
   try {
-    const state = await window.V43RelayAdapter.load(fetchJson);
-    if (state.denied) { denied(); return; }
     const query = location.search ? new URLSearchParams(location.search) : null;
     const step = query?.get('recette');
-    if (query?.has('recette')) {
-      const market = query.get('market'), order = query.get('order');
+    const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
+    if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
+    const state = await window.V43RelayAdapter.load(fetchJson, recipe);
+    if (state.denied) { denied(); return; }
+    if (recipe) {
+      const { market, order } = recipe;
       const R = state._relay;
-      const exact = R.marketCodes.includes(market) && R.orders.some(item => item.market === market && item.ref === order);
-      if (!exact || !['G09','G10'].includes(step)) { denied(); return; }
       if (step === 'G09') {
         const shipment = R.kombox?.markets[market]?.shipments.find(item => item.reference === query.get('shipment'));
         if (!shipment?.boxes.some(box => box.ref === query.get('box') && box.orders.some(item => item.ref === order))) { denied(); return; }
@@ -82,7 +82,7 @@
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson);
+      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe);
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }
@@ -92,6 +92,7 @@
         (previous.workspace?.markets[market] && !next?.workspace?.markets[market]))) {
         throw new Error('Lectures du comptoir incomplètes.');
       }
+      if (recipe) fresh._context.market = recipe.market;
       if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, fresh);

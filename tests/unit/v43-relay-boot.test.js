@@ -175,8 +175,71 @@ test.each([404,410])('confirmation perdue puis session %s : le comptoir périmé
   expect(t.calls).toEqual(['confirm','read']);
 });
 
-test('la recette Relais vérifie le couple exact avant d’ouvrir l’onglet sans déclencher le writer',()=>{
- const source=require('fs').readFileSync(require.resolve('../../public/dashboards/v43/relay/relay-boot.js'),'utf8');
- expect(source).toContain("box.ref === query.get('box') && box.orders.some(item => item.ref === order)");
- expect(source).toContain('R.orders.some(item => item.market === market && item.ref === order)');
+
+describe('recette Relais avec le véritable adaptateur de lecture', () => {
+  const adapter = require('../../scripts/v43-front/relay-adapter.js');
+  const latest = Array.from({ length: 50 }, (_, i) => ({
+    id: 'recent-' + i, reference: 'K' + i, market_code: 'KM', relais_nom: 'Relais A',
+  }));
+  const exact = { id: 'old', reference: 'KOLDER', market_code: 'KM', relais_nom: 'Relais A' };
+
+  async function open(step, result, box = 'BOX') {
+    const click = jest.fn();
+    const status = { setAttribute: jest.fn() };
+    const app = {
+      innerHTML: '', before: jest.fn(),
+      querySelector: selector => selector.startsWith('[data-do="v43-tab"]') ? { click: () => click(selector) } : null,
+    };
+    const other = {};
+    const document = {
+      getElementById: id => id === 'app' ? app : other,
+      createElement: () => status,
+      addEventListener: jest.fn(),
+    };
+    const caps = { role: 'agent_relais', destinations: ['relay'], relay: { relais_id: 'r1', market_code: 'KM', name: 'Relais A' } };
+    const manifest = { market: { code: 'KM' }, shipments: [{
+      reference: 'EXP', boxes: [{ reference: 'BOX', orders: [{ reference: exact.reference }] }],
+    }] };
+    const fetch = jest.fn(async url => ({
+      ok: true, json: async () => {
+        if (url.endsWith('/session/capabilities')) return caps;
+        if (url === '/api/relay/orders?limit=50') return { orders: latest };
+        if (url.startsWith('/api/relay/orders?market=')) return { orders: result };
+        if (url.endsWith('/relay-shipments')) return manifest;
+        return {};
+      },
+    }));
+    const window = {
+      V43RelayAdapter: adapter, V43HubRender: jest.fn(), V43RelaySession: {},
+      parent: { postMessage: jest.fn() },
+    };
+    await vm.runInNewContext(source, {
+      window, document, fetch, URLSearchParams, MutationObserver: class { observe() {} },
+      location: { origin: 'https://test.invalid', search: '?recette=' + step + '&market=KM&order=KOLDER&shipment=EXP&box=' + box },
+    });
+    expect(fetch).toHaveBeenCalledWith('/api/relay/orders?market=KM&reference=KOLDER&limit=100', expect.any(Object));
+    expect(fetch.mock.calls.every(([, options]) => !options.method || options.method === 'GET')).toBe(true);
+    return { window, app, click, status, fetch };
+  }
+
+  test.each([['G09', 'tri'], ['G10', 'pickup']])('%s ouvre la commande autorisée hors des 50 premières', async (step, tab) => {
+    const { window, click, status } = await open(step, [{ ...exact, reference: 'KOLDER-OTHER' }, exact]);
+    const [state] = window.V43HubRender.mock.calls[0];
+    expect(state._relay.orders.map(row => row.ref)).toEqual([exact, ...latest].map(row => row.reference));
+    expect(click).toHaveBeenCalledWith('[data-do="v43-tab"][data-id="' + tab + '"]');
+    expect(status.textContent).toContain('KM · KOLDER');
+  });
+
+  test.each([
+    ['G09', [], 'BOX'],
+    ['G10', [{ ...exact, relais_nom: 'Autre relais' }], 'BOX'],
+    ['G10', [{ ...exact, market_code: 'CG' }], 'BOX'],
+    ['G10', [{ ...exact, reference: 'KOLDER-OTHER' }], 'BOX'],
+    ['G09', [exact], 'AUTRE-BOX'],
+  ])('%s refuse un dossier hors périmètre, divergent ou absent', async (step, result, box) => {
+    const { app, window, click } = await open(step, result, box);
+    expect(app.innerHTML).toContain('Poste non disponible');
+    expect(window.V43HubRender).not.toHaveBeenCalled();
+    expect(click).not.toHaveBeenCalled();
+  });
 });
