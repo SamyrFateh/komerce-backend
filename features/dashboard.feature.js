@@ -673,6 +673,7 @@ module.exports = {
       // B5 : sources servies du générateur
       'dashboards/v43/b5-adapter.js',
       'dashboards/v43/b5-boot.js',
+      'dashboards/v43/b5-legacy-frame.js',
       'dashboards/v43/docs/index.html',
       'dashboards/v43/docs/b5-reference.js',
       'dashboards/v43/docs/provenance.json',
