@@ -15,3 +15,16 @@
 Après fusion initiale et déploiement coordonné, relever le SHA effectif du backend, puis rejouer les neuf scénarios du §6 de l’audit. Pour chaque acteur, relever le marché, les références liées, la requête issue de l’interface, le résultat serveur, la relecture et les effets associés dans les espaces habilités. Les fournisseurs externes doivent être en mode test. Le guide existant doit laisser les écritures dans les postes métier et distinguer enregistrement, émission, acquittement applicatif et preuve externe.
 
 La continuité Finance, Sourcing et Support depuis `/admin`, le recadrage pixel, la réconciliation individuelle des 422 gestes et la contre-revue Opus restent à établir.
+
+## Mesure pilote Hub après le lot D
+
+Sur Chromium Linux, données issues du même seed de référence, viewport 1440 × 900. Deux captures par vue : page entière avec le bandeau, puis tableau complet `#app .board` depuis son origine propre. Le recadrage sépare le déplacement du tableau des différences dans ses cartes. Les différences de taille restent comptées. Le rapport `parite.json` conserve les coordonnées et les deux mesures.
+
+| Vue | Écart brut | Décalage vertical du tableau | Écart du tableau aligné |
+| --- | ---: | ---: | ---: |
+| Hub Direction | 35,695 % | −40,6 px | 14,432 % |
+| Hub Agent | 40,868 % | −36,3 px | 19,357 % |
+
+Ces écarts résiduels restent à qualifier. Les deux tests produisent des mesures, sans seuil de certification. Les autres écrans et les dossiers intérieurs doivent encore recevoir des régions homologues vérifiées.
+
+La matrice contient 422 identifiants distincts. Les lignes G0292, G0308, G0338 et G0353 reprennent les raccordements et preuves ciblées des gestes exacts. La mention « écriture raccordée » ne certifie pas la transaction sur staging. Le titre du module embarqué vient de l'inventaire de la référence et certaines actions du Hub y figurent sous le titre Comptoir Relais. Le poste autorisé est indiqué par la colonne Rôles.
