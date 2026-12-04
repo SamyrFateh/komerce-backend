@@ -49,3 +49,21 @@ Même protocole à 1440 × 900. Le tableau complet des Alertes et le graphe ou l
 | Finance | `/admin/workspaces/accounting`. Lecteurs Synthèse, Journal, Rapprochements, Pièces justificatives et Garde des espèces. Le règlement fournisseur est monté par `mountSupplierPayments`. | Comparer les routes, les dossiers et les droits des gestes F1–F4, dont règlement et preuve de reprise, en session Finance via `/admin`. |
 | Sourcing | `/admin/import-runtime`. Cockpit des imports, suivi d'exécutions, actions sur sources, premier import, lien vers la saisie manuelle. Certaines actions, dont la révocation d'identifiants, sont réservées à l'admin. | Faire correspondre chaque opération accessible au rôle Sourcing avec S1–S3 et vérifier les refus admin-only dans le même contexte. |
 | Support | `/admin/pilotage`. La politique de navigation historique donne notamment accès à « Hub · Tous les marchés ». V43 projette Hub en consultation et Documentation pour ce rôle. | Vérifier les destinations et gestes historiques effectivement accessibles sous une session Support complète avant de modifier l'entrée. |
+
+## Mesures Pilotage, Commerce, Finance et Expéditions
+
+Onze contrôles Chromium sur les fixtures existantes. La comparaison alignée sélectionne le premier bloc d'indicateurs ou le premier panneau homologue. Elle ne s'étend pas aux autres panneaux. Les chiffres bruts gardent les différences de structure et de position.
+
+| Vue | Écart brut | Région alignée | Écart aligné |
+| --- | ---: | --- | ---: |
+| Pilotage | 21,060 % | Priorités immédiates | 5,818 % |
+| Commerce | 15,534 % | Ventes et demande | 6,037 % |
+| Finance, Synthèse | 16,337 % | Bloc d'indicateurs cash | 1,601 % |
+| Expéditions, En transit | 78,402 % | Premier panneau | 2,711 % |
+| Expéditions, En douane | 77,008 % | Premier panneau | 1,892 % |
+| Expéditions, Manifestes et preuves | 77,081 % | Premier panneau | 2,828 % |
+| Expéditions, Coûts documentés | 74,501 % | Premier panneau | 0,623 % |
+
+Les quatre autres vues Finance restent mesurées en brut dans cette campagne. Les écarts de l'en-tête et de la zone plus large d'Expéditions restent visibles dans les mesures séparées. Aucun de ces chiffres n'est un seuil de certification.
+
+Les quatre lanceurs de démonstration « Tester le poste Transitaire » sont classés non applicables dans la matrice. L'ouverture de l'outil d'import manuel Sourcing est renseignée comme navigation raccordée, avec contrôle d'accès direct et sans mutation à l'ouverture.

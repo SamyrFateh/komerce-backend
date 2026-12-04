@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mountPilot, pilotFromMaquette } = require('./pixel-v43/app-kpi');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -71,7 +71,8 @@ test('parité pixel pilot', async ({ browser }) => {
     await pa.locator('.v4-kpi').first().waitFor();
     for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
     const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'pilot--page.diff.png'));
-    results.push({ id: 'pilot/page', statut: 'mesuré', ...r });
+    const contenu = await compareRegion(pm, pa, ':nth-match(#main .grid:has(.v4-kpi), 1)', path.join(OUT, 'pilot--indicateurs.diff.png'));
+    results.push({ id: 'pilot/page', statut: 'mesuré', verdict: 'écart à qualifier', ...r, contenu });
   } finally { await c1.close(); await c2.close(); }
 });
 test.afterAll(() => {

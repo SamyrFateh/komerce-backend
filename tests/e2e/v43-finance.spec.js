@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mount, seedWorkspace } = require('./pixel-v43/app-eco-finance');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}'; // bandeau « MAQUETTE INTÉGRÉE » et pied de gouvernance : annotations de la maquette, absentes du front
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -121,7 +121,8 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
       await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
       const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'finance--' + t.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'finance/' + t, statut: 'mesuré', ...r });
+      const contenu = t === 'Synthèse' ? await compareRegion(pm, pa, ':nth-match(#main .grid:has([data-kpi="cash"]), 1)', path.join(OUT, 'finance--synthese-indicateurs.diff.png')) : null;
+      results.push({ id: 'finance/' + t, statut: 'mesuré', verdict: 'écart à qualifier', ...r, ...(contenu ? { contenu } : {}) });
     } finally { await c1.close(); await c2.close(); }
   });
 }

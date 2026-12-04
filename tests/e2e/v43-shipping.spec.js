@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mountShipping, shippingRowsFromMaquette } = require('./pixel-v43/app-shipping');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -77,8 +77,11 @@ for (const sc of [{ id: 'En transit', tab: 'En transit' }, { id: 'En douane', ta
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
       // Recadrage identique des deux côtés : zone de contenu = de l'onglet actif au bas du panneau ; l'entête est mesurée à part. Hors zone (chrome de démonstration, résidus nommés) : bandeau « MAQUETTE INTÉGRÉE », lanceur « Tester le poste Transitaire », pied « #5315 · L3 » (aucun masque de contenu).
       const zone = p => p.evaluate(() => { const a = document.querySelector('#main .tabs').getBoundingClientRect(), z = document.querySelector('#main .panel:last-of-type, #main .panel').getBoundingClientRect(), panels = [...document.querySelectorAll('#main .panel')], l = panels[panels.length - 1].getBoundingClientRect(); return { x: a.left + scrollX, y: a.top + scrollY, width: a.width, height: l.bottom - a.top }; }).then(clip => p.screenshot({ fullPage: true, clip }));
+      const slug = 'shipping--' + sc.id.replace(/[^\w]+/g, '-');
+      const raw = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, slug + '--brut.diff.png'));
+      const contenu = await compareRegion(pm, pa, ':nth-match(#main .panel, 1)', path.join(OUT, slug + '--panneau.diff.png'));
       const r = compare(await zone(pm), await zone(pa), path.join(OUT, 'shipping--' + sc.id.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'shipping/' + sc.id, statut: 'mesuré (zone de contenu recadrée)', ...r });
+      results.push({ id: 'shipping/' + sc.id, statut: 'mesuré (zone de contenu recadrée)', ...r, brut: raw, contenu });
       const rh = compare(await shoot(pm, '#main .heading'), await shoot(pa, '#main .heading'), path.join(OUT, 'shipping--' + sc.id.replace(/[^\w]+/g, '-') + '--entete.diff.png'));
       results.push({ id: 'shipping/' + sc.id + '/entête', statut: 'mesuré', ...rh });
     } finally { await c1.close(); await c2.close(); }
