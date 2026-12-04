@@ -8,8 +8,44 @@
     return r.json();
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Finance non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux lectures financières.</p></section>'; };
-  let tab = 'Synthèse', state = null, busy = false, posting = false;
+  let tab = 'Synthèse', state = null, busy = false, posting = false, legacyLoading = false;
   let pspMonth = new Date().toISOString().slice(0, 7);
+  // The historical factories render with V43 classes and do not inject styles.
+  // Mount only into the explicitly opened local panel.
+  const legacyScripts = new Map();
+  function loadLegacy(panel, url) {
+    if (!legacyScripts.has(url)) {
+      const promise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = url;
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); reject(Error('Contrôleur indisponible')); };
+        panel.appendChild(script);
+      });
+      legacyScripts.set(url, promise);
+      promise.catch(() => legacyScripts.delete(url));
+    }
+    return legacyScripts.get(url);
+  }
+  function mountLegacyPanel(host, url, mount, failure) {
+    const panel = host?.closest('details[data-v43-finance-legacy]');
+    if (!panel) return;
+    let mounted = false, loading = false;
+    const open = async () => {
+      if (!panel.open || mounted || loading || !host.isConnected || legacyLoading) return;
+      loading = true; legacyLoading = true;
+      try {
+        await loadLegacy(panel, url);
+        if (!host.isConnected) return;
+        await mount();
+        mounted = true;
+      } catch {
+        if (host.isConnected) host.textContent = failure;
+      } finally { loading = false; legacyLoading = false; }
+    };
+    panel.addEventListener('toggle', open);
+    // Closing a panel must not cancel an in-flight write or its readback.
+  }
   const draw = () => {
     main.dataset.compactMarket = state.market;
     window.V43FinanceViews.render(main, state, tab, pspMonth);
@@ -57,26 +93,28 @@
     }
     if (tab === 'Gérer les remises' && state.workspace && state.market !== 'ALL') {
       const host=main.querySelector('#v43-custody-actions');
-      const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
-      if(host && mount)void mount({root:host,document,fetch,marketCode:state.market,
-        confirm:window.confirm.bind(window),prompt:window.prompt.bind(window),
-        onCentralDecision:()=>{if(!posting&&!busy){tab='Contre-écritures de garde';draw();}},
-        recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID()},
-        onBusyChange:value=>{posting=value;}}).catch(()=>{
-          if(host.isConnected)host.textContent='Garde non disponible ou accès refusé.';
-        });
+      const market = state.market;
+      mountLegacyPanel(host, '/dashboards/canonical/js/finance-accounting-workspace.js', async () => {
+        const mount=window.KomerceCanonicalFinanceAccountingWorkspace?.mountCustodyActions;
+        if (!mount) throw Error('Contrôleur de garde indisponible');
+        await mount({root:host,document,fetch,marketCode:market,
+          confirm:window.confirm.bind(window),prompt:window.prompt.bind(window),
+          onCentralDecision:()=>{if(!posting&&!busy&&!legacyLoading){tab='Contre-écritures de garde';draw();}},
+          recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID()},
+          onBusyChange:value=>{posting=value;}});
+      }, 'Garde non disponible ou accès refusé.');
       return;
     }
     if (tab !== 'À valider' || state.role !== 'finance' || state.caps?.financePosting !== true) return;
     const host = main.querySelector('#v43-supplier-payments');
     if (!host) return;
-    const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
-    if (!mount) { host.textContent = 'File Finance indisponible.'; return; }
-    void mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
-      recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window)},
-      onBusyChange: value => { posting = value; } }).catch(() => {
-        if (host.isConnected) host.textContent = 'Lecture de la file Finance impossible.';
-      });
+    mountLegacyPanel(host, '/dashboards/canonical/js/finance-journal-workspace.js', async () => {
+      const mount = window.KomerceCanonicalFinanceJournalWorkspace?.mountSupplierPayments;
+      if (!mount) throw Error('File Finance indisponible');
+      await mount({ root: host, document, fetch, user: { role: state.role }, variant: 'v43',
+        recoveryOptions:{storage:window.localStorage,locks:window.navigator.locks,uuid:()=>window.crypto.randomUUID(),confirm:window.confirm.bind(window)},
+        onBusyChange: value => { posting = value; } });
+    }, 'Lecture de la file Finance impossible.');
   };
   async function loadCurrent(page = 1) {
     try {
@@ -95,7 +133,7 @@
     if (state.role === 'finance' && state.caps?.financePosting === true) tab = 'À valider';
     draw();
     document.addEventListener('click', async ev => {
-      if (busy || posting) return;
+      if (busy || posting || legacyLoading) return;
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const metric = ev.target.closest && ev.target.closest('[data-km-metric]');
@@ -112,7 +150,7 @@
     });
     document.addEventListener('change', async ev => {
       if (!ev.target) return;
-      if (busy || posting) { if(ev.target.id==='market')ev.target.value=state.market; return; }
+      if (busy || posting || legacyLoading) { if(ev.target.id==='market')ev.target.value=state.market; return; }
       if (ev.target.id === 'psp-month') {
         const m = ev.target.value;
         if (!['PSP', 'Détail PSP'].includes(tab) || !state.rights.central || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return;

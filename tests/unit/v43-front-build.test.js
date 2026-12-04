@@ -59,7 +59,7 @@ describe('build V43 déterministe', () => {
       expect(page).toContain('<details data-v43-sourcing-panel class="v43-legacy-panel">');
       expect(page).not.toContain('<iframe');
       expect(page).toContain('sourcing-reference.js');
-      for(const html of [page,alias,read(root,'sourcing/tools-legacy.html')]) expect(()=>assertNoCanonicalAssets('test',html)).not.toThrow();
+      for(const html of [page,alias,read(root,'sourcing/tools-legacy.html'),read(root,'finance/index.html')]) expect(()=>assertNoCanonicalAssets('test',html)).not.toThrow();
     }
     expect(()=>assertNoCanonicalAssets('test','<script src="/dashboards/canonical/js/a.js"></script>')).toThrow();
   });

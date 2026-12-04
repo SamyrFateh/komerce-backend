@@ -20,14 +20,15 @@ test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
 const tab = async (page, label) => {
   if (label === 'Journal & pièces' || label.startsWith('Détail')) {
-    await page.locator('details summary', { hasText: 'Autres actions' }).click();
+    await page.locator('#other-actions details > summary').click();
     await page.locator('details button[data-tab="' + label + '"]').click();
   } else await page.locator('.tabs button', { hasText: label }).click();
 };
 
 for (const financePosting of [true, false]) {
   test('Finance depuis /admin : ' + (financePosting ? 'file centrale et journal' : 'journal délégué sans règlement'), async ({ page }) => {
-    const reads = [], writes = [];
+    const reads = [], writes = [], assets = [];
+    page.on('request',req=>{if(/\/dashboards\/canonical\/js\/finance-(?:journal|accounting)-workspace\.js$/.test(new URL(req.url()).pathname)) assets.push(req.url());});
     await mount(page, 'finance', {
       role: 'finance', entry: '/admin', markets: ['KM', 'CM'], reads, writes,
       caps: { financePosting, financeMarkets: ['KM'] },
@@ -35,8 +36,24 @@ for (const financePosting of [true, false]) {
     await expect(page).toHaveURL(/\/admin$/);
     const frame = page.frameLocator('iframe[title="Finance & comptabilité"]');
     const queue = frame.getByRole('heading', { name: 'Règlements fournisseurs — Finance centrale' });
-    if (financePosting) await expect(queue).toBeVisible();
-    await frame.locator('details').filter({ hasText: 'Autres actions' }).locator('summary').click();
+    await expect(frame.locator('#main .tabs')).toBeVisible();
+    expect(assets).toEqual([]);
+    expect(reads.some(url => url.includes('/finance-queue'))).toBe(false);
+    const supplier = frame.locator('details[data-v43-finance-legacy="supplier"]');
+    if (financePosting) {
+      await expect(supplier).not.toHaveAttribute('open','');
+      await supplier.locator('summary').click();
+      await expect(queue).toBeVisible();
+      expect(assets).toHaveLength(1);
+      const count = reads.filter(url=>url.includes('/finance-queue')).length;
+      await supplier.locator('summary').click();
+      await expect(queue).not.toBeVisible();
+      await supplier.locator('summary').click();
+      await expect(queue).toBeVisible();
+      expect(reads.filter(url=>url.includes('/finance-queue'))).toHaveLength(count);
+      expect(assets).toHaveLength(1);
+    } else await expect(supplier).toHaveCount(0);
+    await frame.locator('#other-actions details > summary').click();
     await frame.getByRole('button', { name: 'Journal & pièces', exact: true }).click();
     await expect(frame.getByRole('heading', { name: 'Mouvements', exact: true })).toBeVisible();
     await expect(frame.getByText('REC-1', { exact: true })).toBeVisible();
@@ -46,6 +63,24 @@ for (const financePosting of [true, false]) {
     expect(writes).toEqual([]);
   });
 }
+
+test('Finance : les remises historiques ne chargent leur contrôleur et autorité que sur ouverture explicite', async ({ page }) => {
+  const reads=[], writes=[], assets=[];
+  page.on('request',req=>{if(new URL(req.url()).pathname.endsWith('/finance-accounting-workspace.js')) assets.push(req.url());});
+  await mount(page,'finance',{role:'admin',reads,writes});
+  await expect(page.locator('#main')).toContainText('Flux financiers');
+  await page.locator('#other-actions details > summary').click();
+  await page.locator('#other-actions button[data-tab="Gérer les remises"]').click();
+  const panel=page.locator('details[data-v43-finance-legacy="custody"]');
+  await expect(panel).toBeVisible();
+  expect(assets).toEqual([]);
+  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(false);
+  await panel.locator('summary').click();
+  await expect(panel).toContainText('Garde non disponible ou accès refusé.');
+  expect(assets).toHaveLength(1);
+  expect(reads.some(url=>url.includes('/custody/actions'))).toBe(true);
+  expect(writes).toEqual([]);
+});
 
 test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
