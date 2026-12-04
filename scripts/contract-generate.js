@@ -200,6 +200,8 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/admin/dashboard/finance/market/{marketCode}', method: 'get', schema: null },
   // LOT 3A — Canonical Order 360
   { prefix: '/api/admin/entities/orders/{orderReference}', method: 'get', schema: null },
+  { prefix: '/api/admin/entities/checkout-observation/{marketCode}', method: 'get', schema: null },
+  { prefix: '/api/market-delegation/management/recovery/cancel', method: 'post', schema: null },
   // LOT 3B — Canonical Client 360
   { prefix: '/api/admin/entities/clients/{clientPhone}', method: 'get', schema: null },
   // LOT 3C — Canonical Product 360
@@ -995,6 +997,9 @@ const KNOWN_RESPONSES = {
     ], source: 'test' },
   },
 
+  '/api/admin/entities/checkout-observation/{marketCode}': {
+    get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'test' },
+  },
   // V43 private communications registry, observed in communications-registry-route.test.js.
   '/api/admin/communications': {
     get: { fields: ['records','total','limit','offset','market_code','coverage'], source: 'test' },

@@ -41,6 +41,123 @@
       (session.role==='admin'&&session.central===true||
         session.role==='market_operator'&&market.capabilities?.includes(stock?'operations.read':'finance.read'));
   }
+  // G01 is independent of an already-created order. Exact idempotency key and
+  // buyer are entered in memory, never appended to a URL or persisted.
+  function checkoutInput(value){
+    const parts=String(value||'').trim().split('|');
+    if(parts.length!==3||!allowedClientId(parts[0])||!/^[A-Za-z0-9._:-]{8,128}$/.test(parts[1])||
+      !['cash_relais','stripe_eur','mobile_money','paypal_eur'].includes(parts[2]))return null;
+    return {buyer:parts[0],key:parts[1],rail:parts[2]};
+  }
+  function notificationEvidence(rows){
+    if(!Array.isArray(rows))return '<p>Notifications non projetées.</p>';
+    if(!rows.length)return '<p>Aucune notification dans la projection lue.</p>';
+    return '<ul>'+rows.map(n=>{
+      const ack=typeof n.acknowledged_at==='string'&&Number.isFinite(Date.parse(n.acknowledged_at))&&['acknowledged','resolved'].includes(n.status);
+      return '<li>'+esc(n.event_key)+' · '+esc(n.title)+' · enregistrée '+esc(n.created_at)+' · '+esc(n.status)
+        +' · '+(ack?'Acquittement applicatif du compte destinataire : '+esc(n.acknowledged_at):'Acquittement client non établi')+'</li>';
+    }).join('')+'</ul><p>L’acquittement applicatif est distinct de la livraison d’un SMS, d’un WhatsApp ou de la lecture physique sur un téléphone.</p>';
+  }
+  async function observeCheckout(code){
+    let input=null,before=null,latest=null,busy=false,closed=false,controller=null,principal=null,message='';
+    const fingerprint=(actor,session)=>JSON.stringify([actor.id,session.role,session.central,session.destinations?.slice().sort(),session.markets?.some(m=>m.market_code===code)??false,session.markets?.find(m=>m.market_code===code)?.capabilities?.slice().sort()]);
+    const allowed=session=>observationAllowed(session,code)&&session.markets?.some(m=>m.market_code===code);
+    const valid=(data,p)=>data?.market_code===code&&data.buyer_id===p.buyer&&data.checkout_key===p.key&&
+      (data.state==='NOT_OBSERVED'&&data.order===null||data.state==='COMMITTED'&&allowedReference(data.order?.reference)&&data.order.payment_mode===p.rail&&data.order.simulation_scope===null);
+    const card=(title,snap)=>{
+      if(!snap)return '<section class="panel"><h2>'+esc(title)+'</h2><p>Non établi.</p></section>';
+      const d=snap.data,o=d.order;
+      return '<section class="panel"><h2>'+esc(title)+'</h2><p>Lecture '+esc(snap.started)+' → '+esc(snap.at)+'</p>'
+        +(o?'<dl><dt>Commande corrélée</dt><dd>'+esc(o.reference)+'</dd><dt>Rail</dt><dd>'+esc(o.payment_mode)+'</dd><dt>État</dt><dd>'+esc(o.status)+'</dd><dt>Paiement</dt><dd>'+esc(o.payment_status)+'</dd></dl>'
+          :'<p>Aucune commande COMMITTED corrélée visible sur ce marché au moment de la lecture. Ne prouve pas une non-exécution définitive.</p>')+'</section>';
+    };
+    const effectCard=(label,effect,render)=>{
+      if(effect?.state!=='read')return '<section class="panel"><h2>'+esc(label)+'</h2><p>'+esc(effect?.state==='forbidden'?'Lecture non autorisée.':'Lecture indisponible ou divergente.')+'</p></section>';
+      return '<section class="panel"><h2>'+esc(label)+'</h2><p>Lecture '+esc(effect.started)+' → '+esc(effect.at)+'</p>'+render(effect.value)+'</section>';
+    };
+    async function readEffects(session,reference,signal){
+      const isCentral=session.role==='admin'&&session.central===true,caps=session.markets?.find(m=>m.market_code===code)?.capabilities||[];
+      const source=async(allowed,read)=>{
+        if(!allowed)return {state:'forbidden'};
+        const started=new Date().toISOString();
+        try{return {state:'read',value:await read(),started,at:new Date().toISOString()};}catch{return {state:'unavailable'};}
+      };
+      const [hub,ops,comms]=await Promise.all([
+        source(session.destinations.includes('hub'),async()=>{
+          const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
+          if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error();
+          const row=d.orders.find(row=>row.reference===reference&&row.market===code);
+          return row?{current_phase:row.current_phase}:null;
+        }),
+        source(session.destinations.includes('ops')&&(isCentral||caps.includes('operations.read')),async()=>{
+          const d=await request('/api/admin/dashboard/operations/market/'+encodeURIComponent(code),signal),c=d.control_chain;
+          if(d.scope?.mode!=='market'||d.scope.market?.code!==code||!Array.isArray(c?.orders)||c.population?.simulation_scope!=='real_only')throw Error();
+          const row=c.orders.find(row=>row.order_reference===reference);
+          return row?{stage:row.stage,health:row.health}:null;
+        }),
+        source(session.destinations.includes('communications')&&(isCentral||caps.includes('client.read')),async()=>{
+          const d=await request('/api/admin/communications?market='+encodeURIComponent(code)+'&order_reference='+encodeURIComponent(reference)+'&limit=100&offset=0',signal);
+          if(d.market_code!==code||!Array.isArray(d.records)||!Number.isSafeInteger(d.total)||d.total<d.records.length||d.records.some(row=>row.market_code!==code||row.order_reference!==reference))throw Error();
+          return {records:d.records,total:d.total};
+        })
+      ]);
+      return {hub,ops,comms};
+    }
+    function draw(){
+      main.innerHTML='<h1>G01 · avant création de commande</h1><p>Marché '+esc(code)+' · lecture seule · véritable checkout client</p>'
+        +(!input?'<form data-checkout-observation-form><label>Référence G01 fournie par le client <input name="checkout_reference" autocomplete="off" required maxlength="180"></label><button>Relire la préparation</button></form><p>Dans le checkout client, activer le mode de recette explicite puis utiliser « Préparer la référence de recette G01 ». Ajouter ?recette_checkout=1 à l’adresse de la boutique pour afficher ce contrôle explicite. Ne confirmer qu’après avoir figé l’avant.</p>'
+          :'<p>Rail préparé : '+esc(input.rail)+' · référence verrouillée dans cette fenêtre</p><button type="button" data-checkout-read '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-checkout-before '+(!latest||latest.data.state!=='NOT_OBSERVED'||before||busy?'disabled':'')+'>Figer l’avant</button> <button type="button" data-checkout-reset '+(busy?'disabled':'')+'>Changer de préparation</button>')
+        +'<p role="status">'+esc(message)+'</p>'+card('Avant',before)+card('Dernière lecture',latest)
+        +(latest?.detail?'<section class="panel"><h2>Historique commande</h2><ul>'+((latest.detail.timeline||latest.detail.history||[]).map(h=>'<li>'+esc(h.status||h.event||h.event_type)+' · '+esc(h.created_at||h.at)+'</li>').join('')||'<li>Historique non projeté dans cette lecture.</li>')+'</ul></section><section class="panel"><h2>Notifications client</h2>'+notificationEvidence(latest.detail.notifications)+'</section>':'')
+        +(latest?.effects?effectCard('Hub · tableau réel',latest.effects.hub,d=>d?'<p>Jalon '+esc(d.current_phase)+'</p>':'<p>Référence absente du tableau lu ; absence non concluante.</p>')
+          +effectCard('Opérations · chaîne réelle',latest.effects.ops,d=>d?'<p>Jalon '+esc(d.stage)+' · santé '+esc(d.health)+'</p>':'<p>Référence absente de la projection lue ; absence non concluante.</p>')
+          +effectCard('Documents & notifications · registre',latest.effects.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+d.records.map(r=>'<li>'+esc(r.kind)+' · '+esc(r.event)+' · '+esc(r.channel)+' · '+esc(r.state)+' · émission '+esc(r.emitted_at)+'</li>').join('')+'</ul><p>Ce registre ne prouve pas la réception externe.</p>'):'')
+        +(latest?.data.state==='COMMITTED'&&before?'<p>Commit de création observé après la baseline. L’encaissement dépend du statut de paiement relu ; aucune certification automatique.</p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(latest.data.order.reference)+'&amp;market='+encodeURIComponent(code)+'">Ouvrir les projections systémiques de la commande</a>':'');
+    }
+    async function read(){
+      if(!input||busy||closed)return;
+      busy=true;latest=null;message='Relecture…';draw();
+      controller=new AbortController();const {signal}=controller,started=new Date().toISOString(),p=input;
+      try{
+        const session=await request('/api/market-delegation/session/capabilities',signal),actor=await request('/api/auth/me',signal);
+        if(!allowed(session)||!allowedClientId(actor?.id)||actor.role!==session.role)throw Error();
+        const response=await fetch('/api/admin/entities/checkout-observation/'+encodeURIComponent(code),{credentials:'same-origin',cache:'no-store',signal,
+          headers:{Accept:'application/json','X-Checkout-Observation-Buyer':p.buyer,'X-Checkout-Observation-Key':p.key}});
+        const data=response.ok?await response.json():null;
+        if(!valid(data,p))throw Error();
+        let detail=null,effects=null;
+        if(data.state==='COMMITTED'){
+          [detail,effects]=await Promise.all([request('/api/admin/entities/orders/'+encodeURIComponent(data.order.reference),signal),readEffects(session,data.order.reference,signal)]);
+          if(detail.order?.reference!==data.order.reference||detail.order.market?.code!==code||detail.order.payment?.mode!==p.rail||detail.order.simulation_scope!==null)throw Error();
+        }
+        const end=await request('/api/market-delegation/session/capabilities',signal),current=await request('/api/auth/me',signal);
+        const authority=fingerprint(actor,session);
+        if(!allowed(end)||current.id!==actor.id||current.role!==end.role||authority!==fingerprint(current,end))throw Error();
+        if(closed||signal.aborted||p!==input)return;
+        if(principal!==null&&principal!==authority)before=null;
+        principal=authority;latest={data,detail,effects,started,at:new Date().toISOString()};
+        message=data.state==='COMMITTED'?(before?'Commande retrouvée par la clé exacte.':'Commande déjà créée : aucun avant création ne peut être figé.'):'Aucune création corrélée observée à cet instant.';
+      }catch{latest=null;before=null;principal=null;message='Identité, autorité, rail ou lecture divergents. Baseline effacée.';}
+      finally{busy=false;if(!closed)draw();}
+    }
+    main.addEventListener('submit',event=>{
+      if(!event.target.matches('[data-checkout-observation-form]'))return;
+      event.preventDefault();if(busy||closed||input)return;
+      input=checkoutInput(event.target.elements.checkout_reference.value);
+      if(!input){message='Référence G01 invalide.';draw();return;}
+      void read();
+    });
+    main.addEventListener('click',event=>{
+      if(closed||busy)return;
+      if(event.target.closest('[data-checkout-read]'))void read();
+      if(event.target.closest('[data-checkout-before]')&&!before&&latest?.data.state==='NOT_OBSERVED'){
+        before=latest;message='Avant figé. Le client peut maintenant effectuer le geste dans son checkout réel.';draw();
+      }
+      if(event.target.closest('[data-checkout-reset]')){input=null;before=null;latest=null;principal=null;message='';draw();}
+    });
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();input=null;before=null;latest=null;principal=null;main.innerHTML='';});
+    draw();
+  }
   async function observeObject(kind, reference, code) {
     const allowed = session => objectAllowed(session,kind,code);
     const readObject = async (signal) => {
@@ -109,7 +226,7 @@
     let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
     // Guidance only; no capability or business writer is inferred from this catalog.
     const steps=[
-      ['G01','Commande et encaissement','Client · boutique','Commande existante et rail de paiement identifié','Commande, paiement, historique et notification si prévue'],
+      ['G01','Commande et encaissement','Client · boutique','Checkout exact préparé dans la fenêtre G01 ou commande déjà créée','Commande, paiement, historique et notification si prévue'],
       ['G02','Engagement et transmission achat','Responsable Hub · Achats','PO liée et engagement autorisé','PO, envoi, Hub et Opérations'],
       ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
       ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, références de paiement, preuves et consignations autorisées'],
@@ -195,7 +312,7 @@
       const canCompare=comparable();
       return '<section class="panel"><h2>Parcours guidé · '+esc(step)+'</h2><label for="observe-step">Étape à observer</label> <select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1])+'</option>').join('')+'</select>'
         +table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])
-        +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. G01 observe une commande existante, pas sa création avant existence.</p>'
+        +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. Pour la création avant existence, utilisez la fenêtre G01 indépendante depuis la liste Commandes.</p>'
         +'<p>1. Relire et figer l’avant. 2. Effectuer un seul geste dans le poste autorisé. 3. Relire les effets. 4. Saisir un constat humain.</p>'
         +(before?'<p>Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner l’observation et effacer l’avant / le constat</button>':'')
         +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
@@ -211,7 +328,7 @@
         +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button></div><p role="status">'+esc(message)+'</p>'
         +(latest?'<p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
-        +card('Notifications client (enregistrées)',latest.order,d=>Array.isArray(d.notifications)?'<ul>'+lines(d.notifications,['event_key','title','status','created_at'])+'</ul><p>Un enregistrement ne prouve pas la réception sur le téléphone du client.</p>':'<p>Non projeté.</p>')
+        +card('Notifications client · enregistrement et acquittement',latest.order,d=>notificationEvidence(d.notifications))
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
@@ -413,7 +530,9 @@
     }).join(''):'';
     const objectGuide=objectForms?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
-    const body=direct+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    const checkoutScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
+    const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
+    const body=direct+checkoutGuide+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -567,6 +686,10 @@
   });
   if(window.parent===window&&orders&&typeof location!=='undefined'&&location.search){
     const params=new URLSearchParams(location.search),reference=params.get('observe'),code=params.get('market');
+    if(params.has('observe_checkout')){
+      if(!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)||!caps.markets?.some(m=>m.market_code===code)){main.textContent='Observation non autorisée.';return;}
+      await observeCheckout(code);return;
+    }
     if(params.has('observe_object')){
       const kind=params.get('observe_object'), ref=params.get('reference');
       const validRef=kind==='deposit'?allowedReference(ref):allowedClientId(ref);

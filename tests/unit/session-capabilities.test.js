@@ -53,6 +53,7 @@ test('admin : 20 destinations, marchés affectés, en lecture seule', async () =
   expect(r.status).toBe(200);
   expect(r.body.central).toBe(true);
   expect(r.body.destinations).toHaveLength(20);
+  expect(r.body.contextual).toEqual(['purchase']);
   expect(r.body.markets.map(m => m.market_code)).toEqual(['CM', 'KM']);
   expect(r.headers['cache-control']).toBe('private, no-store');
   expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
