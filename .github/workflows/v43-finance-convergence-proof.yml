@@ -68,6 +68,7 @@ jobs:
           node scripts/registry-doc-check.js --strict
       - name: Convergence governance and exact security inventory
         run: |
+          npm run arch:gen
           node scripts/arch-header-sql-check.js
           npm run security:360:check
   unit:
