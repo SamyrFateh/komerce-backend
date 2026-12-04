@@ -146,3 +146,64 @@ test('les liens des deux contrôleurs restent dans le cadre Sourcing', () => {
     .toBe('/dashboards/v43/sourcing/tools.html?candidate_ref=KSC-01');
   expect(toolDestination('https://outside.test/admin/import-runtime', origin)).toBeNull();
 });
+
+test('une preuve d’un ancien import ne clôture pas un nouvel import incertain de la même source', async () => {
+  const { fetch, send, mount, stored } = setup();
+  const secondTab = mount();
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(importAck())
+    .mockResolvedValueOnce(Response.json({}, { status: 403 }));
+  expect((await send(source + '/import-now', post)).status).toBe(502);
+  const oldId = stored().id;
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(runRead());
+  expect(await secondTab.recheck(oldId)).toBe(true);
+  fetch.mockResolvedValueOnce(authority()).mockRejectedValueOnce(Error('connection'));
+  expect((await secondTab(source + '/import-now', post)).status).toBe(502);
+  const uncertain = stored();
+  expect(uncertain.id).not.toBe(oldId);
+  expect(uncertain.state).toBe('uncertain');
+  const before = fetch.mock.calls.length;
+  expect(await send.recheck(oldId)).toBe(false);
+  expect(await send.recheck()).toBe(false);
+  expect(stored()).toEqual(uncertain);
+  expect(fetch).toHaveBeenCalledTimes(before);
+});
+
+test.each([
+  ['update', 'update_candidate', { purchase_price: 12 }, { purchase_price: 99 }],
+  ['reject', 'reject_candidate', { reason: ' Produit incomplet ' }, { state: 'rejected', rejected_reason: 'Autre motif' }],
+])('un accusé divergent pour %s ne permet aucune reprise', async (verb, action, body, result) => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(ack(action, result))
+    .mockResolvedValueOnce(Response.json({ candidates: [{ candidate_ref: 'KSC-01', ...result }] }));
+  expect((await send(api + '/candidates/KSC-01/' + verb, { ...post, body: JSON.stringify(body) })).status).toBe(502);
+  expect(stored()).toMatchObject({ state: 'uncertain', target: 'KSC-01' });
+  expect(stored().proofs).toBeUndefined();
+  expect(await send.recheck()).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('la relecture du rejet compare le motif soumis après le trim canonique', async () => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority())
+    .mockResolvedValueOnce(ack('reject_candidate', { state: 'rejected', rejected_reason: 'Produit incomplet' }))
+    .mockResolvedValueOnce(Response.json({ candidates: [
+      { candidate_ref: 'KSC-01', state: 'rejected', rejected_reason: 'Autre motif' },
+    ] }));
+  expect((await send(api + '/candidates/KSC-01/reject', { ...post, body: '{"reason":" Produit incomplet "}' })).status).toBe(502);
+  expect(stored().state).toBe('acknowledged');
+  fetch.mockResolvedValueOnce(authority()).mockResolvedValueOnce(Response.json({ candidates: [
+    { candidate_ref: 'KSC-01', state: 'rejected', rejected_reason: 'Produit incomplet' },
+  ] }));
+  expect(await send.recheck()).toBe(true);
+});
+
+test('effacer le libellé personnalisé relit sa valeur nulle même si le libellé affiché a un repli', async () => {
+  const { fetch, send, stored } = setup();
+  fetch.mockResolvedValueOnce(authority())
+    .mockResolvedValueOnce(ack('update_source', { source_ref: 'api:cj', label: null }))
+    .mockResolvedValueOnce(Response.json({ source_controls: [
+      { source_ref: 'api:cj', label: 'CJ', display_name: null },
+    ] }));
+  expect((await send(source, { method: 'PATCH', body: '{"label":"  "}' })).ok).toBe(true);
+  expect(stored()).toBeNull();
+});

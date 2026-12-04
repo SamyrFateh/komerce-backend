@@ -306,6 +306,7 @@ function projectSourceControl(source) {
   return {
     source_ref: source.source_ref,
     label: source.label || source.adapter_type || source.source_ref,
+    display_name: source.display_name ?? null,
     supplier_name: source.supplier_name || null,
     autopilot_enabled: Boolean(source.autopilot_enabled),
     autopilot_ready: autopilotReady,

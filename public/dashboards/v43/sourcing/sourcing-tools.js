@@ -30,6 +30,16 @@
     ? row('/import-runs/' + id, null, 'run_ref', id, { ...(source ? { source_ref: source } : {}), ...(pipeline ? { 'diagnostics.pipeline_status': pipeline } : {}) })
     : null;
 
+  // Reproduit uniquement les normalisations documentées des writers.
+  const squash = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const withFields = (proof, submitted) => ({ ...proof, submitted });
+  const selectedFields = (body, normalizers) => Object.fromEntries(
+    Object.entries(normalizers).filter(([field]) => own(body, field))
+      .map(([field, normalize]) => [field, normalize(body[field])])
+  );
+  const sameEntry = (left, right) => Boolean(left?.id && right?.id
+    && ['id', 'actor', 'action', 'target', 'state'].every(key => left[key] === right[key]));
+
   // Chaque entrée décrit la projection canonique à relire avant de rendre le succès au contrôleur.
   function operationFor(method, path) {
     const [family, id, verb, leaf] = path.slice(API.length + 1).split('/').map(decodeURIComponent);
@@ -50,11 +60,16 @@
     if (family === 'sources' && id === 'requests' && !leaf) {
       const action = { POST: 'request_source_connector', PATCH: 'update_source_request', DELETE: 'delete_source_request' }[method];
       if (!action || (isPost ? Boolean(verb) : !ref(verb))) return null;
-      return { kind: 'request', target: verb, action, proof: result => ({
-        ...row(COCKPIT, 'source_requests', 'request_ref', verb || result.request_ref),
-        absent: method === 'DELETE',
-        fields: method === 'DELETE' ? null : ['provider_name', 'requested_label', 'reference_url', 'status'],
-      }) };
+      return { kind: 'request', target: verb, action, proof: (result, body) => {
+        const proof = row(COCKPIT, 'source_requests', 'request_ref', verb || result.request_ref);
+        if (method === 'DELETE') return { ...proof, absent: true };
+        const normalizeReference = value => squash(value) || null;
+        return withFields(proof, isPost ? {
+          provider_name: squash(body.provider_name),
+          requested_label: squash(body.requested_label) || squash(body.provider_name),
+          reference_url: normalizeReference(body.reference_url),
+        } : selectedFields(body, { requested_label: squash, reference_url: normalizeReference }));
+      } };
     }
     if (family === 'sources' && ref(id)) {
       const actions = {
@@ -74,7 +89,10 @@
         'import-now': ['import_source_now', r => runRow(r.run_ref, id, r.pipeline_status)],
       };
       if (method === 'PATCH' && !verb) return { kind: 'source', target: id, action: 'update_source',
-        proof: () => ({ ...sourceRow(id), fields: ['label'] }) };
+        proof: (result, body) => ({
+          ...withFields(sourceRow(id), { display_name: squash(body.label) || null }),
+          receiptFields: { display_name: result.label },
+        }) };
       if (!isPost) return null;
       if (verb === 'capabilities' && ['discovery', 'sync', 'import', 'production'].includes(leaf)) {
         return { kind: 'source', target: id, action: 'set_provider_capability',
@@ -98,7 +116,7 @@
     if (isPost && family === 'candidates' && ref(id) && !leaf) {
       const candidate = checks => row('?candidate_ref=' + encodeURIComponent(id), 'candidates', 'candidate_ref', id, checks);
       const actions = {
-        update: ['update_candidate', (_, body) => ({ ...candidate(), fields: Object.keys(body) })],
+        update: ['update_candidate', (_, body) => withFields(candidate(), body)],
         scan: ['scan_candidate', r => r.scan_at && candidate({ scan_at: r.scan_at, state: r.state })],
         'resolve-category': ['resolve_candidate_category', (r, body) => candidate({
           komerce_category: body.category_key, state: r.state, 'scan_result.sourcing_decision': r.scan?.decision,
@@ -111,7 +129,7 @@
         })],
         promote: ['promote_candidate', r => ref(r.product_ref) && candidate({ product_ref: r.product_ref, state: 'imported_to_catalog' })],
         watchlist: ['watchlist_candidate', () => candidate({ state: 'watchlist' })],
-        reject: ['reject_candidate', () => ({ ...candidate({ state: 'rejected' }), fields: ['rejected_reason'] })],
+        reject: ['reject_candidate', (_, body) => withFields(candidate({ state: 'rejected' }), { rejected_reason: String(body.reason || '').trim() || null })],
       };
       if (own(actions, verb)) return { kind: 'candidate', target: id, action: actions[verb][0], proof: actions[verb][1] };
     }
@@ -120,13 +138,20 @@
       if (action && (!id || ref(id))) return { kind: 'supplier', target: id, action, proof: (r, body) => {
         const proof = row(WORKSPACE, 'suppliers', 'partner_ref', id || r.partner_ref, { partner_type: 'sourcing' });
         if (verb === 'activate' || verb === 'deactivate') proof.checks.is_active = verb === 'activate';
-        else proof.fields = Object.keys(body).filter(field => field !== 'partner_type');
+        else {
+          const { partner_type: _, ...submitted } = body;
+          return withFields(proof, submitted);
+        }
         return proof;
       } };
     }
     if (isPost && family === 'products' && ref(id) && verb === 'update' && !leaf) {
-      return { kind: 'product', target: id, action: 'update_sourcing_product', proof: (_, body) => ({
-        ...row(WORKSPACE, 'portfolio.products', 'product_ref', id), fields: Object.keys(body), values: body,
+      return { kind: 'product', target: id, action: 'update_sourcing_product', proof: (result, body) => ({
+        ...withFields(row(WORKSPACE, 'portfolio.products', 'product_ref', id), {
+          ...body,
+          ...(own(body, 'weight_g') && { weight_g: Number(body.weight_g) > 0 ? Math.round((Number(body.weight_g) / 1000) * 100) * 10 : null }),
+        }),
+        receiptFields: result.product,
       }) };
     }
     return null;
@@ -173,8 +198,9 @@
     const busy = () => refusal('Une opération Sourcing est en cours ou son résultat reste à vérifier.', 409);
     const unverified = () => refusal('Résultat non vérifié. Relisez la preuve du geste avant toute nouvelle écriture.', 502);
 
-    async function reconcile(proofs) {
+    async function reconcile(entry, proofs) {
       if (!proofs?.length || !await observe(fetch, origin, user.actor, proofs)) return false;
+      if (!sameEntry(journal.get(), entry)) return false;
       journal.clear();
       transientProof = null;
       notify(null);
@@ -197,11 +223,12 @@
       try {
         return await exclusive(async () => {
           if (journal.get()) return busy();
+          transientProof = null;
           if (await loadActor(fetch, user.role) !== user.actor || !user.actor) {
             return refusal('Session Sourcing différente ou habilitation révoquée.', 403);
           }
           const body = JSON.parse(options.body || '{}');
-          const entry = { actor: user.actor, kind: operation.kind, action: operation.action,
+          const entry = { id: root.crypto.randomUUID(), actor: user.actor, kind: operation.kind, action: operation.action,
             target: operation.target || null, state: 'prepared', started: new Date().toISOString() };
           journal.save(entry);
           try {
@@ -212,7 +239,7 @@
             if (!response.ok) {
               // Ce code provient de la garde exécutée avant le writer.
               if (receipt?.code === 'sourcing_actor_changed' || receipt?.code === 'sourcing_global_access_denied') {
-                journal.clear();
+                if (sameEntry(journal.get(), entry)) journal.clear();
                 return response;
               }
               entry.status = response.status;
@@ -230,16 +257,15 @@
             if (operation.target && key && own(result, key) && result[key] !== operation.target) throw Error();
             const proofs = [operation.proof(result, body)].flat();
             if (proofs.some(proof => !proof || !ref(proof.id))) throw Error();
-            const canPersist = proofs.every(proof => !proof.fields?.length)
+            const canPersist = proofs.every(proof => !proof.submitted)
               && !['confirm_candidate_boutique_category', 'resolve_candidate_category'].includes(operation.action);
             for (const proof of proofs) {
-              for (const field of proof.fields || []) {
-                const expected = (proof.values || result)[field];
-                if (expected === undefined) throw Error();
+              for (const [field, expected] of Object.entries(proof.submitted || {})) {
+                if (expected === undefined || !same((proof.receiptFields || result)[field], expected)) throw Error();
                 proof.checks[field] = expected;
               }
-              delete proof.fields;
-              delete proof.values;
+              delete proof.submitted;
+              delete proof.receiptFields;
               if (Object.values(proof.checks).includes(undefined)) throw Error();
             }
             entry.target ||= proofs[0].id;
@@ -247,8 +273,8 @@
             entry.state = 'acknowledged';
             if (canPersist) entry.proofs = proofs;
             journal.save(entry);
-            transientProof = proofs;
-            if (await reconcile(proofs)) return response;
+            transientProof = { entry, proofs };
+            if (await reconcile(entry, proofs)) return response;
           } catch {
             // Le serveur peut avoir exécuté le geste avant une déconnexion ou un rechargement.
           }
@@ -262,13 +288,16 @@
       }
     }
 
-    request.recheck = async () => {
+    request.recheck = async (displayedId) => {
       if (!locks || !journal) return false;
       try {
         return Boolean(await exclusive(async () => {
           const entry = journal.get();
-          if (entry?.actor !== user.actor || await loadActor(fetch, user.role) !== user.actor) return false;
-          return reconcile(entry.proofs || transientProof);
+          if (!sameEntry(entry, transientProof?.entry)) transientProof = null;
+          if (!entry?.id || entry.state !== 'acknowledged' || entry.actor !== user.actor
+            || (displayedId !== undefined && displayedId !== entry.id)
+            || await loadActor(fetch, user.role) !== user.actor) return false;
+          return reconcile(entry, entry.proofs || transientProof?.proofs);
         }));
       } catch { return false; }
     };
@@ -311,6 +340,7 @@
       warning.append(detail, recheck);
       host.before(warning);
       const notify = entry => {
+        recheck.dataset.operationId = entry?.id || '';
         warning.hidden = !entry;
         if (!entry) return;
         const ownEntry = entry.actor === actor;
@@ -322,7 +352,7 @@
       };
       const request = scopedFetch(fetch, origin, user, journal, win.navigator.locks, notify);
       recheck.addEventListener('click', async () => {
-        if (!await request.recheck()) detail.textContent += ' La preuve exacte reste indisponible.';
+        if (!await request.recheck(recheck.dataset.operationId)) detail.textContent += ' La preuve exacte reste indisponible.';
       });
       win.addEventListener('storage', event => { if (event.key === LOCK) notify(journal.get()); });
       notify(journal.get());
