@@ -1,0 +1,49 @@
+name: V43 — Chromium integrated acceptance evidence
+on:
+  pull_request:
+    branches:
+      - feat/v43-r1-raccordement-integral
+    paths:
+      - '.github/workflows/v43-chromium-integrated-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      NODE_ENV: test
+      KOMERCE_DISABLE_CRONS: 'true'
+      PIXEL_V43: '1'
+      PIXEL_V43_B4_OUT: ${{ github.workspace }}/.v43-proof/b4
+      PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/.v43-proof/results.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '820b64348d3fbb3a53c327b6f744eef0affe1e0b'
+      - name: Verify the exact green convergence SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "820b64348d3fbb3a53c327b6f744eef0affe1e0b"
+          mkdir -p .v43-proof/b4
+          git rev-parse HEAD > .v43-proof/sha.txt
+          rm -f docs/recette/v43-r1/pixel/parite.json
+          find docs/recette/v43-r1/pixel -type f -name '*.diff.png' -delete
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: All 19 V43 registered browser specifications — simulated API, no retries
+        run: npx playwright test tests/e2e/v43-*.spec.js --workers=1 --retries=0 --trace=retain-on-failure --reporter=list,json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v43-chromium-820b6434
+          path: |
+            .v43-proof/
+            docs/recette/v43-r1/pixel/
+            .playwright-output/
+          include-hidden-files: true
+          if-no-files-found: warn
