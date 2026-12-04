@@ -154,6 +154,20 @@ async function relayAgentAuthority(db,{marketCode,actorUserId,actorRole,expected
 async function canInviteRelayAgent(db,args){
   try{await relayAgentAuthority(db,args);return true;}catch(e){if([400,403,404,409].includes(e.status))return false;throw e;}
 }
+// Read only: a committed invitation audit proves identity creation, not email delivery.
+// Absence is never a terminal refusal (the request may still be in flight).
+async function readRelayInvitationRecovery(executor,{marketCode,relaisId,actorUserId,actorRole,expectedActor,expectedAssignment,correlationId}){
+  const db=requireExecutor(executor);
+  if(expectedActor!==actorUserId||![relaisId,expectedAssignment,correlationId].every(v=>typeof v==='string'&&UUID.test(v)))
+    throw invitationError('RELAY_INVITE_PREPARATION','Préparation de reprise invalide.',400);
+  const scope=await relayAgentAuthority(db,{marketCode,actorUserId,actorRole,expectedAssignment});
+  const {rows}=await db.query("SELECT payload_after FROM market_delegation_audit WHERE action='NETWORK_RELAIS_AGENT_INVITED' AND actor_user_id=$1 AND market_id=$2 AND assignment_id=$3 AND correlation_id=$4",[actorUserId,scope.market_id,scope.assignment_id,correlationId]);
+  if(!rows.length)return {market:{code:scope.market_code},assignment_id:scope.assignment_id,invitation_recovery:null};
+  const fact=rows[0].payload_after;
+  if(rows.length!==1||!fact||fact.relais_id!==relaisId||fact.assignment_id!==scope.assignment_id||fact.correlation_id!==correlationId||fact.role!=='agent_relais'||![fact.user_id,fact.membership_id].every(v=>typeof v==='string'&&UUID.test(v)))
+    throw invitationError('RELAY_INVITE_CONFLICT','Preuve de reprise divergente.',409);
+  return {market:{code:scope.market_code},assignment_id:scope.assignment_id,invitation_recovery:{state:'COMMITTED',actor_id:actorUserId,correlation_id:correlationId,assignment_id:scope.assignment_id,relais_id:relaisId,user_id:fact.user_id,membership_id:fact.membership_id,role:'agent_relais',invitation_sent:null}};
+}
 async function inviteRelayAgent(executor,{marketCode,relaisId,actorUserId,actorRole,expectedActor,expectedAssignment,correlationId,body}){
   const db=requireExecutor(executor);
   if(expectedActor!==actorUserId||!UUID.test(String(expectedAssignment||''))||!UUID.test(String(correlationId||''))||!UUID.test(String(relaisId||'')))
@@ -253,6 +267,7 @@ module.exports = {
   assignAgentToRelais,
   inviteRelayAgent,
   canInviteRelayAgent,
+  readRelayInvitationRecovery,
   resolveActiveAssignmentByMarketCode,
   resolveAuthorization,
   listRelais,

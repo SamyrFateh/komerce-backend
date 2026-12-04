@@ -36,6 +36,7 @@ const {
   assignAgentToRelais,
   inviteRelayAgent,
   canInviteRelayAgent,
+  readRelayInvitationRecovery,
 } = require('../services/market-delegation-network-service');
 
 function correlationId(req) {
@@ -78,6 +79,11 @@ function rejectMarketId(body) {
 router.get('/markets/:marketCode/network/relais', authenticate, async (req, res, next) => {
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
+    if(req.headers?.['x-recovery-relay']!==undefined){
+      const recovery=await withTransaction(client=>readRelayInvitationRecovery(client,{marketCode:req.params.marketCode,relaisId:req.headers['x-recovery-relay'],actorUserId:req.user.id,actorRole:req.user.role,expectedActor:req.headers['x-delegation-actor'],expectedAssignment:req.headers['x-delegation-assignment'],correlationId:req.headers['x-correlation-id']}));
+      res.set('Cache-Control','private, no-store');
+      return res.json(recovery);
+    }
     const result = await withTransaction(async (client) => {
       const authz = await authorizeNetwork(client, {
         actorUserId: req.user.id,

@@ -71,3 +71,59 @@ test('réception : 400/403/404/422 sans preuve conservent la même clé',async()
 test('réception : identité modifiée après relecture du pool interdit la libération',async()=>{
  const x=fixture(),a=local(x);await a.open();await error(a.post);a.proof();a.change();await a.resume();expect(x.mem.size).toBe(1);expect(a.posts()).toBe(1);
 });
+
+// Actual extracted transport; all external dependencies are simulated.
+async function relayRecoveryFixture(source,adapter,mk,fixture,response,error,actor,assignment,operation,id,assert){
+ const x=fixture(),main=mk('main');main.querySelector=()=>main.children.find(n=>n.open)||null;
+ let request,posts=0,mode='absent',currentActor=actor;
+ const url='/api/market-delegation/markets/KM/network/relais/'+id+'/agents/invite';
+ const key='km-v43-management:'+actor;
+ const fact={state:'COMMITTED',actor_id:actor,correlation_id:operation,assignment_id:assignment,relais_id:id,user_id:id,membership_id:assignment,role:'agent_relais',invitation_sent:null};
+ const body={full_name:'Test',email:'private@example.invalid'};
+ const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>operation}};
+ const fetch=async(u,o)=>{
+  if(u==='/api/auth/me')return response({id:currentActor,role:'market_operator'});
+  if(o.method==='POST'){posts++;throw Error('lost');}
+  if(o.headers?.['X-Recovery-Relay']){
+   assert(u.endsWith('/network/relais')&&!o.method&&o.headers['X-Correlation-Id']===operation&&o.headers['X-Delegation-Assignment']===assignment,'exact GET');
+   if(mode==='denied')return response({},403);
+   if(mode==='changed')currentActor=id;
+   return response({market:{code:'KM'},assignment_id:assignment,invitation_recovery:mode==='absent'?null:mode==='wrong'?{...fact,relais_id:actor}:fact});
+  }
+  return response({market:{code:'KM'},assignment_id:assignment,actor_capabilities:['network.update'],can_invite_agent:true});
+ };
+ const start=source.indexOf('async function openMarketManager('),end=source.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
+ const open=new Function('window','document','main','state','id','version','fetch','draw',source.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
+ await open('network','KM');await error(()=>request(url,{method:'POST',body}));
+ const saved=x.storage.getItem(key);assert(posts===1&&saved&&!saved.includes(body.email),'journal without personal data');
+ main.querySelector().close();await open('network','KM');
+ const button=main.querySelector().children.find(n=>n.textContent==='Relire la preuve de création');
+ assert(button&&!button.hidden,'reopen recovery');
+ for(const m of ['absent','wrong','denied','changed']){
+  mode=m;await button.listeners.click();assert(x.storage.getItem(key)===saved&&posts===1,'preserved '+m);currentActor=actor;
+ }
+ mode='committed';await button.listeners.click();assert(x.storage.getItem(key)===null&&posts===1&&button.hidden,'exact audit releases once');
+ assert(main.querySelector().children.some(n=>n.textContent?.includes('réception du lien non établis')),'no email claim');
+}
+test('A3 : preuve de création relais après perte de réponse, lecture seule et refus conservatoires',async()=>{
+ await relayRecoveryFixture(read('scripts/v43-front/b5-boot.js'),adapter,mk,fixture,response,error,actor,assignment,operation,id,(ok,msg)=>{if(!ok)throw Error(msg);});
+});
+
+async function relayAuditFixture(source,assert){
+ const start=source.indexOf('async function readRelayInvitationRecovery('),end=source.indexOf('\nasync function inviteRelayAgent(',start);
+ const U='11111111-1111-4111-8111-111111111111',A='22222222-2222-4222-8222-222222222222',R='33333333-3333-4333-8333-333333333333',K='44444444-4444-4444-8444-444444444444',M='55555555-5555-4555-8555-555555555555';
+ let rows=[{payload_after:{relais_id:R,assignment_id:A,correlation_id:K,role:'agent_relais',user_id:U,membership_id:M,digest:'PRIVATE',email:'PRIVATE'}}],queries=[],denied=false;
+ const reader=Function('requireExecutor','UUID','invitationError','relayAgentAuthority',source.slice(start,end)+'\nreturn readRelayInvitationRecovery;')(x=>x,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,(code,msg,status)=>Object.assign(Error(msg),{code,status}),async()=>{if(denied)throw Error('denied');return {market_code:'KM',market_id:M,assignment_id:A};});
+ const db={query:async(sql,params)=>{queries.push({sql,params});return {rows};}};
+ const args={marketCode:'KM',relaisId:R,actorUserId:U,actorRole:'market_operator',expectedActor:U,expectedAssignment:A,correlationId:K};
+ const err=async f=>{try{await f();return false;}catch{return true;}};
+ const fact=await reader(db,args);
+ assert(fact.invitation_recovery.state==='COMMITTED','committed');assert(fact.invitation_recovery.invitation_sent===null,'email unknown');assert(!JSON.stringify(fact).includes('PRIVATE'),'no private data');assert(JSON.stringify(queries[0].params)===JSON.stringify([U,M,A,K]),'scope');assert(queries[0].sql.startsWith('SELECT'),'read only');
+ rows=[];assert((await reader(db,args)).invitation_recovery===null,'absence');assert(await err(()=>reader(db,{...args,expectedActor:R})),'actor');
+ denied=true;assert(await err(()=>reader(db,args)),'authority');denied=false;
+ rows=[{payload_after:{...fact.invitation_recovery,relais_id:M}}];assert(await err(()=>reader(db,args)),'relay');
+ rows=[{payload_after:fact.invitation_recovery},{payload_after:fact.invitation_recovery}];assert(await err(()=>reader(db,args)),'duplicate');
+}
+test('A3 : audit relais terminal exact et aucune donnée personnelle projetée',async()=>{
+ await relayAuditFixture(read('services/market-delegation-network-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});

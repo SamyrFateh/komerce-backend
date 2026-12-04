@@ -307,6 +307,37 @@ async function openMarketManager(kind,code){
   if(url!=='/api/admin/dashboard/context'&&url!==prefix+'network/relais-agents'&&data?.market?.code!==code)throw Error('Marché relu divergent');
   return data;
  };
+ // Only the correlated invitation audit can release this journal, never a list match.
+ const recoverButton=document.createElement('button');
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de création';recoverButton.hidden=true;
+ const relayPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   const match=typeof p?.url==='string'&&p.url.match(/^\/api\/market-delegation\/markets\/([A-Z]{2})\/network\/relais\/([a-f0-9-]{36})\/agents\/invite$/i);
+   if(kind!=='network'||p?.kind!=='network'||p.method!=='POST'||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||!match||match[1]!==code||!validId(match[2]))return null;
+   return {...p,relais:match[2]};
+  }catch{return null;}
+ };
+ recoverButton.addEventListener('click',async()=>{
+  if(busy||!current()||!storage||!locks||!actor)return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;
+  try{
+   await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    const raw=pending(),p=relayPreparation(raw);
+    if(!p)throw Error('Préparation de reprise invalide.');
+    const response=await fetch(prefix+'network/relais',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Relay':p.relais}});
+    const data=await response.json().catch(()=>null),fact=data?.invitation_recovery;
+    if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.relais_id!==p.relais||fact.role!=='agent_relais'||!validId(fact.user_id)||!validId(fact.membership_id)||fact.invitation_sent!==null)
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+    await identity();
+    if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+    storage.removeItem(storeKey);recoverButton.hidden=true;
+    status.textContent='Création confirmée par audit · '+fact.user_id+' · envoi et réception du lien non établis. Aucun nouvel envoi.';
+   });
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;}
+ });
  const requestImpl=async(url,options={})=>{
   if(!current())throw Error('Contexte fermé ou modifié');
   const method=options.method||'GET';
@@ -340,17 +371,17 @@ async function openMarketManager(kind,code){
     storage.removeItem(storeKey);status.textContent='État relu sur le marché '+code+'.';
     return receipt;
    });
-  }catch(e){if(current())status.textContent=storage&&pending()?pendingMessage():e.message;throw e;}
+  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;recoverButton.hidden=!(storage&&relayPreparation(pending()));}throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,root);main.append(dialog);dialog.showModal();
  try{
   actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
   if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
-  if(pending())status.textContent=pendingMessage();
+  if(pending()){status.textContent=pendingMessage();recoverButton.hidden=!relayPreparation(pending());}
  }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
  component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
