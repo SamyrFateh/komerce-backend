@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -66,6 +67,10 @@ jobs:
         run: |
           node scripts/feature-registry-check.js --strict
           node scripts/registry-doc-check.js --strict
+      - name: Ownership across the complete V43 convergence diff
+        run: |
+          git fetch --no-tags origin main
+          npm run gate:touched-files -- --base origin/main
       - name: Convergence governance and exact security inventory
         run: |
           npm run arch:gen
