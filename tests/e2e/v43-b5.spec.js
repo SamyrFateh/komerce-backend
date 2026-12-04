@@ -7,6 +7,7 @@ const caps={role:'admin',central:true,destinations:['docs','settings','providers
 async function mount(page,id,session=caps,reads=[]){
  await page.route(ORIGIN+'/**',async r=>{const u=new URL(r.request().url());if(r.request().method()!=='GET')return r.fulfill({status:405});
  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+ if(u.pathname.startsWith('/dashboards/canonical/'))return r.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
  reads.push(u.pathname);
  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
  if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
@@ -122,7 +123,7 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  const reads=[];await mount(page,'markets',caps,reads);
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
  await expect(page.getByText('Djibouti')).toBeVisible();
- await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeEnabled();
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
  await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();

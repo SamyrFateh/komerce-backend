@@ -44,3 +44,21 @@ test('le poste Utilisateurs réutilise le composant canonique et revalide le gra
  expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
  expect(src).toContain('root.isConnected');
 });
+
+test('une décision centrale perdue reste bloquée après réouverture et dans un autre onglet',async()=>{
+ const vm=require('node:vm');
+ const values=new Map();
+ const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const fragment=src.slice(src.indexOf('const centralIdentity='),src.indexOf('let controlOpening=false;'));
+ const load=()=>vm.runInNewContext(fragment+'\ncentralWrite',{
+  fetchJson:async()=>({id:'admin-test',role:'admin'}),
+  window:{localStorage:storage,crypto:{randomUUID:()=> 'correlation-test'},navigator:{locks:{request:(_key,_options,fn)=>fn({})}}}
+ });
+ await expect(load()('admin-test','provision','KM',async (_headers,prepare)=>{
+  prepare();throw Error('Accusé perdu');
+ })).rejects.toThrow('correlation-test');
+ const writer=jest.fn();
+ await expect(load()('admin-test','invitation',null,writer)).rejects.toThrow('reste à rapprocher');
+ expect(writer).not.toHaveBeenCalled();
+ expect(JSON.stringify([...values.values()])).not.toContain('Accusé perdu');
+});

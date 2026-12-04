@@ -1,7 +1,7 @@
 /* B5 : lectures et gestes canoniques bornés au contexte. */
 (async function(){'use strict';
 const main=document.getElementById('main'),id=document.body.dataset.destination;
-const fetchJson=async url=>{const r=await fetch(url,{credentials:'same-origin',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture refusée');return r.json();};
+const fetchJson=async url=>{const r=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture refusée');return r.json();};
 let caps=null,market='ALL',tab='',version=0,state=null,query='',selected='',filter='all',detailTab='overview',communicationSelected='',orderReference='',clientId='',communicationFilter=emptyCommunicationFilter();
 function emptyCommunicationFilter(){return{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};}
 const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Accès indisponible</h2><p class="muted">Lecture non autorisée ou indisponible.</p></section>';};
@@ -72,6 +72,33 @@ document.addEventListener('click',event=>{
  const link=event.target.closest('[data-b5-doc-guide]');
  if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation();}
 });
+const centralIdentity=async()=>{
+ const me=await fetchJson('/api/auth/me');
+ if(!me?.id||me.role!=='admin')throw Error('Acteur central non confirmé.');
+ return me.id;
+};
+const centralJournal=actor=>'km-v43-central-management:'+actor;
+async function centralWrite(actor,action,target,run){
+ const storage=window.localStorage,locks=window.navigator?.locks;
+ const key=centralJournal(actor);
+ if(!locks?.request)throw Error('Protection inter-onglets indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||storage.getItem(key))throw Error('Une opération centrale reste à rapprocher côté serveur.');
+  if(await centralIdentity()!==actor)throw Error('Acteur central modifié.');
+  const id=window.crypto.randomUUID();
+  const entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString()});
+  const prepare=()=>storage.setItem(key,entry);
+  try{
+   const result=await run({Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':id},prepare);
+   if(await centralIdentity()!==actor||storage.getItem(key)!==entry)throw Error('Préparation ou acteur modifié.');
+   storage.removeItem(key);
+   return result;
+  }catch(error){
+   if(storage.getItem(key)===entry)throw Error('Rapprochement serveur requis · '+id);
+   throw error;
+  }
+ });
+}
 let controlOpening=false;
 async function openCentralMarket(action){
  if(id!=='markets'||!state?.central||controlOpening||main.querySelector('dialog[open]'))return;
@@ -87,12 +114,12 @@ async function openCentralMarket(action){
  const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
  root.className='kmc-access-panel kmc-markets-mgmt';status.setAttribute('role','status');
  close.type='button';close.className='button';close.textContent='Fermer';
- let active=true,busy=false,uncertain=false;
+ let active=true,busy=false,uncertain=false,actor;
  const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
  const base='/api/admin/markets';
  const read=async url=>{
   if(!current())throw Error('Contexte fermé ou modifié');
-  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(actor?{'X-Delegation-Actor':actor}:{})}});
   const body=await response.json().catch(()=>null);
   if(!current())throw Error('Contexte modifié');
   return {response,body};
@@ -121,6 +148,7 @@ async function openCentralMarket(action){
   if(!plan||busy||uncertain)throw Error('Décision indisponible : relire avant reprise.');
   busy=true;close.disabled=true;
   try{
+   return await centralWrite(actor,plan.kind,plan.code,async (headers,prepare)=>{
    await authority();
    let before=null;
    if(plan.kind==='provision'){
@@ -133,8 +161,8 @@ async function openCentralMarket(action){
     if(exit.market_code!==plan.code||exit.assignment?.id!==before.assignment.id||exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
    }
    if(!current())throw Error('Contexte modifié');
-   uncertain=true;
-   const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store'});
+   uncertain=true;prepare();
+   const response=await fetch(url,{...options,headers:{...options.headers,...headers},credentials:'same-origin',cache:'no-store'});
    const receipt=await response.json().catch(()=>null);
    if(!current())throw Error('Contexte modifié');
    if(!response.ok)throw Object.assign(Error(receipt?.error||'Décision refusée'),{status:response.status,code:receipt?.code});
@@ -142,7 +170,8 @@ async function openCentralMarket(action){
    if(!proof||!proof.verify(await checked(proof.url),before))throw Error('Accusé reçu, résultat non confirmé par le contrôle serveur.');
    uncertain=false;status.textContent='État confirmé par relecture du marché '+plan.code+'.';
    return {ok:true,status:response.status,json:async()=>receipt};
-  }catch(e){if(current())status.textContent=uncertain?'Décision non confirmée. Fermez puis relisez avant toute reprise.':e.message;throw e;}
+   });
+  }catch(e){if(current())status.textContent=e.message;throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
@@ -150,7 +179,10 @@ async function openCentralMarket(action){
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
  dialog.append(close,status,root);main.append(dialog);dialog.showModal();
  try{
+  actor=await centralIdentity();
   await authority();
+  const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
+  if(pending)status.textContent='Rapprochement serveur requis · '+pending.id;
   if(['ACTIVE','SUSPENDED'].includes(action)){
    const currentMarket=await checked(base+'/'+scope+'/control-plane');
    const target=action;
@@ -184,19 +216,54 @@ async function openCentralUsers(){
   const root=document.createElement('div'),close=document.createElement('button');
   close.type='button';close.className='button';close.textContent='Fermer';
   const heading=document.createElement('p');heading.textContent='Administration centrale · tous marchés autorisés.';
+  const actor=await centralIdentity();
+  const status=document.createElement('p');status.setAttribute('role','status');
+  const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
+  if(pending)status.textContent='Rapprochement serveur requis · '+pending.id;
   let pendingWrites=0;
   const current=()=>active&&v===version&&root.isConnected&&state?.central===true;
   const guardedFetch=async(url,options={})=>{
    if(!current())throw Error('Contexte fermé ou modifié');
-   const write=(options.method||'GET').toUpperCase()!=='GET';
-   if(write){pendingWrites++;close.disabled=true;}
-   try{return await fetch(url,options);}
-   finally{if(write){pendingWrites--;close.disabled=pendingWrites>0;}}
+   const method=(options.method||'GET').toUpperCase();
+   if(method==='GET')return fetch(url,{...options,headers:{...options.headers,'X-Delegation-Actor':actor}});
+   const base='/api/admin/users';
+   const match=/^\/api\/admin\/users\/([0-9a-f-]{36})\/(market-scopes|resend-invitation)(?:\/([A-Z]{2}))?$/i.exec(url);
+   const create=method==='POST'&&url===base;
+   const grant=method==='POST'&&match?.[2]==='market-scopes'&&!match[3];
+   const revoke=method==='DELETE'&&match?.[2]==='market-scopes'&&match[3];
+   const resend=method==='POST'&&match?.[2]==='resend-invitation'&&!match[3];
+   if(!create&&!grant&&!revoke&&!resend)throw Error('Geste central hors périmètre.');
+   const body=JSON.parse(options.body||'{}');
+   if(create&&(body.role!=='market_operator'||body.invite!==true))throw Error('Invitation hors périmètre.');
+   pendingWrites++;close.disabled=true;
+   try{
+    return await centralWrite(actor,method+' '+(match?.[2]||'invitation'),match?.[1]||null,async (headers,prepare)=>{
+     const authority=await fetch(base+'/markets',{credentials:'same-origin',cache:'no-store',headers});
+     if(!authority.ok||!current())throw Error('Autorité centrale indisponible.');
+     prepare();
+     const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',headers:{...options.headers,...headers}});
+     const receipt=await response.clone().json().catch(()=>null);
+     if(!response.ok||!receipt)throw Error('Accusé central indisponible.');
+     const userId=create?receipt.id:match[1];
+     if(!/^[0-9a-f-]{36}$/i.test(userId||''))throw Error('Identité non confirmée.');
+     if(create&&(receipt.role!==body.role||receipt.full_name!==body.full_name||receipt.email!==String(body.email).trim().toLowerCase()))throw Error('Invitation divergente.');
+     if(resend&&(receipt.user_id!==userId||typeof receipt.invitation_sent!=='boolean'))throw Error('Renvoi divergent.');
+     if((grant||revoke)&&receipt.success!==true)throw Error('Affectation non confirmée.');
+     const check=await fetch(base+'/'+userId+'/market-scopes',{credentials:'same-origin',cache:'no-store',headers});
+     const data=check.ok?await check.json():null;
+     if(!current()||data?.user?.id!==userId||data.user.role!=='market_operator'||!Array.isArray(data.active))throw Error('Identité ou périmètre non relu.');
+     const has=(code,level)=>data.active.filter(s=>s.market_code===code&&s.scope_role===level).length===1;
+     if((create&&(data.active.length!==body.market_codes.length||!body.market_codes.every(code=>has(code,'manager'))))
+       ||(grant&&!has(body.market_code,body.scope_role))||(revoke&&data.active.some(s=>s.market_code===match[3])))throw Error('Affectation divergente.');
+     return response;
+    });
+   }catch(error){if(current())status.textContent=error.message;throw error;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;}
   };
   close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
-  dialog.append(heading,close,root);main.append(dialog);dialog.showModal();active=true;
+  dialog.append(heading,close,status,root);main.append(dialog);dialog.showModal();active=true;
   await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
  }catch{
   if(dialog&&active){dialog.close();}

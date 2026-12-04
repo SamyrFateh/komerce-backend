@@ -345,4 +345,5 @@ test('le détail résolu utilise la ligne canonique et non la vue active comme t
  const sql=mockDbQuery.mock.calls[0][0];
  expect(sql).toContain('FROM unsold_items ui');expect(sql).toContain('LEFT JOIN v_unsold_pipeline v');
  expect(sql).toContain("o.payment_status IS DISTINCT FROM 'paid'");expect(sql).toContain('ui.resolved_price_kmf');
+ expect(sql).toContain('m.code AS market_code');expect(sql).toContain('o.reference AS order_ref');
 });

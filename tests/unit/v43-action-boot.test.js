@@ -33,13 +33,14 @@ describe('démarrage d\'Alertes & exceptions V43', () => {
     const r = await boot(file, actionCfg(async () => ({ denied: false, market: 'KM', scopes: ['KM'] }), v));
     expect(v.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-action-ready' }, 'http://x');
   });
-  test('lecture et gestes sur le centre d’actions marché, sans stockage navigateur', () => {
+  test('lecture et gestes sur le centre d’actions marché, avec trace persistante non secrète', () => {
     const t = read(file);
     expect(t).toMatch(/credentials: 'same-origin'/);
     expect(t).toContain("method: 'POST'");
     expect(t).toContain("'/api/admin/action-center/market/' + encodeURIComponent(market)");
     expect(t).toContain("!row.actions.includes(action)");
-    expect(t).not.toMatch(/localStorage|sessionStorage|indexedDB/);
+    expect(t).toContain('window.localStorage');
+    expect(t).toContain('window.navigator.locks.request');
   });
 });
 
@@ -63,13 +64,13 @@ test('un accusé POST et une relecture restent deux étapes distinctes', () => {
  expect(bootSource).toContain('Accusé de réception reçu.');
  expect(bootSource).toMatch(/await window\.V43ActionAdapter\.verifySignal[\s\S]*confirmed: 'État relu/);
  expect(bootSource).toContain('Relecture refusée. État incertain.');
- expect(bootSource).toContain('unresolved.has(state.market');
+ expect(bootSource).toContain('storage().getItem(attemptKey) === acknowledged');
 });
 
 test('le report compare l’échéance de l’accusé et l’incertitude conserve son libellé causal', () => {
  const source=read(file);
- expect(source).toContain('snoozedUntil = receipt.result.snoozed_until');
- expect(source).toContain('role, snoozedUntil,');
+ expect(source).toContain('snoozedUntil: result.snoozed_until');
+ expect(source).toContain('receiptVersion: result.updated_at');
  expect(source).toContain('L’état observé ne permet pas d’attribuer le changement');
 });
 

@@ -30,6 +30,69 @@
     return session?.destinations?.includes('orders')&&
       (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
   }
+  async function observeObject(kind, reference, code) {
+    const allowed = session => observationAllowed(session,code)
+      && (kind==='unsold' ? session.destinations.includes('stock')
+        : (session.role==='admin'&&session.central===true)
+          || session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('finance.read')));
+    const readObject = async () => {
+      const prefix='/api/market-delegation/markets/'+encodeURIComponent(code);
+      if(kind==='settlement'){
+        const data=await request(prefix+'/settlements');
+        if(data.market?.code!==code||!Array.isArray(data.settlements))throw Error();
+        const row=data.settlements.find(item=>item.id===reference);
+        return row&&[row.id,row.status,row.amount,row.currency,row.payment_reference,row.paid_at,row.received_at];
+      }
+      if(kind==='deposit'){
+        const data=await request('/api/admin/workspaces/accounting/market/'+encodeURIComponent(code));
+        if(data.scope?.code!==code||!Array.isArray(data.deposits))throw Error();
+        const row=data.deposits.find(item=>item.deposit_ref===reference);
+        const transfer=data.custody?.transfers?.find(item=>item.deposit_ref===reference);
+        return (row||transfer)&&[reference,transfer?.state??row?.status,transfer?.amount_kmf??row?.amount_kmf,
+          transfer?.movement_kind??row?.deposit_method,transfer?.deposited_at??row?.deposited_at,
+          transfer?.received_net_kmf,transfer?.controlled_net_kmf,transfer?.proof_ref];
+      }
+      const row=await request('/api/unsold/'+encodeURIComponent(reference));
+      if(row.id!==reference||row.market_code!==code)throw Error();
+      return [row.id,row.status,row.channel,row.unsold_price_kmf,row.resolved_price_kmf,row.resolved_at,row.order_ref];
+    };
+    let before=null,latest=null,principal=null,busy=false,message='';
+    const title={settlement:'G11 · règlement marché',deposit:'G11 · dépôt d’espèces',unsold:'G12 · invendu'}[kind];
+    const fields={settlement:['Référence','État','Montant','Devise','Référence paiement','Payé le','Reçu le'],
+      deposit:['Référence','État','Montant KMF','Mode','Déposé le','Net reçu KMF','Net contrôlé KMF','Référence de preuve'],
+      unsold:['Référence','État','Canal','Prix proposé KMF','Prix obtenu KMF','Résolu le','Commande liée par le serveur']}[kind];
+    const snapshot=value=>value?'<p>'+esc(value.at)+'</p><dl>'+fields.map((field,i)=>'<dt>'+esc(field)+'</dt><dd>'+esc(value.row[i])+'</dd>').join('')+'</dl>':'<p>Non établi.</p>';
+    function draw(){
+      main.innerHTML='<h1>'+esc(title)+'</h1><p>'+esc(code)+' · '+esc(reference)+' · lecture seule indépendante d’une commande</p>'
+        +'<button type="button" data-object-read '+(busy?'disabled':'')+'>Relire</button> <button type="button" data-object-before '+(!latest||busy||before?'disabled':'')+'>Figer l’avant</button>'
+        +'<p role="status">'+esc(message)+'</p><section><h2>Avant</h2>'+snapshot(before)+'</section><section><h2>Dernière lecture</h2>'+snapshot(latest)+'</section>'
+        +(before&&latest&&before!==latest?'<label>Constat humain (non certifiant) <select><option>À auditer</option><option>Écart constaté</option><option>Concordance observée</option></select></label>':'');
+    }
+    async function read(){
+      if(busy)return;
+      busy=true;latest=null;draw();
+      try{
+        const start=await request('/api/market-delegation/session/capabilities');
+        const actor=await request('/api/auth/me');
+        if(!allowed(start)||!allowedClientId(actor?.id)||actor.role!==start.role)throw Error();
+        const row=await readObject();
+        const end=await request('/api/market-delegation/session/capabilities');
+        const current=await request('/api/auth/me');
+        if(!allowed(end)||current.id!==actor.id||current.role!==actor.role||end.role!==actor.role||JSON.stringify(start)!==JSON.stringify(end))throw Error();
+        const authority=JSON.stringify([actor.id,end]);
+        if(principal!==authority)before=null;
+        principal=authority;
+        latest=row?{at:new Date().toISOString(),row}:null;
+        message=row?'Projection exacte relue. L’effet du geste reste à vérifier dans le poste métier.':'Référence absente de la projection lue. Absence non concluante.';
+      }catch{before=null;principal=null;message='Autorité ou lecture indisponible. Avant effacé.';}
+      finally{busy=false;draw();}
+    }
+    main.addEventListener('click',event=>{
+      if(event.target.closest('[data-object-read]'))void read();
+      if(event.target.closest('[data-object-before]')&&!busy&&!before&&latest){before=latest;draw();}
+    });
+    await read();
+  }
   async function observe(reference,code){
     let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
     // Guidance only; no capability or business writer is inferred from this catalog.
@@ -37,7 +100,7 @@
       ['G01','Commande et encaissement','Client · boutique','Commande existante et rail de paiement identifié','Commande, paiement, historique et notification si prévue'],
       ['G02','Engagement et transmission achat','Responsable Hub · Achats','PO liée et engagement autorisé','PO, envoi, Hub et Opérations'],
       ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
-      ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, règlement et preuve Finance (projection à compléter)'],
+      ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, références de paiement, preuves et consignations autorisées'],
       ['G05','Réception et contrôle','Agent Hub','PO attendue et articles identifiés','Quantités, défauts, reliquats, Hub'],
       ['G06','Constitution / fermeture KomBox','Agent Hub · Atelier','Articles conformes et KomBox identifiée','Contenu, fermeture, colis et document si prévu'],
       ['G07','Remise Hub et départ','Hub puis Transitaire','KomBox fermée et départ identifié','Hub, expédition et Opérations'],
@@ -82,6 +145,7 @@
       return rows.filter(r=>r?.[key]===reference).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]??null])));
     };
     const crossed={
+      supplier: ['Règlements fournisseur liés aux PO','Montants de la PO ou du paiement, jamais imputés à la commande observée. La consignation est distincte d’un débit vérifié.'],
       finance: ['Finance · encaissements et factures','Fenêtre de dates et files bornées. Aucun dépôt, règlement fournisseur ou solde marché attribué à cette commande.'],
       shipping: ['Transitaire · colis et transit','Files de transit actives et historique limité à 50 événements ; absence non concluante.'],
       relay: ['Relais · KomBox et articles','Uniquement les articles de cette commande dans les expéditions projetées ; absence non concluante.']
@@ -140,7 +204,7 @@
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
-         +Object.keys(crossed).map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace():'');
+         +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace():'');
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -169,7 +233,31 @@
         const marketBound=session.markets?.some(m=>m.market_code===code)===true;
         const eligible=marketBound&&(isCentral||session.role==='market_operator');
         const marketPath=encodeURIComponent(code);
-        const [hub,ops,comms,finance,shipping,relay]=await Promise.all([
+        const p=order.value.purchasing;
+        const supplierAllowed=step==='G04'&&isCentral&&session.contextual?.includes('purchase')&&p?.read_only===false;
+        const supplierRead=async()=>{
+          if(!Array.isArray(p.purchase_orders))throw Error('PO non projetées');
+          const ids=[...new Set(p.purchase_orders.map(po=>po.id))];
+          if(ids.some(id=>!allowedClientId(id)))throw Error('Identifiant PO invalide');
+          const byPo=await Promise.all(ids.map(async id=>{
+            const detail=await request('/api/purchasing/po/'+encodeURIComponent(id),signal);
+            const execution=detail.supplier_execution;
+            if(detail.purchase_order?.id!==id||!Array.isArray(execution?.payments)||!Array.isArray(execution?.proofs))throw Error('PO divergente');
+            const groups=await Promise.all(execution.payments.map(async payment=>{
+              if(!allowedClientId(payment.id))throw Error('Paiement non identifié');
+              const settled=await request('/api/purchasing/supplier-payments/'+encodeURIComponent(payment.id)+'/settlements',signal);
+              if(settled.payment_id!==payment.id||!Array.isArray(settled.settlements)||settled.settlements.some(row=>row.supplier_execution_payment_id!==payment.id))throw Error('Règlement divergent');
+              return [
+                ['PO',id,'Paiement',payment.id,payment.status,payment.reconciliation_status,'Montant attendu',payment.expected_amount,payment.currency,'Débit réel vérifié',payment.real_debit_verified===true?'Oui':'Non établi'],
+                ...execution.proofs.filter(row=>row.supplier_payment_id===payment.id).map(row=>['Preuve',row.id,row.proof_source,row.observed_amount,row.currency,row.occurred_at,row.simulated?'Simulée':row.sandbox?'Sandbox':'Source réelle déclarée']),
+                ...settled.settlements.map(row=>['Consignation',row.id,row.kind,row.amount_currency,row.currency,row.fees_kmf,row.debit_at,row.recorded_at]),
+              ];
+            }));
+            return groups.flat();
+          }));
+          return {rows:byPo.flat()};
+        };
+        const [hub,ops,comms,finance,shipping,relay,supplier]=await Promise.all([
           session.destinations.includes('hub')?result(async()=>{
             const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
             if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error('Périmètre Hub divergent');
@@ -220,7 +308,8 @@
               }
             }
             return {rows};
-          }):statusResult('forbidden')
+          }):statusResult('forbidden'),
+          supplierAllowed?result(supplierRead):statusResult(step==='G04'?'forbidden':'skipped')
         ]);
         if(signal.aborted||closed)return;
         // Final session check prevents retaining a prior snapshot when the role or
@@ -238,7 +327,7 @@
           message='Identité, périmètre ou autorité modifié : avant et constat effacés, fil effacé. Figez un nouvel état.';
         }else message='Sources relues. Les lectures indisponibles restent signalées.';
         context=nextContext;
-        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,supplier,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
       }catch{latest=null;purge();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }
@@ -306,8 +395,9 @@
     const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
+    const objectGuide=orders&&marketCodes.length?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary><form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><label>Objet <select name="observe_object"><option value="settlement">Règlement marché</option><option value="deposit">Dépôt</option><option value="unsold">Invendu</option></select></label> <label>Marché <select name="market">'+marketCodes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <label>Référence exacte du dossier <input name="reference" required maxlength="80"></label> <button>Observer</button></form></details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
-    const body=direct+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    const body=direct+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -461,6 +551,14 @@
   });
   if(window.parent===window&&orders&&typeof location!=='undefined'&&location.search){
     const params=new URLSearchParams(location.search),reference=params.get('observe'),code=params.get('market');
+    if(params.has('observe_object')){
+      const kind=params.get('observe_object'), ref=params.get('reference');
+      const validRef=kind==='deposit'?allowedReference(ref):allowedClientId(ref);
+      if(!['settlement','deposit','unsold'].includes(kind)||!validRef||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){
+        main.textContent='Observation non autorisée.';return;
+      }
+      await observeObject(kind,ref,code);return;
+    }
     if(params.has('observe')){
       if(!allowedReference(reference)||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){main.textContent='Observation non autorisée.';return;}
       await observe(reference,code);return;

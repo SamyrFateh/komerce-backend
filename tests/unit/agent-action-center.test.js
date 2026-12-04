@@ -139,3 +139,11 @@ test('rôles hors agents (admin, client, anonyme) refusés ; pas de mutation sur
 test('resolveScope refuse un rôle inconnu', async () => {
   await expect(service.resolveScope({ role: 'finance' })).rejects.toThrow(/Rôle sans accès/);
 });
+
+test('une préparation de report d’un autre agent ne déclenche aucun writer', async () => {
+  mockUser = { id: 'u1', role: 'agent_hub' };
+  const response = await request(app()).post('/api/agent/action-center/KSG-000001/snooze')
+    .set('X-Action-Operation', '00000000-0000-4000-8000-000000000001').set('X-Action-Actor', 'u2').send({hours:24});
+  expect(response.status).toBe(403);
+  expect(mockSnooze).not.toHaveBeenCalled();
+});

@@ -39,7 +39,14 @@ const { updateMarketStorefront } = require('../services/market-lifecycle-service
 const { provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle } = require('../services/market-provisioning-service');
 
 // Vue centrale par rôle (Q4 du chantier) : déclarée ici, jamais implicite.
-const centralAdmin = [authenticate, requireRole(['admin'])];
+function checkManagementActor(req, res, next) {
+  const expected = req.get('X-Delegation-Actor');
+  if (expected !== undefined && expected !== String(req.user.id)) {
+    return res.status(403).json({ error: 'Acteur de gestion modifié.', code: 'MANAGEMENT_ACTOR_CHANGED' });
+  }
+  return next();
+}
+const centralAdmin = [authenticate, requireRole(['admin']), checkManagementActor];
 
 async function withTransaction(work) {
   const client = await db.getClient();

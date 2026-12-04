@@ -57,11 +57,18 @@ const {
 } = require('../../services/market-operator-provisioning');
 const log = require('../../utils/logger').child({ module: 'admin/users' });
 
-const guard = [authenticate, requireRole(['admin'])];
+function checkManagementActor(req, res, next) {
+  const expected = req.get('X-Delegation-Actor');
+  if (expected !== undefined && expected !== String(req.user.id)) {
+    return res.status(403).json({ error: 'Acteur de gestion modifié.', code: 'MANAGEMENT_ACTOR_CHANGED' });
+  }
+  return next();
+}
+const guard = [authenticate, requireRole(['admin']), checkManagementActor];
 // Les scopes marché sont une autorité globale au même titre que les agrégats
 // dashboard legacy (cf. PR #1452, CROSS_MARKET_BUG) : le rôle admin seul ne
 // suffit pas, il faut le grant dashboard_global_access_grants.
-const marketAuthorityGuard = [authenticate, requireRole(['admin']), requireDashboardGlobalAuthority];
+const marketAuthorityGuard = [authenticate, requireRole(['admin']), requireDashboardGlobalAuthority, checkManagementActor];
 // Identity roles supported by the canonical internal portal. A role NEVER
 // grants a market membership or a global central capability: Finance and
 // Transitaire need explicit delegated market grants; Sourcing needs an
@@ -382,7 +389,8 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
     const delivery = await sendCredentialLink({
       email: result.email, token: result.token, purpose: 'account_activation',
     });
-    res.json({ success: !!delivery.sent, invitation_sent: !!delivery.sent });
+    res.json({ success: !!delivery.sent, invitation_sent: !!delivery.sent,
+      ...(req.get('X-Delegation-Actor') && { user_id: req.params.id }) });
   } catch (err) {
     if (sendProvisioningError(res, err)) return;
     next(err);

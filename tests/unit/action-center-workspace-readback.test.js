@@ -16,7 +16,9 @@ const session = { role: 'market_operator', destinations: ['action'], markets: [
   { market_code: 'KM', capabilities: ['dashboard.market.read'] },
 ] };
 const ref = 'KSG-000003';
-const deadline = '2026-12-04T22:00:00.000Z';
+const actor = 'acteur-1';
+const version = new Date().toISOString();
+const deadline = new Date(Date.now()+3600000).toISOString();
 
 beforeEach(() => mockQuery.mockReset());
 
@@ -29,17 +31,18 @@ test.each(['resolved', 'snoozed', 'acknowledged'])('relit %s via le workspace et
       if (!sql.includes('SELECT s.*')) return { rows: [{ count: '2' }] };
       expect(sql).toContain('s.market_id IS NOT DISTINCT FROM $6::uuid');
       const offset = params[7];
-      return { rows: [{ signal_ref: offset ? ref : 'KSG-000001', status: expected, snooze_elapsed: false,
+      return { rows: [{ signal_ref: offset ? ref : 'KSG-000001', status: expected, snooze_elapsed: false, updated_at: version,
         snoozed_until: expected === 'snoozed' ? deadline : null }] };
     }
     return { rows: [] };
   });
   const read = async url => {
+    if (url === '/api/auth/me') return {id:actor,role:session.role};
     if (url.includes('/session/')) return session;
     const filters = Object.fromEntries(new URL(url, 'https://komerce.test').searchParams);
     return workspace.buildMarketWorkspace(market, filters);
   };
-  await expect(adapter.verifySignal(read, { market: market.code, role: session.role, ref, expected,
+  await expect(adapter.verifySignal(read, { market: market.code, role: session.role, actor, receiptVersion:version, ref, expected,
     snoozedUntil: expected === 'snoozed' ? deadline : undefined })).resolves.toBe('confirmed');
   expect(mockQuery.mock.calls.filter(([sql]) => sql.includes('SELECT s.*')).map(([, args]) => args[7])).toEqual([0, 1]);
   expect(mockQuery.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);

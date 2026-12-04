@@ -3,7 +3,7 @@
   'use strict';
   const main = document.getElementById('main');
   const fetchJson = async url => {
-    const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
     return r.json();
   };
@@ -11,7 +11,13 @@
   const labels = { acknowledge: 'Prendre en charge', snooze: 'Reporter de 24 h', resolve: 'Résoudre' };
   const expectedStatus = { acknowledge: 'acknowledged', snooze: 'snoozed', resolve: 'resolved' };
   let state = null, tab = '', busy = false;
-  const unresolved = new Set();
+  const journalKey = (actor, ref) => 'km-v43-signal:' + actor + ':' + ref;
+  const identity = () => fetchJson('/api/auth/me');
+  const storage = () => window.localStorage;
+  let actor;
+  const pending = row => {
+    try { return actor && storage().getItem(journalKey(actor, row.ref)); } catch { return null; }
+  };
   const draw = () => {
     main.dataset.compactMarket = state.market;
     tab = window.V43ActionViews.render(main, state, tab);
@@ -47,11 +53,38 @@
       form.append(openRecord);
     }
     if (row.actions.includes('resolve')) form.append(note);
+    if (pending(row)) {
+      const prepared = JSON.parse(pending(row));
+      status.textContent = 'Geste à rapprocher côté serveur · ' + prepared.id;
+      if (prepared.proof && prepared.role === state.role && prepared.market === state.market) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Relire la preuve du signal';
+        retry.addEventListener('click', async () => {
+          const key = journalKey(prepared.actor, prepared.ref);
+          retry.disabled = true;
+          try {
+            await window.navigator.locks.request(key, { ifAvailable: true }, async lock => {
+              const serialized = JSON.stringify(prepared);
+              if (!lock || storage().getItem(key) !== serialized) return;
+              const result = await window.V43ActionAdapter.verifySignal(fetchJson, prepared.proof);
+              if (result !== 'confirmed' || storage().getItem(key) !== serialized) {
+                status.textContent = 'La preuve exacte reste indisponible.';
+                return;
+              }
+              storage().removeItem(key);
+              status.textContent = 'Preuve relue. Fermez puis rouvrez le signal.';
+            });
+          } finally { retry.disabled = false; }
+        });
+        form.append(retry);
+      }
+    }
     const close = document.createElement('button');
     close.type = 'button';
     close.textContent = 'Fermer';
     close.addEventListener('click', () => dialog.close());
-    const buttons = Object.entries(labels).filter(([action]) => !unresolved.has(state.market + ':' + row.ref) && row.actions.includes(action) && (!state.agent || action !== 'resolve')).map(([action, label]) => {
+    const buttons = Object.entries(labels).filter(([action]) => !pending(row) && row.actions.includes(action) && (!state.agent || action !== 'resolve')).map(([action, label]) => {
       const button = document.createElement('button');
       button.type = 'submit';
       button.value = action;
@@ -72,30 +105,44 @@
       close.disabled = true;
       const market = state.market;
       const role = state.role;
-      const attemptKey = market + ':' + row.ref;
-      unresolved.add(attemptKey);
-      let feedback, snoozedUntil;
+      const attemptKey = journalKey(actor, row.ref);
+      let feedback, verification = 'uncertain';
       try {
-        const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
-        const endpoint = state.agent ? '/api/agent/action-center/' : '/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/';
-        const response = await fetch(endpoint + encodeURIComponent(row.ref) + '/' + action, {
-          method: 'POST', credentials: 'same-origin',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        const payload = await response.json();
-        const receipt = state.agent ? { ok:response.ok, result:payload, error:payload.error } : payload;
-        if (!response.ok) feedback = receipt.error || 'Action refusée.';
-        else if (receipt.ok === true && receipt.result?.signal_ref === row.ref && receipt.result.status === expectedStatus[action]) {
+        await window.navigator.locks.request(attemptKey, { ifAvailable: true }, async lock => {
+          if (!lock || pending(row)) throw Error('Une opération reste à vérifier côté serveur.');
+          const me = await identity();
+          if (!actor || me.id !== actor || me.role !== role) throw Error('Acteur modifié.');
+          const body = action === 'resolve' ? { note: note.value.trim() } : action === 'snooze' ? { hours: 24 } : {};
+          const endpoint = state.agent ? '/api/agent/action-center/' : '/api/admin/action-center/market/' + encodeURIComponent(market) + '/signals/';
+          const preparation = { id: window.crypto.randomUUID(), actor, role, market, ref: row.ref, action };
+          const serialized = JSON.stringify(preparation);
+          storage().setItem(attemptKey, serialized);
+          const response = await fetch(endpoint + encodeURIComponent(row.ref) + '/' + action, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+              'X-Action-Actor': actor, 'X-Action-Operation': preparation.id },
+            body: JSON.stringify(body),
+          });
+          const payload = await response.json();
+          const receipt = state.agent ? { ok: response.ok, result: payload, error: payload.error } : payload;
+          if (!response.ok) throw Error(receipt.error || 'Action refusée.');
+          const result = receipt.result;
+          if (receipt.ok !== true || response.headers.get('X-Action-Operation') !== preparation.id
+            || result?.signal_ref !== row.ref || result.status !== expectedStatus[action]
+            || (action === 'resolve' && result.resolution_note !== body.note)
+            || (action === 'snooze' && Date.parse(result.snoozed_until) - Date.parse(result.updated_at) !== body.hours * 3600000)) throw Error('Accusé divergent.');
           feedback = 'Accusé de réception reçu.';
-          snoozedUntil = receipt.result.snoozed_until;
-        }
-      } catch {
-        feedback = 'Accusé indisponible. L’état observé ne permet pas d’attribuer le changement à cette demande.';
+          const proof = { market, ref: row.ref, expected: expectedStatus[action], role, actor,
+            receiptVersion: result.updated_at, snoozedUntil: result.snoozed_until };
+          if (storage().getItem(attemptKey) !== serialized) throw Error('Préparation modifiée.');
+          const acknowledged = JSON.stringify({ ...preparation, proof });
+          storage().setItem(attemptKey, acknowledged);
+          verification = await window.V43ActionAdapter.verifySignal(fetchJson, proof);
+          if (verification === 'confirmed' && storage().getItem(attemptKey) === acknowledged) storage().removeItem(attemptKey);
+        });
+      } catch (error) {
+        feedback = error.message + ' L’état observé ne permet pas d’attribuer le changement à cette demande.';
       }
-      const verification = await window.V43ActionAdapter.verifySignal(fetchJson, {
-        market, ref: row.ref, expected: expectedStatus[action], role, snoozedUntil,
-      });
       const outcomes = {
         confirmed: 'État relu : ' + window.V43ActionReader.STATUS[expectedStatus[action]] + '.',
         refused: 'Relecture refusée. État incertain.',
@@ -109,13 +156,13 @@
         if (state.denied) denied();
         else {
           draw();
-          if (verification === 'confirmed') unresolved.delete(attemptKey);
+
         }
       } catch {
         denied();
         feedback = (feedback ? feedback + ' ' : '') + 'Actualisation impossible.';
       } finally {
-        status.textContent = feedback + (unresolved.has(attemptKey) ? ' Actualisez la page pour relire le signal avant de reprendre.' : '');
+        status.textContent = feedback + (pending(row) ? ' Rapprochement serveur requis avant reprise.' : '');
         close.disabled = false;
         busy = false;
       }
@@ -136,7 +183,7 @@
       if (signal && main.contains(signal)) {
         const ref = signal.dataset.v43Signal;
         const row = [...(state.active?.rows || []), ...(state.history?.rows || [])].find(item => item.ref === ref);
-        if (row) openSignal(row);
+        if (row) void identity().then(me => { actor = me?.id; openSignal(row); }).catch(denied);
         return;
       }
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');

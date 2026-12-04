@@ -110,3 +110,11 @@ test('relit un report non échu sans élargir le périmètre ni le writer', asyn
  expect(mockQuery.mock.calls.at(-1)[0]).toContain("s.status IN ('open','acknowledged')");
  expect(mockSnooze).not.toHaveBeenCalled();
 });
+
+test('le geste V43 conserve la version exacte du signal dans son accusé', async () => {
+ const actor={role:'agent_relais',relais_id:'r1'};
+ const updated_at='2026-12-04T10:00:00Z';
+ mockQuery.mockResolvedValueOnce({rows:[{signal_ref:'KSG-000003',market_id:'market-1'}]});
+ mockAck.mockResolvedValueOnce({signal_ref:'KSG-000003',status:'acknowledged',updated_at});
+ await expect(service.acknowledge(actor,'KSG-000003',true)).resolves.toMatchObject({updated_at});
+});

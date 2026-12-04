@@ -11,7 +11,7 @@ const bootstrap = fs.readFileSync(path.join(ROOT, 'bootstrap', 'api-routes.js'),
 
 describe('admin market control plane — lecture centrale + provisioning', () => {
   test('les deux routes exigent authenticate + rôle admin déclaré', () => {
-    expect(source).toMatch(/const centralAdmin = \[authenticate, requireRole\(\['admin'\]\)\]/);
+    expect(source).toMatch(/const centralAdmin = \[authenticate, requireRole\(\['admin'\]\), checkManagementActor\]/);
     expect(source).toMatch(/router\.get\('\/', \.\.\.centralAdmin/);
     expect(source).toMatch(/router\.get\('\/:marketCode\/control-plane', \.\.\.centralAdmin/);
   });

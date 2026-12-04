@@ -50,8 +50,13 @@
     const data = { active, history };
     return { ...build({ caps, market: code, data }), caps, data };
   }
-  async function verifySignal(fetchJson, { market, ref, expected, role, snoozedUntil }) {
+  async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
     try {
+      const identity = async () => {
+        const me = await fetchJson('/api/auth/me');
+        return actor && me?.id === actor && me.role === role;
+      };
+      if (!await identity()) return 'refused';
       const session = await fetchJson('/api/market-delegation/session/capabilities');
       const agent = isAgent(role);
       if (session.role !== role || !(agent ? session.destinations?.includes('action') : scopesFor(session).includes(market))) return 'refused';
@@ -67,10 +72,11 @@
           if (found.status !== expected) return 'different';
           if (expected === 'snoozed') {
             const deadline = Date.parse(found.snoozed_until);
-            if (!Number.isFinite(deadline)) return 'uncertain';
-            if (snoozedUntil != null && deadline !== Date.parse(snoozedUntil)) return 'different';
+            if (!Number.isFinite(deadline) || deadline <= Date.now()) return 'different';
+            if (!snoozedUntil || deadline !== Date.parse(snoozedUntil)) return 'different';
           }
-          return 'confirmed';
+          if (!Number.isFinite(Date.parse(receiptVersion)) || Date.parse(found.updated_at) !== Date.parse(receiptVersion)) return 'uncertain';
+          return await identity() ? 'confirmed' : 'refused';
         }
         if (!page.signals.length || offset + page.signals.length >= page.pagination.total) return 'absent';
         offset += page.signals.length;

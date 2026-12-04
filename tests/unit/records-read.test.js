@@ -232,3 +232,21 @@ test('observation croisée : finance, transit et relais corrélés à la référ
 };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
+
+test('un dépôt G11 se compare par référence exacte sans requête commande ni écriture',async()=>{
+ const actor='00000000-0000-4000-8000-000000000001';
+ const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
+ let status='pending';const events={};
+ const main={addEventListener:(name,fn)=>events[name]=fn};
+ const window={addEventListener(){}};window.parent=window;
+ const fetch=jest.fn(async url=>({ok:true,json:async()=>url.endsWith('capabilities')?caps:url.endsWith('/me')?{id:actor,role:caps.role}:{
+  scope:{code:'KM'},deposits:[{deposit_ref:'D-001',status},{deposit_ref:'D-002',status:'étranger'}],
+ }}));
+ const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await vm.runInNewContext(code,{window,document,fetch,location:{search:'?observe_object=deposit&market=KM&reference=D-001'},URLSearchParams});
+ const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
+ click('[data-object-before]');status='verified';click('[data-object-read]');await new Promise(setImmediate);
+ expect(main.innerHTML).toContain('pending');expect(main.innerHTML).toContain('verified');
+ expect(main.innerHTML).not.toContain('étranger');
+ expect(fetch.mock.calls.every(([url,options])=>!url.includes('/entities/orders/')&&!options.method)).toBe(true);
+});

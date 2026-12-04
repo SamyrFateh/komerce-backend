@@ -129,7 +129,7 @@ async function acknowledgeMarketSignal(req, authz) {
     const ref = workspace.requireSignalRef(req.params.signalRef);
     const row = await signalAdminService.acknowledgeByRef(ref, authz.market_id, client);
     if (!row) throw routeError(404, 'Signal introuvable ou déjà acquitté', 'action_center_signal_not_open');
-    const result = { signal_ref: row.signal_ref, status: row.status };
+    const result = { signal_ref: row.signal_ref, status: row.status, ...(req.get('X-Action-Operation') && { updated_at: row.updated_at }) };
     await auditMarketLifecycle(client, req, authz, 'DECISION_SIGNAL_ACKNOWLEDGED', result);
     return result;
   });
@@ -140,7 +140,7 @@ async function snoozeMarketSignal(req, authz) {
     const ref = workspace.requireSignalRef(req.params.signalRef);
     const row = await signalAdminService.snoozeByRef(ref, req.body && req.body.hours, authz.market_id, client);
     if (!row) throw routeError(404, 'Signal introuvable ou non actif', 'action_center_signal_not_active');
-    const result = { signal_ref: row.signal_ref, status: row.status, snoozed_until: row.snoozed_until };
+    const result = { signal_ref: row.signal_ref, status: row.status, snoozed_until: row.snoozed_until, ...(req.get('X-Action-Operation') && { updated_at: row.updated_at }) };
     await auditMarketLifecycle(client, req, authz, 'DECISION_SIGNAL_SNOOZED', result);
     return result;
   });
@@ -153,13 +153,22 @@ async function resolveMarketSignal(req, authz) {
     workspace.requireResolutionNote(note);
     const row = await signalAdminService.resolveByRef(ref, req.user && req.user.id, authz.market_id, client, note);
     if (!row) throw routeError(404, 'Signal introuvable ou non actif', 'action_center_signal_not_active');
-    const result = { signal_ref: row.signal_ref, status: row.status, resolved_at: row.resolved_at };
+    const result = { signal_ref: row.signal_ref, status: row.status, resolved_at: row.resolved_at, ...(req.get('X-Action-Operation') && { updated_at: row.updated_at, resolution_note: row.resolution_note }) };
     await auditMarketLifecycle(client, req, authz, 'DECISION_SIGNAL_RESOLVED', result);
     return result;
   });
 }
 
-router.use(authenticate, rejectBrowserAuthority);
+router.use(authenticate, rejectBrowserAuthority, (req, res, next) => {
+  const operation = req.get('X-Action-Operation');
+  if (operation === undefined) return next();
+  if (req.get('X-Action-Actor') !== String(req.user.id)) {
+    return res.status(403).json({ error: 'Acteur du signal modifié.' });
+  }
+  if (!/^[a-f0-9-]{36}$/i.test(operation)) return res.status(400).json({ error: 'Référence de geste invalide.' });
+  res.set('X-Action-Operation', operation);
+  return next();
+});
 
 // Market Action Center — same decision-signals owner, exact server-resolved
 // market scope. No market_id is ever accepted from the browser.

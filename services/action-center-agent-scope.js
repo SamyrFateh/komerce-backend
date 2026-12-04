@@ -153,14 +153,14 @@ async function findInScope(user, signalRef) {
   return rows[0];
 }
 
-async function acknowledge(user, signalRef) {
+async function acknowledge(user, signalRef, proof = false) {
   const row = await findInScope(user, signalRef);
   const done = await signalAdminService.acknowledgeByRef(row.signal_ref, row.market_id);
   if (!done) throw httpError(409, 'Signal non acquittable dans son état actuel', 'agent_action_center_action_not_allowed');
-  return { signal_ref: done.signal_ref, status: done.status, actions: allowedActions(done.status) };
+  return { signal_ref: done.signal_ref, status: done.status, actions: allowedActions(done.status), ...(proof && { updated_at: done.updated_at }) };
 }
 
-async function snooze(user, signalRef, rawHours) {
+async function snooze(user, signalRef, rawHours, proof = false) {
   const hours = Number(rawHours === undefined ? MAX_AGENT_SNOOZE_HOURS : rawHours);
   if (!Number.isFinite(hours) || hours <= 0 || hours > MAX_AGENT_SNOOZE_HOURS) {
     throw httpError(400, `Report limité à ${MAX_AGENT_SNOOZE_HOURS} h`, 'agent_action_center_snooze_out_of_range');
@@ -168,7 +168,7 @@ async function snooze(user, signalRef, rawHours) {
   const row = await findInScope(user, signalRef);
   const done = await signalAdminService.snoozeByRef(row.signal_ref, hours, row.market_id);
   if (!done) throw httpError(409, 'Signal non reportable dans son état actuel', 'agent_action_center_action_not_allowed');
-  return { signal_ref: done.signal_ref, status: done.status, snoozed_until: done.snoozed_until, actions: allowedActions(done.status) };
+  return { signal_ref: done.signal_ref, status: done.status, snoozed_until: done.snoozed_until, actions: allowedActions(done.status), ...(proof && { updated_at: done.updated_at }) };
 }
 
 module.exports = { AGENT_SCOPES, MAX_AGENT_SNOOZE_HOURS, resolveScope, normalizePage, publicSignal, allowedActions, listForAgent, acknowledge, snooze };
