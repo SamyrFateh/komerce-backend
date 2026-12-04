@@ -25,4 +25,11 @@ function compare(bufA, bufB, diffPath) {
   const totalPixels = w * h;
   return { diffPixels, totalPixels, pct: +(100 * diffPixels / totalPixels).toFixed(3), sizeMaquette: [a.width, a.height], sizeApp: [b.width, b.height] };
 }
-module.exports = { compare };
+async function compareRegion(reference, application, selector, diffPath) {
+  const regions = [reference, application].map(page => page.locator(selector));
+  const positions = await Promise.all(regions.map(region => region.boundingBox()));
+  if (positions.some(position => !position)) throw new Error('Région pixel absente : ' + selector);
+  const [before, after] = await Promise.all(regions.map(region => region.screenshot()));
+  return { selecteur: selector, positions, ...compare(before, after, diffPath) };
+}
+module.exports = { compare, compareRegion };

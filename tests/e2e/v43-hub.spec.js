@@ -10,7 +10,7 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { openMaquette, extractSeed } = require('./pixel-v43/maquette-hub');
 const { mountHub } = require('./pixel-v43/app-hub');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}';
@@ -107,13 +107,8 @@ for (const [id, role, ctx] of [['hub/direction-tableau', 'admin', { actor: 'dire
       const raw = compare(await shoot(pm), await shoot(pa), path.join(OUT, slug + '.diff.png'));
       // Compare the entire board from its own origin in each version. The raw
       // comparison is retained and still includes the compact navigation.
-      const content = [pm, pa].map(page => page.locator('#app .board'));
-      const positions = await Promise.all(content.map(region => region.boundingBox()));
-      expect(positions.every(Boolean)).toBe(true);
-      const [reference, application] = await Promise.all(content.map(region => region.screenshot()));
-      const aligned = compare(reference, application, path.join(OUT, slug + '--contenu.diff.png'));
-      results.push({ id, statut: 'mesuré', verdict: 'écart à qualifier', ...raw,
-        contenu: { selecteur: '#app .board', positions, ...aligned } });
+      const contenu = await compareRegion(pm, pa, '#app .board', path.join(OUT, slug + '--contenu.diff.png'));
+      results.push({ id, statut: 'mesuré', verdict: 'écart à qualifier', ...raw, contenu });
     } finally { await c1.close(); await c2.close(); }
   });
 }

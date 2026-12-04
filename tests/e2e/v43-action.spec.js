@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mountAction, actionRowsFromMaquette } = require('./pixel-v43/app-action');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -94,8 +94,10 @@ for (const sc of [{ id: 'en cours', tab: 'En cours' }, { id: 'en retard', tab: '
       await pa.locator('.tabs').waitFor();
       await pa.locator('.tabs button', { hasText: sc.tab }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
-      const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'action--' + sc.id.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'action/' + sc.id, statut: 'mesuré', ...r });
+      const slug = 'action--' + sc.id.replace(/[^\w]+/g, '-');
+      const raw = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, slug + '.diff.png'));
+      const contenu = await compareRegion(pm, pa, '#main .sheet', path.join(OUT, slug + '--contenu.diff.png'));
+      results.push({ id: 'action/' + sc.id, statut: 'mesuré', verdict: 'écart à qualifier', ...raw, contenu });
     } finally { await c1.close(); await c2.close(); }
   });
 }

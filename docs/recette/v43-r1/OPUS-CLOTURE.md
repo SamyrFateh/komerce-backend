@@ -28,3 +28,24 @@ Sur Chromium Linux, données issues du même seed de référence, viewport 1440 
 Ces écarts résiduels restent à qualifier. Les deux tests produisent des mesures, sans seuil de certification. Les autres écrans et les dossiers intérieurs doivent encore recevoir des régions homologues vérifiées.
 
 La matrice contient 422 identifiants distincts. Les lignes G0292, G0308, G0338 et G0353 reprennent les raccordements et preuves ciblées des gestes exacts. La mention « écriture raccordée » ne certifie pas la transaction sur staging. Le titre du module embarqué vient de l'inventaire de la référence et certaines actions du Hub y figurent sous le titre Comptoir Relais. Le poste autorisé est indiqué par la colonne Rôles.
+
+## Mesures complémentaires
+
+Même protocole à 1440 × 900. Le tableau complet des Alertes et le graphe ou le dossier de phase de Supervision sont comparés dans leur propre repère. La mesure brute reste au rapport. Les valeurs alignées portent sur les régions nommées, pas sur le reste de chaque page.
+
+| Vue | Écart brut | Région alignée | Écart aligné |
+| --- | ---: | --- | ---: |
+| Alertes, en cours | 39,640 % | Tableau | 7,017 % |
+| Alertes, en retard | 69,863 % | Tableau | 6,767 % |
+| Supervision, chaîne | 21,056 % | Graphe | 7,566 % |
+| Supervision, phase Relais | 21,517 % | Détail de phase | 3,317 % |
+
+`V43_PIXEL_OUT` accepte un répertoire de résultats dédié. Utiliser un seul worker lorsque plusieurs suites écrivent dans le même `parite.json`.
+
+## Entrée normale des profils
+
+| Profil | Surface historique vérifiée | Continuité à démontrer avant retrait du repli |
+| --- | --- | --- |
+| Finance | `/admin/workspaces/accounting`. Lecteurs Synthèse, Journal, Rapprochements, Pièces justificatives et Garde des espèces. Le règlement fournisseur est monté par `mountSupplierPayments`. | Comparer les routes, les dossiers et les droits des gestes F1–F4, dont règlement et preuve de reprise, en session Finance via `/admin`. |
+| Sourcing | `/admin/import-runtime`. Cockpit des imports, suivi d'exécutions, actions sur sources, premier import, lien vers la saisie manuelle. Certaines actions, dont la révocation d'identifiants, sont réservées à l'admin. | Faire correspondre chaque opération accessible au rôle Sourcing avec S1–S3 et vérifier les refus admin-only dans le même contexte. |
+| Support | `/admin/pilotage`. La politique de navigation historique donne notamment accès à « Hub · Tous les marchés ». V43 projette Hub en consultation et Documentation pour ce rôle. | Vérifier les destinations et gestes historiques effectivement accessibles sous une session Support complète avant de modifier l'entrée. |
