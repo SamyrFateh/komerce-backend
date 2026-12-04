@@ -313,7 +313,10 @@
   }
 
   async function runSecureCashAction(context,button,options) {
-    if(!context.recovery)return runSecureCashActionLegacy(context,button,options);
+    if(!context.recovery){
+      if(context.requiresRecovery){setFeedback(context.root,'Reprise persistante indisponible. Aucune écriture de garde.','critical');return null;}
+      return runSecureCashActionLegacy(context,button,options);
+    }
     if(!context.current()||context.pending||context.blocked||button.disabled||button.isConnected===false)return null;
     if(options.confirmMessage&&!context.confirm(options.confirmMessage))return null;
     context.pending=true;context.lock(true);
@@ -371,13 +374,13 @@
         retry.type = 'button';
         retry.addEventListener('click', async () => {
           if (!context.current() || context.pending) return;
-          context.pending = true; retry.disabled = true;
+          context.pending = true; context.lock(true); retry.disabled = true;
           try {
-            await context.reload({ readOnly: !receipt, message: receipt ? message + ' Lecture rétablie.' : message });
-            // Une lecture globale ne permet pas de confirmer une déclaration
-            // ou une perte sans identifiant. Le mode incertain reste fermé.
+            // Only a previously validated receipt can restore actions on readback.
+            // The pending flag keeps every action disabled until the read succeeds.
             context.blocked = !receipt;
-          } catch (_) { setFeedback(context.root, message + ' Lecture indisponible.', 'critical'); }
+            await context.reload({ readOnly: !receipt, message: receipt ? message + ' Lecture rétablie.' : message });
+          } catch (_) { context.blocked = true; setFeedback(context.root, message + ' Lecture indisponible.', 'critical'); }
           finally { context.pending = false; context.lock(context.blocked); retry.disabled = false; }
         });
         context.root.appendChild(retry);
@@ -927,11 +930,13 @@
     const url = endpointFor(marketCode);
     const identity={}; root.__cashIdentity=identity;
     const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
-    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,onCentralDecision,secureCash:true,current,pending:false,blocked:false,actions:{},user:{}};
+    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,onCentralDecision,secureCash:true,requiresRecovery:Boolean(recoveryOptions),current,pending:false,blocked:false,actions:{},user:{}};
     const controls=()=>Array.from(root.querySelectorAll('[data-workspace-action]'));
     context.lock=value=>{
       controls().forEach(b=>{b.disabled=value;});
-      onBusyChange(context.pending);
+      // A non-persistent ambiguous action must keep navigation locked. A persisted
+      // preparation remains recoverable across views; posting tracks only the in-flight action.
+      onBusyChange(context.pending || (!recoveryOptions && context.blocked));
     };
     const ui={
       Section:{create({title,description}){

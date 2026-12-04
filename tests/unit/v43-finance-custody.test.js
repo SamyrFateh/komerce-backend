@@ -50,4 +50,5 @@ test('accusé exact, lecture en panne : relecture sans second POST',async()=>{
  const x=await setup(authority('finance',{receive:true}),'readfail');await x.click(x.find('record-custody-receipt'));expect(x.busy.at(-1)).toBe(true);
  const retry=walk(x.root).find(n=>n.textContent==='Relire la garde');expect(!!retry).toBe(true);await x.click(retry);
  expect(x.calls.filter(c=>c.method==='POST').length).toBe(1);expect(x.busy.at(-1)).toBe(false);
+ expect(!!x.find('record-custody-receipt')).toBe(true);expect(x.find('record-custody-receipt').disabled).toBe(false);
 });

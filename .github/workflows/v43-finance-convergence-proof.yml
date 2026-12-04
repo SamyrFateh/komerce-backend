@@ -8,6 +8,8 @@ on:
       - 'routes/**'
       - 'migrations/466_finance_operation_closures.sql'
       - 'features/**'
+      - 'docs/doctrine/APP_FEATURE_REGISTRY.md'
+      - 'docs/contract/**'
       - 'scripts/contract-generate.js'
       - 'scripts/v43-finance-terminal-pg-proof.js'
       - 'scripts/v43-front-build.js'
@@ -24,6 +26,7 @@ jobs:
     env:
       NODE_ENV: test
       KOMERCE_DISABLE_CRONS: 'true'
+      JWT_SECRET: ci-test-jwt-secret
     steps:
       - uses: actions/checkout@v4
         with:

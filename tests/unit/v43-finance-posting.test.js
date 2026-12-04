@@ -30,11 +30,14 @@ test('Finance B4 : rôle ET grant global, sans élargissement de capabilities',a
   const central=await project({grant:true,active:['CM','KM']});
   expect(central.financePosting).toBe(true);
   expect(central.central).toBe(false);
-  expect(central.destinations).toEqual(['cash']);
+  expect(central.destinations).toEqual(['hub','cash','docs']);
   expect(central.markets).toEqual([{market_code:'CM',capabilities:[]},{market_code:'KM',capabilities:[]}]);
   expect(adapter.scopesFor(central)).toEqual(['CM','KM']);
   expect(shell.build({me:null,caps:central}).page).toBe('cash');
-  expect((await project()).destinations).toEqual([]);
+  const denied=await project();
+  expect(denied.destinations).toEqual(['hub','docs']);
+  expect(denied.financePosting).toBe(false);
+  expect(adapter.scopesFor(denied)).toEqual([]);
   expect((await project({role:'admin',grant:true})).financePosting).toBe(false);
 });
 

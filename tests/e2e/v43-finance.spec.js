@@ -36,7 +36,15 @@ test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochemen
   await tab(page, 'PSP'); await expect(page.locator('#main')).toContainText('K-80'); await expect(page.locator('#main')).not.toContainText('example.test'); await tab(page, 'Détail PSP'); await expect(page.locator('#main')).toContainText('Montant PSP EUR');
   await tab(page, 'Rapprochements'); await expect(page.locator('#main')).toContainText('Concordant'); await tab(page, 'Détail des rapprochements'); await expect(page.locator('#main')).toContainText('Rapprochement du cash');
   await tab(page, 'Factures internes Hub'); await expect(page.locator('#main')).toContainText('Consulter la refacturation'); await tab(page, 'Détail de la refacturation'); await expect(page.locator('#main')).toContainText('19');
-  await tab(page, 'Clôtures & exports'); await expect(page.locator('#main section.panel', { hasText: 'Journal comptable' }).locator('[data-projection="non-projete"]')).toBeVisible();
+  await tab(page, 'Clôtures & exports');
+  await expect(page.locator('#main')).toContainText('Aucune clôture comptable autonome attestée');
+  await expect(page.locator('#main')).toContainText('Un rapprochement concordant ne vaut pas clôture');
+  const journal = page.locator('#main form[action="/api/admin/workspaces/accounting/market/CM/journal/movements"]');
+  await expect(journal.locator('input[name="format"]')).toHaveValue('csv');
+  await expect(journal.getByRole('button', { name: 'Exporter le journal CSV' })).toBeVisible();
+  const group = page.locator('#main form[action="/api/admin/finance/export"]');
+  await expect(group.locator('input[name="scope"]')).toHaveValue('global');
+  await expect(group.getByRole('button', { name: 'Synthèse commerciale PDF · groupe' })).toBeVisible();
   expect(writes).toEqual([]);
 });
 test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019onglet PSP en demande une seule page (mois courant), admin seul', async ({ page }) => {
@@ -49,7 +57,12 @@ test('PSP : ouverture de l\u2019écran = aucune lecture stripe-proofs ; l\u2019o
   await tab(page, 'Rapprochements'); await tab(page, 'PSP');
   expect(proofs().length).toBeGreaterThanOrEqual(1);
   expect(new Set(proofs()).size).toBe(1);
-  expect(proofs()[0]).toMatch(/^\/api\/admin\/finance\/stripe-proofs\?month=\d{1,2}&year=\d{4}&page=1&limit=25$/);
+  const params = new URL(proofs()[0], 'https://fixture.invalid').searchParams;
+  expect([...params.keys()].sort()).toEqual(['limit','market','month','page','year']);
+  expect(params.get('month')).toMatch(/^\d{1,2}$/);
+  expect(params.get('year')).toMatch(/^\d{4}$/);
+  expect(params.get('page')).toBe('1'); expect(params.get('limit')).toBe('25');
+  expect(params.get('market')).toBe('CM');
 });
 test('PSP : un responsable marché n\u2019émet aucune lecture stripe-proofs', async ({ page }) => {
   const reads = [];
