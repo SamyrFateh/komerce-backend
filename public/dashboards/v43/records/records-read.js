@@ -31,7 +31,7 @@
       (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
   }
   async function observe(reference,code){
-    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01';
+    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01',history=[],context=null;
     // Guidance only; no capability or business writer is inferred from this catalog.
     const steps=[
       ['G01','Commande et encaissement','Client · boutique','Commande existante et rail de paiement identifié','Commande, paiement, historique et notification si prévue'],
@@ -49,6 +49,24 @@
     ];
     const verdicts=[['partial','Concordance partielle constatée'],['gap','Écart constaté'],['inconclusive','Observation à compléter']];
     const reset=()=>{before=null;verdict='';};
+    const purge=()=>{reset();history=[];context=null;};
+    const maxHistory=50;
+    const comparable=()=>!!before&&!!latest&&before!==latest&&!busy&&!closed;
+    function trace(){
+      if(busy||!latest||!history.length)return '';
+      return '<section class="panel"><h2>Fil de recette · '+history.length+' constat(s)</h2><p>En mémoire dans cette fenêtre uniquement. Non certifiant ; aucune attribution automatique au geste.</p>'
+        +history.map((entry,i)=>'<details><summary>'+esc((i+1)+' · '+entry.step+' · '+entry.verdict+' · '+entry.after)+'</summary>'+entry.comparison+'</details>').join('')
+        +'<button type="button" data-observe-clear-history>Effacer le fil de recette</button></section>';
+    }
+    function purchaseLinks(){
+      if(!latest||busy||!before||!['G02','G03','G04','G05'].includes(step))return '';
+      const p=latest.order.value.purchasing;
+      if(!latest.purchaseAllowed||p?.read_only!==false||!Array.isArray(p.purchase_orders))return '<p>Accès direct au dossier Achats non projeté ou non autorisé.</p>';
+      const ids=[...new Set(p.purchase_orders.filter(po=>allowedClientId(po.id)).map(po=>po.id))];
+      if(!ids.length)return '<p>Aucune PO exacte projetée ; aucun raccourci ouvert.</p>';
+      return '<p>Ouvrir une PO liée dans le poste Achats administratif (session actuelle ; droits vérifiés par le poste). Fermez son onglet pour revenir à cette observation.</p><ul>'
+        +ids.map(id=>'<li><a target="_blank" rel="noopener" href="/dashboards/v43/purchase/index.html?po='+encodeURIComponent(id)+'">Dossier PO '+esc(id)+'</a></li>').join('')+'</ul>';
+    }
     const valid=(order)=>order?.reference===reference&&order.market?.code===code;
     const field=(name,value)=>[name,value??'Non projeté'];
     const table=(rows)=>'<dl>'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
@@ -78,13 +96,16 @@
     };
     function guide(){
       const selected=steps.find(s=>s[0]===step);
-      const comparable=!!before&&!!latest&&before!==latest&&!busy;
+      const canCompare=comparable();
       return '<section class="panel"><h2>Parcours guidé · '+esc(step)+'</h2><label for="observe-step">Étape à observer</label> <select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1])+'</option>').join('')+'</select>'
         +table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])
         +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. G01 observe une commande existante, pas sa création avant existence.</p>'
         +'<p>1. Relire et figer l’avant. 2. Effectuer un seul geste dans le poste autorisé. 3. Relire les effets. 4. Saisir un constat humain.</p>'
         +(before?'<p>Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner l’observation et effacer l’avant / le constat</button>':'')
-        +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!comparable?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
+        +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
+        +'<button type="button" data-observe-record '+(!canCompare||!verdict||history.length>=maxHistory?'disabled':'')+'>Consigner le constat et préparer une nouvelle étape</button>'
+        +(history.length>=maxHistory?'<p>Limite du fil atteinte (50 constats). Aucun ancien constat n’est écrasé.</p>':'')
+        +purchaseLinks()
         +'<p>Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></section>';
     }
     function draw(){
@@ -99,7 +120,7 @@
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
-        +'</div>'+delta():'');
+        +'</div>'+delta()+trace():'');
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -114,6 +135,8 @@
       try{
         const session=await request('/api/market-delegation/session/capabilities',signal);
         if(!observationAllowed(session,code))throw Error('Accès retiré.');
+        const actor=await request('/api/auth/me',signal);
+        if(!allowedClientId(actor?.id)||actor.role!==session.role)throw Error('Identité indisponible.');
         const order=await result(async()=>{
           const d=await request('/api/admin/entities/orders/'+encodeURIComponent(reference),signal);
           if(!valid(d.order))throw Error('Commande divergente');
@@ -146,20 +169,35 @@
         // Final session check prevents retaining a prior snapshot when the role or
         // relevant capabilities changed during the independent reads.
         const end=await request('/api/market-delegation/session/capabilities',signal);
-        const fingerprint=s=>JSON.stringify([s.role,s.central,[...(s.destinations||[])].sort(),[...(s.markets?.find(m=>m.market_code===code)?.capabilities||[])].sort()]);
+        const finalActor=await request('/api/auth/me',signal);
+        if(finalActor?.id!==actor.id||finalActor.role!==end.role)throw Error('Identité modifiée.');
+        const fingerprint=s=>JSON.stringify([s.role,s.central,[...(s.destinations||[])].sort(),[...(s.contextual||[])].sort(),s.markets?.some(m=>m.market_code===code)??false,[...(s.markets?.find(m=>m.market_code===code)?.capabilities||[])].sort()]);
         if(!observationAllowed(end,code)||fingerprint(end)!==fingerprint(session))throw Error('Autorité modifiée.');
         if(signal.aborted||closed)return;
         const authority=fingerprint(end),scope=order.value.order.simulation_scope??null;
-        if(before&&(before.authority!==authority||before.scope!==scope)){
-          reset();
-          message='Périmètre ou autorité modifié : avant et constat effacés. Figez un nouvel état.';
+        const nextContext=JSON.stringify([actor.id,authority,scope]);
+        if(context!==null&&context!==nextContext){
+          purge();
+          message='Identité, périmètre ou autorité modifié : avant et constat effacés, fil effacé. Figez un nouvel état.';
         }else message='Sources relues. Les lectures indisponibles restent signalées.';
-        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms};
-      }catch{latest=null;reset();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
+        context=nextContext;
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
+      }catch{latest=null;purge();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }
     main.addEventListener('click',event=>{
+      if(closed)return;
       if(event.target.closest('[data-observe-refresh]')){void refresh();return;}
+      if(event.target.closest('[data-observe-clear-history]')&&!busy){history=[];draw();return;}
+      if(event.target.closest('[data-observe-record]')){
+        if(comparable()&&verdict&&history.length<maxHistory){
+          history.push({step,verdict:verdicts.find(v=>v[0]===verdict)[1],after:latest.at,comparison:delta()});
+          reset();latest=null;
+          message='Constat consigné. Sélectionnez une étape et relisez avant de figer un nouvel état.';
+          draw();
+        }
+        return;
+      }
       if(event.target.closest('[data-observe-reset]')&&!busy){reset();latest=null;message='Observation effacée. Relisez avant de figer un nouvel état.';draw();return;}
       if(event.target.closest('[data-observe-before]')&&latest&&!busy&&!before){before=latest;verdict='';message='État avant conservé pour '+step+'. Exécutez le geste dans son poste puis relisez.';draw();}
     });
@@ -172,7 +210,7 @@
         verdict=event.target.value;draw();
       }
     });
-    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();reset();latest=null;});
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();purge();latest=null;});
     await refresh();
   }
   let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;

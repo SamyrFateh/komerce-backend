@@ -90,7 +90,7 @@ test('observation autonome : référence exacte, lectures simultanées, avant/ap
  const window={addEventListener(){}};window.parent=window;
  const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
  let status='pending',revoked=false;const calls=[];
- const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:'RCT1'},notifications:[],history:[]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:'RCT1',total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url==='/api/auth/me'?{id:'00000000-0000-4000-8000-000000000001',role:caps.role}:url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:'RCT1'},notifications:[],history:[]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:'RCT1',total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
  await vm.runInNewContext(code,{window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
  expect(main.innerHTML).toContain('Observation systémique');expect(main.innerHTML).toContain('RCT1');
@@ -128,7 +128,7 @@ test('recette guidée : étape, baseline, constat, scope et révocation restent 
  const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
  const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
  let status='pending',scope='RCT1',revoked=false,limited=false;const calls=[];
- const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:limited?{...caps,destinations:['orders','ops']}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:scope},notifications:[],history:[],purchasing:{purchase_orders:[{id:'PO-1',status}]},parcels:[{reference:'BOX-1',status}]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:scope,total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url==='/api/auth/me'?{id:'00000000-0000-4000-8000-000000000001',role:caps.role}:url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:limited?{...caps,destinations:['orders','ops']}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:scope},notifications:[],history:[],purchasing:{purchase_orders:[{id:'PO-1',status}]},parcels:[{reference:'BOX-1',status}]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:scope,total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
  await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
  const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
@@ -148,6 +148,50 @@ test('recette guidée : étape, baseline, constat, scope et révocation restent 
  click('[data-observe-before]');limited=true;click('[data-observe-refresh]');await flush();assert(!has('Avant figé pour')&&has('avant et constat effacés'),'authority change purge');
  click('[data-observe-before]');revoked=true;click('[data-observe-refresh]');await flush();assert(!has('Avant figé pour')&&!has('BOX-1')&&has('effacées'),'revocation purge');
  revoked=false;limited=false;click('[data-observe-refresh]');await flush();click('[data-observe-before]');click('[data-observe-reset]');assert(!has('Avant figé pour')&&!has('Commande & paiement'),'explicit reset');
+ assert(calls.every(([,method])=>!method||method==='GET'),'GET only');
+};
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
+
+
+test('fil de recette : PO exacte, constats indépendants et changement d’identité', async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+ const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
+ const actorA='00000000-0000-4000-8000-000000000001',actorB='00000000-0000-4000-8000-000000000002',po='10000000-0000-4000-8000-000000000001';
+ let actor=actorA,scope='RCT1',status='pending',central=true,readOnly=false,flip=false,meReads=0;const calls=[];
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const role=central?'admin':'market_operator';const caps={role,central,destinations:['orders'],contextual:central?['purchase']:[],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};let body;
+ if(url==='/api/auth/me'){meReads++;body={id:flip&&meReads%2===0?actorB:actor,role};}
+ else if(url.endsWith('capabilities'))body=caps;
+ else if(url.includes('/entities/orders/'))body={order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:scope},history:[],notifications:[],purchasing:{read_only:readOnly,purchase_orders:[{id:po,status},{id:'invalid',status}]}};
+ else throw Error('unexpected request '+url);
+ return{ok:true,json:async()=>body};};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+ const change=(id,value)=>events.change({target:{id,value}});
+ const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve()};
+ const refresh=async()=>{click('[data-observe-refresh]');await flush()};
+ const has=s=>main.innerHTML.includes(s);
+ const record=()=>{change('observe-verdict','partial');click('[data-observe-record]')};
+ change('observe-step','G02');await refresh();click('[data-observe-before]');
+ assert(has('/purchase/index.html?po='+po)&&!has('/purchase/index.html?po=invalid')&&has('rel="noopener"'),'exact authorized PO link only');
+ click('[data-observe-record]');assert(!has('1 constat(s)'),'no commit before comparison');
+ status='sent';await refresh();record();click('[data-observe-record]');
+ assert(!has('Comparaison avant / après'),'new step requires fresh read');
+ change('observe-step','G03');await refresh();
+ assert(has('1 constat(s)')&&has('pending → sent'),'history retained');
+ click('[data-observe-before]');status='confirmed';await refresh();record();await refresh();
+ assert(has('2 constat(s)')&&has('sent → confirmed')&&has('pending → sent'),'two independent observations');
+ actor=actorB;await refresh();assert(!has('constat(s)')&&!has('pending → sent')&&has('fil effacé'),'same-role identity change purges history even with no active baseline');
+ click('[data-observe-before]');status='paid';await refresh();record();await refresh();
+ scope='RCT2';await refresh();assert(!has('constat(s)')&&has('fil effacé'),'simulation change purges history');
+ central=false;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po=')&&has('non autorisé'),'no delegated PO link');
+ central=true;readOnly=true;await refresh();click('[data-observe-before]');assert(!has('/purchase/index.html?po='),'read-only projection forbids link');
+ click('[data-observe-reset]');readOnly=false;await refresh();click('[data-observe-before]');status='received';await refresh();record();await refresh();
+ assert(has('1 constat(s)'),'new context trace');
+ click('[data-observe-clear-history]');assert(!has('constat(s)'),'clear history explicit');
+ actor=actorA;flip=true;meReads=0;await refresh();assert(has('effacées')&&!has('Commande & paiement'),'identity changed within read fails closed');
  assert(calls.every(([,method])=>!method||method==='GET'),'GET only');
 };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
