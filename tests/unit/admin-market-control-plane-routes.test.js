@@ -81,7 +81,7 @@ test('timezone completion is central, transactional and invokes the canonical wr
   expect(source).not.toContain("router.post('/:marketCode/preparation/timezone'");
   expect(source).toContain("body.operation !== 'complete_timezone'");
   expect(source).toContain("Object.keys(body).some(key=>!['operation','business_timezone'].includes(key))");
-  expect(source).toContain('withTransaction(client=>completeMarketTimezone(client,');
+  expect(source).toContain("withTransaction(client=>executeCentralMarketOperation(client,centralMarketArgs(req,'timezone',body.business_timezone),()=>completeMarketTimezone(client,");
 });
 
 test('remplacement explicite admin, distinct du cycle de vie du mandat',()=>{expect(source).toContain("router.post('/:marketCode/assignment/replace-lead', ...centralAdmin");expect(source).toContain('withTransaction(client=>replaceOperatingLead(client,');expect(source).toContain("expectedActor:req.get('X-Delegation-Actor')");});

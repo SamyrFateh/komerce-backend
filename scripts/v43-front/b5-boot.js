@@ -135,6 +135,48 @@ async function recoverCentralUser(actor,current,authority){
   storage.removeItem(key);return f;
  });
 }
+function centralMarketPreparation(raw,actor,scope){
+ try{
+  const p=JSON.parse(raw),op=p?.marketOperation;
+  if(p?.actor!==actor||!centralLeadUuid(p.id)||!['provision','reprovision','timezone','lifecycle','assignment','attest','revoke'].includes(op)||p.action!==op||
+   !/^[A-Z]{2}$/.test(p.target||'')||(scope!=='ALL'&&scope!==p.target)||
+   (op==='provision'?(p.marketId!==null||p.marketStatus!==null||p.assignmentId!==null||p.assignmentStatus!==null):(!centralLeadUuid(p.marketId)||!['PROVISIONING','ACTIVE','SUSPENDED','CLOSED'].includes(p.marketStatus)))||
+   (p.assignmentId===null?p.assignmentStatus!==null:(!centralLeadUuid(p.assignmentId)||!['DRAFT','ACTIVE','SUSPENDED','ENDED'].includes(p.assignmentStatus)))||
+   (['provision','reprovision','attest','revoke'].includes(op)&&!centralLeadUuid(p.selection))||
+   (op==='reprovision'&&(p.marketStatus!=='PROVISIONING'||(p.assignmentStatus!==null&&p.assignmentStatus!=='ENDED')))||
+   (op==='timezone'&&(p.marketStatus!=='PROVISIONING'||p.assignmentStatus!=='ACTIVE'||typeof p.selection!=='string'||!/^[A-Za-z0-9_+/-]{1,100}$/.test(p.selection)))||
+   (op==='lifecycle'&&!['ACTIVE','SUSPENDED'].includes(p.selection))||
+   (op==='assignment'&&(!['ACTIVE','SUSPENDED','ENDED'].includes(p.selection)||!['ACTIVE','SUSPENDED'].includes(p.assignmentStatus))))return null;
+  return p;
+ }catch{return null;}
+}
+function centralMarketHeaders(p){
+ return {'X-Management-Preparation':'market-v43',...(p.marketId?{'X-Management-Market-Id':p.marketId}:{}),
+ ...(p.assignmentId?{'X-Management-Assignment':p.assignmentId}:{}),...(p.marketStatus?{'X-Management-Market-Status':p.marketStatus}:{}),
+ ...(p.assignmentStatus?{'X-Management-Assignment-Status':p.assignmentStatus}:{})};
+}
+async function recoverCentralMarket(actor,scope,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralMarketPreparation(raw,actor,scope);
+  if(!p)throw Error('Préparation marché non rapprochable.');
+  const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,...centralMarketHeaders(p),'X-Recovery-Market-Operation':p.marketOperation,'X-Recovery-Market-Selection':p.selection};
+  const response=await fetch('/api/admin/markets/'+p.target+'/control-plane',{credentials:'same-origin',cache:'no-store',headers});
+  const data=await response.json().catch(()=>null),f=data?.market_recovery,provisioning=['provision','reprovision'].includes(p.marketOperation),document=['attest','revoke'].includes(p.marketOperation);
+  if(!response.ok||data?.market?.code!==p.target||f?.state!=='COMMITTED'||f.actor_id!==actor||f.correlation_id!==p.id||
+   f.operation!==p.marketOperation||f.market_code!==p.target||f.market_id!==p.marketId||f.assignment_id!==p.assignmentId||
+   f.market_status!==p.marketStatus||f.assignment_status!==p.assignmentStatus||f.selection!==p.selection||!centralLeadUuid(f.result_market_id)||
+   (p.marketId!==null&&f.result_market_id!==p.marketId)||(provisioning?(!centralLeadUuid(f.result_assignment_id)||f.result_assignment_id===p.assignmentId):f.result_assignment_id!==p.assignmentId)||
+   !centralLeadUuid(f.object_id)||(!document&&f.object_id!==f.result_market_id)||(p.marketOperation==='revoke'&&f.object_id!==p.selection))
+   throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return f;
+ });
+}
 async function centralWrite(actor,action,target,run){
  const storage=window.localStorage,locks=window.navigator?.locks;
  const key=centralJournal(actor);
@@ -153,6 +195,10 @@ async function centralWrite(actor,action,target,run){
     const {userOperation,marketCodes,scopeRole}=proof;
     entry=JSON.stringify({...JSON.parse(entry),userOperation,marketCodes,scopeRole});
     if(!centralUserPreparation(entry,actor))throw Error('Préparation utilisateur invalide.');
+   }else if(proof?.marketOperation){
+    const {marketOperation,marketId,assignmentId,marketStatus,assignmentStatus,selection}=proof;
+    entry=JSON.stringify({...JSON.parse(entry),marketOperation,marketId,assignmentId,marketStatus,assignmentStatus,selection});
+    if(!centralMarketPreparation(entry,actor,target))throw Error('Préparation marché invalide.');
    }
    storage.setItem(key,entry);
   };
@@ -203,14 +249,23 @@ async function openCentralMarket(action){
  };
  const recoverButton=document.createElement('button');
  recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de remplacement';recoverButton.hidden=true;
- const showRecovery=()=>{try{recoverButton.hidden=!centralLeadPreparation(window.localStorage.getItem(centralJournal(actor)),actor,scope);}catch{recoverButton.hidden=true;}};
+ const showRecovery=()=>{try{
+  const raw=window.localStorage.getItem(centralJournal(actor)),lead=centralLeadPreparation(raw,actor,scope),prepared=centralMarketPreparation(raw,actor,scope);
+  recoverButton.hidden=!(lead||prepared);recoverButton.textContent=lead?'Relire la preuve de remplacement':'Relire la preuve de décision';
+ }catch{recoverButton.hidden=true;}};
  recoverButton.addEventListener('click',async()=>{
   if(busy||!current())return;
   busy=true;close.disabled=true;recoverButton.disabled=true;
   try{
-   await recoverCentralLead(actor,scope,current,authority);
+   const raw=window.localStorage.getItem(centralJournal(actor));
+   if(centralLeadPreparation(raw,actor,scope)){
+    await recoverCentralLead(actor,scope,current,authority);
+    status.textContent='Remplacement confirmé par audit. Fermez puis rouvrez le dossier pour relire le titulaire actuel. Aucun nouvel envoi.';
+   }else{
+    const f=await recoverCentralMarket(actor,scope,current,authority);
+    status.textContent='Décision marché traitée · '+f.object_id+' · Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+   }
    uncertain=false;
-   status.textContent='Remplacement confirmé par audit. Fermez puis rouvrez le dossier pour relire le titulaire actuel. Aucun nouvel envoi.';
   }catch(e){if(current())status.textContent=e.message;}
   finally{busy=false;close.disabled=false;recoverButton.disabled=false;showRecovery();}
  });
@@ -242,8 +297,16 @@ async function openCentralMarket(action){
     if(exit.market_code!==plan.code||exit.assignment?.id!==before.assignment.id||exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
    }
    if(!current())throw Error('Contexte modifié');
-   uncertain=true;prepare(plan.kind==='replace-lead'?body:undefined);
-   const response=await fetch(url,{...options,headers:{...options.headers,...headers},credentials:'same-origin',cache:'no-store'});
+   let preparation=body,preparedHeaders={};
+   if(plan.kind!=='replace-lead'){
+    const selection=['provision','reprovision'].includes(plan.kind)?body.central_referent_user_id:plan.kind==='timezone'?body.business_timezone:
+      ['lifecycle','assignment'].includes(plan.kind)?body.status:plan.kind==='attest'?body.carrier_id:url.split('/')[6];
+    preparation={marketOperation:plan.kind,marketId:before?.market?.id??null,assignmentId:before?.assignment?.id??null,
+      marketStatus:before?.market?.lifecycle_status??null,assignmentStatus:before?.assignment?.status??null,selection};
+    preparedHeaders=centralMarketHeaders(preparation);
+   }
+   uncertain=true;prepare(preparation);
+   const response=await fetch(url,{...options,headers:{...options.headers,...headers,...preparedHeaders},credentials:'same-origin',cache:'no-store'});
    const receipt=await response.json().catch(()=>null);
    if(!current())throw Error('Contexte modifié');
    if(!response.ok)throw Object.assign(Error(receipt?.error||'Décision refusée'),{status:response.status,code:receipt?.code});

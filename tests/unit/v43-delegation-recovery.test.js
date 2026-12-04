@@ -345,3 +345,63 @@ async function centralUserOperationFixture(front,server,assert){
 test('A3 : preuve centrale utilisateur, affectations exactes et aucun renvoi',async()=>{
  await centralUserOperationFixture(read('scripts/v43-front/b5-boot.js'),read('services/central-user-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function centralMarketOperationFixture(front,server,assert){
+ const U='11111111-1111-4111-8111-111111111111',M='22222222-2222-4222-8222-222222222222',A='33333333-3333-4333-8333-333333333333',K='44444444-4444-4444-8444-444444444444',T='55555555-5555-4555-8555-555555555555',N='66666666-6666-4666-8666-666666666666';
+ let rows=[],role='admin',market=null,assignment=null,audits=[],queries=[],writes=0;
+ const mod={exports:{}};
+ Function('require','module',server)(()=>({delegationError:(code,msg,status)=>Object.assign(Error(msg),{code,status}),audit:async(db,a)=>{audits.push(a);rows=[{market_id:a.marketId,assignment_id:a.assignmentId,payload_after:a.after}];}}),mod);
+ const core=mod.exports,db={query:async(sql,params)=>{queries.push(sql);return {rows:sql.includes('FROM users')?[{role}]:sql.includes('FROM markets WHERE')?(market?[market]:[]):sql.includes('FROM market_operating_assignments')?(assignment?[assignment]:[]):rows};}};
+ const args={actorUserId:U,actorRole:'admin',expectedActor:U,correlationId:K,marker:'market-v43',marketCode:'KM'};
+ const cases=[
+ ['provision',null,null,null,null,T,{market:{id:M,code:'KM',lifecycle_status:'PROVISIONING',is_active:false},assignment_id:N,central_referent_user_id:T,lead:{kind:'membership'}}],
+ ['reprovision',M,A,'PROVISIONING','ENDED',T,{market:{id:M,code:'KM',lifecycle_status:'PROVISIONING',is_active:false},assignment_id:N,central_referent_user_id:T,lead:{kind:'membership'}}],
+ ['timezone',M,A,'PROVISIONING','ACTIVE','Indian/Comoro',{market:{id:M,code:'KM',business_timezone:'Indian/Comoro'}}],
+ ['lifecycle',M,A,'ACTIVE','ACTIVE','SUSPENDED',{after:{id:M,code:'KM',lifecycle_status:'SUSPENDED',is_active:true}}],
+ ['assignment',M,A,'ACTIVE','ACTIVE','ENDED',{assignment_id:A,status:'ENDED'}],
+ ['attest',M,A,'ACTIVE','ACTIVE',T,{id:N,market_id:M,carrier_id:T,evidence_ref:'PRIVATE'}],
+ ['revoke',M,A,'ACTIVE','ACTIVE',T,{id:T,market_id:M,revoked_at:'date'}]
+ ];
+ for(const [operation,marketId,assignmentId,marketStatus,assignmentStatus,selection,result] of cases){
+  rows=[];market=marketId?{id:marketId,lifecycle_status:marketStatus}:null;assignment=assignmentId?{id:assignmentId,status:assignmentStatus}:null;
+  const input={...args,operation,marketId,assignmentId,marketStatus,assignmentStatus,selection};
+  assert((await core.readCentralMarketOperation(db,input)).market_recovery===null,'absence not terminal '+operation);
+  await core.executeCentralMarketOperation(db,input,async()=>{writes++;return result;});
+  // A historical proof remains valid after a legitimate later mandate/state change.
+  market={id:M,lifecycle_status:'CLOSED'};assignment={id:N,status:'ENDED'};
+  const f=(await core.readCentralMarketOperation(db,input)).market_recovery;
+  assert(f.state==='COMMITTED'&&f.result_market_id===M&&f.operation===operation&&!JSON.stringify(f).includes('PRIVATE'),'minimal exact '+operation);
+  const count=writes;assert(Boolean(await error(()=>core.executeCentralMarketOperation(db,input,async()=>{writes++;})))&&writes===count,'duplicate blocked');
+  assert(Boolean(await error(()=>core.readCentralMarketOperation(db,{...input,expectedActor:T}))),'actor refused');
+ }
+ rows=[];market={id:M,lifecycle_status:'ACTIVE'};assignment={id:N,status:'ACTIVE'};
+ const input={...args,operation:'assignment',marketId:M,assignmentId:A,marketStatus:'ACTIVE',assignmentStatus:'ACTIVE',selection:'ENDED'};
+ assert(Boolean(await error(()=>core.executeCentralMarketOperation(db,input,async()=>{throw Error('must not call writer');}))),'mandate mismatch');
+ role='market_operator';assert(Boolean(await error(()=>core.readCentralMarketOperation(db,input))),'current role required');role='admin';
+ assert((await core.executeCentralMarketOperation(db,{...input,marker:undefined},async()=>({legacy:true}))).legacy===true,'legacy unchanged');
+ assert(audits.length===7&&audits.every(a=>a.action==='CENTRAL_MARKET_OPERATION_COMMITTED'&&a.marketId===M),'exact historical audit');
+ assert(queries.some(q=>q.includes('pg_advisory_xact_lock')),'serialized correlation');
+ const x=fixture(),key='km-v43-central-management:'+U;
+ let mode='lost',identity=U,active=true,calls=0;
+ const window={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const f={state:'COMMITTED',actor_id:U,correlation_id:K,operation:'assignment',market_code:'KM',market_id:M,assignment_id:A,market_status:'ACTIVE',assignment_status:'ACTIVE',selection:'ENDED',result_market_id:M,result_assignment_id:A,object_id:M};
+ const fetch=async(url,o)=>{
+  calls++;assert(url==='/api/admin/markets/KM/control-plane'&&!o.method&&o.headers['X-Recovery-Market-Operation']==='assignment'&&o.headers['X-Management-Assignment']===A&&o.headers['X-Recovery-Market-Selection']==='ENDED','exact GET');
+  if(mode==='actor')identity=T;
+  return response({market:{code:'KM'},market_recovery:mode==='absent'?null:mode==='wrong'?{...f,result_assignment_id:N}:f},mode==='denied'?403:200);
+ };
+ const a=front.indexOf('const centralJournal='),b=front.indexOf('let controlOpening=',a);
+ const helpers=Function('window','centralIdentity','fetch',front.slice(a,b)+'\nreturn {centralWrite,recoverCentralMarket,centralMarketPreparation};')(window,async()=>identity,fetch);
+ await error(()=>helpers.centralWrite(U,'assignment','KM',async(h,prepare)=>{prepare({marketOperation:'assignment',marketId:M,assignmentId:A,marketStatus:'ACTIVE',assignmentStatus:'ACTIVE',selection:'ENDED',reason:'PRIVATE'});throw Error('lost');}));
+ const raw=x.storage.getItem(key);assert(raw&&!raw.includes('PRIVATE')&&JSON.parse(raw).assignmentId===A,'minimal journal');
+ assert(helpers.centralMarketPreparation(raw,U,'CM')===null,'market mismatch');
+ const recover=()=>helpers.recoverCentralMarket(U,'KM',()=>active,async()=>{});
+ for(const m of ['absent','wrong','denied','actor']){
+  mode=m;assert(Boolean(await error(recover))&&x.storage.getItem(key)===raw,'retained '+m);identity=U;
+ }
+ active=false;const beforeCalls=calls;assert(Boolean(await error(recover))&&calls===beforeCalls,'closed context');active=true;
+ mode='committed';assert((await recover()).object_id===M&&x.storage.getItem(key)===null,'exact release');
+}
+test('A3 : preuve centrale marché, sept gestes et mandat préparé',async()=>{
+ await centralMarketOperationFixture(read('scripts/v43-front/b5-boot.js'),read('services/central-market-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});
