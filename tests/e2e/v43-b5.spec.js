@@ -167,11 +167,12 @@ test('Communications : délégué, aucun bouton PDF',async({page})=>{
 test('les cinq entrées Work ne chargent aucun contrôleur Canonical au repos',async({page})=>{
  const requests=[];
  page.on('request',req=>{if(/\/canonical\/(?:css|js)\//.test(req.url()))requests.push(req.url());});
- for(const id of ['markets','users','providers','purchase','docs']){
-  await mount(page,id,{...caps,contextual:['purchase']});
+ const entries=['markets','users','providers','purchase','docs'];
+ await mount(page,entries[0],{...caps,contextual:['purchase']});
+ for(const [index,id] of entries.entries()){
+  if(index)await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');
   await expect(page.getByRole('heading',{level:1}).first()).toBeVisible();
   expect(requests).toEqual([]);
-  await page.unrouteAll({behavior:'wait'});
  }
 });
 
