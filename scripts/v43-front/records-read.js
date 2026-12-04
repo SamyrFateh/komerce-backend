@@ -12,10 +12,14 @@
   };
   const caps=await request('/api/market-delegation/session/capabilities').catch(()=>null);
   const central=caps?.role==='admin'&&caps.central===true;
-  if((!central&&caps?.role!=='market_operator')||!caps?.destinations?.includes(id)){
+  // Independent object routes are not Commande 360: evaluate their own read authority.
+  const objectParams=orders&&window.parent===window&&typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
+  const objectEntry=objectParams?.has('observe_object')===true;
+  if(!objectEntry&&((!central&&caps?.role!=='market_operator')||!caps?.destinations?.includes(id))){
     main.textContent='Accès indisponible.';
     return;
   }
+  if(!caps){main.textContent='Accès indisponible.';return;}
   const readCapability=orders?'dashboard.market.read':'client.read';
   const marketCodes=(caps.markets??[])
     .filter(entry=>central||entry.capabilities?.includes(readCapability))
@@ -30,21 +34,25 @@
     return session?.destinations?.includes('orders')&&
       (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
   }
+  function objectAllowed(session,kind,code){
+    const stock=kind==='unsold';
+    const market=session?.markets?.find(m=>m.market_code===code);
+    return !!market&&session.destinations?.includes(stock?'stock':'cash')&&
+      (session.role==='admin'&&session.central===true||
+        session.role==='market_operator'&&market.capabilities?.includes(stock?'operations.read':'finance.read'));
+  }
   async function observeObject(kind, reference, code) {
-    const allowed = session => observationAllowed(session,code)
-      && (kind==='unsold' ? session.destinations.includes('stock')
-        : (session.role==='admin'&&session.central===true)
-          || session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('finance.read')));
-    const readObject = async () => {
+    const allowed = session => objectAllowed(session,kind,code);
+    const readObject = async (signal) => {
       const prefix='/api/market-delegation/markets/'+encodeURIComponent(code);
       if(kind==='settlement'){
-        const data=await request(prefix+'/settlements');
+        const data=await request(prefix+'/settlements',signal);
         if(data.market?.code!==code||!Array.isArray(data.settlements))throw Error();
         const row=data.settlements.find(item=>item.id===reference);
         return row&&[row.id,row.status,row.amount,row.currency,row.payment_reference,row.paid_at,row.received_at];
       }
       if(kind==='deposit'){
-        const data=await request('/api/admin/workspaces/accounting/market/'+encodeURIComponent(code));
+        const data=await request('/api/admin/workspaces/accounting/market/'+encodeURIComponent(code),signal);
         if(data.scope?.code!==code||!Array.isArray(data.deposits))throw Error();
         const row=data.deposits.find(item=>item.deposit_ref===reference);
         const transfer=data.custody?.transfers?.find(item=>item.deposit_ref===reference);
@@ -52,11 +60,11 @@
           transfer?.movement_kind??row?.deposit_method,transfer?.deposited_at??row?.deposited_at,
           transfer?.received_net_kmf,transfer?.controlled_net_kmf,transfer?.proof_ref];
       }
-      const row=await request('/api/unsold/'+encodeURIComponent(reference));
+      const row=await request('/api/unsold/'+encodeURIComponent(reference),signal);
       if(row.id!==reference||row.market_code!==code)throw Error();
       return [row.id,row.status,row.channel,row.unsold_price_kmf,row.resolved_price_kmf,row.resolved_at,row.order_ref];
     };
-    let before=null,latest=null,principal=null,busy=false,message='';
+    let before=null,latest=null,principal=null,busy=false,closed=false,controller=null,message='';
     const title={settlement:'G11 · règlement marché',deposit:'G11 · dépôt d’espèces',unsold:'G12 · invendu'}[kind];
     const fields={settlement:['Référence','État','Montant','Devise','Référence paiement','Payé le','Reçu le'],
       deposit:['Référence','État','Montant KMF','Mode','Déposé le','Net reçu KMF','Net contrôlé KMF','Référence de preuve'],
@@ -69,15 +77,17 @@
         +(before&&latest&&before!==latest?'<label>Constat humain (non certifiant) <select><option>À auditer</option><option>Écart constaté</option><option>Concordance observée</option></select></label>':'');
     }
     async function read(){
-      if(busy)return;
+      if(busy||closed)return;
       busy=true;latest=null;draw();
+      controller=new AbortController();const {signal}=controller;
       try{
-        const start=await request('/api/market-delegation/session/capabilities');
-        const actor=await request('/api/auth/me');
+        const start=await request('/api/market-delegation/session/capabilities',signal);
+        const actor=await request('/api/auth/me',signal);
         if(!allowed(start)||!allowedClientId(actor?.id)||actor.role!==start.role)throw Error();
-        const row=await readObject();
-        const end=await request('/api/market-delegation/session/capabilities');
-        const current=await request('/api/auth/me');
+        const row=await readObject(signal);
+        const end=await request('/api/market-delegation/session/capabilities',signal);
+        const current=await request('/api/auth/me',signal);
+        if(closed||signal.aborted)return;
         if(!allowed(end)||current.id!==actor.id||current.role!==actor.role||end.role!==actor.role||JSON.stringify(start)!==JSON.stringify(end))throw Error();
         const authority=JSON.stringify([actor.id,end]);
         if(principal!==authority)before=null;
@@ -85,12 +95,14 @@
         latest=row?{at:new Date().toISOString(),row}:null;
         message=row?'Projection exacte relue. L’effet du geste reste à vérifier dans le poste métier.':'Référence absente de la projection lue. Absence non concluante.';
       }catch{before=null;principal=null;message='Autorité ou lecture indisponible. Avant effacé.';}
-      finally{busy=false;draw();}
+      finally{busy=false;if(!closed)draw();}
     }
     main.addEventListener('click',event=>{
+      if(closed)return;
       if(event.target.closest('[data-object-read]'))void read();
       if(event.target.closest('[data-object-before]')&&!busy&&!before&&latest){before=latest;draw();}
     });
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();before=null;latest=null;principal=null;main.innerHTML='';});
     await read();
   }
   async function observe(reference,code){
@@ -395,7 +407,11 @@
     const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
     const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
-    const objectGuide=orders&&marketCodes.length?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary><form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><label>Objet <select name="observe_object"><option value="settlement">Règlement marché</option><option value="deposit">Dépôt</option><option value="unsold">Invendu</option></select></label> <label>Marché <select name="market">'+marketCodes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <label>Référence exacte du dossier <input name="reference" required maxlength="80"></label> <button>Observer</button></form></details>':'';
+    const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{
+      const scopes=(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&objectAllowed(caps,kind,code));
+      return scopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_object" value="'+kind+'"><strong>'+esc(label)+'</strong> <label>Marché <select name="market">'+scopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <label>Référence exacte du dossier <input name="reference" required maxlength="80"></label> <button>Observer</button></form>':'';
+    }).join(''):'';
+    const objectGuide=objectForms?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
     const body=direct+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
@@ -554,7 +570,7 @@
     if(params.has('observe_object')){
       const kind=params.get('observe_object'), ref=params.get('reference');
       const validRef=kind==='deposit'?allowedReference(ref):allowedClientId(ref);
-      if(!['settlement','deposit','unsold'].includes(kind)||!validRef||!code||!/^[A-Z]{2}$/.test(code)||!observationAllowed(caps,code)){
+      if(!['settlement','deposit','unsold'].includes(kind)||!validRef||!code||!/^[A-Z]{2}$/.test(code)||!objectAllowed(caps,kind,code)){
         main.textContent='Observation non autorisée.';return;
       }
       await observeObject(kind,ref,code);return;

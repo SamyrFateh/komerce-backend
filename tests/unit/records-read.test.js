@@ -235,7 +235,7 @@ test('observation croisée : finance, transit et relais corrélés à la référ
 
 test('un dépôt G11 se compare par référence exacte sans requête commande ni écriture',async()=>{
  const actor='00000000-0000-4000-8000-000000000001';
- const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
+ const caps={role:'market_operator',destinations:['orders','cash'],markets:[{market_code:'KM',capabilities:['operations.read','finance.read']}]};
  let status='pending';const events={};
  const main={addEventListener:(name,fn)=>events[name]=fn};
  const window={addEventListener(){}};window.parent=window;
@@ -243,10 +243,54 @@ test('un dépôt G11 se compare par référence exacte sans requête commande ni
   scope:{code:'KM'},deposits:[{deposit_ref:'D-001',status},{deposit_ref:'D-002',status:'étranger'}],
  }}));
  const document={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
- await vm.runInNewContext(code,{window,document,fetch,location:{search:'?observe_object=deposit&market=KM&reference=D-001'},URLSearchParams});
+ await vm.runInNewContext(code,{window,document,fetch,location:{search:'?observe_object=deposit&market=KM&reference=D-001'},URLSearchParams,AbortController});
  const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
  click('[data-object-before]');status='verified';click('[data-object-read]');await new Promise(setImmediate);
  expect(main.innerHTML).toContain('pending');expect(main.innerHTML).toContain('verified');
  expect(main.innerHTML).not.toContain('étranger');
  expect(fetch.mock.calls.every(([url,options])=>!url.includes('/entities/orders/')&&!options.method)).toBe(true);
+});
+
+
+test('G11/G12 : autorité propre à l’objet, marché et fin de session', async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+ const id='00000000-0000-4000-8000-000000000001',uuid='00000000-0000-4000-8000-000000000002';
+ async function start(kind,rights,dest,market='KM',role='market_operator'){
+   let caps={role,central:role==='admin',destinations:dest,markets:[{market_code:'KM',capabilities:rights}]};
+   let status='pending';const calls=[],events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+   const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
+   const fetch=async(url,o)=>{calls.push([url,o]);let body;
+    if(url.endsWith('capabilities'))body=caps;
+    else if(url.endsWith('/me'))body={id,role};
+    else if(url.includes('/accounting/'))body={scope:{code:'KM'},deposits:[{deposit_ref:'D-001',status}]};
+    else if(url.endsWith('/settlements'))body={market:{code:'KM'},settlements:[{id:uuid,status}]};
+    else if(url.includes('/unsold/'))body={id:uuid,market_code:'KM',status};
+    else throw Error('unexpected '+url);
+    return {ok:true,json:async()=>body};
+   };
+   await boot({window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},fetch,location:{search:'?observe_object='+kind+'&market='+market+'&reference='+(kind==='deposit'?'D-001':uuid)},AbortController,URLSearchParams});
+   return {main,calls,events,change:s=>status=s,revoke:()=>caps={...caps,destinations:[]}};
+ }
+ const finance=await start('deposit',['finance.read'],['cash']);
+ assert(finance.main.innerHTML.includes('pending')&&finance.calls.some(([u])=>u.includes('/accounting/')),'finance-only no orders capability');
+ const settlement=await start('settlement',['finance.read'],['cash']);
+ assert(settlement.main.innerHTML.includes('pending'),'settlement finance-only');
+ const stock=await start('unsold',['operations.read'],['stock']);
+ assert(stock.main.innerHTML.includes('pending'),'stock-only no order destination');
+ for(const [kind,caps,dest,market] of [['deposit',['operations.read'],['orders','cash'],'KM'],['unsold',['finance.read'],['cash','stock'],'KM'],['settlement',['finance.read'],['cash'],'CG'],['deposit',['finance.read'],['orders'],'KM']]){
+  const denied=await start(kind,caps,dest,market);
+  assert(denied.calls.length===1&&denied.main.textContent==='Observation non autorisée.','deny '+kind+' '+market);
+ }
+ const admin=await start('settlement',[],['cash'],'KM','admin');
+ assert(admin.main.innerHTML.includes('pending'),'admin central market bounded');
+ const click=s=>finance.events.click({target:{closest:k=>k===s?{}:null}});
+ click('[data-object-before]');finance.change('verified');click('[data-object-read]');
+ for(let i=0;i<80;i++)await Promise.resolve();
+ assert(finance.main.innerHTML.includes('pending')&&finance.main.innerHTML.includes('verified'),'before after');
+ finance.revoke();click('[data-object-read]');for(let i=0;i<80;i++)await Promise.resolve();
+ assert(!finance.main.innerHTML.includes('pending')&&!finance.main.innerHTML.includes('verified'),'revocation purge');
+ stock.events.pagehide();assert(stock.main.innerHTML==='','pagehide purge');
+ assert(finance.calls.every(([u,o])=>!u.includes('/entities/orders/')&&!o.method),'read only');
+};
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
