@@ -894,6 +894,8 @@ module.exports = {
       'tests/unit/canonical-hub-workstation.test.js',
       'tests/unit/v42-adapter-contract.test.js',
       'tests/unit/v42-front-build.test.js',
+      'tests/unit/action-reference.test.js',
+      'tests/unit/records-reference.test.js',
       'tests/unit/v43-front-build.test.js',
       // B4 : parcours Chromium
       'tests/e2e/v43-b4-pixel.spec.js',
