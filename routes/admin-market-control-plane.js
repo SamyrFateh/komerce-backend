@@ -14,7 +14,8 @@
  * @db-write-via:market-transport-sale-rate-command market_transport_sale_rates, market_delegation_audit
  * @db-write-via:market-provisioning-service markets, market_operating_assignments, assignment_capability_ceiling, assignment_memberships, membership_capabilities, market_cash_control_policies, market_payment_providers, relais
  * @db-write-via:market-lifecycle-service markets
- * @db-write-via:market-delegation-service market_delegation_audit
+ * @db-write-via:market-delegation-service market_delegation_audit, assignment_memberships, membership_capabilities
+ * @db-write-via:market-scope-projector operator_market_scopes
  * @db-read-via:market-control-plane markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, market_payment_providers, market_cash_control_policies, relais, market_delivery_attestations, orders
  * @db-read-via:market-transport-sale-rate-command market_transport_sale_rates, markets
  * @db-txn        explicit for mutation routes
@@ -36,7 +37,7 @@ const { paymentOptions } = require('../services/market-payment-provider-config-s
 const { MINOR_UNITS } = require('../services/fx-authority');
 const delegation = require('../services/market-delegation-service');
 const { updateMarketStorefront } = require('../services/market-lifecycle-service');
-const { provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle } = require('../services/market-provisioning-service');
+const { provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle, leadTransferOptions, replaceOperatingLead } = require('../services/market-provisioning-service');
 
 // Vue centrale par rôle (Q4 du chantier) : déclarée ici, jamais implicite.
 function checkManagementActor(req, res, next) {
@@ -284,10 +285,25 @@ router.put('/:marketCode/transport-sale-rates/:rateKey', ...centralAdmin, async 
 
 router.get('/:marketCode/control-plane', ...centralAdmin, async (req, res, next) => {
   try {
+    if(req.get('X-Delegation-Actor')!==undefined){
+      const control=await controlPlane.getControlPlane(db,req.params.marketCode);
+      const leadTransfer=await leadTransferOptions(db,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role});
+      res.set('Cache-Control','private, no-store');
+      return res.json({...control,lead_transfer:leadTransfer});
+    }
     res.json(await controlPlane.getControlPlane(db, req.params.marketCode));
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
   }
+});
+
+router.post('/:marketCode/assignment/replace-lead', ...centralAdmin, async (req, res, next) => {
+  try {
+    const result=await withTransaction(client=>replaceOperatingLead(client,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role,
+      expectedActor:req.get('X-Delegation-Actor'),correlationId:req.get('X-Correlation-Id'),body:req.body}));
+    res.set('Cache-Control','private, no-store');
+    res.json(result);
+  }catch(error){if(!sendKnownError(res,error))next(error);}
 });
 
 module.exports = router;

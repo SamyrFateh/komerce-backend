@@ -265,6 +265,10 @@ function centralMarketPlan(scope,url,method,body,receipt){
  }
  if(p.length===2&&p[1]==='lifecycle'&&['ACTIVE','SUSPENDED'].includes(body.status))
   return fresh(code,'lifecycle',after=>receipt?.after?.code===code&&receipt.after.lifecycle_status===body.status&&after.market.id===receipt.after.id&&after.market.lifecycle_status===body.status&&receipt.after.is_active===true&&after.market.is_active===true);
+ if(p.length===3&&p[1]==='assignment'&&p[2]==='replace-lead'&&uuid(body.assignment_id)&&uuid(body.from_membership_id)&&uuid(body.to_membership_id)&&body.from_membership_id!==body.to_membership_id&&body.handover_confirmed===true&&typeof body.reason==='string'&&typeof body.handover_reference==='string')
+  return fresh(code,'replace-lead',(after,before)=>receipt?.assignment_id===body.assignment_id&&receipt.from_membership_id===body.from_membership_id&&receipt.to_membership_id===body.to_membership_id&&receipt.reason===body.reason.trim()&&receipt.handover_reference===body.handover_reference.trim()&&
+   before?.lead_transfer?.outgoing?.membership_id===body.from_membership_id&&after.assignment?.id===body.assignment_id&&after.assignment.status==='ACTIVE'&&
+   after.team?.filter(m=>m.is_operating_lead===true).length===1&&after.team.some(m=>m.membership_id===body.to_membership_id&&m.is_operating_lead===true)&&!after.team.some(m=>m.membership_id===body.from_membership_id));
  if(p.length===3&&p[1]==='assignment'&&p[2]==='status'&&['ACTIVE','SUSPENDED','ENDED'].includes(body.status))
   return fresh(code,'assignment',(after,before)=>uuid(receipt?.assignment_id)&&before?.assignment?.id===receipt.assignment_id&&after.assignment?.id===receipt.assignment_id&&after.assignment.status===body.status&&receipt.status===body.status);
  if(p.length===2&&p[1]==='delivery-attestations')
@@ -280,6 +284,7 @@ function centralMarketAllowed(plan,before,body){
  if(plan.kind==='reprovision')return before.market.lifecycle_status==='PROVISIONING'&&(!before.assignment||before.assignment.status==='ENDED');
  if(plan.kind==='timezone')return before.market.lifecycle_status==='PROVISIONING'&&before.assignment?.status==='ACTIVE'&&before.market.business_timezone===null;
  if(plan.kind==='lifecycle')return body.status==='ACTIVE'?['PROVISIONING','SUSPENDED'].includes(before.market.lifecycle_status)&&before.readiness?.ready_for_activation===true:before.market.lifecycle_status==='ACTIVE';
+ if(plan.kind==='replace-lead')return before.assignment?.id===body.assignment_id&&before.assignment.status==='ACTIVE'&&before.lead_transfer?.assignment_id===body.assignment_id&&before.lead_transfer.outgoing?.membership_id===body.from_membership_id&&before.lead_transfer.candidates?.some(m=>m.membership_id===body.to_membership_id);
  if(plan.kind==='assignment')return Boolean(before.assignment?.id)&&['ACTIVE','SUSPENDED'].includes(before.assignment.status)&&before.assignment.status!==body.status;
  return ['attest','revoke'].includes(plan.kind);
 }

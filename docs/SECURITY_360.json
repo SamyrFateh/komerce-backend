@@ -2,8 +2,8 @@
   "generatedAt": "2026-12-04T09:19:28.363Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 937,
-    "protected": 880,
+    "total": 938,
+    "protected": 881,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -1382,6 +1382,13 @@
     },
     {
       "key": "POST /api/admin/markets/{marketCode}/assignment/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
       "level": "PROTECTED",
       "roles": [
         "admin"

@@ -8,11 +8,12 @@
  * @outputs       PROVISIONING market, ACTIVE assignment, first lead invitation/membership, readiness
  * @depends       services/user-mutation-service.js, utils/phone.js, bcryptjs, crypto, services/market-lifecycle-service.js, services/market-delegation-service.js, services/market-operator-provisioning.js, services/market-delegation-team-service.js, services/market-scope-projector.js, services/market-cash-control-policy-service.js, services/market-payment-provider-config-service.js, services/relais-mutation-service.js, services/central-authority.js, services/market-control-plane.js, services/economic-cost-reference-service.js
  * @used-by       routes/admin-market-control-plane.js
- * @db-read       users, assignment_memberships, catalog_global_access_grants, dashboard_global_access_grants, decision_signal_global_access_grants, pricing_global_access_grants, sourcing_global_access_grants, markets, market_operating_assignments
+ * @db-read       membership_capabilities, market_delegation_audit, users, assignment_memberships, catalog_global_access_grants, dashboard_global_access_grants, decision_signal_global_access_grants, pricing_global_access_grants, sourcing_global_access_grants, markets, market_operating_assignments
  * @db-write      none
  * @db-write-via:user-mutation-service users
  * @db-write-via:market-lifecycle-service markets
- * @db-write-via:market-delegation-service market_operating_assignments, assignment_capability_ceiling, market_delegation_audit
+ * @db-write-via:market-delegation-service market_operating_assignments, assignment_capability_ceiling, market_delegation_audit, assignment_memberships, membership_capabilities
+ * @db-write-via:market-scope-projector operator_market_scopes
  * @db-write-via:market-delegation-team-service market_team_invitations, assignment_memberships, membership_capabilities
  * @db-write-via:market-cash-control-policy-service market_cash_control_policies
  * @db-write-via:market-payment-provider-config-service market_payment_providers, market_central_collection_modes
@@ -422,4 +423,72 @@ async function setAssignmentLifecycle(executor, {
   return { changed: true, assignment_id: assignment.id, status: target, previous_status: assignment.status };
 }
 
-module.exports = { normalizeProfessionalLead, ensureProfessionalLead, assertCentralReferent, configureProvisioningMarket, provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle };
+const LEAD_UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+async function leadTransferAuthority(db,actorUserId,actorRole,lock=false){
+  if(actorRole!=='admin')throw provisionError('LEAD_TRANSFER_ADMIN_ONLY','Remplacement réservé à l’Admin.',403);
+  const {rows:[grant]}=await db.query('SELECT 1 FROM dashboard_global_access_grants WHERE user_id=$1 AND revoked_at IS NULL'+(lock?' FOR SHARE':''),[actorUserId]);
+  if(!grant)throw provisionError('LEAD_TRANSFER_GLOBAL_REQUIRED','Autorité centrale explicite requise.',403);
+}
+async function leadTransferMembers(db,scope,{lock=false}={}){
+  const {rows:members}=await db.query("SELECT am.id AS membership_id,am.user_id,am.is_operating_lead,u.full_name,u.role,u.account_activation_required,(am.effective_until IS NULL OR am.effective_until>NOW()) AS unexpired FROM assignment_memberships am JOIN users u ON u.id=am.user_id WHERE am.assignment_id=$1 AND am.status='ACTIVE' ORDER BY am.id"+(lock?' FOR UPDATE OF am,u':''),[scope.assignment_id]);
+  const required=await targetCapabilitiesForScope(db,{assignmentId:scope.assignment_id,scope:'manager'});
+  if(!required.includes('team.grant'))throw provisionError('LEAD_TRANSFER_MANAGER_REQUIRED','Plafond manager incomplet.',409);
+  const leads=members.filter(m=>m.is_operating_lead===true);
+  if(leads.length!==1||leads[0].role!=='market_operator')throw provisionError('LEAD_TRANSFER_CURRENT_REQUIRED','Titulaire actif unique requis.',409);
+  const candidates=[];
+  for(const m of members){
+    if(m.is_operating_lead||m.role!=='market_operator'||m.account_activation_required!==false||m.unexpired!==true)continue;
+    if(lock)await db.query('SELECT capability FROM membership_capabilities WHERE membership_id=$1 AND revoked_at IS NULL FOR SHARE',[m.membership_id]);
+    const caps=await delegation.activeMembershipCapabilities(db,m.membership_id);
+    if(!required.every(c=>caps.includes(c)))continue;
+    // A replacement is not an implicit grant or increase of a financial limit.
+    const {rows:[limits]}=await db.query("SELECT NOT EXISTS(SELECT 1 FROM assignment_capability_ceiling acc JOIN membership_capabilities mc ON mc.membership_id=$2 AND mc.capability=acc.capability AND mc.revoked_at IS NULL WHERE acc.assignment_id=$1 AND acc.revoked_at IS NULL AND acc.limit_amount IS NOT NULL AND (mc.limit_amount IS NULL OR mc.limit_amount>acc.limit_amount)) AS valid",[scope.assignment_id,m.membership_id]);
+    if(limits?.valid===true)candidates.push({membership_id:m.membership_id,user_id:m.user_id,full_name:m.full_name});
+  }
+  const current=leads[0];
+  return {assignment_id:scope.assignment_id,outgoing:{membership_id:current.membership_id,user_id:current.user_id,full_name:current.full_name},candidates};
+}
+async function leadTransferOptions(executor,{marketCode,actorUserId,actorRole}){
+  try{
+    await leadTransferAuthority(executor,actorUserId,actorRole);
+    const scope=await delegation.resolveActiveAssignmentByMarketCode(executor,marketCode);
+    return await leadTransferMembers(executor,scope);
+  }catch(e){if([400,403,404,409].includes(e.status))return null;throw e;}
+}
+async function replaceOperatingLead(executor,{marketCode,actorUserId,actorRole,expectedActor,correlationId,body}){
+  if(actorRole!=='admin')throw provisionError('LEAD_TRANSFER_ADMIN_ONLY','Remplacement réservé à l’Admin.',403);
+  const fields=['assignment_id','from_membership_id','to_membership_id','reason','handover_reference','handover_confirmed'];
+  if(expectedActor!==actorUserId||!LEAD_UUID.test(String(correlationId||''))||!body||
+     Object.keys(body).sort().join(',')!==fields.slice().sort().join(',')||
+     !['assignment_id','from_membership_id','to_membership_id'].every(k=>typeof body[k]==='string'&&LEAD_UUID.test(body[k]))||
+     body.from_membership_id===body.to_membership_id||body.handover_confirmed!==true||
+     typeof body.reason!=='string'||body.reason.trim().length<3||body.reason.trim().length>500||
+     typeof body.handover_reference!=='string'||body.handover_reference.trim().length<3||body.handover_reference.trim().length>200)
+    throw provisionError('LEAD_TRANSFER_PREPARATION','Mandat, titulaire, successeur, motif et référence de remise confirmée requis.');
+  await leadTransferAuthority(executor,actorUserId,actorRole,true);
+  const scope=await delegation.resolveActiveAssignmentByMarketCode(executor,marketCode);
+  if(scope.assignment_id!==body.assignment_id)throw provisionError('LEAD_TRANSFER_STALE','Mandat modifié.',409);
+  const {rows:[locked]}=await executor.query("SELECT a.id FROM market_operating_assignments a JOIN markets m ON m.id=a.market_id WHERE a.id=$1 AND m.id=$2 AND a.status='ACTIVE' AND m.lifecycle_status IN ('ACTIVE','SUSPENDED') FOR UPDATE OF a,m",[scope.assignment_id,scope.market_id]);
+  if(!locked)throw provisionError('LEAD_TRANSFER_STALE','Mandat modifié.',409);
+  const reason=body.reason.trim(),handoverReference=body.handover_reference.trim();
+  const {rows:prior}=await executor.query("SELECT payload_after FROM market_delegation_audit WHERE action='OPERATING_LEAD_REPLACED' AND actor_user_id=$1 AND assignment_id=$2 AND correlation_id=$3",[actorUserId,scope.assignment_id,correlationId]);
+  if(prior.length){
+    const fact=prior[0].payload_after;
+    if(prior.length!==1||fact?.from_membership_id!==body.from_membership_id||fact.to_membership_id!==body.to_membership_id||fact.reason!==reason||fact.handover_reference!==handoverReference)
+      throw provisionError('LEAD_TRANSFER_CONFLICT','Référence déjà utilisée pour une autre préparation.',409);
+    return {...fact,replayed:true};
+  }
+  await executor.query('SELECT capability FROM assignment_capability_ceiling WHERE assignment_id=$1 AND revoked_at IS NULL FOR SHARE',[scope.assignment_id]);
+  const options=await leadTransferMembers(executor,scope,{lock:true});
+  if(options.outgoing.membership_id!==body.from_membership_id||!options.candidates.some(m=>m.membership_id===body.to_membership_id))
+    throw provisionError('LEAD_TRANSFER_STALE','Titulaire modifié ou successeur non éligible.',409);
+  const exit=await controlPlane.getExitReadiness(executor,marketCode);
+  if(exit.assignment?.id!==scope.assignment_id||exit.ready_to_end!==true)
+    throw provisionError('LEAD_TRANSFER_EXIT_BLOCKED','Remise de responsabilités refusée : contrôles de sortie non satisfaits.',409);
+  // Handover reference is an explicit human attestation, not a financial closure.
+  const fact=await delegation.replaceOperatingLeadMembership(executor,{assignmentId:scope.assignment_id,marketId:scope.market_id,fromMembershipId:body.from_membership_id,toMembershipId:body.to_membership_id,actorUserId,correlationId,reason,handoverReference});
+  await projectAssignment(executor,scope.assignment_id);
+  return {...fact,replayed:false};
+}
+
+module.exports = { leadTransferOptions, replaceOperatingLead, normalizeProfessionalLead, ensureProfessionalLead, assertCentralReferent, configureProvisioningMarket, provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle };

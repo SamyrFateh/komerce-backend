@@ -167,7 +167,7 @@ async function openCentralMarket(action){
    if(!current())throw Error('Contexte modifié');
    if(!response.ok)throw Object.assign(Error(receipt?.error||'Décision refusée'),{status:response.status,code:receipt?.code});
    const proof=adapter.centralMarketPlan(scope,url,method,body,receipt);
-   if(!proof||!proof.verify(await checked(proof.url),before))throw Error('Accusé reçu, résultat non confirmé par le contrôle serveur.');
+   if(!proof||(plan.kind==='replace-lead'&&receipt?.correlation_id!==headers['X-Correlation-Id'])||!proof.verify(await checked(proof.url),before))throw Error('Accusé reçu, résultat non confirmé par le contrôle serveur.');
    uncertain=false;status.textContent='État confirmé par relecture du marché '+plan.code+'.';
    return {ok:true,status:response.status,json:async()=>receipt};
    });

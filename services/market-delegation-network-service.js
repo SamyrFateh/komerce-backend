@@ -33,6 +33,7 @@ const relaisMutation = require('./relais-mutation-service');
 const userMutation = require('./user-mutation-service');
 const { createActionToken } = require('./credential-action-store');
 const { createHash, randomBytes } = require('node:crypto');
+const { normalizePhone } = require('../utils/phone');
 
 function requireExecutor(executor) {
   if (!executor || typeof executor.query !== 'function') {
@@ -159,8 +160,8 @@ async function inviteRelayAgent(executor,{marketCode,relaisId,actorUserId,actorR
     throw invitationError('RELAY_INVITE_PREPARATION','Acteur, mandat, relais et référence de préparation requis.',400);
   if(!body||Object.keys(body).some(k=>!['full_name','email','phone'].includes(k))||typeof body.full_name!=='string'||typeof body.email!=='string'||(body.phone!=null&&typeof body.phone!=='string'))
     throw invitationError('RELAY_INVITE_INPUT','Identité professionnelle uniquement.',400);
-  const name=body.full_name.trim(),email=body.email.trim().toLowerCase(),phone=body.phone?.trim()||null;
-  if(!name||name.length>200||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||(phone&&phone.length>40))
+  const name=body.full_name.trim(),email=body.email.trim().toLowerCase(),rawPhone=body.phone?.trim()||null,phone=rawPhone?normalizePhone(rawPhone):null;
+  if(!name||name.length>200||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||(rawPhone&&!phone))
     throw invitationError('RELAY_INVITE_INPUT','Nom, email et téléphone valides requis.',400);
   const auth=await relayAgentAuthority(db,{marketCode,actorUserId,actorRole,expectedAssignment,lock:true});
   // Scope is derived from server. Same key is serialized by the assignment lock;
@@ -174,7 +175,7 @@ async function inviteRelayAgent(executor,{marketCode,relaisId,actorUserId,actorR
   }
   const {rows:[relay]}=await db.query('SELECT id FROM relais WHERE id=$1 AND market_id=$2 AND is_active=TRUE FOR UPDATE',[relaisId,auth.market_id]);
   if(!relay)throw invitationError('NETWORK_RELAIS_NOT_FOUND','Relais introuvable.',404);
-  const {rows:existing}=await db.query('SELECT id FROM users WHERE lower(email)=$1 OR ($2::text IS NOT NULL AND phone=$2)',[email,phone]);
+  const {rows:existing}=await db.query('SELECT id FROM users WHERE lower(email)=$1 OR ($2::text IS NOT NULL AND (phone=$2 OR whatsapp_phone=$2))',[email,phone]);
   if(existing.length)throw invitationError('RELAY_INVITE_DUPLICATE','Identité déjà existante. Utilisez le rattachement autorisé.',409);
   const passwordHash=await require('bcryptjs').hash(randomBytes(32).toString('hex'),12);
   const {rows:[user]}=await userMutation.createAdminUser(db,{fullName:name,email,phone,role:'agent_relais',currencyPref:auth.currency,passwordHash});

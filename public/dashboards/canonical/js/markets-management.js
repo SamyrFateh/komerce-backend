@@ -347,6 +347,22 @@
     host.appendChild(section);
   }
 
+  function renderLeadTransfer(doc,cell,state,market,options){
+    const transfer=state.gaps?.leadTransfer;
+    if(!options.verifiedManagement||!transfer?.outgoing)return;
+    const panel=el(doc,'section','kmc-markets-mgmt-proof');
+    panel.appendChild(el(doc,'h3','','Remplacer le responsable marché'));
+    panel.appendChild(el(doc,'p','','Titulaire : '+(transfer.outgoing.full_name||transfer.outgoing.user_id)));
+    panel.appendChild(el(doc,'p','kmc-access-muted','Même mandat, même marché. Le compte sortant conserve ses autres marchés mais perd ses droits sur celui-ci. Le successeur doit déjà être habilité.'));
+    if(!transfer.candidates?.length){panel.appendChild(el(doc,'p','kmc-access-muted','Aucun successeur actif éligible : préparez son compte et ses habilitations dans Utilisateurs.'));cell.appendChild(panel);return;}
+    const form=el(doc,'form','kmc-markets-mgmt-form');
+    const candidate=field(doc,form,'successor','Successeur',null,[{value:'',label:'Choisir…'},...transfer.candidates.map(m=>({value:m.membership_id,label:m.full_name||m.user_id}))]);candidate.required=true;
+    const reason=field(doc,form,'lead_reason','Motif','text');reason.required=true;reason.maxLength=500;
+    const handover=field(doc,form,'handover_reference','Référence du dossier de remise (fonds, opérations et litiges vérifiés)','text');handover.required=true;handover.maxLength=200;
+    const submit=el(doc,'button','kmc-access-button','Vérifier et transférer');submit.type='submit';submit.disabled=state.pending===true;form.appendChild(submit);
+    form.addEventListener('submit',e=>{e.preventDefault();return options.onLeadTransfer(market,transfer,candidate.value,reason.value,handover.value);});
+    panel.appendChild(form);cell.appendChild(panel);
+  }
   function renderMandate(doc,cell,state,market,options){
     if(!options.verifiedManagement||!state.gaps?.assignmentStatus)return;
     const current=state.gaps.assignmentStatus;
@@ -452,6 +468,7 @@
         }
         renderDeliveryProof(doc, cell, state, market, options);
         renderMandate(doc,cell,state,market,options);
+        renderLeadTransfer(doc,cell,state,market,options);
         detail.appendChild(cell);
         body.appendChild(detail);
       }
@@ -546,7 +563,7 @@
         const control = await request(fetchImpl, `/api/admin/markets/${encodeURIComponent(market.code)}/control-plane`);
         if(seq!==gapsSeq)return false;
         state.gaps = { code: market.code, items: control.gaps || [], deliveryProof: control.deliveryProof || null,ready:control.readiness?.ready_for_activation??null,
-          market:control.market||null,assignmentStatus:control.assignment?.status??null };
+          market:control.market||null,assignmentStatus:control.assignment?.status??null,leadTransfer:control.lead_transfer||null };
         state.carriers = Array.isArray(control.carriers) ? control.carriers : [];
         state.feedback = '';
         state.feedbackTone='';
@@ -581,6 +598,19 @@
       paint();
     };
 
+    ctx.onLeadTransfer=async(market,transfer,next,reason,handover)=>{
+      if(!ctx.verifiedManagement||state.pending||!transfer.candidates.some(m=>m.membership_id===next)||!String(reason||'').trim()||!String(handover||'').trim())return;
+      state.pending=true;++gapsSeq;
+      try{
+        const exit=await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/exit-readiness');
+        if(exit.market_code!==market.code||exit.assignment?.id!==transfer.assignment_id||exit.ready_to_end!==true)throw Error('Transfert refusé : contrôles de sortie non satisfaits.');
+        const successor=transfer.candidates.find(m=>m.membership_id===next);
+        if(!confirmImpl('Remplacer '+(transfer.outgoing.full_name||transfer.outgoing.user_id)+' par '+(successor.full_name||successor.user_id)+' pour '+market.code+' ? Je confirme la remise du dossier et le rapprochement des fonds non couverts par le contrôle automatique. Les droits du sortant sur ce marché seront retirés.'))return;
+        await request(fetchImpl,'/api/admin/markets/'+encodeURIComponent(market.code)+'/assignment/replace-lead',{method:'POST',body:{assignment_id:transfer.assignment_id,from_membership_id:transfer.outgoing.membership_id,to_membership_id:next,reason:String(reason).trim(),handover_reference:String(handover).trim(),handover_confirmed:true}});
+        const refreshed=await ctx.onGaps(market);state.feedback=refreshed?'Responsable remplacé sur '+market.code+'.':'Transfert à relire.';state.feedbackTone=refreshed?'positive':'warning';
+      }catch(error){state.feedback=error.message;state.feedbackTone='critical';}
+      finally{state.pending=false;paint();}
+    };
     ctx.onAssignment=async(market,target,reason)=>{
       if(!ctx.verifiedManagement||state.pending||!['ACTIVE','SUSPENDED','ENDED'].includes(target)||!String(reason||'').trim())return;
       state.pending=true;++gapsSeq;
