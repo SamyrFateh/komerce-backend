@@ -85,8 +85,8 @@ const activityModel={scope:'MARKET',marketCode:'CM',periodStart:'2026-01-01',cen
 test('V6 activity renders server amounts and missing totals explicitly',()=>{
   const view=createV6Activity(doc,activityModel);expect(texts(view)).toContain('S1 · Maritime');expect(texts(view)).toContain('Financier à rapprocher');expect(texts(view)).toContain('1\u202f131 KMF');expect(texts(view)).toContain('Coût complet de période');expect(texts(view)).toContain('Non disponible');expect(texts(view)).toContain('13,1 KMF');
 });
-test('three candidate tabs share a single payload, without making partial coefficient decisional',()=>{
-  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Centres de coûts','Activité','Rentabilité']);find(view,'Activité').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
+test('V13 overview and existing tabs share a single payload, without making partial coefficient decisional',()=>{
+  const view=createV7V6Tabs(doc,activityModel);expect(all(view).filter(x=>x.tag==='nav').flatMap(n=>n.children).map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);find(view,'Activité').click();expect(texts(view)).toContain('S1 · Maritime');find(view,'Rentabilité').click();expect(texts(view)).toContain('Observation partielle achat + transport : 1,1310 · non décisionnelle');expect(texts(view)).not.toContain('S1 · Maritime');
 });
 test('API model request uses canonical scope and rejects stale/wrong scope',async()=>{
   const workspace={endpointFor:jest.fn(()=>'/api/admin/workspaces/pricing/market/CM'),jsonRequest:jest.fn().mockResolvedValue(activityModel)};const options={requestedMarket:'CM',fetch:jest.fn()};
@@ -185,7 +185,7 @@ test('exclusive V7/V6 mount replaces legacy DOM without invoking old mount, for 
     await workspace.mount({root,document:doc,requestedMarket,fetch:jest.fn()});
     expect(root.children).toHaveLength(1);
     expect(root.children[0].dataset.pricingEconomicCockpit).toBe('');
-    expect(all(root).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Centres de coûts','Activité','Rentabilité']);
+    expect(all(root).filter(x=>x.tag==='nav').flatMap(n=>n.children).filter(x=>x.tag==='button').map(x=>x.textContent)).toEqual(['Vue d’ensemble','Centres de coûts','Activité','Rentabilité','Refacturation marchés','Règles d’imputation']);
     expect(all(root).some(x=>x.tag==='legacy')).toBe(false);
   }
   expect(original).not.toHaveBeenCalled();
@@ -299,13 +299,13 @@ test('reference configuration is secondary to the grid and uses shared canonical
   expect(view.children.indexOf(grid)).toBeLessThan(view.children.indexOf(config));
   expect(config.children[0].textContent).toBe('Configurer les centres');
   expect(config.open).toBeFalsy();
-  expect(find(config,'Initialiser les centres et familles')).toBeTruthy();
+  expect(find(config,'Initialiser les centres, familles et postes')).toBeTruthy();
   const fields=all(config).filter(n=>n.tag==='input');
   expect(fields.map(n=>n.name)).toEqual(['code','label','reason']);
   expect(fields.every(n=>n.className==='kmc-filter-control')).toBe(true);
   expect(all(config).filter(n=>n.tag==='label').every(n=>n.className==='kmc-filter-field')).toBe(true);
   const readOnly=createV7CostCenters(doc,{...model,central:false},actions);
-  expect(find(readOnly,'Initialiser les centres et familles')).toBeUndefined();
+  expect(find(readOnly,'Initialiser les centres, familles et postes')).toBeUndefined();
   find(view,'Consulter').click();
   const detailConfig=view.children.find(n=>n.tag==='details');
   expect(detailConfig.children[0].textContent).toBe('Configurer ce centre');
@@ -318,3 +318,117 @@ test('economic input layout is bounded and reuses canonical tokens without KPI s
   expect(css).toMatch(/\.kmc-v7-budget-form\s*\{[^}]*var\(--kmc-line\)/);
   expect(css).toMatch(/\.kmc-v7-budget-form \.kmc-filter-field\s*\{[^}]*min-width:0/);
 });
+
+ test('V13 overview uses only server monetary projection and preserves unknowns',()=>{
+ const {createV13Overview}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+ const navigate=jest.fn();
+ const model={...activityModel,profitability:{marketPeriodResult:{status:'PROVISIONAL',netSalesKmf:'999.99',display:{currency:'XAF',netSales:'1200',contribution:'0',structure:null,result:'-100'}}}};
+ const view=createV13Overview(doc,model,navigate);
+ expect(texts(view)).toContain('1\u202f200 XAF');expect(texts(view)).toContain('0 XAF');expect(texts(view)).toContain('-100 XAF');expect(texts(view)).toContain('Non disponible');expect(texts(view)).not.toContain('999,99 KMF');
+ find(view,'Comprendre le résultat').click();expect(navigate).toHaveBeenCalledWith('profit');
+ const missing=createV13Overview(doc,{...model,profitability:{marketPeriodResult:{status:'NOT_RECONCILED',netSalesKmf:'999.99'}}});
+ expect(texts(missing)).toContain('Non disponible');expect(texts(missing)).not.toContain('999,99 KMF');
+ });
+
+ test('V13 exposes only six canonical center cards, never a legacy center drill-down',()=>{
+ const analyticalCenters=[['PUR','Achats'],['LOG','Logistique'],['MKT','Marketing'],['SAL','Commercialisation'],['SAV','SAV'],['STR','Structure']].map(([code,label])=>({code,label}));
+ const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters,centers:[{id:'a',code:'LOG',label:'Logistique'},{id:'old',code:'HUB_CENTRAL',label:'Hub central'}]};
+ const host=createV7CostCenters(doc,model);
+ const grids=all(host).filter(n=>n.className==='kmc-v7-center-grid');
+ expect(grids).toHaveLength(1);expect(grids[0].children).toHaveLength(6);
+ expect(texts(host)).not.toContain('À qualifier · anciennes références (1)');
+ expect(texts(host)).not.toContain('Hub central');
+ expect(texts(host).filter(t=>t==='Référence non initialisée')).toHaveLength(5);
+ expect(texts(host).some(t=>t.includes('consolidation des centres à rapprocher'))).toBe(true);
+ expect(all(grids[0]).filter(n=>n.tag==='button')).toHaveLength(1);
+
+ });
+
+test('V13 invoices reuse the canonical consumer with the selected scope and month',async()=>{
+  const mountRefacturation=jest.fn(async(root)=>root.append(node('statement')));
+  const scoped=createV7V6Tabs(doc,activityModel,'invoices',null,{mountRefacturation});
+  await Promise.resolve();
+  expect(mountRefacturation).toHaveBeenCalledTimes(1);
+  expect(mountRefacturation).toHaveBeenCalledWith(expect.anything(),'CM','2026-01-01');
+  expect(texts(scoped)).not.toContain('S1 · Maritime');
+  mountRefacturation.mockClear();
+  const group=createV7V6Tabs(doc,{...activityModel,scope:'GROUP',marketCode:null},'invoices',null,{mountRefacturation,allowedMarkets:['KM','CM']});
+  expect(mountRefacturation).not.toHaveBeenCalled();
+  const select=all(group).find(n=>n.tag==='select');
+  expect(select.children.map(n=>n.value)).toEqual(['','KM','CM']);
+  select.value='KM';select.change();
+  await Promise.resolve();
+  expect(mountRefacturation).toHaveBeenCalledWith(expect.anything(),'KM','2026-01-01');
+});
+
+test('central V13 rules are a scoped read-only reference, never active allocation claims',()=>{
+  const model={...activityModel,analyticalCenters:[{code:'LOG',label:'Logistique'}],allocationReference:{version:'V13',status:'REFERENCE_ONLY',rules:[{centerCode:'LOG',family:'Hub',post:'Personnel Hub',mode:'CAPACITY',target:'Hub / période',basis:'Capacité normale',source:'Mesure'}]}};
+  const view=createV7V6Tabs(doc,model,'rules');
+  expect(texts(view)).toContain('Personnel Hub');
+  expect(texts(view)).toContain('Charge intégrale de période ; sous-activité non isolée tant que la capacité est inconnue');
+  expect(texts(view).some(s=>s.includes('ne vaut pas preuve de politique active'))).toBe(true);
+  expect(find(view,'Valider')).toBeUndefined();
+  find(view,'← Centres de coûts').click();expect(texts(view)).toContain('Centres de coûts');
+});
+
+test('Hub activity subview uses server evidence and is absent on a market scope',()=>{
+ const data={status:'PARTIAL_REFERENCE_EVIDENCE',structureEvidence:{amountEur:'30.00'},posts:[{id:'hub',label:'Personnel Hub',centerCode:'LOG',structureEvidence:{amountEur:'30.00'}}]};
+ const group=createV7V6Tabs(doc,{...activityModel,scope:'GROUP',hubActivity:data},'activity');
+ find(group,'Activité du Hub').click();
+ expect(texts(group)).toContain('Personnel Hub');expect(texts(group)).toContain('30,00 EUR');
+ find(group,'Expéditions').click();expect(texts(group)).not.toContain('Personnel Hub');
+ const market=createV7V6Tabs(doc,{...activityModel,scope:'MARKET',hubActivity:data},'activity');
+ expect(find(market,'Activité du Hub')).toBeUndefined();expect(texts(market)).not.toContain('Personnel Hub');
+});
+
+test('Hub projection component exported for reuse by the V42 Gestion host',()=>{
+ const {createV13HubActivity,createV13Refacturation}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+ expect(typeof createV13Refacturation).toBe('function');
+ const view=createV13HubActivity(doc,{scope:'MARKET',hubActivity:{posts:[{label:'Foreign Hub'}]}});
+ expect(texts(view)).not.toContain('Foreign Hub');
+ expect(texts(view)).toContain('Données Hub non disponibles.');
+});
+
+test('Gestion Hub adapter consumes the same scoped GET, rejects non-admin and never renders stale data',async()=>{
+ const {mountV13HubManagement}=require('../../public/dashboards/canonical/js/pricing-economic-cockpit');
+ const root=node('div'), pending=[];
+ const workspace={endpointFor:()=>'/pricing',jsonRequest:jest.fn((...args)=>new Promise(resolve=>pending.push({resolve,args})))};
+ const options={root,document:doc,workspace,fetch:()=>{},adminContext:{access:{allowedMarkets:['CM']}}};
+ expect(await mountV13HubManagement({...options,user:{role:'agent_hub'}})).toBe(false);
+ expect(workspace.jsonRequest).not.toHaveBeenCalled();
+ const first=mountV13HubManagement({...options,user:{role:'admin'}});
+ const period=all(root).find(n=>n.type==='month');
+ const old=period.value+'-01';period.value='2026-03';period.change();
+ pending[1].resolve({scope:'GROUP',marketCode:null,periodStart:'2026-03-01',hubActivity:{posts:[{label:'Current Hub'}]}});
+ await Promise.resolve();await Promise.resolve();
+ pending[0].resolve({scope:'GROUP',marketCode:null,periodStart:old,hubActivity:{posts:[{label:'Stale Hub'}]}});
+ expect(await first).toBe(false);
+ expect(texts(root)).toContain('Current Hub');expect(texts(root)).not.toContain('Stale Hub');
+ expect(pending[1].args[1]).toBe('/pricing/cost-centers?periodStart=2026-03-01');
+});
+
+test('group center cards display consolidated amounts, keep edits central and show unclassified scope',()=>{
+ const model={scope:'GROUP',referenceScope:'CENTRAL_ONLY',analyticalCenters:[{code:'LOG',label:'Logistique'}],centers:[{id:'central',code:'LOG',label:'Logistique',budgetSummary:{totalEur:'100.00'}}],consolidatedReferences:{centers:[{code:'LOG',label:'Logistique',budgetSummary:{totalEur:'300.00'},sourceScopes:['CENTRAL','KM']}],totals:{budgetSummary:{totalEur:'300.00'}},unclassified:{structureEvidence:{unmapped:2}}}};
+ const host=createV7CostCenters(doc,model);
+ expect(texts(host)).toContain('300,00 EUR');
+ expect(texts(host)).toContain('Périmètres sources : CENTRAL, KM');
+ expect(texts(host)).toContain('À qualifier · groupe');
+ find(host,'Consulter référence centrale').click();
+ expect(texts(host)).toContain('100,00 EUR');expect(texts(host)).not.toContain('300,00 EUR');
+});
+
+ test('V13 source costs use the server currency projection on cards and post details, preserving missing amounts',()=>{
+ const freight={centerCode:'LOG',observedAmountKmf:'100.10',coveredShipments:1,totalShipments:2,coverage:'PARTIAL'};
+ const customs={centerCode:'LOG',observedAmountKmf:null,coveredShipments:0,totalShipments:2,coverage:'NO_OBSERVATIONS'};
+ const model={scope:'MARKET',marketCode:'CM',analyticalCenters:[{code:'LOG',label:'Logistique'}],centers:[{id:'a',code:'LOG',label:'Logistique'}],families:[{id:'f',center_id:'a',label:'Transport et douane'}],posts:[{id:'p',center_id:'a',family_id:'f',label:'Fret',sourceCostObservation:freight,acceptsStructureActual:false},{id:'q',center_id:'a',family_id:'f',label:'Douane',sourceCostObservation:customs,acceptsStructureActual:false}],sourceCostObservations:{FRET:freight,DOUANE:customs},activityCurrencyProjection:{currency:'XAF',fxStatus:'GOVERNED_KMF_PROJECTION',amounts:{'100.10':'133'}}};
+ const host=createV7CostCenters(doc,model);
+ expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
+ expect(texts(host)).toContain('Aucune observation documentée');
+ expect(texts(host)).not.toContain('100,1 KMF');
+ find(host,'Consulter').click();
+ find(host,'Fret').click();
+ expect(texts(host)).toContain('Coût source observé · réception relais');
+ expect(texts(host)).toContain('133 XAF · 1/2 expéditions');
+ find(host,'Douane').click();
+ expect(texts(host)).toContain('Aucune observation documentée');
+ });

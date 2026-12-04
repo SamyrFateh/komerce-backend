@@ -21,7 +21,31 @@ concurrency:
   group: hub-domain-chromium-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  delta:
+    name: Delta since last green proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.delta.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      # CI-EFFICIENCY L6: surface fingerprint vs last green run of this workflow
+      # (instead of the whole-PR-diff `paths` trigger). Any doubt => the job runs.
+      - id: delta
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          WORKFLOW_FILE: .github/workflows/hub-domain-chromium.yml
+        run: node scripts/ci-path-delta-guard.js
   chromium:
+    needs: delta
+    if: needs.delta.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -37,6 +61,11 @@ jobs:
           node-version: '20'
           cache: npm
       - run: npm ci
+      - name: Cache Playwright browsers (key = lockfile)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - name: All Hub surfaces, navigation, roles, operations, QR and guided recipe
         run: npx playwright test --config=playwright.config.js 'tests/e2e/(hub-|purchasing-workspace|live-ops-shell|market-readonly-views|golden-cockpit-browser-flow|dashboard-role-matrix|context-return-links)' --trace retain-on-failure
@@ -58,6 +87,8 @@ jobs:
           echo "Chromium réel, HTTP simulé : vérification UI/navigation, pas de certification PostgreSQL/Railway ni de scanner physique. La certification staging reste un gate distinct." >> "$GITHUB_STEP_SUMMARY"
 
   reception-pg16:
+    needs: delta
+    if: needs.delta.outputs.skip != 'true'
     name: Hub — réception V3 sur PostgreSQL 16 isolé
     runs-on: ubuntu-24.04
     timeout-minutes: 20

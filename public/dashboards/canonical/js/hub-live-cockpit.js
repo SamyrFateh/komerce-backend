@@ -304,35 +304,62 @@
         waiting.appendChild(el(doc,'strong','',label));rootEl.appendChild(waiting);state.form=null;return rootEl;
       }
       const list = el(doc, 'div', 'hlc-actions');
-      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:ctx.decisionOnly==='buy'?['submit-po','record-sent','confirm-po','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','authorize-payment','download-commitment-pdf']);
+      const allowed = new Set(ctx.decisionOnly==='commitment'?['authorize-commitment','download-commitment-pdf']:ctx.decisionOnly==='payment'?['authorize-payment']:ctx.decisionOnly==='review'?['authorize-commitment','authorize-payment','download-commitment-pdf']:ctx.decisionOnly==='buy'?['submit-po','record-sent','confirm-po','report-anomaly','download-commitment-pdf']:['authorize-commitment','submit-po','record-sent','confirm-po','report-anomaly','authorize-payment','download-commitment-pdf']);
       // Le paiement est une décision distincte, jamais proposée sur un brouillon
       // (même si l'engagement vient d'être approuvé). Les droits et les autres
       // prérequis restent ceux du moteur canonique.
       const actions = actionsFor().filter(a => allowed.has(a.key) &&
         (ctx.decisionOnly!=='buy'||viewer?.can_authorize_commitment===true) &&
+        (a.key!=='report-anomaly'||!ctx.compactPO||viewer?.can_authorize_commitment===true) &&
         (a.key !== 'authorize-payment' || po.status !== 'draft'));
-      if(ctx.compactPO===true&&!ctx.decisionOnly){
-        const decisionKeys=new Set(['authorize-commitment','authorize-payment','download-commitment-pdf']);
-        const operational=actions.filter(a=>!decisionKeys.has(a.key));
-        const decisions=actions.filter(a=>decisionKeys.has(a.key));
-        if(operational.length){
-          list.appendChild(el(doc,'h4','','Action d’achat'));
-          for(const a of operational)appendAction(list,a);
-        }
-        if(decisions.length){
-          const section=el(doc,'section','hlc-compact-direction-actions');
-          section.setAttribute('data-hlc-compact-direction-actions','');
-          section.appendChild(el(doc,'h4','','Décisions & documents · Direction'));
-          for(const a of decisions)appendAction(section,a);
+      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment','report-anomaly':'anomaly'};
+      const activeAction = !readOnly && state.form?.po === po.id
+        ? actions.find(a => !a.disabled && kinds[a.key] && kinds[a.key] === state.form.kind)
+        : null;
+      if (!activeAction) state.form = null;
+      // V42 : les deux entrées du même dossier Achats partagent les mêmes panneaux.
+      // Les décisions engagement/paiement gardent leurs vues dédiées et leur filtre.
+      const groupedPurchase = ctx.compactPO === true && (!ctx.decisionOnly || ctx.decisionOnly === 'buy');
+      if (groupedPurchase) {
+        const confirmed = Boolean(po.confirmed_at || po.status === 'confirmed');
+        const purchaseStatus = po.sent_at ? 'PO transmise'
+          : ({validation:'À soumettre', engaged:'Envoi à attester'})[po.step?.key] || 'À valider';
+        const groups = [
+          ['purchase', 'Achats', purchaseStatus,
+            ['authorize-commitment','submit-po','record-sent','download-commitment-pdf']],
+          ['confirmation', 'Validation fournisseur / Suivi',
+            confirmed ? 'Confirmée' : po.sent_at ? 'En attente fournisseur' : 'En attente d’achat',
+            ['confirm-po','report-anomaly']],
+          ['payment', 'Règlement fournisseur', '', ['authorize-payment']],
+        ];
+        for (const [key, title, status, keys] of groups) {
+          const items = actions.filter(a => keys.includes(a.key));
+          if (key === 'payment' && !items.length) continue;
+          const section = el(doc, 'section', 'hlc-compact-direction-actions');
+          section.setAttribute('data-hlc-compact-direction-actions', '');
+          section.setAttribute('data-hlc-v42-purchase-section', key);
+          const header = el(doc, 'div', 'hlc-purchase-section-head');
+          header.appendChild(el(doc, 'h4', '', title));
+          if (status) header.appendChild(el(doc, 'span', 'hlc-purchase-section-status', status));
+          section.appendChild(header);
+          for (const action of items) {
+            const label = action.key === 'confirm-po' ? 'Confirmer' : action.key === 'report-anomaly' ? 'Signaler une anomalie' : action.label;
+            appendAction(section, {...action, label});
+          }
+          if (activeAction && keys.includes(activeAction.key)) section.appendChild(poForm(po, state.form.kind));
           list.appendChild(section);
         }
-      }else for (const a of actions) appendAction(list,a);
-      if (!actions.length) list.appendChild(el(doc,'p','hlc-empty',ctx.decisionOnly?'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.':'Aucune action d’achat disponible.'));
+      } else {
+        for (const action of actions) appendAction(list, action);
+        if (!actions.length) list.appendChild(el(doc, 'p', 'hlc-empty', ctx.decisionOnly
+          ? 'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.'
+          : 'Aucune action d’achat disponible.'));
+      }
+      if (groupedPurchase && ctx.decisionOnly === 'buy' && !actions.length) {
+        list.appendChild(el(doc, 'p', 'hlc-empty', 'Aucune décision disponible pour cette PO. Consultez son état et vos habilitations.'));
+      }
       rootEl.appendChild(list);
-      const kinds = {'authorize-commitment':'commitment','record-sent':'sent','confirm-po':'confirm','authorize-payment':'payment','report-anomaly':'anomaly'};
-      const canOpen = actions.some(a => !a.disabled && kinds[a.key] === state.form?.kind);
-      if (state.form?.po === po.id && !readOnly && canOpen) rootEl.appendChild(poForm(po,state.form.kind));
-      else state.form = null;
+      if (activeAction && !groupedPurchase) rootEl.appendChild(poForm(po, state.form.kind));
       return rootEl;
     }
 
@@ -723,7 +750,7 @@
         form.appendChild(el(doc, 'p', 'hlc-zone-hint', compact?'Confirmation intégrale par défaut. Indiquez uniquement les quantités non confirmées.':'Quantités confirmées par le fournisseur (déclaratif, pas une réception). Le reliquat éventuel redevient un besoin ouvert.'));
         const gaps=compact?el(doc,'details','hlc-confirm-gaps'):null;
         if(gaps){
-          gaps.appendChild(el(doc,'summary','','Signaler un écart fournisseur'));
+          gaps.appendChild(el(doc,'summary','','Quantités non confirmées (confirmation partielle)'));
           form.appendChild(gaps);
         }
         const tally=compact?el(doc,'p','hlc-meta',''):null;

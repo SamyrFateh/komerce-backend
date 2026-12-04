@@ -423,12 +423,14 @@
   const v4Url=(market,extra={})=>BASE+queryString({market,...extra,...simParams()});
   function v4Boxes(shipments,{includeReceived=false}={}){
     return (shipments||[]).flatMap(sh=>(sh.boxes||[]).filter(box=>includeReceived||
-      (box.orders||[]).some(o=>(o.items||[]).some(i=>i.received==null||Number(i.received_gap)>0))
-    ).map(box=>({shipment:sh.reference,receivable:sh.receivable===true,rail:sh.transport_mode,box})));
+      (box.orders||[]).some(o=>(o.items||[]).some(i=>i.received==null||i.received_gap==null||Number(i.received_gap)>0))
+    ).map(box=>({shipment:sh.reference,stage:sh.stage,receivable:sh.receivable===true,rail:sh.transport_mode,box})));
   }
+  let relayScannerOn=false,relayMarketNow='';
   function renderV4(p,data){
     const market=v4Market(p)||v4Market({market:data?.selectedMarket}),search=String(p.search||'').trim().toUpperCase();
     const scan=String(p.box||'').trim().toUpperCase();
+    relayMarketNow=market;
     const matches=(...values)=>!search||values.some(v=>String(v||'').toUpperCase().includes(search));
     const rows=Array.isArray(data?.orders)?data.orders.filter(o=>o.market_code===market):[];
     const boxes=v4Boxes(data?.shipments?.shipments,{includeReceived:Boolean(search||scan)}).filter(({box,shipment})=>scan?String(box.reference).toUpperCase()===scan:matches(box.reference,shipment,...(box.orders||[]).map(o=>o.reference)));
@@ -436,19 +438,23 @@
     const done=rows.filter(o=>o.status==='collected'&&matches(o.reference));
     const blocked=rows.filter(o=>o.status==='available'&&o.payment_status!=='paid'&&matches(o.reference));
     const tag=(label,state='')=>`<span class="kmc-relay-v4-tag ${state}">${esc(label)}</span>`;
+    const itemsOf=box=>(box.orders||[]).flatMap(o=>o.items||[]);
+    const receiptComplete=box=>itemsOf(box).length>0&&itemsOf(box).every(i=>i.received!=null&&i.received_gap!=null&&Number(i.received_gap)===0);
+    const remainingToReceive=i=>i.received==null?num(i.expected):i.received_gap==null?null:Math.max(0,num(i.received_gap));
+    const railName=rail=>({sea:'Maritime',air:'Aérien',SEA_STANDARD:'Maritime',AIR_EXPRESS:'Aérien'})[rail]||'Rail non projeté';
     const boxCard=({box,shipment,receivable,rail})=>{
       const orders=box.orders||[];
       const qty=orders.reduce((n,o)=>n+(o.items||[]).reduce((m,i)=>m+num(i.expected),0),0);
       const gap=orders.some(o=>(o.items||[]).some(i=>Number(i.received_gap)>0));
-      const received=orders.length>0&&orders.every(o=>(o.items||[]).every(i=>i.received!=null&&Number(i.received_gap)===0));
+      const received=receiptComplete(box);
       return `<article class="kmc-relay-v4-card" data-relay-v4-box="${esc(box.reference)}">
         <a class="kmc-relay-v4-box-open" href="${esc(v4Url(market,{box:box.reference}))}" data-cockpit-nav><strong>${esc(box.reference)}</strong></a>
-        <div class="kmc-relay-v4-muted">${rail?esc(rail)+' · ':''}${qty} articles annoncés · ${orders.length} commande(s)</div>
+        <div class="kmc-relay-v4-muted">${esc(shipment)} · ${esc(railName(rail))} · ${qty} articles annoncés · ${orders.length} commande(s)</div>
         ${tag(gap?'Écart sur expédition':received?'Réception attestée':receivable?'À contrôler':'Attendue',gap?'is-amber':received?'is-green':receivable?'is-blue':'')}
         <details class="kmc-relay-v4-content"${scan?' open':''}><summary>Commandes (${orders.length})</summary>
         ${orders.map(o=>`<details class="kmc-relay-v4-nested"><summary><b>${esc(o.reference)}</b><span>${(o.items||[]).reduce((n,i)=>n+num(i.expected),0)} articles</span></summary>
-          ${(o.items||[]).map(i=>`<div class="kmc-relay-v4-item"><span>${esc(i.product)}</span><b>${num(i.expected)}</b></div>`).join('')}</details>`).join('')}</details>
-        ${receivable&&!marketReader()?`<a class="kmc-relay-v4-button is-primary" href="${esc(executionUrl(market,'shipments'))}">Contrôler l’expédition</a>`:''}
+          ${(o.items||[]).map(i=>`<div class="kmc-relay-v4-item"><span>${esc(i.product||'Article · Non projeté')}<small class="kmc-relay-v4-muted">${i.received==null?'Réception non attestée':esc(String(i.received))+' reçu(s)'}${i.received_gap!=null&&Number(i.received_gap)>0?' · Écart '+esc(String(i.received_gap)):''}</small></span><b>${i.expected==null?'Non projeté':num(i.expected)} attendu(s)</b></div>`).join('')}</details>`).join('')}</details>
+        ${receivable&&!received&&!marketReader()?`<a class="kmc-relay-v4-button is-primary" href="${esc(executionUrl(market,'shipments'))}">Contrôler l’expédition</a>`:''}
         ${scan?`<small class="kmc-relay-v4-muted">Expédition : ${esc(shipment)}. Ouverture du manifeste uniquement.</small>`:''}
         </article>`;
     };
@@ -458,31 +464,55 @@
       return `<article class="kmc-relay-v4-card" data-relay-v4-order="${esc(o.id)}"><strong>${esc(o.reference)}</strong>
         <span class="kmc-relay-v4-quantity">${qty==null?'Quantité indisponible':num(qty)+' articles '+(handed?'remis':'disponibles')}</span>
         ${tag(handed?'Remise confirmée':'Prête au retrait',handed?'is-green':'is-blue')}
-        ${detail?`<details class="kmc-relay-v4-content"><summary>Articles de la commande</summary>
+        ${detail?`<details class="kmc-relay-v4-content" open><summary>Articles de la commande</summary>
           ${(detail.items||[]).map(i=>`<div class="kmc-relay-v4-item"><span>${esc(i.produit||i.produit_nom||'Article')}</span><b>${num(i.quantity)} commandé(s)</b></div>`).join('')}
-          </details>`:`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{sel:o.id,search:p.search||''}))}" data-cockpit-nav>Consulter les articles</a>`}
+          </details>`:`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{tab:'handover',sel:o.id,search:p.search||''}))}" data-cockpit-nav>Consulter les articles</a>`}
         ${!handed&&!marketReader()?`<a class="kmc-relay-v4-button is-primary" href="${esc(remisesUrl(market))}">Ouvrir le comptoir</a>`:''}</article>`;
     };
     const lane=(key,label,items,empty)=>`<section class="kmc-relay-v4-lane" data-relay-v4-lane="${key}"><h3>${label} <small>${items.length}</small></h3>${items.join('')||'<p class="kmc-relay-v4-muted">'+empty+'</p>'}</section>`;
-    return {hero:`<header class="kmc-relay-v4-heading"><div><h1>Kanban Relais</h1><p class="kmc-relay-v4-muted">${esc(market||'Marché à sélectionner')} · COMBOX, commandes et remises</p></div>${marketReader()?'':`<a class="kmc-relay-v4-button" href="${BASE}?view=overview">Vue de secours</a>`}</header>`,
-      body:`<section class="kmc-relay-v4" data-relay-v4>
+    // V42 : deux onglets (Réception & tri, Remise client), indicateurs, en-tête 6 étapes, KOMBOX confiées au relais.
+    const tab=p.tab==='handover'?'handover':'receive';
+    const allBoxes=v4Boxes(data?.shipments?.shipments,{includeReceived:true});
+    const isReceived=({box})=>receiptComplete(box);
+    const receivedBoxes=allBoxes.filter(isReceived);
+    const kpis=data?.shipments?{
+      'KOMBOX à réceptionner':allBoxes.filter(b=>b.receivable&&!isReceived(b)).length,
+      'KOMBOX reçues':receivedBoxes.length,
+      'Articles à contrôler':allBoxes.filter(b=>b.receivable&&!isReceived(b)).some(({box})=>itemsOf(box).some(i=>remainingToReceive(i)===null))?'Non projeté':allBoxes.filter(b=>b.receivable&&!isReceived(b)).reduce((n,{box})=>n+itemsOf(box).reduce((m,i)=>m+remainingToReceive(i),0),0),
+      'Commandes alimentées':new Set(receivedBoxes.flatMap(({box})=>(box.orders||[]).map(o=>o.reference))).size,
+    }:null;
+    const journey=global.KomerceHubPhaseHeader;
+    const scopedBoxes=Array.isArray(data?.shipments?.shipments)?(scan||search?boxes:allBoxes):null;
+    const phase=journey?journey.markup({states:journey.projectRelayBoxes(scopedBoxes),compact:true}):'';
+    const scanner=market&&global.KomerceHubPhoneScanner?global.KomerceHubPhoneScanner.html({enabled:relayScannerOn,caption:'Scanner une KOMBOX arrivée, puis ses articles pour le tri.',
+      last:scan?(boxes.length?{ok:true,message:'KOMBOX '+scan+' ouverte'}:{ok:false,message:'KOMBOX '+scan+' introuvable dans les manifestes chargés.'}):null,accepted:scan&&boxes.length?1:0}):'';
+    const tabs=`<nav class="kmc-relay-v42-tabs" aria-label="Postes du relais"><a class="${tab==='receive'?'is-active':''}" href="${esc(v4Url(market,{tab:'receive'}))}" data-cockpit-nav data-relay-v42-tab="receive">Réception &amp; tri</a>`
+      +`<a class="${tab==='handover'?'is-active':''}" href="${esc(v4Url(market,{tab:'handover'}))}" data-cockpit-nav data-relay-v42-tab="handover">Remise client (${ready.length})</a></nav>`;
+    const receiveBody=`<header class="kmc-relay-v42-head"><div><h2>Réception et tri</h2><p class="kmc-relay-v4-muted">POSTE RELAIS · ${esc(market)}</p></div>
+        ${kpis?`<dl class="kmc-relay-v42-kpis">${Object.entries(kpis).map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`).join('')}</dl>`
+          :'<p class="kmc-relay-v4-muted" data-relay-not-projected>Non projeté</p>'}</header>${phase}
+        <section class="kmc-relay-v42-card" data-relay-v4-lane="expected"><h3>KOMBOX confiées au relais</h3>
+        <p class="kmc-relay-v4-muted">Scanner une KOMBOX arrivée pour ouvrir son manifeste. Les autres peuvent arriver plus tard.</p>
+        ${boxes.map(boxCard).join('')||'<p>Aucun départ confié.</p>'}</section>`;
+    const handoverBody=`<header class="kmc-relay-v42-head"><div><h2>Remise client</h2><p class="kmc-relay-v4-muted">POSTE RELAIS · ${esc(market)}</p></div></header>
+        <div class="kmc-relay-v4-board is-two">${lane('ready','À remettre',ready.map(o=>orderCard(o)),'Aucune commande prête')}${lane('done','Remises',done.map(o=>orderCard(o,true)),'Aucune remise')}</div>`;
+    return {hero:'',
+      body:`<section class="kmc-relay-v4 kmc-relay-v42" data-relay-v4>${global.KomerceHubFocusToggle&&global.document?global.KomerceHubFocusToggle.html(global.document):''}${scanner}
+        ${market?tabs:''}
         <div class="kmc-relay-v4-toolbar">
         <form method="get" action="${BASE}" role="search" class="kmc-relay-v4-search">
-          <input type="hidden" name="market" value="${esc(market)}">
+          <input type="hidden" name="market" value="${esc(market)}"><input type="hidden" name="tab" value="${tab}">
           <input aria-label="Rechercher COMBOX ou commande" type="search" name="search" maxlength="120" value="${esc(p.search||'')}" placeholder="Rechercher COMBOX ou commande…"><button class="kmc-relay-v4-button" type="submit">Rechercher</button></form>
         ${market?`<form method="get" action="${BASE}" class="kmc-relay-v4-scan"><input type="hidden" name="market" value="${esc(market)}"><input type="text" name="box" aria-label="Référence COMBOX à ouvrir" placeholder="Scanner ou saisir une COMBOX" maxlength="120" autocomplete="off" required><button class="kmc-relay-v4-button is-primary" type="submit">Ouvrir</button></form>`:''}
-        ${search||scan||p.sel?`<a class="kmc-relay-v4-button" href="${esc(v4Url(market))}" data-cockpit-nav>Effacer</a>`:''}
+        ${search||scan||p.sel?`<a class="kmc-relay-v4-button" href="${esc(v4Url(market,{tab}))}" data-cockpit-nav>Effacer</a>`:''}
         </div>
         ${!market?'<p>Sélectionnez un marché autorisé dans le sélecteur du back-office.</p>':`
           ${data?.shipmentsError?'<p role="alert">Arrivages indisponibles : aucune réception déduite.</p>':''}
           ${scan&&!boxes.length?'<p role="status">COMBOX introuvable dans les manifestes chargés. Vérifiez la référence et le marché.</p>':''}
-          <div class="kmc-relay-v4-board">
-          ${lane('expected','COMBOX attendues',boxes.map(boxCard),'Aucune COMBOX à traiter')}
-          ${lane('ready','À remettre',ready.map(o=>orderCard(o)),'Aucune commande prête')}
-          ${lane('done','Remises',done.map(o=>orderCard(o,true)),'Aucune remise')}</div>
+          ${tab==='receive'?receiveBody:handoverBody}
           ${blocked.length?`<p class="kmc-relay-v4-muted">${blocked.length} commande(s) hors parcours prépayé. ${marketReader()?'':`<a class="kmc-relay-v4-button" href="${esc(executionUrl(market,'cash'))}">Circuit historique</a>`}</p>`:''}
           ${data?.truncated?'<p class="kmc-relay-v4-muted">Affichage limité à 100 commandes par état ; recherchez une référence précise.</p>':''}
-          <div class="kmc-relay-v4-secondary">${marketReader()?'':`<a class="kmc-relay-v4-button" href="${esc(executionUrl(market,'receive'))}">Réception locale</a>`}<a class="kmc-relay-v4-button" href="${esc(BASE+'?view=incidents&market='+market)}">Incidents et SAV</a></div>`}</section>`};
+          <div class="kmc-relay-v4-secondary">${marketReader()?'':`<a class="kmc-relay-v4-button" href="${esc(executionUrl(market,'receive'))}">Réception locale</a>`}<a class="kmc-relay-v4-button" href="${esc(BASE+'?view=incidents&market='+market)}">Incidents et SAV</a>${marketReader()?'':`<a class="kmc-relay-v4-button" href="${BASE}?view=overview">Vue de secours</a>`}</div>`}</section>`};
   }
   async function loadV4(p,api){
     const requestedMarket=v4Market(p)||(marketReader()&&relayContext?.access?.allowedMarkets?.length===1?relayContext.access.allowedMarkets[0]:'');
@@ -597,6 +627,18 @@
       relayContext=options?.adminContext||null;
       setViewer(relayViewer);
       attachIncidentReporting(options);
+      if(options?.root&&global.KomerceHubFocusToggle&&options.root.ownerDocument)global.KomerceHubFocusToggle.attach(options.root,options.root.ownerDocument);
+      // Scanner téléphone partagé : un scan ouvre le manifeste de la KOMBOX par la navigation du cockpit (aucune mutation).
+      if(options?.root&&global.KomerceHubPhoneScanner&&!options.root.__kmcRelayScanner){
+        options.root.__kmcRelayScanner=true;
+        global.KomerceHubPhoneScanner.attach(options.root,{onToggle:on=>{relayScannerOn=on;},onScan:raw=>{
+          const code=String(raw||'').trim().toUpperCase();
+          if(!code||!relayMarketNow)return null;
+          const link=options.root.ownerDocument.createElement('a');link.href=v4Url(relayMarketNow,{box:code,tab:'receive'});link.setAttribute('data-cockpit-nav','');
+          options.root.appendChild(link);link.click();link.remove();
+          return {ok:true,message:'KOMBOX '+code+' ouverte'};
+        }});
+      }
       return cockpit.mount(options);
     },
     renderHtml:cockpit.renderHtml,

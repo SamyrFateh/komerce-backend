@@ -40,3 +40,18 @@ describe('Mon Market — projections en lecture seule (S-3)', () => {
     expect(code).toContain("el('div', 'kmc-team-empty', `${error.message}");
   });
 });
+
+test('Gestion Hub explicitly disables both invoice mutations even for central finance',()=>{
+ const guard=code.indexOf('if (readOnly) return;');
+ expect(guard).toBeGreaterThan(code.indexOf('if (!centralFinance) return;'));
+ expect(guard).toBeLessThan(code.indexOf('if (reply.can_issue)'));
+ expect(guard).toBeLessThan(code.indexOf("if (invoice?.status === 'ISSUED')"));
+ expect(code).toContain('selectedMarket: marketCode, viewKeys, periodStart, readOnly');
+});
+test('monthly embedded reader uses a locked interval, including year rollover',async()=>{
+ const {el,createModule}=require('../helpers/canon-market-domain-modules');
+ const {global,api}=createModule('market-readonly-views','KomerceMarketReadonlyViews');
+ await api.mount({root:el('div'),marketCode:'CM',viewKeys:['cost-statement'],periodStart:'2026-12-01',readOnly:true});
+ expect(global.fetch.mock.calls.some(([url])=>url.includes('/CM/cost-statement?from=2026-12-01&to=2027-01-01'))).toBe(true);
+ expect(global.fetch.mock.calls.every(([,opts])=>opts.method==='GET')).toBe(true);
+});

@@ -887,3 +887,23 @@ test('le poste Hub délègue les demandes partagées à sa branche, sans montage
  expect(hub).toContain('renderRequests: global.KomerceClientRequests ? host=>global.KomerceClientRequests.mount({root:host,hub:true})');
  expect(hub).not.toContain('root.append(host)');
 });
+
+test('Gestion Hub connects the shared economic reader and forces invoice consultation only',async()=>{
+ const env=loadCanonicalApp();
+ env.window.location.pathname='/admin/hub';
+ const mount=jest.fn(async()=>true),economic=jest.fn(async()=>true),invoices=jest.fn(async()=>true);
+ env.window.KomerceCanonicalHubWorkstation={mount};
+ env.window.KomercePricingEconomicCockpit={mountV13HubManagement:economic};
+ env.window.KomerceMarketReadonlyViews={mount:invoices};
+ const admin={role:'admin'},ctx={access:{allowedMarkets:['CM']}};
+ await env.api.renderReady(env.root,admin,ctx);
+ const options=mount.mock.calls[0][0],host=fakeNode('section');
+ expect(economic).not.toHaveBeenCalled();
+ await options.renderEconomy(host);
+ const eco=economic.mock.calls[0][0];
+ expect(eco).toMatchObject({root:host,user:admin,adminContext:ctx,workspace:env.window.KomerceCanonicalPricingWorkspace});
+ await eco.mountRefacturation(host,'CM','2026-12-01');
+ expect(invoices).toHaveBeenCalledWith({root:host,marketCode:'CM',periodStart:'2026-12-01',viewKeys:['cost-statement'],readOnly:true});
+ await env.api.renderReady(env.root,{role:'agent_hub'},ctx);
+ expect(mount.mock.calls[1][0].renderEconomy).toBeUndefined();
+});

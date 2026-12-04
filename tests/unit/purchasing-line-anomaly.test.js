@@ -93,3 +93,52 @@ describe('V42 C3 : anomalie fournisseur = incident canonique', () => {
     }
   });
 });
+
+test('régularisation manuelle : preuve requise et écriture bornée à l’incident de la PO', async () => {
+  const db = require('../../db');
+  db.query.mockReset();
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: '  ' }))
+    .rejects.toMatchObject({ status: 400, code: 'ANOMALY_REFERENCE_REQUIRED' });
+  expect(db.query).not.toHaveBeenCalled();
+  db.query.mockResolvedValueOnce({ rows: [{ id: ITEM, status: 'resolved' }] });
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: ' REG-42 ' }))
+    .resolves.toMatchObject({ status: 'resolved' });
+  expect(db.query).toHaveBeenCalledWith(
+    expect.stringContaining("details->>'purchase_order_id' = $2"),
+    [ITEM, PO, actor.id, 'REG-42']);
+  db.query.mockResolvedValueOnce({ rows: [] });
+  await expect(anomaly.resolvePoAnomaly({ poId: PO, incidentId: ITEM, actorId: actor.id, reference: 'REG-42' }))
+    .rejects.toMatchObject({ status: 409, code: 'ANOMALY_NOT_ACTIVE' });
+});
+
+test('une action hors parcours est refusée avant toute écriture', async () => {
+  const db = require('../../db');
+  db.query.mockReset();
+  await expect(anomaly.resolvePoAnomaly({
+    poId: PO, incidentId: ITEM, actorId: actor.id, reference: 'REG-42', action: 'unknown',
+  })).rejects.toMatchObject({ status: 400, code: 'INVALID_ANOMALY_ACTION' });
+  expect(db.query).not.toHaveBeenCalled();
+});
+
+test.each([true, false])('clôture après réintégration avec preuve exacte disponible : %s', async verified => {
+  const confirmedAt = '2026-12-01T10:00:00Z';
+  mockClient.query.mockReset().mockImplementation(async (sql) => {
+    if (sql.includes('SELECT id FROM incidents')) return { rows: [{ id: ITEM }] };
+    if (sql.includes('SELECT *') && sql.includes('FROM incidents')) return { rows: [{
+      id: ITEM, status: 'investigating', resolution_class: 'UPSTREAM_TRUTH', resolver_domain: 'PURCHASING',
+      order_item_id: ITEM, details: { purchase_line_id: LINE, supplier_workflow_history: [{ stage: 'reintegrate', at: confirmedAt }] },
+    }] };
+    if (sql.includes('FROM hub_supplier_receipt_checks')) return { rows: verified ? [{ id: 'scan' }] : [] };
+    if (sql.includes('UPDATE incidents')) return { rows: [{ id: ITEM, status: 'resolved' }] };
+    return { rows: [] };
+  });
+  const result = anomaly.resolvePoAnomaly({
+    poId: PO, incidentId: ITEM, actorId: actor.id, reference: 'RECEPTION-42', action: 'close_replacement',
+  });
+  if (verified) await expect(result).resolves.toMatchObject({ status: 'resolved' });
+  else await expect(result).rejects.toMatchObject({ code: 'ANOMALY_REPLACEMENT_PROOF_REQUIRED' });
+  expect(mockClient.query).toHaveBeenCalledWith(
+    expect.stringContaining('scan.removed_at IS NULL'),
+    ['RECEPTION-42', PO, LINE, ITEM, confirmedAt]);
+  expect(writes()).toHaveLength(verified ? 1 : 0);
+});

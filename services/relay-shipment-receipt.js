@@ -144,6 +144,24 @@ async function readBoxExpectation({ marketId, relaisId, label }, q = db) {
   };
 }
 
+// The label has already been resolved under the authenticated relay and market.
+// Return only the active box association for the counter; no label data is added.
+async function readArticleBoxAssociation({marketId,relaisId,label},q=db) {
+  if(!marketId||!relaisId||label?.target_type!=='ARTICLE'||!label.label_id||!label.allocation_id)
+    return null;
+  const {rows}=await q.query(
+    `SELECT bs.box_unit_id
+       FROM hub_scan_label_box_scans bs
+       JOIN hub_purchase_allocations a ON a.id=bs.allocation_id
+       JOIN orders o ON o.id=a.order_id
+       JOIN hub_physical_units b ON b.id=bs.box_unit_id
+      WHERE bs.label_id=$1 AND bs.allocation_id=$2 AND bs.removed_at IS NULL
+        AND a.market_id=$3 AND o.market_id=$3 AND b.market_id=$3
+        AND o.relais_id=$4 AND b.unit_type='MARKET_PARCEL'`,
+    [label.label_id,label.allocation_id,marketId,relaisId]);
+  return rows.length===1?rows[0].box_unit_id:null;
+}
+
 function parseLines(body) {
   const raw = body && body.lines;
   if (!Array.isArray(raw) || !raw.length) fail(400, 'RELAY_RECEIPT_LINES_REQUIRED', 'lines[] obligatoire (une entrée par article reçu)');
@@ -319,4 +337,4 @@ async function receiveShipment({ market, actor, reference, body = {} }, database
   return outcome;
 }
 
-module.exports = { listRelayShipments, receiveShipment, readBoxExpectation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };
+module.exports = { listRelayShipments, receiveShipment, readBoxExpectation, readArticleBoxAssociation, projectRelayReceiptToClientParcels, RelayReceiptError, RELAY_VISIBLE_STAGES };

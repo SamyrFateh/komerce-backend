@@ -58,6 +58,7 @@ const doc = { createElement: el,
 const load = () => {
   jest.resetModules();
   delete global.KomerceCanonicalHubWorkstation;
+  require('../../public/dashboards/canonical/js/hub-phase-header.js');
   require('../../public/dashboards/canonical/js/hub-workstation.js');
   return global.KomerceCanonicalHubWorkstation;
 };
@@ -462,12 +463,24 @@ test('CANON-MARKET : même Kanban PO, dossier et charge logistique en lecture se
   try{
     await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'market_operator'},location:{search:'?market=CM&decision=payment'}});
     expect(root.querySelector('[data-hub-po-v8]')).not.toBeNull();
-    expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
+    expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
     expect(root.querySelector('[data-hub-po-pilot-toggle]')).toBeNull();
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
-    expect(walk(root,n=>n.textContent==='Suivi opérationnel · Lecture seule')).toHaveLength(1);
-    expect(walk(root,n=>n.textContent==='Article CM · 1 / 2 reçus · 1 attendus')).toHaveLength(1);
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
+    const receipt=root.querySelector('[data-hub-po-receipt]');
+    expect(receipt).not.toBeNull();
+    expect(walk(receipt,n=>n.textContent==='Lecture seule')).toHaveLength(1);
+    expect(walk(receipt,n=>n.textContent==='Article CM')).toHaveLength(1);
+    const rows=walk(receipt,n=>n.tagName==='TR');
+    expect(rows).toHaveLength(2);
+    expect(walk(rows[1],n=>n.textContent==='à contrôler')).toHaveLength(1);
+    expect(rows[1].children[2].textContent).toBe('Lecture seule');
+    expect(walk(receipt,n=>n.textContent==='1 reçu(s)'||/2 commandé\(s\) · 1 reçu\(s\)/.test(n.textContent)).length).toBeGreaterThan(0);
+    const stats=root.querySelector('[data-hub-po-stats]');
+    expect(walk(stats,n=>n.tagName==='B').map(n=>n.textContent)).toEqual(['2','Non projeté','1','Non projeté']);
+    expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
+    expect(root.querySelector('[data-hub-phase-header]').className).toContain('is-compact');
+    for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Opérations')[0].click();
     root.querySelector('[data-hub-workshop="boxes"]').click();
     expect(walk(root,n=>n.textContent==='Suivi logistique · Lecture seule')).toHaveLength(1);
     for(const writer of Object.values(writers))expect(writer).not.toHaveBeenCalled();
@@ -575,7 +588,7 @@ test('aperçu PO V8 : deux dossiers distincts, retour Kanban et chargement par P
     root.querySelector('[data-hub-po-v8-card="p1"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',compactPO:true}));
-    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Accueil')[0].click();
+    walk(root,n=>n.tagName==='BUTTON'&&n.textContent==='Opérations')[0].click();
     root.querySelector('[data-hub-po-v8-card="p2"]').click();
     await Promise.resolve();await Promise.resolve();
     expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p2'}));
@@ -603,32 +616,40 @@ test('styles V8 limités au nouveau poste, masquage des panneaux et cartes compa
 test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non déduit de la réception',async()=>{
  const app=load(),root=el('main');
  const base={market:'KM',supplier:'Fournisseur',order_count:1,order_references:[],ordered:2,expected:2,received:0,missing:2,purchase_step:'sent'};
+ const exceptionId='11111111-1111-1111-1111-111111111111';
  const pos=[{...base,id:'active',reference:'PO-A'},{...base,id:'received',reference:'PO-R',reception_complete:true,received:2,missing:0},
-  {...base,id:'other',reference:'PO-CG',market:'CG',confirmed_at:'2026-11-25T12:00:00Z',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
+  {...base,id:exceptionId,reference:'PO-CG',market:'CG',confirmed_at:'2026-11-25T12:00:00Z',exceptions:[{kind:'PO_MISSING_QTY',reason:'Écart confirmé'}]}];
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CG','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
- expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
- expect(root.querySelector('[data-hub-v8-lane="1"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
- expect(root.querySelector('[data-hub-v8-lane="2"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(6);
- expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(6);
+ expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
+ expect(root.querySelector('[data-hub-v8-lane="2"]').querySelector('[data-hub-po-v8-card="received"]')).not.toBeNull();
+ // Sans charge projetée : un accès par marché à chaque atelier, marqué « Non projeté », jamais de faux zéro.
+ expect(root.querySelector('[data-hub-v8-lane="3"]').querySelectorAll('[data-hub-workshop="boxes"]')).toHaveLength(2);
+ expect(root.querySelector('[data-hub-v8-lane="4"]').querySelectorAll('[data-hub-workshop="departure"]')).toHaveLength(2);
+ expect(root.querySelector('[data-hub-v8-lane="3"]').querySelector('[data-hub-not-projected]')).not.toBeNull();
  const filter=root.querySelector('[data-hub-v8-market]');filter.value='KM';filter.change(filter);
- expect(root.querySelector('[data-hub-po-v8-card="other"]')).toBeNull();
+ expect(root.querySelector(`[data-hub-po-v8-card="${exceptionId}"]`)).toBeNull();
  expect(root.querySelector('[data-hub-po-v8-card="active"]')).not.toBeNull();
  filter.value='ALL';filter.change(filter);
  root.querySelector('[data-hub-v8-view="exceptions"]').click();
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
- const exception=root.querySelector('[data-hub-po-v8-card="other"]');
+ const exception=root.querySelector(`[data-hub-po-v8-card="${exceptionId}"]`);
  expect(exception).not.toBeNull();
- expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('À traiter');
+ expect(exception.querySelector('[data-hub-po-exception-status]').textContent).toBe('Écart de réception');
  expect(exception.querySelector('[data-hub-po-exception-date]').textContent).toContain('Confirmation fournisseur');
  exception.click();
- expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(6);
- const steps=Array.from(root.querySelectorAll('[data-hub-po-progress-step]'));
- expect(steps.filter(s=>s.getAttribute('aria-current')==='step')).toHaveLength(1);
- expect(steps[3].getAttribute('aria-current')).toBe('step');
+ const history=root.querySelector('[data-hub-po-anomaly-history]');
+ expect(history.open).toBe(true);
+ history.toggle(true);
+ expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/anomalies'),expect.anything());
+ expect(root.querySelectorAll('[data-hub-po-progress-step]')).toHaveLength(0);
+ expect(root.querySelectorAll('[data-hub-phase-header]')).toHaveLength(1);
+ const steps=root.querySelectorAll('[data-hub-phase]');
+ expect(steps).toHaveLength(6);
  expect(steps[0].children[0].textContent).toBe('✓');
- expect(steps[3].children[2].textContent).toBe('En cours');
- expect(steps[4].children).toHaveLength(2);
+ expect(steps[2].getAttribute('data-state')).toBe('warning');
+ expect(steps[2].getAttribute('aria-current')).toBe('step');
+ expect(steps[3].getAttribute('data-state')).toBe('upcoming');
  root.querySelector('[data-hub-v8-return]').click();
  expect(root.querySelector('[data-hub-v8-view="exceptions"]').getAttribute('aria-pressed')).toBe('true');
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(1);
@@ -636,7 +657,7 @@ test('V8 : filtre marché, cinq postes de travail, exceptions et bilan non dédu
  expect(root.querySelectorAll('[data-hub-po-v8-card]')).toHaveLength(0);
 });
 
-test('Direction V8 : ouvre exactement la PO demandée, décision distincte même après réception',async()=>{
+test.each(['payment','buy'])('Direction V42 : ouvre la PO demandée avec la disposition adaptée à %s',async decision=>{
  const app=load(),root=el('main');
  const po={id:'p1',reference:'PO-1',market:'KM',supplier:'Fournisseur',order_count:0,ordered:2,expected:2,received:2,missing:0,reception_complete:true};
  const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',purchase_orders:[po]}:{scope:'HUB_GLOBAL',orders:[]}}));
@@ -645,9 +666,17 @@ test('Direction V8 : ouvre exactement la PO demandée, décision distincte même
  const prev=global.KomerceCanonicalOperationsWorkspace;
  global.KomerceCanonicalOperationsWorkspace={mountPurchaseActions,mountReceptionActions};
  try{
-  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:'?branch=operations&sel=po%3Ap1&decision=payment'}});
+  await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:'?branch=operations&sel=po%3Ap1&decision='+decision}});
   await Promise.resolve();await Promise.resolve();
-  expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',decisionOnly:'payment'}));
+  expect(mountPurchaseActions).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({poId:'p1',marketCode:'KM',decisionOnly:decision}));
+  const panel=mountPurchaseActions.mock.calls[0][0].parentNode.parentNode.parentNode.parentNode;
+  expect(panel.classList.contains('is-v42-purchase-dossier')).toBe(decision==='buy');
+  if(decision==='buy'){
+    const [context,actions]=panel.children[1].children;
+    expect(context.className).toBe('kmc-hub-po-context');
+    expect(context.hidden).toBe(false);
+    expect(actions.className).toBe('kmc-hub-po-v8-main');
+  }
   expect(mountReceptionActions).not.toHaveBeenCalled();
   expect(fetch.mock.calls.every(([,options])=>options.method==='GET')).toBe(true);
  }finally{global.KomerceCanonicalOperationsWorkspace=prev;}
@@ -682,8 +711,12 @@ test('mount Hub conserve le marché uniquement pour un dossier PO explicite',asy
  const app=load(),root=el('main'),history={replaceState:jest.fn()},ops=jest.fn();
  app.mount({root,user:{role:'admin'},document:doc,location:{search:'?branch=operations&sel=po%3Ap1&market=KM&decision=variance'},history,fetch:mockFetch({}),renderOperations:ops,renderAdministrative:jest.fn()});
  expect(history.replaceState).not.toHaveBeenCalled();
- expect(root.querySelector('[data-hub-branch="operations"]').getAttribute('href')).toBe('/admin/hub?branch=operations');
+ // V42 : le poste Opérations porte son propre titre et son bouton Gestion, sans second en-tête ni navigation.
+ expect(root.querySelector('[data-hub-branch]')).toBeNull();
  expect(ops).toHaveBeenCalledTimes(1);
+ const direction=el('main');
+ app.mount({root:direction,user:{role:'admin'},document:doc,location:{search:'?branch=direction'},history,fetch:mockFetch({}),renderOperations:jest.fn(),renderAdministrative:jest.fn()});
+ expect(direction.querySelector('[data-hub-branch="operations"]').getAttribute('href')).toBe('/admin/hub?branch=operations');
 });
 test('projection V8 indisponible : aucune bascule historique, puis récupération par actualisation',async()=>{
  const app=load(),root=el('main');
@@ -697,7 +730,7 @@ test('projection V8 indisponible : aucune bascule historique, puis récupératio
  const retry=root.querySelector('[data-hub-v8-retry]');expect(retry).not.toBeNull();
  available=true;await retry.click();
  expect(root.querySelector('[data-hub-po-v8]')).not.toBeNull();
- expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(5);
+ expect(root.querySelectorAll('[data-hub-v8-lane]')).toHaveLength(6);
  expect(root.querySelectorAll('[data-hub-global-order]')).toHaveLength(0);
 });
 
@@ -779,18 +812,54 @@ test('V42 : la direction Hub monte le même en-tête de parcours à six étapes'
   expect(src).toContain("KomerceHubPhaseHeader.render(doc,{active:'purchasing'})");
 });
 
-test('V42 : colonnes Achats, Réception Hub, COMBOX, Expédition, Réception Relais', () => {
+test('V42 : six colonnes Commandes clients, Achats, Réception Hub, Emballage, Expédition, Réception Relais', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
-  const lanes = src.match(/const workLanes=\[(.*)\];/)[1];
-  expect([...lanes.matchAll(/label:'([^']+)'/g)].map((m) => m[1])).toEqual(['Achats', 'Réception Hub', 'COMBOX', 'Expédition', 'Réception Relais']);
-  expect(src).toContain("link.href='/admin/relais-live'");
-  expect(src).not.toMatch(/relais-live\?[^']*market/);
+  const lanes = src.match(/const workLanes=\[([\s\S]*?)\n    \];/)[1];
+  expect([...lanes.matchAll(/label:'([^']+)'/g)].map((m) => m[1])).toEqual(['Commandes clients', 'Achats', 'Réception Hub', 'Emballage', 'Expédition', 'Réception Relais']);
+  // V42 : la colonne Réception Relais projette les expéditions, sans lien ni texte explicatif hors maquette.
+  expect(src).not.toContain('/admin/relais-live');
 });
 
 test('V42 : le dossier PO présente deux volets visibles, sans bouton de repli', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/js/hub-workstation.js'), 'utf8');
-  expect(src).toContain('content.append(main,contextPanel)');
+  expect(src).toContain('content.append(contextPanel,main)');
   expect(src).not.toContain("'kmc-hub-po-context-toggle'");
   expect(fs.readFileSync(path.join(__dirname, '../../public/dashboards/canonical/css/hub-workstation.css'), 'utf8'))
     .toContain('.kmc-hub-po-v8-content>.kmc-hub-po-context{grid-template-columns:1fr;margin-top:0}');
+});
+
+test('Gestion Direction Hub mounts shared ECO reader lazily and never for an agent',async()=>{
+ const app=load(),host=el('section'),fetch=jest.fn(async()=>({ok:true,json:async()=>({scope:'ALL_MARKETS',tasks:[],overdue_count:0})}));
+ const renderEconomy=jest.fn(async()=>true);
+ await app.renderDirectorQueue(host,{document:doc,fetch,user:{role:'admin'},renderEconomy});
+ expect(renderEconomy).not.toHaveBeenCalled();
+ host.querySelector('[data-hub-v3-view="gestion"]').click();
+ const finance=host.querySelector('[data-hub-v42-economy]');
+ expect(finance).toBeTruthy();await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ await finance.toggle(false);await finance.toggle(true);
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+ const agent=el('section');await app.renderDirectorQueue(agent,{document:doc,fetch,user:{role:'agent_hub'},renderEconomy});
+ expect(agent.querySelector('[data-hub-v42-economy]')).toBeNull();
+ expect(renderEconomy).toHaveBeenCalledTimes(1);
+});
+
+test('V42 : libellés de carte de la maquette et PO isolées avant les arrivages groupés',async()=>{
+ const app=load(),root=el('main');
+ const base={market:'KM',supplier:'Fournisseur',order_count:1,order_references:[],ordered:4,expected:4,received:0,missing:4};
+ const ev=[{reference:'LIV-1',received_at:'2026-11-29T10:00:00Z'}];
+ const pos=[{...base,id:'d',reference:'PO-D',purchase_step:'draft'},{...base,id:'s',reference:'PO-S',purchase_step:'sent'},
+  {...base,id:'w',reference:'PO-W',purchase_step:'received'},{...base,id:'p',reference:'PO-P',purchase_step:'received',received:1,receipt_evidence:[{reference:'LIV-2',received_at:'2026-11-29T10:00:00Z'}]},
+  {...base,id:'g1',reference:'PO-G1',purchase_step:'received',receipt_evidence:ev},{...base,id:'g2',reference:'PO-G2',market:'CM',purchase_step:'received',receipt_evidence:ev}];
+ const fetch=jest.fn(async url=>({ok:true,json:async()=>url==='/api/hub/board?view=po'?{scope:'HUB_GLOBAL',markets:['CM','KM'],purchase_orders:pos}:{scope:'HUB_GLOBAL',orders:[]}}));
+ await app.renderGlobalBoard(root,{document:doc,fetch,user:{role:'admin'},location:{search:''}});
+ const all=n=>(n.textContent||'')+' '+(n.children||[]).map(all).join(' ');
+ const text=id=>all(root.querySelector(`[data-hub-po-v8-card="${id}"]`));
+ expect(text('d')).toContain('PO à transmettre');
+ expect(text('s')).toContain('Confirmation fournisseur attendue');
+ expect(text('w')).toContain('Arrivage attendu');
+ expect(text('p')).toContain('1 / 4 reçus');
+ const lane=root.querySelector('[data-hub-v8-lane="2"]'),kids=lane.children;
+ const idx=n=>kids.indexOf(n);
+ expect(idx(lane.querySelector('[data-hub-arrival-group="LIV-1"]'))).toBeGreaterThan(idx(lane.querySelector('[data-hub-po-v8-card="p"]')));
 });

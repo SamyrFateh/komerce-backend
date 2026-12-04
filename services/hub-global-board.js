@@ -5,7 +5,7 @@
  * @layer         service
  * @criticality   medium
  * @inputs        active market identifiers and canonical hub procurement dossiers
- * @outputs       cross-market read-only board without supplier/financial/identity details
+ * @outputs       cross-market read-only board without identity details (PO amount central only, read-only)
  * @depends       db.js, services/hub-procurement-dossier.js
  * @used-by       routes/hub.js
  * @db-read       markets, orders, order_items, purchase_orders, purchase_lines, hub_physical_units, international_shipments
@@ -224,6 +224,43 @@ function summarizePurchaseOrders(market, payload) {
     const validBoxes=linkedBoxes.filter(b=>!['QUARANTINED','SUPERSEDED'].includes(b.state));
     const dispatched=validBoxes.filter(b=>b.state==='DISPATCHED');
     const handed=dispatched.filter(b=>shipmentLevel(b.shipment_stage)>=1);
+    const closed=validBoxes.filter(b=>['PACKED','DISPATCHED'].includes(b.state));
+    // Un lien est établi par l'allocation de la PO exacte, jamais par le seul order_id.
+    // Les lignes d'une autre PO dans la même KOMBOX ne sont pas incluses dans sa quantité.
+    const boxReferences=Array.isArray(payload.boxes)?validBoxes.filter(b=>b.reference).map(b=>({
+      reference:b.reference, state:b.state||null, quantity:qty([b]),
+      shipment_ref:b.shipment_ref||null, shipment_stage:b.shipment_stage||null,
+      relais_code:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.relais_code||null,
+      requested_transport_rail:(b.contents||[]).find(c=>String(c.purchase_order_id||'')===String(po.id))?.requested_transport_rail||null,
+    })):null;
+    // fillable est paginé : un positif est une preuve de travail disponible ;
+    // une absence dans une page partielle n'est jamais un zéro.
+    const hasPackingSource=Array.isArray(payload.fillable)&&payload.fillable.some(row=>
+      String(row.purchase_order_id||'')===String(po.id)&&number(row.quantity)>0&&['QUALITY_CHECKED','LOCATED','ALLOCATED','PICKED'].includes(row.source_state));
+    const packingSourceReady=hasPackingSource?true:Array.isArray(payload.fillable)&&payload.pagination?.fillable?.offset===0&&payload.pagination.fillable.has_more===false?false:null;
+    // Bilan physique soldé (lecture seule) : réception complète, plus aucun article de la PO à placer,
+    // tout article placé couvert par ses étiquettes émises. null tant que la page `fillable` n'est pas complète.
+    const receptionComplete = !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0;
+    const fillableComplete = Array.isArray(payload.fillable) && Array.isArray(payload.boxes) && payload.pagination?.fillable?.offset === 0 && payload.pagination.fillable.has_more === false;
+    let physicalSettled = null;
+    const settlement = Array.isArray(payload.physical_settlement) ? payload.physical_settlement : null;
+    if (!receptionComplete) physicalSettled = false;
+    else if (settlement) {
+      // Agrégation SQL du dossier : indépendante de la page `fillable`.
+      const s = settlement.find(r => String(r.purchase_order_id) === String(po.id)) || { unplaced_qty: 0, boxed_qty: 0, unlabelled_allocations: 0 };
+      physicalSettled = number(s.unplaced_qty) === 0 && number(s.unlabelled_allocations) === 0 && number(s.boxed_qty) >= received;
+    }
+    else if (fillableComplete) {
+      const unplaced = payload.fillable.some(row => String(row.purchase_order_id || '') === String(po.id) && number(row.quantity) > 0);
+      const placedByAllocation = new Map(), labelsByAllocation = new Map();
+      for (const b of validBoxes) for (const c of b.contents || []) {
+        if (String(c.purchase_order_id || '') !== String(po.id)) continue;
+        placedByAllocation.set(c.allocation_id, (placedByAllocation.get(c.allocation_id) || 0) + number(c.qty));
+        labelsByAllocation.set(c.allocation_id, number(c.issued_label_count));
+      }
+      const unlabelled = [...placedByAllocation].some(([id, qtyPlaced]) => (labelsByAllocation.get(id) || 0) < qtyPlaced);
+      physicalSettled = !unplaced && !unlabelled && qty(validBoxes) >= received;
+    }
     result.push({
       id: po.id, reference: po.ref || po.id,
       market: market.code, supplier: po.supplier_name || null,
@@ -233,6 +270,8 @@ function summarizePurchaseOrders(market, payload) {
       order_lines: lines.filter(l => l.order_ref).map(l => ({
         order_ref:l.order_ref, product:l.product || null,
         product_sku_id:l.product_sku_id || null, ordered:number(l.ordered),
+        ...(Object.prototype.hasOwnProperty.call(l,'relais_code')?{relais_code:l.relais_code??null}:{}),
+        ...(Object.prototype.hasOwnProperty.call(l,'requested_transport_rail')?{requested_transport_rail:l.requested_transport_rail??null}:{}),
         fifo_rank:Number.isInteger(l.fifo_rank)?l.fifo_rank:null, fifo_next:l.fifo_next===true,
         expected:number(l.confirmed), received:number(l.received),
         missing:l.missing == null ? Math.max(0,number(l.confirmed)-number(l.received)) : number(l.missing),
@@ -246,10 +285,14 @@ function summarizePurchaseOrders(market, payload) {
       exceptions: (payload.to_handle || []).filter(t => String(t.po_id || '') === String(po.id))
         .map(t => ({ kind:t.kind, reason:t.reason })),
       trigger_mode: po.trigger_mode || null, sent: Boolean(po.sent_at),
+      // Lecture seule : somme des lignes de la PO dans sa devise, null si une ligne n'est pas chiffrée.
+      amount: po.amount && po.amount.amount != null && po.amount.currency ? { value: Number(po.amount.amount), currency: po.amount.currency } : null,
       cancelled,
       // Réception complète ne signifie ni qualité validée, ni départ Hub.
-      reception_complete: !cancelled && expected > 0 && missing === 0 && received >= expected && anomalies === 0,
+      reception_complete: receptionComplete, physical_settled: physicalSettled,
       boxed_quantity:qty(validBoxes), dispatched_quantity:qty(dispatched), handed_quantity:qty(handed),
+      closed_box_quantity:Array.isArray(payload.boxes)?qty(closed):null,
+      packing_source_ready:packingSourceReady, box_references:boxReferences,
       box_count:validBoxes.length, shipment_count:new Set(validBoxes.map(b=>b.shipment_ref).filter(Boolean)).size,
     });
   }
@@ -275,7 +318,8 @@ function summarizeMarketPurchaseOrders(market, payload) {
     purchase_stage: row.purchase_stage, cancelled: row.cancelled,
     reception_complete: row.reception_complete,
     boxed_quantity: row.boxed_quantity, dispatched_quantity: row.dispatched_quantity,
-    handed_quantity: row.handed_quantity, box_count: row.box_count,
+    handed_quantity: row.handed_quantity, closed_box_quantity:row.closed_box_quantity,
+    packing_source_ready:row.packing_source_ready, box_count: row.box_count,
     shipment_count: row.shipment_count,
     market_scoped: true,
   }));
@@ -313,6 +357,63 @@ function summarizeLogisticsWork(market,payload) {
     .sort((a,b)=>a.relay_code.localeCompare(b.relay_code)||String(a.rail||'').localeCompare(String(b.rail||'')));
 }
 
+// Commandes dont des articles attendent encore leur rattachement à une PO (lignes d'achat sans PO,
+// même source que « Achats et PO »). Référence commande seulement : aucune identité client.
+function summarizeCustomerNeeds(market, payload) {
+  const byOrder = new Map();
+  for (const n of payload.needs || []) {
+    if (!n.order_ref) continue;
+    const row = byOrder.get(n.order_ref) || { market: market.code, order_ref: n.order_ref, articles: 0 };
+    row.articles += number(n.quantity);
+    byOrder.set(n.order_ref, row);
+  }
+  // Dossier de consultation : données import déjà projetées par le cockpit.
+  // Aucun client, paiement, prix ou identifiant interne ajouté à cette lecture.
+  // La référence seule ne suffit pas à rattacher un autre dossier.
+  const quantityOrNull=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+  for(const row of byOrder.values()){
+    const needs=(payload.needs||[]).filter(n=>n.order_ref===row.order_ref);
+    const ids=new Set(needs.map(n=>n.order_id).filter(Boolean));
+    if(ids.size!==1||needs.some(n=>!n.order_id))continue;
+    const id=[...ids][0];
+    const order=(payload.orders||[]).find(o=>o.id===id&&o.reference===row.order_ref);
+    if(!order||!Array.isArray(order.items))continue;
+    const activePO=(payload.purchase_orders||[]).filter(p=>p.status!=='cancelled'&&p.stage!=='cancelled');
+    row.detail={
+      items:order.items.map(item=>({
+        product:item.product||null,
+        ordered:quantityOrNull(item.ordered),
+        in_po:quantityOrNull(item.covered),
+        free:quantityOrNull(item.to_group),
+        to_source:quantityOrNull(item.uncovered),
+        po_references:[...new Set(activePO.filter(p=>(p.lines||[]).some(l=>l.order_id===id&&l.order_item_id===item.id)).map(p=>p.ref).filter(ref=>typeof ref==='string'&&ref&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ref)))],
+      })),
+      ordered:quantityOrNull(order.totals?.requested),
+      in_po:quantityOrNull(order.totals?.covered),
+      free:quantityOrNull(order.totals?.to_group),
+    };
+  }
+  return [...byOrder.values()].filter(r => r.articles > 0).sort((a, b) => a.order_ref.localeCompare(b.order_ref));
+}
+
+// Expéditions arrivées ou en attente de réception par le relais : KOMBOX par expédition et par relais.
+// Une KOMBOX reçue reste comptée tant que d'autres KOMBOX de la même expédition attendent.
+function summarizeRelayReception(market, payload) {
+  const waiting = ['arrived', 'customs_released', 'local_delivery'];
+  const groups = new Map();
+  for (const box of payload.boxes || []) {
+    const stage = box.shipment_stage;
+    if (!box.shipment_ref || !(waiting.includes(stage) || stage === 'relay_received')) continue;
+    const relay = (box.contents || []).find(c => c.relais_code)?.relais_code || 'Relais à vérifier';
+    const key = box.shipment_ref + '|' + relay;
+    const g = groups.get(key) || { market: market.code, shipment_ref: box.shipment_ref, relay_code: relay, boxes_waiting: 0, boxes_received: 0 };
+    if (stage === 'relay_received') g.boxes_received++; else g.boxes_waiting++;
+    groups.set(key, g);
+  }
+  return [...groups.values()].filter(g => g.boxes_waiting > 0)
+    .sort((a, b) => a.relay_code.localeCompare(b.relay_code) || a.shipment_ref.localeCompare(b.shipment_ref));
+}
+
 // La vérité Hub reste centrale. Le responsable marché ne reçoit qu'une projection
 // filtrée par ses market_id résolus côté serveur, AVANT lecture des dossiers.
 // Aucun filtrage client ne peut servir de garde de sécurité.
@@ -329,6 +430,8 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
   const marketPurchaseOrders = [];
   const marketLogisticsWork = [];
   const logisticsWork = [];
+  const customerNeeds = [];
+  const relayReception = [];
   for (const market of markets) {
     const payload = await dossierReader(market.id);
     orders.push(...summarizeMarket(market, payload));
@@ -337,6 +440,8 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
     if (includePurchaseOrders && !scoped) {
       purchaseOrders.push(...summarizePurchaseOrders(market, payload));
       logisticsWork.push(...summarizeLogisticsWork(market,payload));
+      customerNeeds.push(...summarizeCustomerNeeds(market, payload));
+      relayReception.push(...summarizeRelayReception(market, payload));
     }
     if (scoped && includeMarketPurchaseOrders) {
       marketPurchaseOrders.push(...summarizeMarketPurchaseOrders(market, payload));
@@ -349,10 +454,10 @@ async function getGlobalBoard(query = db, dossierReader = (marketId) => dossier.
     scope: 'HUB_GLOBAL',
     ...(scoped ? { audience: 'MARKET_SCOPED' } : {}),
     markets: markets.map(m => m.code),
-    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork } : {}),
+    ...(includePurchaseOrders && !scoped ? { purchase_orders: purchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work:logisticsWork, customer_orders_pending: customerNeeds, relay_reception: relayReception } : {}),
     ...(scoped && includeMarketPurchaseOrders ? { purchase_orders: marketPurchaseOrders.sort((a,b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)), logistics_work: marketLogisticsWork } : {}),
     orders: orders.sort((a, b) => a.market.localeCompare(b.market) || a.reference.localeCompare(b.reference)),
   };
 }
 
-module.exports = { summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, getGlobalBoard };
+module.exports = { summarizeMarket, summarizePurchaseOrders, summarizeMarketPurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard };

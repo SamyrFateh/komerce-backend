@@ -101,6 +101,9 @@ describeE2E('Market Control Plane H — provisioning -> première commande',({db
     cleanup.track('markets','id',marketId);
     // Provisioning now creates economic references as well. Delete only the
     // new test market's descendants in LIFO order; never relax production FKs.
+    // Market-owned charge references are created by ECO provisioning; posts
+    // must be removed before charges, and charges before their market (LIFO).
+    cleanup.trackSql('DELETE FROM charges WHERE market_owner_id=$1',[marketId]);
     cleanup.trackSql('DELETE FROM economic_cost_centers WHERE market_id=$1',[marketId]);
     cleanup.trackSql('DELETE FROM economic_cost_families WHERE center_id IN (SELECT id FROM economic_cost_centers WHERE market_id=$1)',[marketId]);
     cleanup.trackSql('DELETE FROM economic_cost_resources WHERE center_id IN (SELECT id FROM economic_cost_centers WHERE market_id=$1)',[marketId]);

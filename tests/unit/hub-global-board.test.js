@@ -4,7 +4,7 @@
  * @test-runner jest
  * @test-requires none
  */
-const { summarizeMarket, summarizePurchaseOrders, summarizeLogisticsWork, getGlobalBoard } = require('../../services/hub-global-board');
+const { summarizeMarket, summarizePurchaseOrders, summarizeLogisticsWork, summarizeCustomerNeeds, summarizeRelayReception, getGlobalBoard } = require('../../services/hub-global-board');
 
 const order = (id, ref, qty) => ({
   id, reference: ref, items: [{id:'item-'+id,product:'Objet confidentiel',ordered:qty}],
@@ -335,7 +335,7 @@ test('V8 : preuves de réception et exceptions limitées à la PO exacte',()=>{
  expect(r.receipt_evidence).toEqual([{reference:'REC-1',state:'QUALITY_CHECKED',received_at:'2026-11-25'}]);
  expect(r.exceptions).toEqual([{kind:'PO_MISSING_QTY',reason:'Écart'}]);
  expect(r.sent_channel).toBe('email');
- expect(r).not.toHaveProperty('physical_settled');
+ expect(r.physical_settled).not.toBe(true);
 });
 
 test('charge logistique: comptage unique des cartons, distinction des rails et preuves de départ',()=>{
@@ -358,4 +358,107 @@ test('charge logistique centrale uniquement, scope marché sans projection',asyn
  const reader=jest.fn(async()=>({...empty([]),fillable:[{relais_id:'r1',requested_transport_rail:'AIR_EXPRESS',quantity:2,source_state:'QUALITY_CHECKED'}]}));
  expect((await getGlobalBoard(query,reader,{includePurchaseOrders:true})).logistics_work).toHaveLength(1);
  expect(await getGlobalBoard(query,reader,{marketIds:['m1'],includePurchaseOrders:true})).not.toHaveProperty('logistics_work');
+});
+
+describe('V42 projections Direction : montant PO, commandes à rattacher, réception relais (lecture seule)', () => {
+  const market = { code: 'KM' };
+  test('montant PO : somme chiffrée dans la devise, null sinon, absent de la projection marché', () => {
+    const po = (id, amount) => ({ id, ref: id, lines: [], amount });
+    const rows = summarizePurchaseOrders(market, { purchase_orders: [po('a', { amount: 28, currency: 'EUR' }), po('b', { amount: null, currency: null })] });
+    expect(rows.find(r => r.id === 'a').amount).toEqual({ value: 28, currency: 'EUR' });
+    expect(rows.find(r => r.id === 'b').amount).toBeNull();
+    const scoped = require('../../services/hub-global-board').summarizeMarketPurchaseOrders(market, { purchase_orders: [{ ...po('a', { amount: 28, currency: 'EUR' }), lines: [{ order_id: 'o', order_ref: 'K1', ordered: 1 }] }] });
+    expect(JSON.stringify(scoped)).not.toContain('"amount"');
+  });
+  test('commandes à rattacher : une ligne par commande, quantités cumulées, aucune identité client', () => {
+    const rows = summarizeCustomerNeeds(market, { needs: [{ order_ref: 'K2', quantity: 2, customer_name: 'X' }, { order_ref: 'K2', quantity: 1 }, { order_ref: 'K1', quantity: 3 }, { order_ref: null, quantity: 5 }] });
+    expect(rows).toEqual([{ market: 'KM', order_ref: 'K1', articles: 3 }, { market: 'KM', order_ref: 'K2', articles: 3 }]);
+  });
+  test('réception relais : expéditions en attente par relais, rien si tout est reçu ou non arrivé', () => {
+    const box = (id, ship, stage, relay) => ({ unit_id: id, shipment_ref: ship, shipment_stage: stage, contents: [{ relais_code: relay }] });
+    const rows = summarizeRelayReception(market, { boxes: [
+      box('1', 'EXP-1', 'arrived', 'AJ01'), box('2', 'EXP-1', 'relay_received', 'AJ01'), box('3', 'EXP-2', 'in_transit', 'AJ01'), box('4', 'EXP-3', 'relay_received', 'YA01'), box('5', null, 'arrived', 'AJ01')] });
+    expect(rows).toEqual([{ market: 'KM', shipment_ref: 'EXP-1', relay_code: 'AJ01', boxes_waiting: 1, boxes_received: 1 }]);
+  });
+  test('le board central expose les trois lectures, le board marché ne les expose pas', async () => {
+    const query = async () => ({ rows: [{ id: 'km', code: 'KM', name: 'Comores' }] });
+    const reader = async () => ({ purchase_orders: [], boxes: [], needs: [{ order_ref: 'K1', quantity: 2 }], fillable: [] });
+    const central = await getGlobalBoard({ query }, reader, { includePurchaseOrders: true });
+    expect(central.customer_orders_pending).toEqual([{ market: 'KM', order_ref: 'K1', articles: 2 }]);
+    expect(central.relay_reception).toEqual([]);
+    const scoped = await getGlobalBoard({ query }, reader, { marketIds: ['km'], includeMarketPurchaseOrders: true });
+    expect(scoped).not.toHaveProperty('customer_orders_pending');
+    expect(scoped).not.toHaveProperty('relay_reception');
+  });
+});
+
+
+test('V42 récapitulatif : destination et rail de la ligne PO, jamais d’une autre ligne de la commande',()=>{
+  const base={order_id:'a',order_ref:'KAAAAAA',ordered:1,confirmed:1,received:0};
+  const payload={purchase_orders:[
+    {id:'p1',lines:[{...base,product:'Lampe',relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'},{...base,product:'Câble',relais_code:'AJ01',requested_transport_rail:'AIR_EXPRESS'},{...base,product:'Inconnu',relais_code:null,requested_transport_rail:null}]},
+    {id:'p2',lines:[{...base,product:'Autre PO',relais_code:'AUTRE',requested_transport_rail:'AIR_EXPRESS'}]},
+  ]};
+  const [po]=summarizePurchaseOrders({code:'KM'},payload);
+  expect(po.order_lines.map(l=>[l.product,l.relais_code,l.requested_transport_rail])).toEqual([
+    ['Lampe','AJ01','SEA_STANDARD'],['Câble','AJ01','AIR_EXPRESS'],['Inconnu',null,null],
+  ]);
+  const [scoped]=require('../../services/hub-global-board').summarizeMarketPurchaseOrders({code:'KM'},payload);
+  expect(scoped.order_lines[0]).not.toHaveProperty('requested_transport_rail');
+  expect(scoped.order_lines[0]).not.toHaveProperty('relais_code');
+});
+
+
+test('V42 : une KOMBOX peut appartenir à deux PO, seules leurs quantités propres sont projetées',()=>{
+ const mk=(id,ordered)=>({id,lines:[{order_id:'same-order',order_ref:'KAAAAAA',ordered,confirmed:ordered,received:ordered}]});
+ const payload={purchase_orders:[mk('p1',2),mk('p2',3)],boxes:[
+  {reference:'KM-AJ01-M-001',state:'PACKED',contents:[{purchase_order_id:'p1',qty:1,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'},{purchase_order_id:'p2',qty:3,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}]},
+  {reference:'KM-AJ01-M-002',state:'PICKED',contents:[{purchase_order_id:'p1',qty:1,relais_code:'AJ01',requested_transport_rail:'SEA_STANDARD'}]},
+ ],fillable:[{purchase_order_id:'p2',quantity:1,source_state:'QUALITY_CHECKED'}],pagination:{fillable:{offset:0,has_more:true}}};
+ const [a,b]=summarizePurchaseOrders({code:'KM'},payload);
+ expect(a.box_references.map(x=>[x.reference,x.quantity])).toEqual([['KM-AJ01-M-001',1],['KM-AJ01-M-002',1]]);
+ expect(b.box_references.map(x=>[x.reference,x.quantity])).toEqual([['KM-AJ01-M-001',3]]);
+ expect(a.closed_box_quantity).toBe(1);expect(b.closed_box_quantity).toBe(3);
+ expect(a.packing_source_ready).toBeNull();expect(b.packing_source_ready).toBe(true);
+ const scoped=require('../../services/hub-global-board').summarizeMarketPurchaseOrders({code:'KM'},payload);
+ expect(scoped[0]).not.toHaveProperty('box_references');
+});
+
+
+test('V42 commande : dossier des seuls articles import, références PO exactes, pas de données sensibles',()=>{
+ const data={needs:[{order_ref:'KABCDEF',order_id:'o1',order_item_id:'i1',quantity:1}],orders:[{id:'o1',reference:'KABCDEF',client_name:'Secret',payment_amount:123,items:[{id:'i1',product:'Lampe',ordered:3,covered:2,to_group:1,uncovered:0}],totals:{requested:3,covered:2,to_group:1}},{id:'other',reference:'KABCDEF',items:[{id:'i1',product:'Autre client'}]}],purchase_orders:[{id:'p1',ref:'PO-123',lines:[{order_id:'o1',order_item_id:'i1'}]},{id:'p2',ref:'PO-456',lines:[{order_id:'other',order_item_id:'i1'}]},{id:'p3',ref:'PO-789',status:'cancelled',lines:[{order_id:'o1',order_item_id:'i1'}]}]};
+ const [r]=summarizeCustomerNeeds({code:'KM'},data);
+ expect(r.detail).toEqual({items:[{product:'Lampe',ordered:3,in_po:2,free:1,to_source:0,po_references:['PO-123']}],ordered:3,in_po:2,free:1});
+ expect(JSON.stringify(r)).not.toMatch(/Secret|payment_amount|Autre client|PO-456|PO-789/);
+ expect(summarizeCustomerNeeds({code:'KM'},{...data,needs:[...data.needs,{order_ref:'KABCDEF',order_id:'other',quantity:1} ]})[0]).not.toHaveProperty('detail');
+});
+
+describe('bilan physique soldé (physical_settled)', () => {
+  const market = { id: 'km', code: 'KM', name: 'Comores' };
+  const po = { id: 'p1', ref: 'KM-PO-1', stage: 'received', lines: [{ order_id: 'a', order_ref: 'K1', confirmed: 2, ordered: 2, received: 2, missing: 0, anomaly: 0 }] };
+  const content = (labels, qty = 2) => ({ purchase_order_id: 'p1', allocation_id: 'al1', qty, issued_label_count: labels });
+  const payload = (over = {}) => ({ purchase_orders: [po], fillable: [], pagination: { fillable: { offset: 0, has_more: false } },
+    boxes: [{ unit_id: 'b1', reference: 'B1', state: 'PACKED', contents: [content(2)] }], ...over });
+  test('positif : reçu = attendu, tout placé et étiqueté', () => {
+    expect(summarizePurchaseOrders(market, payload())[0].physical_settled).toBe(true);
+  });
+  test('négatif : reliquat à recevoir', () => {
+    const p = payload({ purchase_orders: [{ ...po, lines: [{ ...po.lines[0], received: 1, missing: 1 }] }] });
+    expect(summarizePurchaseOrders(market, p)[0].physical_settled).toBe(false);
+  });
+  test('négatif : unité reçue non étiquetée', () => {
+    const p = payload({ boxes: [{ unit_id: 'b1', reference: 'B1', state: 'PACKED', contents: [content(1)] }] });
+    expect(summarizePurchaseOrders(market, p)[0].physical_settled).toBe(false);
+  });
+  test('négatif : article encore à placer, et inconnu si la page est partielle', () => {
+    expect(summarizePurchaseOrders(market, payload({ fillable: [{ purchase_order_id: 'p1', quantity: 1, source_state: 'LOCATED' }] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ pagination: { fillable: { offset: 0, has_more: true } } }))[0].physical_settled).toBe(null);
+  });
+  test('agrégation SQL : article restant hors de la première page => non soldé ; soldé sinon', () => {
+    const page = { fillable: [], pagination: { fillable: { offset: 0, has_more: true } } };
+    const st = (o) => ({ purchase_order_id: 'p1', unplaced_qty: 0, boxed_qty: 2, unlabelled_allocations: 0, ...o });
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({ unplaced_qty: 1 })] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({ unlabelled_allocations: 1 })] }))[0].physical_settled).toBe(false);
+    expect(summarizePurchaseOrders(market, payload({ ...page, physical_settlement: [st({})] }))[0].physical_settled).toBe(true);
+  });
 });

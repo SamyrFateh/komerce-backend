@@ -358,7 +358,7 @@ router.get('/status/:orderId', authenticate, requireRelaisOrAdmin, async (req, r
     const { orderId } = req.params;
 
     const { rows: [order] } = await db.query(`
-      SELECT o.id, o.reference, o.status, o.payment_status, o.total_kmf,
+      SELECT o.id, o.reference, o.status, o.payment_status, o.total_kmf, o.relais_id,
              o.payer_name,
              o.tracking_phone,
              o.tracking_phone_secondary,
@@ -379,6 +379,15 @@ router.get('/status/:orderId', authenticate, requireRelaisOrAdmin, async (req, r
 
     if (!order) {
       return res.status(404).json({ error: 'Commande introuvable' });
+    }
+
+    // Portée relais : un agent relais ne lit que les commandes de SON relais
+    // (téléphones, nom du payeur et du client, montant). Même règle que
+    // assertOrderBelongsToRelais (routes/relay-dashboard.js). Sans relais affecté : refus.
+    if (req.user.role === 'agent_relais'
+        && (!req.user.relais_id || String(order.relais_id) !== String(req.user.relais_id))) {
+      log.warn(`[PICKUP-STATUS] IDOR bloqué — user ${req.user.id} (relais ${req.user.relais_id || '-'}) → order ${order.id}`);
+      return res.status(403).json({ error: "Cette commande n'appartient pas à votre relais" });
     }
 
     res.json({
@@ -563,6 +572,13 @@ router.post('/client-session/open', authenticate, requireRelaisOrAdmin, (req, re
   try {
     sessionReply(res, await pickupSession.openClientSession({
       credential: req.body?.credential, agent: req.user }));
+  } catch (err) { next(err); }
+});
+router.get('/client-session/:id', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
+    sessionReply(res, await pickupSession.readClientSession({ sessionId: req.params.id, agent: req.user }));
   } catch (err) { next(err); }
 });
 router.post('/client-session/:id/scan', authenticate, requireRelaisOrAdmin, async (req, res, next) => {

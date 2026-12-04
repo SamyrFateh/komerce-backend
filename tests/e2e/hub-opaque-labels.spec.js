@@ -67,7 +67,7 @@ async function mount(page,posts,boxState='RECEIVED',placed=false) {
       ok:true,label:{target_type:'ARTICLE',allocation_id:ALLOCATION,short_alias:'ABCDEFGH'},
     });
     if(u.pathname.includes('/labels/')&&u.pathname.endsWith('/print'))
-      return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>KOMERCE</title><h1>Etiquette</h1>'});
+      return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>KOMERCE</title><h1>Etiquette</h1><section class="ticket"><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII="><div class="alias">ABCD2345</div></section>'});
     return route.fulfill({status:404,body:''});
   });
   await page.goto(ORIGIN+'/admin/hub-live?view=execute');
@@ -145,4 +145,14 @@ test('après placement intégral : l’atelier renvoie vers les archives QR sans
   await expect(page.locator('[data-hub-labels-station]')).toBeVisible();
   await expect(page.getByRole('button',{name:'Préparer les étiquettes'})).toHaveCount(0);
   expect(posts).toEqual([]);
+});
+
+test('QR COMBOX émis visible dans le poste, sans impression ni mutation',async({page})=>{
+  const posts=[];await mount(page,posts);
+  const preview=page.locator('.kmc-workspace-box-compose [data-hub-inline-qr]').first();
+  await preview.getByRole('button',{name:'Afficher les QR'}).click();
+  await expect(preview.getByRole('img',{name:'QR Komerce ABCD2345'})).toBeVisible();
+  expect(posts).toEqual([]);
+  await preview.getByRole('button',{name:'Masquer les QR'}).click();
+  await expect(preview.locator('img')).toHaveCount(0);
 });

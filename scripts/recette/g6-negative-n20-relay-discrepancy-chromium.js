@@ -19,7 +19,7 @@ const {runtime}=require('./g6-hub-shipment-chromium');
 const {openRelayLive}=require('./canonical/relay-live-navigation');
 const {observe,fullError}=require('./canonical/observability');
 const {humanClick,humanFill,humanPress}=require('./canonical/actors/human-gestures');
-const {articleCodesForShipment,planScans,scanArticlesOnCard,sameBody}=require('./canonical/relay-receipt-scan');
+const {articleCodesForShipment,planScans,scanBoxOnCard,scanArticlesOnCard,sameBody}=require('./canonical/relay-receipt-scan');
 const {bindAgent,check}=require('./g6-negative-n23-n24-chromium');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
@@ -70,6 +70,7 @@ async function main(){
    // V35 : on scanne tous les articles de la KOMBOX sauf un ; l'écart est dérivé du scan, jamais saisi.
    const plan=planScans(await articleCodesForShipment(db,sh.id,o.relais_id),{omitLast:1});
    check(plan.codes.length>=1,'G6_N20_SCREEN_MISSING_RELAY_DISCREPANCY');
+   await scanBoxOnCard(actor.page,card,plan.box,{humanFill,humanPress});
    await scanArticlesOnCard(card,plan.codes,{humanFill,humanPress});
    plan.lines.forEach(l=>report.lines.push({expected:l.expected,scanned:l.received_qty}));
    await humanFill(null,card.locator('input[data-relay-proof]'),PROOF);

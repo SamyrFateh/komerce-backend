@@ -4,7 +4,7 @@ const mockQuery=jest.fn(),mockRelease=jest.fn(),mockClient=jest.fn(),mockGrant=j
 jest.mock('../../db',()=>({getClient:(...a)=>mockClient(...a)}));
 jest.mock('../../middleware/require-pricing-global-authority',()=>({hasPricingGlobalAuthority:(...a)=>mockGrant(...a)}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:(...a)=>mockAuthz(...a)}));
-const {projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
+const {projectSourceCostObservations,projectActivityCurrency,readCostCenters,budgetSummary,recordedPostBalance,recordedBalanceSummary,commitmentRemainingEur,commitmentSummary,structureEvidenceSummary,structureEurProjector,shipmentActivity,shipmentPurchase,observedProfitability,periodSalesEvidence,projectGroupPeriodResult,completeCostParcelCount}=require('../../services/economic-cost-center-read-model');
 const client={query:mockQuery,release:mockRelease},actor={id:'actor',role:'admin'},month='2026-01-01';
 const ok=(rows=[])=>({rows});
 beforeEach(()=>{jest.resetAllMocks();mockClient.mockResolvedValue(client);mockGrant.mockResolvedValue(true);});
@@ -19,7 +19,9 @@ function projection(postRows=[],commitmentRows=[],structureRows=[],market=false)
   if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
   else mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok([{currency:'XAF'}]));
   // FX rate unavailable on the synthetic read, then COMMIT.
-  mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
+  if(!market)mockQuery.mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok()).mockResolvedValueOnce(ok());
+  mockQuery.mockResolvedValueOnce(ok());
 }
 test('reject unauthenticated and implicit scope',async()=>{
   await expect(readCostCenters(null,{marketCode:null,periodStart:month})).rejects.toMatchObject({status:401});
@@ -249,4 +251,76 @@ test('activity FX projects only allowed facts, preserving zero/unknown and exclu
  expect(activity.purchaseKmf).toBe('491.96775');
  client.query.mockResolvedValue({rows:[]});
  expect(await projectActivityCurrency(client,'EUR',activity,profitability)).toMatchObject({fxStatus:'FX_UNAVAILABLE',amounts:{}});
+});
+
+test('V13 allocation reference covers all 26 posts without a policy activation or invented amounts',()=>{
+ const {allocationReference}=require('../../services/economic-cost-reference-service');
+ const ref=allocationReference();
+ expect(ref.status).toBe('REFERENCE_ONLY');expect(ref.rules).toHaveLength(26);
+ expect(new Set(ref.rules.map(r=>r.centerCode))).toEqual(new Set(['PUR','LOG','MKT','SAL','SAV','STR']));
+ expect(ref.rules.find(r=>r.post==='Étiquettes et emballages')).toMatchObject({mode:'CONSUMPTION',target:'Expédition'});
+ expect(ref.rules.every(r=>!('amount' in r)&&!('rate' in r))).toBe(true);
+ ref.rules[0].mode='BROKEN';expect(allocationReference().rules[0].mode).toBe('DIRECT');
+});
+
+test('fixed-cost coverage is derived separately from closure evidence; zero or absent denominator is unknown',()=>{
+ const {fixedCoveragePercent}=require('../../services/economic-cost-center-read-model');
+ expect(fixedCoveragePercent({contributionKmf:'534.72',structureKmf:'200.12'})).toBe('267.20');
+ expect(fixedCoveragePercent({contributionKmf:'-10.00',structureKmf:'100.00'})).toBe('-10.00');
+ expect(fixedCoveragePercent({contributionKmf:'0.00',structureKmf:'100.00'})).toBe('0.00');
+ expect(fixedCoveragePercent({contributionKmf:'100.00',structureKmf:'0.00'})).toBeNull();
+ expect(fixedCoveragePercent({})).toBeNull();
+});
+
+test('Hub activity selects explicitly owned posts only, no generic LOG, service or unmapped expenses',async()=>{
+ const {projectHubActivity}=require('../../services/economic-cost-center-read-model');
+ const centers=[{id:'h',code:'HUB_CENTRAL'},{id:'l',code:'LOG'},{id:'s',code:'STR'}];
+ const families=[{id:'hf',center_id:'l',code:'HUB'},{id:'lf',center_id:'l',code:'TRANSPORT'}];
+ const posts=[{id:'a',center_id:'h',label:'Legacy Hub'},{id:'b',center_id:'l',family_id:'hf',label:'Hub V13'},{id:'c',center_id:'l',family_id:'lf'},{id:'d',center_id:'s'}];
+ const structureEvents=[{post_id:'a'},{post_id:'b'},{post_id:'c'},{post_id:'d'},{post_id:null}];
+ const projector=jest.fn(async()=>({amountEur:'30.00'}));
+ const result=await projectHubActivity({centers,families,posts,structureEvents},projector);
+ expect(result.posts.map(p=>p.id)).toEqual(['a','b']);
+ expect(projector).toHaveBeenCalledWith(structureEvents.slice(0,2));
+ expect(result.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
+ expect(result.budgetSummary.totalEur).toBeNull();
+});
+
+test('group reference rollup counts external events once and separates unmapped sources',async()=>{
+ const {projectConsolidatedReferences}=require('../../services/economic-cost-center-read-model');
+ const posts=[{id:'p1',center_code:'LOG',market_code:'KM',budget_eur:'100.00'},{id:'p2',center_code:'LOG',market_code:null,budget_eur:'200.00'},{id:'old',center_code:'HUB_CENTRAL',budget_eur:'20.00'}];
+ const events=[{post_id:'p1',whole_period:true,amount_kmf:'100.00'},{post_id:'p2',whole_period:true,amount_kmf:'200.00'},{post_id:'old',whole_period:true,amount_kmf:'30.00'},{post_id:null,whole_period:true,amount_kmf:'40.00'}];
+ const x=await projectConsolidatedReferences(posts,[],events,async e=>structureEvidenceSummary(e));
+ expect(x.centers).toHaveLength(6);
+ expect(x.centers.find(c=>c.code==='LOG')).toMatchObject({budgetSummary:{totalEur:'300.00'},structureEvidence:{amountKmf:'300.00'},postCount:2,sourceScopes:['CENTRAL','KM']});
+ expect(x.unclassified.structureEvidence).toMatchObject({amountKmf:'30.00',unmapped:1});
+ expect(x.totals.structureEvidence).toMatchObject({amountKmf:'330.00',unmapped:1});
+ expect(x.status).toBe('PARTIAL_REFERENCE_EVIDENCE');
+});
+
+// V13 source observations reuse the documented receipt cohort, not sales recognition.
+test('V13 automatic post observations conserve each documented source independently',()=>{
+  const x=projectSourceCostObservations({scopeCoverage:'EXACT_MARKET_NON_SIMULATED',shipments:[{purchaseKmf:'1000.01',freightKmf:'100.10',customsKmf:'20.00'},{purchaseKmf:'2000.02',freightKmf:null,customsKmf:null},{purchaseKmf:null,freightKmf:'0.00',customsKmf:'5.00'}]});
+  expect(x.MARCHANDISES).toMatchObject({centerCode:'PUR',observedAmountKmf:'3000.03',coveredShipments:2,totalShipments:3,coverage:'PARTIAL',decisional:false});
+  expect(x.FRET).toMatchObject({centerCode:'LOG',observedAmountKmf:'100.10',coveredShipments:2,coverage:'PARTIAL'});
+  expect(x.DOUANE).toMatchObject({observedAmountKmf:'25.00',coveredShipments:2});
+});
+test('V13 source observations preserve missing and measured zero, never invent a charge',()=>{
+  const empty=projectSourceCostObservations({shipments:[]});
+  expect(empty.FRET).toMatchObject({observedAmountKmf:null,coverage:'NO_OBSERVATIONS'});
+  const x=projectSourceCostObservations({shipments:[{purchaseKmf:null,freightKmf:'0.00',customsKmf:null}]});
+  expect(x.FRET).toMatchObject({observedAmountKmf:'0.00',coverage:'COMPLETE_FOR_COHORT'});
+  expect(x.DOUANE).toMatchObject({observedAmountKmf:null,coverage:'NO_OBSERVATIONS'});
+});
+
+test('V13 provisioning defines 26 distinct posts with exact ownership and explicit pending authorities',()=>{
+ const {postProvisioningDefinitions,allocationReference}=require('../../services/economic-cost-reference-service');
+ const central=postProvisioningDefinitions(null),market=postProvisioningDefinitions('market');
+ expect(central).toHaveLength(8);expect(market).toHaveLength(18);
+ const all=[...central,...market];expect(new Set(all.map(p=>p.code)).size).toBe(26);
+ expect(new Set(all.map(p=>p.label))).toEqual(new Set(allocationReference().rules.map(r=>r.post)));
+ expect(all.filter(p=>p.sourceStatus==='STRUCTURE').every(p=>p.economicNature==='FIXED')).toBe(true);
+ expect(all.filter(p=>p.sourceStatus==='CANONICAL_SOURCE').map(p=>p.code)).toEqual(['MARCHANDISES','FRET','DOUANE']);
+ expect(all.find(p=>p.code==='ETIQUETTES_EMBALLAGES')).toMatchObject({economicNature:'VARIABLE',sourceStatus:'PENDING_MANUAL_AUTHORITY',owner:'CENTRAL'});
+ expect(all.find(p=>p.code==='PERSONNEL_HUB')).toMatchObject({economicNature:'MIXED',sourceStatus:'PENDING_MANUAL_AUTHORITY'});
 });

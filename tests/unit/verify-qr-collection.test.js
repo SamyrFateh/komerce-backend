@@ -413,3 +413,24 @@ describe('V35 « Mes retraits » (client)', () => {
     await expect(listClientWithdrawalRelays({ user: { id: 'u1' } })).resolves.toEqual({ status: 200, body: { relays: [{ relais_id: 'r1', relais_name: 'Relais A', available: 3, orders: 2 }] } });
   });
 });
+
+
+describe('V43 read-only session facade', () => {
+  const { readClientSession } = require('../../services/verify-qr-collection');
+  const actor = { id:'agent-1', role:'agent_relais', relais_id:'r1' };
+  const make = rows => ({ query:jest.fn(async sql => /^SELECT id,/.test(sql.trim()) ? { rows } : { rows:[] }), release:jest.fn() });
+  test('transaction PostgreSQL READ ONLY, snapshot stable, aucune mutation ni effet post-commit', async () => {
+    const client = make([{id:'s1',user_id:'u1',relais_id:'r1',status:'CONSUMED',expires_at:'2030-01-01'}]); mockGetClient.mockResolvedValue(client);
+    await expect(readClientSession({sessionId:'s1',agent:actor})).resolves.toEqual({status:200,body:{sessionId:'s1',status:'CONSUMED',expiresAt:'2030-01-01',orders:[]}});
+    expect(client.query.mock.calls[0]).toEqual(['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY']);
+    expect(client.query.mock.calls[1][1]).toEqual(['s1','r1']);
+    expect(client.query.mock.calls[2]).toEqual(['COMMIT']);
+    expect(client.release).toHaveBeenCalledTimes(1);
+    expect(mockPickupProofIssue).not.toHaveBeenCalled(); expect(mockNotifyText).not.toHaveBeenCalled(); expect(mockTransitionOrderStatus).not.toHaveBeenCalled();
+  });
+  test('hors périmètre : rollback, réponse opaque, libération', async () => {
+    const client = make([]); mockGetClient.mockResolvedValue(client);
+    await expect(readClientSession({sessionId:'s1',agent:actor})).resolves.toEqual({status:404,body:{code:'PICKUP_SESSION_UNKNOWN'}});
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK'); expect(client.release).toHaveBeenCalledTimes(1);
+  });
+});

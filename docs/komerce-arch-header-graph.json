@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2207,
-    "edges": 11053,
+    "edges": 11058,
     "dbTables": 270,
     "doctrines": 871,
     "impactAreas": 213,
@@ -21583,7 +21583,8 @@
         "active market identifiers and canonical hub procurement dossiers"
       ],
       "outputs": [
-        "cross-market read-only board without supplier/financial/identity details"
+        "cross-market read-only board without identity details (PO amount central only",
+        "read-only)"
       ],
       "depends": [
         "db.js",
@@ -21780,6 +21781,7 @@
       ],
       "dbRead": [
         "hub_scan_labels",
+        "hub_scan_label_box_scans",
         "hub_purchase_allocations",
         "hub_physical_unit_placements",
         "hub_physical_units",
@@ -24266,6 +24268,7 @@
         "markets",
         "economic_cost_posts",
         "economic_cost_centers",
+        "economic_cost_families",
         "currency_parities",
         "hub_internal_invoices"
       ],
@@ -32376,7 +32379,10 @@
         "purchase_lines",
         "order_items",
         "orders",
-        "incidents"
+        "incidents",
+        "hub_purchase_allocations",
+        "hub_supplier_receipt_checks",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "incidents",
@@ -83176,6 +83182,12 @@
     },
     {
       "from": "services/hub-opaque-labels.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
+    },
+    {
+      "from": "services/hub-opaque-labels.js",
       "to": "db:hub_purchase_allocations",
       "type": "db-read",
       "label": "hub_purchase_allocations"
@@ -87649,6 +87661,12 @@
       "to": "db:economic_cost_centers",
       "type": "db-read",
       "label": "economic_cost_centers"
+    },
+    {
+      "from": "services/market-delegation-cost-statement-service.js",
+      "to": "db:economic_cost_families",
+      "type": "db-read",
+      "label": "economic_cost_families"
     },
     {
       "from": "services/market-delegation-cost-statement-service.js",
@@ -100872,6 +100890,24 @@
       "to": "db:incidents",
       "type": "db-read",
       "label": "incidents"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:hub_supplier_receipt_checks",
+      "type": "db-read",
+      "label": "hub_supplier_receipt_checks"
+    },
+    {
+      "from": "services/purchasing-line-anomaly.js",
+      "to": "db:hub_scan_label_box_scans",
+      "type": "db-read",
+      "label": "hub_scan_label_box_scans"
     },
     {
       "from": "services/purchasing-line-anomaly.js",
@@ -137468,6 +137504,7 @@
       "ownedFiles": [],
       "dbRead": [
         "hub_scan_labels",
+        "hub_scan_label_box_scans",
         "hub_purchase_allocations",
         "hub_physical_unit_placements",
         "hub_physical_units",
@@ -137493,6 +137530,7 @@
         "db:hub_physical_unit_placements",
         "db:hub_physical_units",
         "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
         "db:hub_scan_labels",
         "db:markets",
         "db:orders",
@@ -140031,6 +140069,7 @@
         "markets",
         "economic_cost_posts",
         "economic_cost_centers",
+        "economic_cost_families",
         "currency_parities",
         "hub_internal_invoices"
       ],
@@ -140050,6 +140089,7 @@
       "mustCheck": [
         "db:currency_parities",
         "db:economic_cost_centers",
+        "db:economic_cost_families",
         "db:economic_cost_posts",
         "db:economic_structure_cost_events",
         "db:hub_internal_invoices",
@@ -148246,7 +148286,10 @@
         "purchase_lines",
         "order_items",
         "orders",
-        "incidents"
+        "incidents",
+        "hub_purchase_allocations",
+        "hub_supplier_receipt_checks",
+        "hub_scan_label_box_scans"
       ],
       "dbWrite": [
         "incidents",
@@ -148262,6 +148305,9 @@
       ],
       "mustCheck": [
         "db:client_notifications",
+        "db:hub_purchase_allocations",
+        "db:hub_scan_label_box_scans",
+        "db:hub_supplier_receipt_checks",
         "db:incidents",
         "db:order_items",
         "db:orders",

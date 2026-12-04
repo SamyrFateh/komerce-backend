@@ -5745,6 +5745,41 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v42/index.html",
+        "resolvedPath": "public/dashboards/v42/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42.css",
+        "resolvedPath": "public/dashboards/v42/v42.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-render.js",
+        "resolvedPath": "public/dashboards/v42/v42-render.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-adapter.js",
+        "resolvedPath": "public/dashboards/v42/v42-adapter.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v42/v42-boot.js",
+        "resolvedPath": "public/dashboards/v42/v42-boot.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/canonical/js/dashboard-freshness.js",
         "resolvedPath": "public/dashboards/canonical/js/dashboard-freshness.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -5768,6 +5803,27 @@
         "category": "dash",
         "declared": "dashboards/canonical/css/hub-workstation.css",
         "resolvedPath": "public/dashboards/canonical/css/hub-workstation.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-tokens.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-tokens.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-board.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-board.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/canonical/css/hub-v42-shared.css",
+        "resolvedPath": "public/dashboards/canonical/css/hub-v42-shared.css",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -7014,6 +7070,20 @@
         "category": "tests",
         "declared": "tests/unit/canonical-hub-workstation.test.js",
         "resolvedPath": "tests/unit/canonical-hub-workstation.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v42-adapter-contract.test.js",
+        "resolvedPath": "tests/unit/v42-adapter-contract.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v42-front-build.test.js",
+        "resolvedPath": "tests/unit/v42-front-build.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -14047,6 +14117,48 @@
       {
         "feature": "logistics",
         "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-phase-header.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-phase-header.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-phone-scanner.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-phone-scanner.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-phone-scanner.test.js",
+        "resolvedPath": "tests/unit/hub-phone-scanner.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "resolvedPath": "public/dashboards/canonical/js/hub-focus-toggle.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-focus-toggle.test.js",
+        "resolvedPath": "tests/unit/hub-focus-toggle.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
+        "declared": "tests/unit/hub-phase-header.test.js",
+        "resolvedPath": "tests/unit/hub-phase-header.test.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "services",
         "declared": "public/dashboards/canonical/js/relay-spaces.js",
         "resolvedPath": "public/dashboards/canonical/js/relay-spaces.js",
         "status": "resolved-on-disk-no-header"
@@ -14406,6 +14518,13 @@
         "category": "tests",
         "declared": "tests/integration/hub-box-article-removal-postgres.test.js",
         "resolvedPath": "tests/integration/hub-box-article-removal-postgres.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
+        "resolvedPath": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -26827,7 +26946,7 @@
         "entry": "GET /api/markets/:code/client-requests",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26835,7 +26954,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26843,7 +26962,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/messages",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26851,7 +26970,7 @@
         "entry": "GET /api/markets/:code/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/markets/{id}/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26859,7 +26978,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/close",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/close",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26867,7 +26986,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/reopen",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/reopen",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26875,7 +26994,7 @@
         "entry": "POST /api/markets/:code/client-requests/:ref/hub-share",
         "method": "POST",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26883,7 +27002,7 @@
         "entry": "DELETE /api/markets/:code/client-requests/:ref/hub-share",
         "method": "DELETE",
         "path": "/api/markets/{id}/client-requests/{id}/hub-share",
-        "routeFile": "routes/market-local-stock.js",
+        "routeFile": "routes/client-requests.js",
         "status": "resolved-owned"
       },
       {
@@ -26891,32 +27010,32 @@
         "entry": "GET /api/hub/client-requests",
         "method": "GET",
         "path": "/api/hub/client-requests",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "POST /api/hub/client-requests/:ref/messages",
         "method": "POST",
         "path": "/api/hub/client-requests/{id}/messages",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
         "entry": "GET /api/hub/client-requests/:ref/attachments/:id",
         "method": "GET",
         "path": "/api/hub/client-requests/{id}/attachments/{id}",
-        "routeFile": "routes/hub.js",
-        "status": "resolved-different-owner"
+        "routeFile": "routes/client-requests.js",
+        "status": "resolved-owned"
       },
       {
         "feature": "market-delegation",
@@ -38083,6 +38202,14 @@
                 "targetFile": "services/radar-queries.js"
               },
               {
+                "sourceFileId": "tests/integration/signal-simulation-scope-postgres.test.js",
+                "targetFile": "services/signal-admin-service.js"
+              },
+              {
+                "sourceFileId": "tests/integration/signal-simulation-scope-postgres.test.js",
+                "targetFile": "services/action-center-workspace.js"
+              },
+              {
                 "sourceFileId": "tests/unit/admin-radar.test.js",
                 "targetFile": "services/radar-queries.js"
               }
@@ -43190,6 +43317,10 @@
               },
               {
                 "sourceFileId": "tests/integration/hub-box-article-removal-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/integration/hub-v42-multi-po-kombox-postgres.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -49684,6 +49815,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/unit/purchasing-line-anomaly.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/integration/supplier-source-resolution-postgres.test.js",
                 "targetFile": "db.js"
               },
@@ -52570,7 +52705,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2458
+        "filesObserved": 2470
       },
       "boutique": {
         "filesObserved": 221,
@@ -57340,26 +57475,6 @@
         "msg": "entrée contract.exposes non parseable (attendu \"METHOD /path\")"
       },
       {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests/{id}",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / GET /api/hub/client-requests/{id}/attachments/{id}",
-        "msg": "contract.exposes déclare \"GET /api/hub/client-requests/{id}/attachments/{id}\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
-        "type": "EXPOSED-ROUTE-OWNER-MISMATCH",
-        "ref": "market-delegation / POST /api/hub/client-requests/{id}/messages",
-        "msg": "contract.exposes déclare \"POST /api/hub/client-requests/{id}/messages\" mais le contrat OpenAPI le résout vers \"routes/hub.js\", non déclaré dans market-delegation.files.routes"
-      },
-      {
         "type": "EXPOSED-ROUTE-UNRESOLVED",
         "ref": "infrastructure / GET /*.html",
         "msg": "\"GET /*.html\" déclaré par infrastructure mais absent du contrat OpenAPI généré (docs/contract/openapi.json)"
@@ -57404,8 +57519,8 @@
       "signals": 6,
       "debt": 6,
       "expectedTopology": 46,
-      "generatorLimitations": 16,
-      "classifiedCandidates": 68
+      "generatorLimitations": 12,
+      "classifiedCandidates": 64
     }
   }
 }

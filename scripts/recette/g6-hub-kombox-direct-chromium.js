@@ -16,7 +16,7 @@ const {confirmTarget}=require('./target-guard');
 const {login}=require('./g6-hub-commitment-chromium');
 const {marketProfile}=require('./canonical/market-profile');
 const {observe,fullError}=require('./canonical/observability');
-const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
+const {humanGoto,humanClick,humanFill,humanSelect,humanCheck}=require('./canonical/actors/human-gestures');
 const env=process.env,MK=marketProfile(process.env),BASE=env.STAGING_BASE_URL;
 const ORDER=env.G6_CANONICAL_ORDER_ID,PO=env.G6_CANONICAL_PO_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE;
 const OUT=path.resolve('test-results/g6-hub-kombox-direct');
@@ -219,6 +219,7 @@ async function main(){
    await closeRow.waitFor({state:'visible',timeout:25000});
    await humanFill(null,closeRow.locator('[data-hub-box-scan]'),BOXREF);
    await humanFill(null,closeRow.locator('[data-hub-box-weight]'),WEIGHT_KG);
+   await humanCheck(null,closeRow.locator('[data-hub-box-physical-control]'));
    const closed=await gesture(actor,'close-combox',API+'/boxes/'+boxId+'/close',closeRow.locator('[data-workspace-action="close-box"]'),
     b=>b&&b.box_reference_scan===BOXREF&&Number(b.weight_kg)===Number(WEIGHT_KG)&&Object.keys(b).length===2);
    check(closed.state==='PACKED','G6_KOMBOX_DIRECT_CLOSE_RESPONSE_INVALID');

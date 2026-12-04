@@ -13,9 +13,10 @@
   <link rel="stylesheet" href="/dashboards/canonical/css/decision-visual.css?v=261128-l3b-buyer-drill" />
   <link rel="stylesheet" href="/dashboards/canonical/css/decision-controls.css?v=261010-9" />
   <link rel="stylesheet" href="/dashboards/canonical/css/entity-360.css?v=261108-quality-hold-1" />
-  <link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261126-hub-workshops-c1" />
-  <link rel="stylesheet" href="/dashboards/canonical/css/hub-workstation.css?v=261130-v42-cols2" />
-  <link rel="stylesheet" href="/dashboards/canonical/css/hub-live-cockpit.css?v=261126-hub-workshops-c" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261201-v42-lot2" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/hub-v42-tokens.css?v=261202-v42-tokens" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/hub-workstation.css?v=261202-v42-dossier" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/hub-live-cockpit.css?v=261201-v42-dossiers" />
   <link rel="stylesheet" href="/dashboards/canonical/css/international-journey-panel.css?v=261101-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/catalog-control-tower.css?v=261108-quality-freeze-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace-decision.css?v=1606" />
@@ -24,7 +25,7 @@
   <link rel="stylesheet" href="/dashboards/canonical/css/pricing-equilibrium-panel.css?v=261010-9" />
   <link rel="stylesheet" href="/dashboards/canonical/css/pricing-simulation.css?v=261010-9" />
   <link rel="stylesheet" href="/dashboards/canonical/css/pricing-decision-chain.css?v=261010-9" />
-  <link rel="stylesheet" href="/dashboards/canonical/css/pricing-economic-cockpit.css?v=261122-equilibrium-mobile-1" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/pricing-economic-cockpit.css?v=261201-eco-v13-2" />
   <link rel="stylesheet" href="/dashboards/canonical/css/pricing-structure-event-panel.css?v=261031-unified-2" />
   <link rel="stylesheet" href="/dashboards/canonical/css/pricing-atelier-views.css?v=261031-fixed-label-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/demo-order-flow.css" />
@@ -48,7 +49,7 @@
   <link rel="stylesheet" href="/dashboards/canonical/css/dashboard-freshness.css?v=261121-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/live-kit.css?v=261105-sim" />
   <link rel="stylesheet" href="/dashboards/canonical/css/live-ops-shell.css?v=261010-11" />
-  <link rel="stylesheet" href="/dashboards/canonical/css/relay-workboard.css?v=261125-relay-v4-fidelity" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/relay-workboard.css?v=261130-v42-fid4" />
   <!-- Shared final visual authority: sidebar + headers across all Canonical entrypoints. -->
   <link rel="stylesheet" href="/dashboards/canonical/css/catalog-workspace-wide-v1.css?v=261111-single-action-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/market-ready-to-sell.css?v=261010-9" />
@@ -61,6 +62,8 @@
   <link rel="stylesheet" href="/dashboards/canonical/css/sourcing-finish-v5.css?v=261028-3" />
   <link rel="stylesheet" href="/dashboards/canonical/css/refinery-workspace-v4.css?v=261028-3" />
   <link rel="stylesheet" href="/dashboards/canonical/css/hub-agent-workspace-focus.css?v=261129-hub-h2-ui" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/hub-v42-board.css?v=261202-v42-dossier" />
+  <link rel="stylesheet" href="/dashboards/canonical/css/hub-v42-shared.css?v=261202-v42-shared" />
   <link rel="stylesheet" href="/dashboards/canonical/css/client-requests.css?v=261128-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/canonical-unified-chrome-v1.css?v=261014-1" />
   <link rel="stylesheet" href="/dashboards/canonical/css/users-invitation-v1.css?v=261106-1" />
@@ -90,15 +93,17 @@
   <script src="/dashboards/canonical/js/operations-decision.js?v=261128-v54-chain-simulation"></script>
   <script src="/dashboards/canonical/js/finance.js?v=261021-1"></script>
   <script src="/dashboards/canonical/js/finance-decision.js?v=261021-5"></script>
-  <script src="/dashboards/canonical/js/hub-live-cockpit.js?v=261130-v42-anomaly"></script>
+  <script src="/dashboards/canonical/js/hub-live-cockpit.js?v=261201-v42-buy-panels"></script>
   <script src="/dashboards/canonical/js/hub-label-center.js?v=261124-hub-domain-2"></script>
-  <script src="/dashboards/canonical/js/hub-phase-header.js?v=261130-v42-cols2er"></script>
-  <script src="/dashboards/canonical/js/relay-pickup-session.js?v=261130-v35-pickup"></script>
-  <script src="/dashboards/canonical/js/relay-spaces.js?v=261130-v35-spaces"></script>
-  <script src="/dashboards/canonical/js/operations-workspace.js?v=261130-hub-v42c"></script>
+  <script src="/dashboards/canonical/js/hub-phone-scanner.js?v=261130-v42-fid4"></script>
+  <script src="/dashboards/canonical/js/hub-focus-toggle.js?v=261130-v42-fid4"></script>
+  <script src="/dashboards/canonical/js/hub-phase-header.js?v=261201-v42-physical-fidelity"></script>
+  <script src="/dashboards/canonical/js/relay-pickup-session.js?v=261202-v42-pickup-sequence"></script>
+  <script src="/dashboards/canonical/js/relay-spaces.js?v=261202-v42-active-box"></script>
+  <script src="/dashboards/canonical/js/operations-workspace.js?v=261202-v42-po-unit-qr"></script>
   <script src="/dashboards/canonical/js/operations-workspace-decision.js?v=261009-2h"></script>
-  <script src="/dashboards/canonical/js/international-journey-panel.js?v=261126-hub-workshops-c"></script>
-  <script src="/dashboards/canonical/js/shipping-customs-workspace.js?v=261130-v42-cols2er"></script>
+  <script src="/dashboards/canonical/js/international-journey-panel.js?v=261202-v42-carrier-manifest"></script>
+  <script src="/dashboards/canonical/js/shipping-customs-workspace.js?v=261201-v42-physical-fidelity"></script>
   <script src="/dashboards/canonical/js/shipping-customs-workspace-decision.js?v=261009-2"></script>
   <script src="/dashboards/canonical/js/catalog-workspace.js?v=261128-v54-execution-4"></script>
   <script src="/dashboards/canonical/js/catalog-workspace-decision.js?v=261028-1"></script>
@@ -111,17 +116,17 @@
   <script src="/dashboards/canonical/js/purchasing-workspace.js?v=261130-v42-cols2er"></script>
   <script src="/dashboards/canonical/js/hub-context-actions.js?v=261125-v8-retire-1"></script>
   <script src="/dashboards/canonical/js/dashboard-freshness.js?v=261126-canon-market-final"></script>
-  <script src="/dashboards/canonical/js/hub-workstation.js?v=261130-v42-cols2"></script>
+  <script src="/dashboards/canonical/js/hub-workstation.js?v=261202-v42-dossier"></script>
   <script src="/dashboards/canonical/js/import-runtime.js?v=261031-tabs-1"></script>
   <script src="/dashboards/canonical/js/live-kit.js?v=261105-sim"></script>
   <script src="/dashboards/canonical/js/hub-live.js?v=261105-sim"></script>
-  <script src="/dashboards/canonical/js/relay-live.js?v=261128-v54-execution-4"></script>
+  <script src="/dashboards/canonical/js/relay-live.js?v=261201-v42-physical-fidelity"></script>
   <script src="/dashboards/canonical/js/pricing-workspace.js?v=261019-1"></script>
   <script src="/dashboards/canonical/js/pricing-workspace-presentation.js?v=261125-centers-1"></script>
   <script src="/dashboards/canonical/js/pricing-equilibrium-panel.js?v=1303"></script>
   <script src="/dashboards/canonical/js/pricing-workspace-simulation.js?v=1217"></script>
   <script src="/dashboards/canonical/js/pricing-decision-chain.js?v=261122-1"></script>
-  <script src="/dashboards/canonical/js/pricing-economic-cockpit.js?v=261127-observed-cost-3"></script>
+  <script src="/dashboards/canonical/js/pricing-economic-cockpit.js?v=261201-eco-v13-2"></script>
   <script src="/dashboards/canonical/js/pricing-structure-event-panel.js?v=261101-fixed-hints-1"></script>
   <script src="/dashboards/canonical/js/pricing-workspace-decision.js?v=261126-v7v6-1"></script>
   <script src="/dashboards/canonical/js/pricing-product-focus.js?v=261126-v7v6-1"></script>
@@ -147,13 +152,13 @@
   <script src="/dashboards/canonical/js/market-local-offer.js?v=261127-receipt-sku-1"></script>
   <script src="/dashboards/canonical/js/market-client-case.js?v=261128-v54-execution-5"></script>
   <script src="/dashboards/canonical/js/market-settlement.js?v=261126-canon-market-4"></script>
-  <script src="/dashboards/canonical/js/market-readonly-views.js?v=261127-hub-rubrics-1"></script>
+  <script src="/dashboards/canonical/js/market-readonly-views.js?v=261201-eco-v13-2"></script>
   <script src="/dashboards/canonical/js/market-catalog.js?v=261126-canon-market-4"></script>
   <script src="/dashboards/canonical/js/client-requests.js?v=261128-1"></script>
-  <script src="/dashboards/canonical/js/app.js?v=261129-hub-h2-ui"></script>
+  <script src="/dashboards/canonical/js/app.js?v=261202-hub-v42-front"></script>
   <script src="/dashboards/canonical/js/navigation-policy-v4.js?v=261128-eco-group-1"></script>
   <script src="/dashboards/canonical/js/navigation-shell-v4-sync.js?v=261127-l3a-fixed-market-sync"></script>
-  <script src="/dashboards/canonical/js/canonical-client-router-v4.js?v=261126-canon-market-final"></script>
+  <script src="/dashboards/canonical/js/canonical-client-router-v4.js?v=261202-hub-v42-front"></script>
   <script src="/dashboards/canonical/js/canonical-finish-polish-v1.js?v=261003-1"></script>
 </body>
 </html>

@@ -34,10 +34,10 @@ describe('PR enforcement — shallow checkout ratchet', () => {
     expect(targetedFetches).toHaveLength(3);
   });
 
-  test('les six checkouts concernés restent explicitement shallow', () => {
-    // changes, backend, migrations, from_scratch, boutique, governance.
+  test('les neuf checkouts concernés restent explicitement shallow', () => {
+    // changes, backend, metadata, unit_coverage, migrations, from_scratch, boutique, governance, verdict (sparse).
     const shallow = workflow.match(/fetch-depth: 1/g) || [];
-    expect(shallow).toHaveLength(6);
+    expect(shallow).toHaveLength(9);
   });
 
   test('migration/schema fait un seul fetch blobless head+base pour restaurer la baseline', () => {
