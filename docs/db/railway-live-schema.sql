@@ -8052,7 +8052,8 @@ CREATE TABLE public.hub_box_custody_scans (
     actor_id uuid NOT NULL,
     proof_ref text NOT NULL,
     occurred_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT hub_box_custody_scans_event_type_check CHECK ((event_type = ANY (ARRAY['HUB_HANDOVER'::text, 'CARRIER_ACCEPTED'::text, 'CARRIER_LOADED'::text]))),
+    transport_evidence jsonb,
+    CONSTRAINT hub_box_custody_scans_event_type_check CHECK ((event_type = ANY (ARRAY['HUB_HANDOVER'::text, 'CARRIER_ACCEPTED'::text, 'CARRIER_LOADED'::text, 'CARRIER_DEPARTED'::text]))),
     CONSTRAINT hub_box_custody_scans_proof_ref_check CHECK (((length(btrim(proof_ref)) >= 3) AND (length(btrim(proof_ref)) <= 240)))
 );
 
