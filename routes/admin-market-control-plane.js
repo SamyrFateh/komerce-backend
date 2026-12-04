@@ -50,10 +50,12 @@ function checkManagementActor(req, res, next) {
 }
 const centralAdmin = [authenticate, requireRole(['admin']), checkManagementActor];
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -90,7 +92,7 @@ router.post('/', ...centralAdmin, async (req, res, next) => {
       cashPolicy: body.cash_policy || null,
       initialRelais: body.initial_relais || null,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.status(201).json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -110,7 +112,7 @@ router.post('/:marketCode/reprovision', ...centralAdmin, async (req, res, next) 
       const result=await withTransaction(client=>executeCentralMarketOperation(client,centralMarketArgs(req,'timezone',body.business_timezone),()=>completeMarketTimezone(client,{
         marketCode:req.params.marketCode,businessTimezone:body.business_timezone,actorUserId:req.user.id,
         correlationId:req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0,200) : null,
-      })));
+      })),req);
       return res.json(result);
     }
     const result = await withTransaction(client=>executeCentralMarketOperation(client,centralMarketArgs(req,'reprovision',body.central_referent_user_id),()=>reprovisionMarket(client, {
@@ -125,7 +127,7 @@ router.post('/:marketCode/reprovision', ...centralAdmin, async (req, res, next) 
       cashPolicy: body.cash_policy || null,
       initialRelais: body.initial_relais || null,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.status(201).json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -167,7 +169,7 @@ router.post('/:marketCode/lifecycle', ...centralAdmin, async (req, res, next) =>
       marketCode: req.params.marketCode,
       targetStatus: req.body && req.body.status,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -191,7 +193,7 @@ router.post('/:marketCode/delivery-attestations', ...centralAdmin, async (req, r
       evidenceRef: body.evidence_ref,
       validUntil: body.valid_until,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.status(201).json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -206,7 +208,7 @@ router.post('/:marketCode/delivery-attestations/:attestationId/revoke', ...centr
       marketCode: req.params.marketCode,
       reason: req.body && req.body.reason,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -221,7 +223,7 @@ router.post('/:marketCode/assignment/status', ...centralAdmin, async (req, res, 
       targetStatus: req.body && req.body.status,
       reason: req.body && req.body.reason,
       correlationId: req.headers['x-correlation-id'] ? String(req.headers['x-correlation-id']).slice(0, 200) : null,
-    })));
+    })),req);
     res.json(result);
   } catch (error) {
     if (!sendKnownError(res, error)) next(error);
@@ -310,7 +312,7 @@ router.get('/:marketCode/control-plane', ...centralAdmin, async (req, res, next)
 router.post('/:marketCode/assignment/replace-lead', ...centralAdmin, async (req, res, next) => {
   try {
     const result=await withTransaction(client=>replaceOperatingLead(client,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role,
-      expectedActor:req.get('X-Delegation-Actor'),correlationId:req.get('X-Correlation-Id'),body:req.body}));
+      expectedActor:req.get('X-Delegation-Actor'),correlationId:req.get('X-Correlation-Id'),body:req.body}),req);
     res.set('Cache-Control','private, no-store');
     res.json(result);
   }catch(error){if(!sendKnownError(res,error))next(error);}

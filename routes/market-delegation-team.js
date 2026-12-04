@@ -44,10 +44,12 @@ function correlationId(req) {
   return raw ? String(raw).slice(0, 200) : null;
 }
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -164,7 +166,7 @@ router.post('/markets/:marketCode/team/invitations', authenticate, async (req, r
       }
       await recordTeamOperation(client,prepared,{outcome:invited.kind,objectId:invited.kind==='membership'?invited.membership?.id:invited.invitation?.id});
       return invited;
-    });
+    },req);
 
     if (result.kind === 'membership') {
       return res.status(201).json({
@@ -236,7 +238,7 @@ router.put('/markets/:marketCode/team/:membershipId/capabilities', authenticate,
       await projectAssignment(client, authz.assignment_id);
       await recordTeamOperation(client,prepared,{outcome:'capabilities',objectId:updated.membership?.id});
       return updated;
-    });
+    },req);
     res.json({ success: true, ...result });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -259,7 +261,7 @@ router.delete('/markets/:marketCode/team/:membershipId', authenticate, async (re
       await projectAssignment(client, authz.assignment_id);
       await recordTeamOperation(client,prepared,{outcome:'revoked_membership',objectId:result?.id});
       return result;
-    });
+    },req);
     res.json({ success: true, revoked });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -282,7 +284,7 @@ router.delete('/markets/:marketCode/team/invitations/:invitationId', authenticat
       });
       await recordTeamOperation(client,prepared,{outcome:'revoked_invitation',objectId:result?.id});
       return result;
-    });
+    },req);
     res.json({ success: true, revoked });
   } catch (error) {
     if (sendDelegationError(res, error)) return;

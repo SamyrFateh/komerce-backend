@@ -38,10 +38,12 @@ function correlationId(req) {
   return raw ? String(raw).slice(0, 200) : null;
 }
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -128,7 +130,7 @@ router.post('/markets/:marketCode/network/providers', authenticate, async (req, 
       correlationId: correlationId(req),
       name: requiredProviderText(body.name, 'name'),
       phone: requiredProviderText(body.phone, 'phone'),
-    })));
+    })),req);
     res.status(201).json({ success: true, provider });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -152,7 +154,7 @@ router.put('/markets/:marketCode/network/providers/:providerId', authenticate, a
         publicPhone: body.public_phone,
         publicWhatsapp: body.public_whatsapp,
       },
-    })));
+    })),req);
     res.json({ success: true, provider });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -170,7 +172,7 @@ router.post('/markets/:marketCode/network/providers/:providerId/suspend', authen
       actorUserId: req.user.id,
       status: 'suspended',
       correlationId: correlationId(req),
-    })));
+    })),req);
     res.json({ success: true, provider });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -188,7 +190,7 @@ router.post('/markets/:marketCode/network/providers/:providerId/activate', authe
       actorUserId: req.user.id,
       status: 'active',
       correlationId: correlationId(req),
-    })));
+    })),req);
     res.json({ success: true, provider });
   } catch (error) {
     if (sendDelegationError(res, error)) return;

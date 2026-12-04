@@ -45,10 +45,12 @@ function correlationId(req) {
   return raw ? String(raw).slice(0, 200) : null;
 }
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -137,7 +139,7 @@ router.post('/markets/:marketCode/network/relais', authenticate, async (req, res
       latitude: body.latitude,
       longitude: body.longitude,
       photoUrl: body.photo_url,
-    })));
+    })),req);
     res.status(201).json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -168,7 +170,7 @@ router.put('/markets/:marketCode/network/relais/:relaisId', authenticate, async 
         longitude: body.longitude,
         photoUrl: body.photo_url,
       },
-    })));
+    })),req);
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -200,7 +202,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate
       actorUserId: req.user.id,
       actorRole: req.user.role,
       correlationId: correlationId(req),
-    })));
+    })),req);
     res.json({ success: true, ...result });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -217,7 +219,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticat
       actorUserId: req.user.id,
       active: false,
       correlationId: correlationId(req),
-    })));
+    })),req);
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -234,7 +236,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/activate', authentica
       actorUserId: req.user.id,
       active: true,
       correlationId: correlationId(req),
-    })));
+    })),req);
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -248,7 +250,7 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents/invite', authe
       marketCode:req.params.marketCode,relaisId:req.params.relaisId,actorUserId:req.user.id,actorRole:req.user.role,
       expectedActor:req.headers['x-delegation-actor'],expectedAssignment:req.headers['x-delegation-assignment'],
       correlationId:req.headers['x-correlation-id'],body:req.body,
-    }));
+    }),req);
     // No repeat email on a replay, and never expose the activation token.
     let invitationSent=null;
     if(!result.replayed){

@@ -96,7 +96,7 @@ class ProvisioningError extends Error {
 }
 
 function sendProvisioningError(res, err) {
-  if (!(err instanceof ProvisioningError) && !(typeof err?.code==='string'&&err.code.startsWith('CENTRAL_USER_')&&[400,403,409].includes(err.status))) return false;
+  if (!(err instanceof ProvisioningError) && !(typeof err?.code==='string'&&(err.code.startsWith('CENTRAL_USER_')||err.code==='MANAGEMENT_PREPARATION_CANCELED')&&[400,403,409].includes(err.status))) return false;
   res.status(err.status).json({ error: err.message, code: err.code });
   return true;
 }
@@ -143,10 +143,12 @@ function parseMarketCodes(body) {
   return codes;
 }
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -324,7 +326,7 @@ router.post('/users', ...guard, (req, res, next) => {
         }
         await recordCentralUserOperation(client,prepared,{userId:createdUser.id,scopes});
         return { user: createdUser, scopes, token };
-      });
+      },req);
       user = result.user;
       createdScope = result.scopes;
       invitationToken = result.token;
@@ -397,7 +399,7 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
       })).token;
       await recordCentralUserOperation(client,prepared,{userId:user.id});
       return { email: user.email, token };
-    });
+    },req);
     const delivery = await sendCredentialLink({
       email: result.email, token: result.token, purpose: 'account_activation',
     });
@@ -500,7 +502,7 @@ router.post('/users/:id/market-scopes', ...marketAuthorityGuard, async (req, res
       if(prepared&&!['granted','replaced','unchanged'].includes(grant.status))throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Affectation non confirmée.');
       await recordCentralUserOperation(client,prepared,{userId:user.id,scopes:[grant.scope]});
       return { user, grant };
-    });
+    },req);
 
     const status = result.grant.status === 'granted' ? 201 : 200;
     res.status(status).json({ success: true, status: result.grant.status, scope: result.grant.scope });
@@ -534,7 +536,7 @@ router.delete('/users/:id/market-scopes/:marketCode', ...marketAuthorityGuard, a
       }
       if(prepared&&revoke.status==='revoked')await recordCentralUserOperation(client,prepared,{userId:user.id,revoked:revoke.revoked});
       return revoke;
-    });
+    },req);
 
     if (result.status === 'not_active') {
       return res.status(404).json({ error: `Aucun scope actif ${code} pour cet utilisateur.`, code: 'MARKET_SCOPE_NOT_ACTIVE' });

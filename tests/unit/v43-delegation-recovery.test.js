@@ -405,3 +405,34 @@ async function centralMarketOperationFixture(front,server,assert){
 test('A3 : preuve centrale marché, sept gestes et mandat préparé',async()=>{
  await centralMarketOperationFixture(read('scripts/v43-front/b5-boot.js'),read('services/central-market-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function cancelCentralFixture(front,assert){
+ const U='11111111-1111-4111-8111-111111111111',T='22222222-2222-4222-8222-222222222222',K='33333333-3333-4333-8333-333333333333';
+ const x=fixture(),key='km-v43-central-management:'+U;
+ let mode='lost',identity=U,active=true,confirm=true,calls=0;
+ const window={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K},confirm:()=>confirm};
+ const fetch=async(url,o)=>{
+  calls++;const input=JSON.parse(o.body);
+  assert(url==='/api/market-delegation/management/recovery/cancel'&&o.method==='POST'&&o.headers['X-Delegation-Actor']===U,'explicit cancellation only');
+  if(mode==='lost')throw Error('lost');
+  if(mode==='actor')identity=T;
+  const fact={state:'NOT_EXECUTED',actor_id:U,...input};
+  return response({recovery:mode==='wrong'?{...fact,correlationId:T}:fact},mode==='denied'?403:200);
+ };
+ const a=front.indexOf('const centralJournal='),b=front.indexOf('let controlOpening=',a);
+ const helpers=Function('window','centralIdentity','fetch',front.slice(a,b)+'\nreturn {centralWrite,cancelCentralPreparation,centralUserCancelInput};')(window,async()=>identity,fetch);
+ await error(()=>helpers.centralWrite(U,'POST market-scopes',T,async(h,prepare)=>{prepare({userOperation:'grant',marketCodes:['KM'],scopeRole:'viewer'});throw Error('lost');}));
+ const raw=x.storage.getItem(key);assert(JSON.parse(raw).fenceVersion==='v43-fence-1','new prepared protocol');
+ const parse=raw=>helpers.centralUserCancelInput(raw,U);
+ assert(parse(JSON.stringify({...JSON.parse(raw),fenceVersion:undefined}))===null,'old preparation not canceled');
+ const cancel=()=>helpers.cancelCentralPreparation(U,()=>active,async()=>{},parse);
+ confirm=false;assert(await cancel()===false&&calls===0&&x.storage.getItem(key)===raw,'confirmation required');confirm=true;
+ for(const m of ['lost','wrong','denied','actor']){
+  mode=m;assert(Boolean(await error(cancel))&&x.storage.getItem(key)===raw,'retain '+m);identity=U;
+ }
+ active=false;const count=calls;assert(Boolean(await error(cancel))&&calls===count,'closed context');active=true;
+ mode='ok';assert(await cancel()===true&&x.storage.getItem(key)===null,'exact non-execution releases');
+}
+test('A3 : abandon explicite confirmé, référence exacte, refus et journal ancien conservés',async()=>{
+ await cancelCentralFixture(read('scripts/v43-front/b5-boot.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});

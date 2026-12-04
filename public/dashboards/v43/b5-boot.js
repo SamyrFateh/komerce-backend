@@ -177,6 +177,51 @@ async function recoverCentralMarket(actor,scope,current,authority){
   storage.removeItem(key);return f;
  });
 }
+const managementFenceVersion='v43-fence-1';
+function managementCancelInput(p,family,spec){
+ if(p?.fenceVersion!==managementFenceVersion)return null;
+ return {protocol:managementFenceVersion,family,correlationId:p.id,spec};
+}
+function sameManagementProof(a,b){
+ if(a===b)return true;
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>sameManagementProof(x,b[i]));
+ return !!a&&!!b&&typeof a==='object'&&typeof b==='object'&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&sameManagementProof(a[k],b[k]));
+}
+function centralMarketCancelInput(raw,actor,scope){
+ const lead=centralLeadPreparation(raw,actor,scope);
+ if(lead)return managementCancelInput(lead,'lead',{marketCode:scope,expectedAssignment:lead.assignment_id,fromMembershipId:lead.from_membership_id,toMembershipId:lead.to_membership_id});
+ const p=centralMarketPreparation(raw,actor,scope);
+ return p?managementCancelInput(p,'market',{marketCode:p.target,operation:p.marketOperation,selection:p.selection,marketId:p.marketId,assignmentId:p.assignmentId,marketStatus:p.marketStatus,assignmentStatus:p.assignmentStatus}):null;
+}
+function centralUserCancelInput(raw,actor){
+ const p=centralUserPreparation(raw,actor);
+ return p?managementCancelInput(p,'user',{operation:p.userOperation,targetId:p.target,marketCodes:p.marketCodes,scopeRole:p.scopeRole}):null;
+}
+async function requestManagementCancellation(actor,input){
+ if(!input)throw Error('Préparation non clôturable.');
+ const response=await fetch('/api/market-delegation/management/recovery/cancel',{method:'POST',credentials:'same-origin',cache:'no-store',
+  headers:{Accept:'application/json','Content-Type':'application/json','X-Delegation-Actor':actor},body:JSON.stringify(input)});
+ const data=await response.json().catch(()=>null);
+ const expected={state:'NOT_EXECUTED',actor_id:actor,...input};
+ if(!response.ok||!sameManagementProof(data?.recovery,expected))
+  throw Error(data?.error||'Aucune preuve terminale exacte. Préparation conservée.');
+ return data.recovery;
+}
+async function cancelCentralPreparation(actor,current,authority,parse){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),input=parse(raw);
+  if(!input)throw Error('Préparation non clôturable.');
+  if(!window.confirm('Clôturer définitivement cette préparation si elle n’a pas été exécutée ? Le serveur interdira ensuite son exécution tardive.'))return false;
+  await requestManagementCancellation(actor,input);
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);return true;
+ });
+}
 async function centralWrite(actor,action,target,run){
  const storage=window.localStorage,locks=window.navigator?.locks;
  const key=centralJournal(actor);
@@ -185,7 +230,7 @@ async function centralWrite(actor,action,target,run){
   if(!lock||storage.getItem(key))throw Error('Une opération centrale reste à rapprocher côté serveur.');
   if(await centralIdentity()!==actor)throw Error('Acteur central modifié.');
   const id=window.crypto.randomUUID();
-  let entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString()});
+  let entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString(),fenceVersion:managementFenceVersion});
   const prepare=proof=>{
    if(action==='replace-lead'){
     const {assignment_id,from_membership_id,to_membership_id}=proof||{};
@@ -249,10 +294,12 @@ async function openCentralMarket(action){
  };
  const recoverButton=document.createElement('button');
  recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de remplacement';recoverButton.hidden=true;
+ const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+ const cancelInput=raw=>centralMarketCancelInput(raw,actor,scope);
  const showRecovery=()=>{try{
   const raw=window.localStorage.getItem(centralJournal(actor)),lead=centralLeadPreparation(raw,actor,scope),prepared=centralMarketPreparation(raw,actor,scope);
-  recoverButton.hidden=!(lead||prepared);recoverButton.textContent=lead?'Relire la preuve de remplacement':'Relire la preuve de décision';
- }catch{recoverButton.hidden=true;}};
+  recoverButton.hidden=!(lead||prepared);recoverButton.textContent=lead?'Relire la preuve de remplacement':'Relire la preuve de décision';cancelButton.hidden=!cancelInput(raw);
+ }catch{recoverButton.hidden=true;cancelButton.hidden=true;}};
  recoverButton.addEventListener('click',async()=>{
   if(busy||!current())return;
   busy=true;close.disabled=true;recoverButton.disabled=true;
@@ -268,6 +315,14 @@ async function openCentralMarket(action){
    uncertain=false;
   }catch(e){if(current())status.textContent=e.message;}
   finally{busy=false;close.disabled=false;recoverButton.disabled=false;showRecovery();}
+ });
+ cancelButton.addEventListener('click',async()=>{
+  if(busy||!current())return;
+  busy=true;close.disabled=true;cancelButton.disabled=true;recoverButton.disabled=true;
+  try{
+   if(await cancelCentralPreparation(actor,current,authority,cancelInput)){uncertain=false;status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';}
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;cancelButton.disabled=false;recoverButton.disabled=false;showRecovery();}
  });
  const allowedRead=url=>url===base||url===base+'/central-authority'||/^\/api\/admin\/markets\/[A-Z]{2}\/(?:control-plane|exit-readiness)$/.test(url)&&(scope==='ALL'||url.split('/')[4]===scope);
  const guardedFetch=async(url,options={})=>{
@@ -321,7 +376,7 @@ async function openCentralMarket(action){
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,recoverButton,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
  try{
   actor=await centralIdentity();
   await authority();
@@ -372,7 +427,9 @@ async function openCentralUsers(){
   };
   const recoverButton=document.createElement('button');
   recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve utilisateur';recoverButton.hidden=true;
-  const showRecovery=()=>{try{recoverButton.hidden=!centralUserPreparation(window.localStorage.getItem(centralJournal(actor)),actor);}catch{recoverButton.hidden=true;}};
+  const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+  const cancelInput=raw=>centralUserCancelInput(raw,actor);
+  const showRecovery=()=>{try{const raw=window.localStorage.getItem(centralJournal(actor));recoverButton.hidden=!centralUserPreparation(raw,actor);cancelButton.hidden=!cancelInput(raw);}catch{recoverButton.hidden=true;cancelButton.hidden=true;}};
   recoverButton.addEventListener('click',async()=>{
    if(pendingWrites||!current())return;
    pendingWrites++;close.disabled=true;recoverButton.disabled=true;
@@ -381,6 +438,13 @@ async function openCentralUsers(){
     status.textContent='Décision utilisateur traitée · '+f.user_id+' · '+(['invite','resend'].includes(f.operation)?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
    }catch(error){if(current())status.textContent=error.message;}
    finally{pendingWrites--;close.disabled=pendingWrites>0;recoverButton.disabled=false;showRecovery();}
+  });
+  cancelButton.addEventListener('click',async()=>{
+   if(pendingWrites||!current())return;
+   pendingWrites++;close.disabled=true;cancelButton.disabled=true;recoverButton.disabled=true;
+   try{if(await cancelCentralPreparation(actor,current,authority,cancelInput))status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';}
+   catch(e){if(current())status.textContent=e.message;}
+   finally{pendingWrites--;close.disabled=pendingWrites>0;cancelButton.disabled=false;recoverButton.disabled=false;showRecovery();}
   });
   const guardedFetch=async(url,options={})=>{
    if(!current())throw Error('Contexte fermé ou modifié');
@@ -426,7 +490,7 @@ async function openCentralUsers(){
   close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
-  dialog.append(heading,close,status,recoverButton,root);main.append(dialog);dialog.showModal();active=true;showRecovery();
+  dialog.append(heading,close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();active=true;showRecovery();
   await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
  }catch{
   if(dialog&&active){dialog.close();}
@@ -509,6 +573,33 @@ async function openMarketManager(kind,code){
   }catch{return null;}
  };
  const recoveryPreparation=raw=>relayPreparation(raw)||teamPreparation(raw)||networkPreparation(raw);
+ const cancelButton=document.createElement('button');cancelButton.type='button';cancelButton.className='button';cancelButton.textContent='Clôturer si non exécutée';cancelButton.hidden=true;
+ const cancelInput=raw=>{
+  const p=recoveryPreparation(raw);
+  if(p?.fenceVersion!=='v43-fence-1')return null;
+  const scope={marketCode:code,expectedAssignment:p.assignment};
+  const family=p.networkOperation?'network':p.operation?'team':'relay_invite';
+  const spec=p.networkOperation?{...scope,operation:p.networkOperation,targetId:p.target,agentId:p.agent}:p.operation?{...scope,operation:p.operation,targetId:p.target}:{...scope,relaisId:p.relais};
+  return {protocol:'v43-fence-1',family,correlationId:p.id,spec};
+ };
+ const showRecovery=()=>{const raw=storage&&pending();recoverButton.hidden=!recoveryPreparation(raw);cancelButton.hidden=!cancelInput(raw);};
+ cancelButton.addEventListener('click',async()=>{
+  if(busy||!current()||!storage||!locks||!actor)return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;cancelButton.disabled=true;
+  try{
+   await locks.request(storeKey,{mode:'exclusive'},async()=>{
+    await identity();
+    const raw=pending(),input=cancelInput(raw);
+    if(!input)throw Error('Préparation non clôturable.');
+    if(!window.confirm('Clôturer définitivement cette préparation si elle n’a pas été exécutée ? Le serveur interdira ensuite son exécution tardive.'))return;
+    await requestManagementCancellation(actor,input);
+    await identity();
+    if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+    storage.removeItem(storeKey);status.textContent='Non-exécution confirmée et préparation interdite côté serveur. Aucun nouvel envoi. Fermez puis rouvrez le dossier.';
+   });
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;cancelButton.disabled=false;showRecovery();}
+ });
  recoverButton.addEventListener('click',async()=>{
   if(busy||!current()||!storage||!locks||!actor)return;
   busy=true;close.disabled=true;recoverButton.disabled=true;
@@ -525,7 +616,7 @@ async function openMarketManager(kind,code){
       throw Error('Aucune preuve terminale exacte. Préparation conservée.');
      await identity();
      if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
-     storage.removeItem(storeKey);recoverButton.hidden=true;
+     storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
      status.textContent='Décision réseau traitée · '+fact.object_id+' · Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
      return;
     }
@@ -538,7 +629,7 @@ async function openMarketManager(kind,code){
       throw Error('Aucune preuve terminale exacte. Préparation conservée.');
      await identity();
      if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
-     storage.removeItem(storeKey);recoverButton.hidden=true;
+     storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
      status.textContent='Gestion confirmée par audit · '+fact.object_id+' · '+(fact.outcome==='invitation'?'Lien non récupéré ; émission et réception non établies. ':'')+'Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
      return;
     }
@@ -548,7 +639,7 @@ async function openMarketManager(kind,code){
       throw Error('Aucune preuve terminale exacte. Préparation conservée.');
     await identity();
     if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
-    storage.removeItem(storeKey);recoverButton.hidden=true;
+    storage.removeItem(storeKey);recoverButton.hidden=true;cancelButton.hidden=true;
     status.textContent='Création confirmée par audit · '+fact.user_id+' · envoi et réception du lien non établis. Aucun nouvel envoi.';
    });
   }catch(e){if(current())status.textContent=e.message;}
@@ -571,7 +662,7 @@ async function openMarketManager(kind,code){
     const fresh=await read(plan.authorityUrl||plan.url);
     if(!validId(fresh.assignment_id)||!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c))||(plan.requiresInvitation&&fresh.can_invite_agent!==true))throw Error('Droits ou affectation insuffisants.');
     await identity();
-    const entry={id:window.crypto.randomUUID(),actor,market:code,assignment:fresh.assignment_id,kind,method,url,started:new Date().toISOString()};
+    const entry={id:window.crypto.randomUUID(),actor,market:code,assignment:fresh.assignment_id,kind,method,url,started:new Date().toISOString(),fenceVersion:'v43-fence-1'};
     if(kind==='network'&&method==='POST'&&url.startsWith(prefix+'network/relais/')&&url.endsWith('/agents')&&validId(options.body?.user_id))entry.agent=options.body.user_id;
     const serialized=JSON.stringify(entry);
     storage.setItem(storeKey,serialized);
@@ -588,17 +679,17 @@ async function openMarketManager(kind,code){
     storage.removeItem(storeKey);status.textContent='État relu sur le marché '+code+'.';
     return receipt;
    });
-  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;recoverButton.hidden=!(storage&&recoveryPreparation(pending()));}throw e;}
+  }catch(e){if(current()){status.textContent=storage&&pending()?pendingMessage():e.message;showRecovery();}throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,recoverButton,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
  try{
   actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
   if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
-  if(pending()){status.textContent=pendingMessage();recoverButton.hidden=!recoveryPreparation(pending());}
+  if(pending()){status.textContent=pendingMessage();showRecovery();}
  }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
  component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
