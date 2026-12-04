@@ -27,6 +27,7 @@ const express = require('express');
 const { randomBytes } = require('crypto');
 const { createActionToken } = require('../../services/credential-action-store');
 const { sendCredentialLink } = require('../../services/credential-invitation-email');
+const {requestArgs:centralUserArgs,prepareCentralUserOperation,recordCentralUserOperation,readCentralUserOperation}=require('../../services/central-user-operation-service');
 const router  = express.Router();
 const db      = require('../../db');
 const { authenticate, requireRole, invalidateUserCache } = require('../../middleware/auth');
@@ -57,11 +58,18 @@ const {
 } = require('../../services/market-operator-provisioning');
 const log = require('../../utils/logger').child({ module: 'admin/users' });
 
-const guard = [authenticate, requireRole(['admin'])];
+function checkManagementActor(req, res, next) {
+  const expected = req.get('X-Delegation-Actor');
+  if (expected !== undefined && expected !== String(req.user.id)) {
+    return res.status(403).json({ error: 'Acteur de gestion modifié.', code: 'MANAGEMENT_ACTOR_CHANGED' });
+  }
+  return next();
+}
+const guard = [authenticate, requireRole(['admin']), checkManagementActor];
 // Les scopes marché sont une autorité globale au même titre que les agrégats
 // dashboard legacy (cf. PR #1452, CROSS_MARKET_BUG) : le rôle admin seul ne
 // suffit pas, il faut le grant dashboard_global_access_grants.
-const marketAuthorityGuard = [authenticate, requireRole(['admin']), requireDashboardGlobalAuthority];
+const marketAuthorityGuard = [authenticate, requireRole(['admin']), requireDashboardGlobalAuthority, checkManagementActor];
 // Identity roles supported by the canonical internal portal. A role NEVER
 // grants a market membership or a global central capability: Finance and
 // Transitaire need explicit delegated market grants; Sourcing needs an
@@ -88,7 +96,7 @@ class ProvisioningError extends Error {
 }
 
 function sendProvisioningError(res, err) {
-  if (!(err instanceof ProvisioningError)) return false;
+  if (!(err instanceof ProvisioningError) && !(typeof err?.code==='string'&&(err.code.startsWith('CENTRAL_USER_')||err.code==='MANAGEMENT_PREPARATION_CANCELED')&&[400,403,409].includes(err.status))) return false;
   res.status(err.status).json({ error: err.message, code: err.code });
   return true;
 }
@@ -135,10 +143,12 @@ function parseMarketCodes(body) {
   return codes;
 }
 
-async function withTransaction(work) {
+const {guardPreparedWrite}=require('../../services/management-preparation-fence');
+async function withTransaction(work,preparedRequest) {
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+    if(preparedRequest)await guardPreparedWrite(client,preparedRequest);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -196,11 +206,16 @@ router.get('/users', ...guard, async (req, res, next) => {
 });
 
 // ─── GET /api/admin/users/markets ──────────────────────────────────
-router.get('/users/markets', ...marketAuthorityGuard, async (_req, res, next) => {
+router.get('/users/markets', ...marketAuthorityGuard, async (req, res, next) => {
   try {
+    if(req.get('X-Recovery-User-Operation')!==undefined){
+      const codes=req.get('X-Recovery-User-Markets');
+      const recovery=await withTransaction(client=>readCentralUserOperation(client,centralUserArgs(req,req.get('X-Recovery-User-Operation'),req.get('X-Recovery-User-Target')??null,codes?codes.split(','):[],req.get('X-Recovery-User-Scope')??null)));
+      res.set('Cache-Control','private, no-store');return res.json(recovery);
+    }
     const markets = await listActiveMarkets(db);
     res.json({ markets });
-  } catch (err) { next(err); }
+  } catch (err) { if(!sendProvisioningError(res,err))next(err); }
 });
 
 // ─── GET /api/admin/users/:id/market-scopes ────────────────────────
@@ -252,6 +267,7 @@ router.post('/users', ...guard, (req, res, next) => {
 
     const marketCodes = parseMarketCodes(req.body);
     const marketScope = marketCodes ? null : parseMarketScope(req.body);
+    if(req.get('X-Management-Preparation')!==undefined&&(!invite||role!=='market_operator'||!marketCodes))throw new ProvisioningError(400,'CENTRAL_USER_PREPARATION','Invitation marché préparée invalide.');
     if (role === 'market_operator' && !marketScope && !marketCodes) {
       return res.status(400).json({
         error: 'Sélectionnez au moins un marché dans market_codes.',
@@ -275,6 +291,7 @@ router.post('/users', ...guard, (req, res, next) => {
     let invitationToken = null;
     if (role === 'market_operator') {
       const result = await withTransaction(async (client) => {
+        const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'invite',null,marketCodes||[], 'manager'));
         const { rows: [createdUser] } = await createAdminUser(client, {
           fullName: full_name,
           email: normalizedEmail,
@@ -307,8 +324,9 @@ router.post('/users', ...guard, (req, res, next) => {
             userId: createdUser.id, purpose: 'account_activation',
           })).token;
         }
+        await recordCentralUserOperation(client,prepared,{userId:createdUser.id,scopes});
         return { user: createdUser, scopes, token };
-      });
+      },req);
       user = result.user;
       createdScope = result.scopes;
       invitationToken = result.token;
@@ -365,11 +383,13 @@ router.post('/users', ...guard, (req, res, next) => {
 router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req, res, next) => {
   try {
     const result = await withTransaction(async (client) => {
+      const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'resend',req.params.id,[],null));
       const { rows: [user] } = await client.query(
         'SELECT id, email, role, account_activation_required FROM users WHERE id=$1::uuid FOR UPDATE',
         [req.params.id]
       );
       if (!user) throw new ProvisioningError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable.');
+      if(prepared&&user.role!=='market_operator')throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Profil marché requis.');
       if (!user.account_activation_required) {
         throw new ProvisioningError(409, 'ACCOUNT_ALREADY_ACTIVATED', 'Compte déjà activé.');
       }
@@ -377,12 +397,14 @@ router.post('/users/:id/resend-invitation', ...marketAuthorityGuard, async (req,
       const token = (await createActionToken(client, {
         userId: user.id, purpose: 'account_activation',
       })).token;
+      await recordCentralUserOperation(client,prepared,{userId:user.id});
       return { email: user.email, token };
-    });
+    },req);
     const delivery = await sendCredentialLink({
       email: result.email, token: result.token, purpose: 'account_activation',
     });
-    res.json({ success: !!delivery.sent, invitation_sent: !!delivery.sent });
+    res.json({ success: !!delivery.sent, invitation_sent: !!delivery.sent,
+      ...(req.get('X-Delegation-Actor') && { user_id: req.params.id }) });
   } catch (err) {
     if (sendProvisioningError(res, err)) return;
     next(err);
@@ -459,6 +481,7 @@ router.post('/users/:id/market-scopes', ...marketAuthorityGuard, async (req, res
     if (!marketScope) throw new ProvisioningError(400, 'MARKET_SCOPE_REQUIRED', 'market_code et scope_role sont requis.');
 
     const result = await withTransaction(async (client) => {
+      const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'grant',req.params.id,[marketScope.marketCode],marketScope.scopeRole));
       const { rows: [user] } = await client.query(
         'SELECT id, full_name, email, role FROM users WHERE id = $1::uuid FOR UPDATE',
         [req.params.id]
@@ -476,8 +499,10 @@ router.post('/users/:id/market-scopes', ...marketAuthorityGuard, async (req, res
       if (grant.status === 'market_not_found') {
         throw new ProvisioningError(400, 'MARKET_NOT_FOUND', `Marché ${marketScope.marketCode} introuvable ou inactif.`);
       }
+      if(prepared&&!['granted','replaced','unchanged'].includes(grant.status))throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Affectation non confirmée.');
+      await recordCentralUserOperation(client,prepared,{userId:user.id,scopes:[grant.scope]});
       return { user, grant };
-    });
+    },req);
 
     const status = result.grant.status === 'granted' ? 201 : 200;
     res.status(status).json({ success: true, status: result.grant.status, scope: result.grant.scope });
@@ -494,11 +519,13 @@ router.delete('/users/:id/market-scopes/:marketCode', ...marketAuthorityGuard, a
     if (!code) return res.status(400).json({ error: 'Code marché invalide', code: 'INVALID_MARKET_CODE' });
 
     const result = await withTransaction(async (client) => {
+      const prepared=await prepareCentralUserOperation(client,centralUserArgs(req,'revoke',req.params.id,[code],null));
       const { rows: [user] } = await client.query(
         'SELECT id, full_name, email, role FROM users WHERE id = $1::uuid FOR UPDATE',
         [req.params.id]
       );
       if (!user) throw new ProvisioningError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
+      if(prepared&&user.role!=='market_operator')throw new ProvisioningError(409,'CENTRAL_USER_FACT_INVALID','Profil marché requis.');
       const revoke = await revokeOperatorScope(client, {
         userId: user.id,
         marketCode: code,
@@ -507,8 +534,9 @@ router.delete('/users/:id/market-scopes/:marketCode', ...marketAuthorityGuard, a
       if (revoke.status === 'market_not_found') {
         throw new ProvisioningError(404, 'MARKET_NOT_FOUND', `Marché ${code} introuvable ou inactif.`);
       }
+      if(prepared&&revoke.status==='revoked')await recordCentralUserOperation(client,prepared,{userId:user.id,revoked:revoke.revoked});
       return revoke;
-    });
+    },req);
 
     if (result.status === 'not_active') {
       return res.status(404).json({ error: `Aucun scope actif ${code} pour cet utilisateur.`, code: 'MARKET_SCOPE_NOT_ACTIVE' });

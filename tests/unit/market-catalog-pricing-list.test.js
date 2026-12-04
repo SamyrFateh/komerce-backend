@@ -104,3 +104,10 @@ test('le tableau desktop tient dans le shell et sa CSS est cache-bustée', () =>
   expect(css).toContain('@media(min-width:960px)');
   expect(css).toContain('table-layout:fixed');
 });
+
+test('la décision d’exposition utilise le marché explicite et la référence produit',()=>{
+ const fs=require('node:fs');
+ const path=require('node:path');
+ const source=fs.readFileSync(path.join(__dirname,'../../public/dashboards/canonical/js/market-catalog-pricing-list.js'),'utf8');
+ expect(source).toContain("encodeURIComponent(marketCode) + '/catalog/exposure/' + encodeURIComponent(row.product_id)");
+});

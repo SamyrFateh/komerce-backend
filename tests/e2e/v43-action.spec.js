@@ -42,13 +42,24 @@ test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, auc
   expect(writes).toEqual([]);
   expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/action-center\/market\/(KM|CM)(\?status=resolved)?$/.test(u))).toEqual([]);
 });
-test('geste « Ouvrir » inerte : aucun appel ni écriture', async ({ page }) => {
+test('Ouvrir relit l’identité et affiche le signal exact sans écriture ni geste non projeté', async ({ page }) => {
   const writes = [], reads = [];
   await mountAction(page, { role: 'admin', markets: ['KM'], models, reads, writes });
   await expect(page.locator('#main tbody tr').first()).toBeVisible();
+  const first = page.locator('#main button.open-row').first();
+  const ref = await first.getAttribute('data-v43-signal');
+  expect(ref).toMatch(/^KSG-/);
   const before = reads.length;
-  await page.locator('#main button.open-row').first().click();
-  expect(reads.length).toBe(before); expect(writes).toEqual([]);
+  await first.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('status')).toContainText(ref);
+  await expect(dialog.locator('button[type="submit"]')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /Ouvrir la commande|Ouvrir le dossier fournisseur/ })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(reads.slice(before)).toEqual(['/api/auth/me']);
+  expect(writes).toEqual([]);
 });
 test('responsable marché et agent relais : accès refusé, aucune lecture du centre d’actions', async ({ page }) => {
   for (const role of ['market_operator', 'agent_relais']) {

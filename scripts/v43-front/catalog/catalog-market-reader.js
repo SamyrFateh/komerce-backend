@@ -14,6 +14,6 @@ function make(s,{tab,canGlobal=false}={}) {
  rows:t=>Array.isArray(list(t))?list(t).map(r=>[val(r.product_ref),val(r.product_name),code,state(r,t)]):[],
  empty:t=>Array.isArray(list(t))?'Aucun dossier dans ce périmètre.':NP+' : lecture indisponible pour cet onglet.',
  // The additional server facts are outside the mock. No relabelling a proposal as an active price.
- other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incoming:s.review?.items,incomingTotal:s.review?.total})};
+ other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incomingPage:s.review?.page,incoming:s.review?.items,incomingTotal:s.review?.total})};
 }
 module.exports={make,NP,esc,tabs};

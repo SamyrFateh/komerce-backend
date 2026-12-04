@@ -76,3 +76,18 @@ describe('Commerce V43 : périmètre, refus, Non projeté, lecture seule', () =>
     expect(src('scripts/v43-front/commerce-adapter.js').replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage|marge_|margin_kmf/);
   });
 });
+
+test('le périmètre délégué commerce exige la capacité sur le marché choisi', async () => {
+  const session = caps('market_operator', { markets: [
+    { market_code: 'CG', capabilities: ['team.read'] },
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] });
+  expect(adapter.scopesFor(session)).toEqual(['KM']);
+  const calls = [];
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    return session;
+  }, { market: 'CG' });
+  expect(state.denied).toBe(true);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+});

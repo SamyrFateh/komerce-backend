@@ -200,6 +200,8 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/admin/dashboard/finance/market/{marketCode}', method: 'get', schema: null },
   // LOT 3A — Canonical Order 360
   { prefix: '/api/admin/entities/orders/{orderReference}', method: 'get', schema: null },
+  { prefix: '/api/admin/entities/checkout-observation/{marketCode}', method: 'get', schema: null },
+  { prefix: '/api/market-delegation/management/recovery/cancel', method: 'post', schema: null },
   // LOT 3B — Canonical Client 360
   { prefix: '/api/admin/entities/clients/{clientPhone}', method: 'get', schema: null },
   // LOT 3C — Canonical Product 360
@@ -359,6 +361,13 @@ const ROUTE_SCHEMA_MAP = [
 // ── 4. Champs de réponse connus (extraits de A2 + tests intégration) ─────────
 // Format : chemin → méthode → { fields: [...], source: 'test|scan|UNKNOWN' }
 const KNOWN_RESPONSES = {
+  '/api/admin/entities/checkout-observation/{marketCode}': { get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'service-read' } },
+  '/api/admin/markets/{marketCode}/assignment/replace-lead': { post: { fields: ['assignment_id','from_membership_id','to_membership_id','from_user_id','to_user_id','reason','handover_reference','correlation_id','replayed'], source: 'service-read' } },
+  '/api/admin/workspaces/sourcing/operation-actor': { get: { fields: ['actor','role'], source: 'route-read' } },
+  '/api/pickup/client-session/{id}': { get: { fields: ['sessionId','status','expiresAt','orders'], source: 'service-read' } },
+  '/api/market-delegation/management/recovery/cancel': { post: { fields: ['recovery'], source: 'route-read' } },
+  '/api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite': { post: { fields: ['success','user_id','relais_id','membership_id','assignment_id','role','correlation_id','replayed','invitation_sent'], source: 'route-read' } },
+  '/api/markets/{marketCode}/local-stock/receipts/{key}': { get: { fields: ['market','idempotency_key','receipt'], source: 'service-read' } },
   '/api/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   '/api/markets/{code}/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
   '/api/hub/client-requests/{ref}/attachments/{id}': { get: { fields: [], source: 'route-read' } },
@@ -995,6 +1004,9 @@ const KNOWN_RESPONSES = {
     ], source: 'test' },
   },
 
+  '/api/admin/entities/checkout-observation/{marketCode}': {
+    get: { fields: ['market_code','buyer_id','checkout_key','state','order','observed_at'], source: 'test' },
+  },
   // V43 private communications registry, observed in communications-registry-route.test.js.
   '/api/admin/communications': {
     get: { fields: ['records','total','limit','offset','market_code','coverage'], source: 'test' },
@@ -1185,7 +1197,7 @@ const KNOWN_RESPONSES = {
   },
   // GET /api/market-delegation/session/capabilities : routes/market-delegation-session.js (V43 R1) ; tests/unit/session-capabilities.test.js asserte ces champs.
   '/api/market-delegation/session/capabilities': {
-    get: { fields: ['role','central','relay','markets','destinations'], source: 'test' }
+    get: { fields: ['role','central','relay','markets','destinations','contextual','sourcingWrite'], source: 'test' }
   },
   // GET /api/admin/costing/orders|products|relais : routes/admin-costing.js, top-level
   // de chaque res.json(...) lu directement dans le handler (pas de test) → 'route-read'.

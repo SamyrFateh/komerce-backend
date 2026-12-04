@@ -72,6 +72,9 @@ let kept = ast.program.body.filter(n => taken.has(n)).map(n => js.slice(n.start,
 // Les gestionnaires inline sont interdits par la CSP (script-src-attr 'none') : réécrits en attribut de données, relayés par l'épilogue.
 kept = kept.split(' onclick="').join(' data-km-click="');
 kept = kept.replace('<span class="muted">Marché, période, onglet, recherche et position conservés.</span>', '');
+const lockedMenu = "if(['users','providers','settings'].includes(k)&&role!=='admin')return false;";
+if (kept.split(lockedMenu).length !== 2) throw new Error('garde de navigation A3 introuvable');
+kept = kept.replace(lockedMenu, '');
 if (/\son\w+="/.test(kept)) throw new Error('gestionnaire inline résiduel');
 
 const prelude = fs.readFileSync(path.join(__dirname, 'v43-front', 'shell-prelude.js'), 'utf8');
@@ -304,7 +307,10 @@ for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js
 const { extractB5 } = require('./lib/v43-b5-reference');
 const b5Outputs = extractB5(js, ast, sha256);
 const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main><script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
+const marketComponents = ['admin-context', 'market-team', 'market-network']
+  .map(name => '<script src="/dashboards/canonical/js/' + name + '.js"></script>').join('');
+const marketComponentsStyle = '<link rel="stylesheet" href="/dashboards/canonical/css/market-team.css">';
+function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">' + (['markets','providers'].includes(id) ? marketComponentsStyle+(id==='markets'?'<link rel="stylesheet" href="/dashboards/canonical/css/market-access.css">':'') : id==='users' ? '<link rel="stylesheet" href="/dashboards/canonical/css/users-invitation-v1.css"><link rel="stylesheet" href="/dashboards/canonical/css/users-market-assignments-v1.css">' : id==='docs'?'<link rel="stylesheet" href="/dashboards/canonical/css/documentation.css">':'') + '</head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>' + (['markets','providers'].includes(id) ? marketComponents+(id==='markets'?'<script src="/dashboards/canonical/js/markets-management.js"></script>':'') : id==='users' ? '<script src="/dashboards/canonical/js/decision-primitives.js"></script><script src="/dashboards/canonical/js/users-admin.js"></script>' : id==='docs'?'<script src="/dashboards/canonical/js/documentation.js"></script>':'') + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
 for (const [id, value] of Object.entries(b5Outputs)) {
   const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);
   let pageValue=prop?.value;
@@ -319,6 +325,12 @@ for (const [id, value] of Object.entries(b5Outputs)) {
   writes[id + '/b5-reference.js'] = value.out;
   writes[id + '/provenance.json'] = JSON.stringify(value.manifest, null, 1) + '\n';
 }
+writes['purchase/index.html'] = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Achats administratifs</title>'
+  + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">'
+  + '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css"></head><body><main id="main"></main>'
+  + '<script src="/dashboards/canonical/js/primitives.js"></script><script src="/dashboards/canonical/js/purchasing-workspace.js"></script>'
+  + '<script src="/dashboards/v43/purchase/purchase-boot.js"></script></body></html>\n';
+writes['purchase/purchase-boot.js'] = fs.readFileSync(path.join(__dirname,'v43-front','purchase-boot.js'));
 for (const f of ['b5-adapter.js','b5-boot.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
 
 // B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.

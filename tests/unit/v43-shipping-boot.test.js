@@ -109,3 +109,12 @@ describe('verrou de poste transit C15–C18', () => {
     expect(a.out.textContent).toBe('Poste en consultation.');expect(t.run).not.toHaveBeenCalled();
   });
 });
+test('un raccourci de recette Transitaire invalide ne charge aucun dossier',async()=>{
+ const source=fs.readFileSync(require.resolve('../../public/dashboards/v43/shipping/shipping-boot.js'),'utf8');
+ const main={innerHTML:''};
+ const adapter={load:jest.fn()};
+ const document={getElementById:()=>main};
+ await require('node:vm').runInNewContext(source,{document,window:{V43ShippingAdapter:adapter},location:{search:'?recette=G08&market=ALL'},URLSearchParams});
+ expect(main.innerHTML).toContain('data-v43-denied');
+ expect(adapter.load).not.toHaveBeenCalled();
+});

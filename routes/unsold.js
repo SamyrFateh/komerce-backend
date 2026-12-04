@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/*
  * @used-by       bootstrap/api-routes.js
- * @db-read       order_items, orders, products, unsold_items, v_unsold_pipeline
+ * @db-read       markets, order_items, orders, products, unsold_items, users, v_unsold_pipeline
  * @db-write      unsold_items
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
@@ -45,9 +45,10 @@ async function attachUnsoldReadScope(req,res,next) {
 router.get('/', authenticate, requireRole(['admin', 'market_operator']), attachUnsoldReadScope, async (req, res, next) => {
   try {
     const scoped=Array.isArray(req.unsoldMarketIds);
-    const sql=`SELECT v.* FROM v_unsold_pipeline v
+    const sql=`SELECT v.*, m.code AS market_code FROM v_unsold_pipeline v
        JOIN unsold_items ui ON ui.id = v.id
        JOIN orders o ON o.id = ui.order_id
+       LEFT JOIN markets m ON m.id = o.market_id
        WHERE o.payment_status IS DISTINCT FROM 'paid'`
        +(scoped?' AND o.market_id = ANY($1::uuid[])':'');
     const {rows}=scoped
@@ -98,10 +99,19 @@ router.get('/stats/summary', authenticate, requireRole(['admin','market_operator
 router.get('/:id', authenticate, requireRole(['admin', 'market_operator']), attachUnsoldReadScope, async (req, res, next) => {
   try {
     const scoped = Array.isArray(req.unsoldMarketIds);
-    const sql = `SELECT v.* FROM v_unsold_pipeline v
-       JOIN unsold_items ui ON ui.id = v.id
+    // The active pipeline excludes resolved items. Detail must remain readable after
+    // resolution, under the same payment and market guards.
+    const sql = `SELECT ui.id, ui.product_name, ui.original_price_kmf, ui.unsold_price_kmf,
+       ui.channel, ui.status, ui.unsold_at, ui.resolved_at, ui.resolved_price_kmf,
+       ui.notes, ui.reseller_id, v.remise_pct, v.jours_en_stock,
+       o.reference AS order_ref, o.payment_status, m.code AS market_code,
+       u.full_name AS client_name, u.phone AS client_phone
+       FROM unsold_items ui
        JOIN orders o ON o.id = ui.order_id
-       WHERE v.id = $1 AND o.payment_status IS DISTINCT FROM 'paid'`
+       JOIN users u ON u.id = o.user_id
+       LEFT JOIN markets m ON m.id = o.market_id
+       LEFT JOIN v_unsold_pipeline v ON v.id = ui.id
+       WHERE ui.id = $1 AND o.payment_status IS DISTINCT FROM 'paid'`
        + (scoped ? ' AND o.market_id = ANY($2::uuid[])' : '');
     const params = scoped ? [req.params.id, req.unsoldMarketIds] : [req.params.id];
     const { rows } = await db.query(sql, params);

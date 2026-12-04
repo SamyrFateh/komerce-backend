@@ -173,6 +173,7 @@ function publicSignal(signal, entityMaps, canManage = true) {
     confidence: signal.confidence || null,
     owner_role: ownerRole,
     status: signal.status,
+    snoozed_until: signal.status === 'snoozed' ? signal.snoozed_until || null : null,
     source_module: signal.source_module || null,
     created_at: signal.created_at,
     updated_at: signal.updated_at,
@@ -225,7 +226,12 @@ function summaryFromStats(stats) {
 
 async function buildScopedWorkspace({ market = null, filters = {}, canManage = true } = {}) {
   const marketId = market ? requireMarket(market).id : null;
+  const status = filters.status;
+  if (status !== undefined && !['open', 'acknowledged', 'snoozed', 'resolved'].includes(status)) {
+    throw httpError(400, 'État de signal invalide', 'action_center_invalid_status');
+  }
   const scopedFilters = {
+    ...(status === undefined ? {} : { status }),
     severity: filters.severity,
     signal_type: filters.signal_type,
     owner_role: filters.owner_role,

@@ -6,6 +6,7 @@ const main=document.getElementById('main'),esc=v=>String(v??NP).replace(/[&<>"']
 const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
+const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
 const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
 const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
@@ -33,7 +34,12 @@ const attrs=(fn,disabled=false)=>{
 };
 function flowAttrs(v,ref){if(v==='source'&&srcRef(ref))return 'data-sl="source" data-ref="'+esc(ref)+'"';if(v==='population')return 'data-sl="population" data-ref="received"';if(v==='control')return 'data-sl="history"';return 'disabled';}
 function render(data){
+ const tools=data.canWrite?'<a class="sl-btn" href="./tools.html?view=sources">Gérer les sources</a> '
+  +'<a class="sl-btn" href="./tools.html?tab=candidates">Traiter les candidats</a> '
+  +'<a class="sl-btn" href="./tools.html?mode=partners">Gérer les fournisseurs</a> ':'';
+ const manual=data.canWrite?'<a class="sl-btn" href="./tools.html?mode=manual">Import manuel</a>':null;
  const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
+ const operateRun=data.canWrite&&run?'<a class="sl-btn" href="./tools.html?run='+encodeURIComponent(run.ref)+'">Traiter le passage '+esc(run.ref)+'</a> ':'';
  const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,filter:'',status:'',q:'',requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
  const btn=(label,action,ref)=>'<button type="button" class="sl-btn" data-sl="'+esc(action)+'"'+(ref==null?'':' data-ref="'+esc(ref)+'"')+'>'+esc(label)+'</button>';
@@ -47,7 +53,7 @@ function render(data){
   body=v.panel(({received:'Produits reçus',ready:'Retenus par Sourcing',deferred:'Mis de côté',discarded:'Écartés automatiquement'})[state.kind]+' · '+esc(num(p?.total)),v.table(['Produit','Identifiant source','Situation'],rows(p?.items).map(i=>[str(i.supplier_product_id)?btn(i.product_name??NP,'item',i.supplier_product_id):esc(i.product_name),esc(i.supplier_product_id),esc(i.issue_label)]))+rows(p?.unlisted).map(i=>'<p class="muted">'+esc(i.label)+' : '+esc(num(i.count))+'</p>').join('')+'<p class="muted">Lignes projetées : '+esc(num(p?.listed))+' / '+esc(num(p?.total))+'</p>');
  }else if(state.view==='item'){
   const i=data.item;
-  body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]]));
+  body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]])+(data.canWrite&&candidateRef(i.candidate_ref)?'<a class="sl-btn" href="./tools.html?candidate_ref='+encodeURIComponent(i.candidate_ref)+'">Ouvrir les actions du candidat</a>':''));
  }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
  else if(state.tab==='passages')body=v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
  else if(run){
@@ -57,7 +63,7 @@ function render(data){
   if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
- main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+v.button('Import manuel','',true,true)+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+tools+operateRun+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
  snapshot={run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
@@ -67,7 +73,7 @@ async function load(next){
   const q=runRef(next.run)?'?run='+encodeURIComponent(next.run):'';
   const cockpit=await get(API+'/import-cockpit'+q);if(!cockpit||!Array.isArray(cockpit.source_controls)||!Array.isArray(cockpit.lots))throw Error('invalid');
   if(next.run&&cockpit.selected?.run_ref!==next.run)throw Error('wrong run');
-  const data={cockpit};
+  const data={cockpit,canWrite:caps.sourcingWrite===true};
   if(next.tab==='passages')data.passages=await get(API+'/import-passages?limit=30&offset='+next.offset);
   if(next.view==='population'){if(!runRef(next.run)||!['received','ready','deferred','discarded'].includes(next.kind))throw Error('invalid population');data.population=await get(API+'/import-runs/'+next.run+'/population?kind='+next.kind);if(data.population?.kind!==next.kind)throw Error('wrong population');}
   if(next.view==='item'){if(!runRef(next.run)||!str(next.item))throw Error('invalid item');data.item=await get(API+'/import-runs/'+next.run+'/items/'+encodeURIComponent(next.item));if(data.item?.run_ref!==next.run||String(data.item?.supplier_product_id)!==next.item)throw Error('wrong item');}

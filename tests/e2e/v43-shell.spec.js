@@ -117,8 +117,10 @@ test('rôle non habilité (client) : accès refusé, aucune navigation', async (
 
 test('agent Hub : seulement les destinations autorisées par le serveur, sans marché affecté = « Aucun marché affecté »', async ({ page }) => {
   await mount(page, { me: 'agent_hub', markets: [] });
-  await expect(domains(page)).toHaveText(['Opérations']);
+  await expect(domains(page)).toHaveText(['Opérations', 'Aide']);
   await expect(page.locator('#market-label')).toHaveText('Aucun marché affecté');
+  await domains(page).filter({ hasText: /^Aide$/ }).click();
+  await expect(dests(page)).toHaveText(['Documentation']);
 });
 
 test('bandeau compact, contrôle marché clavier et mesures des deux pilotes', async ({ page }, testInfo) => {

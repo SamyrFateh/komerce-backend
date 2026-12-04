@@ -343,3 +343,20 @@ test('deux KomBox chargées peuvent partir séparément sans faire avancer le do
     { event_type:'CARRIER_DEPARTED', qr_code:'QR-KB-2', confirmed:true, proof_ref:'DEPART-KB-2', container_sealed:true }
   ]);
 });
+
+test('recette G08 : ouvre la KomBox de la commande exacte sans mutation', async ({page}) => {
+  const reads=[],writes=[];
+  const recipe='?recette=G08&market=KM&order=K000001&shipment=INT-77&box=KB-1';
+  const exact=async (_market, ref)=>({json:ref?{
+    shipment:{reference:ref,stage:'in_transit'},
+    hub_units:[{unit_id:'unit-1',reference:'KB-1',contents:[{order_ref:'K000001'}]}],
+    box_journey:{boxes:[{unit_id:'unit-1',reference:'KB-1',status:{key:'in_transit'},proofs:[]}]},
+  }:{shipments:[{reference:'INT-77',stage:'in_transit'}]}});
+  await mountShipping(page,{role:'agent_transitaire',markets:['KM'],models,reads,writes,onJourney:exact,query:recipe});
+  await expect(page.locator('[data-carrier-box="KB-1"]')).toBeVisible();
+  expect(reads).toContain(WS+'/international/INT-77');
+  expect(writes).toEqual([]);
+  await page.goto(page.url().replace('order=K000001','order=K000002'));
+  await expect(page.locator('[data-v43-denied]')).toBeVisible();
+  expect(writes).toEqual([]);
+});

@@ -19,3 +19,8 @@ describe('market-local-offer.js — stock local (W3)', () => {
 });
 
 require('../helpers/canon-market-domain-modules').proveDeniedModule('market-local-offer','KomerceMarketLocalOffer');
+
+test('le montage embarqué accepte le transport borné sans changer le writer historique',()=>{
+ expect(src).toContain('if(requestImpl)return requestImpl(url,options)');
+ expect(src).toContain('selectedMarket: marketCode, requestImpl, receiptReady');
+});

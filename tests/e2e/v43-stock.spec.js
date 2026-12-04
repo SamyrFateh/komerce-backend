@@ -32,8 +32,8 @@ test('Stock local : un seul marché après sélection et registre invendus born�
   await expect(page.getByText('Lampe · CG')).toHaveCount(0);
   await expect(page.getByText('3 unité(s) physiques')).toBeVisible();
   await page.getByRole('button',{name:'Invendus'}).click();
-  await expect(page.getByText('Lecture indisponible pour ce périmètre.')).toBeVisible();
-  expect(reads).not.toContain('/api/unsold');
+  await expect(page.getByText('Registre de tous les marchés autorisés.',{exact:false})).toBeVisible();
+  expect(reads).toContain('/api/unsold');
   await selectMarket(page,'ALL');
   await expect(page.getByText('Câble')).toBeVisible();
   await expect(page.getByText('information non projetée')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('Stock local : un seul marché après sélection et registre invendus born�
 
 test('Stock local : un rôle non ouvert ne déclenche aucune lecture de données',async({page})=>{
   const reads=[];
-  await mount(page,{...central,role:'market_operator',central:false},reads);
+  await mount(page,{...central,role:'support',central:false},reads);
   await expect(page.getByText('Accès indisponible.')).toBeVisible();
   expect(reads).toEqual(['/api/market-delegation/session/capabilities']);
 });

@@ -675,6 +675,24 @@ async function revokeMembership(executor, { membershipId, actorUserId = null, co
 }
 
 
+// Caller holds the current assignment and both membership row locks, and has
+// validated the outgoing handover and the successor's existing manager rights.
+async function replaceOperatingLeadMembership(executor,{assignmentId,marketId,fromMembershipId,toMembershipId,actorUserId,correlationId,reason,handoverReference}){
+  const db=requireExecutor(executor);
+  const {rows}=await db.query("SELECT id,user_id,is_operating_lead FROM assignment_memberships WHERE assignment_id=$1 AND id=ANY($2::uuid[]) AND status='ACTIVE' ORDER BY id FOR UPDATE",[assignmentId,[fromMembershipId,toMembershipId]]);
+  const from=rows.find(m=>m.id===fromMembershipId&&m.is_operating_lead===true);
+  const to=rows.find(m=>m.id===toMembershipId&&m.is_operating_lead===false);
+  if(!from||!to||from.id===to.id)throw delegationError('LEAD_TRANSFER_STALE','Titulaire ou successeur modifié.',409);
+  // Revoke only the outgoing membership; the account and other markets are untouched.
+  const revoked=await revokeMembership(db,{membershipId:from.id,actorUserId,correlationId});
+  if(!revoked)throw delegationError('LEAD_TRANSFER_STALE','Sortie du titulaire non confirmée.',409);
+  const {rows:[next]}=await db.query("UPDATE assignment_memberships SET is_operating_lead=TRUE WHERE id=$1 AND assignment_id=$2 AND status='ACTIVE' AND is_operating_lead=FALSE RETURNING id,user_id",[to.id,assignmentId]);
+  if(!next)throw delegationError('LEAD_TRANSFER_STALE','Désignation du successeur non confirmée.',409);
+  const fact={assignment_id:assignmentId,from_membership_id:from.id,to_membership_id:to.id,from_user_id:from.user_id,to_user_id:to.user_id,reason,handover_reference:handoverReference,correlation_id:correlationId};
+  await audit(db,{actorUserId,marketId,assignmentId,membershipId:to.id,action:'OPERATING_LEAD_REPLACED',before:{membership_id:from.id,user_id:from.user_id},after:fact,correlationId});
+  return fact;
+}
+
 async function setCentralReferent(executor, {
   assignmentId, userId, actorUserId = null, marketId = null, authorityDomains = [], correlationId = null,
 }) {
@@ -769,4 +787,5 @@ module.exports = {
   grantMembershipCapabilities,
   replaceMembershipCapabilities,
   revokeMembership,
+  replaceOperatingLeadMembership,
 };

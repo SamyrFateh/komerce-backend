@@ -35,6 +35,11 @@ async function withClient(work) {
   try { return await work(client); } finally { if (client && client.release) client.release(); }
 }
 
+function requireReceiptActor(req){
+  const actor=req.get('X-Local-Stock-Actor');
+  if(actor!=null&&String(actor)!==String(req.user.id))
+    throw Object.assign(new Error('Acteur de réception modifié.'),{code:'LOCAL_STOCK_ACTOR_CHANGED',status:409});
+}
 function forbidMarketId(body) {
   if (body && (body.market_id != null || body.marketId != null)) {
     throw Object.assign(new Error('market_id client interdit ; utilisez le code marché de la route.'), { code: 'MARKET_ID_FORBIDDEN', status: 400 });
@@ -56,8 +61,20 @@ router.get('/:marketCode/local-stock', authenticate, async (req, res, next) => {
   } catch (e) { if (!sendError(res, e)) next(e); }
 });
 
+router.get('/:marketCode/local-stock/receipts/:key', authenticate, async (req,res,next)=>{
+  try{
+    requireReceiptActor(req);
+    const out=await withClient(c=>svc.getReceiptProof(c,{
+      actorUserId:req.user.id,actorRole:req.user.role,marketCode:req.params.marketCode,idempotencyKey:req.params.key,
+    }));
+    res.set('Cache-Control','private, no-store');
+    res.json(out);
+  }catch(e){if(!sendError(res,e))next(e);}
+});
+
 router.post('/:marketCode/local-stock/receipts', authenticate, async (req, res, next) => {
   try {
+    requireReceiptActor(req);
     const b = req.body || {};
     forbidMarketId(b);
     const out = await withClient(c => svc.declareReceipt(c, {

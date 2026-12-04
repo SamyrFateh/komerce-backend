@@ -27,3 +27,38 @@ test('changement de marché : une ancienne réponse ne peut réafficher le premi
  const h=mount(load);h.message('KM');h.message('CG');await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
  resolveOld({denied:false,caps:{}});await flush();expect(h.main.innerHTML).toContain('data-v43-denied');
 });
+
+test('les gestionnaires montés dans le dossier marché réutilisent les dépendances canoniques',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/markets/index.html'),'utf8');
+ for(const script of ['admin-context','market-team','market-network']){
+  expect(html).toContain('/dashboards/canonical/js/'+script+'.js');
+ }
+ expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind===\'provider\'})');
+});
+
+test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
+ expect(html).toContain('/dashboards/canonical/js/users-admin.js');
+ expect(html).toContain('/dashboards/canonical/js/decision-primitives.js');
+ expect(src).toContain("await fetchJson('/api/admin/users/markets')");
+ expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
+ expect(src).toContain('root.isConnected');
+});
+
+test('une décision centrale perdue reste bloquée après réouverture et dans un autre onglet',async()=>{
+ const vm=require('node:vm');
+ const values=new Map();
+ const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const fragment=src.slice(src.indexOf('const centralIdentity='),src.indexOf('let controlOpening=false;'));
+ const load=()=>vm.runInNewContext(fragment+'\ncentralWrite',{
+  fetchJson:async()=>({id:'admin-test',role:'admin'}),
+  window:{localStorage:storage,crypto:{randomUUID:()=> 'correlation-test'},navigator:{locks:{request:(_key,_options,fn)=>fn({})}}}
+ });
+ await expect(load()('admin-test','provision','KM',async (_headers,prepare)=>{
+  prepare();throw Error('Accusé perdu');
+ })).rejects.toThrow('correlation-test');
+ const writer=jest.fn();
+ await expect(load()('admin-test','invitation',null,writer)).rejects.toThrow('reste à rapprocher');
+ expect(writer).not.toHaveBeenCalled();
+ expect(JSON.stringify([...values.values()])).not.toContain('Accusé perdu');
+});

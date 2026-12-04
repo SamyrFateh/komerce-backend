@@ -35,6 +35,7 @@
   "link-rights": 1,
   "link-csp": 1,
   "tabs-csp": 1,
+  "providers-market-rows": 1,
   "network-source": 1,
   "providers-role": 1,
   "network-missing": 1,
@@ -45,5 +46,5 @@
   "final-provider-source": 1
  },
  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
- "generatedSha256": "1eedd4b1f22d5dcb93819a5b8759e6a7b67827fb4c08ead02ec60341619e3fd9"
+ "generatedSha256": "a9ca96ffcac7b9390fce7e6dbf36b233d65eb5a92a0385a808ebca7ee9acf1d6"
 }

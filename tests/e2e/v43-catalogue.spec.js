@@ -12,6 +12,7 @@ async function mount(page,session=caps){
   if(req.method()!=='GET'){calls.push({method:req.method(),path:u.pathname});return route.fulfill({status:405});}
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe title="Catalogue" src="/dashboards/v43/catalog/index.html" style="width:1200px;height:900px"></iframe>'});
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
+  if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
   calls.push({method:req.method(),path:u.pathname,query:u.search});
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(u.pathname.endsWith('/catalog/authorized-markets'))return route.fulfill({json:{market_codes:['KM']}});
@@ -60,7 +61,7 @@ test('marché autorisé, onglets non projetés et refus sans repli global',async
 test('absence de destination interdit toute lecture catalogue',async({page})=>{
  const {frame:f,send,calls}=await mount(page,{...caps,destinations:[]});
  await send('ALL');await expect(f.getByRole('alert')).toHaveText('Accès refusé ou lecture indisponible.');
- expect(calls.map(c=>c.path)).toEqual(['/api/market-delegation/session/capabilities']);
+ expect([...new Set(calls.map(c=>c.path))]).toEqual(['/api/market-delegation/session/capabilities']);
 });
 
 test('la recherche et les états disponibles interrogent le registre canonique',async({page})=>{

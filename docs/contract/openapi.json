@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 122,
-    "total_routes": 862,
+    "total_routes": 869,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -6608,6 +6608,65 @@
         }
       }
     },
+    "/api/admin/entities/checkout-observation/{marketCode}": {
+      "get": {
+        "summary": "GET /api/admin/entities/checkout-observation/{marketCode}",
+        "x-route-file": "routes/admin-order-360.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "test",
+                  "description": "Champs observés (source: test)",
+                  "type": "object",
+                  "properties": {
+                    "market_code": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "buyer_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "checkout_key": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "state": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "order": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "observed_at": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/admin/entities/golden-upstream": {
       "get": {
         "summary": "GET /api/admin/entities/golden-upstream",
@@ -11840,6 +11899,110 @@
                       "x-observed": true
                     },
                     "gaps": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/markets/{marketCode}/assignment/replace-lead": {
+      "post": {
+        "summary": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
+        "x-route-file": "routes/admin-market-control-plane.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "assignment_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "from_membership_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "to_membership_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "from_user_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "to_user_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "reason": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "handover_reference": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "replayed": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/operation-actor": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/operation-actor",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "actor": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "role": {
                       "type": "string",
                       "x-observed": true
                     }
@@ -27587,6 +27750,57 @@
         }
       }
     },
+    "/api/pickup/client-session/{id}": {
+      "get": {
+        "summary": "GET /api/pickup/client-session/{id}",
+        "x-route-file": "routes/pickup-secret.js",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "orders": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/pickup/client-session/{id}/scan": {
       "post": {
         "summary": "POST /api/pickup/client-session/{id}/scan",
@@ -36710,6 +36924,35 @@
         }
       }
     },
+    "/api/market-delegation/management/recovery/cancel": {
+      "post": {
+        "summary": "POST /api/market-delegation/management/recovery/cancel",
+        "x-route-file": "routes/market-delegation-management-recovery.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "recovery": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/market-delegation/markets/{marketCode}/cash-control-policy": {
       "get": {
         "summary": "GET /api/market-delegation/markets/{marketCode}/cash-control-policy",
@@ -37231,6 +37474,85 @@
         }
       }
     },
+    "/api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite": {
+      "post": {
+        "summary": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite",
+        "x-route-file": "routes/market-delegation-network.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "relaisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "user_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "relais_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "membership_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "assignment_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "role": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "replayed": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "invitation_sent": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
     "/api/market-delegation/markets/{marketCode}/network/providers": {
       "get": {
         "summary": "GET /api/market-delegation/markets/{marketCode}/network/providers",
@@ -37692,6 +38014,14 @@
                     "destinations": {
                       "type": "string",
                       "x-observed": true
+                    },
+                    "contextual": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "sourcingWrite": {
+                      "type": "string",
+                      "x-observed": true
                     }
                   }
                 }
@@ -37930,6 +38260,61 @@
                 "schema": {
                   "x-contract-status": "UNKNOWN",
                   "description": "Forme de réponse non couverte par un test. À compléter via des tests d'intégration."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/markets/{marketCode}/local-stock/receipts/{key}": {
+      "get": {
+        "summary": "GET /api/markets/{marketCode}/local-stock/receipts/{key}",
+        "x-route-file": "routes/market-local-stock.js",
+        "parameters": [
+          {
+            "name": "marketCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "market": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "idempotency_key": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "receipt": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
                 }
               }
             }

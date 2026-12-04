@@ -116,3 +116,15 @@ describe('assainisseur commun', () => {
     expect(out).not.toContain('zzzz9999');
   });
 });
+
+test('le statut expose la date du coffre actif sans renvoyer de référence interne ni de secret', async () => {
+  const activatedAt = new Date('2026-12-04T06:00:00Z');
+  const q = { query: jest.fn()
+    .mockResolvedValueOnce({ rows: [{ source_ref: 'api:cj', adapter_type: 'cj', credential_ref: base.credentialRef }] })
+    .mockResolvedValueOnce({ rows: [{ credential_ref: base.credentialRef, activated_at: activatedAt,
+      envelope_ciphertext: 'valeur-privée' }] }) };
+  const status = await svc.status('api:cj', { q, env });
+  expect(status).toMatchObject({ source_ref: 'api:cj', activated_at: activatedAt });
+  expect(JSON.stringify(status)).not.toContain(base.credentialRef);
+  expect(JSON.stringify(status)).not.toContain('valeur-privée');
+});

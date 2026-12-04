@@ -41,12 +41,27 @@ test('agent Hub : un geste non relié répond « Indisponible », rien n\'est mo
   expect(await page.locator('#app').innerHTML()).toBe(before);
   expect(writes).toEqual([]);
 });
-test('rôle sans destination Hub (agent relais) : refus, aucune lecture du tableau', async ({ page }) => {
-  const reads = [];
-  page.on('request', r => { if (r.url().includes('/api/hub/')) reads.push(r.url()); });
-  await mountHub(page, { role: 'agent_relais', seed });
+test('agent relais : tableau Hub en consultation seule, aucune lecture de dossier fournisseur ni écriture', async ({ page }) => {
+  const reads = [], writes = [];
+  await mountHub(page, { role: 'agent_relais', seed, reads, writes, patch: api => {
+    api.board.orders = [{ reference: 'KTEST01', market: 'KM', current_phase: 'Hub', current_status: 'En cours', current_expected: 'Départ' }];
+  } });
+  await expect(page.locator('#app')).toContainText('Suivi des commandes au Hub');
+  await expect(page.locator('#app')).toContainText('Consultation du tableau uniquement');
+  await expect(page.locator('#app [data-hub-consult-detail]')).toHaveText('KTEST01');
+  await page.locator('#app [data-hub-consult-detail]').click();
+  await expect(page.locator('#app')).toContainText('KTEST01');
+  await expect(page.locator('#app [data-do]')).toHaveCount(0);
+  expect(reads.filter(u => u.startsWith('/api/hub/'))).toEqual(['/api/hub/board']);
+  expect(writes).toEqual([]);
+});
+
+test('agent transitaire sans destination Hub : refus sans lecture du tableau', async ({ page }) => {
+  const reads = [], writes = [];
+  await mountHub(page, { role: 'agent_transitaire', seed, reads, writes });
   await expect(page.locator('#app')).toContainText('Poste non disponible');
-  expect(reads).toEqual([]);
+  expect(reads.filter(u => u.startsWith('/api/hub/'))).toEqual([]);
+  expect(writes).toEqual([]);
 });
 
 const results = [];

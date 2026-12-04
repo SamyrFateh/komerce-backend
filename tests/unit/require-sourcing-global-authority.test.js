@@ -75,3 +75,12 @@ test('A1: authenticated admin GET needs no separate grant, POST retains its guar
   await requireSourcingGlobalAuthority({method:'POST',user:{id:'a',role:'admin'}},res,writeNext);
   expect(res.statusCode).toBe(403);expect(writeNext).not.toHaveBeenCalled();
 });
+
+test('la projection de session réutilise la garde avec son exécuteur injecté',async()=>{
+ const {hasSourcingGlobalAuthority}=require('../../middleware/require-sourcing-global-authority');
+ const query=jest.fn().mockResolvedValueOnce({rows:[{}]}).mockResolvedValueOnce({rows:[]});
+ expect(await hasSourcingGlobalAuthority('actor',{query})).toBe(true);
+ expect(await hasSourcingGlobalAuthority('actor',{query})).toBe(false);
+ expect(query.mock.calls[0][0]).toContain('revoked_at IS NULL');
+ expect(query.mock.calls[0][1]).toEqual(['actor']);
+});

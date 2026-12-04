@@ -8,16 +8,20 @@
 (function (root) {
   'use strict';
   const AC = '/api/admin/action-center/market/';
+  const AGENT = '/api/agent/action-center';
+  const isAgent = role => ['agent_hub', 'agent_relais', 'agent_transitaire'].includes(role);
   const nz = v => (v === undefined || v === '' ? null : v);
-  /** Périmètres lisibles : la destination `action` est centrale (admin) ; marchés = marchés affectés de la session. */
   function scopesFor($caps) {
     if (!$caps || !($caps.destinations || []).includes('action')) return [];
-    return ($caps.markets || []).map($mk => $mk.market_code);
+    return ($caps.markets || [])
+      .filter($mk => $caps.role === 'admin' || ($caps.role === 'market_operator'
+        && ($mk.capabilities || []).includes('dashboard.market.read')))
+      .map($mk => $mk.market_code);
   }
   function list($w) {
     if (!$w || !Array.isArray($w.signals)) return null;
     const $pg = $w.pagination || {};
-    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: nz($s.title), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), href: $s.work_item ? nz($s.work_item.href) : null })) };
+    return { total: nz($pg.total), rows: $w.signals.map($s => ({ ref: nz($s.signal_ref), severity: nz($s.severity), title: nz($s.title), owner: nz($s.owner_role), status: nz($s.status), createdAt: nz($s.created_at), actions: Array.isArray($s.actions) ? $s.actions : [], href: $s.work_item ? nz($s.work_item.href) : null })) };
   }
   function build({ caps, market, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
@@ -31,6 +35,12 @@
   /** Chargement : capacités, puis deux lectures du marché choisi (actifs, résolus) ; un marché hors périmètre n'appelle rien. */
   async function load(fetchJson, { market } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
+    if (isAgent(caps.role) && caps.destinations?.includes('action')) {
+      const active = await optional(fetchJson, AGENT);
+      if (active?.role !== caps.role) return { denied: true };
+      return { role:caps.role, caps, agent:true, market:'—', scopes:[], active:list(active), history:null,
+        scope:{name:'Signaux qui me sont attribués'} };
+    }
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
     const code = market || scopes[0];
@@ -40,6 +50,42 @@
     const data = { active, history };
     return { ...build({ caps, market: code, data }), caps, data };
   }
-  const api = { build, load, scopesFor };
+  async function verifySignal(fetchJson, { market, ref, expected, role, actor, receiptVersion, snoozedUntil }) {
+    try {
+      const identity = async () => {
+        const me = await fetchJson('/api/auth/me');
+        return actor && me?.id === actor && me.role === role;
+      };
+      if (!await identity()) return 'refused';
+      const session = await fetchJson('/api/market-delegation/session/capabilities');
+      const agent = isAgent(role);
+      if (session.role !== role || !(agent ? session.destinations?.includes('action') : scopesFor(session).includes(market))) return 'refused';
+      const endpoint = agent ? AGENT : AC + encodeURIComponent(market);
+      for (let offset = 0; offset < 1000;) {
+        const query = new URLSearchParams({ limit: '100', offset: String(offset) });
+        if (!agent || expected === 'snoozed') query.set('status', expected);
+        const page = await fetchJson(endpoint + '?' + query);
+        if ((agent ? page?.role !== role : page?.scope?.market?.code !== market) || !Array.isArray(page.signals)
+          || page.pagination?.offset !== offset || !Number.isSafeInteger(page.pagination.total)) return 'uncertain';
+        const found = page.signals.find(signal => signal.signal_ref === ref);
+        if (found) {
+          if (found.status !== expected) return 'different';
+          if (expected === 'snoozed') {
+            const deadline = Date.parse(found.snoozed_until);
+            if (!Number.isFinite(deadline) || deadline <= Date.now()) return 'different';
+            if (!snoozedUntil || deadline !== Date.parse(snoozedUntil)) return 'different';
+          }
+          if (!Number.isFinite(Date.parse(receiptVersion)) || Date.parse(found.updated_at) !== Date.parse(receiptVersion)) return 'uncertain';
+          return await identity() ? 'confirmed' : 'refused';
+        }
+        if (!page.signals.length || offset + page.signals.length >= page.pagination.total) return 'absent';
+        offset += page.signals.length;
+      }
+    } catch (error) {
+      if ([401, 403, 404].includes(error.status)) return 'refused';
+    }
+    return 'uncertain';
+  }
+  const api = { build, load, scopesFor, verifySignal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43ActionAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

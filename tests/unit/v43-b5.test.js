@@ -83,7 +83,7 @@ test('Marchés : registre central, mandat et cycle de vie, aucun état de prépa
  jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
  let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non projeté');
  const detail=await a.load(read,{caps,id:'markets',selected:'KM'});expect(detail.selected.ready).toBe(true);
- h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('disabled');
+ h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('Ouvert');
  h=globalThis.V43B5Reference({...detail,detailTab:'access'}).body();expect(h).toContain('Équipe et accès au marché');expect(h).toContain('Responsable KM');expect(h).toContain('Équipe locale · collaborateurs et agents');
  h=globalThis.V43B5Reference({...detail,detailTab:'network'}).body();expect(h).toContain('Réseau de relais');expect(h).toContain('Non projeté');
 });
@@ -174,4 +174,154 @@ test('B5 utilisateurs : une page répétée est refusée',async()=>{
  const read=async url=>url.endsWith('/central/team-matrix')?null:{total:200,users};
  const result=await a.load(read,{caps,id:'users'});
  expect(result.users).toBeNull();
+});
+
+test('Utilisateurs délégués : équipe locale relue sur le marché team.read uniquement', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['users','markets'],markets:[
+  {market_code:'KM',capabilities:['team.read']},{market_code:'CG',capabilities:['network.read']},
+ ]};
+ const read=jest.fn().mockResolvedValue({market:{code:'KM'},members:[{full_name:'Agent',user_role:'agent_relais',status:'ACTIVE'}]});
+ const state=await a.load(read,{caps:delegated,id:'users'});
+ expect(state.localRows).toEqual([['Agent','agent_relais','KM','ACTIVE']]);
+ expect(read.mock.calls).toEqual([['/api/market-delegation/markets/KM/team']]);
+ await expect(a.load(read,{caps:delegated,id:'users',market:'CG'})).resolves.toEqual({denied:true});
+});
+
+test('Support : accès aux procédures sans accès au cockpit de recette', async () => {
+ const read=jest.fn();
+ const state=await a.load(read,{caps:{role:'support',central:false,destinations:['docs'],markets:[]},id:'docs'});
+ jest.isolateModules(()=>require(path.join(V43,'docs','b5-reference.js')));
+ const body=globalThis.V43B5Reference(state).body();
+ expect(body).toContain('data-b5-doc-guide');
+ expect(body).not.toContain('target="_top"');
+ expect(body).not.toContain('data-b5-golden');
+ expect(read).not.toHaveBeenCalled();
+});
+
+test('dossier marché : seuls les gestionnaires projetés accèdent aux formulaires canoniques', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['markets'],markets:[
+  {market_code:'KM',capabilities:['team.read','network.read']},
+ ]};
+ const read=async url=>{
+  if(url.endsWith('/team'))return {market:{code:'KM'},members:[],actor_capabilities:['team.read','team.invite']};
+  if(url.endsWith('/network/relais'))return {market:{code:'KM'},relais:[],actor_capabilities:['network.read','network.update']};
+  if(url.endsWith('/network/relais-agents'))return {agents:[]};
+  throw Error(url);
+ };
+ const state=await a.load(read,{caps:delegated,id:'markets',market:'KM'});
+ expect(state.selected).toMatchObject({code:'KM',teamActions:true,networkActions:true});
+ jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
+ const render=(detailTab,selected=state.selected)=>globalThis.V43B5Reference({...state,selected,detailTab}).body();
+ expect(render('access')).toContain('data-b5-market-manager="team"');
+ expect(render('network')).toContain('data-b5-market-manager="network"');
+ expect(render('access',{...state.selected,teamActions:false})).not.toContain('data-b5-market-manager="team"');
+ expect(render('network',{...state.selected,networkActions:false})).not.toContain('data-b5-market-manager="network"');
+});
+
+test('Prestataires délégués : registre marché et droit de gestion distincts', async () => {
+ const delegated={role:'market_operator',central:false,destinations:['providers'],markets:[
+  {market_code:'KM',capabilities:['network.read']},{market_code:'CG',capabilities:['provider.manage']},
+  {market_code:'DJ',capabilities:['team.read']},
+ ]};
+ const read=jest.fn(async url=>{
+  const code=url.split('/')[4];
+  return {market:{code},providers:[{name:'Transport '+code,status:'active'}],
+    actor_capabilities:code==='CG'?['provider.manage']:['network.read']};
+ });
+ const state=await a.load(read,{caps:delegated,id:'providers'});
+ expect(read.mock.calls.map(([url])=>url)).toEqual([
+  '/api/market-delegation/markets/KM/network/providers','/api/market-delegation/markets/CG/network/providers',
+ ]);
+ jest.isolateModules(()=>require(path.join(V43,'providers','b5-reference.js')));
+ const html=globalThis.V43B5Reference(state).body();
+ expect(html).toContain('Transport KM');
+ expect(html).toContain('data-market-code="CG"');
+ expect(html).not.toContain('data-market-code="KM"');
+});
+
+test('gestion centrale des invitations : autorité explicite et absence de lecture globale pour le délégué',async()=>{
+ const read=async url=>{
+  if(url==='/api/admin/users/markets')return{markets:[{code:'KM'}]};
+  if(url.endsWith('/central/team-matrix'))return{authority:'dashboard_global_access_grants',markets:[]};
+  return{total:0,users:[]};
+ };
+ expect((await a.load(read,{caps,id:'users'})).canManageUsers).toBe(true);
+ expect((await a.load(url=>url==='/api/admin/users/markets'?Promise.reject(Error('403')):read(url),{caps,id:'users'})).canManageUsers).toBe(false);
+ const calls=[];
+ const delegated={role:'market_operator',central:false,destinations:['users'],markets:[{market_code:'KM',capabilities:['team.read']}]};
+ const result=await a.load(async url=>{calls.push(url);return{market:{code:'KM'},members:[]};},{caps:delegated,id:'users'});
+ expect(result.canManageUsers).toBe(false);
+ expect(calls).not.toContain('/api/admin/users/markets');
+});
+
+test('plans de gestion bornés et relectures exactes',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',p='/api/market-delegation/markets/KM/';
+ const plan=a.managementPlan('KM','team',p+'team/'+id+'/capabilities','PUT',{capabilities:['team.read']});
+ expect(plan.capabilities).toEqual(['team.grant','team.revoke']);
+ const data={market:{code:'KM'},members:[{membership_id:id,status:'ACTIVE',capabilities:['team.read']}]};
+ expect(plan.verify(data)).toBe(true);
+ expect(plan.verify({...data,market:{code:'CG'}})).toBe(false);
+ expect(plan.verify({...data,members:[{...data.members[0],capabilities:['team.grant']}]})).toBe(false);
+ expect(a.managementPlan('KM','provider',p+'network/relais','POST',{})).toBeNull();
+ const revoke=a.managementPlan('KM','team',p+'team/'+id,'DELETE');
+ expect(revoke.verify({market:{code:'KM'},members:[{membership_id:id,status:'REVOKED'}]})).toBe(true);
+ const agent=a.managementPlan('KM','network',p+'network/relais/'+id+'/agents','POST',{user_id:id});
+ expect(agent.verify({agents:[{id,relais_id:id}]})).toBe(true);
+});
+
+test('modification réseau : relecture du même objet et des champs modifiés',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',p='/api/market-delegation/markets/KM/network/relais/'+id;
+ const plan=a.managementPlan('KM','network',p,'PUT',{name:'Nouveau'},{relais:{id,name:'Nouveau'}});
+ expect(plan.capabilities).toEqual(['network.update']);
+ expect(plan.verify({market:{code:'KM'},relais:[{id,name:'Nouveau'}]})).toBe(true);
+ expect(plan.verify({market:{code:'KM'},relais:[{id,name:'Ancien'}]})).toBe(false);
+ expect(a.managementPlan('KM','network',p,'PUT',{is_active:true})).toBeNull();
+});
+
+test('cycle de vie central : préparation et relecture exacte, pas de fermeture irréversible',()=>{
+ const base='/api/admin/markets/KM/lifecycle',market={id:'m1',code:'KM',lifecycle_status:'PROVISIONING',is_active:false};
+ const body={status:'ACTIVE'},before={market,readiness:{ready_for_activation:true}};
+ const after={...market,lifecycle_status:'ACTIVE',is_active:true};
+ const p=a.centralMarketPlan('KM',base,'POST',body,{after});
+ expect(a.centralMarketAllowed(p,before,body)).toBe(true);
+ expect(a.centralMarketAllowed(p,{...before,readiness:{ready_for_activation:false}},body)).toBe(false);
+ expect(p.verify({market:after})).toBe(true);
+ expect(p.verify({market:{...after,code:'CG'}})).toBe(false);
+ expect(a.centralMarketPlan('CG',base,'POST',body)).toBeNull();
+ expect(a.centralMarketPlan('KM',base,'POST',{status:'CLOSED'})).toBeNull();
+});
+
+test('suspension du marché : is_active reste vrai ; mandat indépendant',()=>{
+ const market={id:'m1',code:'KM',is_active:true,lifecycle_status:'ACTIVE'};
+ const after={...market,lifecycle_status:'SUSPENDED'};
+ const p=a.centralMarketPlan('KM','/api/admin/markets/KM/lifecycle','POST',{status:'SUSPENDED'},{after});
+ expect(a.centralMarketAllowed(p,{market},{status:'SUSPENDED'})).toBe(true);
+ expect(p.verify({market:after})).toBe(true);
+ expect(p.verify({market:{...after,is_active:false}})).toBe(false);
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472';
+ const assignment={id,status:'ACTIVE'},before={market,assignment};
+ const q=a.centralMarketPlan('KM','/api/admin/markets/KM/assignment/status','POST',{status:'SUSPENDED'},{assignment_id:id,status:'SUSPENDED'});
+ expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},before)).toBe(true);
+ expect(q.verify({market,assignment:{id,status:'SUSPENDED'}},{market,assignment:{id:'other'}})).toBe(false);
+});
+
+test('gestion réseau : demande, accusé et lecture doivent concorder',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',base='/api/market-delegation/markets/KM/network/',market={code:'KM'};
+ const bad={id,name:'Autre',phone:'456',status:'pending'};
+ expect(a.managementPlan('KM','provider',base+'providers/'+id,'PUT',{name:'Demandé'},{provider:bad}).verify({market,providers:[bad]})).toBe(false);
+ expect(a.managementPlan('KM','provider',base+'providers','POST',{name:'Demandé',phone:'123'},{provider:bad}).verify({market,providers:[bad]})).toBe(false);
+ const relay={id,name:'Demandé',phone:'123',address:'Adresse',agent_name:null,island_code:'ANJ',is_active:true};
+ const body={name:' Demandé ',phone:'123',address:'Adresse',agent_name:'',island_code:'anj'};
+ const plan=a.managementPlan('KM','network',base+'relais','POST',body,{relais:relay});
+ expect(plan.verify({market,relais:[relay]})).toBe(true);
+ expect(plan.verify({market,relais:[{...relay,address:'Autre'}]})).toBe(false);
+});
+test('invitation membre existant : union des droits avant et demandés, aucun droit supplémentaire',()=>{
+ const id='8d881e23-6ba7-4b54-b106-9f4e61d98472',url='/api/market-delegation/markets/KM/team/invitations',market={code:'KM'};
+ const member={membership_id:id,status:'ACTIVE',email:'test@example.invalid',capabilities:['network.read']};
+ const body={email:member.email,capabilities:['team.read']},before={members:[member]};
+ const receipt={kind:'membership',membership:{id},capabilities:member.capabilities};
+ expect(a.managementPlan('KM','team',url,'POST',body,receipt,before).verify({market,members:[member]})).toBe(false);
+ const expected=['network.read','team.read'];
+ expect(a.managementPlan('KM','team',url,'POST',body,{...receipt,capabilities:expected},before).verify({market,members:[{...member,capabilities:expected}]})).toBe(true);
 });

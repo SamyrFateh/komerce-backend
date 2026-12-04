@@ -118,6 +118,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const localStockRouter = require('../routes/local-stock');
   const providersServicesRouter = require('../routes/providers-services');
   const marketDelegationTeamRouter = require('../routes/market-delegation-team');
+  const marketDelegationManagementRecoveryRouter = require('../routes/market-delegation-management-recovery');
   const marketDelegationCashControlRouter = require('../routes/market-delegation-cash-control');
   const marketDelegationNetworkRouter = require('../routes/market-delegation-network');
   const marketDelegationProviderRouter = require('../routes/market-delegation-provider');
@@ -264,6 +265,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   // LOT 1A Market Delegation — auth identifie, membership/capability autorise.
   // Le code marché est résolu serveur ; aucun market_id client n'est une preuve d'autorité.
   app.use('/api/market-delegation', marketDelegationTeamRouter);
+  app.use('/api/market-delegation', marketDelegationManagementRecoveryRouter);
   app.use('/api/market-delegation', marketDelegationCashControlRouter);
   app.use('/api/market-delegation', marketDelegationNetworkRouter);
   app.use('/api/market-delegation', marketDelegationProviderRouter);

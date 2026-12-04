@@ -85,14 +85,6 @@ async function buildReadyToSell({
     };
   }
 
-  const { rows: priceRows } = await executor.query(
-    `SELECT product_id::text AS product_id, amount, currency, status, updated_at, active_at
-       FROM product_market_price_drafts
-      WHERE market_id = $1::uuid
-        AND product_id = ANY($2::uuid[])`,
-    [market.id, ids]
-  );
-  const priceByProduct = new Map(priceRows.map(row => [String(row.product_id), row]));
 
   const sourceRows = [];
   const seen = new Set();
@@ -121,6 +113,14 @@ async function buildReadyToSell({
     : sourceRows;
   const limited = matches.slice(safeOffset, safeOffset + safeLimit);
   const selectedIds = limited.map(row => row.product_id);
+  const { rows: priceRows } = await executor.query(
+    `SELECT product_id::text AS product_id, amount, currency, status, updated_at, active_at
+       FROM product_market_price_drafts
+      WHERE market_id = $1::uuid
+        AND product_id = ANY($2::uuid[])`,
+    [market.id, selectedIds]
+  );
+  const priceByProduct = new Map(priceRows.map(row => [String(row.product_id), row]));
   const { rows: products } = await executor.query(
     `SELECT id, product_ref, name, description, sku, category, subcategory, image_url,
             stock, is_available, is_active, lifecycle_status, content_source, needs_review,

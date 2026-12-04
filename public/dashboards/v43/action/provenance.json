@@ -52,7 +52,7 @@
   "T01-supervisor": 1,
   "T02-owner": 1,
   "T03-tab-click": 1,
-  "T04-open-inert": 1,
+  "T04-open-signal": 1,
   "T05-population": 1,
   "T06-late": 1,
   "T07-delegated": 1,
@@ -88,5 +88,5 @@
   "action-reader.js : lecteurs E (aucun corps de page)",
   "action-views.js : refus, sélecteur de marché, Autres actions"
  ],
- "generatedSha256": "b882b2b1ed0b3aaea752ccd358c0beb13d0cb21ef10cd8d7ef2b17976d5f3695"
+ "generatedSha256": "c2b45352e959b9d28ab20c6011f97635e4e4223c13cab167e8343a561f7953dd"
 }

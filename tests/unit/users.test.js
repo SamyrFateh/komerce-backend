@@ -756,3 +756,11 @@ describe('DELETE /api/admin/users/:id', () => {
     expect(sqls.some((q) => /DELETE FROM wallet/i.test(q))).toBe(false);
   });
 });
+
+test('le renvoi préparé par un ancien acteur refuse avant de remplacer le lien', async () => {
+  setAuth(ADMIN);
+  const response = await request(app).post('/api/admin/users/00000000-0000-4000-8000-000000000001/resend-invitation')
+    .set('X-Delegation-Actor', 'ancien-admin');
+  expect(response.status).toBe(403);
+  expect(credentialStore.createActionToken).not.toHaveBeenCalled();
+});

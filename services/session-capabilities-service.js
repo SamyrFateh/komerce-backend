@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        authenticated user id, persisted role
  * @outputs       session_capability_projection
- * @depends       none
+ * @depends       services/action-center-agent-scope.js, middleware/require-sourcing-global-authority.js
  * @used-by       routes/market-delegation-session.js
- * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry, dashboard_global_access_grants
+ * @db-read       users, relais, markets, market_operating_assignments, assignment_memberships, membership_capabilities, assignment_capability_ceiling, capability_registry, operator_market_scopes, sourcing_global_access_grants, dashboard_global_access_grants
  * @db-write      none
  * @db-txn        none
  * @doctrine      capability_is_the_authority_not_role, relay_id_is_server_boundary, read_only_projection, front_shows_only_what_server_allows
@@ -17,25 +17,37 @@
  */
 'use strict';
 
+
 /**
  * Règles d'accès aux destinations du back-office V43 : miroir des gardes des lectures existantes (une destination n'est offerte que si la
  * lecture qu'elle consomme l'autoriserait). Hub : routes/hub.js hubRead ; Relais : routes/relay-dashboard.js relayRead ; Caisse relais :
  * routes/cash.js requireRelaisOrAdmin ; Finance : routes/admin-finance-accounting-workspace.js requireFinanceRead ; Prix & économie : routes/admin-pricing-workspace.js requirePricingReadCapability('pricing.read'). Les autres destinations ne sont offertes qu'à l'admin central tant que leur lecture n'est pas raccordée.
  */
 const DESTINATION_RULES = Object.freeze({
+  pilot: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  commerce: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  action: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  ops: { roles: ['admin'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
+  orders: { roles: ['admin'], delegated: 'dashboard.market.read', delegatedRoles: ['market_operator'] },
+  clients: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
+  catalog: { roles: ['admin'], delegated: 'catalog.read', delegatedRoles: ['market_operator'] },
+  users: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
+  stock: { roles: ['admin'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
+  docs: { roles: ['admin', 'market_operator', 'finance', 'sourcing', 'agent_hub', 'agent_relais', 'agent_transitaire', 'support'] },
   // B5 : only the existing read authorities, no delegated writer or central role.
   communications: { roles: ['admin'], delegated: 'client.read', delegatedRoles: ['market_operator'] },
   markets: { roles: ['admin'], delegated: 'team.read', delegatedRoles: ['market_operator'] },
+  providers: { roles: ['admin'], delegated: ['network.read', 'provider.manage'], delegatedRoles: ['market_operator'] },
   settings: { roles: ['admin'], delegated: 'market_config.read', delegatedRoles: ['market_operator'] },
-  hub: { roles: ['admin', 'agent_hub'], delegated: 'operations.read' },
+  hub: { roles: ['admin', 'agent_hub', 'agent_relais', 'finance', 'sourcing', 'support'], delegated: 'operations.read', delegatedRoles: ['market_operator'] },
   relay: { roles: ['admin', 'agent_relais'], delegated: 'operations.read' },
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
   eco: { roles: ['admin'], delegated: 'pricing.read' },
   // Vue Transitaire minimale : routes/admin-shipping-customs-workspace.js (GET /market/:code, CENTRAL_TRANSIT_ROLES : tout marché ACTIF, sans membership).
   shipping: { roles: ['agent_transitaire'] },
 });
-const CENTRAL_ONLY = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'shipping', 'sourcing', 'catalog', 'stock', 'orders', 'clients',
-  'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
+const CENTRAL_ONLY = Object.freeze(['shipping', 'sourcing',
+  'markets', 'settings', 'communications']);
 const DESTINATION_ORDER = Object.freeze(['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog', 'stock', 'orders',
   'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications']);
 
@@ -44,14 +56,16 @@ const CONTEXTUAL_RULES = Object.freeze({ purchase: { roles: ['admin'] } });
 function contextualFor({ role }) { return Object.entries(CONTEXTUAL_RULES).filter(([, r]) => r.roles.includes(role)).map(([d]) => d); }
 
 /** Fonction pure : destinations autorisées pour (rôle persisté, marchés délégués avec capacités). */
-function destinationsFor({ role, markets, financePosting = false, financeMarkets }) {
+function destinationsFor({ role, markets, sourcingWrite = false, financePosting = false, financeMarkets }) {
   if (!role || role === 'client') return [];
   const held = new Set(markets.flatMap(m => m.capabilities));
   const out = new Set();
   if (role === 'admin') CENTRAL_ONLY.forEach(d => out.add(d));
   for (const [dest, rule] of Object.entries(DESTINATION_RULES)) {
-    if (rule.roles.includes(role) || (rule.delegated && held.has(rule.delegated) && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
+    const delegated = [rule.delegated].flat().some(capability => held.has(capability));
+    if (rule.roles.includes(role) || (delegated && (!rule.delegatedRoles || rule.delegatedRoles.includes(role)))) out.add(dest);
   }
+  if (role === 'sourcing' && sourcingWrite) out.add('sourcing');
   // Projection d'accès au poste Finance, pas une autorité de règlement.
   // Le writer B4 revalide rôle et grant à chaque demande.
   if (role === 'finance') {
@@ -134,8 +148,19 @@ async function getSessionCapabilities(db, { userId }) {
     if (rows[0] && rows[0].is_active) relay = { relais_id: rows[0].id, name: rows[0].name, market_code: rows[0].market_code || null };
   }
   const role = user.role;
-  const destinations = destinationsFor({ role, markets, financePosting, financeMarkets });
-  return { role, central: role === 'admin', relay, markets, destinations, contextual: contextualFor({ role }), financePosting, financeMarkets };
+  const sourcingWrite = ['admin', 'sourcing'].includes(role)
+    && await require('../middleware/require-sourcing-global-authority').hasSourcingGlobalAuthority(userId, db);
+  const destinations = destinationsFor({ role, markets, sourcingWrite, financePosting, financeMarkets });
+  if (['agent_hub', 'agent_relais', 'agent_transitaire'].includes(role)) {
+    const { resolveScope } = require('./action-center-agent-scope');
+    try {
+      await resolveScope({ ...user, id: userId }, db);
+      destinations.push('action');
+    } catch (error) {
+      if (error.status !== 403) throw error;
+    }
+  }
+  return { role, central: role === 'admin', relay, markets, destinations, sourcingWrite, contextual: contextualFor({ role }), financePosting, financeMarkets };
 }
 
 module.exports = { getSessionCapabilities, destinationsFor, contextualFor, CONTEXTUAL_RULES, DESTINATION_RULES, DESTINATION_ORDER };

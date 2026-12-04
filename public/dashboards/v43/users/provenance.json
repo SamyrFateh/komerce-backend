@@ -51,6 +51,7 @@
   "users-query-event": 1,
   "users-create-inert": 1,
   "users-action-inert": 1,
+  "users-local-delegated": 1,
   "users-central-label": 1,
   "users-local-label": 1,
   "users-missing": 1,
@@ -61,5 +62,5 @@
   "users-invite-state": 1
  },
  "headingSha256": "de753a557d121e7749b8547b5c26aff4459bfc06758a10284471dc6b0a9dee48",
- "generatedSha256": "343e52250f767f019d0ddced68e33e11ec085bf0f04cf53cb673e4c2dce0b447"
+ "generatedSha256": "43a25351c1cab4bae371c861d1f3b12f42b5823dcabbe8d6135fb3fd9ffc983c"
 }

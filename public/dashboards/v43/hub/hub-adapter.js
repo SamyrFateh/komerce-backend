@@ -48,9 +48,26 @@
     const rights = { po: $caps.role === 'admin' || $caps.role === 'agent_hub', commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
     return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
+  const BOARD_READERS=Object.freeze(['agent_relais','finance','sourcing','support']);
+  async function boardConsultation(fetchJson,$caps) {
+    if(!$caps)$caps=await fetchJson('/api/market-delegation/session/capabilities');
+    if(!BOARD_READERS.includes($caps.role)||!$caps.destinations?.includes('hub'))return {denied:true};
+    const board=await fetchJson('/api/hub/board');
+    if(board?.scope!=='HUB_GLOBAL'||board.audience==='MARKET_SCOPED'||!Array.isArray(board.orders)||!Array.isArray(board.markets))return {denied:true};
+    const markets=[...new Set(board.markets.filter(code=>/^[A-Z]{2}$/.test(code)))];
+    const fields=['reference','current_phase','current_status','current_expected','current_detail','relay_name','po','supplier','reception','cartons','departure','remaining','remaining_detail'];
+    const safe=value=>typeof value==='string'?value:null;
+    const rows=board.orders.filter(order=>order&&markets.includes(order.market)).map(order=>{
+      const projected=Object.fromEntries(fields.map(key=>[key,safe(order[key])]));
+      return {...projected,market:order.market,phase:projected.current_phase,status:projected.current_status,expected:projected.current_expected};
+    });
+    return {boardOnly:true,markets,rows};
+  }
   async function load(fetchJson, V42 = root.V42Adapter) {
     const $caps = await fetchJson('/api/market-delegation/session/capabilities');
-    if (!Array.isArray($caps.destinations) || !$caps.destinations.includes('hub') || !ACTORS[$caps.role]) return { denied: true, role: $caps.role };
+    if (!Array.isArray($caps.destinations) || !$caps.destinations.includes('hub')) return { denied: true, role: $caps.role };
+    if (BOARD_READERS.includes($caps.role)) return boardConsultation(fetchJson,$caps);
+    if (!ACTORS[$caps.role]) return { denied: true, role: $caps.role };
     // Lecture existante des autorisations de la personne connectée (admin ou agent Hub) ; un échec de lecture laisse les droits « non lus ».
     let $adm = null;
     if ($caps.role === 'admin' || $caps.role === 'agent_hub') { try { $adm = await fetchJson('/api/hub/administration'); } catch (e) { $adm = null; } }
@@ -68,8 +85,8 @@
     const _hub = writeTargets($board, $dossiers, $caps, $adm);
     // « Étiquette vérifiée » = KOMBOX sortie du Hub (DISPATCHED) ; fermée (PACKED) = encore à vérifier : le bouton « Vérifier QR » de la maquette reste actif (l'adaptateur V42 les marquait déjà vérifiées).
     for (const b of state.boxes || []) { const t = _hub.boxes.find(x => x.reference === b.id); if (t && t.state === 'PACKED') b.verified = false; }
-    return { ...state, _context: context($caps), _hub };
+    return { ...state, _context: context($caps), _hub, _recipeOrders: ($board.orders || []).map(o => ({ market:o.market, reference:o.reference })) };
   }
-  const api = { load, context, writeTargets, ACTORS, CONSULT };
+  const api = { load, boardConsultation, context, writeTargets, ACTORS, CONSULT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubAdapter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -33,7 +33,7 @@ pages.hub[1]='Opérations et gestion du Hub, selon les responsabilités.';
 pages.markets[0]='Marchés & responsables';
 const kmDomains=[['decision','Pilotage',['pilot','commerce']],['operations','Opérations',['action','ops','hub','shipping','relay']],['offer','Offre',['sourcing','catalog','stock']],['records','Dossiers',['orders','clients']],['management','Gestion',['eco','cash','markets']],['administration','Administration',['users','settings','providers','docs']]];
 const kmLabel={pilot:'Pilotage',commerce:'Commerce',action:'Alertes & exceptions',ops:'Supervision des opérations',hub:'Hub',shipping:'Expéditions & douane',relay:'Comptoir Relais',sourcing:'Sourcing & import',catalog:'Catalogue',stock:'Stock local & invendus',orders:'Commandes',clients:'Clients',eco:'Prix & économie',cash:'Finance & comptabilité',markets:'Marchés & responsables',users:'Utilisateurs',settings:'Paramètres',providers:'Certifications',docs:'Documentation'};
-function kmNavAllowed(k){if(!rights[role].includes(k))return false;if(k==='ops'&&role==='hub')return false;if(['users','providers','settings'].includes(k)&&role!=='admin')return false;return true;}
+function kmNavAllowed(k){if(!rights[role].includes(k))return false;if(k==='ops'&&role==='hub')return false;return true;}
 function kmNavLabel(k){if(k==='markets'&&isMarketRole())return 'Mon marché';if(k==='relay'&&isMarketRole())return 'Suivi des relais';return kmLabel[k]||pages[k][0];}
 function kmNavGroups(){return kmDomains.map(([id,label,keys])=>({id,label:id==='administration'&&role!=='admin'?'Aide':label,keys:keys.filter(kmNavAllowed)})).filter(d=>d.keys.length);}
 function kmDomainOf(){if(page==='purchase')return ['finance','financeGroup'].includes(role)?'management':role==='sourcing'?'offer':'operations';if(page==='settings'&&isMarketRole())return 'management';if(['users','providers'].includes(page)&&isMarketRole())return 'management';return kmDomains.find(d=>d[2].includes(page))?.[0]||'decision';}
@@ -64,16 +64,37 @@ function options(){
   $('market-label').hidden=codes.length>=2;$('market-label').textContent=codes.length===1?'Marché '+codes[0]:codes.length>1?'':S.marketsAvailable?'Aucun marché affecté':'Périmètre · Non projeté';
 }
 const MODULES={action:['Alertes & exceptions','/dashboards/v43/action/index.html'],hub:['Hub','/dashboards/v43/hub/index.html'],relay:['Comptoir Relais','/dashboards/v43/relay/index.html'],eco:['Prix & économie','/dashboards/v43/eco/index.html'],cash:['Finance & comptabilité','/dashboards/v43/finance/index.html'],ops:['Supervision des opérations','/dashboards/v43/ops/index.html'],shipping:['Expéditions & douane','/dashboards/v43/shipping/index.html'],pilot:['Pilotage','/dashboards/v43/pilot/index.html'],commerce:['Commerce','/dashboards/v43/commerce/index.html'],catalog:['Catalogue','/dashboards/v43/catalog/index.html'],sourcing:['Sourcing & import','/dashboards/v43/sourcing/index.html']};
+MODULES.purchase=['Achats administratifs','/dashboards/v43/purchase/index.html'];
+let purchaseTarget='';
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.data?.type!=='km-v43-purchase-open'||
+    !['orders','action'].includes(page)||event.source!==frames[page]?.contentWindow||!S.contextual?.includes('purchase'))return;
+  const po=event.data.po;
+  if(typeof po!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(po))return;
+  purchaseTarget=po;
+  changePage('purchase');
+});
 MODULES.stock=['Stock local & invendus','/dashboards/v43/stock/index.html'];
 const RECORD_MODULES={orders:['Commandes','/dashboards/v43/orders/index.html'],clients:['Clients','/dashboards/v43/clients/index.html']};
 Object.assign(MODULES,RECORD_MODULES);
-let communicationContext={};
+let communicationContext={}, orderContext=null;
 function sendRecordsMarket(kind){
-  if(RECORD_MODULES[kind])frames[kind]?.contentWindow?.postMessage({type:'km-v43-records-market',market},location.origin);
+  if(RECORD_MODULES[kind])frames[kind]?.contentWindow?.postMessage({
+    type:'km-v43-records-market',market,...(kind==='orders'&&orderContext?orderContext:{})
+  },location.origin);
 }
 window.addEventListener('message',event=>{
   if(event.origin!==location.origin)return;
   const target=event.data?.destination;
+  if(event.data?.type==='km-v43-order-open'&&page==='action'&&event.source===frames.action?.contentWindow&&S.destinations.includes('orders')){
+    const { reference, orderMarket }=event.data;
+    if(typeof reference!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(reference)||
+      typeof orderMarket!=='string'||!S.marketCodes.includes(orderMarket))return;
+    if(!S.central&&!S.capabilities[orderMarket]?.includes('operations.read'))return;
+    orderContext={reference,orderMarket};
+    changePage('orders');
+    return;
+  }
   if(event.data?.type==='km-v43-records-ready'&&RECORD_MODULES[target]&&event.source===frames[target]?.contentWindow)sendRecordsMarket(target);
   if(event.data?.type!=='km-v43-record-communications'||!RECORD_MODULES[page]||event.source!==frames[page]?.contentWindow||
     !S.destinations.includes('communications'))return;
@@ -127,12 +148,18 @@ window.addEventListener('message',event=>{
 
 let compactDestination;
 function showModule(kind){
+  if(kind!=='orders'&&kind!=='purchase'&&kind!=='communications')orderContext=null;
   if(compactDestination!==kind){
     shellHeader.classList.remove('km-market-in-module','km-period-in-module');
     compactDestination=kind;
   }
   $('main').hidden=true;stage.hidden=false;
   if(!frames[kind]){const f=document.createElement('iframe');f.title=MODULES[kind][0];f.className='integrated-frame';f.src=MODULES[kind][1];frames[kind]=f;$('integrated-host').append(f);if(kind==='hub')hubFrame=f;}
+  if(kind==='purchase'){
+    const url=MODULES.purchase[1]+(purchaseTarget?'?po='+encodeURIComponent(purchaseTarget):'');
+    if(frames.purchase.getAttribute('src')!==url)frames.purchase.src=url;
+    purchaseTarget='';
+  }
   for(const [k,f] of Object.entries(frames))f.hidden=k!==kind;
   if(kind==='hub')sendHubMarket();
   if(kind==='catalog')sendCatalogMarket();
@@ -144,7 +171,7 @@ function render(){
   options();
   $('period').value=period;$('period').hidden=!['pilot','commerce'].includes(page);
   $('exception-shortcut').hidden=!rights[role].includes('action');$('exception-shortcut').textContent='Alertes & exceptions';
-  if(MODULES[page]&&S.destinations.includes(page)){showModule(page);}
+  if(MODULES[page]&&(S.destinations.includes(page)||S.contextual?.includes(page))){showModule(page);}
   else{
     stage.hidden=true;$('main').hidden=false;
     compactDestination=null;
@@ -160,7 +187,7 @@ function render(){
   if(navFocus)Array.from(document.querySelectorAll('#nav button, #km-global-navigation button'))
     .find(button=>button.dataset.kmClick===navFocus)?.focus();
 }
-$('market').onchange=e=>{communicationContext={};market=e.target.value;closeDrawer();render()};
+$('market').onchange=e=>{communicationContext={};orderContext=null;market=e.target.value;closeDrawer();render()};
 $('period').onchange=e=>{period=e.target.value;render();sendPeriod()};
 $('overlay').onclick=e=>{if(e.target===$('overlay'))closeDrawer()};
 const shellHeader=document.querySelector('body>header');

@@ -85,6 +85,7 @@ test('acknowledgeByRef is global-only by default', async () => {
   expect(sql).toContain('market_id IS NOT DISTINCT FROM $2::uuid');
   expect(sql).toContain("status = 'open'");
   expect(params).toEqual(['KSG-000001', null]);
+  expect(sql).toContain('RETURNING id, signal_ref, status, updated_at');
   expect(result.signal_ref).toBe('KSG-000001');
 });
 

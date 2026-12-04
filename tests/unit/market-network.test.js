@@ -35,3 +35,10 @@ describe('market-network (Réseau local) — île et rattachement agent', () => 
 });
 
 require('../helpers/canon-market-domain-modules').proveDeniedModule('market-network','KomerceMarketNetwork');
+
+test('modification des coordonnées sur les writers existants et isolation du poste prestataires',()=>{
+ expect(ui).toContain("method: existing?'PUT':'POST'");
+ expect(ui).toContain('if(!providersOnly)try');
+ expect(ui).toContain("renderProviderCreateForm(marketCode,true,refresh,provider)");
+ expect(ui).toContain("renderRelaisCreateForm(marketCode,true,refresh,islandOptions,relais)");
+});

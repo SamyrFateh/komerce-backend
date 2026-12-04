@@ -33,7 +33,7 @@
  *   - GET/POST/PUT/suspend/activate network/providers     → provider.manage (capacité unique)
  */
 (function bootMarketNetwork(global) {
-  function createInstance(root, { embedded = false, selectedMarket = null } = {}) {
+  function createInstance(root, { embedded = false, selectedMarket = null, requestImpl = null, providersOnly = false } = {}) {
 
   let mounting = false;
 
@@ -45,6 +45,7 @@
   }
 
   async function request(url, options = {}) {
+    if(requestImpl)return requestImpl(url,options);
     const response = await global.fetch(url, {
       method: options.method || 'GET',
       credentials: 'include',
@@ -89,11 +90,11 @@
 
   // ── Relais ──────────────────────────────────────────────────────────
 
-  function renderRelaisCreateForm(marketCode, canCreate, refresh, islandOptions = []) {
+  function renderRelaisCreateForm(marketCode, canCreate, refresh, islandOptions = [], existing = null) {
     if (!canCreate) return null;
     const card = el('article', 'kmc-team-invite');
-    card.appendChild(el('strong', '', 'Ajouter un relais'));
-    card.appendChild(el('p', 'kmc-team-help', 'Un relais nouvellement créé est actif immédiatement — vérifiez les coordonnées avant de valider.'));
+    card.appendChild(el('strong', '', existing?'Modifier le relais':'Ajouter un relais'));
+    card.appendChild(el('p', 'kmc-team-help', existing?'Vérifiez les coordonnées avant de modifier.':'Un relais nouvellement créé est actif immédiatement — vérifiez les coordonnées avant de valider.'));
 
     const fields = [
       ['name', 'Nom du relais', true],
@@ -113,6 +114,7 @@
       input.type = 'text';
       input.className = 'kmc-team-input';
       input.required = !!required;
+      if(existing)input.value=existing[key]??'';
       inputs[key] = input;
       wrap.appendChild(span);
       wrap.appendChild(input);
@@ -137,12 +139,13 @@
         option.value = code;
         islandSelect.appendChild(option);
       });
+      if(existing)islandSelect.value=existing.island_code??'';
       wrap.appendChild(islandSelect);
       grid.appendChild(wrap);
     }
     card.appendChild(grid);
 
-    const submit = el('button', 'kmc-workspace-action', 'Créer le relais');
+    const submit = el('button', 'kmc-workspace-action', existing?'Enregistrer les modifications':'Créer le relais');
     submit.type = 'button';
     card.appendChild(submit);
 
@@ -162,17 +165,17 @@
         return;
       }
       submit.disabled = true;
-      submit.textContent = 'Création…';
+      submit.textContent = existing?'Modification…':'Création…';
       result.hidden = true;
       try {
-        await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/network/relais`, {
-          method: 'POST',
+        await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/network/relais`+(existing?'/'+encodeURIComponent(existing.id):''), {
+          method: existing?'PUT':'POST',
           body: {
             name: inputs.name.value.trim(),
             agent_name: inputs.agent_name.value.trim(),
             phone: inputs.phone.value.trim(),
             address: inputs.address.value.trim(),
-            ...(islandSelect ? { island_code: islandSelect.value } : { island: inputs.island.value.trim() || undefined }),
+            ...(islandSelect ? { island_code: islandSelect.value } : { island: inputs.island.value.trim() || (existing?'':undefined) }),
           },
         });
         await refresh();
@@ -180,14 +183,14 @@
         result.hidden = false;
         result.textContent = `${error.message}${error.code ? ` · ${error.code}` : ''}`;
         submit.disabled = false;
-        submit.textContent = 'Créer le relais';
+        submit.textContent = existing?'Enregistrer les modifications':'Créer le relais';
       }
     });
 
     return card;
   }
 
-  function renderRelaisItem(relais, marketCode, canUpdate, canSuspend, refresh, agents = []) {
+  function renderRelaisItem(relais, marketCode, canUpdate, canSuspend, refresh, agents = [], islandOptions = [], canInvite = false) {
     const card = el('article', 'kmc-team-member');
     const head = el('div', 'kmc-team-member-head');
     const copy = el('div', 'kmc-team-member-copy');
@@ -197,6 +200,28 @@
     head.appendChild(pill(relais.is_active ? 'Actif' : 'Suspendu', relais.is_active));
     card.appendChild(head);
 
+    if(canUpdate){const edit=el('details');edit.appendChild(el('summary','','Modifier les coordonnées'));edit.appendChild(renderRelaisCreateForm(marketCode,true,refresh,islandOptions,relais));card.appendChild(edit);}
+    if (relais.is_active && canInvite && requestImpl) {
+      const form=el('details');form.appendChild(el('summary','','Inviter un nouvel agent relais'));
+      const inputs={};
+      for(const [key,label,type] of [['full_name','Nom complet','text'],['email','Email professionnel','email'],['phone','Téléphone (facultatif)','tel']]){
+        const wrap=el('label','kmc-team-capability',label),input=global.document.createElement('input');
+        input.type=type;input.className='kmc-team-input';wrap.appendChild(input);form.appendChild(wrap);inputs[key]=input;
+      }
+      const submit=el('button','kmc-workspace-action','Créer et inviter'),status=el('p','kmc-team-help');
+      submit.type='button';status.setAttribute('role','status');
+      submit.addEventListener('click',async()=>{
+        const body=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
+        if(!body.full_name||!body.email||!global.confirm('Créer uniquement un agent pour le relais '+relais.name+' ? Le destinataire choisira son mot de passe.'))return;
+        submit.disabled=true;
+        try{
+          const result=await request('/api/market-delegation/markets/'+encodeURIComponent(marketCode)+'/network/relais/'+encodeURIComponent(relais.id)+'/agents/invite',{method:'POST',body});
+          global.alert(result.invitation_sent===true?'Identité créée et invitation confiée au service email. Réception non prouvée.':'Identité créée. Envoi de l’invitation non confirmé ; faire vérifier par l’Admin, sans recréer le compte.');
+          await refresh();
+        }catch(e){status.textContent=e.message;submit.disabled=false;}
+      });
+      form.appendChild(submit);form.appendChild(status);card.appendChild(form);
+    }
     if (relais.is_active && canUpdate && agents.length) {
       const row = el('div', 'kmc-team-form-row');
       const select = global.document.createElement('select');
@@ -253,10 +278,10 @@
 
   // ── Prestataires ────────────────────────────────────────────────────
 
-  function renderProviderCreateForm(marketCode, canManage, refresh) {
+  function renderProviderCreateForm(marketCode, canManage, refresh, existing = null) {
     if (!canManage) return null;
     const card = el('article', 'kmc-team-invite');
-    card.appendChild(el('strong', '', 'Ajouter un prestataire'));
+    card.appendChild(el('strong', '', existing?'Modifier le prestataire':'Ajouter un prestataire'));
 
     const row = el('div', 'kmc-team-form-row');
     const name = global.document.createElement('input');
@@ -267,11 +292,12 @@
     phone.type = 'text';
     phone.className = 'kmc-team-input';
     phone.placeholder = 'Téléphone';
+    if(existing){name.value=existing.name??'';phone.value=existing.phone??'';}
     row.appendChild(name);
     row.appendChild(phone);
     card.appendChild(row);
 
-    const submit = el('button', 'kmc-workspace-action', 'Ajouter');
+    const submit = el('button', 'kmc-workspace-action', existing?'Enregistrer les modifications':'Ajouter');
     submit.type = 'button';
     card.appendChild(submit);
 
@@ -286,11 +312,11 @@
         return;
       }
       submit.disabled = true;
-      submit.textContent = 'Ajout…';
+      submit.textContent = existing?'Modification…':'Ajout…';
       result.hidden = true;
       try {
-        await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/network/providers`, {
-          method: 'POST',
+        await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/network/providers`+(existing?'/'+encodeURIComponent(existing.id):''), {
+          method: existing?'PUT':'POST',
           body: { name: name.value.trim(), phone: phone.value.trim() },
         });
         await refresh();
@@ -298,7 +324,7 @@
         result.hidden = false;
         result.textContent = `${error.message}${error.code ? ` · ${error.code}` : ''}`;
         submit.disabled = false;
-        submit.textContent = 'Ajouter';
+        submit.textContent = existing?'Enregistrer les modifications':'Ajouter';
       }
     });
 
@@ -322,6 +348,7 @@
     card.appendChild(head);
 
     if (canManage) {
+      const edit=el('details');edit.appendChild(el('summary','','Modifier les coordonnées'));edit.appendChild(renderProviderCreateForm(marketCode,true,refresh,provider));card.appendChild(edit);
       const actions = el('div', 'kmc-team-actions');
       if (provider.status !== 'active') {
         const activate = el('button', 'kmc-workspace-action is-secondary', 'Activer');
@@ -368,8 +395,8 @@
       if (!marketCode) return;
 
       let relaisData = null;
-      let relaisError = null;
-      try {
+      let relaisError = providersOnly ? 'absent' : null;
+      if(!providersOnly)try {
         relaisData = await request(`/api/market-delegation/markets/${encodeURIComponent(marketCode)}/network/relais`);
       } catch (error) {
         if (error.status === 403) relaisError = 'absent';
@@ -392,8 +419,8 @@
       const section = el('section', 'kmc-section kmc-team-section');
       section.id = 'market-network';
       section.dataset.marketNetwork = '';
-      section.appendChild(el('h2', 'kmc-section-title', 'Réseau local'));
-      section.appendChild(el('p', 'kmc-workspace-note', 'Relais et prestataires rattachés à ce Market ID. Un relais suspendu reste dans l’historique mais ne reçoit plus de nouvelles affectations.'));
+      section.appendChild(el('h2', 'kmc-section-title', providersOnly?'Prestataires':'Réseau local'));
+      section.appendChild(el('p', 'kmc-workspace-note', providersOnly?'Prestataires rattachés à ce marché.':'Relais et prestataires rattachés à ce Market ID. Un relais suspendu reste dans l’historique mais ne reçoit plus de nouvelles affectations.'));
 
       const refresh = async () => {
         section.remove();
@@ -423,7 +450,7 @@
 
         const list = el('div', 'kmc-team-list');
         if (!(relaisData.relais || []).length) list.appendChild(el('div', 'kmc-team-empty', 'Aucun relais dans ce Market ID.'));
-        (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents)));
+        (relaisData.relais || []).forEach(r => list.appendChild(renderRelaisItem(r, marketCode, canUpdate, canSuspend, refresh, agents, relaisData.island_options || [],relaisData.can_invite_agent===true)));
         section.appendChild(list);
       } else if (relaisError && relaisError !== 'absent') {
         section.appendChild(el('div', 'kmc-team-empty', `${relaisError.message}${relaisError.code ? ` · ${relaisError.code}` : ''}`));
@@ -466,9 +493,9 @@
   }
 
   global.KomerceMarketNetwork = Object.freeze({
-    mount: ({ root, marketCode = null } = {}) => {
+    mount: ({ root, marketCode = null, requestImpl = null, providersOnly = false } = {}) => {
       if (!root) throw new Error('market-network_root_missing');
-      return createInstance(root, { embedded: true, selectedMarket: marketCode }).mount();
+      return createInstance(root, { embedded: true, selectedMarket: marketCode, requestImpl, providersOnly }).mount();
     },
   });
   const standalone = global.document && global.document.getElementById('market-autonomy-root');

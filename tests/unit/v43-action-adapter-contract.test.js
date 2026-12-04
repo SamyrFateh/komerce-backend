@@ -93,3 +93,89 @@ describe('Alertes V43 : périmètre, refus, Non projeté, lecture seule', () => 
     expect(src('scripts/v43-front/action-adapter.js')).not.toMatch(/method:|POST|PUT|PATCH|DELETE|localStorage/);
   });
 });
+
+test('le périmètre délégué action exige la capacité sur le marché choisi', async () => {
+  const session = caps('market_operator', { markets: [
+    { market_code: 'CG', capabilities: ['team.read'] },
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] });
+  expect(adapter.scopesFor(session)).toEqual(['KM']);
+  const calls = [];
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    return session;
+  }, { market: 'CG' });
+  expect(state.denied).toBe(true);
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+});
+
+describe('preuve du signal après mutation', () => {
+  const request = { role:'market_operator', market:'KM', ref:'KSG-000001', expected:'resolved', actor:'acteur-1', receiptVersion:'2026-01-01T10:00:00Z' };
+  const session = { role:request.role, destinations:['action'], markets:[{market_code:'KM',capabilities:['dashboard.market.read']}] };
+  function page(offset, total, signals) {
+    return { scope:{market:{code:'KM'}}, pagination:{offset,total}, signals };
+  }
+
+  test('relit la référence exacte sur une page suivante', async () => {
+    const read=jest.fn().mockResolvedValueOnce({id:request.actor,role:request.role}).mockResolvedValueOnce(session)
+      .mockResolvedValueOnce(page(0,2,[{signal_ref:'KSG-000002',status:'resolved'}]))
+      .mockResolvedValueOnce(page(1,2,[{signal_ref:request.ref,status:'resolved',updated_at:request.receiptVersion}])).mockResolvedValueOnce({id:request.actor,role:request.role});
+    await expect(adapter.verifySignal(read,request)).resolves.toBe('confirmed');
+    expect(read.mock.calls[3][0]).toContain('offset=1&status=resolved');
+  });
+
+  test.each([
+    [page(0,0,[]),'absent'],
+    [page(0,1,[{signal_ref:request.ref,status:'open'}]),'different'],
+    [page(1,1,[{signal_ref:request.ref,status:'resolved'}]),'uncertain'],
+  ])('une lecture incomplète ou divergente ne confirme pas la mutation', async (payload, outcome) => {
+    const read=jest.fn().mockResolvedValueOnce({id:request.actor,role:request.role}).mockResolvedValueOnce(session).mockResolvedValueOnce(payload);
+    await expect(adapter.verifySignal(read,request)).resolves.toBe(outcome);
+  });
+
+  test('distingue la révocation de session et le refus de la lecture', async () => {
+    const revoked=jest.fn().mockResolvedValueOnce({id:request.actor,role:request.role}).mockResolvedValue({...session,destinations:[]});
+    await expect(adapter.verifySignal(revoked,request)).resolves.toBe('refused');
+    expect(revoked).toHaveBeenCalledTimes(2);
+    const denied=jest.fn().mockResolvedValueOnce({id:request.actor,role:request.role}).mockResolvedValueOnce(session).mockRejectedValueOnce(Object.assign(Error('Refus'),{status:403}));
+    await expect(adapter.verifySignal(denied,request)).resolves.toBe('refused');
+  });
+});
+
+test('un report relu avec une autre échéance ne confirme pas l’accusé reçu', async () => {
+  const role = 'market_operator';
+  const read = jest.fn().mockResolvedValueOnce({id:'agent',role}).mockResolvedValueOnce({ role, destinations: ['action'], markets: [
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+  ] }).mockResolvedValueOnce({scope:{market:{code:'KM'}},pagination:{offset:0,total:1},signals:[
+    {signal_ref:'KSG-000001',status:'snoozed',snoozed_until:'2026-12-04T21:00:00Z'},
+  ]});
+  await expect(adapter.verifySignal(read,{market:'KM',role,actor:'agent',ref:'KSG-000001',expected:'snoozed',
+    snoozedUntil:'2026-12-04T22:00:00Z'})).resolves.toBe('different');
+  expect(read.mock.calls[2][0]).toContain('status=snoozed');
+});
+
+test('le Relais utilise exclusivement son lecteur agent et retrouve un report exact', async () => {
+ const role='agent_relais';
+ const session={role,destinations:['action']};
+ const deadline=new Date(Date.now()+3600000).toISOString();
+ const updated=new Date().toISOString();
+ const page={role,signals:[{signal_ref:'KSG-000003',status:'snoozed',snoozed_until:deadline,updated_at:updated,actions:[]}],
+  pagination:{offset:0,total:1}};
+ const read=jest.fn().mockResolvedValueOnce({id:'agent',role}).mockResolvedValueOnce(session).mockResolvedValueOnce(page).mockResolvedValueOnce({id:'agent',role});
+ await expect(adapter.verifySignal(read,{market:'—',role,actor:'agent',receiptVersion:updated,ref:'KSG-000003',expected:'snoozed',snoozedUntil:deadline})).resolves.toBe('confirmed');
+ expect(read.mock.calls[2][0]).toBe('/api/agent/action-center?limit=100&offset=0&status=snoozed');
+ const load=jest.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(page);
+ await expect(adapter.load(load)).resolves.toMatchObject({agent:true,role,scopes:[]});
+ expect(load.mock.calls[1][0]).toBe('/api/agent/action-center');
+});
+
+test('un report échu ne confirme jamais un accusé même avec une échéance identique', async () => {
+  const role='agent_relais', actor='agent', ref='KSG-000001';
+  const date='2020-01-01T00:00:00Z';
+  const read=jest.fn().mockResolvedValueOnce({id:actor,role})
+    .mockResolvedValueOnce({role,destinations:['action']})
+    .mockResolvedValueOnce({role,pagination:{offset:0,total:1},signals:[
+      {signal_ref:ref,status:'snoozed',snoozed_until:date,updated_at:date},
+    ]});
+  await expect(adapter.verifySignal(read,{market:'KM',role,actor,ref,expected:'snoozed',snoozedUntil:date,receiptVersion:date})).resolves.toBe('different');
+});

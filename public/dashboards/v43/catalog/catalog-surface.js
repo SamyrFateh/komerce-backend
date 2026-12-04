@@ -14,7 +14,7 @@ const factories={
   const pick = (obj, keys) => Object.fromEntries(keys.map(k => [k, value(obj && obj[k])]));
   const allowed = caps => !!(caps && (caps.destinations || []).includes('catalog'));
   const globalAllowed = caps => allowed(caps) && caps.role === 'admin';
-  const scopes = caps => allowed(caps) ? (caps.markets || []).map(m => m.market_code) : [];
+  const scopes = caps => allowed(caps) ? (caps.markets || []).filter(m => globalAllowed(caps) || m.capabilities?.includes('catalog.read')).map(m => m.market_code) : [];
   const row = p => pick(p, ['record_kind','product_ref','candidate_ref','name','description','name_source','description_source','image_url','supplier_name','supplier_product_id','supplier_category','economic_category_key','boutique_category_key','boutique_subcategory_key','boutique_category_label','boutique_subcategory_label','lifecycle_status','work_status','operator_group','requires_arbitration','active_media_count','media_status','updated_at','supplier_name_original','supplier_description','source_locale','content_source','candidate_state','sourcing_decision','issues','approval_audited']);
   const taxonomy = c => ({ ...pick(c,['key','label','is_active','customs_category_key']), subcategories: Array.isArray(c.subcategories) ? c.subcategories.map(s => pick(s,['key','label','is_active'])) : null });
   const groups = s => pick(s,['correction','review','validated','processing','excluded']);
@@ -45,8 +45,8 @@ const factories={
   }
   const rows = (items, project) => Array.isArray(items) ? items.map(project) : null;
   const section = (obj, keys) => obj && typeof obj === 'object' ? pick(obj, keys) : null;
-  const exposureRow = x => pick(x, ['product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
-  const reviewRow = x => pick(x, ['product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
+  const exposureRow = x => pick(x, ['product_id','product_ref','product_name','sku','category','subcategory','image_url','is_available','needs_review','commercial_exposure','decided_at','decision_recorded']);
+  const reviewRow = x => pick(x, ['product_id','product_ref','product_name','description','sku','category','subcategory','image_url','stock','is_available','media_count','updated_at']);
   const readyRow = x => ({ ...pick(x, ['product_ref','product_name','sku','category','subcategory','catalog_state','decision_recorded','commercial_exposure','exposure_enabled','local_price_active','local_price_status','variable_cost_local','landed_relay_cost_local','minimum_safe_price_local','economic_reference_local','contribution_at_proposed_local','can_approve','bulk_eligible','blocker']),
     proposed: section(x.proposed_price,['amount','currency','source']), decision:section(x.decision_state,['key','label','tone']), corridor:section(x.corridor,['status','confidence','sample_count','low','target','high','currency','viability','viability_label']) });
   function buildMarket(market, data) {
@@ -54,8 +54,9 @@ const factories={
     const ready = data.ready_to_sell;
     const scopedReady = ready && ready.market && ready.market.code === market && ready.market.currency === data.market.currency ? ready : null;
     return {denied:false, scope:'market', market:pick(data.market,['code','name','currency']), available:true,
+      canExpose:Array.isArray(data.actor_capabilities)&&data.actor_capabilities.includes('catalog.expose'),
       summary:section(data.summary,['catalog_products','exposed_products','hidden_products','decided_products','undecided_products','explicit_hidden_products','exposed_needs_review','exposure_pct','incoming_products']),
-      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),items:rows(data.review_queue.items,reviewRow)} : null,
+      exposure:rows(data.exposure,exposureRow), review:data.review_queue ? {total:value(data.review_queue.total),page:section(data.review_queue.pagination,['offset','limit','total','has_more']),items:rows(data.review_queue.items,reviewRow)} : null,
       ready:scopedReady ? { items:rows(scopedReady.items,readyRow), page:section(scopedReady.pagination,['offset','limit','total','has_more']), pageCounts:section(scopedReady.summary,['total','ready','review','blocked','bulk_eligible']) } : null };
   }
   function buildDossier(caps, ref, d) {
@@ -102,7 +103,7 @@ const factories={
     try {return buildRefinery(caps,await fetchJson(GLOBAL+'?'+params));}
     catch(e){if(e&&[401,403].includes(e.status))return {denied:true};throw e;}
   }
-  async function loadMarket(fetchJson, market, filters={}) {
+  async function loadMarketPayload(fetchJson, market, filters={}) {
     const caps = await fetchJson(CAPS);
     if(!scopes(caps).includes(market)) return {denied:true};
     try {
@@ -111,11 +112,57 @@ const factories={
       const params=new URLSearchParams();
       if(Number.isSafeInteger(filters.page)&&filters.page>=1) params.set('price_page',String(Math.min(10000,filters.page)));
       if(typeof filters.search==='string'&&filters.search.trim()) params.set('price_search',filters.search.trim().slice(0,120));
+      if(Number.isSafeInteger(filters.reviewPage)&&filters.reviewPage>=1) params.set('review_page',String(Math.min(10000,filters.reviewPage)));
+      if(typeof filters.reviewSearch==='string'&&filters.reviewSearch.trim()) params.set('review_search',filters.reviewSearch.trim().slice(0,120));
       const data = await fetchJson(MARKET+encodeURIComponent(market)+'/catalog/exposure'+(params.size?'?'+params:''));
-      return buildMarket(market,data);
+      return data?.market?.code===market ? data : {denied:true};
     } catch(e) { if(e && [401,403].includes(e.status)) return {denied:true}; throw e; }
   }
-  const api = {buildGlobal,loadGlobal,buildMarket,loadMarket,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
+  async function loadMarket(fetchJson,market,filters={}) {
+    const data=await loadMarketPayload(fetchJson,market,filters);
+    return data?.denied?data:buildMarket(market,data);
+  }
+  async function verifyPrice(fetchJson,{market,row,amount,exposed}) {
+    if(!row?.product_ref||!productId(row.product_id)||!Number.isFinite(amount)||amount<=0)return false;
+    for(let page=1;page<=10;page++){
+      const data=await loadMarketPayload(fetchJson,market,{page,search:row.product_ref});
+      const q=data?.ready_to_sell;
+      if(data?.denied||q?.market?.code!==market||q.market.currency!==data.market.currency||!Array.isArray(q.items))return false;
+      const found=q.items.find(item=>item.product_ref===row.product_ref&&item.product_id===row.product_id);
+      if(found)return found.local_price_active===true&&found.local_price_status==='LOCAL_ACTIVE'
+        &&found.proposed_price?.currency===data.market.currency&&Number(found.proposed_price.amount)===amount
+        &&found.exposure_enabled===exposed;
+      if(q.pagination?.has_more!==true)return false;
+    }
+    return false;
+  }
+  const productId = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+  function decisionTarget(state, id, action) {
+    if (!state?.available || state.scope !== 'market' || !state.canExpose || !productId(id)) return null;
+    if (action === 'validate') return state.review?.items?.find(row => row.product_id === id) || null;
+    if (action !== 'enable' && action !== 'disable') return null;
+    return state.exposure?.find(row => row.product_id === id && (row.decision_recorded === false
+      || row.commercial_exposure === (action === 'enable' ? 'DISABLED' : 'ENABLED'))) || null;
+  }
+  async function decide(fetchJson, requestJson, { market, id, action, filters }) {
+    const current = await loadMarket(fetchJson, market, filters);
+    if (!decisionTarget(current, id, action)) return { refused:true, current };
+    const base = MARKET + encodeURIComponent(market) + '/catalog/';
+    const expected = action === 'disable' ? 'DISABLED' : 'ENABLED';
+    const target = encodeURIComponent(id);
+    let feedback = '';
+    try {
+      if (action === 'validate') await requestJson(base + 'review/' + target + '/validate', 'POST', {});
+      else await requestJson(base + 'exposure/' + target, 'PUT', { commercial_exposure: expected });
+    } catch (error) {
+      feedback = error.status >= 400 && error.status < 500 ? 'Action refusée. ' + error.message : 'Réponse de la décision indisponible.';
+    }
+    const refreshed = await loadMarket(fetchJson, market, filters);
+    const confirmed = refreshed.exposure?.some(row => row.product_id === id
+      && row.decision_recorded === true && row.commercial_exposure === expected) === true;
+    return { confirmed, feedback, current:refreshed };
+  }
+  const api = {decisionTarget,decide,scopes,buildGlobal,loadGlobal,buildMarket,loadMarket,loadMarketPayload,verifyPrice,buildDossier,loadDossier,buildQuality,buildRefinery,loadRefinery,query};
   if(typeof module !== 'undefined' && module.exports) module.exports=api; else root.V43CatalogAdapter=api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -201,16 +248,14 @@ function make(s,{tab,canGlobal=false}={}) {
  rows:t=>Array.isArray(list(t))?list(t).map(r=>[val(r.product_ref),val(r.product_name),code,state(r,t)]):[],
  empty:t=>Array.isArray(list(t))?'Aucun dossier dans ce périmètre.':NP+' : lecture indisponible pour cet onglet.',
  // The additional server facts are outside the mock. No relabelling a proposal as an active price.
- other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incoming:s.review?.items,incomingTotal:s.review?.total})};
+ other:()=>({currency:s.market.currency,summary:s.summary,readyPage:s.ready?.page,readyCounts:s.ready?.pageCounts,prices:Array.isArray(s.ready?.items)?s.ready.items.map(r=>[val(r.product_ref),price(r.proposed),val(r.local_price_status),yes(r.local_price_active),val(r.decision?.label)]):null,incomingPage:s.review?.page,incoming:s.review?.items,incomingTotal:s.review?.total})};
 }
 module.exports={make,NP,esc,tabs};
 
 },
 "./catalog-surface":function(module,exports,require){
 'use strict';
-// Read-only composition of extracted body modules. No business mutations, no
-// storage and no dependency on legacy dashboards. Non-mock projections are
-// collected separately under Autres actions, not inserted as extra nav tabs.
+// Composition of extracted modules with the market catalogue decisions under Autres actions.
 const A=require('./catalog-adapter');const R=require('./catalog-reference-reader');
 const D=require('./catalog-dossier-reader');const M=require('./catalog-market-reader');
 const registry=require('./catalog-reference.generated');const dossier=require('./catalog-dossier.generated');const shell=require('./catalog-market.generated');
@@ -218,12 +263,34 @@ const {esc,NP}=R;const v=x=>esc(x==null||x===''?NP:x);
 function table(head,rows){return '<div class="sheet"><table class="table"><thead><tr>'+head.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+(Array.isArray(rows)?rows.map(r=>'<tr>'+r.map(c=>'<td>'+v(c)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+head.length+'">Aucun résultat</td></tr>':'<tr><td colspan="'+head.length+'">'+NP+'</td></tr>')+'</tbody></table></div>';}
 const panel=(title,body)=>'<section class="panel"><h2>'+esc(title)+'</h2>'+body+'</section>';
 const refuse=()=>'<div class="note" role="alert">Accès refusé ou lecture indisponible.</div>';
-const details=x=>'<details><summary>Autres actions</summary>'+x+'</details>';
+const details=(x,open=false)=>'<details'+(open?' open':'')+'><summary>Autres actions</summary>'+x+'</details>';
 function refinery(s){if(!s||s.denied||!s.available||s.scope!=='refinery')return panel('Raffinerie · diagnostic',refuse());const c=s.coverage||{};return panel('Raffinerie · diagnostic en lecture seule',table(['Indicateur','Population'],[['File de préparation',c.in_approval_queue],['Brouillons non préparés',c.unprepared_candidates],['Produits actifs à revoir',c.active_recheck]])+table(['Référence','Produit','Motif'],s.unprepared?.map(r=>[r.product_ref,r.name,r.reason?.label]))+table(['Référence','Produit','État'],s.recheck?.map(r=>[r.product_ref,r.name,r.work_status]))+table(['Référence','Produit','Certifié techniquement'],s.approval?.map(r=>[r.product_ref,r.name,r.certification?.certified===true?'Oui':r.certification?.certified===false?'Non':null])));}
 function renderGlobal(s,{ui={},product=null,refineryData=null}={}){if(!s||s.denied||!s.available||s.scope!=='global')return {body:refuse(),others:''};const E=R.make(s,ui), g=registry(E);let rendered=null;
  if(product){try{const e=D.make(s,product,product.productRef,ui);rendered=dossier(e).dossier(e.p);}catch{return {body:refuse(),others:''};}}
  const wrap=shell({esc,cg:{tab:ui.tab==='taxonomy'?'taxonomy':'registry'},registry:g.registry,taxonomy:g.taxonomy,dossier:()=>rendered});return {body:wrap.global(),others:refineryData?details(refinery(refineryData)):''};}
-function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(panel('Prix proposés · distincts des prix actifs',table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])))};}
+function marketDecisions(state){
+ if(!state.canExpose)return '';
+ const button=(row,action,label)=>A.decisionTarget(state,row.product_id,action)
+   ? '<button class="link" data-market-decision="'+action+'" data-product-id="'+esc(row.product_id)+'">'+label+'</button>' : '';
+ const rows=(state.exposure||[]).flatMap(row=>row.decision_recorded===false?[[row,'enable'],[row,'disable']]:[[row,row.commercial_exposure==='ENABLED'?'disable':'enable']])
+   .map(([row,action])=>[row,button(row,action,action==='enable'?'Exposer':'Masquer')]).filter(([,control])=>control);
+ const incoming=(state.review?.items||[]).map(row=>[row,button(row,'validate','Valider pour le marché')]).filter(([,control])=>control);
+ const items=(entries)=>entries.map(([row,control])=>'<li>'+v(row.product_name)+' · '+v(row.product_ref)+' '+control+'</li>').join('');
+ if(!rows.length&&!incoming.length)return '';
+ return panel('Décisions du catalogue marché','<p role="status" data-catalog-decision-feedback></p><ul>'+items(incoming)+items(rows)+'</ul>');
+}
+function queueControls(page,search,kind,label){
+ if(!page||!Number.isSafeInteger(page.limit)||page.limit<1||!Number.isSafeInteger(page.offset)
+    ||page.offset<0||page.offset%page.limit)return '';
+ const current=page.offset/page.limit+1;
+ return '<form data-catalog-queue-search="'+kind+'"><label>'+label+' <input name="search" maxlength="120" value="'+esc(search||'')+'"></label><button type="submit">Rechercher</button></form>'
+   +'<div aria-label="Pagination">'
+   +(current>1?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current-1)+'">Précédente</button>':'')
+   +'<span>Page '+current+'</span>'
+   +(page.has_more===true&&current<10000?'<button type="button" data-catalog-queue="'+kind+'" data-catalog-queue-page="'+(current+1)+'">Suivante</button>':'')
+   +'</div>';
+}
+function renderMarket(s,ui={}){if(!s||s.denied||!s.available||s.scope!=='market')return {body:refuse(),others:''};const E=M.make(s,ui),m=shell(E),d=E.other();return {body:m.back()+m.market(),others:details(marketDecisions(s)+panel('Prix proposés · distincts des prix actifs',queueControls(d.readyPage,ui.priceSearch,'price','Rechercher un prix')+table(['Référence','Proposition','Statut prix local','Prix actif','Décision'],d.prices))+panel('Produits entrants',queueControls(d.incomingPage,ui.reviewSearch,'review','Rechercher un produit entrant')+table(['Référence','Produit'],d.incoming?.map(r=>[r.product_ref,r.product_name]))+ '<p>Total de la file : '+v(d.incomingTotal)+'</p>')+panel('Pagination de la lecture des prix',table(['Indicateur','Valeur'],[['Population totale',d.readyPage?.total],['Lignes de cette page',d.readyCounts?.total],['Prêts sur cette page',d.readyCounts?.ready],['À revoir sur cette page',d.readyCounts?.review],['Bloqués sur cette page',d.readyCounts?.blocked]])),ui.priceOpen===true)};}
 async function load(fetchJson,req={}){
  if(req.mode==='market'){const s=await A.loadMarket(fetchJson,req.market,req.filters);return renderMarket(s,{...req.ui,canGlobal:false});}
  const s=await A.loadGlobal(fetchJson,req.filters);if(s.denied||!s.available)return {body:refuse(),others:''};
@@ -288,4 +355,5 @@ return {market,global,back};
 const cache=Object.create(null);
 function load(id){if(!Object.hasOwn(factories,id))throw Error("Unknown module "+id);if(!cache[id]){const m={exports:{}};cache[id]=m;factories[id](m,m.exports,load);}return cache[id].exports;}
 window.V43CatalogSurface=load("./catalog-surface");
+window.V43CatalogAdapter=load("./catalog-adapter");
 })();

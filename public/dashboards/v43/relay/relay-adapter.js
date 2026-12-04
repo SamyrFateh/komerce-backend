@@ -81,15 +81,25 @@
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],
       _context: { consultation: CONSULT[$caps.role] !== false, market: 'KM' },
       _relay: { orders: rows, names, label, currency: currencies.size === 1 ? [...currencies][0] : null, cashLabel, cashCount: kpi ? kpi.cash_a_encaisser : null,
-        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, marketCodes: marketCodes($caps, scoped), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
+        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, marketCodes: marketCodes($caps), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
-  async function load(fetchJson) {
+  async function load(fetchJson, context) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
-    const orders = await fetchJson('/api/relay/orders?limit=50');
+    let orders = await fetchJson('/api/relay/orders?limit=50');
     const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
+    if (context) {
+      const { market, order } = context;
+      if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
+      const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
+        + '&reference=' + encodeURIComponent(order) + '&limit=100');
+      const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
+      if (!exact) return { denied: true };
+      const others = (orders.orders || []).filter($o => $o.market_code !== market || $o.reference !== order);
+      orders = { ...orders, orders: [exact, ...others] };
+    }
     const details = {};
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
     for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));
@@ -98,7 +108,7 @@
     const custody = {};
     for (const code of (caps.markets || []).map($m => $m.market_code)) custody[code] = await optional('/api/market-delegation/markets/' + encodeURIComponent(code) + '/cash-custody');
     const base = '/api/admin/workspaces/operations/market/';
-    const codes = marketCodes(caps, (orders.orders || []).filter($o => inScope(caps, $o)));
+    const codes = marketCodes(caps);
     const workspaces = {}, shipments = {};
     for (const code of codes) {
       workspaces[code] = await optional(base + encodeURIComponent(code));
@@ -108,7 +118,7 @@
   }
 
   /** Marchés à lire : l'agent relais n'a que le marché de son relais affecté (caps.relay.market_code, lu serveur) ; admin / market_operator : leurs marchés autorisés. */
-  function marketCodes(caps, scoped) {
+  function marketCodes(caps) {
     return caps.role === 'agent_relais' ? (caps.relay && caps.relay.market_code ? [caps.relay.market_code] : []) : [...new Set((caps.markets || []).map($m => $m.market_code))];
   }
   const OPS = '/api/admin/workspaces/operations/market/';
