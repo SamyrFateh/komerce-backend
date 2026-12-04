@@ -158,6 +158,7 @@ async function listCandidates(focusedCandidateRef = null) {
             sc.supplier_delay_days,
             sc.weight_kg,
             sc.komerce_category,
+            sc.commercial_taxonomy_review,
             sc.estimated_weight_kg,
             sc.estimated_volume_m3,
             sc.purchase_price_kmf,

@@ -10,7 +10,7 @@
   // Rôle serveur -> [clé de présentation de la maquette, libellé]. Présentation seule : aucun droit n'en découle.
   const ROLE_MAP = Object.freeze({
     admin: ['admin', 'Direction / admin'], market_operator: ['market', 'Responsable marché'], agent_hub: ['agent', 'Agent Hub'],
-    agent_relais: ['relay', 'Agent relais'], agent_transitaire: ['transit', 'Transitaire'], finance: ['finance', 'Finance'],
+    agent_relais: ['relay', 'Agent relais'], agent_transitaire: ['transit', 'Transitaire'], finance: ['finance', 'Finance'], sourcing: ['sourcing', 'Sourcing'],
   });
   function build({ me, caps }) {
     const mapped = caps && ROLE_MAP[caps.role];
