@@ -31,17 +31,18 @@ test('changement de marché : une ancienne réponse ne peut réafficher le premi
 test('les gestionnaires montés dans le dossier marché réutilisent les dépendances canoniques',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/markets/index.html'),'utf8');
  for(const script of ['admin-context','market-team','market-network']){
-  expect(html).toContain('/dashboards/canonical/js/'+script+'.js');
+  expect(html).not.toContain('/dashboards/canonical/js/'+script+'.js');
+  expect(src).toContain(script);
  }
  expect(src).toContain('component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind===\'provider\'})');
 });
 
 test('le poste Utilisateurs réutilise le composant canonique et revalide le grant',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/users/index.html'),'utf8');
- expect(html).toContain('/dashboards/canonical/js/users-admin.js');
- expect(html).toContain('/dashboards/canonical/js/decision-primitives.js');
+ expect(html).not.toContain('/dashboards/canonical/js/users-admin.js');
+ expect(src).toContain("['decision-primitives','users-admin']");
  expect(src).toContain("await fetchJson('/api/admin/users/markets')");
- expect(src).toContain('await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
+ expect(src).toContain('await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true})');
  expect(src).toContain('root.isConnected');
 });
 

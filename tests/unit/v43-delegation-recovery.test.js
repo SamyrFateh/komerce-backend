@@ -21,7 +21,7 @@ function manager(shared){
  const before={market:{code:'KM'},assignment_id:assignment,actor_capabilities:['team.invite'],members:[],invitations:[]};
  const invitation={id,status:'PENDING',email:user.email,requested_capabilities:user.capabilities};
  let sent=false;
- const window={KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:shared.storage,navigator:{locks:shared.locks},crypto:{randomUUID:()=>operation}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:shared.storage,navigator:{locks:shared.locks},crypto:{randomUUID:()=>operation}};
  const fetch=async(url,o)=>{
   if(url==='/api/auth/me')return response({id:currentActor,role:'market_operator'});
   if(o.method==='POST'){posts++;sent=true;if(mode==='lost')throw Error('lost');return response({success:true,kind:'invitation',invitation});}
@@ -80,7 +80,7 @@ async function relayRecoveryFixture(source,adapter,mk,fixture,response,error,act
  const key='km-v43-management:'+actor;
  const fact={state:'COMMITTED',actor_id:actor,correlation_id:operation,assignment_id:assignment,relais_id:id,user_id:id,membership_id:assignment,role:'agent_relais',invitation_sent:null};
  const body={full_name:'Test',email:'private@example.invalid'};
- const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>operation}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>operation}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:currentActor,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}
@@ -205,7 +205,7 @@ async function teamOperationRecoveryFixture(front,server,assert){
  let mode='lost',request,posts=0,actorNow=U;
  const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/team/invitations';
  const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'invite',target_id:null,outcome:'invitation',object_id:T};
- const window={KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/team',capabilities:['team.invite']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/team',capabilities:['team.invite']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}
@@ -268,7 +268,7 @@ async function networkOperationRecoveryFixture(front,server,assert){
  let mode='lost',request,posts=0,actorNow=U;
  const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/network/relais/'+T+'/agents';
  const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'relay_assign',target_id:T,agent_id:G,object_id:T};
- const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/network/relais',capabilities:['network.update']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/network/relais',capabilities:['network.update']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}

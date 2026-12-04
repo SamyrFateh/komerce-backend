@@ -106,8 +106,8 @@ test('documentation V43 : réutilise le contenu protégé sans le menu historiqu
  const html=read('public/dashboards/v43/docs/index.html');
  expect(boot).toContain("fetch('/admin/documentation'");
  expect(boot).toContain("source.querySelectorAll('script,iframe,object,embed,form,base,link,meta')");
- expect(boot).toContain("window.KomerceDocumentation.mount(content,fresh.role)");
+ expect(boot).toContain("legacy.KomerceDocumentation.mount(content,fresh.role)");
  expect(boot).toContain("fresh.destinations");
- expect(html).toContain('/dashboards/canonical/js/documentation.js');
+ expect(html).not.toContain('/dashboards/canonical/js/documentation.js');
  expect(html).not.toContain('navigation-policy-v4');
 });
