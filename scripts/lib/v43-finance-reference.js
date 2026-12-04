@@ -37,6 +37,7 @@ const TRANSFORMS = [
   ['T25-tab-extras', '+statusFor(key)+', '+statusFor(key)+E.tabExtras(tab)+', 1],
   ['T05-billing-extension', 'Consulter la refacturation</button>`)', 'Consulter la refacturation</button>`+E.billing())', 1],
   ['T06-closing-extension', "panel('Journal comptable','<p>Accès au journal comptable canonique conservé. Raccordement produit requis ; aucune écriture depuis cette maquette.</p>')", "panel('Journal comptable','<p>Accès au journal comptable canonique conservé. Aucune écriture depuis cette vue.</p>'+E.closing())", 1],
+  ['T26-remove-simulated-attestation', "+ (['finance','financeGroup'].includes(role)?`<div class=\"v4-form\"><label>Justificatif <input id=\"fin-proof\"></label><button class=\"primary\" onclick=\"if($('fin-proof').value.trim())doneWork('${key}','Rapprochement documenté · '+$('fin-proof').value)\">Simuler attestation</button></div>`:'')", '', 1],
   // Garde cash : le scénario fictif AJ01 est remplacé par la projection serveur du même format (kmCashSnapshot) ; aucune réception ni contrôle n'est écrit ici.
   ['T07-custody-no-collect', "const collect=role==='marketKM',receive=role==='financeGroup',control=role==='admin',", 'const collect=false,receive=false,control=false,', 1],
   ['T08-custody-market', "if(!visibleMarkets().includes('KM'))return panel('Garde cash','<p>Aucun scénario de caisse disponible pour ce marché.</p>');", "if(!visibleMarkets().length)return panel('Garde cash','<p>Aucune garde disponible pour ce marché.</p>');", 1],

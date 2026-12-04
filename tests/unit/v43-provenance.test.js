@@ -58,7 +58,7 @@ describe('Finance V43 : provenance et consommation des corps de page', () => {
       expect(gen.includes(title) || title === 'Transactions PSP' || title === 'Garde par relais et agent').toBe(true);
       expect(views).not.toContain("panel('" + title);
     }
-    expect(gen).not.toMatch(/\son\w+="|PSP-00\d|\(mock\)|AJ01/);
+    expect(gen).not.toMatch(/\son\w+="|PSP-00\d|\(mock\)|AJ01|Simuler attestation/);
   });
 });
 

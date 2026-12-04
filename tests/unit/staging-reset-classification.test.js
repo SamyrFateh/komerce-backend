@@ -86,6 +86,15 @@ describe('staging reset classification : garde anti-derive', () => {
     for (const t of ['users', 'relais', 'partners']) expect(c.classOf(t)).toBe('fixture_scoped');
   });
 
+  test('les clés terminales Finance ne sont jamais purgées ni réarmées par un reset', () => {
+    expect(c.classOf('finance_operation_closures')).toBe('foundation');
+    for (const scope of c.RESET_SCOPES) {
+      expect(c.protectedSet(scope).has('finance_operation_closures')).toBe(true);
+      expect(c.rootsTruncate(scope)).not.toContain('finance_operation_closures');
+      expect(c.rootsDelete(scope)).not.toContain('finance_operation_closures');
+    }
+  });
+
   test('PROTECTED = foundation + fixture_scoped, sans intersection avec les racines', () => {
     expect(purge.PROTECTED_TABLES).toBe(c.PROTECTED);
     for (const t of c.ROOTS_TRUNCATE) expect(c.PROTECTED.has(t)).toBe(false);

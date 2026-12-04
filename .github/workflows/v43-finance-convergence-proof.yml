@@ -66,6 +66,10 @@ jobs:
         run: |
           node scripts/feature-registry-check.js --strict
           node scripts/registry-doc-check.js --strict
+      - name: Convergence governance and exact security inventory
+        run: |
+          node scripts/arch-header-sql-check.js
+          npm run security:360:check
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -137,6 +141,11 @@ jobs:
           tests/unit/market-delegation-settlement-routes.test.js
           tests/unit/sourcing-tools.test.js
           tests/unit/v43-data.test.js
+          tests/unit/v43-finance-boot.test.js
+          tests/unit/v43-provenance.test.js
+          tests/unit/g8-remboursements.test.js
+          tests/unit/staging-reset-classification.test.js
+          tests/unit/staging-reset-activity-scope.test.js
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

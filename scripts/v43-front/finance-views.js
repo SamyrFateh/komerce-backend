@@ -161,7 +161,7 @@
       metric: ['Encaissements nets attestés', value, 'Journal daté · sous-total documenté, non exhaustif'], kpiFreshness: () => '',
       notProjected: np, refunds: null, supplierPayments: () => valider(s), pspBody: (simpleTable, cols) => pspBody(s, period, simpleTable, cols),
       reconciliationState: t => reconciliationState(s, t), tabExtras: t => tabExtras(s, t),
-      billing: () => '', closing: () => np('aucune clôture ni export n’est fourni par le serveur.'), cashSnapshot: () => cashSnapshot(s), custodyExtras: () => '',
+      billing: () => '', closing: () => closing(s), cashSnapshot: () => cashSnapshot(s), custodyExtras: () => '',
       money: m => (m == null ? NP : (typeof m === 'object' ? mon(m) : esc(m))), identity: new Proxy({}, { get: (_, k) => String(k) }),
       stateLabels: new Proxy({}, { get: (_, k) => STATE[k] || String(k) }), attribution: null,
     };
@@ -184,7 +184,7 @@
     const other = '<div class="km-context-links"><details><summary>Autres actions</summary>' + Object.keys(DETAILS).filter(k => k !== 'Contre-écritures de garde' || root.V43CustodyReversalActions?.eligible(s)).filter(k => k !== 'Gérer les règlements marché' || root.V43MarketSettlementActions?.eligible(s)).filter(k => k !== 'Gérer les factures Hub' || (s.market !== 'ALL' && (s.role === 'admin' || (s.role === 'finance' && s.caps?.financePosting === true)))).filter(k => k !== 'Gérer les remboursements' || refundEligible(s)).map(k => '<button data-tab="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</details></div>';
     let heading = ref.heading();
     if (s.scopes.length > 1) heading = heading.replace(/<span class="pill">[^<]*<\/span>/, '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    const body = tab === 'Clôtures & exports' ? components.tabs(TABS, tab) + closing(s) : DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
+    const body = DETAILS[tab] ? components.tabs(TABS, tab) + DETAILS[tab](s, period) : ref.body();
     const scopeNote=s.workspace?.relayScoped?'<p class="muted">Commandes et encaissements : votre relais. Garde des espèces et remises : votre session. Agrégats des autres détenteurs et clôture marché : non projetés.</p>':'';
     el.innerHTML = heading + ref.context() + scopeNote + body;
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions'); // hors #main : le corps de la page reste celui de la référence

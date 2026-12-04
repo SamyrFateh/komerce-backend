@@ -29,7 +29,11 @@ const file = 'finance/finance-boot.js', cfg = finCfg, deniedText = 'Finance non 
     const r = await boot(file, cfg(async () => ({ denied: false, scope: 'GROUP', market: 'KM', period: '2026-11-01', periods: ['2026-11-01'] }), views));
     expect(views.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: expect.stringMatching(/^km-v43-/) }), 'http://x');
   });
-  test('GET same-origin uniquement, aucun stockage navigateur', () => {
+  test('lectures GET same-origin ; stockage délégué exclusivement aux cinq reprises financières, jamais lu ni écrit par le boot', () => {
     const t = read(file);
-    expect(t).toMatch(/credentials: 'same-origin'/); expect(t).not.toMatch(/method:|localStorage|sessionStorage|indexedDB/);
+    expect(t).toMatch(/credentials: 'same-origin'/);
+    const allowed = /storage:\s*window\.localStorage/g;
+    expect(t.match(allowed)).toHaveLength(5);
+    expect(t.replace(allowed, '')).not.toMatch(/method:|localStorage|sessionStorage|indexedDB|\.getItem\(|\.setItem\(|\.removeItem\(/);
+    for (const owner of ['V43CustodyReversalActions','V43MarketSettlementActions','V43FinanceInvoiceActions','mountCustodyActions','mountSupplierPayments']) expect(t).toContain(owner);
   });
