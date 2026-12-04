@@ -50,6 +50,9 @@ describe('vues d\'Expéditions & douane V43 : rendu par le module extrait', () =
     const el = out(); views.render(el, base, '');
     for (const t of ['K1', 'K2', 'D1', 'Transitaire', 'Transport', 'Douane', 'Mainlevée attendue', '<select id="market">']) expect(el.innerHTML).toContain(t);
     expect(el.innerHTML).not.toContain('D2'); expect(el.innerHTML).not.toContain('1000');
+    expect(slot.innerHTML).toContain('<details class="panel" data-shipping-actions>');
+    expect(slot.innerHTML).not.toMatch(/<details[^>]*\bopen\b/);
+    expect(slot.innerHTML).toContain('class="button" data-w="boxScan"');
     expect(slot.innerHTML).toContain('Autres actions'); expect(slot.innerHTML).toContain('1000 KMF'); expect(slot.innerHTML).toContain('Colis sans dossier : 3');
     const proofs = out(); views.render(proofs, base, 'Manifestes & preuves'); expect(proofs.innerHTML).toContain('J-1');
   });

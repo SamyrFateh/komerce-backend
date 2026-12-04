@@ -924,6 +924,8 @@ module.exports = {
       'tests/unit/v43-kpi-provenance.test.js',
       'tests/unit/v43-shipping-adapter-contract.test.js',
       'tests/unit/v43-shipping-boot.test.js',
+      'tests/unit/shipping-views.test.js',
+      'tests/unit/v43-compact.test.js',
       'tests/unit/v43-writers.test.js',
       'tests/unit/v43-hub-writers.test.js',
       'tests/unit/v43-eco-boot.test.js',
