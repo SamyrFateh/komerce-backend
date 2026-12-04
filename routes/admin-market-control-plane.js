@@ -37,7 +37,7 @@ const { paymentOptions } = require('../services/market-payment-provider-config-s
 const { MINOR_UNITS } = require('../services/fx-authority');
 const delegation = require('../services/market-delegation-service');
 const { updateMarketStorefront } = require('../services/market-lifecycle-service');
-const { provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle, leadTransferOptions, replaceOperatingLead } = require('../services/market-provisioning-service');
+const { provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle, leadTransferOptions, readOperatingLeadRecovery, replaceOperatingLead } = require('../services/market-provisioning-service');
 
 // Vue centrale par rôle (Q4 du chantier) : déclarée ici, jamais implicite.
 function checkManagementActor(req, res, next) {
@@ -285,6 +285,11 @@ router.put('/:marketCode/transport-sale-rates/:rateKey', ...centralAdmin, async 
 
 router.get('/:marketCode/control-plane', ...centralAdmin, async (req, res, next) => {
   try {
+    if(req.get('X-Recovery-Lead-From')!==undefined||req.get('X-Recovery-Lead-To')!==undefined){
+      const recovery=await withTransaction(client=>readOperatingLeadRecovery(client,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role,expectedActor:req.get('X-Delegation-Actor'),correlationId:req.get('X-Correlation-Id'),expectedAssignment:req.get('X-Delegation-Assignment'),fromMembershipId:req.get('X-Recovery-Lead-From'),toMembershipId:req.get('X-Recovery-Lead-To')}));
+      res.set('Cache-Control','private, no-store');
+      return res.json(recovery);
+    }
     if(req.get('X-Delegation-Actor')!==undefined){
       const control=await controlPlane.getControlPlane(db,req.params.marketCode);
       const leadTransfer=await leadTransferOptions(db,{marketCode:req.params.marketCode,actorUserId:req.user.id,actorRole:req.user.role});

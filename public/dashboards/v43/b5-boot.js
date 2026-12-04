@@ -78,6 +78,31 @@ const centralIdentity=async()=>{
  return me.id;
 };
 const centralJournal=actor=>'km-v43-central-management:'+actor;
+const centralLeadUuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+function centralLeadPreparation(raw,actor,scope){
+ try{
+  const p=JSON.parse(raw);
+  if(p?.actor!==actor||p.action!=='replace-lead'||p.target!==scope||!centralLeadUuid(p.id)||!centralLeadUuid(p.assignment_id)||!centralLeadUuid(p.from_membership_id)||!centralLeadUuid(p.to_membership_id)||p.from_membership_id===p.to_membership_id)return null;
+  return p;
+ }catch{return null;}
+}
+async function recoverCentralLead(actor,scope,current,authority){
+ const storage=window.localStorage,locks=window.navigator?.locks,key=centralJournal(actor);
+ if(!locks?.request||!current())throw Error('Contexte de reprise indisponible.');
+ return locks.request(key,{ifAvailable:true},async lock=>{
+  if(!lock||!current()||await centralIdentity()!==actor)throw Error('Acteur ou contexte modifié.');
+  await authority();
+  const raw=storage.getItem(key),p=centralLeadPreparation(raw,actor,scope);
+  if(!p)throw Error('Préparation de transfert non rapprochable.');
+  const response=await fetch('/api/admin/markets/'+scope+'/control-plane',{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':p.id,'X-Delegation-Assignment':p.assignment_id,'X-Recovery-Lead-From':p.from_membership_id,'X-Recovery-Lead-To':p.to_membership_id}});
+  const data=await response.json().catch(()=>null),fact=data?.lead_recovery;
+  if(!response.ok||data?.market?.code!==scope||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.correlation_id!==p.id||fact.assignment_id!==p.assignment_id||fact.from_membership_id!==p.from_membership_id||fact.to_membership_id!==p.to_membership_id)throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+  await authority();
+  if(await centralIdentity()!==actor||!current()||storage.getItem(key)!==raw)throw Error('Préparation ou contexte modifié.');
+  storage.removeItem(key);
+  return fact;
+ });
+}
 async function centralWrite(actor,action,target,run){
  const storage=window.localStorage,locks=window.navigator?.locks;
  const key=centralJournal(actor);
@@ -86,8 +111,15 @@ async function centralWrite(actor,action,target,run){
   if(!lock||storage.getItem(key))throw Error('Une opération centrale reste à rapprocher côté serveur.');
   if(await centralIdentity()!==actor)throw Error('Acteur central modifié.');
   const id=window.crypto.randomUUID();
-  const entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString()});
-  const prepare=()=>storage.setItem(key,entry);
+  let entry=JSON.stringify({id,actor,action,target,started:new Date().toISOString()});
+  const prepare=proof=>{
+   if(action==='replace-lead'){
+    const {assignment_id,from_membership_id,to_membership_id}=proof||{};
+    entry=JSON.stringify({...JSON.parse(entry),assignment_id,from_membership_id,to_membership_id});
+    if(!centralLeadPreparation(entry,actor,target))throw Error('Préparation de transfert invalide.');
+   }
+   storage.setItem(key,entry);
+  };
   try{
    const result=await run({Accept:'application/json','X-Delegation-Actor':actor,'X-Correlation-Id':id},prepare);
    if(await centralIdentity()!==actor||storage.getItem(key)!==entry)throw Error('Préparation ou acteur modifié.');
@@ -133,6 +165,19 @@ async function openCentralMarket(action){
   const caps=await checked('/api/market-delegation/session/capabilities');
   if(caps.role!=='admin'||caps.central!==true||!caps.destinations?.includes('markets'))throw Error('Autorité centrale indisponible.');
  };
+ const recoverButton=document.createElement('button');
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent='Relire la preuve de remplacement';recoverButton.hidden=true;
+ const showRecovery=()=>{try{recoverButton.hidden=!centralLeadPreparation(window.localStorage.getItem(centralJournal(actor)),actor,scope);}catch{recoverButton.hidden=true;}};
+ recoverButton.addEventListener('click',async()=>{
+  if(busy||!current())return;
+  busy=true;close.disabled=true;recoverButton.disabled=true;
+  try{
+   await recoverCentralLead(actor,scope,current,authority);
+   uncertain=false;
+   status.textContent='Remplacement confirmé par audit. Fermez puis rouvrez le dossier pour relire le titulaire actuel. Aucun nouvel envoi.';
+  }catch(e){if(current())status.textContent=e.message;}
+  finally{busy=false;close.disabled=false;recoverButton.disabled=false;showRecovery();}
+ });
  const allowedRead=url=>url===base||url===base+'/central-authority'||/^\/api\/admin\/markets\/[A-Z]{2}\/(?:control-plane|exit-readiness)$/.test(url)&&(scope==='ALL'||url.split('/')[4]===scope);
  const guardedFetch=async(url,options={})=>{
   if(!current())throw Error('Contexte fermé ou modifié');
@@ -161,7 +206,7 @@ async function openCentralMarket(action){
     if(exit.market_code!==plan.code||exit.assignment?.id!==before.assignment.id||exit.ready_to_end!==true)throw Error('Fin de mandat refusée par le serveur.');
    }
    if(!current())throw Error('Contexte modifié');
-   uncertain=true;prepare();
+   uncertain=true;prepare(plan.kind==='replace-lead'?body:undefined);
    const response=await fetch(url,{...options,headers:{...options.headers,...headers},credentials:'same-origin',cache:'no-store'});
    const receipt=await response.json().catch(()=>null);
    if(!current())throw Error('Contexte modifié');
@@ -171,18 +216,18 @@ async function openCentralMarket(action){
    uncertain=false;status.textContent='État confirmé par relecture du marché '+plan.code+'.';
    return {ok:true,status:response.status,json:async()=>receipt};
    });
-  }catch(e){if(current())status.textContent=e.message;throw e;}
+  }catch(e){if(current()){status.textContent=e.message;showRecovery();}throw e;}
   finally{busy=false;close.disabled=false;}
  };
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,root);main.append(dialog);dialog.showModal();
  try{
   actor=await centralIdentity();
   await authority();
   const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
-  if(pending)status.textContent='Rapprochement serveur requis · '+pending.id;
+  if(pending){status.textContent='Rapprochement serveur requis · '+pending.id;showRecovery();}
   if(['ACTIVE','SUSPENDED'].includes(action)){
    const currentMarket=await checked(base+'/'+scope+'/control-plane');
    const target=action;

@@ -455,6 +455,22 @@ async function leadTransferOptions(executor,{marketCode,actorUserId,actorRole}){
     return await leadTransferMembers(executor,scope);
   }catch(e){if([400,403,404,409].includes(e.status))return null;throw e;}
 }
+// Historical committed transfer proof. It is not a new transfer or a current-lead assertion.
+async function readOperatingLeadRecovery(executor,{marketCode,actorUserId,actorRole,expectedActor,correlationId,expectedAssignment,fromMembershipId,toMembershipId}){
+  if(expectedActor!==actorUserId||![correlationId,expectedAssignment,fromMembershipId,toMembershipId].every(v=>typeof v==='string'&&LEAD_UUID.test(v))||fromMembershipId===toMembershipId)
+    throw provisionError('LEAD_TRANSFER_PREPARATION','Préparation de reprise invalide.');
+  await leadTransferAuthority(executor,actorUserId,actorRole,true);
+  const scope=await delegation.resolveActiveAssignmentByMarketCode(executor,marketCode);
+  if(scope.assignment_id!==expectedAssignment)throw provisionError('LEAD_TRANSFER_STALE','Mandat modifié.',409);
+  const {rows:[locked]}=await executor.query("SELECT a.id FROM market_operating_assignments a JOIN markets m ON m.id=a.market_id WHERE a.id=$1 AND m.id=$2 AND a.status='ACTIVE' AND m.lifecycle_status IN ('ACTIVE','SUSPENDED') FOR SHARE OF a,m",[scope.assignment_id,scope.market_id]);
+  if(!locked)throw provisionError('LEAD_TRANSFER_STALE','Mandat modifié.',409);
+  const {rows}=await executor.query("SELECT payload_after FROM market_delegation_audit WHERE action='OPERATING_LEAD_REPLACED' AND actor_user_id=$1 AND market_id=$2 AND assignment_id=$3 AND correlation_id=$4",[actorUserId,scope.market_id,scope.assignment_id,correlationId]);
+  if(!rows.length)return {market:{code:marketCode},lead_recovery:null};
+  const fact=rows[0].payload_after;
+  if(rows.length!==1||fact?.assignment_id!==expectedAssignment||fact.correlation_id!==correlationId||fact.from_membership_id!==fromMembershipId||fact.to_membership_id!==toMembershipId)
+    throw provisionError('LEAD_TRANSFER_CONFLICT','Preuve de reprise divergente.',409);
+  return {market:{code:marketCode},lead_recovery:{state:'COMMITTED',actor_id:actorUserId,correlation_id:correlationId,assignment_id:expectedAssignment,from_membership_id:fromMembershipId,to_membership_id:toMembershipId}};
+}
 async function replaceOperatingLead(executor,{marketCode,actorUserId,actorRole,expectedActor,correlationId,body}){
   if(actorRole!=='admin')throw provisionError('LEAD_TRANSFER_ADMIN_ONLY','Remplacement réservé à l’Admin.',403);
   const fields=['assignment_id','from_membership_id','to_membership_id','reason','handover_reference','handover_confirmed'];
@@ -491,4 +507,4 @@ async function replaceOperatingLead(executor,{marketCode,actorUserId,actorRole,e
   return {...fact,replayed:false};
 }
 
-module.exports = { leadTransferOptions, replaceOperatingLead, normalizeProfessionalLead, ensureProfessionalLead, assertCentralReferent, configureProvisioningMarket, provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle };
+module.exports = { leadTransferOptions, readOperatingLeadRecovery, replaceOperatingLead, normalizeProfessionalLead, ensureProfessionalLead, assertCentralReferent, configureProvisioningMarket, provisionMarket, reprovisionMarket, completeMarketTimezone, setMarketLifecycle, setAssignmentLifecycle };

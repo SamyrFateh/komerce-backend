@@ -127,3 +127,53 @@ async function relayAuditFixture(source,assert){
 test('A3 : audit relais terminal exact et aucune donnée personnelle projetée',async()=>{
  await relayAuditFixture(read('services/market-delegation-network-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function centralLeadRecoveryFixture(source,server,assert){
+ const U='11111111-1111-4111-8111-111111111111',A='22222222-2222-4222-8222-222222222222',F='33333333-3333-4333-8333-333333333333',T='44444444-4444-4444-8444-444444444444',K='55555555-5555-4555-8555-555555555555',M='66666666-6666-4666-8666-666666666666';
+ const x=fixture(),key='km-v43-central-management:'+U;
+ let identity=U,mode='absent',active=true,authorized=true,calls=0;
+ const window={localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,from_membership_id:F,to_membership_id:T};
+ const fetch=async(url,o)=>{
+  calls++;assert(url==='/api/admin/markets/KM/control-plane'&&!o.method&&o.headers['X-Recovery-Lead-From']===F&&o.headers['X-Recovery-Lead-To']===T&&o.headers['X-Correlation-Id']===K,'exact GET');
+  if(mode==='changed')identity=T;
+  if(mode==='changedJournal')x.storage.setItem(key,'different');
+  return response({market:{code:mode==='market'?'CM':'KM'},lead_recovery:mode==='absent'?null:mode==='wrong'?{...fact,to_membership_id:F}:fact},mode==='denied'?403:200);
+ };
+ const a=source.indexOf('const centralJournal='),b=source.indexOf('let controlOpening=',a);
+ const helpers=Function('window','centralIdentity','fetch',source.slice(a,b)+'\nreturn {centralWrite,recoverCentralLead,centralLeadPreparation};')(window,async()=>identity,fetch);
+ const authority=async()=>{if(!authorized)throw Error('authority');};
+ const body={assignment_id:A,from_membership_id:F,to_membership_id:T,reason:'PRIVATE',handover_reference:'PRIVATE'};
+ await error(()=>helpers.centralWrite(U,'replace-lead','KM',async(h,prepare)=>{prepare(body);throw Error('lost');}));
+ const raw=x.storage.getItem(key);
+ assert(raw&&!raw.includes('PRIVATE')&&JSON.parse(raw).from_membership_id===F,'exact journal without free text');
+ assert(helpers.centralLeadPreparation(raw,U,'CM')===null,'market mismatch');
+ assert(helpers.centralLeadPreparation(JSON.stringify({id:K,actor:U,action:'replace-lead',target:'KM'}),U,'KM')===null,'legacy journal conservative');
+ const recover=()=>helpers.recoverCentralLead(U,'KM',()=>active,authority);
+ for(const m of ['absent','wrong','market','denied','changed']){
+  mode=m;assert(Boolean(await error(recover))&&x.storage.getItem(key)===raw,'retained '+m);identity=U;
+ }
+ authorized=false;const beforeCalls=calls;assert(Boolean(await error(recover))&&calls===beforeCalls,'authority required');authorized=true;
+ active=false;assert(Boolean(await error(recover))&&calls===beforeCalls,'closed context');active=true;
+ mode='changedJournal';assert(Boolean(await error(recover))&&x.storage.getItem(key)==='different','journal race');x.storage.setItem(key,raw);
+ mode='committed';assert((await recover()).state==='COMMITTED'&&x.storage.getItem(key)===null,'release exact once');
+ let rows=[{payload_after:{...fact,reason:'PRIVATE',handover_reference:'PRIVATE'}}],grant=true,scope=A,locked=true,queries=[];
+ const p=server.indexOf('async function readOperatingLeadRecovery('),q=server.indexOf('async function replaceOperatingLead(',p);
+ const reader=Function('LEAD_UUID','provisionError','leadTransferAuthority','delegation',server.slice(p,q)+'\nreturn readOperatingLeadRecovery;')(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,(code,msg,status)=>Object.assign(Error(msg),{code,status}),async(db,u,role,lock)=>{assert(lock===true,'authority lock');if(!grant||role!=='admin')throw Error('denied');},{resolveActiveAssignmentByMarketCode:async()=>({assignment_id:scope,market_id:M})});
+ const db={query:async(sql,params)=>{queries.push({sql,params});return {rows:sql.includes('FOR SHARE')?(locked?[{id:A}]:[]):rows};}};
+ const args={marketCode:'KM',actorUserId:U,actorRole:'admin',expectedActor:U,correlationId:K,expectedAssignment:A,fromMembershipId:F,toMembershipId:T};
+ const proof=await reader(db,args);
+ assert(proof.lead_recovery.state==='COMMITTED'&&!JSON.stringify(proof).includes('PRIVATE'),'minimal committed fact');
+ assert(JSON.stringify(queries[1].params)===JSON.stringify([U,M,A,K])&&queries.every(q=>q.sql.startsWith('SELECT')),'actor market mandate correlation read only');
+ rows=[];assert((await reader(db,args)).lead_recovery===null,'absence not terminal');
+ rows=[{payload_after:{...fact,to_membership_id:F}}];assert(Boolean(await error(()=>reader(db,args))),'divergent target');
+ rows=[{payload_after:fact},{payload_after:fact}];assert(Boolean(await error(()=>reader(db,args))),'duplicate');
+ grant=false;assert(Boolean(await error(()=>reader(db,args))),'grant required');grant=true;
+ assert(Boolean(await error(()=>reader(db,{...args,actorRole:'market_operator'}))),'admin only');
+ assert(Boolean(await error(()=>reader(db,{...args,expectedActor:T}))),'actor exact');
+ scope=T;assert(Boolean(await error(()=>reader(db,args))),'mandate changed');scope=A;
+ locked=false;assert(Boolean(await error(()=>reader(db,args))),'mandate lock');
+}
+test('A3 : preuve historique exacte de remplacement sans réécriture ni données libres',async()=>{
+ await centralLeadRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-provisioning-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});
