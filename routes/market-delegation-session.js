@@ -5,7 +5,7 @@
  * @layer         route
  * @criticality   high
  * @inputs        authenticated user
- * @outputs       session capability projection (role, markets, relay assignment, destinations)
+ * @outputs       session capability projection (role, markets, relay assignment, destinations, sourcingWrite)
  * @depends       middleware/auth.js, services/session-capabilities-service.js
  * @used-by       bootstrap/api-routes.js, back-office V43 shell
  * @db-read       users
@@ -30,7 +30,7 @@ router.get('/session/capabilities', authenticate, async (req, res, next) => {
     const projection = await getSessionCapabilities(db, { userId: req.user.id });
     if (!projection) return res.status(401).json({ error: 'Session inconnue', code: 'AUTH_REQUIRED' });
     if (!projection.destinations.length) return res.status(403).json({ error: 'Aucune destination du back-office pour ce profil.', code: 'NO_BACK_OFFICE_ACCESS' });
-    return res.json({ role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations });
+    return res.json({ role: projection.role, central: projection.central, relay: projection.relay, markets: projection.markets, destinations: projection.destinations, sourcingWrite: projection.sourcingWrite });
   } catch (err) {
     next(err);
   }

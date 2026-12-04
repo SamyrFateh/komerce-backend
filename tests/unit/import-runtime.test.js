@@ -76,3 +76,11 @@ test('les rejets historiques pour FX ont une remédiation lisible directement su
   expect(source).toContain("Après récupération du cours officiel, relancez la source");
   expect(source).toContain("kind === 'discarded' || kind === 'deferred'");
 });
+
+test('le montage V43 borne la navigation interne et relit le statut des identifiants révoqués', () => {
+  expect(runtime).toContain("embedded = options.entryPath === '/dashboards/v43/sourcing/tools.html'");
+  expect(runtime).toContain('global.location.pathname !== entryPath');
+  expect(runtime).toContain("embedded && viewer?.role !== 'admin'");
+  expect(runtime).toMatch(/await api\(path \+ '\/revoke'[\s\S]*await api\(path \+ '\/status'\)/);
+  expect(runtime).toContain('observed.result.configured !== false');
+});
