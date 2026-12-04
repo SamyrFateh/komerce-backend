@@ -14,6 +14,7 @@ async function mount(page,session=caps){
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
   calls.push({method:req.method(),path:u.pathname,query:u.search});
+  if(u.pathname==='/api/auth/me')return route.fulfill({json:{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'}});
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(u.pathname.endsWith('/catalog/authorized-markets'))return route.fulfill({json:{market_codes:['KM']}});
   if(u.pathname==='/api/admin/workspaces/catalog'){
@@ -76,4 +77,26 @@ test('la recherche et les états disponibles interrogent le registre canonique',
  expect(new URLSearchParams(reads.at(-1).query).get('search')).toBe('Produit test');
  expect(new URLSearchParams(reads.at(-1).query).get('status')).toBe('validated');
  expect(calls.every(c=>c.method==='GET')).toBe(true);
+});
+
+test('les actions historiques chargent leurs assets uniquement dans leur cadre', async({page})=>{
+ await page.setViewportSize({width:1440,height:1050});
+ const assets=[];
+ page.on('request',req=>{if(req.url().includes('/dashboards/canonical/'))assets.push(req.url());});
+ const {frame:f,send,calls}=await mount(page);
+ await send('KM');
+ await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
+ expect(assets).toEqual([]);
+ await f.locator('#other-actions summary').click();
+ expect(assets).toEqual([]);
+ await f.getByRole('button',{name:'Décider les prix pays'}).click();
+ const pricing=f.frameLocator('iframe[title="Décisions de prix pays"]');
+ await expect(pricing.locator('head script[src$="market-catalog-pricing-list.js"]')).toBeAttached();
+ await expect(f.locator('head link[href*="/canonical/"]')).toHaveCount(0);
+ await f.getByRole('button',{name:'Fermer',exact:true}).click();
+ await f.getByRole('button',{name:'Offres et stock locaux'}).click();
+ const offers=f.frameLocator('iframe[title="Offres et stock locaux"]');
+ await expect(offers.locator('head script[src$="market-local-offer.js"]')).toBeAttached();
+ await f.getByRole('button',{name:'Fermer',exact:true}).click();
+ expect(calls.every(call=>call.method==='GET')).toBe(true);
 });

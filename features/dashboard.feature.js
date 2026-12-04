@@ -653,6 +653,9 @@ module.exports = {
       'dashboards/v43/catalog/provenance.json',
       'dashboards/v43/sourcing/index.html',
       'dashboards/v43/sourcing/tools.html',
+      'dashboards/v43/sourcing/tools-legacy.html',
+      'dashboards/v43/sourcing/sourcing-legacy-panel.js',
+      'dashboards/v43/sourcing/sourcing-legacy-panel.css',
       'dashboards/v43/sourcing/sourcing-tools.js',
       'dashboards/v43/sourcing/provenance.json',
       'dashboards/v43/sourcing/sourcing-read.js',
@@ -670,6 +673,7 @@ module.exports = {
       // B5 : sources servies du générateur
       'dashboards/v43/b5-adapter.js',
       'dashboards/v43/b5-boot.js',
+      'dashboards/v43/b5-legacy-frame.js',
       'dashboards/v43/docs/index.html',
       'dashboards/v43/docs/b5-reference.js',
       'dashboards/v43/docs/provenance.json',
@@ -900,6 +904,9 @@ module.exports = {
       // B5 : contrats de provenance et lectures
       'tests/unit/v43-b5.test.js',
       'tests/unit/v43-b5-boot.test.js',
+      'tests/unit/sourcing-legacy-panel.test.js',
+      'tests/unit/b5-legacy-frame.test.js',
+      'tests/unit/purchase-boot.test.js',
       'tests/unit/v43-b5-reference.test.js',
       'tests/e2e/v43-b5.spec.js',
       'tests/unit/v43-render.test.js',

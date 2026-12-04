@@ -151,7 +151,7 @@ for (const [id, row] of Object.entries(coverage)) {
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/canonical/js/finance-journal-workspace.js"></script><script src="/dashboards/canonical/js/finance-accounting-workspace.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
 // ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
 const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');
@@ -307,10 +307,12 @@ for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js
 const { extractB5 } = require('./lib/v43-b5-reference');
 const b5Outputs = extractB5(js, ast, sha256);
 const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const marketComponents = ['admin-context', 'market-team', 'market-network']
-  .map(name => '<script src="/dashboards/canonical/js/' + name + '.js"></script>').join('');
-const marketComponentsStyle = '<link rel="stylesheet" href="/dashboards/canonical/css/market-team.css">';
-function b5Page(id,title,subtitle){return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">' + (['markets','providers'].includes(id) ? marketComponentsStyle+(id==='markets'?'<link rel="stylesheet" href="/dashboards/canonical/css/market-access.css">':'') : id==='users' ? '<link rel="stylesheet" href="/dashboards/canonical/css/users-invitation-v1.css"><link rel="stylesheet" href="/dashboards/canonical/css/users-market-assignments-v1.css">' : id==='docs'?'<link rel="stylesheet" href="/dashboards/canonical/css/documentation.css">':'') + '</head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>' + (['markets','providers'].includes(id) ? marketComponents+(id==='markets'?'<script src="/dashboards/canonical/js/markets-management.js"></script>':'') : id==='users' ? '<script src="/dashboards/canonical/js/decision-primitives.js"></script><script src="/dashboards/canonical/js/users-admin.js"></script>' : id==='docs'?'<script src="/dashboards/canonical/js/documentation.js"></script>':'') + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script><script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';}
+function b5Page(id,title,subtitle){
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>'
+    + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script>'
+    + (['markets','users','providers','docs'].includes(id) ? '<script src="/dashboards/v43/b5-legacy-frame.js"></script>' : '')
+    + '<script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';
+}
 for (const [id, value] of Object.entries(b5Outputs)) {
   const prop = pagesNode.properties.find(p => (p.key.name || p.key.value) === id);
   let pageValue=prop?.value;
@@ -325,13 +327,14 @@ for (const [id, value] of Object.entries(b5Outputs)) {
   writes[id + '/b5-reference.js'] = value.out;
   writes[id + '/provenance.json'] = JSON.stringify(value.manifest, null, 1) + '\n';
 }
+const purchaseTitle = pagesNode.properties.find(p => (p.key.name || p.key.value) === 'purchase').value.elements.map(e => htmlEsc(e.value));
 writes['purchase/index.html'] = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Achats administratifs</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">'
-  + '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css"></head><body><main id="main"></main>'
-  + '<script src="/dashboards/canonical/js/primitives.js"></script><script src="/dashboards/canonical/js/purchasing-workspace.js"></script>'
+  + '</head><body><main id="main"><div class="heading"><div class="grow"><h1>'+purchaseTitle[0]+'</h1><div class="sub">'+purchaseTitle[1]+'</div></div></div></main>'
+  + '<script src="/dashboards/v43/b5-legacy-frame.js"></script>'
   + '<script src="/dashboards/v43/purchase/purchase-boot.js"></script></body></html>\n';
 writes['purchase/purchase-boot.js'] = fs.readFileSync(path.join(__dirname,'v43-front','purchase-boot.js'));
-for (const f of ['b5-adapter.js','b5-boot.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
+for (const f of ['b5-adapter.js','b5-boot.js','b5-legacy-frame.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
 
 // B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
 Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
@@ -370,12 +373,15 @@ for (const [id, row] of Object.entries(coverage)) {
 writes['v43-compact.css'] = compactSource('compact.css');
 writes['v43-compact.js'] = compactSource('compact.js');
 writes['v43.css'] = writes['v43.css'].replaceAll('var(--km-shell-height,134px)', 'var(--km-shell-stack-height,92px)');
-for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html'))) {
+for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html') || name === 'sourcing/tools.html')) {
   const tokensLink = '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css">';
   const tokens = writes[rel].includes(tokensLink) ? '' : tokensLink;
   writes[rel] = writes[rel].replace('</head>', tokens
     + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
     + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
+}
+for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'sourcing/tools-legacy.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html', 'catalog/index.html']) {
+  require('./lib/v43-sourcing-legacy-layout').assertNoCanonicalAssets(rel, writes[rel]);
 }
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);

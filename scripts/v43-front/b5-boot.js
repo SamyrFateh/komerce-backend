@@ -6,18 +6,29 @@ let caps=null,market='ALL',tab='',version=0,state=null,query='',selected='',filt
 function emptyCommunicationFilter(){return{q:'',cat:'',channel:'',state:'',from:'',to:'',context:''};}
 const denied=()=>{main.innerHTML='<section class="panel" data-v43-denied><h2>Accès indisponible</h2><p class="muted">Lecture non autorisée ou indisponible.</p></section>';};
 async function draw(){const v=++version;try{const next=await window.V43B5Adapter.load(url=>{if(v!==version)throw Error('Périmètre modifié');return fetchJson(url);},{caps,id,market,tab,selected,orderReference,clientId});if(v!==version)return;if(next.denied){state=null;denied();return;}state=next;caps=state.caps;renderState();}catch(e){if(v===version){state=null;denied();}}}
-function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='markets'&&state.central&&state.selected&&window.KomerceMarketsManagement){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><button class="button" data-b5-market-control="prepare">Préparation, livrabilité et cycle de vie</button></details>');}if(id==='users'&&state.canManageUsers&&window.KomerceCanonicalUsersAdmin){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}}
+function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;if(id==='markets'&&state.central&&state.selected){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><button class="button" data-b5-market-control="prepare">Préparation, livrabilité et cycle de vie</button></details>');}if(id==='users'&&state.canManageUsers){main.insertAdjacentHTML('beforeend','<details><summary>Autres actions</summary><p class="note">Administration centrale · tous marchés autorisés.</p><button class="button" data-b5-central-users>Invitations et affectations</button></details>');}wrapLegacyActions();}
+function wrapLegacyActions(){
+ for(const button of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]){
+  if(button.closest('details'))continue;
+  const panel=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Autres actions';
+  panel.append(summary);
+  button.before(panel);
+  panel.append(button);
+ }
+}
+
 document.addEventListener('change',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter]')&&ev.target.dataset.b5CcFilter!=='q'){const k=ev.target.dataset.b5CcFilter;if(Object.hasOwn(communicationFilter,k)){communicationFilter[k]=String(ev.target.value);communicationSelected='';renderState();}return;}if(id==='markets'&&state&&ev.target.matches('[data-b5-market-filter-select]')){filter=ev.target.value;renderState();return;}if(id==='users'&&state&&ev.target.matches('[data-b5-user-query]')){query=String(ev.target.value);renderState();}});
 document.addEventListener('input',ev=>{if(id==='communications'&&state&&ev.target.matches('[data-b5-cc-filter="q"]')){communicationFilter.q=String(ev.target.value);communicationSelected='';renderState();const q=document.getElementById('cc-query');q?.focus();q?.setSelectionRange(communicationFilter.q.length,communicationFilter.q.length);}});
 async function downloadCommunication(key){const v=version;const row=state?.communicationRows?.find(r=>r.id===key&&r.pdfReady);if(!row||!state.central||communicationSelected!==key)return;try{const response=await fetch('/api/admin/communications/'+encodeURIComponent(key)+'/download'+(market==='ALL'?'':'?market='+encodeURIComponent(market)),{credentials:'same-origin'});if(v!==version||!state||communicationSelected!==key)return;if(!response.ok||!response.headers.get('Content-Type')?.startsWith('application/pdf'))throw Error('PDF indisponible');const blob=await response.blob();if(v!==version||!state||communicationSelected!==key)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='document.pdf';a.click();URL.revokeObjectURL(url);}catch(e){if(v===version&&communicationSelected===key){const note=document.querySelector('[data-b5-cc-download-status]');if(note)note.textContent='PDF indisponible.';}}}
 let guideOpening=false;
-async function openDocumentation(){
+async function openDocumentation(panel=main){
  if(id!=='docs'||!state?.allowed('docs')||guideOpening||main.querySelector('[data-v43-guide]'))return;
  const v=version;guideOpening=true;
  const host=document.createElement('section'),status=document.createElement('p'),close=document.createElement('button');
  host.setAttribute('data-v43-guide','');status.setAttribute('role','status');status.textContent='Lecture du guide…';
  close.type='button';close.className='button';close.textContent='Retour aux procédures';
- host.append(close,status);main.append(host);
+ host.append(close,status);panel.append(host);
  let active=true;
  const current=()=>active&&version===v&&host.isConnected;
  close.addEventListener('click',()=>{active=false;host.remove();});
@@ -56,9 +67,12 @@ async function openDocumentation(){
   source.querySelectorAll('img[src]').forEach(img=>{if(!/^\/dashboards\/canonical\/manual\/screens\/[A-Za-z0-9_]+\.png$/.test(img.getAttribute('src')))img.remove();});
   const content=document.importNode(source,true);content.removeAttribute('id');
   const note=document.createElement('p');note.className='note';note.textContent='Le filtre métier est documentaire. Il ne donne aucun droit. Les illustrations historiques restent des maquettes, non des preuves V43.';
-  host.append(note,content);status.textContent='';
-  if(!window.KomerceDocumentation?.mount)throw Error('Interactions documentaires indisponibles.');
-  window.KomerceDocumentation.mount(content,fresh.role);
+  host.append(note,content);
+  const legacy=await window.V43B5LegacyFrame(content,'Procédures Komerce',['documentation'],['documentation']);
+  if(!current())return;
+  status.textContent='';
+  if(!legacy.KomerceDocumentation?.mount)throw Error('Interactions documentaires indisponibles.');
+  legacy.KomerceDocumentation.mount(content,fresh.role);
   content.addEventListener('click',event=>{
    const button=event.target.closest('[data-doc-destination]');if(!button||!current())return;
    const page=button.dataset.docDestination;
@@ -70,7 +84,7 @@ async function openDocumentation(){
 }
 document.addEventListener('click',event=>{
  const link=event.target.closest('[data-b5-doc-guide]');
- if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation();}
+ if(id==='docs'&&link&&main.contains(link)){event.preventDefault();void openDocumentation(link.closest('details')||main);}
 });
 const centralIdentity=async()=>{
  const me=await fetchJson('/api/auth/me');
@@ -259,15 +273,14 @@ async function centralWrite(actor,action,target,run){
  });
 }
 let controlOpening=false;
-async function openCentralMarket(action){
+async function openCentralMarket(action,panel=main){
  if(id!=='markets'||!state?.central||controlOpening||main.querySelector('dialog[open]'))return;
- const adapter=window.V43B5Adapter,component=window.KomerceMarketsManagement;
+ const adapter=window.V43B5Adapter;
  const row=state.selected;
  const scope=action==='new'?'ALL':row?.code;
  if(!scope||!['new','prepare','ACTIVE','SUSPENDED'].includes(action))return;
  if(action==='new'&&market!=='ALL')return;
  if(action!=='new'&&(!/^[A-Z]{2}$/.test(scope)||!state.marketRows?.some(m=>m.code===scope)))return;
- if(!component?.mount)return;
  const v=version;
  controlOpening=true;
  const dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
@@ -376,33 +389,35 @@ async function openCentralMarket(action){
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();
+ let legacy;
  try{
   actor=await centralIdentity();
   await authority();
+  legacy=await window.V43B5LegacyFrame(root,'Gestion du marché',['market-team','market-access'],['admin-context','markets-management']);
+  if(!current())throw Error('Contexte modifié');
   const pending=JSON.parse(window.localStorage.getItem(centralJournal(actor))||'null');
   if(pending){status.textContent='Rapprochement serveur requis · '+pending.id;showRecovery();}
   if(['ACTIVE','SUSPENDED'].includes(action)){
    const currentMarket=await checked(base+'/'+scope+'/control-plane');
    const target=action;
-   if(adapter.centralMarketAllowed({code:scope,kind:'lifecycle'},currentMarket,{status:target})&&window.confirm(component.confirmMessage(currentMarket.market,{target}))){
+   if(adapter.centralMarketAllowed({code:scope,kind:'lifecycle'},currentMarket,{status:target})&&window.confirm(legacy.KomerceMarketsManagement.confirmMessage(currentMarket.market,{target}))){
     await guardedFetch(base+'/'+scope+'/lifecycle',{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({status:target})});
    }else status.textContent='Transition non exécutée. Consultez les prérequis.';
   }
  }catch(e){if(current()&&!uncertain)status.textContent=e.message;}
- try{if(current())await component.mount(root,{document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new',verifiedManagement:true});}
+ try{
+  if(current()&&legacy)await legacy.KomerceMarketsManagement.mount(root,{document:legacy.document,fetch:guardedFetch,confirm:window.confirm.bind(window),marketCode:scope==='ALL'?null:scope,openWizard:action==='new',verifiedManagement:true});}
  catch(e){if(current())status.textContent=e.message;}
  finally{controlOpening=false;}
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-control]');
- if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl);
+ if(button&&main.contains(button))void openCentralMarket(button.dataset.b5MarketControl,button.closest('details')||main);
 });
 let openingUsers=false;
-async function openCentralUsers(){
+async function openCentralUsers(panel=main){
  if(id!=='users'||!state?.central||!state.canManageUsers||openingUsers||main.querySelector('dialog[open]'))return;
- const component=window.KomerceCanonicalUsersAdmin;
- if(typeof component?.render!=='function')return;
  const v=version;
  openingUsers=true;
  let dialog,active=false;
@@ -490,8 +505,9 @@ async function openCentralUsers(){
   close.addEventListener('click',()=>{if(!pendingWrites)dialog.close();});
   dialog.addEventListener('cancel',event=>{if(pendingWrites)event.preventDefault();});
   dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
-  dialog.append(heading,close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();active=true;showRecovery();
-  await component.render(root,{document,ui:window.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
+  dialog.append(heading,close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();active=true;showRecovery();
+  const legacy=await window.V43B5LegacyFrame(root,'Invitations et affectations',['users-invitation-v1','users-market-assignments-v1'],['decision-primitives','users-admin']);
+  if(current())await legacy.KomerceCanonicalUsersAdmin.render(root,{document:legacy.document,ui:legacy.KomerceDecisionUI,fetch:guardedFetch,verifiedManagement:true});
  }catch{
   if(dialog&&active){dialog.close();}
   else if(v===version&&state){await draw();}
@@ -499,16 +515,15 @@ async function openCentralUsers(){
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-central-users]');
- if(button&&main.contains(button))void openCentralUsers();
+ if(button&&main.contains(button))void openCentralUsers(button.closest('details')||main);
 });
-async function openMarketManager(kind,code){
+async function openMarketManager(kind,code,panel=main){
  // The extracted market dossier identifies its selected market in state.
  if(!code&&id==='markets')code=state?.selected?.code;
  const marketDetails=kind==='provider'&&id==='providers'
   ?state?.providerMarkets?.find(entry=>entry.code===code):id==='markets'?state?.selected:null;
  const canManage=kind==='team'?marketDetails?.teamActions:kind==='provider'?marketDetails?.canManage:kind==='network'&&marketDetails?.networkActions;
- const component=kind==='team'?window.KomerceMarketTeam:window.KomerceMarketNetwork;
- if(!canManage||!component||marketDetails.code!==code||main.querySelector('dialog[open]'))return;
+ if(!canManage||marketDetails.code!==code||main.querySelector('dialog[open]'))return;
  const v=version,dialog=document.createElement('dialog'),root=document.createElement('div'),status=document.createElement('p'),close=document.createElement('button');
  root.className='kmc-workspace';root.setAttribute('aria-live','polite');status.setAttribute('role','status');
  close.type='button';close.className='button';close.textContent='Fermer';
@@ -685,19 +700,22 @@ async function openMarketManager(kind,code){
  close.addEventListener('click',()=>{if(!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{active=false;dialog.remove();if(v===version&&state)void draw();},{once:true});
- dialog.append(close,status,recoverButton,cancelButton,root);main.append(dialog);dialog.showModal();
+ dialog.append(close,status,recoverButton,cancelButton,root);panel.append(dialog);dialog.showModal();
  try{
   actor=await identity();storage=window.localStorage;locks=window.navigator?.locks;storeKey='km-v43-management:'+actor;
   if(!locks?.request||!window.crypto?.randomUUID)throw Error('Protection inter-onglets indisponible.');
   if(pending()){status.textContent=pendingMessage();showRecovery();}
  }catch(e){if(current())status.textContent=e.message;storage=null;locks=null;}
- component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'}).then(()=>{
+ try {
+  const legacy=await window.V43B5LegacyFrame(root,kind==='team'?'Gestion des accès':'Gestion du réseau',['market-team'],['admin-context',kind==='team'?'market-team':'market-network']);
+  const component=kind==='team'?legacy.KomerceMarketTeam:legacy.KomerceMarketNetwork;
+  if(current())await component.mount({root,marketCode:marketDetails.code,requestImpl,providersOnly:kind==='provider'});
   if(current()&&!root.childElementCount)root.textContent='Gestion indisponible pour ce marché.';
- }).catch(()=>{if(current())root.textContent='Gestion indisponible pour ce marché.';});
+ }catch{if(current())root.textContent='Gestion indisponible pour ce marché.';}
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-b5-market-manager]');
- if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager,button.dataset.marketCode);
+ if(button&&main.contains(button))openMarketManager(button.dataset.b5MarketManager,button.dataset.marketCode,button.closest('details')||main);
 });
 document.addEventListener('click',ev=>{if(!state)return;if(id==='communications'){const t=ev.target.closest('[data-b5-cc-tab]');if(t){tab=t.dataset.b5CcTab;communicationFilter.cat='';communicationFilter.channel='';communicationFilter.state='';communicationSelected='';renderState();return;}if(ev.target.closest('[data-b5-cc-reset]')){communicationFilter=emptyCommunicationFilter();communicationSelected='';if(orderReference)communicationFilter.context=orderReference;renderState();return;}const o=ev.target.closest('[data-b5-cc-open]');if(o){communicationSelected=o.dataset.b5CcOpen;renderState();return;}const d=ev.target.closest('[data-b5-cc-download]');if(d){downloadCommunication(d.dataset.b5CcDownload);return;}}if(id==='markets'){const open=ev.target.closest('[data-b5-market-open]');if(open){selected=open.dataset.b5MarketOpen;detailTab='overview';draw();return;}if(ev.target.closest('[data-b5-market-back]')){selected='';detailTab='overview';draw();return;}const f=ev.target.closest('[data-b5-market-filter]');if(f){filter=f.dataset.b5MarketFilter;renderState();return;}const t=ev.target.closest('[data-b5-market-tab]');if(t){detailTab=t.dataset.b5MarketTab;renderState();return;}if(ev.target.closest('[data-b5-market-search]')){query=String(document.getElementById('mk-q')?.value||'');renderState();return;}}const b=ev.target.closest('[data-b5-tab]');if(b){tab=b.dataset.b5Tab;draw();return;}const nav=ev.target.closest('[data-km-nav]');if(nav&&state.allowed(nav.dataset.kmNav)){window.parent.postMessage({type:'km-v43-navigate',page:nav.dataset.kmNav},location.origin);return;}if(ev.target.closest('[data-b5-golden]')&&state.central&&id==='docs')window.top.location.assign('/admin/golden-e2e?guide=hub#extendedRecipe');});
 window.addEventListener('message',ev=>{

@@ -107,19 +107,43 @@ test('les actions signalées ouvrent le dossier source et reviennent au suivi',a
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });
 
+const historical=f=>f.frameLocator('iframe[data-v43-legacy-panel="sourcing"]');
+const openPanel=f=>f.locator('details[data-v43-sourcing-panel] > summary').click();
+test('Sourcing : aucun CSS/JS historique avant ouverture et aucune écriture à la fermeture',async({page})=>{
+ const assets=[];
+ page.on('request',req=>{if(/\/dashboards\/canonical\/(?:css|js)\//.test(new URL(req.url()).pathname)) assets.push(req.url());});
+ const {f,calls}=await mount(page,{role:'sourcing',destinations:['sourcing'],markets:[],sourcingWrite:true});
+ await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
+ await expect(f.locator('iframe[data-v43-legacy-panel="sourcing"]')).toHaveCount(0);
+ expect(assets).toHaveLength(0);
+ await f.getByRole('link',{name:'Gérer les sources'}).click();
+ const child=historical(f);
+ await expect(child.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
+ expect(assets.length).toBeGreaterThan(0);
+ const outer=page.frames().find(frame=>frame!==page.mainFrame()&&frame.url().includes('/sourcing/index.html'));
+ expect(await outer.evaluate(()=>Array.from(document.styleSheets,s=>s.href).filter(h=>h?.includes('/dashboards/canonical/')))).toEqual([]);
+ const count=assets.length;
+ await child.getByRole('button',{name:'Retour à Sourcing Live'}).click();
+ await expect(f.locator('details[data-v43-sourcing-panel]')).not.toHaveAttribute('open','');
+ await openPanel(f);
+ await expect(child.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
+ expect(assets).toHaveLength(count);
+ expect(calls.every(call=>call.method==='GET')).toBe(true);
+});
 test('Sourcing avec grant ouvre les contrôleurs métier depuis /admin',async({page})=>{
  const session={role:'sourcing',destinations:['sourcing'],markets:[],sourcingWrite:true};
  const {f,calls}=await mount(page,session,false,null,'/admin');
  await expect(page).toHaveURL(ORIGIN+'/admin');
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
  await f.getByRole('link',{name:'Gérer les sources'}).click();
- await expect(f.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
- await expect(f.getByRole('link',{name:'Retour à Sourcing Live'})).toBeVisible();
- await expect(f.locator('[data-credential-field]')).toHaveCount(0);
- await f.getByRole('navigation',{name:'Actions Sourcing'}).getByRole('link',{name:'Candidats'}).click();
- await expect(f.getByRole('tab',{name:/Candidats Sourcing/})).toHaveAttribute('aria-selected','true');
- await f.getByRole('navigation',{name:'Actions Sourcing'}).getByRole('link',{name:'Fournisseurs'}).click();
- await expect(f.getByRole('button',{name:'Nouveau fournisseur'})).toBeVisible();
+ const child=historical(f);
+ await expect(child.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
+ await expect(child.getByRole('button',{name:'Retour à Sourcing Live'})).toBeVisible();
+ await expect(child.locator('[data-credential-field]')).toHaveCount(0);
+ await child.getByRole('navigation',{name:'Actions Sourcing'}).getByRole('link',{name:'Candidats'}).click();
+ await expect(child.getByRole('tab',{name:/Candidats Sourcing/})).toHaveAttribute('aria-selected','true');
+ await child.getByRole('navigation',{name:'Actions Sourcing'}).getByRole('link',{name:'Fournisseurs'}).click();
+ await expect(child.getByRole('button',{name:'Nouveau fournisseur'})).toBeVisible();
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });
 
@@ -127,9 +151,12 @@ test('accès direct aux outils : un admin sans grant ne monte aucun contrôleur'
  const {f,calls}=await mount(page);
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
  const frame=page.frames().find(frame=>frame!==page.mainFrame());
- const count=calls.length;
  await frame.goto(ORIGIN+'/dashboards/v43/sourcing/tools.html?view=sources');
- await expect(f.getByRole('alert')).toHaveText('Accès aux actions Sourcing indisponible.');
+ await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
+ await expect(f.locator('iframe[data-v43-legacy-panel="sourcing"]')).toHaveCount(0);
+ const count=calls.length;
+ await openPanel(f);
+ await expect(historical(f).getByRole('alert')).toHaveText('Accès aux actions Sourcing indisponible.');
  expect(calls.slice(count).map(call=>call.path)).toEqual(['/api/market-delegation/session/capabilities']);
 });
 
@@ -138,7 +165,8 @@ test('le replay confirmé envoie les données au writer canonique puis relit le 
  const session={role:'sourcing',destinations:['sourcing'],markets:[],sourcingWrite:true};
  const {f,calls}=await mount(page,session,false,write,'/admin');
  await f.getByRole('link',{name:'Import manuel'}).click();
- const pane=f.locator('#kmc-sourcing-panel-imports');
+ const child=historical(f);
+ const pane=child.locator('#kmc-sourcing-panel-imports');
  await pane.getByRole('button',{name:'Import manuel'}).click();
  await pane.getByLabel('Données produit').fill('[{"supplier_product_id":"ART-TEST","product_name":"Lampe","purchase_price":10,"currency":"EUR"}]');
  await pane.getByLabel('Rejouer les données fournies').check();
@@ -147,7 +175,7 @@ test('le replay confirmé envoie les données au writer canonique puis relit le 
  await pane.getByRole('button',{name:'Vérifier et importer'}).click();
  await reply;
  expect(write.body).toMatchObject({supplier_id:'supplier-1',source_type:'manual',items:[{supplier_product_id:'ART-TEST'}]});
- await expect(f.locator('[data-workspace-feedback]')).toContainText('Import manuel lancé');
+ await expect(child.locator('[data-workspace-feedback]')).toContainText('Import manuel lancé');
  const mutation=calls.findIndex(call=>call.method==='POST');
  expect(calls.slice(mutation+1).some(call=>call.method==='GET'&&call.path===API)).toBe(true);
 });
@@ -156,25 +184,29 @@ test('la révocation après ouverture interrompt un import avant le POST',async(
  const session={role:'sourcing',destinations:['sourcing'],sourcingWrite:true};
  const {f,calls}=await mount(page,session);
  await f.getByRole('link',{name:'Import manuel'}).click();
- const pane=f.locator('#kmc-sourcing-panel-imports');
+ const child=historical(f);
+ const pane=child.locator('#kmc-sourcing-panel-imports');
  await pane.getByRole('button',{name:'Import manuel'}).click();
  await pane.getByLabel('Données produit').fill('[{"supplier_product_id":"ART-TEST"}]');
  session.sourcingWrite=false;
  await pane.getByRole('button',{name:'Vérifier et importer'}).click();
- await expect(f.locator('[data-workspace-feedback]')).toContainText('révoquée');
+ await expect(child.locator('[data-workspace-feedback]')).toContainText('révoquée');
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });
 
 test('le classement boutique relit la paire exacte et expose la remise partielle',async({page})=>{
  const write={candidate:{candidate_ref:'KSC-TEST',product_name:'Lampe',supplier_category:'Lights',state:'watchlist'}};
  const {f,calls}=await mount(page,{role:'sourcing',destinations:['sourcing'],sourcingWrite:true},false,write);
- await f.getByRole('link',{name:'Traiter les candidats'}).click();
+ await expect(f.getByRole('link',{name:'Traiter les candidats'})).toBeVisible();
  const frame=page.frames().find(frame=>frame!==page.mainFrame());
  await frame.goto(ORIGIN+'/dashboards/v43/sourcing/tools.html?candidate_ref=KSC-TEST');
- await f.getByRole('button',{name:'Classer en boutique'}).click();
- await f.getByLabel('Catégorie et sous-catégorie').selectOption({label:'Maison · Luminaires'});
- await f.locator('[data-sourcing-editor-overlay] button[type="submit"]').click();
- await expect(f.locator('[data-workspace-feedback]')).toContainText('Classification relue · Compléter la Raffinerie');
+ await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
+ await openPanel(f);
+ const child=historical(f);
+ await child.getByRole('button',{name:'Classer en boutique'}).click();
+ await child.getByLabel('Catégorie et sous-catégorie').selectOption({label:'Maison · Luminaires'});
+ await child.locator('[data-sourcing-editor-overlay] button[type="submit"]').click();
+ await expect(child.locator('[data-workspace-feedback]')).toContainText('Classification relue · Compléter la Raffinerie');
  const mutation=calls.findIndex(call=>call.method==='POST');
  expect(calls[mutation].path).toBe(API+'/candidates/KSC-TEST/confirm-boutique-category');
  expect(calls.slice(mutation+1).some(call=>call.method==='GET'&&call.query==='?candidate_ref=KSC-TEST')).toBe(true);
@@ -188,7 +220,7 @@ test('deux onglets Chromium partagent le verrou et le dossier incertain du repla
  const second=await mount(secondPage,session,false,{});
  async function prepare(frame) {
   await frame.getByRole('link',{name:'Import manuel'}).click();
-  const panel=frame.locator('#kmc-sourcing-panel-imports');
+  const panel=historical(frame).locator('#kmc-sourcing-panel-imports');
   await panel.getByRole('button',{name:'Import manuel'}).click();
   await panel.getByLabel('Données produit').fill('[{"supplier_product_id":"ART-TEST"}]');
   await panel.getByLabel('Rejouer les données fournies').check();
@@ -203,10 +235,10 @@ test('deux onglets Chromium partagent le verrou et le dossier incertain du repla
  try {
   secondPage.once('dialog',dialog=>dialog.accept());
   await secondButton.click();
-  await expect(second.f.locator('[data-workspace-feedback]')).toContainText('opération Sourcing est en cours');
+  await expect(historical(second.f).locator('[data-workspace-feedback]')).toContainText('opération Sourcing est en cours');
   expect(second.calls.every(call=>call.method==='GET')).toBe(true);
  } finally {
   release();
  }
- await expect(first.f.locator('[data-workspace-feedback]')).toContainText('Import manuel lancé');
+ await expect(historical(first.f).locator('[data-workspace-feedback]')).toContainText('Import manuel lancé');
 });

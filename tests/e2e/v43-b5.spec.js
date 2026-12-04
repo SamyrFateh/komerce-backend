@@ -9,6 +9,10 @@ async function mount(page,id,session=caps,reads=[]){
  if(u.pathname.startsWith('/dashboards/v43/'))return r.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
  if(u.pathname.startsWith('/dashboards/canonical/'))return r.fulfill({path:path.join(V43,'../canonical',u.pathname.slice('/dashboards/canonical/'.length))});
  reads.push(u.pathname);
+ if(u.pathname==='/admin/documentation')return r.fulfill({path:path.join(V43,'../canonical/documentation.html')});
+ if(u.pathname==='/api/auth/me')return r.fulfill({json:{role:session.role}});
+ if(u.pathname==='/api/purchasing')return r.fulfill({json:{purchase_orders:[]}});
+ if(u.pathname==='/api/purchasing/open-lines')return r.fulfill({json:{lines:[]}});
  if(u.pathname.endsWith('/session/capabilities'))return r.fulfill({json:session});
  if(u.pathname.endsWith('/config'))return r.fulfill({json:{market_code:'KM',name:'Comores',created_at:'2025-01-01'}});
  if(u.pathname.endsWith('/network/relais'))return r.fulfill({json:{market:{code:'KM'},relais:[{name:'Relais test',address:'Adresse test',is_active:true}]}});
@@ -123,6 +127,9 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  const reads=[];await mount(page,'markets',caps,reads);
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
  await expect(page.getByText('Djibouti')).toBeVisible();
+ const create = page.locator('[data-b5-market-control="new"]');
+ await expect(create).toBeHidden();
+ await page.locator('details').filter({has:create}).locator('summary').click();
  await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeEnabled();
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
@@ -155,4 +162,33 @@ test('Communications : délégué, aucun bouton PDF',async({page})=>{
  await expect(page.getByText('FAC-1')).toBeVisible();
  await page.getByRole('button',{name:'Consulter'}).click();
  await expect(page.getByRole('button',{name:'Télécharger le PDF privé'})).toHaveCount(0);
+});
+
+test('les cinq entrées Work ne chargent aucun contrôleur Canonical au repos',async({page})=>{
+ const requests=[];
+ page.on('request',req=>{if(/\/canonical\/(?:css|js)\//.test(req.url()))requests.push(req.url());});
+ const entries=['markets','users','providers','purchase','docs'];
+ await mount(page,entries[0],{...caps,contextual:['purchase']});
+ for(const [index,id] of entries.entries()){
+  if(index)await page.goto(ORIGIN+'/dashboards/v43/'+id+'/index.html');
+  await expect(page.getByRole('heading',{level:1}).first()).toBeVisible();
+  expect(requests).toEqual([]);
+ }
+});
+
+test('la documentation et les achats chargent leurs contrôleurs dans le cadre enfant',async({page})=>{
+ await mount(page,'docs',caps);
+ await page.locator('details').filter({has:page.locator('[data-b5-doc-guide]')}).locator('summary').click();
+ await page.getByRole('button',{name:'Consulter les procédures Komerce'}).click();
+ const guide=page.frameLocator('iframe[title="Procédures Komerce"]');
+ await expect(guide.locator('.doc-chapter').first()).toBeAttached();
+ await expect(page.locator('head link[href*="documentation.css"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Retour aux procédures'}).click();
+ await expect(page.locator('iframe')).toHaveCount(0);
+ await page.unrouteAll({behavior:'wait'});
+ await mount(page,'purchase',{...caps,contextual:['purchase']});
+ await expect(page.locator('iframe')).toHaveCount(0);
+ await page.getByText('Autres actions',{exact:true}).click();
+ await expect(page.frameLocator('iframe[title="Actions sur les achats fournisseurs"]').locator('[data-workspace-kind="purchasing"]')).toBeVisible();
+ await expect(page.locator('head link[href*="purchasing-workspace.css"]')).toHaveCount(0);
 });

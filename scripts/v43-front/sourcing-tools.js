@@ -3,7 +3,8 @@
   'use strict';
   const API = '/api/admin/workspaces/sourcing';
   const CAPS = '/api/market-delegation/session/capabilities';
-  const ENTRY = '/dashboards/v43/sourcing/tools.html';
+  const ENTRY = '/dashboards/v43/sourcing/tools-legacy.html';
+  const OLD_ENTRY = '/dashboards/v43/sourcing/tools.html';
   const credentialWrite = /\/credentials(?:\/(?:rotate|revoke))?$/;
 
   function canOperate(caps) {
@@ -307,7 +308,7 @@
   function toolDestination(href, origin) {
     const target = new URL(href, origin);
     if (target.origin !== origin) return null;
-    if (['/admin/import-runtime', '/admin/workspaces/sourcing'].includes(target.pathname)) {
+    if (['/admin/import-runtime', '/admin/workspaces/sourcing', OLD_ENTRY].includes(target.pathname)) {
       return ENTRY + target.search + target.hash;
     }
     return null;

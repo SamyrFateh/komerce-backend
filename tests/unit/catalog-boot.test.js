@@ -64,7 +64,8 @@ test('le bundle expose son adaptateur réel au boot navigateur',()=>{
 test('Catalogue local : composant canonique et reprise de réception explicite',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/catalog/index.html'),'utf8');
  const code=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43/catalog/catalog-boot.js'),'utf8');
- expect(html).toContain('/dashboards/canonical/js/market-local-offer.js');
+ expect(html).not.toContain('/dashboards/canonical/');
+ expect(code).toContain("['admin-context','market-local-offer']");
  expect(code).toContain('receiptMatches(result,p)');
  expect(code).toContain('locks.request(storeKey');
  expect(code).toContain("'X-Local-Stock-Actor':actor");

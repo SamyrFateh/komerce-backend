@@ -21,7 +21,7 @@ function manager(shared){
  const before={market:{code:'KM'},assignment_id:assignment,actor_capabilities:['team.invite'],members:[],invitations:[]};
  const invitation={id,status:'PENDING',email:user.email,requested_capabilities:user.capabilities};
  let sent=false;
- const window={KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:shared.storage,navigator:{locks:shared.locks},crypto:{randomUUID:()=>operation}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:shared.storage,navigator:{locks:shared.locks},crypto:{randomUUID:()=>operation}};
  const fetch=async(url,o)=>{
   if(url==='/api/auth/me')return response({id:currentActor,role:'market_operator'});
   if(o.method==='POST'){posts++;sent=true;if(mode==='lost')throw Error('lost');return response({success:true,kind:'invitation',invitation});}
@@ -48,7 +48,7 @@ function local(shared,status=404){
  const document={createElement:mk,body:mk('body')};
  const body={product_id:id,sku_id:null,relais_id:assignment,qty_received:2,proof_ref:'P-1',note:null};
  const base='/api/markets/KM/local-stock';
- const window={localStorage:shared.storage,navigator:{locks:shared.locks},confirm:()=>true,KomerceMarketLocalOffer:{mount:async opts=>{request=opts.requestImpl}}};
+ const window={localStorage:shared.storage,navigator:{locks:shared.locks},confirm:()=>true,V43B5LegacyFrame:async()=>window,KomerceMarketLocalOffer:{mount:async opts=>{request=opts.requestImpl}}};
  const fetchJson=async()=>({id:readActor});
  const fetch=async(url,o)=>{
   if(url===base+'/receipts'&&o.method==='POST'){posts++;return response({error:'refus'},status);}
@@ -56,7 +56,7 @@ function local(shared,status=404){
   if(url===base){if(changeAfterRead)readActor=id;return response({market:{code:'KM'},stock:[]});}
   throw Error('unexpected '+url);
  };
- const open=new Function('window','document','fetch','fetchJson','show','source','let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
+ const open=new Function('window','document','fetch','fetchJson','show','source','const others={querySelector:()=>document.body};let scope="KM",generation=1,deciding=false,priceDialog=null,view={};'+source.slice(start,end)+'\nreturn openLocalOffer;')(window,document,fetch,fetchJson,()=>{},source);
  const resume=()=>document.body.children.find(n=>n.open).children.find(n=>n.textContent==='Relire / reprendre la réception').listeners.click();
  return {open,post:()=>request(base+'/receipts',{method:'POST',headers:{'Idempotency-Key':operation},body}),posts:()=>posts,proof:()=>{proof=true;},change:()=>{changeAfterRead=true;},resume};
 }
@@ -80,7 +80,7 @@ async function relayRecoveryFixture(source,adapter,mk,fixture,response,error,act
  const key='km-v43-management:'+actor;
  const fact={state:'COMMITTED',actor_id:actor,correlation_id:operation,assignment_id:assignment,relais_id:id,user_id:id,membership_id:assignment,role:'agent_relais',invitation_sent:null};
  const body={full_name:'Test',email:'private@example.invalid'};
- const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>operation}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:adapter,localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>operation}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:currentActor,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}
@@ -205,7 +205,7 @@ async function teamOperationRecoveryFixture(front,server,assert){
  let mode='lost',request,posts=0,actorNow=U;
  const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/team/invitations';
  const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'invite',target_id:null,outcome:'invitation',object_id:T};
- const window={KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/team',capabilities:['team.invite']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketTeam:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/team',capabilities:['team.invite']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}
@@ -268,7 +268,7 @@ async function networkOperationRecoveryFixture(front,server,assert){
  let mode='lost',request,posts=0,actorNow=U;
  const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/network/relais/'+T+'/agents';
  const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'relay_assign',target_id:T,agent_id:G,object_id:T};
- const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/network/relais',capabilities:['network.update']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const window={V43B5LegacyFrame:async()=>window,KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/network/relais',capabilities:['network.update']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
  const fetch=async(u,o)=>{
   if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
   if(o.method==='POST'){posts++;throw Error('lost');}

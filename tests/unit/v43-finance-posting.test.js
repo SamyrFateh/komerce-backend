@@ -64,7 +64,9 @@ test('Finance centrale sans marché : À valider reste disponible sans appel com
   expect(fetch).toHaveBeenCalledTimes(1);
   const el={innerHTML:''};views.render(el,state,'À valider','2026-12');
   expect(el.innerHTML).toContain('id="v43-supplier-payments"');
-  expect(read('public/dashboards/v43/finance/index.html')).toContain('/dashboards/canonical/js/finance-journal-workspace.js');
+  expect(el.innerHTML).toContain('<details class="panel" data-v43-finance-legacy="supplier">');
+  expect(read('public/dashboards/v43/finance/index.html')).not.toContain('/dashboards/canonical/js/finance-journal-workspace.js');
+  expect(read('public/dashboards/v43/finance/finance-boot.js')).toContain('/dashboards/canonical/js/finance-journal-workspace.js');
 });
 
 const walk=n=>[n,...n.children.flatMap(walk)];
