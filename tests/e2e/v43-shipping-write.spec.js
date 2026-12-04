@@ -7,6 +7,11 @@
 'use strict';
 const { test, expect } = require('@playwright/test');
 const { mountShipping } = require('./pixel-v43/app-shipping');
+async function openShippingActions(page) {
+  const panel = page.locator('[data-shipping-actions]');
+  await expect(panel).not.toHaveAttribute('open', '');
+  await panel.locator('summary').click();
+}
 const models = { KM: { name: 'Marché KM', currency: 'KMF', rows: [{ ref: 'COL-1', stage: 'FORWARDER', units: 2, health: 'GREEN', cause: null }, { ref: 'EXP-1', stage: 'CUSTOMS', units: 1, health: 'GREEN', cause: null }] } };
 const WS = '/api/admin/workspaces/shipping-customs/market/KM';
 const onJourney = async (_market, ref) => ({ json: ref
@@ -22,6 +27,7 @@ test('scan carton : refus serveur affiché tel quel, saisie conservée ; puis su
     return { status: 201, json: { ok: true, result: {} } };
   };
   await mountShipping(page, { role: 'admin', markets: ['KM'], models, reads, writes, onJourney, onWrite });
+  await openShippingActions(page);
   const box = page.locator('[data-wform="boxScan"]');
   await expect(box).toBeVisible();
   await box.locator('[name=reference]').fill('INT-77');
@@ -64,6 +70,7 @@ test('C15–C18 : scan en vol, transition concurrente refusée et marché verrou
   const writes=[], reads=[];let release;
   const gate=new Promise(r=>{release=r;});
   await mountShipping(page,{role:'admin',markets:['KM','CM'],models:{...models,CM:{...models.KM,name:'Marché CM',currency:'XAF'}},writes,reads,onWrite:async()=>{await gate;return {status:409,json:{code:'CUSTODY_REFUSED',error:'Refus serveur'}};}});
+  await openShippingActions(page);
   const box=page.locator('[data-wform="boxScan"]'),tr=page.locator('[data-wform="transition"]');
   await box.locator('[name=reference]').fill('INT-77');await box.locator('[name=qr_code]').fill('KB-1');await box.locator('[name=confirmed]').check();
   await tr.locator('[name=reference]').fill('INT-77');
@@ -190,6 +197,7 @@ test('C15 depuis le Hub : chargement du dossier, scan de remise, mode et transit
       return { json: { ok: true } };
     }
   });
+  await openShippingActions(page);
   const reader = page.locator('[data-wform="readJourney"]');
   const box = page.locator('[data-wform="boxScan"]');
   await expect(box.locator('[name=reference]')).toHaveValue('INT-77');
@@ -241,6 +249,7 @@ test('C18 depuis le Hub : retrouver un dossier après la remise et valider l’a
       : { shipments: [{ reference: 'INT-77', stage: 'customs_released' }] } }),
     onWrite: async () => ({ json: { ok: true } })
   });
+  await openShippingActions(page);
   const reader = page.locator('[data-wform="readJourney"]');
   await expect(page.locator('#v43Journeys option[value=INT-77]')).toHaveCount(1);
   await reader.locator('[name=reference]').fill('INT-77');
