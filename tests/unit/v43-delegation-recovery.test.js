@@ -233,3 +233,64 @@ async function teamOperationRecoveryFixture(front,server,assert){
 test('A3 : preuve terminale équipe, quatre gestes et reprise sans nouvel envoi',async()=>{
  await teamOperationRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-delegation-team-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
 });
+
+async function networkOperationRecoveryFixture(front,server,assert){
+ const U='11111111-1111-4111-8111-111111111111',A='22222222-2222-4222-8222-222222222222',T='33333333-3333-4333-8333-333333333333',K='44444444-4444-4444-8444-444444444444',M='55555555-5555-4555-8555-555555555555',G='66666666-6666-4666-8666-666666666666';
+ let rows=[],scope=A,capable=true,global=true,locked=true,writes=0,audits=[],queries=[];
+ const authority=async()=>({assignment_id:scope,market_id:M,market_code:'KM',membership_id:U,lifecycle_status:'ACTIVE',capabilities:['network.read','network.create','network.update','network.suspend','provider.manage']});
+ const mod={exports:{}};
+ Function('require','module',server)(()=>({resolveAuthorization:async()=>{if(!capable)throw Error('denied');return authority();},resolveActiveAssignmentByMarketCode:authority,delegationError:(code,msg,status)=>Object.assign(Error(msg),{code,status}),audit:async(db,a)=>{audits.push(a);rows=[{payload_after:a.after}];}}),mod);
+ const core=mod.exports;
+ const db={query:async(sql,params)=>{queries.push(sql);if(sql.includes('dashboard_global_access_grants'))return {rows:global?[{}]:[]};if(sql.includes('FOR SHARE'))return {rows:locked?[{id:A}]:[]};return {rows};}};
+ const args={marketCode:'KM',actorUserId:U,actorRole:'market_operator',expectedActor:U,expectedAssignment:A,correlationId:K};
+ for(const op of ['relay_create','relay_update','relay_activate','relay_suspend','relay_assign','provider_create','provider_update','provider_activate','provider_suspend']){
+  rows=[];const input={...args,operation:op,targetId:op.endsWith('_create')?null:T,agentId:op==='relay_assign'?G:null};
+  const result=op==='relay_assign'?{relais_id:T,user_id:G,status:'already'}:{id:T,market_id:M,is_active:op!=='relay_suspend',status:op==='provider_suspend'?'suspended':op==='provider_activate'?'active':'pending',phone:'PRIVATE'};
+  assert((await core.readNetworkOperation(db,input)).network_recovery===null,'absence not proof '+op);
+  await core.executeNetworkOperation(db,input,async()=>{writes++;return result;});
+  const proof=await core.readNetworkOperation(db,input);
+  assert(proof.network_recovery.object_id===T&&proof.network_recovery.operation===op&&!JSON.stringify(proof).includes('PRIVATE'),'minimal exact '+op);
+  const count=writes;assert(Boolean(await error(()=>core.executeNetworkOperation(db,input,async()=>{writes++;})))&&writes===count,'no duplicate '+op);
+  assert(Boolean(await error(()=>core.readNetworkOperation(db,{...input,expectedActor:T}))),'actor refused '+op);
+ }
+ rows=[];const input={...args,operation:'relay_assign',targetId:T,agentId:G};
+ assert(Boolean(await error(()=>core.executeNetworkOperation(db,input,async()=>({user_id:U,relais_id:T,status:'assigned'})))),'wrong agent result');
+ assert(rows.length===0,'no committed proof for wrong agent');
+ scope=T;assert(Boolean(await error(()=>core.readNetworkOperation(db,input))),'mandate mismatch');scope=A;
+ capable=false;assert(Boolean(await error(()=>core.readNetworkOperation(db,input))),'capability refused');capable=true;
+ locked=false;assert(Boolean(await error(()=>core.readNetworkOperation(db,input))),'mandate lock');locked=true;
+ global=false;assert(Boolean(await error(()=>core.readNetworkOperation(db,{...input,actorRole:'admin'}))),'explicit global grant required');global=true;
+ const legacy=await core.executeNetworkOperation(db,{...input,expectedAssignment:undefined},async()=>({legacy:true}));
+ assert(legacy.legacy===true,'legacy writer unchanged');
+ assert(audits.length===9&&audits.every(a=>a.action==='NETWORK_OPERATION_COMMITTED'&&a.marketId===M),'one fact per command including no-op');
+ assert(queries.some(s=>s.includes('pg_advisory_xact_lock')),'serialized correlation');
+ const x=fixture(),main=mk('main');main.querySelector=()=>main.children.find(n=>n.open)||null;
+ let mode='lost',request,posts=0,actorNow=U;
+ const key='km-v43-management:'+U,url='/api/market-delegation/markets/KM/network/relais/'+T+'/agents';
+ const fact={state:'COMMITTED',actor_id:U,assignment_id:A,correlation_id:K,operation:'relay_assign',target_id:T,agent_id:G,object_id:T};
+ const window={KomerceMarketNetwork:{mount:async args=>{request=args.requestImpl}},V43B5Adapter:{managementPlan:()=>({url:'/api/market-delegation/markets/KM/network/relais',capabilities:['network.update']})},localStorage:x.storage,navigator:{locks:x.locks},crypto:{randomUUID:()=>K}};
+ const fetch=async(u,o)=>{
+  if(u==='/api/auth/me')return response({id:actorNow,role:'market_operator'});
+  if(o.method==='POST'){posts++;throw Error('lost');}
+  if(o.headers?.['X-Recovery-Network-Operation']){
+   assert(u.endsWith('/network/relais')&&!o.method&&o.headers['X-Recovery-Network-Agent']===G&&o.headers['X-Recovery-Network-Target']===T&&o.headers['X-Correlation-Id']===K,'exact read only');
+   if(mode==='actor')actorNow=T;
+   return response({market:{code:'KM'},assignment_id:A,network_recovery:mode==='absent'?null:mode==='wrong'?{...fact,agent_id:U}:fact},mode==='denied'?403:200);
+  }
+  return response({market:{code:'KM'},assignment_id:A,actor_capabilities:['network.update']});
+ };
+ const start=front.indexOf('async function openMarketManager('),end=front.indexOf("document.addEventListener('click',event=>{\n const button=event.target.closest('[data-b5-market-manager]')",start);
+ const open=Function('window','document','main','state','id','version','fetch','draw',front.slice(start,end)+'\nreturn openMarketManager;')(window,{createElement:mk},main,{selected:{code:'KM',networkActions:true}},'markets',1,fetch,()=>{});
+ await open('network','KM');await error(()=>request(url,{method:'POST',body:{user_id:G}}));
+ const raw=x.storage.getItem(key);assert(JSON.parse(raw).agent===G,'agent exact in journal');
+ main.querySelector().close();await open('network','KM');
+ const button=main.querySelector().children.find(n=>n.textContent==='Relire la preuve de création');
+ assert(button&&!button.hidden,'reopen network recovery');
+ for(const m of ['absent','wrong','denied','actor']){
+  mode=m;await button.listeners.click();assert(x.storage.getItem(key)===raw&&posts===1,'conservative '+m);actorNow=U;
+ }
+ mode='committed';await button.listeners.click();assert(x.storage.getItem(key)===null&&posts===1,'release without repeat');
+}
+test('A3 : preuve réseau et prestataires, neuf gestes et rattachement exact',async()=>{
+ await networkOperationRecoveryFixture(read('scripts/v43-front/b5-boot.js'),read('services/market-delegation-network-operation-service.js'),(ok,msg)=>{if(!ok)throw Error(msg);});
+});

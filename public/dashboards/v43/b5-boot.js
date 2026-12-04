@@ -354,7 +354,7 @@ async function openMarketManager(kind,code){
  };
  // Only the correlated invitation audit can release this journal, never a list match.
  const recoverButton=document.createElement('button');
- recoverButton.type='button';recoverButton.className='button';recoverButton.textContent=kind==='team'?'Relire la preuve de gestion':'Relire la preuve de création';recoverButton.hidden=true;
+ recoverButton.type='button';recoverButton.className='button';recoverButton.textContent=kind==='team'||kind==='provider'?'Relire la preuve de gestion':'Relire la preuve de création';recoverButton.hidden=true;
  const relayPreparation=raw=>{
   try{
    const p=JSON.parse(raw);
@@ -375,7 +375,22 @@ async function openMarketManager(kind,code){
    return null;
   }catch{return null;}
  };
- const recoveryPreparation=raw=>relayPreparation(raw)||teamPreparation(raw);
+ const networkPreparation=raw=>{
+  try{
+   const p=JSON.parse(raw);
+   if(!['network','provider'].includes(kind)||p?.kind!==kind||p.actor!==actor||p.market!==code||!validId(p.id)||!validId(p.assignment)||typeof p.url!=='string'||!p.url.startsWith(prefix+'network/'))return null;
+   const parts=p.url.slice(prefix.length).split('/'),domain=parts[1]==='relais'?'relay':parts[1]==='providers'?'provider':null;
+   if(!domain||(kind==='provider'&&domain!=='provider'))return null;
+   const reader='network/'+parts[1],result=(operation,target=null,agent=null)=>({...p,networkOperation:domain+'_'+operation,target,agent,reader});
+   if(p.method==='POST'&&parts.length===2)return result('create');
+   if(!validId(parts[2]))return null;
+   if(p.method==='PUT'&&parts.length===3)return result('update',parts[2]);
+   if(p.method==='POST'&&parts.length===4&&['activate','suspend'].includes(parts[3]))return result(parts[3],parts[2]);
+   if(domain==='relay'&&p.method==='POST'&&parts.length===4&&parts[3]==='agents'&&validId(p.agent))return result('assign',parts[2],p.agent);
+   return null;
+  }catch{return null;}
+ };
+ const recoveryPreparation=raw=>relayPreparation(raw)||teamPreparation(raw)||networkPreparation(raw);
  recoverButton.addEventListener('click',async()=>{
   if(busy||!current()||!storage||!locks||!actor)return;
   busy=true;close.disabled=true;recoverButton.disabled=true;
@@ -384,6 +399,18 @@ async function openMarketManager(kind,code){
     await identity();
     const raw=pending(),p=recoveryPreparation(raw);
     if(!p)throw Error('Préparation de reprise invalide.');
+    if(p.networkOperation){
+     const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Network-Operation':p.networkOperation,...(p.target?{'X-Recovery-Network-Target':p.target}:{}),...(p.agent?{'X-Recovery-Network-Agent':p.agent}:{})};
+     const response=await fetch(prefix+p.reader,{credentials:'same-origin',cache:'no-store',headers});
+     const data=await response.json().catch(()=>null),fact=data?.network_recovery;
+     if(!response.ok||data?.market?.code!==code||data.assignment_id!==p.assignment||fact?.state!=='COMMITTED'||fact.actor_id!==actor||fact.assignment_id!==p.assignment||fact.correlation_id!==p.id||fact.operation!==p.networkOperation||fact.target_id!==p.target||fact.agent_id!==p.agent||!validId(fact.object_id)||(p.target!==null&&fact.object_id!==p.target))
+      throw Error('Aucune preuve terminale exacte. Préparation conservée.');
+     await identity();
+     if(!current()||pending()!==raw)throw Error('Préparation ou contexte modifié.');
+     storage.removeItem(storeKey);recoverButton.hidden=true;
+     status.textContent='Décision réseau traitée · '+fact.object_id+' · Fermez puis rouvrez le dossier pour relire son état actuel. Aucun nouvel envoi.';
+     return;
+    }
     if(p.operation){
      const headers={Accept:'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':p.assignment,'X-Correlation-Id':p.id,'X-Recovery-Team-Operation':p.operation,...(p.target?{'X-Recovery-Team-Target':p.target}:{})};
      const response=await fetch(prefix+'team',{credentials:'same-origin',cache:'no-store',headers});
@@ -427,6 +454,7 @@ async function openMarketManager(kind,code){
     if(!validId(fresh.assignment_id)||!plan.capabilities.every(c=>fresh.actor_capabilities?.includes(c))||(plan.requiresInvitation&&fresh.can_invite_agent!==true))throw Error('Droits ou affectation insuffisants.');
     await identity();
     const entry={id:window.crypto.randomUUID(),actor,market:code,assignment:fresh.assignment_id,kind,method,url,started:new Date().toISOString()};
+    if(kind==='network'&&method==='POST'&&url.startsWith(prefix+'network/relais/')&&url.endsWith('/agents')&&validId(options.body?.user_id))entry.agent=options.body.user_id;
     const serialized=JSON.stringify(entry);
     storage.setItem(storeKey,serialized);
     const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json','Content-Type':'application/json','X-Delegation-Actor':actor,'X-Delegation-Assignment':fresh.assignment_id,'X-Correlation-Id':entry.id},body:options.body==null?undefined:JSON.stringify(options.body)});

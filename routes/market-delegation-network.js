@@ -25,6 +25,7 @@ const db = require('../db');
 const { sendCredentialLink } = require('../services/credential-invitation-email');
 const { islandOptionsFor } = require('../services/relais-mutation-service');
 const { authenticate } = require('../middleware/auth');
+const {requestArgs,executeNetworkOperation,readNetworkOperation}=require('../services/market-delegation-network-operation-service');
 const {
   resolveAuthorization,
   authorizeNetwork,
@@ -79,6 +80,12 @@ function rejectMarketId(body) {
 router.get('/markets/:marketCode/network/relais', authenticate, async (req, res, next) => {
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
+    if(req.headers['x-recovery-network-operation']!==undefined){
+      const op=req.headers['x-recovery-network-operation'];
+      if(typeof op!=='string'||!op.startsWith('relay_'))return res.status(400).json({code:'NETWORK_OPERATION_PREPARATION',error:'Type de reprise invalide.'});
+      const recovery=await withTransaction(client=>readNetworkOperation(client,requestArgs(req,op,req.headers['x-recovery-network-target']??null,req.headers['x-recovery-network-agent']??null)));
+      res.set('Cache-Control','private, no-store');return res.json(recovery);
+    }
     if(req.headers?.['x-recovery-relay']!==undefined){
       const recovery=await withTransaction(client=>readRelayInvitationRecovery(client,{marketCode:req.params.marketCode,relaisId:req.headers['x-recovery-relay'],actorUserId:req.user.id,actorRole:req.user.role,expectedActor:req.headers['x-delegation-actor'],expectedAssignment:req.headers['x-delegation-assignment'],correlationId:req.headers['x-correlation-id']}));
       res.set('Cache-Control','private, no-store');
@@ -115,7 +122,7 @@ router.post('/markets/:marketCode/network/relais', authenticate, async (req, res
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
-    const relais = await withTransaction(client => createRelais(client, {
+    const relais = await withTransaction(client => executeNetworkOperation(client,requestArgs(req,'relay_create',null),()=>createRelais(client, {
       marketCode: req.params.marketCode,
       actorUserId: req.user.id,
       correlationId: correlationId(req),
@@ -130,7 +137,7 @@ router.post('/markets/:marketCode/network/relais', authenticate, async (req, res
       latitude: body.latitude,
       longitude: body.longitude,
       photoUrl: body.photo_url,
-    }));
+    })));
     res.status(201).json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -143,7 +150,7 @@ router.put('/markets/:marketCode/network/relais/:relaisId', authenticate, async 
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
     const body = req.body || {};
-    const relais = await withTransaction(client => updateRelais(client, {
+    const relais = await withTransaction(client => executeNetworkOperation(client,requestArgs(req,'relay_update',req.params.relaisId),()=>updateRelais(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,
       actorUserId: req.user.id,
@@ -161,7 +168,7 @@ router.put('/markets/:marketCode/network/relais/:relaisId', authenticate, async 
         longitude: body.longitude,
         photoUrl: body.photo_url,
       },
-    }));
+    })));
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -186,14 +193,14 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
     rejectMarketId(req.body);
-    const result = await withTransaction(client => assignAgentToRelais(client, {
+    const result = await withTransaction(client => executeNetworkOperation(client,requestArgs(req,'relay_assign',req.params.relaisId,(req.body||{}).user_id),()=>assignAgentToRelais(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,
       userId: (req.body || {}).user_id,
       actorUserId: req.user.id,
       actorRole: req.user.role,
       correlationId: correlationId(req),
-    }));
+    })));
     res.json({ success: true, ...result });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -204,13 +211,13 @@ router.post('/markets/:marketCode/network/relais/:relaisId/agents', authenticate
 router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticate, async (req, res, next) => {
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
-    const relais = await withTransaction(client => setRelaisActive(client, {
+    const relais = await withTransaction(client => executeNetworkOperation(client,requestArgs(req,'relay_suspend',req.params.relaisId),()=>setRelaisActive(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,
       actorUserId: req.user.id,
       active: false,
       correlationId: correlationId(req),
-    }));
+    })));
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
@@ -221,13 +228,13 @@ router.post('/markets/:marketCode/network/relais/:relaisId/suspend', authenticat
 router.post('/markets/:marketCode/network/relais/:relaisId/activate', authenticate, async (req, res, next) => {
   try {
     if(req.headers?.['x-delegation-actor']!==undefined&&req.headers['x-delegation-actor']!==String(req.user.id))return res.status(403).json({code:'DELEGATION_ACTOR_CHANGED',error:'Acteur de gestion modifié.'});
-    const relais = await withTransaction(client => setRelaisActive(client, {
+    const relais = await withTransaction(client => executeNetworkOperation(client,requestArgs(req,'relay_activate',req.params.relaisId),()=>setRelaisActive(client, {
       marketCode: req.params.marketCode,
       relaisId: req.params.relaisId,
       actorUserId: req.user.id,
       active: true,
       correlationId: correlationId(req),
-    }));
+    })));
     res.json({ success: true, relais });
   } catch (error) {
     if (sendDelegationError(res, error)) return;
