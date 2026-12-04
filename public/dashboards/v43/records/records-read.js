@@ -15,6 +15,7 @@
   // Independent object routes are not Commande 360: evaluate their own read authority.
   const objectParams=orders&&window.parent===window&&typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
   const objectEntry=objectParams?.has('observe_object')===true;
+  const recipeMode=objectParams?.get('recette')==='1';
   if(!objectEntry&&((!central&&caps?.role!=='market_operator')||!caps?.destinations?.includes(id))){
     main.textContent='Accès indisponible.';
     return;
@@ -572,7 +573,7 @@
     }).join(''):'';
     const objectGuide=objectForms?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
-    const checkoutScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
+    const checkoutScopes=orders&&recipeMode?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
     const body=direct+checkoutGuide+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');

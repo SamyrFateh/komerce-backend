@@ -19,6 +19,7 @@ async function mount(page,session=core,open='/admin/v43'){
     queries.push(url);
     if(p==='/api/auth/me')return route.fulfill({json:{role:'admin',full_name:'Compte test'}});
     if(p==='/api/market-delegation/session/capabilities')return route.fulfill({json:session});
+    if(p==='/api/admin/dashboard/orders')return route.fulfill({json:{scope:{mode:'global'},priority_orders:[{reference:ref,status:'available',market_code:'KM'}]}});
     if(p==='/api/admin/dashboard/orders/market/KM')return route.fulfill({json:{scope:{mode:'market',market:{code:'KM'}},priority_orders:[{reference:ref,status:'available',payment_status:'paid'}]}});
     if(p==='/api/admin/entities/orders/'+ref)return route.fulfill({json:{order:{reference:ref,status:'available',market:{code:'KM'}},items:[{product_name:'Article A',quantity:1}]}});
     if(p==='/api/admin/communications')return route.fulfill({json:{market_code:url.searchParams.get('market'),records:[],total:0}});
@@ -99,4 +100,13 @@ test('Clients : onglet Activité récente et recherche envoyés au lecteur canon
   const last=queries.filter(url=>url.pathname==='/api/admin/entities/clients').at(-1);
   expect(last.searchParams.get('search')).toBe('Aucun');
   expect(last.searchParams.get('sort')).toBe('recent');
+});
+
+test('l’entrée standard des commandes masque le contrôle G01, la recette le conserve',async({page})=>{
+  const orders='/dashboards/v43/orders/index.html';
+  await mount(page,core,orders);
+  await expect(page.getByText(ref,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
+  await page.goto(origin+orders+'?recette=1');
+  await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toBeVisible();
 });
