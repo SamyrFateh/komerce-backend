@@ -8,7 +8,7 @@ const args={actorId:actor,marketId:'market',receiptId:target,lossId:target,amoun
 for(const [method,kind,depositRef] of [['reverseReceipt','REVERSAL','D1'],['reverseLoss','LOSS_REVERSAL',null]]){
  test(method+' première correction : audit exact et un INSERT',async()=>{
   audit.mockClear();const calls=[];
-  const db={query:async(sql,params)=>{calls.push({sql,params});if(sql.includes('pg_advisory'))return {rows:[]};if(sql.includes('FROM market_delegation_audit'))return {rows:[]};if(sql.includes('INSERT INTO'))return {rows:[{id:reversal}]};return {rows:[{id:'deposit',movement_kind:'FINAL',holder_id:'holder'}]};}};
+  const db={query:async(sql,params)=>{calls.push({sql,params});if(sql.includes('pg_advisory')||sql.includes('finance_operation_closures'))return {rows:[]};if(sql.includes('FROM market_delegation_audit'))return {rows:[]};if(sql.includes('INSERT INTO'))return {rows:[{id:reversal}]};return {rows:[{id:'deposit',movement_kind:'FINAL',holder_id:'holder'}]};}};
   const out=await service[method](db,{...args,depositRef});
   expect(out.reversal_id).toBe(reversal);expect(calls.filter(x=>x.sql.includes('INSERT INTO')).length).toBe(1);
   expect(audit.mock.calls.length).toBe(1);expect(audit.mock.calls[0][1].after.reversal_operation_key).toBe(key);

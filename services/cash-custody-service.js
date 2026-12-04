@@ -21,6 +21,7 @@
 const { getRuleNumber } = require('../utils/rules');
 const { audit, resolveAuthorization } = require('./market-delegation-service');
 const { roundToMinorUnit } = require('../utils/currency');
+const closure = require('./cash-operation-closure');
 
 const RECEIVE_CAPABILITY = 'cash.custody.receive';
 const MANAGE_CAPABILITY = 'cash_control.policy.manage';
@@ -553,6 +554,7 @@ async function receiptRetry(db, {actorId,marketId,operationKey,expectedActor,typ
   const exact={actor:actorId,market:marketId,type,...request};
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-custody-receipt:'+operationKey]);
   const prior=await receiptOperationProof(db,{actorId,marketId,operationKey,type,expected:exact});
+  if(!prior)await closure.assertOpen(db,'cash-custody-receipt',operationKey,actorId,marketId);
   return {replay:prior?.result||null,evidence:(result,id)=>({receipt_operation_key:operationKey,receipt_request:exact,receipt_result:result,receipt_fact_id:id})};
 }
 
@@ -663,6 +665,7 @@ async function reversalRetry(db, { actorId, marketId, operationKey, expectedActo
     }
     return { replay: { ...(depositRef ? { deposit_ref: depositRef } : {}), reversal_id: proof.reversal_id, amount_kmf: amount }, evidence: {} };
   }
+  await closure.assertOpen(db,'cash-custody-reversal',operationKey,actorId,marketId);
   return { replay: null, evidence: declaration
     ? { loss_operation_key: operationKey, loss_request: exact }
     : { reversal_operation_key: operationKey, reversal_request: exact } };

@@ -294,7 +294,22 @@
       storage.removeItem(keys.declaration);
       return op.receipt;
     }
-    return {load,centralPending,create,resolve,withLock:fn=>locks.request(keys.central,{mode:'exclusive'},fn)};
+    async function close(op,reload,authorize){
+      const valid=op.type?receiptOperationValid(op,actor,market):declarationValid(op,actor,market);
+      if(!valid||op.receipt||centralPending()||stableJson(load())!==stableJson(op))throw Error('Geste local modifié, confirmé ou autre opération en attente.');
+      await authorize(op);
+      const type=op.type||'declare',target=op.depositRef||null,request={type,target,content:op.body};
+      const response=await jsonRequest(fetchFn,endpointFor(market,'operations/'+type+'/close'),{method:'POST',
+        body:{acknowledgement:'EXTERNAL_ACTION_RECONCILED',target,content:op.body},headers:{'Idempotency-Key':op.key,'X-Custody-Actor':actor}});
+      const t=response?.terminal;
+      if(response?.market!==market||t?.status!=='CLOSED_NOT_EXECUTED'||t.operation_key!==op.key||
+         t.actor_id!==actor||!cashUuid(t.market_id)||!Number.isFinite(Date.parse(t.closed_at))||
+         stableJson(t.request)!==stableJson(request))throw Error('Accusé terminal de garde incohérent.');
+      await reload();await authorize(op);
+      if(centralPending()||stableJson(load())!==stableJson(op))throw Error('Preuve locale modifiée.');
+      storage.removeItem(keys.declaration);return t;
+    }
+    return {load,centralPending,create,resolve,close,withLock:fn=>locks.request(keys.central,{mode:'exclusive'},fn)};
   }
 
   async function runSecureCashAction(context,button,options) {
@@ -999,6 +1014,26 @@
           finally{context.pending=false;context.lock(context.blocked);retry.disabled=false;}
         });
         root.appendChild(retry);
+        if(!saved.receipt){
+          const close=text(doc,'button','primary','Clôturer la clé sans écriture de garde');close.type='button';
+          root.appendChild(text(doc,'p','muted','Rapprocher les mouvements physiques avant clôture. Ce geste ne décharge aucun détenteur et ne corrige aucun solde.'));
+          close.addEventListener('click',async()=>{
+            if(!current()||context.pending)return;
+            context.pending=true;context.lock(true);close.disabled=true;
+            try{
+              await context.recovery.withLock(async()=>{
+                if(!current())return;
+                const p=context.recovery.load();
+                if(!p||stableJson(p)!==displayed||context.recovery.centralPending()){await context.reload({message:'Opération modifiée dans un autre onglet.'});return;}
+                if(!confirm('Clôturer définitivement cette clé ? Je confirme avoir rapproché les espèces réellement remises. Cette décision ne décharge aucun détenteur. '+description))return;
+                const terminal=await context.recovery.close(p,()=>context.reload(),context.authorizeDeclaration);
+                await context.reload({message:'Clé clôturée sans écriture · '+terminal.operation_key+'. Relire le dossier avant nouvelle décision.'});
+              });
+            }catch(e){setFeedback(root,e.message+' · Geste conservé.','critical');}
+            finally{context.pending=false;context.lock(context.blocked);close.disabled=false;}
+          });
+          root.appendChild(close);
+        }
       }
     };
     await context.reload();

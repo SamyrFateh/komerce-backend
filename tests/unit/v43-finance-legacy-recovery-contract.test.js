@@ -12,9 +12,9 @@ test('les huit gestes transmettent les deux headers seulement lorsqu’ils exist
  const m={exports:{}};
  const deps={express:{Router:()=>router},'../db':{},'../middleware/auth':{authenticate:noop,requireRole:()=>noop},'../middleware/require-market-delegated-capability':{requireMarketDelegatedCapability:()=>noop},'../services/finance-accounting-workspace':workspace,'../utils/logger':{child:()=>({})}};
  new Function('require','module','exports',source)(p=>deps[p]||{},m,m.exports);
- expect(routes.length).toBe(8);
+ expect(routes.filter(r=>!r.p.endsWith('/close')).length).toBe(8);expect(routes.filter(r=>r.p.endsWith('/close')).length).toBe(8);
  const res={status(){return this;},json(){}};
- for(const route of routes){
+ for(const route of routes.filter(r=>!r.p.endsWith('/close'))){
   const req={params:{depositRef:'D1',lossId:'L1'},body:{},workspaceMarket:{id:'m'},user:{id:'actor',role:'admin'},get:()=>undefined};
   await route.h.at(-1)(req,res,e=>{throw e});
   const base=calls.at(-1);

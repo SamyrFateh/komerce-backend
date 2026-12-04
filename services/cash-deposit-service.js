@@ -22,6 +22,7 @@ const db = require('../db');
 const { getCurrencyParity, roundToMinorUnit } = require('../utils/currency');
 const { audit } = require('./market-delegation-service');
 const custody = require('./cash-custody-service');
+const closure = require('./cash-operation-closure');
 
 const METHODS = Object.freeze(['mobile_money', 'bank', 'physical']);
 
@@ -152,6 +153,7 @@ async function createDeposit({ agentId, marketId = null, payload = {}, dbClient 
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-deposit-create:'+operationKey]);
     const prior=await declarationProof(client,{agentId,marketId,operationKey,expected:exact});
     if (prior) return prior;
+    await closure.assertOpen(client,'cash-deposit-create',operationKey,agentId,marketId);
     return createDepositOnce({agentId,marketId,payload:exact,dbClient:client,evidence:{creation_operation_key:operationKey,creation_request:exact}});
   });
 }

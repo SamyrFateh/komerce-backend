@@ -81,3 +81,23 @@ test('déclaration de perte : même poste et clé après perte de réponse, aucu
  expect(JSON.parse(posts[0].body)).toEqual({holder_id:target,amount_kmf:'25.00',reason:'Perte documentée'});
  expect(posts[0].url.endsWith('/custody/losses')).toBe(true);expect(mem.size).toBe(0);
 });
+
+test('clôture centrale : réponse perdue puis preuve exacte, aucune contre-écriture',async()=>{
+ const marketId='00000000-0000-4000-8000-000000000005';
+ const op={actor,market:'KM',key,target,kind:'LOSS',depositRef:null,amount:'25.00',reason:'Correction motivée',reversalId:null};
+ const storageKey='komerce:v43:custody-reversal:'+actor+':KM';
+ const mem=new Map([[storageKey,JSON.stringify(op)]]),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const request={type:'reverse_loss',target,content:{amount_kmf:'25.00',reason:'Correction motivée'}};
+ const terminal={market:'KM',terminal:{status:'CLOSED_NOT_EXECUTED',operation_key:key,actor_id:actor,market_id:marketId,request,closed_at:'2026-12-04T00:00:00Z'}};
+ const posts=[],root=mk('div');
+ const fetch=async(url,o)=>{
+  if(o.method==='POST'){posts.push({url,...o});if(posts.length===1)throw Error('lost');return {ok:true,json:async()=>posts.length===2?{...terminal,terminal:{...terminal.terminal,actor_id:target}}:terminal};}
+  return {ok:true,json:async()=>url.endsWith('/custody/reversals')?{market:'KM',actor_id:actor,truncated:false,targets:[]}:{scope:{code:'KM'},custody:{holders:[],transfers:[]}}};
+ };
+ const mounted=await api.mount({root,document:{createElement:mk},fetch,state,storage,locks:{request:async(k,o,fn)=>fn()},uuid:()=>key,confirm:()=>true});
+ for(let i=0;i<3;i++){await walk(root).find(n=>n.textContent==='Clôturer la clé sans correction').listeners.click();expect(mem.size).toBe(i===2?0:1);}
+ expect(mounted.pending()).toBe(false);expect(posts.length).toBe(3);
+ expect(posts.every(p=>p.url.endsWith('/operations/reverse_loss/close'))).toBe(true);
+ expect(posts.every(p=>p.body===posts[0].body)).toBe(true);
+ expect(JSON.parse(posts[0].body)).toEqual({acknowledgement:'EXTERNAL_ACTION_RECONCILED',target,content:request.content});
+});

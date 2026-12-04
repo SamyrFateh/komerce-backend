@@ -15,7 +15,7 @@ for(const c of cases){
  const request={actor,market,type:c.type,deposit_ref:'D1',...c.request};
  test(c.result.state+' : insertion unique et preuve atomique',async()=>{
   audit.mockClear();const calls=[];
-  const db={query:async(sql,params)=>{calls.push({sql,params});return {rows:sql.includes('pg_advisory')||sql.includes('FROM market_delegation_audit')?[]:sql.includes('INSERT INTO cash_custody_receipts')?[{id,...c.fact}]:sql.includes(' AS net')?[{net:50}]:[{id:'deposit',movement_kind:'FINAL',amount_kmf:'100.00'}]};}};
+  const db={query:async(sql,params)=>{calls.push({sql,params});return {rows:sql.includes('pg_advisory')||sql.includes('FROM market_delegation_audit')||sql.includes('finance_operation_closures')?[]:sql.includes('INSERT INTO cash_custody_receipts')?[{id,...c.fact}]:sql.includes(' AS net')?[{net:50}]:[{id:'deposit',movement_kind:'FINAL',amount_kmf:'100.00'}]};}};
   const out=await service[c.method](db,{...base,...c.args});
   expect(out).toEqual(c.result);expect(calls.filter(x=>x.sql.includes('INSERT INTO cash_custody_receipts')).length).toBe(1);
   expect(audit.mock.calls.length).toBe(1);const after=audit.mock.calls[0][1].after;

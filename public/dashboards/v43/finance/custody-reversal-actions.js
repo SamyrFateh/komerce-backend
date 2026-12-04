@@ -10,6 +10,12 @@
   const route=op=>op.kind==='DECLARE_LOSS'?base(op.market)+'/custody/losses':base(op.market)+'/custody/'+(op.kind==='LOSS'?'losses/'+encodeURIComponent(op.target):encodeURIComponent(op.depositRef))+'/reversal';
   const action=op=>op.kind==='DECLARE_LOSS'?'decide_custody_loss':op.kind==='LOSS'?'reverse_custody_loss':'reverse_custody_receipt';
   const body=op=>({...(op.kind==='DECLARE_LOSS'?{holder_id:op.target}:op.kind==='LOSS'?{}:{receipt_id:op.target}),amount_kmf:op.amount,reason:op.reason});
+  const terminalRequest=op=>({type:op.kind==='DECLARE_LOSS'?'loss':op.kind==='LOSS'?'reverse_loss':'reversal',target:op.kind==='DECLARE_LOSS'?null:op.kind==='LOSS'?op.target:op.depositRef,content:body(op)});
+  function terminalMatches(response,op){
+    const t=response?.terminal,stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    return response?.market===op.market&&t?.status==='CLOSED_NOT_EXECUTED'&&t.actor_id===op.actor&&id(t.market_id)&&t.operation_key===op.key&&
+      Number.isFinite(Date.parse(t.closed_at))&&stable(t.request)===stable(terminalRequest(op));
+  }
   function targetValid(t){
     return !!t&&id(t.target_id)&&kinds.includes(t.kind)&&
       (t.kind==='LOSS'?id(t.holder_id):typeof t.deposit_ref==='string'&&t.deposit_ref.length>0)&&
@@ -42,10 +48,10 @@
     const token={};host.__reversalMount=token;
     const current=()=>host.__reversalMount===token&&host.isConnected!==false;
     const make=(tag,label,cls)=>{const n=doc.createElement(tag);if(label!=null)n.textContent=String(label);if(cls)n.className=cls;return n;};
-    async function request(u,pending){
+    async function request(u,pending,override){
       const headers={Accept:'application/json'};
       if(pending)Object.assign(headers,{'Content-Type':'application/json','Idempotency-Key':pending.key,'X-Custody-Actor':pending.actor});
-      const res=await fetchFn(u,{credentials:'same-origin',cache:'no-store',method:pending?'POST':'GET',headers,...(pending?{body:JSON.stringify(body(pending))}:{})});
+      const res=await fetchFn(u,{credentials:'same-origin',cache:'no-store',method:pending?'POST':'GET',headers,...(pending?{body:JSON.stringify(override||body(pending))}:{})});
       const json=await res.json().catch(()=>null);
       if(!res.ok)throw Error(json?.error||'HTTP '+res.status);
       return json;
@@ -108,6 +114,10 @@
           if(!op.reversalId&&!confirm('Reprendre exactement '+op.amount+' KMF sur '+(op.depositRef||op.target)+' · '+op.reason+' ?'))return;
           await submit();
         }));
+        if(!op.reversalId){
+          host.appendChild(make('p','Clôture de la clé uniquement après rapprochement du fait physique. Aucun solde ni aucune perte n’est modifié.','muted'));
+          host.appendChild(button('Clôturer la clé sans correction',()=>closePending(displayed)));
+        }
         return;
       }
       host.appendChild(button('Actualiser les cibles',async()=>{list=await read();draw();}));
@@ -163,6 +173,20 @@
       save(next);
       await submit();
     }
+    async function closePending(displayed){
+      if(!op||op.reversalId||JSON.stringify(op)!==displayed)throw Error('Correction modifiée ou déjà confirmée.');
+      try{
+        list=await read();
+        if(!current()||declarationPending()||JSON.stringify(load())!==displayed)throw Error('Contexte modifié.');
+        if(!confirm('Clôturer définitivement la clé ? Je confirme avoir rapproché le fait physique. Aucun solde ni aucune perte n’est modifié.'))return;
+        const q=terminalRequest(op);
+        const terminal=await request(base(market)+'/operations/'+q.type+'/close',op,{acknowledgement:'EXTERNAL_ACTION_RECONCILED',target:q.target,content:q.content});
+        if(!terminalMatches(terminal,op))throw Error('Accusé terminal incohérent.');
+        list=await read();
+        if(!current()||declarationPending()||JSON.stringify(load())!==displayed)throw Error('Contexte modifié.');
+        const k=op.key;clear();draw('Clé clôturée sans correction · '+k+'. Relire le dossier avant nouvelle décision.');
+      }catch(e){draw(e.message+' · Correction conservée.');}
+    }
     async function submit(){
       if(!op)return;
       draw('Vérification en cours…');
@@ -190,6 +214,6 @@
     }catch(e){blocked=true;draw(e.message);}
     return {pending:()=>!!op};
   }
-  const api={eligible,validOperation,receiptMatches,proofMatches,mount};
+  const api={eligible,validOperation,receiptMatches,proofMatches,terminalMatches,mount};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.V43CustodyReversalActions=api;
 })(typeof window!=='undefined'?window:globalThis);

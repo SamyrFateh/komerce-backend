@@ -24,6 +24,7 @@ const db = require('../db');
 const deposits = require('./cash-deposit-service');
 const custody = require('./cash-custody-service');
 const { audit } = require('./market-delegation-service');
+const closure = require('./cash-operation-closure');
 
 class FinanceAccountingWorkspaceError extends Error {
   constructor(code, message, status = 400) {
@@ -527,6 +528,7 @@ async function reviewDeposit({ reference, market, actor, target, mutate, auditAc
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',['cash-deposit-review:'+recovery.key]);
         const prior=await reviewOperationProof(client,{marketId:resolved.id,actorId:actor.id,operationKey:recovery.key,expected:exact});
         if(prior)return prior.result;
+        await closure.assertOpen(client,'cash-deposit-review',recovery.key,actor.id,resolved.id);
       }
       const deposit = await resolveDeposit(reference, resolved.id, client, { lock: true });
       assertReviewable(deposit, target, actor);

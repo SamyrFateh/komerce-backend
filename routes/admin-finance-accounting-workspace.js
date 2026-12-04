@@ -405,6 +405,29 @@ router.post('/market/:marketCode/custody/losses', requireCentralAuthority, custo
 router.post('/market/:marketCode/custody/losses/:lossId/reversal', requireCentralAuthority, custodyHandler('reverse_custody_loss',
   req => workspace.reverseLoss(req.params.lossId, req.body || {}, req.workspaceMarket, actionActor(req), ...recoveryArgs(req))));
 
+// Same existing authority as each writer, without mutation-audit on the guard.
+// The terminal decision itself is the durable fact, not a financial event.
+function closeCashOperation(type){
+  return async(req,res,next)=>{
+    try{
+      const closure=require('../services/cash-operation-closure');
+      const terminal=await db.withTransaction(async client=>{
+        await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        return closure.close(client,{type,key:req.get('Idempotency-Key'),actor:req.user.id,market:req.workspaceMarket.id,expectedActor:req.get('X-Custody-Actor'),body:req.body});
+      });
+      res.set('Cache-Control','private, no-store');return res.json({market:req.workspaceMarket.code,terminal});
+    }catch(error){return sendWorkspaceError(error,res,next);}
+  };
+}
+router.post('/market/:marketCode/operations/declare/close',requireDepositAction,requireDepositProofMarketAccess,closeCashOperation('declare'));
+router.post('/market/:marketCode/operations/receipt/close',requireCustodyAction,requireCustodyReceiveRead,closeCashOperation('receipt'));
+router.post('/market/:marketCode/operations/control/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('control'));
+router.post('/market/:marketCode/operations/verify/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('verify'));
+router.post('/market/:marketCode/operations/dispute/close',requireVerificationAction,requireFinanceActRead,closeCashOperation('dispute'));
+router.post('/market/:marketCode/operations/reversal/close',requireCentralAuthority,closeCashOperation('reversal'));
+router.post('/market/:marketCode/operations/loss/close',requireCentralAuthority,closeCashOperation('loss'));
+router.post('/market/:marketCode/operations/reverse_loss/close',requireCentralAuthority,closeCashOperation('reverse_loss'));
+
 module.exports = router;
 module.exports._test = {
   rejectClientMarketAuthority,
