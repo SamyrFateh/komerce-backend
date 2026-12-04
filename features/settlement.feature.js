@@ -133,6 +133,7 @@ module.exports = {
       'auth (garde des routes centrales)',
       'auth-identity (users comme identité des acteurs attestant/demandant/payant/recevant)',
       'infrastructure (DB et bootstrap)',
+      'dashboard (routes/admin-market-settlement.js consomme hasDashboardGlobalAuthority de middleware/require-dashboard-global-authority.js : grant global explicite, sans élargir les droits ni transférer la vérité de règlement)',
     ],
   },
 

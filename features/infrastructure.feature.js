@@ -558,6 +558,7 @@ module.exports = {
       'payments — bootstrap/api-routes.js monte les routes payment',
       'recommendations — bootstrap/api-routes.js monte les routes recommendations',
       'shared-cart — bootstrap/api-routes.js monte les routes shared-cart',
+      'settlement — bootstrap/api-routes.js monte le routeur de règlement ; scripts/v43-finance-terminal-pg-proof.js exerce les services de règlement marché et factures Hub sur PostgreSQL isolé, sans nouvelle autorité métier',
       'wallet — bootstrap/api-routes.js monte les routes wallet',
     ],
   },

@@ -71,6 +71,11 @@ jobs:
           npm run arch:gen
           node scripts/arch-header-sql-check.js
           npm run security:360:check
+          node scripts/ci-refresh-governance-projections.js
+          node scripts/business-graph-gen.js --check --dash-root public --boutique-root public/boutique
+          npm run business-graph:ratchet-check
+          npm run business-graph:disposition-check
+          node scripts/feature-360-check.js
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
