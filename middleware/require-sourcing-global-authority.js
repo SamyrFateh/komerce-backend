@@ -20,9 +20,9 @@
 
 const db = require('../db');
 
-async function hasSourcingGlobalAuthority(userId) {
+async function hasSourcingGlobalAuthority(userId, executor = db) {
   if (!userId) return false;
-  const { rows } = await db.query(
+  const { rows } = await executor.query(
     `SELECT 1
        FROM sourcing_global_access_grants
       WHERE user_id = $1

@@ -15,9 +15,10 @@ const { destinationsFor, contextualFor } = require('../../services/session-capab
 const app = express();
 app.use('/api/market-delegation', require('../../routes/market-delegation-session'));
 
-function setDb({ role, relais_id = null, central = [], memberships = [], relay = null, transitScopes = [] }) {
+function setDb({ role, relais_id = null, central = [], memberships = [], relay = null, transitScopes = [], sourcingGrant = false }) {
   db.query.mockImplementation(async sql => {
     const s = String(sql);
+    if (s.includes('FROM sourcing_global_access_grants')) return { rows: sourcingGrant ? [{ allowed: 1 }] : [] };
     if (s.includes('FROM users')) return { rows: [{ role, relais_id }] };
     if (s.includes('FROM operator_market_scopes')) return { rows: transitScopes };
     if (s.includes('FROM relais')) return { rows: relay ? [relay] : [] };
@@ -165,4 +166,13 @@ test('les Alertes terrain apparaissent selon le périmètre du centre d’action
  expect((await get()).body.destinations).not.toContain('action');
  setDb({role:'agent_transitaire',transitScopes:[{market_id:'market-1'}]});
  expect((await get()).body.destinations).toContain('action');
+});
+
+test('les lectures Hub et Documentation de Sourcing ne donnent pas accès au poste Sourcing', async () => {
+ setDb({role:'sourcing'});
+ expect((await get()).body).toMatchObject({destinations:['hub','docs'],sourcingWrite:false});
+ setDb({role:'sourcing',sourcingGrant:true});
+ expect((await get()).body).toMatchObject({destinations:['hub','sourcing','docs'],sourcingWrite:true});
+ setDb({role:'admin'});
+ expect((await get()).body).toMatchObject({contextual:['purchase'],sourcingWrite:false});
 });

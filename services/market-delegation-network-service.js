@@ -8,7 +8,7 @@
  * @outputs       relais read model, auditable network mutations
  * @depends       services/market-delegation-service.js, services/relais-mutation-service.js, services/user-mutation-service.js, services/credential-action-store.js
  * @used-by       routes/market-delegation-network.js
- * @db-read       assignment_memberships, membership_capabilities, users, markets, market_operating_assignments, relais, dashboard_global_access_grants, market_delegation_audit
+ * @db-read       assignment_capability_ceiling, assignment_memberships, membership_capabilities, users, markets, market_operating_assignments, relais, dashboard_global_access_grants, market_delegation_audit
  * @db-write      none
  * @db-write-via:relais-mutation-service relais
  * @db-write-via:user-mutation-service users

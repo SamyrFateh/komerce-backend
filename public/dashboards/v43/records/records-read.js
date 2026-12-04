@@ -58,6 +58,17 @@
         +' · '+(ack?'Acquittement applicatif du compte destinataire : '+esc(n.acknowledged_at):'Acquittement client non établi')+'</li>';
     }).join('')+'</ul><p>L’acquittement applicatif est distinct de la livraison d’un SMS, d’un WhatsApp ou de la lecture physique sur un téléphone.</p>';
   }
+  function communicationsEvidence(data){
+    const rows=data.records.map(record=>{
+      const state=record.kind==='doc'?'Document au registre'
+        :record.source==='outbound'&&record.state==='sent'?'Émission signalée par le registre'
+        :record.source==='inapp'?'Notification enregistrée dans l’application':'Émission non établie';
+      return '<li>'+esc(state)+' · '+esc(record.event||record.category)+' · '+esc(record.channel)
+        +' · '+esc(record.state)+' · horodatage du registre '+esc(record.emitted_at)+'</li>';
+    });
+    return '<p>'+esc(rows.length)+' / '+esc(data.total)+' enregistrements (page lue)</p><ul>'+rows.join('')+'</ul>'
+      +'<p>Réception externe : aucune preuve de livraison du canal n’est projetée. L’acquittement applicatif se lit dans le dossier client.</p>';
+  }
   async function observeCheckout(code){
     let input=null,before=null,latest=null,busy=false,closed=false,controller=null,principal=null,message='';
     const fingerprint=(actor,session)=>JSON.stringify([actor.id,session.role,session.central,session.destinations?.slice().sort(),session.markets?.some(m=>m.market_code===code)??false,session.markets?.find(m=>m.market_code===code)?.capabilities?.slice().sort()]);
@@ -111,7 +122,7 @@
         +(latest?.detail?'<section class="panel"><h2>Historique commande</h2><ul>'+((latest.detail.timeline||latest.detail.history||[]).map(h=>'<li>'+esc(h.status||h.event||h.event_type)+' · '+esc(h.created_at||h.at)+'</li>').join('')||'<li>Historique non projeté dans cette lecture.</li>')+'</ul></section><section class="panel"><h2>Notifications client</h2>'+notificationEvidence(latest.detail.notifications)+'</section>':'')
         +(latest?.effects?effectCard('Hub · tableau réel',latest.effects.hub,d=>d?'<p>Jalon '+esc(d.current_phase)+'</p>':'<p>Référence absente du tableau lu ; absence non concluante.</p>')
           +effectCard('Opérations · chaîne réelle',latest.effects.ops,d=>d?'<p>Jalon '+esc(d.stage)+' · santé '+esc(d.health)+'</p>':'<p>Référence absente de la projection lue ; absence non concluante.</p>')
-          +effectCard('Documents & notifications · registre',latest.effects.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+d.records.map(r=>'<li>'+esc(r.kind)+' · '+esc(r.event)+' · '+esc(r.channel)+' · '+esc(r.state)+' · émission '+esc(r.emitted_at)+'</li>').join('')+'</ul><p>Ce registre ne prouve pas la réception externe.</p>'):'')
+          +effectCard('Documents & notifications · registre',latest.effects.comms,communicationsEvidence):'')
         +(latest?.data.state==='COMMITTED'&&before?'<p>Commit de création observé après la baseline. L’encaissement dépend du statut de paiement relu ; aucune certification automatique.</p><a target="_blank" rel="noopener" href="/dashboards/v43/orders/index.html?observe='+encodeURIComponent(latest.data.order.reference)+'&amp;market='+encodeURIComponent(code)+'">Ouvrir les projections systémiques de la commande</a>':'');
     }
     async function read(){
@@ -259,6 +270,30 @@
       return '<p>Ouvrir une PO liée dans le poste Achats administratif (session actuelle ; droits vérifiés par le poste). Fermez son onglet pour revenir à cette observation.</p><ul>'
         +ids.map(id=>'<li><a target="_blank" rel="noopener" href="/dashboards/v43/purchase/index.html?po='+encodeURIComponent(id)+'">Dossier PO '+esc(id)+'</a></li>').join('')+'</ul>';
     }
+    function logisticsLinks(){
+      if(!latest||busy||!before||!['G06','G07','G08','G09','G10'].includes(step))return '';
+      const links=[];
+      const base={recette:step,market:code,order:reference};
+      const add=(post,label,context={})=>{
+        if(!latest.destinations.includes(post))return;
+        const href='/dashboards/v43/'+post+'/index.html?'+new URLSearchParams({...base,...context});
+        links.push('<li><a target="_blank" rel="noopener" href="'+esc(href)+'">'+esc(label)+'</a></li>');
+      };
+      if(step==='G06'&&latest.hub.state==='read'&&latest.hub.value?.reference===reference)add('hub','Ouvrir la commande au Hub');
+      const values=step==='G09' ? latest.relay.value?.targets : [...(latest.hubUnits?.value||[]),...(latest.relay.value?.targets||[])];
+      const pairs=[...new Map((values||[]).map(pair=>[pair.shipment+'|'+pair.box,pair])).values()];
+      for(const {shipment,box} of pairs){
+        if(step==='G07'){
+          add('hub','Remise Hub · '+shipment+' · '+box,{shipment,box});
+          add('shipping','Prise en charge Transitaire · '+shipment+' · '+box,{shipment,box});
+        }
+        if(step==='G08')add('shipping','Transport · '+shipment+' · '+box,{shipment,box});
+        if(step==='G09')add('relay','Réception et tri · '+shipment+' · '+box,{shipment,box});
+      }
+      if(step==='G10')add('relay','Retrait · '+reference);
+      return links.length?'<p>Fermez le poste ouvert pour retrouver cette étape et son avant. Le poste relit le dossier dans la session courante.</p><ul>'+links.join('')+'</ul>'
+        :'<p>Aucun dossier exact accessible dans les projections relues pour cette étape.</p>';
+    }
     const valid=(order)=>order?.reference===reference&&order.market?.code===code;
     const field=(name,value)=>[name,value??'Non projeté'];
     const table=(rows)=>'<dl>'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
@@ -318,7 +353,7 @@
         +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!canCompare?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
         +'<button type="button" data-observe-record '+(!canCompare||!verdict||history.length>=maxHistory?'disabled':'')+'>Consigner le constat et préparer une nouvelle étape</button>'
         +(history.length>=maxHistory?'<p>Limite du fil atteinte (50 constats). Aucun ancien constat n’est écrasé.</p>':'')
-        +purchaseLinks()
+        +purchaseLinks()+logisticsLinks()
         +'<p>Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></section>';
     }
     function draw(){
@@ -332,7 +367,7 @@
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
-        +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
+        +card('Documents & notifications · registre',latest.comms,communicationsEvidence)
          +Object.keys(crossed).filter(key=>key!=='supplier'||step==='G04').map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace():'');
     }
     const result=async(fn)=>{
@@ -386,7 +421,7 @@
           }));
           return {rows:byPo.flat()};
         };
-        const [hub,ops,comms,finance,shipping,relay,supplier]=await Promise.all([
+        const [hub,ops,comms,finance,shipping,relay,supplier,hubUnits]=await Promise.all([
           session.destinations.includes('hub')?result(async()=>{
             const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
             if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error('Périmètre Hub divergent');
@@ -425,20 +460,27 @@
           eligible&&(isCentral||marketCaps.includes('operations.read'))?result(async()=>{
             const d=await request('/api/admin/workspaces/operations/market/'+marketPath+'/relay-shipments',signal);
             if(d.market?.code!==code||!Array.isArray(d.shipments))throw Error('Périmètre relais divergent');
-            const rows=[];
+            const rows=[],targets=[];
             for(const shipment of d.shipments){
               if(!Array.isArray(shipment.boxes))throw Error('KomBox non projetées');
               for(const box of shipment.boxes){
                 if(!Array.isArray(box.orders))throw Error('Commandes non projetées');
                 for(const order of box.orders.filter(o=>o?.reference===reference)){
+                  if(allowedReference(shipment.reference)&&allowedReference(box.reference))targets.push({shipment:shipment.reference,box:box.reference});
                   if(!Array.isArray(order.items))throw Error('Articles non projetés');
                   for(const item of order.items)rows.push(['Expédition',shipment.reference,'Jalon',shipment.stage,'KomBox',box.reference,'Article',item.order_item_id,'Attendu',item.expected,'Reçu',item.received,'Écart',item.received_gap,'Remis',item.handed]);
                 }
               }
             }
-            return {rows};
+            return {rows,targets};
           }):statusResult('forbidden'),
-          supplierAllowed?result(supplierRead):statusResult(step==='G04'?'forbidden':'skipped')
+          supplierAllowed?result(supplierRead):statusResult(step==='G04'?'forbidden':'skipped'),
+          ['G07','G08'].includes(step)&&session.destinations.includes('hub')&&(isCentral||marketCaps.includes('operations.read'))?result(async()=>{
+            const detail=await request('/api/hub/dossier?market='+marketPath,signal);
+            if(detail.market?.code!==code||!Array.isArray(detail.boxes))throw Error('Dossier Hub divergent.');
+            return detail.boxes.filter(box=>allowedReference(box.reference)&&allowedReference(box.shipment_ref)
+              &&box.contents?.some(line=>line.order_ref===reference)).map(box=>({shipment:box.shipment_ref,box:box.reference}));
+          }):statusResult('skipped')
         ]);
         if(signal.aborted||closed)return;
         // Final session check prevents retaining a prior snapshot when the role or
@@ -456,7 +498,7 @@
           message='Identité, périmètre ou autorité modifié : avant et constat effacés, fil effacé. Figez un nouvel état.';
         }else message='Sources relues. Les lectures indisponibles restent signalées.';
         context=nextContext;
-        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,supplier,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,supplier,hubUnits,destinations:end.destinations,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
       }catch{latest=null;purge();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }

@@ -92,3 +92,9 @@ describe('market-delegation team UI', () => {
     expect(js).toContain('actorCapabilities.filter(cap => available.includes(cap))');
   });
 });
+
+test('Équipe délègue ses writers au transport injecté par V43',()=>{
+ const source=read('public/dashboards/canonical/js/market-team.js');
+ expect(source).toContain('if(requestImpl)return requestImpl(url,options)');
+ expect(source).toContain('selectedMarket: marketCode, requestImpl');
+});

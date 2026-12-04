@@ -10,8 +10,30 @@
   try {
     const state = await window.V43HubAdapter.load(fetchJson);
     if (state.denied) { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle n’a pas accès au Hub.</p></section>'; return; }
+    const query = location.search ? new URLSearchParams(location.search) : null;
+    const step = query?.get('recette'), marketRef = query?.get('market'), orderRef = query?.get('order');
+    const recipeBox = query?.get('box'), recipeShipment = query?.get('shipment');
+    if (query?.has('recette')) {
+      const match = list => list?.some(row => row.market === marketRef && row.reference === orderRef);
+      const H = state._hub;
+      const boxes = H?.boxes?.filter(box => box.market === marketRef && box.contents.some(line => line.order === orderRef)) || [];
+      const exact = step === 'G06' ? (state.boardOnly ? match(state.rows)
+        : H?.markets.includes(marketRef) && (match(state._recipeOrders) || boxes.length || H.fillable.some(line => line.market===marketRef&&line.order===orderRef)))
+        : step === 'G07' && H?.markets.includes(marketRef) && boxes.some(box => box.reference === recipeBox && box.shipment === recipeShipment)
+          && H.shipments.some(ship => ship.market === marketRef && ship.reference === recipeShipment);
+      if (!exact) {
+        app.textContent = 'Dossier Hub indisponible dans ce périmètre.';
+        return;
+      }
+      const context = document.createElement('p');
+      context.setAttribute('role','status');
+      context.textContent = step + ' · ' + marketRef + ' · ' + orderRef + (recipeBox ? ' · ' + recipeBox : '')
+        + '. Fermez cet onglet pour retrouver la recette.';
+      app.before(context);
+      if (!state.boardOnly) state._context.market = marketRef;
+    }
     if (state.boardOnly) {
-      let board=state,market='ALL',query='',busy=false,denied=false,detail='',notice='';
+      let board=state,market=step?marketRef:'ALL',query=step?orderRef:'',busy=false,denied=false,detail='',notice='';
       const draw=()=>{
         app.innerHTML=denied?'<section class="card"><h2>Consultation Hub indisponible</h2><p role="status">Accès refusé ou lecture impossible. Aucune ancienne donnée conservée.</p><button type="button" data-hub-consult-refresh>Relire le tableau</button></section>':window.V43HubViews.boardConsultation(board,market,query,{busy,detail,notice});
       };
@@ -434,7 +456,7 @@
     }
     // C14 : montage dans les trois sections de constitution du départ, sans modifier
     // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
-    const departureSelection=new Map();
+    const departureSelection=new Map(step==='G07'?[[marketRef,recipeShipment]]:[]);
     function mountDeparture(){
       const head=app.querySelector('.dispatch-head');
       const tab=app.querySelector('.tabs .tab.active [data-do="open"]');
@@ -512,6 +534,9 @@
         selectedMarket=market;window.V43HubApi.setMarket(market);
       }
     });
+    if (step === 'G06') app.querySelector('[data-do="open"][data-id="pack:all"]')?.click();
+    if (step === 'G07') [...app.querySelectorAll('[data-do="open"]')].find(button =>
+      button.dataset.id?.startsWith('ship:'+marketRef+'|'))?.click();
     window.parent.postMessage({ type: 'km-v43-hub-ready' }, location.origin);
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) { app.innerHTML = '<section class="card"><h2>Poste non disponible</h2><p class="muted">Ce rôle n’a pas accès au Hub.</p></section>'; return; }

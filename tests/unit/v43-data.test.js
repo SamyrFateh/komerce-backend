@@ -26,3 +26,9 @@ test('les Achats restent hors du menu et sont autorisés comme destination conte
  expect(result.contextual).toEqual(['purchase']);
  expect(result.rights.admin).toEqual(['ops','purchase']);
 });
+
+test('le profil Sourcing ouvre seulement les destinations émises par le serveur',()=>{
+ expect(build({caps:{role:'sourcing',destinations:['sourcing'],markets:[]}}))
+  .toMatchObject({role:'sourcing',page:'sourcing',destinations:['sourcing']});
+ expect(build({caps:{role:'sourcing',destinations:[]}}).denied).toBe(true);
+});

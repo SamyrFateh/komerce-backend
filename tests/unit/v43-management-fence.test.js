@@ -108,3 +108,18 @@ test('A3 : transaction réelle de route, refus avant writer et rollback',async()
  }
  expect(read('routes/admin/users.js').includes("err.code==='MANAGEMENT_PREPARATION_CANCELED'")).toBe(true);
 });
+
+test('les preuves de gestion refusent un contexte sans acteur avant une lecture SQL', async () => {
+ const db={query:jest.fn()};
+ const market=require('../../services/central-market-operation-service');
+ const user=require('../../services/central-user-operation-service');
+ const network=require('../../services/market-delegation-network-operation-service');
+ const team=require('../../services/market-delegation-team-service');
+ const fence=require('../../services/management-preparation-fence');
+ await expect(market.readCentralMarketOperation(db,{})).rejects.toMatchObject({status:403});
+ await expect(user.readCentralUserOperation(db,{})).rejects.toHaveProperty('code');
+ await expect(network.readNetworkOperation(db,{})).rejects.toHaveProperty('code');
+ await expect(team.readTeamOperation(db,{})).rejects.toHaveProperty('code');
+ await expect(fence.cancelPreparation(db,{})).rejects.toMatchObject({status:403});
+ expect(db.query).not.toHaveBeenCalled();
+});

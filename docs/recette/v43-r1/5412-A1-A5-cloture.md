@@ -61,4 +61,4 @@ Arbitrage propriétaire : [7407246389](https://github.com/SamyrFateh/komerce-bac
 
 ### Clôture et report
 
-Restent : A5 (ouvertures contextuelles G06–G10, preuve de réception externe distincte lorsque applicable, recette réelle), génération et vérification des contrats OpenAPI/registre, prévol rapide et Jest/HTTP/DB/Chromium ciblés puis revue consolidée. Vérifier les têtes Finance/Sourcing/convergence et composer les fichiers communs sans écraser un delta. Aucun report #5403 avant revue favorable ; aucune fusion main ni bascule staging sans GO propriétaire. Finance, ECO et maquette gelée préservés.
+Les ouvertures contextuelles G06–G10 sont raccordées au candidat de convergence. La recette réelle et la preuve de réception externe restent à établir. Vérifier les têtes Finance/Sourcing/convergence et composer les fichiers communs sans écraser un delta. Aucun report #5403 avant revue favorable ; aucune fusion main ni bascule staging sans GO propriétaire. Finance, ECO et maquette gelée préservés.

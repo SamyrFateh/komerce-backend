@@ -83,7 +83,7 @@ test('Marchés : registre central, mandat et cycle de vie, aucun état de prépa
  jest.isolateModules(()=>require(path.join(V43,'markets','b5-reference.js')));
  let h=globalThis.V43B5Reference(list).body();expect(h).toContain('Gestion des marchés');expect(h).toContain('data-b5-market-open="KM"');expect(h).toContain('Responsable KM');expect(h).toContain('Non projeté');
  const detail=await a.load(read,{caps,id:'markets',selected:'KM'});expect(detail.selected.ready).toBe(true);
- h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('disabled');
+ h=globalThis.V43B5Reference(detail).body();expect(h).toContain('Préparation et prérequis');expect(h).not.toContain('Espaces de travail');expect(h).toContain('Prêt à l’ouverture');expect(h).toContain('Ouvert');
  h=globalThis.V43B5Reference({...detail,detailTab:'access'}).body();expect(h).toContain('Équipe et accès au marché');expect(h).toContain('Responsable KM');expect(h).toContain('Équipe locale · collaborateurs et agents');
  h=globalThis.V43B5Reference({...detail,detailTab:'network'}).body();expect(h).toContain('Réseau de relais');expect(h).toContain('Non projeté');
 });

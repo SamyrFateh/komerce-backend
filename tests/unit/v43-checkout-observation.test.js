@@ -87,3 +87,11 @@ async function run(read,check){
 }
 if(typeof test==='function')test('G01 exact pre/post observation and opt-in checkout preparation',async()=>{await run(p=>fs.readFileSync(path.join(__dirname,'../..',p),'utf8'),(ok,label)=>{if(!ok)throw Error(label);});});
 module.exports={run};
+
+test('le lecteur du checkout valide la clé et le marché avant accès PostgreSQL',async()=>{
+ const {readCheckoutObservation}=require('../../services/checkout-observation-reader');
+ const database={query:jest.fn()};
+ await expect(readCheckoutObservation(database,{marketCode:'ALL',buyerId:'invalid',key:'invalid',central:true}))
+  .rejects.toMatchObject({status:400,code:'CHECKOUT_OBSERVATION_INPUT'});
+ expect(database.query).not.toHaveBeenCalled();
+});

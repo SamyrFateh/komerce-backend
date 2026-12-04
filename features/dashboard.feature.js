@@ -634,6 +634,8 @@ module.exports = {
       'dashboards/v43/catalog/index.html',
       'dashboards/v43/catalog/provenance.json',
       'dashboards/v43/sourcing/index.html',
+      'dashboards/v43/sourcing/tools.html',
+      'dashboards/v43/sourcing/sourcing-tools.js',
       'dashboards/v43/sourcing/provenance.json',
       'dashboards/v43/sourcing/sourcing-read.js',
       'dashboards/v43/sourcing/sourcing-reference.js',

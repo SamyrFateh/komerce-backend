@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-04T09:19:28.363Z",
+  "generatedAt": "2026-12-04T11:48:15.580Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 938,
-    "protected": 881,
+    "total": 941,
+    "protected": 884,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -1133,6 +1133,14 @@
       ]
     },
     {
+      "key": "GET /api/admin/entities/checkout-observation/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
       "key": "GET /api/admin/entities/clients/{clientPhone}",
       "level": "PROTECTED",
       "roles": [
@@ -1381,14 +1389,14 @@
       ]
     },
     {
-      "key": "POST /api/admin/markets/{marketCode}/assignment/status",
+      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
+      "key": "POST /api/admin/markets/{marketCode}/assignment/status",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -3387,6 +3395,14 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/sourcing/operation-actor",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/sourcing/products/{productRef}/update",
       "level": "PROTECTED",
       "roles": [
@@ -4703,6 +4719,11 @@
       ]
     },
     {
+      "key": "POST /api/market-delegation/management/recovery/cancel",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "GET /api/market-delegation/markets/{marketCode}/cash-control-policy",
       "level": "PROTECTED",
       "roles": []
@@ -4833,12 +4854,12 @@
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents",
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite",
       "level": "PROTECTED",
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite",
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents",
       "level": "PROTECTED",
       "roles": []
     },

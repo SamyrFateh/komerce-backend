@@ -174,3 +174,9 @@ test.each([404,410])('confirmation perdue puis session %s : le comptoir périmé
   await t.gestures.run('pickup-auth', 'K1', null, t.c);
   expect(t.calls).toEqual(['confirm','read']);
 });
+
+test('la recette Relais vérifie le couple exact avant d’ouvrir l’onglet sans déclencher le writer',()=>{
+ const source=require('fs').readFileSync(require.resolve('../../public/dashboards/v43/relay/relay-boot.js'),'utf8');
+ expect(source).toContain("box.ref === query.get('box') && box.orders.some(item => item.ref === order)");
+ expect(source).toContain('R.orders.some(item => item.market === market && item.ref === order)');
+});

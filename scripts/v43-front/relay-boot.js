@@ -11,6 +11,24 @@
   try {
     const state = await window.V43RelayAdapter.load(fetchJson);
     if (state.denied) { denied(); return; }
+    const query = location.search ? new URLSearchParams(location.search) : null;
+    const step = query?.get('recette');
+    if (query?.has('recette')) {
+      const market = query.get('market'), order = query.get('order');
+      const R = state._relay;
+      const exact = R.marketCodes.includes(market) && R.orders.some(item => item.market === market && item.ref === order);
+      if (!exact || !['G09','G10'].includes(step)) { denied(); return; }
+      if (step === 'G09') {
+        const shipment = R.kombox?.markets[market]?.shipments.find(item => item.reference === query.get('shipment'));
+        if (!shipment?.boxes.some(box => box.ref === query.get('box') && box.orders.some(item => item.ref === order))) { denied(); return; }
+      }
+      state._context.market = market;
+      const context = document.createElement('p');
+      context.setAttribute('role','status');
+      context.textContent = step + ' · ' + market + ' · ' + order + (step === 'G09' ? ' · ' + query.get('box') : '')
+        + '. Effectuez le geste dans ce poste, puis fermez cet onglet pour revenir à la recette.';
+      app.before(context);
+    }
     // Consultation d'un scan (lecture pure) : capturée avant le moteur de la maquette, aucune écriture, résultat affiché sans être conservé.
     document.addEventListener('click', async ev => {
       const b = ev.target.closest && ev.target.closest('[data-do="v43-lookup"]');
@@ -241,6 +259,7 @@
     };
     new MutationObserver(sync).observe(app, { childList: true });
     window.V43HubRender(state);
+    if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
     window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {

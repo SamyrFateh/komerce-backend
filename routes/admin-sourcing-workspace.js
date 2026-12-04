@@ -20,7 +20,7 @@
 
 const express = require('express');
 const { authenticate, requireRole } = require('../middleware/auth');
-const { requireSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
+const { hasSourcingGlobalAuthority, requireSourcingGlobalAuthority } = require('../middleware/require-sourcing-global-authority');
 const workspace = require('../services/sourcing-workspace');
 const sourcingHealth = require('../services/sourcing-integrity-service');
 const catalogChangeObservation = require('../services/sourcing-catalog-change-observation');
@@ -53,7 +53,32 @@ function rejectForbiddenDimensions(req, res, next) {
   return next();
 }
 
-router.use(...guard, rejectForbiddenDimensions);
+function readRequiresGrant(req) {
+  return req.method === 'GET' && req.user.role === 'admin';
+}
+
+router.use(...guard, rejectForbiddenDimensions, async (req, res, next) => {
+  const expectedActor = req.get('X-Sourcing-Actor');
+  if (expectedActor !== undefined && expectedActor !== String(req.user.id)) {
+    return res.status(403).json({ error: 'La session Sourcing a changé.', code: 'sourcing_actor_changed' });
+  }
+  try {
+    if (expectedActor !== undefined && readRequiresGrant(req) && !await hasSourcingGlobalAuthority(req.user.id)) {
+      return res.status(403).json({ error: 'Habilitation Sourcing révoquée.', code: 'sourcing_global_access_denied' });
+    }
+    return next();
+  } catch (err) { return next(err); }
+});
+
+router.get('/operation-actor', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    if (readRequiresGrant(req) && !await hasSourcingGlobalAuthority(req.user.id)) {
+      return res.status(403).json({ error: 'Autorité Sourcing indisponible ou révoquée.' });
+    }
+    return res.json({ actor: String(req.user.id), role: req.user.role });
+  } catch (err) { return next(err); }
+});
 
 function timed(timings, label, promise) {
   const startedAt = Date.now();

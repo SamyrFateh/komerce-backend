@@ -89,9 +89,9 @@ test('la consultation Hub échappe au montage des écrivains et accepte le march
  const origin='https://komerce.test';
  await vm.runInNewContext(source,{window,document:{getElementById:()=>app},location:{origin}});
  expect(parent.postMessage).toHaveBeenCalledWith({type:'km-v43-hub-ready'},origin);
- expect(boardConsultation).toHaveBeenCalledWith(state,'ALL','');
+ expect(boardConsultation).toHaveBeenCalledWith(state,'ALL','',{busy:false,detail:'',notice:''});
  handlers.message({source:parent,origin,data:{type:'km-v43-market',market:'CG'}});
  expect(boardConsultation).toHaveBeenCalledTimes(1);
  handlers.message({source:parent,origin,data:{type:'km-v43-market',market:'KM'}});
- expect(boardConsultation).toHaveBeenLastCalledWith(state,'KM','');
+ expect(boardConsultation).toHaveBeenLastCalledWith(state,'KM','',{busy:false,detail:'',notice:''});
 });

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T16:38:20.881Z",
+  "generatedAt": "2026-12-04T11:59:21.346Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 937,
+  "count": 946,
   "routes": [
     {
       "method": "GET",
@@ -261,6 +261,30 @@
       "routeFile": "routes/admin/catalog-approval.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/communications",
+      "mountPrefix": "/api/admin",
+      "localPath": "/communications",
+      "routeFile": "routes/admin/documents.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/communications/:id/download",
+      "mountPrefix": "/api/admin",
+      "localPath": "/communications/:id/download",
+      "routeFile": "routes/admin/documents.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js",
+        "routes/admin.js",
+        "routes/admin/index.js"
       ]
     },
     {
@@ -1151,6 +1175,16 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/admin/entities/checkout-observation/:marketCode",
+      "mountPrefix": "/api/admin/entities",
+      "localPath": "/checkout-observation/:marketCode",
+      "routeFile": "routes/admin-order-360.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/entities/clients",
       "mountPrefix": "/api/admin/entities",
       "localPath": "/clients",
@@ -1506,6 +1540,16 @@
       "fullPath": "/api/admin/markets",
       "mountPrefix": "/api/admin/markets",
       "localPath": "/",
+      "routeFile": "routes/admin-market-control-plane.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/markets/:marketCode/assignment/replace-lead",
+      "mountPrefix": "/api/admin/markets",
+      "localPath": "/:marketCode/assignment/replace-lead",
       "routeFile": "routes/admin-market-control-plane.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -4370,6 +4414,16 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/operation-actor",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/operation-actor",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/sourcing/products/:productRef/update",
       "mountPrefix": "/api/admin/workspaces/sourcing",
@@ -6266,6 +6320,16 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/management/recovery/cancel",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/management/recovery/cancel",
+      "routeFile": "routes/market-delegation-management-recovery.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/market-delegation/markets/:marketCode/cash-control-policy",
       "mountPrefix": "/api/market-delegation",
@@ -6567,6 +6631,16 @@
     },
     {
       "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/network/relais/:relaisId/agents/invite",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/network/relais/:relaisId/agents/invite",
+      "routeFile": "routes/market-delegation-network.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
       "fullPath": "/api/market-delegation/markets/:marketCode/network/relais/:relaisId/suspend",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/network/relais/:relaisId/suspend",
@@ -6820,6 +6894,16 @@
       "fullPath": "/api/markets/:marketCode/local-stock/receipts",
       "mountPrefix": "/api/markets",
       "localPath": "/:marketCode/local-stock/receipts",
+      "routeFile": "routes/market-local-stock.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/markets/:marketCode/local-stock/receipts/:key",
+      "mountPrefix": "/api/markets",
+      "localPath": "/:marketCode/local-stock/receipts/:key",
       "routeFile": "routes/market-local-stock.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -7414,6 +7498,16 @@
       "mountPrefix": "/api/payments",
       "localPath": "/stripe/webhook",
       "routeFile": "routes/payments.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/pickup/client-session/:id",
+      "mountPrefix": "/api/pickup",
+      "localPath": "/client-session/:id",
+      "routeFile": "routes/pickup-secret.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]

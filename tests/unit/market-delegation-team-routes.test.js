@@ -61,3 +61,9 @@ test('canonical admin lens only opts into central READ for team.read',()=>{
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain('resolveCanonicalMarketRead(resolveAuthorization, client, {');
   expect(source.slice(firstGet,firstWrite<0?undefined:firstWrite)).toContain("primaryCapability: 'team.read'");
 });
+
+test('la reprise équipe verrouille la préparation avant le writer et le commit',()=>{
+ const source=require('fs').readFileSync(require.resolve('../../routes/market-delegation-team'),'utf8');
+ expect(source.indexOf("await client.query('BEGIN')")).toBeLessThan(source.indexOf('await guardPreparedWrite'));
+ expect(source.indexOf('await guardPreparedWrite')).toBeLessThan(source.indexOf("await client.query('COMMIT')"));
+});

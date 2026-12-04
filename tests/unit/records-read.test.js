@@ -294,3 +294,29 @@ test('G11/G12 : autorité propre à l’objet, marché et fin de session', async
 };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
+
+test('G07 propose uniquement la KomBox corrélée par le dossier Hub avant le départ',async()=>{
+ const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener(){}};window.parent=window;
+ const actor={id:'00000000-0000-4000-8000-000000000001',role:'admin'};
+ const caps={role:'admin',central:true,destinations:['orders','hub','shipping','relay'],markets:[{market_code:'KM',capabilities:[]}]};
+ const calls=[];
+ const fetch=async(url,o)=>{
+  calls.push([url,o?.method]);
+  const body=url.endsWith('capabilities')?caps:url.endsWith('/me')?actor:url.endsWith('/orders/K123456')?{order:{reference:'K123456',market:{code:'KM'}}}
+   :url.includes('/hub/board')?{scope:'HUB_GLOBAL',markets:['KM'],orders:[{reference:'K123456',market:'KM'}]}
+   :url.includes('/hub/dossier')?{market:{code:'KM'},boxes:[
+     {reference:'KB-1',shipment_ref:'INT-77',contents:[{order_ref:'K123456'}]},
+     {reference:'KB-2',shipment_ref:'INT-88',contents:[{order_ref:'K-OTHER'}]},
+   ]}:null;
+  return {ok:!!body,json:async()=>body};
+ };
+ await vm.runInNewContext(code,{window,document:{getElementById:()=>main,body:{dataset:{destination:'orders'}}},
+  fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ events.change({target:{id:'observe-step',value:'G07'}});
+ const click=key=>events.click({target:{closest:selector=>selector===key?{}:null}});
+ click('[data-observe-refresh]');await new Promise(setImmediate);click('[data-observe-before]');
+ expect(main.innerHTML).toContain('/shipping/index.html?recette=G07&amp;market=KM&amp;order=K123456&amp;shipment=INT-77&amp;box=KB-1');
+ expect(main.innerHTML).not.toContain('INT-88');
+ expect(calls.every(([,method])=>!method)).toBe(true);
+});
