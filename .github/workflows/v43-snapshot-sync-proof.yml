@@ -7,6 +7,7 @@ on:
       - '.github/workflows/v43-snapshot-sync-proof.yml'
 permissions:
   contents: read
+  pull-requests: read
 jobs:
   contracts:
     runs-on: ubuntu-24.04
@@ -29,8 +30,12 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "fa30278fe47268096bbdfae9e00a8d9836f53e6a"
       - name: Unit regressions
         run: npx jest --config jest.unit.config.js --runInBand --forceExit --no-coverage --runTestsByPath tests/unit/ci-migrate.test.js tests/unit/audit-golden-staging-deep-clean.test.js tests/unit/arch-header-sql-declarations.test.js tests/unit/staging-reset-classification.test.js
+      - run: npm --prefix public/boutique ci
       - name: Governance and canonical preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          export PR_BODY="$(gh api "repos/$GITHUB_REPOSITORY/pulls/5403" --jq '.body // ""')"
           npm run arch:gen
           node scripts/arch-header-sql-check.js
           node scripts/ci-refresh-governance-projections.js
