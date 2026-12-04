@@ -6,7 +6,7 @@
  *   4 authorize POST PUR/po/:id/authorize-commitment|authorize-payment {proof_ref, amount, currency}   5 confirmPo POST PUR/po/:id/confirm {supplier_order_id?, tracking_url?, tracking_number?, notes?, purchase_proof_ref?, seller_label?}
  *   6 receivePackage POST SCAN/hub/receive {reference, tracking_ref?, komerce_inbound_tag?, location_ref?}   7 receiptCheck POST OPS/supply/receipt-checks {purchase_order_id, reference, physical_confirmed, observations?} ; receiptQuality POST OPS/supply/receipts/:unit/quality {purchase_order_id, to_state}
  *   9 physicalCode POST /api/hub/physical-codes/confirm {code, code_type, product_sku_id, purchase_order_id, proof_ref}   10 issueArticleLabels POST OPS/labels/articles/:allocation/issue ; issueBoxLabel POST OPS/labels/boxes/:unit/issue {relais_id} ; printUrl = GET (ouverture de document, pas un writer)
- *   11 createBox POST OPS/boxes {reference?}   12 boxFill|boxUnfill POST OPS/boxes/:unit/fill|unfill {allocation_id, box_reference_scan, evidence_method, evidence_code?, evidence_ref?, quantity, from_unit_id (fill)}
+ *   11 createBox POST OPS/boxes {reference?, workshop?}   12 boxFill|boxUnfill POST OPS/boxes/:unit/fill|unfill {allocation_id, box_reference_scan, evidence_method, evidence_code?, evidence_ref?, quantity, from_unit_id (fill)}
  *   13 boxClose POST OPS/boxes/:unit/close {box_reference_scan, weight_kg} ; boxAdvance POST …/advance {box_qr_scan, label_applied_confirmed, to_state}   14 shipmentOpen POST OPS/boxes/shipment {hub_unit_ids, reference} ; boxAttach POST …/:unit/shipment {shipment_reference} ; boxDetach POST …/:unit/detach {}
  * Sans writer, FERMÉS : réception déclarative (POST /api/purchasing/:id/receive répond 410 DECLARATIVE_RECEIVE_CLOSED, canonique = geste 6).
  */
@@ -45,7 +45,9 @@
   /** Impression d'étiquettes = GET : ouverture d'un document, jamais un writer. */
   const printUrl = (m, kind, id) => ops(m, 'labels/' + (kind === 'boxes' ? 'boxes' : 'articles') + '/' + e(s(id)) + '/print');
   const resolveLabel = (m, code) => ({ method: 'GET', url: ops(m, 'labels/resolve') + '?' + new URLSearchParams({ code: s(code) }), body: undefined });
-  const createBox = (m, f) => post(ops(m, 'boxes'), only({}, f, ['reference']));
+  const createBox = (m, f) => post(ops(m, 'boxes'), {
+    ...only({}, f, ['reference']), ...(f?.workshop ? { workshop: only({}, f.workshop, ['relay', 'rail']) } : {}),
+  });
   const moveBody = (f, withSource) => {
     const b = { allocation_id: s(f.allocation_id), box_reference_scan: s(f.box_reference_scan), evidence_method: s(f.evidence_method).toUpperCase(), quantity: s(f.quantity) === '' ? undefined : Number(s(f.quantity)) };
     if (b.quantity === undefined) delete b.quantity;

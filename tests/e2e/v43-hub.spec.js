@@ -10,9 +10,9 @@ const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { openMaquette, extractSeed } = require('./pixel-v43/maquette-hub');
 const { mountHub } = require('./pixel-v43/app-hub');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 test.setTimeout(90000);
@@ -41,16 +41,16 @@ test('agent Hub : un geste non relié répond « Indisponible », rien n\'est mo
   expect(await page.locator('#app').innerHTML()).toBe(before);
   expect(writes).toEqual([]);
 });
-test('agent relais : tableau Hub en consultation seule, aucune lecture de dossier fournisseur ni écriture', async ({ page }) => {
+for (const role of ['agent_relais', 'support']) test(role + ' : tableau Hub en consultation seule, aucune lecture de dossier fournisseur ni écriture', async ({ page }) => {
   const reads = [], writes = [];
-  await mountHub(page, { role: 'agent_relais', seed, reads, writes, patch: api => {
-    api.board.orders = [{ reference: 'KTEST01', market: 'KM', current_phase: 'Hub', current_status: 'En cours', current_expected: 'Départ' }];
+  await mountHub(page, { role, seed, reads, writes, patch: api => {
+    api.board.orders = [{ reference: 'KTEST01', market: 'KM', current_phase: 'Hub', current_status: 'En cours', current_expected: 'Départ', stage_notes: { reception: 'Réception attestée' } }];
   } });
   await expect(page.locator('#app')).toContainText('Suivi des commandes au Hub');
   await expect(page.locator('#app')).toContainText('Consultation du tableau uniquement');
   await expect(page.locator('#app [data-hub-consult-detail]')).toHaveText('KTEST01');
   await page.locator('#app [data-hub-consult-detail]').click();
-  await expect(page.locator('#app')).toContainText('KTEST01');
+  await expect(page.locator('#app')).toContainText('Réception attestée');
   await expect(page.locator('#app [data-do]')).toHaveCount(0);
   expect(reads.filter(u => u.startsWith('/api/hub/'))).toEqual(['/api/hub/board']);
   expect(writes).toEqual([]);
@@ -61,6 +61,22 @@ test('agent transitaire sans destination Hub : refus sans lecture du tableau', a
   await mountHub(page, { role: 'agent_transitaire', seed, reads, writes });
   await expect(page.locator('#app')).toContainText('Poste non disponible');
   expect(reads.filter(u => u.startsWith('/api/hub/'))).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test('livraison groupée : un même colis reçu et son heure, sans fusion par libellé', async ({ page }) => {
+  const writes = [];
+  await mountHub(page, { role: 'admin', seed, writes, patch: api => {
+    for (const [market, qty] of [['KM', 2], ['CM', 3]]) {
+      api.dossiers[market].receipts = [{ id: 'shared-package', reference: 'LIV-42', qty,
+        received_at: '2026-11-29T10:00:00Z', single_purchase_order: false }];
+    }
+  } });
+  const receipt = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Livraisons groupées reçues' }) });
+  await expect(receipt.getByText('LIV-42', { exact: true })).toHaveCount(1);
+  await expect(receipt.locator('time')).toHaveAttribute('datetime', '2026-11-29T10:00:00Z');
+  await expect(receipt).toContainText('KM : 2 articles reçus');
+  await expect(receipt).toContainText('CM : 3 articles reçus');
   expect(writes).toEqual([]);
 });
 
@@ -87,8 +103,12 @@ for (const [id, role, ctx] of [['hub/direction-tableau', 'admin', { actor: 'dire
       await mountHub(pa, { role, seed });
       await pa.locator('#app .lane').first().waitFor();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700); }
-      const r = compare(await shoot(pm), await shoot(pa), path.join(OUT, id.replace('/', '--') + '.diff.png'));
-      results.push({ id, statut: 'mesuré', ...r });
+      const slug = id.replace('/', '--');
+      const raw = compare(await shoot(pm), await shoot(pa), path.join(OUT, slug + '.diff.png'));
+      // Compare the entire board from its own origin in each version. The raw
+      // comparison is retained and still includes the compact navigation.
+      const contenu = await compareRegion(pm, pa, '#app .board', path.join(OUT, slug + '--contenu.diff.png'));
+      results.push({ id, statut: 'mesuré', verdict: 'écart à qualifier', ...raw, contenu });
     } finally { await c1.close(); await c2.close(); }
   });
 }

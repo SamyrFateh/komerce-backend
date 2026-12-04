@@ -62,7 +62,8 @@
     for (const [code, $d] of Object.entries(dossiers)) {
       for (const $b of $d.boxes || []) {
         const $first = ($b.contents || [])[0];
-        const rail = RAIL[$first?.requested_transport_rail] || null, relay = $first?.relais_code ?? null;
+        const rail = RAIL[$first ? $first.requested_transport_rail : $b.workshop?.rail] || null;
+        const relay = ($first ? $first.relais_code : $b.workshop?.relay) ?? null;
         boxes.push({ id: $b.reference, group: groupOf(code, relay, rail), state: $b.state === 'PACKED' || $b.state === 'DISPATCHED' ? 'sealed' : 'open',
           identified: true, weight: $b.gross_weight_kg ?? 0, verified: $b.state === 'PACKED' || $b.state === 'DISPATCHED', version: 0, ship: $b.shipment_ref || null, manifests: [] });
         for (const $c of $b.contents || []) addUnits($c, $c.qty, 'packed', $b.reference, $c.qty);

@@ -23,17 +23,27 @@ const OPS = '/api/admin/workspaces/operations/market/';
 const pack = async page => { await page.locator('[data-do=hub-review-tab][data-id=operations]').click(); await page.locator('[data-do=open][data-id="pack:KM|AJ01|SEA"]').click(); };
 test('agent Hub : bouton « Créer une KOMBOX » de la maquette -> requête exacte, refus tel quel, un envoi à la fois, relecture', async ({ page }) => {
   const writes = [], reads = []; let refuse = true;
-  await mountHub(page, { role: 'agent_hub', seed, writes, reads, patch, onWrite: async () => (refuse ? { status: 409, json: { code: 'BOX_REFUSED', error: 'Refus serveur' } } : { status: 201, json: { ok: true } }) });
+  await mountHub(page, { role: 'agent_hub', seed, writes, reads, patch, onWrite: async (_path, body, api) => {
+    if (refuse) return { status: 409, json: { code: 'BOX_REFUSED', error: 'Refus serveur' } };
+    const physicalUnit = { id: 'empty-box', reference: 'BOX-NEW' };
+    api.dossiers.KM.boxes.unshift({ unit_id: physicalUnit.id, reference: physicalUnit.reference,
+      contents: [], state: 'RECEIVED', workshop: body.workshop });
+    return { status: 201, json: { physical_unit: physicalUnit, qr_alias: 'ABCD2345' } };
+  } });
   await expect(page.locator('#app .lane').first()).toBeVisible();
   await pack(page);
   const btn = page.locator('[data-do=new-box]');
   await btn.click();
   await expect(page.locator('#toast')).toHaveText('BOX_REFUSED · Refus serveur');
-  expect(writes).toEqual([{ method: 'POST', path: OPS + 'KM/boxes', body: {} }]);
+  expect(writes).toEqual([{ method: 'POST', path: OPS + 'KM/boxes', body: { workshop: { relay: 'AJ01', rail: 'SEA_STANDARD' } } }]);
   expect(reads.filter(u => u === '/api/hub/board').length).toBe(1); // refus : aucune relecture, rien de simulé
+  const count = page.locator('.pack-counts span').filter({ hasText: 'ouvertes' });
+  const opened = Number.parseInt(await count.innerText(), 10);
   refuse = false;
   await btn.dblclick();
   await expect(page.locator('#toast')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await expect(page.locator('.boxlist')).toContainText('BOX-NEW');
+  await expect(count).toContainText(String(opened + 1) + ' ouvertes');
   expect(writes.length).toBe(2);
   expect(reads.filter(u => u === '/api/hub/board').length).toBe(2);
 });
@@ -347,7 +357,7 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
       patch(api);
       po=api.board.purchase_orders.find(p=>p.market==='KM');
       dossier=api.dossiers.KM.purchase_orders.find(p=>p.id===po.id);
-      Object.assign(po,{purchase_step:'draft', trigger_mode:'whatsapp', sent_at:null, confirmed_at:null, amount:{value:120,currency:'EUR'}});
+      Object.assign(po,{purchase_step:'draft', trigger_mode:'whatsapp', sent_at:null, confirmed_at:null, amount:{value:320,currency:'EUR'}});
       Object.assign(dossier,{status:'draft',trigger_mode:'whatsapp',sent_at:null,supplier_order_id:null,authorizations:{}});
     },
     onWrite:async (path, body)=>{
@@ -368,6 +378,7 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
   expect(writes).toEqual([]);
   await expect(page.locator('[data-w=preparePo]')).toHaveCount(0);
   await ticket.click();
+  await expect(page.getByText('Confirmer la vérification', { exact: true })).toHaveCount(0);
   const act=id=>page.locator('#app [data-do="'+id+'"]').click();
   await page.locator('#proof').fill('ENGAGEMENT-1'); await act('engage');
   await act('v4-launch');
@@ -390,7 +401,7 @@ test('C2–C5 : la PO existante sépare engagement, lancement, transmission, con
   await page.locator('#v11PayProof').fill('FACTURE-1'); await act('v11-pay');
   await expect(page.getByText('Règlement autorisé · suivi Finance.',{exact:true})).toBeVisible();
   expect(writes.map(x=>[x.path.split('/').at(-1),x.body])).toEqual([
-    ['authorize-commitment',{proof_ref:'ENGAGEMENT-1',amount:120,currency:'EUR'}],
+    ['authorize-commitment',{proof_ref:'ENGAGEMENT-1',amount:320,currency:'EUR'}],
     ['submit',{}], ['sent',{channel:'whatsapp'}],
     ['confirm',{supplier_order_id:'FOUR-1',purchase_proof_ref:'FACTURE-ACHAT-1',seller_label:'Boutique fournisseur A',notes:'Quantités confirmées'}],
     ['authorize-payment',{proof_ref:'FACTURE-1',amount:100,currency:'EUR'}]

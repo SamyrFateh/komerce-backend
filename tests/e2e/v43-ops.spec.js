@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mountOps, opsRowsFromMaquette } = require('./pixel-v43/app-ops');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}';
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -90,8 +90,10 @@ for (const sc of [{ id: 'chaîne', phase: null }, { id: 'phase Relais', phase: '
       await pa.locator('.ops52-flow').waitFor();
       if (sc.phase) { await pm.evaluate(() => opsSelect52('RELAY', null)); await pa.locator('.ops52-col button.ops52-phase', { hasText: 'Relais' }).first().click(); await pa.locator('.ops52-detail').waitFor(); }
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
-      const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'ops--' + sc.id.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'ops/' + sc.id, statut: 'mesuré', ...r });
+      const slug = 'ops--' + sc.id.replace(/[^\w]+/g, '-');
+      const raw = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, slug + '.diff.png'));
+      const contenu = await compareRegion(pm, pa, (sc.phase ? '.ops52-detail' : '.ops52-flow'), path.join(OUT, slug + '--contenu.diff.png'));
+      results.push({ id: 'ops/' + sc.id, statut: 'mesuré', verdict: 'écart à qualifier', ...raw, contenu });
     } finally { await c1.close(); await c2.close(); }
   });
 }

@@ -12,6 +12,7 @@ const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
 let snapshot=null;
+const passageFilters={filter:'',status:'',q:''};
 async function get(url){const r=await fetch(url,{method:'GET',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('Lecture indisponible');return r.json();}
 function counts(a){return {received:num(a?.source_total),ready:num(a?.certified),deferred:num(a?.deferred),discarded:num(a?.duplicates)!==null&&num(a?.rejected)!==null?a.duplicates+a.rejected:null,handoff:num(a?.catalogued),action:num(a?.action_required)};}
 function passage(p){return {ref:p.run_ref,source:p.source_ref,provider:str(p.provider),date:date(p.started_at),status:str(p.sourcing_status),counts:{received:num(p.source_total),ready:num(p.certified),discarded:num(p.discarded),action:num(p.action_required),handoff:num(p.catalogued)}};}
@@ -29,6 +30,7 @@ const attrs=(fn,disabled=false)=>{
  if((m=fn.match(/^slSelectRun\('(KIR-\d{6,})'\)$/)))return 'data-sl="run" data-ref="'+esc(m[1])+'"';
  if((m=fn.match(/^slPush\('source',\{source:'([A-Za-z0-9_-]{1,120})'\}\)$/)))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
  if((m=fn.match(/^slPush\('population',\{kind:'(received|ready|deferred|discarded)'\}\)$/)))return 'data-sl="population" data-ref="'+esc(m[1])+'"';
+ if(fn==="sl.q=document.getElementById('sl-search').value;render()")return 'data-sl="search"';
  if(fn==="slPush('history')")return 'data-sl="history"';
  return 'disabled';
 };
@@ -40,7 +42,7 @@ function render(data){
  const manual=data.canWrite?'<a class="sl-btn" href="./tools.html?mode=manual">Import manuel</a>':null;
  const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
  const operateRun=data.canWrite&&run?'<a class="sl-btn" href="./tools.html?run='+encodeURIComponent(run.ref)+'">Traiter le passage '+esc(run.ref)+'</a> ':'';
- const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,filter:'',status:'',q:'',requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
+ const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,...passageFilters,requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
  const btn=(label,action,ref)=>'<button type="button" class="sl-btn" data-sl="'+esc(action)+'"'+(ref==null?'':' data-ref="'+esc(ref)+'"')+'>'+esc(label)+'</button>';
  e.actionLink=item=>item.ref?btn('Consulter le dossier','action-item',item.ref):'<span class="muted">Non projeté</span>';
@@ -55,7 +57,7 @@ function render(data){
   const i=data.item;
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]])+(data.canWrite&&candidateRef(i.candidate_ref)?'<a class="sl-btn" href="./tools.html?candidate_ref='+encodeURIComponent(i.candidate_ref)+'">Ouvrir les actions du candidat</a>':''));
  }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
- else if(state.tab==='passages')body=v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
+ else if(state.tab==='passages')body='<p class="muted">Filtres appliqués aux passages de cette page.</p>'+v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
  else if(run){
   const count=run.counts.action;
   const listed=run.items.length;
@@ -64,7 +66,7 @@ function render(data){
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
  main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+tools+operateRun+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
- snapshot={run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
+ snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
  const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;
@@ -80,7 +82,26 @@ async function load(next){
   if(n===serial)render(data);
  }catch(e){if(n===serial){snapshot=null;main.innerHTML='<p role="alert">Accès refusé ou lecture indisponible.</p>';}}
 }
+function filterPassages(key,value){
+ if(!snapshot||state.tab!=='passages'||state.view)return;
+ if(key!=='q')passageFilters.q=main.querySelector('#sl-search')?.value.trim().slice(0,120)||'';
+ passageFilters[key]=value;
+ render(snapshot.data);
+ const control=key==='q'?'#sl-search':'[data-sl-filter="'+key+'"]';
+ main.querySelector(control)?.focus();
+}
+document.addEventListener('change',e=>{
+ const field=e.target;
+ if(!main.contains(field)||!['filter','status'].includes(field.dataset.slFilter))return;
+ filterPassages(field.dataset.slFilter,field.value);
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='sl-search'&&main.contains(e.target)){
+  e.preventDefault();filterPassages('q',e.target.value.trim().slice(0,120));
+ }
+});
 document.addEventListener('click',e=>{const el=e.target.closest?.('[data-sl]');if(!el||el.disabled||!main.contains(el)||!snapshot)return;const ref=el.dataset.ref,a=el.dataset.sl;
+ if(a==='search')filterPassages('q',main.querySelector('#sl-search')?.value.trim().slice(0,120)||'');
  if(a==='tab'&&['overview','sources','passages'].includes(ref))void load({...state,tab:ref,view:null,offset:0});
  if(a==='run'&&snapshot.passages.some(p=>p.ref===ref))void load({...state,tab:'overview',run:ref,view:null});
  if(a==='source'&&snapshot.sources.some(s=>s.ref===ref))void load({...state,view:'source',source:ref});

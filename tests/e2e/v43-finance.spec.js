@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const { mount, seedWorkspace } = require('./pixel-v43/app-eco-finance');
-const { compare } = require('./pixel-v42/diff');
+const { compare, compareRegion } = require('./pixel-v42/diff');
 
 const REF = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'Komerce_V43_R1_centre_documents_notifications.html');
-const OUT = path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
+const OUT = process.env.V43_PIXEL_OUT || path.join(__dirname, '..', '..', 'docs', 'recette', 'v43-r1', 'pixel');
 const FROZEN = '2026-11-30T09:00:00.000Z';
 const MASK = 'time,.toast,[data-pixel-mask]{visibility:hidden!important}::-webkit-scrollbar{display:none}html{scrollbar-width:none}#main>.notice:first-child,#main>.footer{display:none!important}'; // bandeau « MAQUETTE INTÉGRÉE » et pied de gouvernance : annotations de la maquette, absentes du front
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -24,6 +24,28 @@ const tab = async (page, label) => {
     await page.locator('details button[data-tab="' + label + '"]').click();
   } else await page.locator('.tabs button', { hasText: label }).click();
 };
+
+for (const financePosting of [true, false]) {
+  test('Finance depuis /admin : ' + (financePosting ? 'file centrale et journal' : 'journal délégué sans règlement'), async ({ page }) => {
+    const reads = [], writes = [];
+    await mount(page, 'finance', {
+      role: 'finance', entry: '/admin', markets: ['KM', 'CM'], reads, writes,
+      caps: { financePosting, financeMarkets: ['KM'] },
+    });
+    await expect(page).toHaveURL(/\/admin$/);
+    const frame = page.frameLocator('iframe[title="Finance & comptabilité"]');
+    const queue = frame.getByRole('heading', { name: 'Règlements fournisseurs — Finance centrale' });
+    if (financePosting) await expect(queue).toBeVisible();
+    await frame.locator('details').filter({ hasText: 'Autres actions' }).locator('summary').click();
+    await frame.getByRole('button', { name: 'Journal & pièces', exact: true }).click();
+    await expect(frame.getByRole('heading', { name: 'Mouvements', exact: true })).toBeVisible();
+    await expect(frame.getByText('REC-1', { exact: true })).toBeVisible();
+    expect(reads.some(url => url.includes('/market/KM/journal/movements'))).toBe(true);
+    expect(reads.some(url => url.includes('/accounting/market/CM'))).toBe(false);
+    expect(reads.some(url => url.includes('/finance-queue'))).toBe(financePosting);
+    expect(writes).toEqual([]);
+  });
+}
 
 test('admin : synthèse, journal, pièces, garde, règlements, PSP, rapprochements, refacturation ; aucune écriture', async ({ page }) => {
   const writes = [], reads = [];
@@ -121,7 +143,8 @@ for (const t of ['Synthèse', 'Garde cash', 'PSP', 'Rapprochements', 'Factures i
       await pm.locator('#main .tabs button', { hasText: new RegExp('^' + t.replace(/[&]/g, '.')) }).click(); await pa.locator('.tabs button', { hasText: t }).click();
       for (const p of [pm, pa]) { await p.addStyleTag({ content: MASK }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500); }
       const r = compare(await shoot(pm, '#main'), await shoot(pa, '#main'), path.join(OUT, 'finance--' + t.replace(/[^\w]+/g, '-') + '.diff.png'));
-      results.push({ id: 'finance/' + t, statut: 'mesuré', ...r });
+      const contenu = t === 'Synthèse' ? await compareRegion(pm, pa, ':nth-match(#main .grid:has([data-kpi="cash"]), 1)', path.join(OUT, 'finance--synthese-indicateurs.diff.png')) : null;
+      results.push({ id: 'finance/' + t, statut: 'mesuré', verdict: 'écart à qualifier', ...r, ...(contenu ? { contenu } : {}) });
     } finally { await c1.close(); await c2.close(); }
   });
 }

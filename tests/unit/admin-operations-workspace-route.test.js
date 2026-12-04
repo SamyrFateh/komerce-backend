@@ -91,6 +91,7 @@ const mockObserveSupplierReceipt=jest.fn();
 const mockListSupplierReceiptChecks=jest.fn();
 const mockAttestSupplierReturn=jest.fn();
 const mockCompleteOrdersForPhysicalUnit=jest.fn();
+const mockCreateOperatorUnitCommand=jest.fn();
 const mockQualityTransactionClient={query:jest.fn()};
 jest.mock('../../services/hub-supplier-receipt-quality',()=>({
   observeSupplierReceipt:(...args)=>mockObserveSupplierReceipt(...args),
@@ -100,6 +101,14 @@ jest.mock('../../services/hub-supplier-receipt-quality',()=>({
 jest.mock('../../services/purchasing-completion-service',()=>({
   ...jest.requireActual('../../services/purchasing-completion-service'),
   completeOrdersForPhysicalUnit:(...args)=>mockCompleteOrdersForPhysicalUnit(...args),
+}));
+jest.mock('../../services/hub-operations',()=>({
+  ...jest.requireActual('../../services/hub-operations'),
+  createOperatorUnitCommand:(...args)=>mockCreateOperatorUnitCommand(...args),
+}));
+jest.mock('../../services/hub-opaque-labels',()=>({
+  ...jest.requireActual('../../services/hub-opaque-labels'),
+  issueBoxLabel:jest.fn(async()=>({short_alias:'QR-CM-BOX-1'})),
 }));
 
 jest.mock('../../db', () => ({
@@ -122,6 +131,10 @@ jest.mock('../../db', () => ({
           ? [{ user_id: params[0], relais_id: 'relay-cm', market_id: marketId }]
           : [],
       };
+    }
+    if (text.includes('FROM relais') && text.includes('short_code = $2')) {
+      const [marketId, relay] = params;
+      return { rows: marketId === 'market-cm-id' && relay === 'AJ01' ? [{ short_code: 'AJ01' }] : [] };
     }
     return { rows: [] };
   }),
@@ -178,6 +191,33 @@ beforeEach(() => {
   mockScanParcel.mockResolvedValue({ reference: 'PCL-CM-001', status: 'shipped' });
   mockConfirmCash.mockResolvedValue({ reference: 'CMD-CM-001', payment_status: 'paid' });
   mockAssignInventory.mockResolvedValue({ item_id: 'item-1', parcel_ref: 'PCL-CM-001', assigned: true });
+  mockCreateOperatorUnitCommand.mockResolvedValue({ status: 201, body: {
+    physical_unit: { id: '00000000-0000-4000-8000-000000000022', reference: 'KOM-BOX-CM-001' },
+    label: { reference: 'KOM-BOX-CM-001', kind: 'KOM-BOX' },
+  } });
+});
+
+test('KOMBOX vide : validation serveur de l’atelier et rattachement au marché avant création', async () => {
+  const invalid = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes')
+    .set('Idempotency-Key', 'box-workshop-1').send({ workshop: { relay: 'AJ01', rail: 'UNKNOWN' } });
+  expect(invalid.status).toBe(400);
+  expect(invalid.body.code).toBe('BOX_WORKSHOP_INVALID');
+  expect(mockCreateOperatorUnitCommand).not.toHaveBeenCalled();
+
+  const unknown = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes')
+    .set('Idempotency-Key', 'box-workshop-1').send({ workshop: { relay: 'AJ99', rail: 'SEA_STANDARD' } });
+  expect(unknown.status).toBe(422);
+  expect(unknown.body.code).toBe('BOX_WORKSHOP_RELAY_UNKNOWN');
+  expect(mockCreateOperatorUnitCommand).not.toHaveBeenCalled();
+
+  const created = await request(app()).post('/api/admin/workspaces/operations/market/CM/boxes')
+    .set('Idempotency-Key', 'box-workshop-1').send({ workshop: { relay: 'AJ01', rail: 'SEA_STANDARD' } });
+  expect(created.status).toBe(201);
+  expect(created.body.qr_alias).toBe('QR-CM-BOX-1');
+  expect(mockCreateOperatorUnitCommand).toHaveBeenCalledWith({ unit_type: 'MARKET_PARCEL' }, 'admin-1', {
+    idempotencyKey: 'box-workshop-1', idempotencyScope: 'market-cm-id',
+    workshop: { market_id: 'market-cm-id', relay: 'AJ01', rail: 'SEA_STANDARD' },
+  });
 });
 
 test('toutes les anciennes mutations de sac client sont refusées 410 après vérification des droits Hub', async () => {

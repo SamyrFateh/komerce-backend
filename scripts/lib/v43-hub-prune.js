@@ -107,6 +107,28 @@ function pruneHub(js, extra = {}) {
     if (n !== expected) throw new Error('hub-prune : transformation ' + id + ' : ' + n + ' occurrence(s), ' + expected + ' attendue(s)');
     code = code.split(from).join(to); manifest.texts[id] = n;
   }
+  // The frozen reference's V6 thresholds describe no server control.
+  // Keep the purchase states and supplier exceptions already read by the post.
+  code = code
+    .replace(/^(?:const v6(?:Thresholds|Next|Decision|Action|Seed)=|function v6(?:Risk|Pending|Verified|Review)\(|dirSeed=function\(\)\{v6Seed|dirContents=function\(p,f\)\{let r=v6Risk)[^\n]*\n/gm, '')
+    .replaceAll('(v6Pending(p)&&v6Risk(p).active&&!v6Verified(p))||', '')
+    .replaceAll('||(v6Risk(p).active&&!v6Verified(p))', '')
+    .replaceAll("||(v6Pending(p)&&v6Risk(p).active&&!v6Verified(p))", '')
+    .replaceAll(',coh=v6Pending(p)&&v6Risk(p).active&&!v6Verified(p)', '')
+    .replaceAll(',risk=v6Pending(p)&&v6Risk(p).active&&!v6Verified(p);if(risk)return `<h2>Vérifier la commande</h2>${v6Review(p,v6Risk(p))}`;', ';')
+    .replaceAll(/,r=v6Risk\(p\)/g, '')
+    .replaceAll(/\(v6Pending\(p\)&&r\.active&&!v6Verified\(p\)\?\[.*?:dirNext\(p\)\)/g, 'dirNext(p)')
+    .replaceAll(":coh?'<div class=\"notice warn\">Vérification ciblée requise avant lancement.</div>'", '')
+    .replaceAll('||coh', '')
+    .replaceAll('${v6Review(p,r)}', '')
+    .replaceAll("if(v6Pending(p)&&v6Risk(p).active&&!v6Verified(p))return 'Vérification de cohérence requise';", '')
+    .replace(/^\s*if\(v6Pending\(p\)&&v6Risk\(p\).active&&!v6Verified\(p\)\)add\('amber','Vérification de cohérence requise\.'\);\n/m, '\n')
+    .replace(/^ +(?:const risk=fragment.querySelector\('\.v6-risk'\)|if\(risk\)\{const field=risk.querySelector)[^\n]*\n/gm, '')
+    .replaceAll(' (non raccordé dans ce mock)', ' · Non projeté')
+    .replaceAll(' · Référence fictive', '')
+    .replace("return m+' · '+r+' · '+railCode(a)+' – '+rails[a]", "return m+' · '+(r||'Relais non projeté')+' · '+(rails[a]?railCode(a)+' – '+rails[a]:'Rail non projeté')")
+    .replace("S.boxes.filter(b=>b.state==='open').map(b=>b.group)", "S.boxes.filter(b=>b.state==='open'&&b.group.split('|').slice(1).every(Boolean)).map(b=>b.group)");
+  if (/v6(?:Thresholds|Risk|Pending|Verified|Review)|v6-verify/.test(code)) throw new Error(code.split('\n').filter(line => /v6(?:Thresholds|Risk|Pending|Verified|Review)|v6-verify/.test(line)).map(line => line.slice(0,350)).join('\n'));
   for (const a of UI_NAV) if (code.split("a==='" + a + "'").length !== 2) throw new Error('hub-prune : navigation ' + a + ' attendue 1 fois');
   manifest.comments = (code.match(/^[ \t]*\/\/[^\n]*(?:simul|fictif|indexeddb|localstorage|qr de test)[^\n]*$/gim) || []).length;
   code = code.replace(/^[ \t]*\/\/[^\n]*(?:simul|fictif|indexeddb|localstorage|qr de test)[^\n]*\n?/gim, '');

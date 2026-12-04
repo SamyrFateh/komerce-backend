@@ -6,10 +6,11 @@ const API='/api/admin/workspaces/sourcing',RUN='KIR-000123';
 const caps={role:'admin',destinations:['sourcing'],markets:[{market_code:'KM'}]};
 const selected={run_ref:RUN,provider:'Fournisseur test',source_ref:'SRC-TEST',started_at:'2026-12-01',sourcing_status:'DONE',accounting:{source_total:7,certified:3,deferred:2,duplicates:1,rejected:1,catalogued:2,action_required:3},action_items:[{supplier_product_id:'ART-TEST',product_name:'Article à examiner',reason:'Donnée fournisseur manquante'}],diagnostics:{provider_runtime_status:'CERTIFIED'},stages:[{key:'SOURCE_CONNECTED',status:'COMPLETED',processed:1,total:1}]};
 const source={source_ref:'SRC-TEST',label:'Source test',state:'ready',autopilot_enabled:false,autopilot_ready:true,connection:{verified:true},auth:{mode:'api_key'}};
-async function mount(page,session=caps,deny=false,writeFixture=null){
+async function mount(page,session=caps,deny=false,writeFixture=null,entry='/'){
  const calls=[];
  await page.route(ORIGIN+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
+  if(u.pathname==='/admin')return route.fulfill({contentType:'text/html',path:path.join(V43,'index.html')});
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><iframe src="/dashboards/v43/sourcing/index.html" style="width:1200px;height:900px"></iframe>'});
   if(u.pathname.startsWith('/dashboards/v43/'))return route.fulfill({path:path.join(V43,u.pathname.slice('/dashboards/v43/'.length))});
   if(u.pathname.startsWith('/dashboards/canonical/'))return route.fulfill({
@@ -29,6 +30,7 @@ async function mount(page,session=caps,deny=false,writeFixture=null){
    }
    return route.fulfill({status:405});
   }
+  if(u.pathname==='/api/auth/me')return route.fulfill({json:{role:session.role,full_name:'Session Sourcing'}});
   if(u.pathname.endsWith('/session/capabilities'))return route.fulfill({json:session});
   if(deny)return route.fulfill({status:403});
   if(u.pathname===API+'/operation-actor')return session.sourcingWrite
@@ -45,7 +47,7 @@ async function mount(page,session=caps,deny=false,writeFixture=null){
   if(u.pathname===API+'/import-runs/'+RUN+'/items/ART-TEST')return route.fulfill({json:{run_ref:RUN,supplier_product_id:'ART-TEST',product_name:'Article test',candidate_ref:'KSC-TEST',product_ref:'KPR-TEST',certification:{outcome:'catalog_imported',sourcing_certified:true}}});
   return route.fulfill({status:404});
  });
- await page.goto(ORIGIN+'/');return {f:page.frameLocator('iframe'),calls};
+ await page.goto(ORIGIN+entry);return {f:page.frameLocator('iframe'),calls};
 }
 test('suivi, population, détail, sources, passages; GET uniquement',async({page})=>{
  const {f,calls}=await mount(page);
@@ -64,6 +66,24 @@ test('suivi, population, détail, sources, passages; GET uniquement',async({page
  await f.getByRole('button',{name:RUN,exact:true}).click();
  await expect(f.getByRole('heading',{name:RUN+' · Fournisseur test'})).toBeVisible();
  expect(calls.every(c=>c.method==='GET'&&!/market_(code|id)|marketCode|marketId/.test(c.query))).toBe(true);
+});
+test('Passages : recherche et états filtrent uniquement la page serveur relue',async({page})=>{
+ const {f,calls}=await mount(page);
+ await f.getByRole('button',{name:'Passages',exact:true}).click();
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ await expect(f.getByText('Filtres appliqués aux passages de cette page.')).toBeVisible();
+ const initial=calls.length;
+ await f.getByRole('combobox',{name:'Source',exact:true}).selectOption('SRC-TEST');
+ await f.getByRole('combobox',{name:'État',exact:true}).selectOption('RUNNING');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toHaveCount(0);
+ await f.getByRole('combobox',{name:'État',exact:true}).selectOption('DONE');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ const search=f.getByRole('textbox',{name:'Rechercher un passage'});
+ await search.fill('absent');await search.press('Enter');
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toHaveCount(0);
+ await search.fill(RUN);await f.getByRole('button',{name:'Rechercher',exact:true}).click();
+ await expect(f.getByRole('button',{name:RUN,exact:true})).toBeVisible();
+ expect(calls).toHaveLength(initial);
 });
 test('destination absente : aucun GET sourcing',async({page})=>{
  const {f,calls}=await mount(page,{...caps,destinations:[]});
@@ -87,8 +107,11 @@ test('les actions signalées ouvrent le dossier source et reviennent au suivi',a
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });
 
-test('Sourcing avec grant ouvre les contrôleurs métier dans le cadre V43',async({page})=>{
- const {f,calls}=await mount(page,{role:'sourcing',destinations:['sourcing'],sourcingWrite:true});
+test('Sourcing avec grant ouvre les contrôleurs métier depuis /admin',async({page})=>{
+ const session={role:'sourcing',destinations:['sourcing'],markets:[],sourcingWrite:true};
+ const {f,calls}=await mount(page,session,false,null,'/admin');
+ await expect(page).toHaveURL(ORIGIN+'/admin');
+ await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
  await f.getByRole('link',{name:'Gérer les sources'}).click();
  await expect(f.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
  await expect(f.getByRole('link',{name:'Retour à Sourcing Live'})).toBeVisible();
@@ -112,8 +135,8 @@ test('accès direct aux outils : un admin sans grant ne monte aucun contrôleur'
 
 test('le replay confirmé envoie les données au writer canonique puis relit le poste',async({page})=>{
  const write={};
- const session={role:'sourcing',destinations:['sourcing'],sourcingWrite:true};
- const {f,calls}=await mount(page,session,false,write);
+ const session={role:'sourcing',destinations:['sourcing'],markets:[],sourcingWrite:true};
+ const {f,calls}=await mount(page,session,false,write,'/admin');
  await f.getByRole('link',{name:'Import manuel'}).click();
  const pane=f.locator('#kmc-sourcing-panel-imports');
  await pane.getByRole('button',{name:'Import manuel'}).click();

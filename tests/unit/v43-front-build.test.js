@@ -50,6 +50,15 @@ describe('build V43 déterministe', () => {
   test('les fichiers commités sont exactement la sortie du builder', () => {
     for (const f of GENERATED) expect(fs.readFileSync(path.join(V43, f)).equals(fs.readFileSync(path.join(a, f)))).toBe(true);
   });
+  test('le repli des partenaires a une ponctuation unique dans les postes Hub et Relais', () => {
+    for (const root of [a, V43]) {
+      for (const page of ['hub/index.html', 'relay/index.html']) {
+        const html = read(root, page);
+        expect(html).toContain('Partenaires de transport : Non projeté.');
+        expect(html).not.toContain('Non projeté..');
+      }
+    }
+  });
   test('composants Finance générés : onglets de référence, flux exact et garde des raccourcis', () => {
     const c = require('../../public/dashboards/v43/v43-components');
     expect(c.FINANCE_TABS).toEqual(['Synthèse','À valider','Garde cash','PSP','Rapprochements','Factures internes Hub','Clôtures & exports']);

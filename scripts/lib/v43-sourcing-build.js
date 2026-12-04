@@ -27,9 +27,9 @@ function buildSourcing({html,js,ast}) {
  replace('slOverview',"esc(slStatus[r.status]||r.status)","esc(slStatus[r.status]||r.status||E.NP)");
  replace('slOverview',"['Certification fournisseur','Non projeté']","['Certification fournisseur',r.runtime]");
  replace('slOverview','Le verdict du serveur ne sera jamais déduit des compteurs de la maquette.','Verdict et compteurs fournis par le serveur.');
- replace('slPassages','onchange="sl.filter=this.value;render()"','disabled');
- replace('slPassages','onchange="sl.status=this.value;render()"','disabled');
- replace('slPassages','onchange="sl.q=this.value;render()"','disabled');
+ replace('slPassages','onchange="sl.filter=this.value;render()"','data-sl-filter="filter"');
+ replace('slPassages','onchange="sl.status=this.value;render()"','data-sl-filter="status"');
+ replace('slPassages','onchange="sl.q=this.value;render()"','maxlength="120"');
  replace('slPassages','value="${s.ref}"','value="${esc(s.ref)}"');
  replace('slPassages','${slStatus[k]}','${esc(slStatus[k])}');
  replace('slPassages','c.received,c.ready,c.discarded,c.action,c.handoff','... [c.received,c.ready,c.discarded,c.action,c.handoff].map(v=>esc(v??E.NP))');

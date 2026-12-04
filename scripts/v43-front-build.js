@@ -93,7 +93,7 @@ const { stripHubPrototype } = require('./lib/maquette-hub-strip');
 const embedded = /const integratedHubHtml="([^"]+)"/.exec(html);
 if (!embedded) throw new Error('module Hub embarqué introuvable dans la référence');
 const hub = stripHubPrototype(Buffer.from(embedded[1], 'base64').toString('utf8'), { v43: true });
-const hubBody = hub.body.replace(/<header>[\s\S]*?<\/header>/, '').replace(/<section id="resetPanel"[\s\S]*?<\/section>/, '');
+const hubBody = hub.body.replace('Référentiel fictif de recette · partenaires compatibles avec ce marché et ce rail', 'Partenaires de transport : Non projeté').replace(/<header>[\s\S]*?<\/header>/, '').replace(/<section id="resetPanel"[\s\S]*?<\/section>/, '');
 if (/<header|resetPanel|id="actor"/.test(hubBody)) throw new Error('prototype résiduel dans le corps du Hub');
 const { pruneHub } = require('./lib/v43-hub-prune');
 const hubUnpruned = 'window.V43HubRender=function(INIT){\n' + hub.js + '\n};\n';
