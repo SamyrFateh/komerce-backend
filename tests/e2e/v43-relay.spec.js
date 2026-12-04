@@ -34,11 +34,14 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
+  await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
+  await expect(page.locator('#v43OtherActions')).not.toHaveAttribute('open', '');
   await expect(page.locator('#other-actions')).toContainText('Non attesté');
   await tab(page, 'Remise client');
   await expect(page.locator('#other-actions')).toContainText('Sessions de retrait');
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
+  await expect(page.locator('#app .scannerbar')).toBeHidden();
   await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
   expect(writes).toEqual([]);
 });
@@ -215,6 +218,7 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   };
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, onWrite });
   await tab(page, 'Réception & tri');
+  await page.locator('#v43OtherActions > summary').click();
   const rc = page.locator('[data-wform="receiveShipment"]');
   await expect(rc.locator('[name=target] option')).toHaveText(['KM · EXP-TEST-1']);
   await rc.locator('[name=scanned_labels]').fill('LBL-1\nLBL-2');

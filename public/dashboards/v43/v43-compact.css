@@ -161,3 +161,17 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
   gap: var(--km-space-sm);
 }
 .shipping-action-form [data-w-out] { margin-inline-start: var(--km-space-sm); }
+
+/* Comptoir Relais : la grille extraite reste lisible sur une largeur réduite. */
+.relay-role .relay-tab-scanner-hidden { display: none; }
+.relay-role .dispatch-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.relay-role .relay-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.relay-role .relay-tile .dispatch-qr { min-width: 0; min-height: 0; width: auto; }
+.relay-role .relay-tile .dispatch-meta .code { overflow-wrap: anywhere; }
+.relay-role .relay-order-counts strong,
+.relay-role .pickup-metrics strong { font-size: var(--km-font-16); }
