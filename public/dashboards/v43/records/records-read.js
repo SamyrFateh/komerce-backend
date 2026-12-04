@@ -75,6 +75,25 @@
       if(result?.state!=='read')return '<section class="panel"><h2>'+esc(title)+'</h2><p class="note">'+esc(result?.state==='forbidden'?'Lecture non autorisée.':result?.state==='skipped'?'Non applicable à ce périmètre de recette.':'Lecture indisponible ou divergente.')+'</p></section>';
       return '<section class="panel"><h2>'+esc(title)+'</h2><p class="muted">Lecture : '+esc(result.started)+' → '+esc(result.at)+'</p>'+render(result.value)+'</section>';
     };
+    // Only explicit order references inside the canonical, server-authorized market projection.
+    // These sources do not support simulation_scope: never import market totals or unrelated rows.
+    const exactRows=(rows,key,fields)=>{
+      if(!Array.isArray(rows))throw Error('Projection incomplète');
+      return rows.filter(r=>r?.[key]===reference).map(r=>Object.fromEntries(fields.map(k=>[k,r[k]??null])));
+    };
+    const crossed={
+      finance: ['Finance · encaissements et factures','Fenêtre de dates et files bornées. Aucun dépôt, règlement fournisseur ou solde marché attribué à cette commande.'],
+      shipping: ['Transitaire · colis et transit','Files de transit actives et historique limité à 50 événements ; absence non concluante.'],
+      relay: ['Relais · KomBox et articles','Uniquement les articles de cette commande dans les expéditions projetées ; absence non concluante.']
+    };
+    const crossSummary=(snap,key)=>{
+      const r=snap[key];
+      if(r?.state!=='read')return r?.state==='forbidden'?'Non autorisée':'Indisponible';
+      return r.value.rows.length?r.value.rows.map(row=>row.map(v=>String(v??'Non projeté')).join(' · ')).join(' / '):'Aucune ligne correspondante dans la projection lue';
+    };
+    const crossCard=(key,snap)=>card(crossed[key][0],snap[key],d=>'<p class="note">'+esc(crossed[key][1])+'</p><p>Corrélation par référence exacte, pas de filtre de simulation natif.</p>'
+      +(d.period?'<p>Période des encaissements : '+esc(d.period.from)+' → '+esc(d.period.to)+'</p>':'')
+      +'<ul>'+(d.rows.length?d.rows.map(row=>'<li>'+row.map(v=>esc(v??'Non projeté')).join(' · ')+'</li>').join(''):'<li>Aucune ligne correspondante dans la projection lue ; aucun verdict d’absence.</li>')+'</ul>');
     const delta=()=>{
       if(!before||!latest||before===latest)return '';
       const pairs=[];
@@ -92,6 +111,7 @@
       for(const [label,key] of [['Source Hub','hub'],['Source Opérations','ops'],['Source communications','comms']])pairs.push([label,sourceState(before,key)+' → '+sourceState(latest,key)]);
       const linked=(rows,key)=>Array.isArray(rows)?rows.map(r=>String(r[key]??'Identifiant non projeté')+' · '+String(r.status??'Non projeté')).join(' / ')||'Aucune ligne projetée':'Non projeté';
       pairs.push(['PO liées',linked(b.purchasing?.purchase_orders,'id')+' → '+linked(a.purchasing?.purchase_orders,'id')],['Colis liés',linked(b.parcels,'reference')+' → '+linked(a.parcels,'reference')]);
+      for(const key of Object.keys(crossed))pairs.push([crossed[key][0],crossSummary(before,key)+' → '+crossSummary(latest,key)]);
       return '<section class="panel"><h2>Comparaison avant / après</h2><p>Avant : '+esc(before.at)+' · Après : '+esc(latest.at)+'. Différences observées, sans attribution automatique au geste exécuté.</p>'+table(pairs)+'</section>';
     };
     function guide(){
@@ -120,7 +140,7 @@
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
         +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
-        +'</div>'+delta()+trace():'');
+         +Object.keys(crossed).map(key=>crossCard(key,latest)).join('')+'</div>'+delta()+trace():'');
     }
     const result=async(fn)=>{
       const started=new Date().toISOString();
@@ -146,7 +166,10 @@
         const simulation=order.value.order.simulation_scope;
         const isCentral=session.role==='admin'&&session.central===true;
         const marketCaps=session.markets?.find(m=>m.market_code===code)?.capabilities||[];
-        const [hub,ops,comms]=await Promise.all([
+        const marketBound=session.markets?.some(m=>m.market_code===code)===true;
+        const eligible=marketBound&&(isCentral||session.role==='market_operator');
+        const marketPath=encodeURIComponent(code);
+        const [hub,ops,comms,finance,shipping,relay]=await Promise.all([
           session.destinations.includes('hub')?result(async()=>{
             const d=await request('/api/hub/board?market='+encodeURIComponent(code),signal);
             if(d.scope!=='HUB_GLOBAL'||!Array.isArray(d.markets)||!d.markets.includes(code)||!Array.isArray(d.orders)||(!isCentral&&(d.audience!=='MARKET_SCOPED'||d.markets.some(m=>m!==code))))throw Error('Périmètre Hub divergent');
@@ -163,6 +186,40 @@
             const d=await request('/api/admin/communications?market='+encodeURIComponent(code)+'&order_reference='+encodeURIComponent(reference)+'&limit=100&offset=0',signal);
             if(d.market_code!==code||!Array.isArray(d.records)||!Number.isSafeInteger(d.total)||d.total<d.records.length||d.records.some(row=>row.market_code!==code||row.order_reference!==reference))throw Error('Registre divergent');
             return {records:d.records,total:d.total};
+          }):statusResult('forbidden'),
+          eligible&&(isCentral||marketCaps.includes('finance.read'))?result(async()=>{
+            const d=await request('/api/admin/workspaces/accounting/market/'+marketPath,signal);
+            if(d.scope?.code!==code)throw Error('Périmètre Finance divergent');
+            const collections=exactRows(d.collections,'order_ref',['amount_kmf','confirmed_at']);
+            const invoices=exactRows(d.invoices,'order_ref',['invoice_number','total_kmf','total_eur','payment_mode','payment_status','created_at','pdf_generated_at']);
+            return {period:d.filters?{from:d.filters.from,to:d.filters.to}:null,rows:[
+              ...collections.map(r=>['Encaissement',r.amount_kmf==null?null:String(r.amount_kmf)+' KMF',r.confirmed_at]),
+              ...invoices.map(r=>['Facture',r.invoice_number,r.payment_status,r.total_kmf==null?null:String(r.total_kmf)+' KMF',r.total_eur==null?null:String(r.total_eur)+' EUR',r.payment_mode,r.created_at,r.pdf_generated_at])
+            ]};
+          }):statusResult('forbidden'),
+          eligible&&(isCentral||marketCaps.includes('logistics.read')||marketCaps.includes('operations.read'))?result(async()=>{
+            const d=await request('/api/admin/workspaces/shipping-customs/market/'+marketPath,signal);
+            if(d.scope?.code!==code)throw Error('Périmètre transit divergent');
+            const ready=exactRows(d.transit?.ready,'order_ref',['reference','status','shipped_at','updated_at']);
+            const transit=exactRows(d.transit?.in_transit,'order_ref',['reference','status','shipped_at','updated_at']);
+            const events=exactRows(d.transit?.history,'order_ref',['parcel_ref','event_type','created_at']);
+            return {rows:[...ready.map(r=>['File départ',r.reference,r.status,r.shipped_at,r.updated_at]),...transit.map(r=>['File transit',r.reference,r.status,r.shipped_at,r.updated_at]),...events.map(r=>['Historique',r.parcel_ref,r.event_type,r.created_at])]};
+          }):statusResult('forbidden'),
+          eligible&&(isCentral||marketCaps.includes('operations.read'))?result(async()=>{
+            const d=await request('/api/admin/workspaces/operations/market/'+marketPath+'/relay-shipments',signal);
+            if(d.market?.code!==code||!Array.isArray(d.shipments))throw Error('Périmètre relais divergent');
+            const rows=[];
+            for(const shipment of d.shipments){
+              if(!Array.isArray(shipment.boxes))throw Error('KomBox non projetées');
+              for(const box of shipment.boxes){
+                if(!Array.isArray(box.orders))throw Error('Commandes non projetées');
+                for(const order of box.orders.filter(o=>o?.reference===reference)){
+                  if(!Array.isArray(order.items))throw Error('Articles non projetés');
+                  for(const item of order.items)rows.push(['Expédition',shipment.reference,'Jalon',shipment.stage,'KomBox',box.reference,'Article',item.order_item_id,'Attendu',item.expected,'Reçu',item.received,'Écart',item.received_gap,'Remis',item.handed]);
+                }
+              }
+            }
+            return {rows};
           }):statusResult('forbidden')
         ]);
         if(signal.aborted||closed)return;
@@ -181,7 +238,7 @@
           message='Identité, périmètre ou autorité modifié : avant et constat effacés, fil effacé. Figez un nouvel état.';
         }else message='Sources relues. Les lectures indisponibles restent signalées.';
         context=nextContext;
-        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms,finance,shipping,relay,purchaseAllowed:end.role==='admin'&&end.central===true&&end.contextual?.includes('purchase')};
       }catch{latest=null;purge();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }

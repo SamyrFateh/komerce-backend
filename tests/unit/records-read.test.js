@@ -196,3 +196,39 @@ test('fil de recette : PO exacte, constats indépendants et changement d’ident
 };
  await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
 });
+
+
+test('observation croisée : finance, transit et relais corrélés à la référence et au marché', async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+ const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
+ const id='00000000-0000-4000-8000-000000000001';let financeRight=true,foreign=false,received=0,broken=false;const calls=[];
+ const own='K123456',other='K999999';
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const caps={role:'market_operator',central:false,destinations:['orders'],markets:[{market_code:'KM',capabilities:['operations.read',...(financeRight?['finance.read']:[])]}]};let body;
+ if(url==='/api/auth/me')body={id,role:caps.role};
+ else if(url.endsWith('capabilities'))body=caps;
+ else if(url.includes('/entities/orders/'))body={order:{reference:own,market:{code:'KM'},status:'paid',simulation_scope:'RCT1'},history:[],notifications:[]};
+ else if(url.includes('/accounting/'))body={scope:{code:foreign?'CG':'KM'},filters:{from:'2026-12-01',to:'2026-12-04'},collections:[{order_ref:own,amount_kmf:900},{order_ref:other,amount_kmf:999999}],invoices:[{order_ref:own,invoice_number:'INV-OWN',payment_status:'paid'},{order_ref:other,invoice_number:'INV-FOREIGN'}],deposits:[{deposit_ref:'DEPOSIT-UNLINKED'}]};
+ else if(url.includes('/shipping-customs/'))body={scope:{code:foreign?'CG':'KM'},transit:{ready:[{order_ref:own,reference:'PARCEL-OWN',status:'shipped'},{order_ref:other,reference:'PARCEL-FOREIGN'}],in_transit:[],history:[{order_ref:own,parcel_ref:'PARCEL-OWN',event_type:'transit_confirmed'}]},customs:{shipments:[{reference:'CUSTOMS-UNLINKED'}]}};
+ else if(url.includes('/relay-shipments'))body={market:{code:foreign?'CG':'KM'},shipments:[{reference:'SHIP-OWN',stage:'arrived',boxes:[{reference:'BOX-OWN',orders:[{reference:own,items:broken?null:[{order_item_id:'ITEM-OWN',expected:1,received,handed:0}]},{reference:other,items:[{order_item_id:'ITEM-FOREIGN'}]}]},{reference:'BOX-FOREIGN',orders:[{reference:other,items:[]}]}]}]};
+ else throw Error('unexpected '+url);
+ return{ok:true,json:async()=>body};};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+ const flush=async()=>{for(let i=0;i<120;i++)await Promise.resolve()};
+ const refresh=async()=>{click('[data-observe-refresh]');await flush()};
+ const has=s=>main.innerHTML.includes(s);
+ assert(has('900 KMF')&&has('INV-OWN')&&!has('999999 KMF')&&!has('INV-FOREIGN')&&!has('DEPOSIT-UNLINKED'),'exact finance only');
+ assert(has('PARCEL-OWN')&&has('transit_confirmed')&&!has('PARCEL-FOREIGN')&&!has('CUSTOMS-UNLINKED'),'exact transit only');
+ assert(has('SHIP-OWN')&&has('BOX-OWN')&&has('ITEM-OWN')&&!has('ITEM-FOREIGN')&&!has('BOX-FOREIGN'),'exact relay articles only');
+ assert(has('pas de filtre de simulation natif')&&has('RCT1'),'explicit simulation limitation');
+ click('[data-observe-before]');received=1;await refresh();
+ assert(has('Reçu · 0')&&has('Reçu · 1')&&has('Comparaison avant / après'),'before and after receipt');
+ broken=true;await refresh();assert(has('Lecture indisponible ou divergente'),'malformed nested projection unavailable');
+ broken=false;foreign=true;await refresh();assert(!has('INV-OWN</li>')&&!has('BOX-OWN</li>')&&has('Lecture indisponible ou divergente'),'market mismatch refused');
+ foreign=false;financeRight=false;const from=calls.length;await refresh();assert(!calls.slice(from).some(([u])=>u.includes('/accounting/'))&&!has('INV-OWN')&&has('Lecture non autorisée'),'revoked finance right no request, baseline purged');
+ assert(calls.every(([,method])=>!method||method==='GET'),'GET only');
+};
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});
