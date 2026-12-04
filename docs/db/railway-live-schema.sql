@@ -2980,6 +2980,27 @@ COMMENT ON FUNCTION public.hub_require_quarantine_incident() IS 'HUB-001 — tou
 
 
 --
+-- Name: hub_scan_label_identity_immutable(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.hub_scan_label_identity_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.qr_value IS DISTINCT FROM OLD.qr_value OR NEW.short_alias IS DISTINCT FROM OLD.short_alias
+     OR NEW.target_type IS DISTINCT FROM OLD.target_type OR NEW.physical_unit_id IS DISTINCT FROM OLD.physical_unit_id
+     OR NEW.allocation_id IS DISTINCT FROM OLD.allocation_id OR NEW.unit_number IS DISTINCT FROM OLD.unit_number
+     OR NEW.market_id IS DISTINCT FROM OLD.market_id THEN
+    RAISE EXCEPTION 'HUB_LABEL_IDENTITY_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  IF OLD.relais_id IS NOT NULL AND NEW.relais_id IS DISTINCT FROM OLD.relais_id THEN
+    RAISE EXCEPTION 'HUB_LABEL_BOX_DESTINATION_IMMUTABLE' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: hub_supplier_check_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3692,6 +3713,22 @@ $$;
 
 
 --
+-- Name: prevent_po_stage_note_changes(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.prevent_po_stage_note_changes() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' OR EXISTS (SELECT 1 FROM public.purchase_orders WHERE id=OLD.purchase_order_id) THEN
+    RAISE EXCEPTION 'PO_STAGE_NOTE_IMMUTABLE' USING ERRCODE='P0001';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+
+--
 -- Name: prevent_pricing_market_decision_policy_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4376,8 +4413,30 @@ BEGIN
      OR NEW.shipment_id IS DISTINCT FROM OLD.shipment_id OR NEW.order_item_id IS DISTINCT FROM OLD.order_item_id
      OR NEW.relais_id IS DISTINCT FROM OLD.relais_id OR NEW.expected_qty IS DISTINCT FROM OLD.expected_qty
      OR NEW.received_qty IS DISTINCT FROM OLD.received_qty OR NEW.proof_ref IS DISTINCT FROM OLD.proof_ref
-     OR NEW.received_at IS DISTINCT FROM OLD.received_at THEN
+     OR NEW.received_at IS DISTINCT FROM OLD.received_at
+     OR (OLD.box_unit_id IS NOT NULL AND NEW.box_unit_id IS DISTINCT FROM OLD.box_unit_id) THEN
     RAISE EXCEPTION 'shipment_relay_receipt_immutable: une attestation de réception relais ne se modifie ni ne se supprime' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
+-- Name: shipment_relay_receipts_scope_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.shipment_relay_receipts_scope_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.box_unit_id IS NULL THEN
+    IF EXISTS (SELECT 1 FROM public.international_shipment_relay_receipts
+                WHERE shipment_id = NEW.shipment_id AND order_item_id = NEW.order_item_id AND box_unit_id IS NOT NULL) THEN
+      RAISE EXCEPTION 'shipment_relay_receipt_scope: attestation par KOMBOX déjà posée pour cet article' USING ERRCODE = '23514';
+    END IF;
+  ELSIF EXISTS (SELECT 1 FROM public.international_shipment_relay_receipts
+                 WHERE shipment_id = NEW.shipment_id AND order_item_id = NEW.order_item_id AND box_unit_id IS NULL) THEN
+    RAISE EXCEPTION 'shipment_relay_receipt_scope: attestation d''article (sans KOMBOX) déjà posée' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END $$;
@@ -7993,7 +8052,8 @@ CREATE TABLE public.hub_box_custody_scans (
     actor_id uuid NOT NULL,
     proof_ref text NOT NULL,
     occurred_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT hub_box_custody_scans_event_type_check CHECK ((event_type = ANY (ARRAY['HUB_HANDOVER'::text, 'CARRIER_ACCEPTED'::text, 'CARRIER_LOADED'::text]))),
+    transport_evidence jsonb,
+    CONSTRAINT hub_box_custody_scans_event_type_check CHECK ((event_type = ANY (ARRAY['HUB_HANDOVER'::text, 'CARRIER_ACCEPTED'::text, 'CARRIER_LOADED'::text, 'CARRIER_DEPARTED'::text]))),
     CONSTRAINT hub_box_custody_scans_proof_ref_check CHECK (((length(btrim(proof_ref)) >= 3) AND (length(btrim(proof_ref)) <= 240)))
 );
 
@@ -8055,7 +8115,9 @@ CREATE TABLE public.hub_physical_units (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     order_id uuid,
     bag_plan jsonb,
+    gross_weight_kg numeric(9,3),
     CONSTRAINT chk_hub_physical_outcome_timestamp CHECK ((((outcome_type IS NULL) AND (outcome_recorded_at IS NULL)) OR ((outcome_type IS NOT NULL) AND (outcome_recorded_at IS NOT NULL)))),
+    CONSTRAINT chk_hub_physical_units_gross_weight_positive CHECK (((gross_weight_kg IS NULL) OR (gross_weight_kg > (0)::numeric))),
     CONSTRAINT hub_order_bag_plan_type_check CHECK (((bag_plan IS NULL) OR ((order_id IS NOT NULL) AND (unit_type = 'HANDLING_UNIT'::text) AND (jsonb_typeof(bag_plan) = 'array'::text)))),
     CONSTRAINT hub_order_bag_type_check CHECK (((order_id IS NULL) OR (unit_type = 'HANDLING_UNIT'::text))),
     CONSTRAINT hub_physical_units_outcome_type_check CHECK (((outcome_type IS NULL) OR (outcome_type = ANY (ARRAY['LOST'::text, 'STOLEN'::text, 'DESTROYED'::text, 'DAMAGED_UNUSABLE'::text])))),
@@ -8193,7 +8255,11 @@ CREATE TABLE public.hub_scan_label_box_scans (
     from_unit_id uuid NOT NULL,
     box_unit_id uuid NOT NULL,
     actor_id uuid,
-    scanned_at timestamp with time zone DEFAULT now() NOT NULL
+    scanned_at timestamp with time zone DEFAULT now() NOT NULL,
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    removed_at timestamp with time zone,
+    removed_by uuid,
+    CONSTRAINT chk_hub_scan_label_box_scans_removal_pair CHECK (((removed_by IS NULL) OR (removed_at IS NOT NULL)))
 );
 
 
@@ -8202,6 +8268,13 @@ CREATE TABLE public.hub_scan_label_box_scans (
 --
 
 COMMENT ON TABLE public.hub_scan_label_box_scans IS 'Preuve unique de placement article en COMBOX ; doublon de QR refusé transactionnellement.';
+
+
+--
+-- Name: COLUMN hub_scan_label_box_scans.removed_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.hub_scan_label_box_scans.removed_at IS 'Retrait canonique de l''article de la KOMBOX ouverte (V42 C9) ; la ligne est conservée, la preuve n''est plus active.';
 
 
 --
@@ -8215,11 +8288,12 @@ CREATE TABLE public.hub_scan_labels (
     unit_number integer,
     physical_unit_id uuid,
     market_id uuid NOT NULL,
-    relais_id uuid NOT NULL,
+    relais_id uuid,
     qr_value text NOT NULL,
     short_alias text NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_hub_scan_label_relay_required CHECK (((target_type = 'COMBOX'::text) OR (relais_id IS NOT NULL))),
     CONSTRAINT chk_hub_scan_label_target CHECK ((((target_type = 'ARTICLE'::text) AND (allocation_id IS NOT NULL) AND (unit_number IS NOT NULL) AND (physical_unit_id IS NULL)) OR ((target_type = 'COMBOX'::text) AND (physical_unit_id IS NOT NULL) AND (allocation_id IS NULL) AND (unit_number IS NULL)))),
     CONSTRAINT hub_scan_labels_qr_value_check CHECK ((qr_value ~ '^KQ1_[A-F0-9]{32}$'::text)),
     CONSTRAINT hub_scan_labels_short_alias_check CHECK ((short_alias ~ '^[A-HJ-NP-Z2-9]{8}$'::text)),
@@ -8233,6 +8307,13 @@ CREATE TABLE public.hub_scan_labels (
 --
 
 COMMENT ON TABLE public.hub_scan_labels IS 'Étiquettes QR opaques Hub #5215 : identifiant non secret, autorisation par session, référence commerciale non imprimée, scans validés par writers métier.';
+
+
+--
+-- Name: COLUMN hub_scan_labels.relais_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.hub_scan_labels.relais_id IS 'Relais de destination ; NULL seulement pour une COMBOX encore vide, lié une seule fois au premier remplissage.';
 
 
 --
@@ -8599,6 +8680,7 @@ CREATE TABLE public.international_shipment_relay_receipts (
     proof_ref text NOT NULL,
     incident_id uuid,
     received_at timestamp with time zone DEFAULT now() NOT NULL,
+    box_unit_id uuid,
     CONSTRAINT international_shipment_relay_receipts_expected_qty_check CHECK ((expected_qty > 0)),
     CONSTRAINT international_shipment_relay_receipts_proof_ref_check CHECK ((btrim(proof_ref) <> ''::text)),
     CONSTRAINT international_shipment_relay_receipts_received_qty_check CHECK ((received_qty >= 0))
@@ -9814,7 +9896,7 @@ CREATE TABLE public.order_delivery_waves (
     closed_at timestamp with time zone,
     close_reason text,
     CONSTRAINT chk_order_wave_client_code CHECK ((client_code ~ '^[A-Z][A-HJ-NP-Z2-9]{2}$'::text)),
-    CONSTRAINT chk_order_wave_close CHECK ((((closed_at IS NULL) AND (close_reason IS NULL)) OR ((closed_at IS NOT NULL) AND (close_reason = ANY (ARRAY['FIRST_HANDOFF'::text, 'EXPIRED'::text, 'LAST_ORDER_CONFIRMED'::text, 'ALL_CANCELLED'::text]))))),
+    CONSTRAINT chk_order_wave_close CHECK ((((closed_at IS NULL) AND (close_reason IS NULL)) OR ((closed_at IS NOT NULL) AND (close_reason = ANY (ARRAY['FIRST_HANDOFF'::text, 'ALL_HANDED_OFF'::text, 'EXPIRED'::text, 'LAST_ORDER_CONFIRMED'::text, 'ALL_CANCELLED'::text]))))),
     CONSTRAINT order_delivery_waves_next_order_number_check CHECK (((next_order_number >= 1) AND (next_order_number <= 100))),
     CONSTRAINT order_delivery_waves_planned_units_check CHECK ((planned_units >= 0))
 );
@@ -10973,6 +11055,52 @@ CREATE TABLE public.physical_outcome_receipts (
 --
 
 COMMENT ON TABLE public.physical_outcome_receipts IS 'Consumer minimal réel de physical_outcome_reported (F0). Preuve d''idempotence via UNIQUE(event_id, consumer_key), pas de conséquence métier — HUB-001 branchera les vrais consumers (Purchasing/Orders) plus tard, chacun avec son propre consumer_key.';
+
+
+--
+-- Name: pickup_client_session_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pickup_client_session_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    session_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    label_id uuid,
+    scanned_by uuid,
+    scanned_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: pickup_client_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pickup_client_sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    relais_id uuid NOT NULL,
+    token_hash text NOT NULL,
+    code_hash text NOT NULL,
+    status text DEFAULT 'ISSUED'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    opened_by uuid,
+    opened_at timestamp with time zone,
+    closed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pickup_client_sessions_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT pickup_client_sessions_code_hash_check CHECK ((code_hash ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT pickup_client_sessions_status_check CHECK ((status = ANY (ARRAY['ISSUED'::text, 'OPEN'::text, 'CONSUMED'::text, 'CANCELLED'::text, 'EXPIRED'::text, 'REVOKED'::text]))),
+    CONSTRAINT pickup_client_sessions_token_hash_check CHECK ((token_hash ~ '^[a-f0-9]{64}$'::text))
+);
+
+
+--
+-- Name: TABLE pickup_client_sessions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.pickup_client_sessions IS 'Session de retrait V35 : justificatif opaque (hash), expirant, consommation atomique ; aucun montant.';
 
 
 --
@@ -12255,6 +12383,23 @@ CREATE TABLE public.purchase_order_authorizations (
     CONSTRAINT purchase_order_authorizations_authorization_type_check CHECK ((authorization_type = ANY (ARRAY['purchase_commitment'::text, 'supplier_payment'::text]))),
     CONSTRAINT purchase_order_authorizations_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT purchase_order_authorizations_proof_ref_check CHECK ((btrim(proof_ref) <> ''::text))
+);
+
+
+--
+-- Name: purchase_order_stage_notes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchase_order_stage_notes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    purchase_order_id uuid NOT NULL,
+    stage_key text NOT NULL,
+    author_id uuid NOT NULL,
+    author_name text NOT NULL,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT purchase_order_stage_notes_body_check CHECK (((char_length(btrim(body)) >= 3) AND (char_length(btrim(body)) <= 1500))),
+    CONSTRAINT purchase_order_stage_notes_stage_key_check CHECK ((stage_key = ANY (ARRAY['commitment'::text, 'submission'::text, 'send'::text, 'confirmation'::text, 'reception'::text, 'summary'::text])))
 );
 
 
@@ -16248,7 +16393,7 @@ ALTER TABLE ONLY public.hub_purchase_allocations
 --
 
 ALTER TABLE ONLY public.hub_scan_label_box_scans
-    ADD CONSTRAINT hub_scan_label_box_scans_pkey PRIMARY KEY (label_id);
+    ADD CONSTRAINT hub_scan_label_box_scans_pkey PRIMARY KEY (id);
 
 
 --
@@ -16964,6 +17109,38 @@ ALTER TABLE ONLY public.physical_outcome_receipts
 
 
 --
+-- Name: pickup_client_session_items pickup_client_session_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_code_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_code_hash_key UNIQUE (code_hash);
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_token_hash_key UNIQUE (token_hash);
+
+
+--
 -- Name: pickup_code_generations pickup_code_generations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17297,6 +17474,14 @@ ALTER TABLE ONLY public.purchase_lines
 
 ALTER TABLE ONLY public.purchase_order_authorizations
     ADD CONSTRAINT purchase_order_authorizations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: purchase_order_stage_notes purchase_order_stage_notes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_order_stage_notes
+    ADD CONSTRAINT purchase_order_stage_notes_pkey PRIMARY KEY (id);
 
 
 --
@@ -18089,14 +18274,6 @@ ALTER TABLE ONLY public.physical_outcome_receipts
 
 ALTER TABLE ONLY public.refund_execution_intents
     ADD CONSTRAINT uq_refund_intents_provider_operation UNIQUE (provider, operation_key);
-
-
---
--- Name: international_shipment_relay_receipts uq_shipment_relay_receipt; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.international_shipment_relay_receipts
-    ADD CONSTRAINT uq_shipment_relay_receipt UNIQUE (shipment_id, order_item_id);
 
 
 --
@@ -20313,6 +20490,20 @@ CREATE INDEX idx_physical_offers_provider ON public.physical_offers USING btree 
 
 
 --
+-- Name: idx_pickup_client_session_items_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pickup_client_session_items_session ON public.pickup_client_session_items USING btree (session_id);
+
+
+--
+-- Name: idx_pickup_client_sessions_scope; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_pickup_client_sessions_scope ON public.pickup_client_sessions USING btree (user_id, relais_id, status);
+
+
+--
 -- Name: idx_pickup_code_generations_order_created; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21062,6 +21253,13 @@ CREATE INDEX idx_shared_carts_token ON public.shared_carts USING btree (token);
 
 
 --
+-- Name: idx_shipment_relay_receipts_box; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_shipment_relay_receipts_box ON public.international_shipment_relay_receipts USING btree (box_unit_id) WHERE (box_unit_id IS NOT NULL);
+
+
+--
 -- Name: idx_shipment_relay_receipts_relais; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21566,6 +21764,13 @@ CREATE UNIQUE INDEX order_items_shared_cart_item_id_unique ON public.order_items
 
 
 --
+-- Name: purchase_order_stage_notes_po_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX purchase_order_stage_notes_po_idx ON public.purchase_order_stage_notes USING btree (purchase_order_id, stage_key, created_at DESC, id DESC);
+
+
+--
 -- Name: shared_cart_saved_access_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21874,6 +22079,13 @@ CREATE UNIQUE INDEX uq_hub_label_combox ON public.hub_scan_labels USING btree (p
 
 
 --
+-- Name: uq_hub_scan_label_box_scans_active_label; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_hub_scan_label_box_scans_active_label ON public.hub_scan_label_box_scans USING btree (label_id) WHERE (removed_at IS NULL);
+
+
+--
 -- Name: uq_market_transport_sale_rates_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21916,6 +22128,20 @@ CREATE UNIQUE INDEX uq_orders_qr_token ON public.orders USING btree (qr_token) W
 
 
 --
+-- Name: uq_pickup_client_session_items_label; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_pickup_client_session_items_label ON public.pickup_client_session_items USING btree (label_id) WHERE (label_id IS NOT NULL);
+
+
+--
+-- Name: uq_pickup_client_sessions_live; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_pickup_client_sessions_live ON public.pickup_client_sessions USING btree (user_id, relais_id) WHERE (status = ANY (ARRAY['ISSUED'::text, 'OPEN'::text]));
+
+
+--
 -- Name: uq_products_sku; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21941,6 +22167,13 @@ CREATE UNIQUE INDEX uq_refund_intents_provider_ref ON public.refund_execution_in
 --
 
 COMMENT ON INDEX public.uq_refund_intents_provider_ref IS 'One external provider refund operation must settle at most one Komerce intent';
+
+
+--
+-- Name: uq_shipment_relay_receipt_box; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_shipment_relay_receipt_box ON public.international_shipment_relay_receipts USING btree (shipment_id, order_item_id, COALESCE(box_unit_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
 
 --
@@ -22658,6 +22891,13 @@ CREATE TRIGGER hub_box_custody_scans_immutable BEFORE DELETE OR UPDATE ON public
 
 
 --
+-- Name: hub_scan_labels hub_scan_labels_identity_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER hub_scan_labels_identity_immutable BEFORE UPDATE ON public.hub_scan_labels FOR EACH ROW EXECUTE FUNCTION public.hub_scan_label_identity_immutable();
+
+
+--
 -- Name: hub_supplier_receipt_checks hub_supplier_check_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -23295,6 +23535,13 @@ CREATE TRIGGER trg_immutable_hub_stage_note BEFORE DELETE OR UPDATE ON public.or
 
 
 --
+-- Name: purchase_order_stage_notes trg_immutable_po_stage_note; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_immutable_po_stage_note BEFORE DELETE OR UPDATE ON public.purchase_order_stage_notes FOR EACH ROW EXECUTE FUNCTION public.prevent_po_stage_note_changes();
+
+
+--
 -- Name: relay_product_return_receipts trg_immutable_relay_product_return_receipt; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -23803,6 +24050,13 @@ CREATE TRIGGER trg_shared_carts_updated BEFORE UPDATE ON public.shared_carts FOR
 --
 
 CREATE TRIGGER trg_shipment_relay_receipts_immutable BEFORE DELETE OR UPDATE ON public.international_shipment_relay_receipts FOR EACH ROW EXECUTE FUNCTION public.shipment_relay_receipts_immutable();
+
+
+--
+-- Name: international_shipment_relay_receipts trg_shipment_relay_receipts_scope; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_shipment_relay_receipts_scope BEFORE INSERT ON public.international_shipment_relay_receipts FOR EACH ROW EXECUTE FUNCTION public.shipment_relay_receipts_scope_guard();
 
 
 --
@@ -25340,6 +25594,14 @@ ALTER TABLE ONLY public.hub_scan_label_box_scans
 
 
 --
+-- Name: hub_scan_label_box_scans hub_scan_label_box_scans_removed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.hub_scan_label_box_scans
+    ADD CONSTRAINT hub_scan_label_box_scans_removed_by_fkey FOREIGN KEY (removed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: hub_scan_labels hub_scan_labels_allocation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25585,6 +25847,14 @@ ALTER TABLE ONLY public.international_shipment_hub_units
 
 ALTER TABLE ONLY public.international_shipment_hub_units
     ADD CONSTRAINT international_shipment_hub_units_shipment_id_fkey FOREIGN KEY (shipment_id) REFERENCES public.international_shipments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: international_shipment_relay_receipts international_shipment_relay_receipts_box_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.international_shipment_relay_receipts
+    ADD CONSTRAINT international_shipment_relay_receipts_box_unit_id_fkey FOREIGN KEY (box_unit_id) REFERENCES public.hub_physical_units(id) ON DELETE RESTRICT;
 
 
 --
@@ -26964,6 +27234,70 @@ ALTER TABLE ONLY public.physical_outcome_receipts
 
 
 --
+-- Name: pickup_client_session_items pickup_client_session_items_label_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_label_id_fkey FOREIGN KEY (label_id) REFERENCES public.hub_scan_labels(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: pickup_client_session_items pickup_client_session_items_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: pickup_client_session_items pickup_client_session_items_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES public.order_items(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: pickup_client_session_items pickup_client_session_items_scanned_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_scanned_by_fkey FOREIGN KEY (scanned_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: pickup_client_session_items pickup_client_session_items_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_session_items
+    ADD CONSTRAINT pickup_client_session_items_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.pickup_client_sessions(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_opened_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_opened_by_fkey FOREIGN KEY (opened_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_relais_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_relais_id_fkey FOREIGN KEY (relais_id) REFERENCES public.relais(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: pickup_client_sessions pickup_client_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pickup_client_sessions
+    ADD CONSTRAINT pickup_client_sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: pickup_code_generations pickup_code_generations_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -27377,6 +27711,22 @@ ALTER TABLE ONLY public.purchase_order_authorizations
 
 ALTER TABLE ONLY public.purchase_order_authorizations
     ADD CONSTRAINT purchase_order_authorizations_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: purchase_order_stage_notes purchase_order_stage_notes_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_order_stage_notes
+    ADD CONSTRAINT purchase_order_stage_notes_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: purchase_order_stage_notes purchase_order_stage_notes_purchase_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_order_stage_notes
+    ADD CONSTRAINT purchase_order_stage_notes_purchase_order_id_fkey FOREIGN KEY (purchase_order_id) REFERENCES public.purchase_orders(id) ON DELETE CASCADE;
 
 
 --
