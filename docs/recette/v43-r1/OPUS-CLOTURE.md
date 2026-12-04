@@ -89,3 +89,15 @@ Le dernier repli est retiré sur la branche Work. Finance centrale ouvre la file
 ### Rapprochement Sourcing et Stock
 
 Vingt-deux lignes ont été renseignées sans modifier les 422 identifiants. Les preuves distinguent le geste Chromium réellement exécuté, les variantes partageant le même lecteur et le détail invendu encore à recetter. Sur Passages Sourcing, les contrôles source, état et recherche filtrent désormais la page serveur déjà chargée, comme l'indique le poste. La pagination conserve sa portée et aucune requête supplémentaire n'est émise pendant le filtrage.
+
+## Rejeu consolidé du candidat — 4 décembre 2026
+
+Sur Chromium local, avec les fixtures et API simulées des suites, les neuf fichiers de parcours ciblés ont produit **58 tests fonctionnels réussis**. Le rejeu pixel activé a produit **53 tests réussis**, dont **21 vues mesurées** à 1440 × 900. Les comparaisons restent des mesures et ne prononcent pas de seuil de certification. Le JSON brut est versionné dans `evidence/pixel-final-2026-12-04.json`. Deux tests unitaires de démarrage et d'adaptateur Hub ajoutent **22 assertions réussies**. Aucun de ces résultats ne certifie staging ni un effet PostgreSQL réel.
+
+Le constructeur `scripts/v43-front-build.js`, exécuté vers un répertoire temporaire, reproduit octet pour octet les fichiers qu'il génère dans `public/dashboards/v43/`. `v43-boot.js` et `v43-data.js` sont les deux fichiers présents dans la destination mais hors de la sortie du constructeur. `git diff --check` est propre.
+
+La ventilation des 422 gestes identifiés dans la matrice est : 135 lectures raccordées, 4 écritures raccordées, 35 écarts, 8 écarts d'écriture du lot C, 4 non-applicables justifiés et **236 encore à inventorier**. Les statuts d'écriture raccordée décrivent le raccord et sa preuve locale, pas une certification sur staging.
+
+## Conditions externes encore ouvertes
+
+La tête de convergence #5403 reste au SHA `51d046d38177f5f9a0a089d17ee03f964f9d5005` et attend la résolution de synchronisation #5421 avant report. Aucune campagne n'a été exécutée sur staging dans ce rejeu. Le parcours des neuf scénarios Opus sur les vraies API et PostgreSQL, la contre-revue Opus, l'observation simultanée des effets entre espaces, le signal PO validé par une autorité serveur, et les 236 gestes non inventoriés restent ouverts. La source canonique des livraisons planifiées et de leur arrivée groupée doit également être établie avant d'afficher ces valeurs.
