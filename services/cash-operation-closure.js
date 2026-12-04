@@ -4,9 +4,16 @@
  * @domain        payment
  * @layer         service
  * @criticality   high
+ * @inputs        authenticated actor, resolved market, original operation key and preparation
+ * @outputs       durable terminal non-execution proof
+ * @depends       migration 466 and caller-owned transaction
+ * @used-by       services/cash-deposit-service.js, services/cash-custody-service.js, services/finance-accounting-workspace.js, routes/admin-finance-accounting-workspace.js
  * @db-read       market_delegation_audit, finance_operation_closures
  * @db-write      finance_operation_closures
  * @db-txn        caller-owned READ COMMITTED; same advisory key as writer
+ * @doctrine      exact_preparation, fact_precedes_closure, late_writer_refused
+ * @impact-areas  cash-reconciliation, finance-accounting
+ * @version       2026-12
  */
 'use strict';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

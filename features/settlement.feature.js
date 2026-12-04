@@ -67,6 +67,7 @@ module.exports = {
     migrations: [
       'migrations/208_market_settlement_foundation.sql',
       'migrations/452_hub_internal_invoices.sql',
+      'migrations/466_finance_operation_closures.sql',
     ],
     services: [
       'services/market-settlement-service.js',
@@ -80,6 +81,10 @@ module.exports = {
       'tests/unit/hub-internal-invoice-service.test.js',
       'tests/unit/admin-market-settlement-routes.test.js',
       'tests/unit/market-settlement-migration.test.js',
+      'tests/unit/market-settlement-operation-proof.test.js',
+      'tests/unit/market-settlement-terminal-closure.test.js',
+      'tests/unit/hub-internal-invoice-actor-recovery.test.js',
+      'tests/unit/hub-internal-invoice-terminal-closure.test.js',
       'tests/e2e-api/settlement.state-machine.e2e.test.js',
     ],
   },
@@ -89,6 +94,7 @@ module.exports = {
       'market_settlements: RW!',
       'hub_internal_invoices: RW!',
       'market_settlement_events: RW!',
+      'finance_operation_closures: RW!',
       'markets: R',
       'market_operating_assignments: R',
       'users: R',
@@ -97,9 +103,9 @@ module.exports = {
 
   security: {
     status: 'CONFIRMED_PROTECTED',
-    authedRoutesDetected: 6,
-    totalRoutes: 6,
-    note: 'Les 6 routes centrales exigent authenticate + rôle admin/finance. Les routes pays et leur capability authorization appartiennent à market-delegation.',
+    authedRoutesDetected: 9,
+    totalRoutes: 9,
+    note: 'Les 9 routes centrales exigent authenticate + rôle admin/finance. Les routes pays et leur capability authorization appartiennent à market-delegation.',
   },
 
   contract: {
@@ -110,6 +116,9 @@ module.exports = {
       'GET /api/admin/market-settlements/markets/:marketCode/settlements', // admin/finance central
       'POST /api/admin/market-settlements/markets/:marketCode/settlements/ready', // attestation centrale
       'POST /api/admin/market-settlements/settlements/:settlementId/paid', // attestation centrale de paiement
+      'GET /api/admin/market-settlements/markets/:marketCode/settlements/operations/:action/:operationKey',
+      'POST /api/admin/market-settlements/markets/:marketCode/settlements/operations/:action/:operationKey/close',
+      'POST /api/admin/market-settlements/markets/:marketCode/hub-invoices/operations/:kind/close',
     ],
     internalApi: [
       'createReadySettlement()',
