@@ -120,3 +120,35 @@ test('une commande hors liste prioritaire reste accessible par référence exact
  expect(main.innerHTML).toContain('Lecture indisponible');expect(main.innerHTML).not.toContain('Commande 360');
  expect(calls.filter(u=>u.includes('/entities/orders/'))).toEqual(['/api/admin/entities/orders/K123456','/api/admin/entities/orders/K123456']);
 });
+
+
+test('recette guidée : étape, baseline, constat, scope et révocation restent liés', async()=>{
+ const fixture=async function(boot,assert,AbortController,URLSearchParams){
+ const events={},main={innerHTML:'',addEventListener:(k,f)=>events[k]=f};
+ const window={addEventListener:(k,f)=>events[k]=f};window.parent=window;
+ const caps={role:'market_operator',destinations:['orders','hub','ops','communications'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read','client.read']}]};
+ let status='pending',scope='RCT1',revoked=false,limited=false;const calls=[];
+ const fetch=async(url,o)=>{calls.push([url,o?.method]);const body=url.endsWith('capabilities')?(revoked?{role:'client',destinations:[]}:limited?{...caps,destinations:['orders','ops']}:caps):url.includes('/entities/orders/')?{order:{reference:'K123456',market:{code:'KM'},status,simulation_scope:scope},notifications:[],history:[],purchasing:{purchase_orders:[{id:'PO-1',status}]},parcels:[{reference:'BOX-1',status}]}:url.includes('/hub/board')?{scope:'HUB_GLOBAL',audience:'MARKET_SCOPED',markets:['KM'],orders:[{reference:'K123456',market:'KM',current_phase:status}]}:url.includes('/operations/market/')?{scope:{mode:'market',market:{code:'KM'}},control_chain:{population:{simulation_scope:scope,total:1,shown:1,complete:true},orders:[{order_reference:'K123456',stage:status}]}}:{market_code:'KM',total:0,records:[]};return{ok:true,json:async()=>body};};
+ const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
+ await boot({window,document:doc,fetch,location:{search:'?observe=K123456&market=KM'},AbortController,URLSearchParams});
+ const click=s=>events.click({target:{closest:k=>k===s?{}:null}});
+ const change=(id,value)=>events.change({target:{id,value}});
+ const flush=async()=>{for(let i=0;i<80;i++)await Promise.resolve()};
+ const has=s=>main.innerHTML.includes(s);
+ assert(has('G12 · Invendus')&&has('G01 · Commande'),'12-step catalog');
+ change('observe-step','G05');assert(has('Parcours guidé · G05')&&!has('Commande & paiement'),'step clears old read');
+ click('[data-observe-before]');assert(!has('Avant figé pour'),'cannot freeze stale snapshot');
+ click('[data-observe-refresh]');await flush();click('[data-observe-before]');assert(has('Avant figé pour G05')&&!has('Comparaison avant / après'),'baseline distinct from comparison');
+ change('observe-step','G06');assert(has('Parcours guidé · G05'),'step locked');
+ change('observe-verdict','partial');assert(!has('value="partial" selected'),'verdict forbidden before refresh');
+ status='received';click('[data-observe-before]');click('[data-observe-refresh]');await flush();assert(has('pending → received')&&has('PO-1 · pending → PO-1 · received')&&has('BOX-1 · pending → BOX-1 · received'),'linked delta, immutable baseline');
+ change('observe-verdict','partial');assert(has('value="partial" selected')&&has('À AUDITER'),'human verdict only');
+ click('[data-observe-refresh]');await flush();assert(!has('value="partial" selected'),'new read invalidates verdict');
+ scope='RCT2';click('[data-observe-refresh]');await flush();assert(!has('Avant figé pour')&&has('avant et constat effacés'),'scope change purge');
+ click('[data-observe-before]');limited=true;click('[data-observe-refresh]');await flush();assert(!has('Avant figé pour')&&has('avant et constat effacés'),'authority change purge');
+ click('[data-observe-before]');revoked=true;click('[data-observe-refresh]');await flush();assert(!has('Avant figé pour')&&!has('BOX-1')&&has('effacées'),'revocation purge');
+ revoked=false;limited=false;click('[data-observe-refresh]');await flush();click('[data-observe-before]');click('[data-observe-reset]');assert(!has('Avant figé pour')&&!has('Commande & paiement'),'explicit reset');
+ assert(calls.every(([,method])=>!method||method==='GET'),'GET only');
+};
+ await fixture(ctx=>vm.runInNewContext(code,ctx),(ok,message)=>{if(!ok)throw Error(message);},AbortController,URLSearchParams);
+});

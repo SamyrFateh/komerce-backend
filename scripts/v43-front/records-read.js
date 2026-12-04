@@ -31,17 +31,34 @@
       (session.role==='admin'&&session.central===true||session.role==='market_operator'&&session.markets?.some(m=>m.market_code===code&&m.capabilities?.includes('operations.read')));
   }
   async function observe(reference,code){
-    let before=null,latest=null,busy=false,closed=false,controller=null,message='';
+    let before=null,latest=null,busy=false,closed=false,controller=null,message='',verdict='',step='G01';
+    // Guidance only; no capability or business writer is inferred from this catalog.
+    const steps=[
+      ['G01','Commande et encaissement','Client · boutique','Commande existante et rail de paiement identifié','Commande, paiement, historique et notification si prévue'],
+      ['G02','Engagement et transmission achat','Responsable Hub · Achats','PO liée et engagement autorisé','PO, envoi, Hub et Opérations'],
+      ['G03','Confirmation fournisseur','Responsable Hub · Validation / Suivi','PO transmise et quantités identifiées','Confirmation, reliquat, Hub'],
+      ['G04','Règlement fournisseur','Hub puis Finance · postes distincts','Autorisation et paiement fournisseur identifiés','PO, règlement et preuve Finance (projection à compléter)'],
+      ['G05','Réception et contrôle','Agent Hub','PO attendue et articles identifiés','Quantités, défauts, reliquats, Hub'],
+      ['G06','Constitution / fermeture KomBox','Agent Hub · Atelier','Articles conformes et KomBox identifiée','Contenu, fermeture, colis et document si prévu'],
+      ['G07','Remise Hub et départ','Hub puis Transitaire','KomBox fermée et départ identifié','Hub, expédition et Opérations'],
+      ['G08','Transport et arrivée','Transitaire','Expédition et KomBox identifiées','Jalons transport, Opérations et Relais'],
+      ['G09','Réception et tri Relais','Agent Relais','KomBox et relais destinataire identifiés','Réception, tri, disponibilité et notification si prévue'],
+      ['G10','Remise client','Agent Relais','Commande disponible et retrait autorisé','Retrait, historique, Opérations ; aucun second paiement'],
+      ['G11','Règlement marché / espèces','Finance / marché / relais selon autorité','Règlement ou dépôt identifié par le serveur','Garde et journal Finance (projection à compléter)'],
+      ['G12','Invendus','Admin ou délégué autorisé','Invendu identifié et lien commande prouvé si applicable','État après décision, stock et communication si prévue']
+    ];
+    const verdicts=[['partial','Concordance partielle constatée'],['gap','Écart constaté'],['inconclusive','Observation à compléter']];
+    const reset=()=>{before=null;verdict='';};
     const valid=(order)=>order?.reference===reference&&order.market?.code===code;
     const field=(name,value)=>[name,value??'Non projeté'];
     const table=(rows)=>'<dl>'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
     const lines=(rows,keys)=>rows.length?rows.map(row=>keys.map(key=>esc(row[key]??'Non projeté')).join(' · ')).map(line=>'<li>'+line+'</li>').join(''):'<li>Aucun élément dans la projection lue.</li>';
     const card=(title,result,render)=>{
       if(result?.state!=='read')return '<section class="panel"><h2>'+esc(title)+'</h2><p class="note">'+esc(result?.state==='forbidden'?'Lecture non autorisée.':result?.state==='skipped'?'Non applicable à ce périmètre de recette.':'Lecture indisponible ou divergente.')+'</p></section>';
-      return '<section class="panel"><h2>'+esc(title)+'</h2><p class="muted">Lu le '+esc(result.at)+'</p>'+render(result.value)+'</section>';
+      return '<section class="panel"><h2>'+esc(title)+'</h2><p class="muted">Lecture : '+esc(result.started)+' → '+esc(result.at)+'</p>'+render(result.value)+'</section>';
     };
     const delta=()=>{
-      if(!before||!latest)return '';
+      if(!before||!latest||before===latest)return '';
       const pairs=[];
       const b=before.order.value,a=latest.order.value;
       for(const [name,x,y] of [['État commande',b.order.status,a.order.status],['Paiement',b.order.payment?.status,a.order.payment?.status],['Jalon canonique',b.control_position?.stage,a.control_position?.stage],['Santé',b.control_position?.health,a.control_position?.health]])pairs.push([name,String(x??'Non projeté')+' → '+String(y??'Non projeté')]);
@@ -53,29 +70,46 @@
       }
       if(before.hub.state==='read'&&latest.hub.state==='read')pairs.push(['Étape Hub',(before.hub.value?.current_phase??'Non visible')+' → '+(latest.hub.value?.current_phase??'Non visible')]);
       if(before.ops.state==='read'&&latest.ops.state==='read')pairs.push(['Étape Opérations',(before.ops.value.order?.stage??'Non visible')+' → '+(latest.ops.value.order?.stage??'Non visible')]);
+      const sourceState=(snap,key)=>snap[key].state==='read'?'Lue':snap[key].state==='forbidden'?'Non autorisée':'Indisponible';
+      for(const [label,key] of [['Source Hub','hub'],['Source Opérations','ops'],['Source communications','comms']])pairs.push([label,sourceState(before,key)+' → '+sourceState(latest,key)]);
+      const linked=(rows,key)=>Array.isArray(rows)?rows.map(r=>String(r[key]??'Identifiant non projeté')+' · '+String(r.status??'Non projeté')).join(' / ')||'Aucune ligne projetée':'Non projeté';
+      pairs.push(['PO liées',linked(b.purchasing?.purchase_orders,'id')+' → '+linked(a.purchasing?.purchase_orders,'id')],['Colis liés',linked(b.parcels,'reference')+' → '+linked(a.parcels,'reference')]);
       return '<section class="panel"><h2>Comparaison avant / après</h2><p>Avant : '+esc(before.at)+' · Après : '+esc(latest.at)+'. Différences observées, sans attribution automatique au geste exécuté.</p>'+table(pairs)+'</section>';
     };
+    function guide(){
+      const selected=steps.find(s=>s[0]===step);
+      const comparable=!!before&&!!latest&&before!==latest&&!busy;
+      return '<section class="panel"><h2>Parcours guidé · '+esc(step)+'</h2><label for="observe-step">Étape à observer</label> <select id="observe-step" '+(busy||before?'disabled':'')+'>'+steps.map(s=>'<option value="'+s[0]+'" '+(s[0]===step?'selected':'')+'>'+esc(s[0]+' · '+s[1])+'</option>').join('')+'</select>'
+        +table([field('Acteur / poste réel',selected[2]),field('Préconditions à vérifier dans le poste',selected[3]),field('Effets attendus à vérifier',selected[4]),field('Contexte verrouillé',reference+' · '+code)])
+        +'<p class="note">Le guide ne valide ni les préconditions ni les droits de l’exécutant. Les postes et effets non projetés restent à auditer. G01 observe une commande existante, pas sa création avant existence.</p>'
+        +'<p>1. Relire et figer l’avant. 2. Effectuer un seul geste dans le poste autorisé. 3. Relire les effets. 4. Saisir un constat humain.</p>'
+        +(before?'<p>Avant figé pour '+esc(step)+' : '+esc(before.at)+'</p><button type="button" data-observe-reset '+(busy?'disabled':'')+'>Abandonner l’observation et effacer l’avant / le constat</button>':'')
+        +'<p><label for="observe-verdict">Constat humain (non certifiant)</label> <select id="observe-verdict" '+(!comparable?'disabled':'')+'><option value="">Choisir après relecture</option>'+verdicts.map(v=>'<option value="'+v[0]+'" '+(verdict===v[0]?'selected':'')+'>'+esc(v[1])+'</option>').join('')+'</select></p>'
+        +'<p>Couverture de recette : À AUDITER. Aucun verdict ne vaut preuve de réception client, ni certification.</p></section>';
+    }
     function draw(){
       main.innerHTML='<div class="heading"><div><h1>Observation systémique · '+esc(reference)+'</h1><p>Marché '+esc(code)+' · lecture seule · projections indépendantes</p></div></div>'
         +'<p class="note">Gardez cette fenêtre ouverte à côté du poste métier. Figez l’état avant, réalisez le geste dans son vrai poste, puis relisez. Les lectures ne constituent pas une transaction atomique ni une certification. Une absence dans une file bornée ne prouve pas une absence d’événement.</p>'
-        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-observe-before '+(!latest||busy?'disabled':'')+'>Figer l’état avant</button></div><p role="status">'+esc(message)+'</p>'
+        +guide()
+        +'<div class="toolbar"><button type="button" data-observe-refresh '+(busy?'disabled':'')+'>Relire les effets</button> <button type="button" data-observe-before '+(!latest||busy||before?'disabled':'')+'>Figer l’état avant</button></div><p role="status">'+esc(message)+'</p>'
         +(latest?'<p>'+esc(latest.order.value.order.simulation_scope?'Recette : '+latest.order.value.order.simulation_scope:'Activité réelle · lecture seule')+' · '+esc(latest.at)+'</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'
         +card('Commande & paiement',latest.order,d=>table([field('État',d.order.status),field('Paiement',d.order.payment?.status),field('Relais',d.order.destination?.relais?.name),field('Jalon',d.control_position?.stage),field('Santé',d.control_position?.health),field('Dernier mouvement',d.order.updated_at)])+'<h3>Historique</h3><ul>'+lines(d.history||[],['status','created_at','note'])+'</ul>')
         +card('Notifications client (enregistrées)',latest.order,d=>Array.isArray(d.notifications)?'<ul>'+lines(d.notifications,['event_key','title','status','created_at'])+'</ul><p>Un enregistrement ne prouve pas la réception sur le téléphone du client.</p>':'<p>Non projeté.</p>')
         +card('Hub · tableau canonique',latest.hub,d=>d?table([field('Étape',d.current_phase),field('État',d.current_status),field('Attendu',d.current_expected),field('Réception',d.reception),field('Départ',d.departure)]):'<p>Référence absente du tableau retourné.</p>')
         +card('Opérations · chaîne de contrôle',latest.ops,d=>(d.order?table([field('Jalon',d.order.stage),field('Santé',d.order.health)]):'<p>Référence non visible dans la population retournée.</p>')+table([field('Population',d.population?.total),field('Lignes projetées',d.population?.shown),field('Exhaustive',d.population?.complete===true?'Oui':d.population?.complete===false?'Non':'Non projeté')]))
-        +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
+        +card('Achats & colis',latest.order,d=>'<h3>PO liées</h3>'+(Array.isArray(d.purchasing?.purchase_orders)?'<ul>'+lines(d.purchasing.purchase_orders,['id','supplier_name','status','updated_at'])+'</ul>':'<p>Non projeté.</p>')+'<h3>Colis</h3><ul>'+lines(d.parcels||[],['reference','status','updated_at'])+'</ul>')
         +card('Documents & notifications · registre',latest.comms,d=>'<p>'+esc(d.records.length)+' / '+esc(d.total)+' enregistrements (page lue)</p><ul>'+lines(d.records,['kind','category','event','channel','state','emitted_at'])+'</ul>')
         +'</div>'+delta():'');
     }
     const result=async(fn)=>{
-      try{return {state:'read',at:new Date().toISOString(),value:await fn()};}
+      const started=new Date().toISOString();
+      try{const value=await fn();return {state:'read',started,at:new Date().toISOString(),value};}
       catch{return {state:'unavailable'};}
     };
     const statusResult=state=>Promise.resolve({state});
     async function refresh(){
       if(busy||closed)return;
-      busy=true;latest=null;message='Relecture des sources autorisées…';draw();
+      busy=true;latest=null;verdict='';message='Relecture des sources autorisées…';draw();
       controller=new AbortController();const {signal}=controller;
       try{
         const session=await request('/api/market-delegation/session/capabilities',signal);
@@ -115,16 +149,30 @@
         const fingerprint=s=>JSON.stringify([s.role,s.central,[...(s.destinations||[])].sort(),[...(s.markets?.find(m=>m.market_code===code)?.capabilities||[])].sort()]);
         if(!observationAllowed(end,code)||fingerprint(end)!==fingerprint(session))throw Error('Autorité modifiée.');
         if(signal.aborted||closed)return;
-        latest={at:new Date().toISOString(),order,hub,ops,comms};
-        message='Sources relues. Les lectures indisponibles restent signalées.';
-      }catch{latest=null;before=null;message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
+        const authority=fingerprint(end),scope=order.value.order.simulation_scope??null;
+        if(before&&(before.authority!==authority||before.scope!==scope)){
+          reset();
+          message='Périmètre ou autorité modifié : avant et constat effacés. Figez un nouvel état.';
+        }else message='Sources relues. Les lectures indisponibles restent signalées.';
+        latest={at:new Date().toISOString(),authority,scope,order,hub,ops,comms};
+      }catch{latest=null;reset();message='Accès ou commande indisponible. Les observations précédentes ont été effacées.';}
       finally{busy=false;if(!closed)draw();}
     }
     main.addEventListener('click',event=>{
       if(event.target.closest('[data-observe-refresh]')){void refresh();return;}
-      if(event.target.closest('[data-observe-before]')&&latest&&!busy){before=latest;message='État avant conservé dans cette fenêtre. Exécutez le geste dans son poste puis relisez.';draw();}
+      if(event.target.closest('[data-observe-reset]')&&!busy){reset();latest=null;message='Observation effacée. Relisez avant de figer un nouvel état.';draw();return;}
+      if(event.target.closest('[data-observe-before]')&&latest&&!busy&&!before){before=latest;verdict='';message='État avant conservé pour '+step+'. Exécutez le geste dans son poste puis relisez.';draw();}
     });
-    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();before=null;latest=null;});
+    main.addEventListener('change',event=>{
+      if(busy||closed)return;
+      if(event.target.id==='observe-step'&&!before&&steps.some(s=>s[0]===event.target.value)&&step!==event.target.value){
+        step=event.target.value;latest=null;reset();message='Nouvelle étape : relisez les sources avant de figer l’avant.';draw();
+      }
+      if(event.target.id==='observe-verdict'&&before&&latest&&before!==latest&&(event.target.value===''||verdicts.some(v=>v[0]===event.target.value))){
+        verdict=event.target.value;draw();
+      }
+    });
+    window.addEventListener('pagehide',()=>{closed=true;controller?.abort();reset();latest=null;});
     await refresh();
   }
   let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
