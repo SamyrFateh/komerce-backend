@@ -4,7 +4,7 @@ const path = require('path');
 const { seedToApi } = require('../pixel-v42/api-fixture');
 const { capsResponse } = require('../v43-capabilities-fixture');
 const V43 = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'v43');
-const ORIGIN = 'http://komerce.test';
+const ORIGIN = 'https://komerce.test';
 
 async function mountHub(page, { role, seed, writes = [], market = null, markets = ['CM', 'KM'], onWrite = null, patch = null, reads = [], grants = null, onLabel = null, onSupply = null, onPrint = null, onAnomalies = null }) {
   const api = seedToApi(seed);

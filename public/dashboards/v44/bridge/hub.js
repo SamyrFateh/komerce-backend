@@ -95,12 +95,28 @@
         ]);
         if (!current()) return;
         for (const result of [supply, eligibility]) if (!result.ok) throw new Error(message(result));
-        if (eligibility.data?.eligible !== true) throw new Error('Contrôle V3 non applicable. Utilisez le scan fournisseur.');
-        const rows = V.receiptRows(supply.data, target);
+        if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
+        const legacy = !eligibility.data.eligible;
+        let rows;
+        if (legacy) {
+          const receivable = await W.run(fetch, W.readReceivable());
+          if (!current()) return;
+          if (!receivable.ok) throw new Error(message(receivable));
+          const matches = (receivable.data?.purchase_orders || []).filter(po => po.purchase_order_id === target.id);
+          if (matches.length !== 1) throw new Error('PO absente ou ambiguë dans les réceptions à traiter.');
+          const active = matches[0].lines.filter(line => line.remaining_quantity > 0);
+          const skus = active.map(line => line.product_sku_id);
+          if (new Set(skus).size !== skus.length || active.some(line =>
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(line.product_sku_id || '') ||
+            !Number.isSafeInteger(line.remaining_quantity))) throw new Error('Variante ou quantité serveur non univoque.');
+          rows = active.map(line => ({ sku: line.product_sku_id, product: line.product_name, quantity: line.remaining_quantity }));
+        } else {
+          rows = V.receiptRows(supply.data, target);
+        }
         if (!rows.length) throw new Error('Aucune quantité supplémentaire à contrôler.');
         panel.innerHTML = V.receiptPanel(rows);
         const submit = buttonFor(panel, '[data-quality-submit]');
-        submit.dataset.do = 'receive-quality';
+        submit.dataset.do = legacy ? 'receive-legacy' : 'receive-quality';
         submit.dataset.id = target.reference;
         function payload() {
           const values = rows.map((row, i) => {
@@ -112,8 +128,23 @@
               mode: field(proof, '[data-quality-mode]'), proof: field(proof, '[data-quality-code]'),
             };
           });
-          return V.receiptPayload(rows, values, field(panel, '[data-quality-reference]').trim(),
+          const checked = V.receiptPayload(rows, values, field(panel, '[data-quality-reference]').trim(),
             !!panel.querySelector('[data-quality-physical]')?.checked);
+          if (!legacy) return checked;
+          if (checked.observations.some(observation => observation.rejected_quantity > 0)) {
+            throw new Error('La réception historique ne traite pas les articles en défaut.');
+          }
+          return {
+            reference: checked.reference,
+            contents: checked.observations.filter(observation => observation.received_quantity > 0).map(observation => ({
+              purchase_order_id: target.id,
+              product_sku_id: observation.product_sku_id,
+              quantity: observation.received_quantity,
+              evidence_method: observation.evidence_method,
+              ...(observation.evidence_code ? { evidence_code: observation.evidence_code } : {}),
+              ...(observation.evidence_ref ? { evidence_ref: observation.evidence_ref } : {}),
+            })),
+          };
         }
         panel.r1Context = () => ({ market: target.market, id: target.id, current, payload: payload() });
         const sync = () => {
@@ -324,7 +355,7 @@
       const contract = { po, box, unit, $, tell: report, activeBox,
         select: box => { activeByActor[S.actor] = box.id; packFilter = box.group; render(); } };
       try {
-        if (name === 'receive-quality') contract.receipt = panel.r1Context();
+        if (name === 'receive-quality' || name === 'receive-legacy') contract.receipt = panel.r1Context();
         if (name.startsWith('shipment-')) {
           contract.departure = button.closest('.dispatch-head, .dispatch-panel').r1Departure(name);
         }

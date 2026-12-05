@@ -27,6 +27,9 @@ describe('W Hub : requêtes exactes', () => {
   });
   test('réception 6-7, codes physiques 9', () => {
     expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
+    const contents = [{ purchase_order_id: 'P', product_sku_id: 'SKU', quantity: 1, evidence_method: 'MANUAL', evidence_ref: 'PREUVE' }];
+    expect(W.receivePackage({ reference: 'R', contents })).toEqual(post('/api/scans/hub/receive', { reference: 'R', contents }));
+    expect(W.readReceivable()).toEqual({ method: 'GET', url: '/api/scans/hub/receivable' });
     const observations=[{product_sku_id:'SKU',received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'QR'}];
     expect(W.receiptCheck('KM',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations})).toEqual(post(OP+'/supply/receipt-checks',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations}));
     expect(()=>W.receiptCheck('KM',{observations:'texte'})).toThrow(/structurées/);
@@ -52,6 +55,19 @@ describe('W Hub : requêtes exactes', () => {
     expect(W.shipmentOpen('KM', { hub_unit_ids: 'U1\nU2', reference: 'EXP' })).toEqual(post(OP + '/boxes/shipment', { hub_unit_ids: ['U1', 'U2'], reference: 'EXP' }));
     expect(W.boxAttach('KM', 'U', { shipment_reference: 'EXP' })).toEqual(post(OP + '/boxes/U/shipment', { shipment_reference: 'EXP' }));
     expect(W.boxDetach('KM', 'U')).toEqual(post(OP + '/boxes/U/detach', {}));
+  });
+  test('création KOMBOX : clé idempotente stable pour la même requête', async () => {
+    const req = W.createBox('KM', {});
+    const send = reply(201, { ok: true });
+    await W.run(send, req);
+    await W.run(send, req);
+    await W.run(send, W.createBox('KM', {}));
+    await W.run(send, W.submitPo('P'));
+    const keys = send.mock.calls.map(([, options]) => options.headers['Idempotency-Key']);
+    expect(keys[0]).toMatch(/^[a-f0-9-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[3]).toBeUndefined();
   });
   test('run : refus (400/403/409/410) tel quel ; repli neutre sans corps ; réseau coupé = non confirmé', async () => {
     const req = W.submitPo('P');
