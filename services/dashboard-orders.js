@@ -5,10 +5,10 @@
  * @layer         service
  * @criticality   high
  * @inputs        authenticated dashboard reader, optional resolved market scope
- * @outputs       canonical decision-first orders payload (files de travail, cycle de vie, mix paiement)
- * @depends       db, services/dashboard-operations.js (publicScope helper via re-export)
+ * @outputs       canonical decision-first orders payload (files de travail, cycle de vie, mix paiement), paginated real orders index
+ * @depends       db, services/order-physical-coverage-service, services/dashboard-metrics/_helpers, services/dashboard-metrics/control-tower
  * @used-by       routes/admin-dashboard.js, routes/admin-dashboard-market.js
- * @db-read       orders, order_incidents, disputes, relais, users, markets, order_items, products, parcels
+ * @db-read       orders, order_incidents, disputes, relais, users, markets, order_items, products, parcels, alerts, incidents
  * @db-write      none
  * @db-txn        none
  * @doctrine      workspace_acts_dashboard_observes, browser_never_recomputes_truth, missing_data_never_means_zero, client_market_id_never_authority
@@ -19,7 +19,8 @@
 
 const db = require('../db');
 const { getOrdersPhysicalCoverage } = require('./order-physical-coverage-service');
-const { ACTIVE_ORDER_STATUSES, LATE_THRESHOLDS } = require('./dashboard-metrics/_helpers');
+const { ACTIVE_ORDER_STATUSES, LATE_THRESHOLDS, buildFiltersClause } = require('./dashboard-metrics/_helpers');
+const { blockedOrdersCte } = require('./dashboard-metrics/control-tower');
 
 // Séquence canonique du cycle de vie commande = chemin nominal de VALID_TRANSITIONS
 // (order-status-machine.js). `cancelled` / `refunded` sont terminaux et comptés à part.
@@ -485,7 +486,45 @@ async function buildOrders(options = {}) {
   });
 }
 
+// Index exhaustif V43. Aucune modification du dashboard de priorités historique.
+// Marché exclusivement résolu par la route ; activité réelle seule. Le total et la
+// page sont issus du même snapshot SQL, même lorsque la page ne contient aucune ligne.
+async function listOrders(query = {}, { market = null } = {}) {
+  if (market !== null && (!market.id || !/^[A-Z]{2}$/.test(market.code || ''))) throw Error('orders_index_market_not_resolved');
+  const tab = query.tab === undefined ? 'all' : query.tab;
+  if (!['all', 'blocked', 'pending_payment', 'history'].includes(tab)) throw Object.assign(Error('Onglet commandes invalide'), { status: 400 });
+  const integer = (v, fallback, max) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback; };
+  const page = integer(query.page, 1, 1000000), pageSize = integer(query.page_size, 25, 100);
+  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 80) : '';
+  const filters = market ? { market_id: market.id } : {};
+  const { where, params: scopeParams } = buildFiltersClause(filters);
+  const blocked = tab === 'blocked' ? blockedOrdersCte(filters) : null;
+  const params = blocked ? [...blocked.params] : [...scopeParams];
+  const conditions = [where];
+  if (blocked) conditions.push('EXISTS (SELECT 1 FROM blocked b WHERE b.order_id = o.id)');
+  if (tab === 'pending_payment') conditions.push("o.payment_status = 'pending' AND o.status NOT IN ('cancelled', 'collected', 'refunded')");
+  if (tab === 'history') conditions.push("o.status IN ('collected', 'cancelled', 'refunded')");
+  if (search) { params.push(search); conditions.push(`(strpos(lower(o.reference), lower($${params.length}::text)) > 0 OR strpos(lower(m.code), lower($${params.length}::text)) > 0 OR strpos(lower(o.status::text), lower($${params.length}::text)) > 0)`); }
+  params.push(pageSize, (page - 1) * pageSize);
+  const sql = `${blocked ? blocked.sql + ',' : 'WITH'} filtered AS (
+    SELECT o.id, o.reference, m.code AS market_code, o.status::text AS status, o.payment_status::text AS payment_status, o.created_at
+    FROM orders o LEFT JOIN markets m ON m.id = o.market_id
+    WHERE ${conditions.join(' AND ')}
+  ), total AS (SELECT COUNT(*)::int AS n FROM filtered), page_rows AS (
+    SELECT * FROM filtered ORDER BY created_at DESC, id DESC LIMIT $${params.length - 1} OFFSET $${params.length}
+  ) SELECT total.n AS total, p.reference, p.market_code, p.status, p.payment_status, p.created_at,
+      CASE WHEN p.id IS NULL THEN NULL ELSE (SELECT COALESCE(SUM(i.quantity),0)::int FROM order_items i WHERE i.order_id = p.id) END AS ordered_units
+    FROM total LEFT JOIN page_rows p ON TRUE ORDER BY p.created_at DESC NULLS LAST, p.id DESC NULLS LAST`;
+  const { rows } = await db.query(sql, params);
+  const total = Number(rows[0]?.total || 0);
+  const entries = rows.filter(r => r.reference != null).map(r => Object.freeze({ reference: r.reference, market_code: r.market_code, status: r.status, payment_status: r.payment_status, ordered_units: r.ordered_units, created_at: r.created_at }));
+  return Object.freeze({ scope: publicScope(market), simulation: null, query: Object.freeze({ tab, search }),
+    pagination: Object.freeze({ page, page_size: pageSize, total, total_pages: Math.ceil(total / pageSize) }),
+    orders: Object.freeze(entries), data_quality: Object.freeze({ scope_enforced: true }) });
+}
+
 module.exports = {
+  listOrders,
   LIFECYCLE,
   publicScope,
   buildOrders,

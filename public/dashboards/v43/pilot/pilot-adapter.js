@@ -10,6 +10,7 @@
 (function (root) {
   'use strict';
   const UNIFIED = '/api/admin/dashboard/unified/market/', COMMERCE = '/api/admin/dashboard/commerce/market/';
+  const GLOBAL_UNIFIED = '/api/admin/dashboard/unified', GLOBAL_TOWER = '/api/admin/dashboard/control-tower';
   const PERIODS = ['7 jours', '30 jours', '90 jours'];
   const nz = v => (v === undefined || v === '' ? null : v);
   function scopesFor($caps) {
@@ -21,6 +22,30 @@
   }
   const find = ($list, key) => ($list || []).find($k => $k && $k.key === key) || null;
   const value = $k => ($k && $k.value != null ? { value: String($k.value), unit: nz($k.unit) } : null);
+  const central = caps => caps?.role === 'admin' && caps.central === true;
+  // Le lecteur central n'a pas le champ scope des projections marché. Il atteste ses filtres réels et ses horloges.
+  const globalReal = payload => payload?.scope == null && payload?.data_quality?.filters?.simulation_scope === null &&
+    payload.data_quality.filters.market_id == null;
+  const validGlobal = (payload, period) => globalReal(payload) &&
+    payload.decision_clocks?.stock?.simulation_scope === null &&
+    payload.decision_clocks?.flow?.simulation_scope === null &&
+    payload.decision_clocks.flow.period === parseInt(period, 10);
+  const countValue = k => k?.unit === 'count' ? value(k) : null;
+  const reportingValue = k => k?.unit === 'EUR' ? value(k) : null;
+  function centralKpis(data, period) {
+    const u = validGlobal(data?.global, period) ? data.global : null;
+    const tower = globalReal(data?.tower) ? data.tower : null;
+    const all = u ? (u.kpis_global || []).concat(...(u.view_blocks || []).map(b => b.kpis_summary || [])) : [];
+    const result = find(all, 'economic_period_result'), dq = result?.data_quality || {};
+    return { kpis: u || tower ? {
+      paid: reportingValue(find(all, 'ca_encaisse')),
+      alerts: countValue(find(all, 'alertes_critiques')),
+      delays: countValue(find(all, 'retards_critiques')),
+      blocked: countValue(find(tower?.kpis, 'cmds_bloquees')),
+      result: result ? { ...reportingValue(result), status: nz(dq.status), month: nz(dq.period_start), reasons: reasonsOf(dq) } : null,
+    } : null, generatedAt: u?.data_quality?.generated_at || null,
+    clocks: u?.decision_clocks ? { flow: u.decision_clocks.flow || null, economic: u.decision_clocks.economic || null } : null };
+  }
   function build({ caps, market, period, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
     if (!scopes.length) return { denied: true };
@@ -28,6 +53,7 @@
       const per = PERIODS.includes(period) ? period : '30 jours';
       return { denied: false, role: $caps.role, scopes, market, period: per, caps: $caps,
         scope: null, kpis: null, cash: null, clocks: null,
+        ...(central($caps) ? centralKpis(data, per) : {}),
         comparison: scopes.map(code => compareMarket(code, data?.comparison?.[code], per)) };
     }
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
@@ -75,7 +101,13 @@
       const comparison = {};
       // Lecture bornée : une seule lecture unifiée par marché autorisé, même période.
       for (const mk of scopes) comparison[mk] = await optional(fetchJson, UNIFIED + encodeURIComponent(mk) + '?period=' + parseInt(per, 10));
-      const data = { comparison };
+      // Aucun total côté navigateur : le lecteur global est réservé à l'admin central.
+      // Les montants ne sont affichés que si le serveur les projette dans la devise de reporting EUR.
+      const [global, tower] = central(caps) ? await Promise.all([
+        optional(fetchJson, GLOBAL_UNIFIED + '?period=' + parseInt(per, 10)),
+        optional(fetchJson, GLOBAL_TOWER)
+      ]) : [null, null];
+      const data = { comparison, global, tower };
       return { ...build({ caps, market: code, period: per, data }), caps, data };
     }
     if (!scopes.includes(code)) return { ...build({ caps, market: code, period: per }), caps, data: {} };

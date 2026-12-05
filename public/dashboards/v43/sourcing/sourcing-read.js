@@ -7,7 +7,8 @@ const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
-const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
+// Les références de source sont opaques : jamais de validation d'un alphabet inventé par le front.
+const srcRef=v=>typeof v==='string'&&v.length>0;
 const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
@@ -28,19 +29,27 @@ const attrs=(fn,disabled=false)=>{
  if(disabled||typeof fn!=='string')return 'disabled';
  let m;
  if((m=fn.match(/^slSelectRun\('(KIR-\d{6,})'\)$/)))return 'data-sl="run" data-ref="'+esc(m[1])+'"';
- if((m=fn.match(/^slPush\('source',\{source:'([A-Za-z0-9_-]{1,120})'\}\)$/)))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
+ if((m=fn.match(/^slPush\('source',\{source:'([\s\S]*)'\}\)$/))&&srcRef(m[1]))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
  if((m=fn.match(/^slPush\('population',\{kind:'(received|ready|deferred|discarded)'\}\)$/)))return 'data-sl="population" data-ref="'+esc(m[1])+'"';
  if(fn==="sl.q=document.getElementById('sl-search').value;render()")return 'data-sl="search"';
  if(fn==="slPush('history')")return 'data-sl="history"';
  return 'disabled';
 };
 function flowAttrs(v,ref){if(v==='source'&&srcRef(ref))return 'data-sl="source" data-ref="'+esc(ref)+'"';if(v==='population')return 'data-sl="population" data-ref="received"';if(v==='control')return 'data-sl="history"';return 'disabled';}
+function syncToolLinks(html){
+ const panel=document.querySelector?.('details[data-v43-sourcing-panel]');
+ if(!panel)return;
+ let nav=panel.querySelector('[data-v43-sourcing-links]');
+ if(!html){nav?.remove();return;}
+ if(!nav){nav=document.createElement('nav');nav.setAttribute('data-v43-sourcing-links','');nav.setAttribute('aria-label','Actions opérateur');panel.insertBefore(nav,panel.querySelector('iframe'));}
+ nav.innerHTML=html;
+}
 function render(data){
  const tools=data.canWrite?'<a class="sl-btn" href="./tools.html?view=sources">Gérer les sources</a> '
   +'<a class="sl-btn" href="./tools.html?tab=candidates">Traiter les candidats</a> '
   +'<a class="sl-btn" href="./tools.html?mode=partners">Gérer les fournisseurs</a> ':'';
  const manual=data.canWrite?'<a class="sl-btn" href="./tools.html?mode=manual">Import manuel</a>':null;
- const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
+ const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
  const operateRun=data.canWrite&&run?'<a class="sl-btn" href="./tools.html?run='+encodeURIComponent(run.ref)+'">Traiter le passage '+esc(run.ref)+'</a> ':'';
  const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,...passageFilters,requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
@@ -65,11 +74,12 @@ function render(data){
   if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
- main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+tools+operateRun+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ syncToolLinks(tools+operateRun);
  snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
- const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;
+ const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;syncToolLinks('');
  try{
   const caps=await get(CAPS);if(!['admin','sourcing'].includes(caps?.role)||!rows(caps.destinations).includes('sourcing'))throw Error('denied');
   const sourceView=next.tab==='sources'||next.view==='source';

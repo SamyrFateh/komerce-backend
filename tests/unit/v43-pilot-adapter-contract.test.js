@@ -158,3 +158,30 @@ test('le périmètre délégué pilot exige la capacité sur le marché choisi',
   expect(state.denied).toBe(true);
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
 });
+
+test('ALL central : stocks et clôture lus sur les contrats centraux, aucun montant multidevise calculé', async () => {
+  const calls = [], globalModel = { ...model, paid: '0 EUR', result: '300 EUR', alerts: '24', blocked: '5' };
+  const session = caps('admin');
+  const read = async url => {
+    calls.push(url);
+    if (url.includes('capabilities')) return session;
+    if (url.includes('/unified/market/')) return fx.unified(/market\/(\w+)/.exec(url)[1], model, 90);
+    if (url.includes('/unified?')) return fx.globalUnified(globalModel, 90);
+    if (url.endsWith('/control-tower')) return fx.controlTower(globalModel);
+    throw Error('unexpected GET ' + url);
+  };
+  const s = await adapter.load(read, { market: 'ALL', period: '90 jours' });
+  expect(s.kpis).toMatchObject({ paid: { value: '0', unit: 'EUR' }, alerts: { value: '24', unit: 'count' }, blocked: { value: '5', unit: 'count' }, result: { status: 'PROVISIONAL', month: '2026-11-01' } });
+  expect(s.cash).toBeNull();
+  expect(calls).toContain('/api/admin/dashboard/unified?period=90');
+  expect(calls).toContain('/api/admin/dashboard/control-tower');
+  const base = { caps: session, market: 'ALL', period: '90 jours' };
+  const build = global => adapter.build({ ...base, data: { global } });
+  expect(build(fx.unified('KM', model, 90)).kpis).toBeNull();
+  expect(build(fx.globalUnified(globalModel, 30)).kpis).toBeNull();
+  expect(build({ ...fx.globalUnified(globalModel, 90), data_quality: { filters: { simulation_scope: 'recipe' } } }).kpis).toBeNull();
+  expect(build(fx.globalUnified({ ...globalModel, paid: '1 000 KMF' }, 90)).kpis.paid).toBeNull();
+  const delegated = caps('market_operator', { markets: [{ market_code: 'KM', capabilities: ['dashboard.market.read'] }, { market_code: 'CM', capabilities: ['dashboard.market.read'] }] });
+  const denied = adapter.build({ ...base, caps: delegated, data: { global: fx.globalUnified(globalModel, 90), tower: fx.controlTower(globalModel) } });
+  expect(denied.kpis).toBeNull();
+});

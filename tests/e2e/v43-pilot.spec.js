@@ -49,8 +49,21 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   await page.locator('#market').selectOption('CM');
   await expect(page.locator('#main')).toContainText(models.CM.paid);
   expect(writes).toEqual([]);
-  expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/dashboard\/(unified|commerce)\/market\/[A-Z]{2}\?period=30$/.test(u))).toEqual([]);
+  expect(reads.filter(u => !u.startsWith('/api/market-delegation/') && !/^\/api\/admin\/dashboard\/(?:(unified|commerce)\/market\/[A-Z]{2}\?period=30|unified\?period=30|control-tower)$/.test(u))).toEqual([]);
   expect(reads.some(u => u.includes('/unified/market/KM?period=30'))).toBe(true);
+});
+test('ALL central : restitue les stocks et la clôture du serveur, montants en EUR et comparatif distinct', async ({ page }) => {
+  const reads = [], writes = [];
+  await mountPilot(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes,
+    globalModel: { paid: '0 EUR', result: '300 EUR', alerts: '24', blocked: '5', delays: '2' } });
+  await expect(page.locator('.card[data-kpi="alerts"]')).toContainText('24');
+  await expect(page.locator('.card[data-kpi="blocked"]')).toContainText('5');
+  await expect(page.locator('.card[data-kpi="paid"]')).toContainText('0 EUR');
+  await expect(page.locator('#main')).toContainText('Novembre : provisoire');
+  await expect(page.locator('#main .v4-queue tbody tr')).toHaveCount(2);
+  expect(reads).toContain('/api/admin/dashboard/unified?period=30');
+  expect(reads).toContain('/api/admin/dashboard/control-tower');
+  expect(writes).toEqual([]);
 });
 test('responsable marché et agent relais : accès refusé, aucune lecture du tableau de bord', async ({ page }) => {
   for (const role of ['market_operator', 'agent_relais']) {

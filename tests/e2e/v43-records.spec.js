@@ -19,8 +19,13 @@ async function mount(page,session=core,open='/admin/v43'){
     queries.push(url);
     if(p==='/api/auth/me')return route.fulfill({json:{role:'admin',full_name:'Compte test'}});
     if(p==='/api/market-delegation/session/capabilities')return route.fulfill({json:session});
-    if(p==='/api/admin/dashboard/orders')return route.fulfill({json:{scope:{mode:'global'},priority_orders:[{reference:ref,status:'available',market_code:'KM'}]}});
-    if(p==='/api/admin/dashboard/orders/market/KM')return route.fulfill({json:{scope:{mode:'market',market:{code:'KM'}},priority_orders:[{reference:ref,status:'available',payment_status:'paid'}]}});
+    if(p==='/api/admin/dashboard/orders/index'||p==='/api/admin/dashboard/orders/index/market/KM'){
+      const tab=url.searchParams.get('tab'), search=url.searchParams.get('search')||'', n=Number(url.searchParams.get('page'));
+      const references={all:ref,blocked:'KBLOCK1',pending_payment:'KPEND01',history:'KHIST01'};
+      const reference=references[tab];
+      const entries=reference&&reference.includes(search)?[{reference,market_code:'KM',status:tab==='history'?'collected':tab==='pending_payment'?'pending':'available',ordered_units:3}]:[];
+      return route.fulfill({json:{scope:p.endsWith('/KM')?{mode:'market',market:{code:'KM'}}:{mode:'global',market:null},simulation:null,data_quality:{scope_enforced:true},query:{tab,search},pagination:{page:n,page_size:25,total:entries.length,total_pages:entries.length?1:0},orders:entries}});
+    }
     if(p==='/api/admin/entities/orders/'+ref)return route.fulfill({json:{order:{reference:ref,status:'available',market:{code:'KM'}},items:[{product_name:'Article A',quantity:1}]}});
     if(p==='/api/admin/communications')return route.fulfill({json:{market_code:url.searchParams.get('market'),records:[],total:0}});
     if(p==='/api/admin/entities/clients'){
@@ -106,9 +111,9 @@ test('l’entrée standard des commandes masque le contrôle G01, la recette le 
   const orders='/dashboards/v43/orders/index.html';
   await mount(page,core,orders);
   await expect(page.getByText(ref,{exact:true})).toBeVisible();
-  for(const name of ['Bloquées','Paiement en attente','Historique']){
+  for(const [name,reference] of [['Bloquées','KBLOCK1'],['Paiement en attente','KPEND01'],['Historique','KHIST01']]){
     await page.getByRole('button',{name,exact:true}).click();
-    await expect(page.locator('[data-projection="non-projete"]')).toBeVisible();
+    await expect(page.getByText(reference,{exact:true})).toBeVisible();
     await expect(page.getByText(ref,{exact:true})).toHaveCount(0);
   }
   await page.getByRole('button',{name:'Toutes',exact:true}).click();
@@ -116,4 +121,16 @@ test('l’entrée standard des commandes masque le contrôle G01, la recette le 
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toHaveCount(0);
   await page.goto(origin+orders+'?recette=1');
   await expect(page.getByRole('button',{name:'Ouvrir la recette checkout'})).toBeVisible();
+});
+
+test('Commandes : recherche serveur et population de chaque onglet',async({page})=>{
+  const queries=await mount(page,core,'/dashboards/v43/orders/index.html');
+  await expect(page.getByText(ref,{exact:true})).toBeVisible();
+  await expect(page.locator('[data-record-results] tbody tr')).toHaveCount(1);
+  const search=page.getByRole('searchbox',{name:'Rechercher dans les dossiers'});
+  await search.fill('ABSENT');
+  await expect(page.getByText('Aucun résultat.',{exact:true})).toBeVisible();
+  const last=queries.filter(x=>x.pathname==='/api/admin/dashboard/orders/index').at(-1);
+  expect(last.searchParams.get('search')).toBe('ABSENT');
+  expect(last.searchParams.get('tab')).toBe('all');
 });

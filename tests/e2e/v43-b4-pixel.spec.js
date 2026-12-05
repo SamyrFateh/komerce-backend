@@ -17,7 +17,7 @@ const cases=[
   {id:'sourcing',view:'Sourcing Live',selector:'.sl-root'},
   {id:'stock',view:'Disponible',selector:'section.panel'},
   {id:'stock',view:'Invendus',selector:'section.panel'},
-  {id:'orders',view:'Commandes prioritaires',selector:'section.panel'},
+  {id:'orders',view:'Toutes',selector:'section.panel'},
   {id:'clients',view:'Comptes',selector:'section.panel'},
 ];
 
@@ -75,7 +75,7 @@ async function prepareApp(page,{id,view},data){
     if(p==='/api/admin/workspaces/sourcing/import-cockpit')return route.fulfill({json:data.sourcing});
     if(p==='/api/markets/KM/local-stock')return route.fulfill({json:{market:{code:'KM'},stock:data.stock}});
     if(p==='/api/unsold')return route.fulfill({json:data.unsold});
-    if(p==='/api/admin/dashboard/orders')return route.fulfill({json:{...scope,priority_orders:data.orders}});
+    if(p==='/api/admin/dashboard/orders/index')return route.fulfill({json:{...scope,orders:data.orders,simulation:null,data_quality:{scope_enforced:true},query:{tab:'all',search:''},pagination:{page:1,page_size:25,total:data.orders.length,total_pages:Math.ceil(data.orders.length/25)}}});
     if(p==='/api/admin/entities/clients')return route.fulfill({json:{...scope,clients:data.clients,pagination:{total_pages:1}}});
     return route.fulfill({status:404});
   });

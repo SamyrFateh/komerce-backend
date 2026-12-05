@@ -231,7 +231,7 @@ const BLOCKED_REASON_LABELS = Object.freeze({
   hub_purchase_quantity_conflict: 'conflit achat / Hub',
 });
 
-async function getCmdsBloquees(filters = {}) {
+function blockedOrdersCte(filters = {}) {
   const { where, params } = buildFiltersClause(filters);
   const typesParam = `$${params.length + 1}`;
   const sql = `
@@ -255,14 +255,20 @@ async function getCmdsBloquees(filters = {}) {
          AND i.incident_type = ANY(${typesParam}::text[])
          AND o.payment_status = 'paid'
          AND o.status NOT IN ('cancelled', 'refunded', 'collected')
-    )
+    )`;
+  return { sql, params: [...params, BLOCKING_INCIDENT_TYPES] };
+}
+
+async function getCmdsBloquees(filters = {}) {
+  const blocked = blockedOrdersCte(filters);
+  const sql = `${blocked.sql}
     SELECT reason, COUNT(DISTINCT order_id)::int AS n,
            (SELECT COUNT(DISTINCT order_id) FROM blocked)::int AS total
       FROM blocked
      GROUP BY reason
      ORDER BY n DESC, reason
   `;
-  const r = await db.query(sql, [...params, BLOCKING_INCIDENT_TYPES]);
+  const r = await db.query(sql, blocked.params);
   const rows = r.rows || [];
   const value = rows.length ? Number(rows[0].total) || 0 : 0;
   const breakdown = rows.map((row) => ({
@@ -358,6 +364,7 @@ module.exports = {
   getAlertesCritiques,
   getPointsAttention,
   getCmdsBloquees,
+  blockedOrdersCte,
   getTauxCompletudeScans,
   getTauxCompletudeCouts,
 };

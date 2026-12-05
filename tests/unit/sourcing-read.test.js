@@ -14,11 +14,14 @@ test.each([true,false])('le suivi affiche les entrées opérateur uniquement ave
  const caps={role:'admin',destinations:['sourcing'],sourcingWrite};
  const fetch=jest.fn().mockResolvedValueOnce(Response.json(caps))
    .mockResolvedValueOnce(Response.json({source_controls:[],lots:[]}));
- const document={getElementById:()=>main,addEventListener:jest.fn()};
+ const slot={innerHTML:'',setAttribute:jest.fn(),remove:jest.fn()};
+ const panel={querySelector:()=>null,insertBefore:jest.fn()};
+ const document={getElementById:()=>main,addEventListener:jest.fn(),querySelector:()=>panel,createElement:()=>slot};
  const window={V43SourcingReference:()=>({button:()=>'<button disabled>Import manuel</button>'})};
  vm.runInNewContext(source,{window,document,fetch});
  await new Promise(setImmediate);
- expect(main.innerHTML.includes('href="./tools.html?view=sources"')).toBe(sourcingWrite);
+ expect(main.innerHTML).not.toContain('href="./tools.html?view=sources"');
+ expect(slot.innerHTML.includes('href="./tools.html?view=sources"')).toBe(sourcingWrite);
  expect(main.innerHTML.includes('<button disabled>Import manuel')).toBe(!sourcingWrite);
 });
 

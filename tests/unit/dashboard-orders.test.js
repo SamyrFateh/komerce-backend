@@ -143,3 +143,45 @@ describe('dashboard-orders — L8 prochaine action réelle', () => {
     db.query.mock.calls.forEach(([sql]) => expect(String(sql).trim()).toMatch(/^(SELECT|WITH)/i));
   });
 });
+
+describe('Index paginé des commandes V43', () => {
+  const { listOrders } = require('../../services/dashboard-orders');
+  const market = { id: '11111111-1111-4111-8111-111111111111', code: 'KM' };
+  beforeEach(() => db.query.mockReset());
+  it('Toutes : marché serveur, activité réelle, recherche paramétrée et unités commandées', async () => {
+    db.query.mockResolvedValue({ rows: [{ total: 26, reference: 'K000001', market_code: 'KM', status: 'available', payment_status: 'paid', ordered_units: 3 }] });
+    const data = await listOrders({ page: 2, search: "K'%" }, { market });
+    expect(data.scope.market.code).toBe('KM');
+    expect(data.simulation).toBeNull();
+    expect(data.pagination).toEqual({ page: 2, page_size: 25, total: 26, total_pages: 2 });
+    expect(data.orders[0]).toMatchObject({ reference: 'K000001', ordered_units: 3 });
+    const [sql, params] = db.query.mock.calls[0];
+    expect(sql).toContain('o.simulation_scope IS NULL');
+    expect(sql).toContain('o.market_id = $1');
+    expect(sql).not.toContain("K'%");
+    expect(params).toEqual([market.id, "K'%", 25, 25]);
+  });
+  it('Bloquées : même CTE canonique que le KPI, pas de doublon par incident', async () => {
+    db.query.mockResolvedValue({ rows: [{ total: 0, reference: null }] });
+    const { blockedOrdersCte } = require('../../services/dashboard-metrics/control-tower');
+    const data = await listOrders({ tab: 'blocked' }, { market });
+    const [sql, params] = db.query.mock.calls[0];
+    const cte = blockedOrdersCte({ market_id: market.id });
+    expect(sql.startsWith(cte.sql)).toBe(true);
+    expect(sql).toContain('EXISTS (SELECT 1 FROM blocked b WHERE b.order_id = o.id)');
+    expect(params).toEqual([...cte.params, 25, 0]);
+    expect(data.orders).toEqual([]);
+  });
+  it.each([['pending_payment', "o.payment_status = 'pending'"], ['history', "o.status IN ('collected', 'cancelled', 'refunded')"]])('onglet %s et total conservé hors page', async (tab, clause) => {
+    db.query.mockResolvedValue({ rows: [{ total: 26, reference: null }] });
+    const data = await listOrders({ tab, page: 10 });
+    expect(db.query.mock.calls[0][0]).toContain(clause);
+    expect(data.pagination.total).toBe(26);
+    expect(data.orders).toEqual([]);
+  });
+  it('refuse un onglet inventé ou un marché non résolu avant SQL', async () => {
+    await expect(listOrders({ tab: 'fake' })).rejects.toMatchObject({ status: 400 });
+    await expect(listOrders({}, { market: { code: 'KM' } })).rejects.toThrow('orders_index_market_not_resolved');
+    expect(db.query).not.toHaveBeenCalled();
+  });
+});

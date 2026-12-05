@@ -35,9 +35,16 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
   await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
+  const navBox=await page.locator('#app .v43-nav').boundingBox(), scannerBox=await page.locator('#app .scannerbar').boundingBox();
+  expect(scannerBox.y).toBeGreaterThanOrEqual(navBox.y+navBox.height-1);
+  await expect(page.locator('#app .scannerbar')).toHaveCSS('position','static');
   await expect(page.locator('#v43OtherActions')).not.toHaveAttribute('open', '');
   await expect(page.locator('#other-actions')).toContainText('Non attesté');
   await tab(page, 'Remise client');
+  await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
+  const sizes=await page.locator('#app .relay-order-counts strong').evaluateAll(es=>es.map(e=>parseFloat(getComputedStyle(e).fontSize)));
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(sizes.every(n=>n<=14)).toBe(true);
   await expect(page.locator('#other-actions')).toContainText('Sessions de retrait');
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
