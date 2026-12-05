@@ -299,6 +299,12 @@
 
     dirSeed = () => {};
     save = () => {};
+    if (typeof v44SaveHub === 'function') {
+      v44SaveHub = event => {
+        event.preventDefault();
+        report('En cours de raccordement', true);
+      };
+    }
     const nativeOpen = open;
     open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
     const nativeAction = action;
