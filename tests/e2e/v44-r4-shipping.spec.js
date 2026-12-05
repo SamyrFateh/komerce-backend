@@ -35,7 +35,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
           body: injectV44Bridge(mockup),
         });
       }
-      if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path)) {
+      if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path)) {
         return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
       }
       if (path === '/api/market-delegation/session/capabilities') {
@@ -67,6 +67,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
 
     await page.goto('http://v44-r4.test' + (fromHub ? '/admin#shippingMarket=KM&shipment=INT-77' : ''));
     await expect(page.locator('#main .tabs')).toHaveCount(1);
+    await expect(page.locator('script[src$="shipping-views.js"]')).toHaveCount(0);
     await expect(page.locator('#main iframe, #main .footer, #main .notice, #main .integrated-launch')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
@@ -137,7 +138,7 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === '/' || path === '/admin') return route.fulfill({ contentType: 'text/html',
       headers: { 'Content-Security-Policy': v44Policy(mockup) }, body: injectV44Bridge(mockup) });
-    if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+    if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if (path === '/api/market-delegation/session/capabilities')
       return route.fulfill({ json: { role: 'agent_transitaire', destinations: ['shipping'], markets: [{ market_code: 'KM' }] } });
@@ -202,7 +203,7 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
     const req=route.request(),path=new URL(req.url()).pathname;
     if(path==='/admin')return route.fulfill({contentType:'text/html',
       headers:{'Content-Security-Policy':v44Policy(mockup)},body:injectV44Bridge(mockup)});
-    if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+    if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
       return route.fulfill({contentType:'text/javascript',body:readFileSync(join(root,'public',path))});
     if(path==='/api/market-delegation/session/capabilities')
       return route.fulfill({json:{role:'agent_hub',destinations:['hub'],markets:[{market_code:'KM'}]}});

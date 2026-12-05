@@ -222,13 +222,13 @@
     }
 
     let shippingContracts;
-    let shippingViews;
+    let transportAsset;
     function loadShippingAssets(customs) {
       shippingContracts ||= Promise.all(['shipping-adapter', 'shipping-writer', 'shipping-boot'].map(name =>
         loadScript('/dashboards/v43/shipping/' + name + '.js', true)));
       const controls = customs
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
-        : (shippingViews ||= loadScript('/dashboards/v43/shipping/shipping-views.js', true));
+        : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
       return Promise.all([shippingContracts, controls]);
     }
 
@@ -311,7 +311,7 @@
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
             main: root, market: code, embedded: true, reference,
-            renderEmbedded: customs ? window.KomerceV44Customs : undefined,
+            renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference),
           }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }
