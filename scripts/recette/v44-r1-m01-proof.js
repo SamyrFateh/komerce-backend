@@ -22,7 +22,10 @@ const allowed=new Set([
  '.github/workflows/staging-v44-r1-proof.yml','docs/recette/v44/STATUS.md',
  'scripts/recette/v44-r1-m01-proof.js','scripts/recette/g6-hub-receiving-chromium.js',
  'scripts/recette/g6-hub-kombox-direct-chromium.js','scripts/recette/g6-hub-shipment-chromium.js',
- 'scripts/recette/canonical/real-buyer-cash-adapters.js'
+ 'scripts/recette/canonical/real-buyer-cash-adapters.js',
+ 'tests/staging-clicks/g6-p3-kuyiyuk.spec.js',
+ 'scripts/recette/v44-r1-resume-kzsjs56.js',
+ '.github/workflows/staging-v44-r1-resume-kzsjs56.yml'
 ]);
 function field(name){
  const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];
@@ -43,7 +46,7 @@ async function qualify(){
  "AND (SELECT count(*) FROM purchase_lines l WHERE l.purchase_order_id=po.id AND l.cancelled_at IS NULL)=1 "+
  "AND (SELECT count(*) FROM purchase_lines l WHERE l.order_item_id=oi.id AND l.cancelled_at IS NULL)=1 "+
  "AND (SELECT count(*) FROM manual_purchase_executions e WHERE e.purchase_order_id=po.id)=1 "+
- "AND (SELECT count(*) FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='commitment')=1 "+
+ "AND (SELECT count(*) FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='purchase_commitment')=1 "+
  "AND NOT EXISTS (SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='supplier_payment') "+
  "AND NOT EXISTS (SELECT 1 FROM hub_purchase_allocations a WHERE a.order_id=o.id) "+
  "AND NOT EXISTS (SELECT 1 FROM hub_physical_units u WHERE u.reference='SUPPLIER_PACKAGE-'||po.id::text) "+
