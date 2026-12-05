@@ -24,7 +24,7 @@
       const req=market==='ALL'?{mode:'global',refinery:true,ui:{tab:view.tab,status:view.status,q:view.q},filters:{status:statuses[view.status],search:view.q},productRef:view.productRef}:{mode:'market',market,ui:{tab:view.tab,priceSearch:view.priceSearch,priceOpen:view.priceOpen,reviewSearch:view.reviewSearch},filters:marketFilters()};
       const r=await surface.load(fetchJson,req);
       if(current!==generation)return;
-      main.innerHTML=r.body;others.innerHTML=r.others;appendPriceEntry();
+      main.innerHTML=r.body;others.innerHTML=r.others;
     }catch(e){if(current===generation){main.textContent='Lecture impossible ou accès refusé.';others.textContent='';}}
   }
   window.addEventListener('message',e=>{
@@ -291,7 +291,7 @@
       const result=await adapter.decide(fetchJson,requestJson,{market:selected,id,action,filters:marketFilters()});
       if(current!==generation)return;
       const rendered=surface.renderMarket(result.current,view);
-      main.innerHTML=rendered.body;others.innerHTML=rendered.others;appendPriceEntry();
+      main.innerHTML=rendered.body;others.innerHTML=rendered.others;
       feedback=result.refused?'Ce geste est indisponible sur ce produit.'
         :[result.feedback,result.confirmed?'État relu sur le marché.':'État attendu non confirmé par la relecture.'].filter(Boolean).join(' ');
     }catch{

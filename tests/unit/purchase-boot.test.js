@@ -18,3 +18,8 @@ test.each([{role:'market_operator',contextual:['purchase']}, {role:'admin',conte
     expect(window.V43B5LegacyFrame).not.toHaveBeenCalled();
   },
 );
+
+test('le poste Achats garde sa lecture sans installer un cadre historique',()=>{
+ expect(source).toContain("fetchSession('/api/purchasing')");
+ expect(source).not.toMatch(/V43B5LegacyFrame|createElement\('details'\)/);
+});
