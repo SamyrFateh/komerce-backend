@@ -59,6 +59,7 @@ module.exports = {
   files: {
     middleware: [
       'middleware/auth.js',
+      'middleware/scan-terminal-auth.js',
       'middleware/csrf-origin.js',
       'middleware/auth-guest.js',
       'middleware/soft-auth.js',
@@ -80,6 +81,7 @@ module.exports = {
     tests: [
       'tests/integration/auth-user-cache-real-db.test.js',
       'tests/unit/auth.test.js',
+      'tests/unit/scan-terminal-auth.test.js',
       'tests/unit/login-market-operator-contract.test.js',
       'tests/unit/auth-cookie.test.js',
       'tests/unit/auth-session.test.js',
@@ -106,7 +108,7 @@ module.exports = {
 
   db: {
     tables: [
-      'revoked_tokens: R',
+      'revoked_tokens: RW',
       'users: R',
     ],
   },
@@ -122,6 +124,7 @@ module.exports = {
     internalApi: [
       { fn: 'requireAuth / requireVerifiedIdentity / softAuth', file: 'middleware/auth.js, middleware/require-verified-identity.js, middleware/soft-auth.js' },
       { fn: 'signAuthToken / resolveSessionTtlSeconds / sessionClaimsVerdict', file: 'utils/auth-session.js, utils/auth-session-policy.js, utils/auth-token-policy.js' },
+      { fn: 'mintTerminal / authenticateTerminal / revokeTerminal', file: 'middleware/scan-terminal-auth.js' },
     ],
     consumes: [
       'auth-identity',
@@ -133,6 +136,7 @@ module.exports = {
   authority: 'backend-core — tout changement de middleware d\'authentification ou de politique de session doit etre valide par le proprietaire de auth',
 
   invariants: [
+    { statement: 'Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel.', test: 'tests/unit/scan-terminal-auth.test.js' },
     'toute route mutante passe par un middleware d\'auth declare — jamais d\'acces direct sans garde',
     'toute mutation portée par le cookie de session exige une Origin explicitement autorisée (AUTH-8b)',
     'staging/production utilisent exclusivement un cookie de session __Host- Secure, Path=/ et sans Domain (AUTH-8c)',
