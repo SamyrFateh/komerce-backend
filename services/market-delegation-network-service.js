@@ -46,6 +46,14 @@ async function listRelais(executor, { marketId }) {
   return relaisMutation.listRelais(requireExecutor(executor), { marketId });
 }
 
+// Network commands already own the transaction and resolve the actor's market.
+// Relay codes belong to logistics, not to the optional commercial wave feature.
+async function withActiveRelayCode(db, marketId, relais) {
+  if (relais.is_active !== true || relais.short_code) return relais;
+  const short_code = await relaisMutation.ensureRelaisShortCode(db, { marketId, relaisId: relais.id });
+  return { ...relais, short_code };
+}
+
 async function createRelais(executor, {
   marketCode, actorUserId, correlationId = null,
   name, agentName, phone, address, zone, hours, island, islandCode, latitude, longitude, photoUrl,
@@ -56,10 +64,11 @@ async function createRelais(executor, {
   // La validation des champs et l'écriture SQL appartiennent à logistics,
   // lifecycle owner de la table relais — market-delegation ne fait jamais de
   // SQL direct sur une table qu'il ne possède pas (doctrine writer_not_owner_boundary).
-  const relais = await relaisMutation.createRelais(db, {
+  const created = await relaisMutation.createRelais(db, {
     marketId: authz.market_id, marketCode: authz.market_code, name, agentName, phone, address, zone, hours, island, islandCode, latitude, longitude, photoUrl,
   });
 
+  const relais = await withActiveRelayCode(db, authz.market_id, created);
   await audit(db, {
     actorUserId, assignmentId: authz.assignment_id, membershipId: authz.membership_id,
     capability: 'network.create', action: 'NETWORK_RELAIS_CREATED',
@@ -73,7 +82,8 @@ async function updateRelais(executor, { marketCode, relaisId, actorUserId, corre
   const db = requireExecutor(executor);
   const authz = await resolveAuthorization(db, { userId: actorUserId, marketCode, requiredCapability: 'network.update' });
 
-  const { before, after } = await relaisMutation.updateRelais(db, { marketId: authz.market_id, marketCode: authz.market_code, relaisId, patch });
+  const { before, after: updated } = await relaisMutation.updateRelais(db, { marketId: authz.market_id, marketCode: authz.market_code, relaisId, patch });
+  const after = await withActiveRelayCode(db, authz.market_id, updated);
 
   await audit(db, {
     actorUserId, assignmentId: authz.assignment_id, membershipId: authz.membership_id,
@@ -89,12 +99,14 @@ async function setRelaisActive(executor, { marketCode, relaisId, actorUserId, ac
   const capability = active ? 'network.update' : 'network.suspend';
   const authz = await resolveAuthorization(db, { userId: actorUserId, marketCode, requiredCapability: capability });
 
-  const { before, after, changed } = await relaisMutation.setRelaisActive(db, { marketId: authz.market_id, relaisId, active });
-  if (!changed) return after; // idempotent, pas de bruit d'audit
+  const { before, after: updated, changed } = await relaisMutation.setRelaisActive(db, { marketId: authz.market_id, relaisId, active });
+  const after = await withActiveRelayCode(db, authz.market_id, updated);
+  const codeAssigned = !updated.short_code && !!after.short_code;
+  if (!changed && !codeAssigned) return after; // idempotent, pas de bruit d'audit
 
   await audit(db, {
     actorUserId, assignmentId: authz.assignment_id, membershipId: authz.membership_id,
-    capability, action: active ? 'NETWORK_RELAIS_ACTIVATED' : 'NETWORK_RELAIS_SUSPENDED',
+    capability, action: !changed && codeAssigned ? 'NETWORK_RELAIS_UPDATED' : active ? 'NETWORK_RELAIS_ACTIVATED' : 'NETWORK_RELAIS_SUSPENDED',
     before, after, correlationId,
   });
 
