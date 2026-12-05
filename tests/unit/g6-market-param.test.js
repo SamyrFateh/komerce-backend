@@ -32,14 +32,19 @@ describe('G6 dynamic runner market parameter',()=>{
     }
     for(const f of ['scripts/recette/canonical/real-buyer-cash-adapters.js','scripts/recette/canonical/fresh-buyer-bootstrap.js','scripts/recette/g6-dynamic-buyer-cash.js']){
       const s=read(f);
-      // The M06 central-Hub physical purchase fixture is KM-only by business matrix.
-       // Keep the generic M01/M02/M03 scripts market-agnostic; allow this one
-       // explicitly scenario-bound oracle, not arbitrary KM hardcoding.
-       const forbidden=[...s.matchAll(/market!=='KM'|market:'KM'|market==='KM'|MARKET!=='KM'|G6_CANONICAL_MARKET:'KM'/g)].map(x=>x[0]);
-       if(f.endsWith('real-buyer-cash-adapters.js')){
-         expect(forbidden).toEqual(["market!=='KM'"]);
-         expect(s).toContain("SCENARIO==='M06'&&M06_PREP_STAGES.includes(stageId)");
-       }else expect(forbidden).toEqual([]);
+      // Exactly two pinned exceptions: the M06 physical fixture and the one-time
+      // R1 M01 checkpoint import. Keep generic stages market-agnostic.
+      const forbidden=[...s.matchAll(/market!=='KM'|market:'KM'|market==='KM'|MARKET!=='KM'|G6_CANONICAL_MARKET:'KM'/g)];
+      if(f.endsWith('real-buyer-cash-adapters.js')){
+        expect(forbidden.map(x=>s.slice(0,x.index+x[0].length).match(/\b(?:data|context)\.market!=='KM'$/)?.[0])).toEqual(["data.market!=='KM'","context.market!=='KM'"]);
+        const m06=s.indexOf("}else if(SCENARIO==='M06'&&M06_PREP_STAGES.includes(stageId)){");
+        const resume=s.indexOf('importV44R1Checkpoint:async');
+        expect(m06).toBeGreaterThanOrEqual(0);
+        expect(resume).toBeGreaterThan(m06);
+        expect(s.slice(m06,forbidden[0].index)).toContain("data.scenario_id!=='M06'||data.");
+        expect(s.slice(resume,forbidden[1].index)).toContain("env.G6_V44_RESUME_SOURCE_RUN!=='47515746093'||SCENARIO!=='M01'||context.");
+        expect(s.slice(forbidden[1].index,s.indexOf('const verified=await verifyStage',resume))).toContain("throw Error('V44_R1_IMPORTED_CHECKPOINT_INVALID')");
+      }else expect(forbidden).toEqual([]);
     }
   });
   test('workflow adds CM and CG titles, sets the market from the title, keeps guards',()=>{
