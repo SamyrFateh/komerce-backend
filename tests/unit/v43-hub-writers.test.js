@@ -56,6 +56,19 @@ describe('W Hub : requêtes exactes', () => {
     expect(W.boxAttach('KM', 'U', { shipment_reference: 'EXP' })).toEqual(post(OP + '/boxes/U/shipment', { shipment_reference: 'EXP' }));
     expect(W.boxDetach('KM', 'U')).toEqual(post(OP + '/boxes/U/detach', {}));
   });
+  test('création KOMBOX : clé idempotente stable pour la même requête', async () => {
+    const req = W.createBox('KM', {});
+    const send = reply(201, { ok: true });
+    await W.run(send, req);
+    await W.run(send, req);
+    await W.run(send, W.createBox('KM', {}));
+    await W.run(send, W.submitPo('P'));
+    const keys = send.mock.calls.map(([, options]) => options.headers['Idempotency-Key']);
+    expect(keys[0]).toMatch(/^[a-f0-9-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[3]).toBeUndefined();
+  });
   test('run : refus (400/403/409/410) tel quel ; repli neutre sans corps ; réseau coupé = non confirmé', async () => {
     const req = W.submitPo('P');
     for (const [st, code] of [[403, 'FORBIDDEN'], [409, 'PURCHASE_ORDER_HAS_NO_LINES'], [410, 'DECLARATIVE_RECEIVE_CLOSED']]) expect(await W.run(reply(st, { code, error: 'm' + st }), req)).toEqual({ ok: false, status: st, code, message: 'm' + st });

@@ -65,9 +65,17 @@
   const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), reference: s(f.reference) });
   const boxAttach = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/shipment'), { shipment_reference: s(f.shipment_reference) });
   const boxDetach = (m, unit) => post(ops(m, 'boxes/' + e(s(unit)) + '/detach'), {});
+  const boxKeys = new WeakMap();
   async function run(send, req) {
     let r;
-    try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req.body) }); }
+    try {
+      const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (req.method === 'POST' && /^\/api\/admin\/workspaces\/operations\/market\/[^/]+\/boxes$/.test(req.url)) {
+        if (!boxKeys.has(req)) boxKeys.set(req, root.crypto.randomUUID());
+        headers['Idempotency-Key'] = boxKeys.get(req);
+      }
+      r = await send(req.url, { method: req.method, credentials: 'same-origin', headers, body: JSON.stringify(req.body) });
+    }
     catch (x) { return { ok: false, status: 0, code: null, message: 'Réseau indisponible : l’opération n’a pas été confirmée.' }; }
     let j = null; try { j = await r.json(); } catch (x) { j = null; }
     if (r.ok) return { ok: true, status: r.status, data: j };
