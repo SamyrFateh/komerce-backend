@@ -32,7 +32,10 @@
   }
   const draw = () => {
     main.dataset.compactMarket = state.market;
+    const wasOpen = document.querySelector?.('[data-shipping-actions]')?.open;
     window.V43ShippingViews.render(main, state, tab);
+    const actions = document.querySelector?.('[data-shipping-actions]');
+    if (actions && wasOpen) actions.open = true;
   };
   async function reread(market, journeyRef) {
     const fresh = await load(market);

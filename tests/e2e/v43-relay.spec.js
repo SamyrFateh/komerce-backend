@@ -34,11 +34,14 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
+  await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
+  await expect(page.locator('#v43OtherActions')).not.toHaveAttribute('open', '');
   await expect(page.locator('#other-actions')).toContainText('Non attesté');
   await tab(page, 'Remise client');
   await expect(page.locator('#other-actions')).toContainText('Sessions de retrait');
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
+  await expect(page.locator('#app .scannerbar')).toBeHidden();
   await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
   expect(writes).toEqual([]);
 });
@@ -215,6 +218,7 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   };
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, onWrite });
   await tab(page, 'Réception & tri');
+  await page.locator('#v43OtherActions > summary').click();
   const rc = page.locator('[data-wform="receiveShipment"]');
   await expect(rc.locator('[name=target] option')).toHaveText(['KM · EXP-TEST-1']);
   await rc.locator('[name=scanned_labels]').fill('LBL-1\nLBL-2');
@@ -277,6 +281,7 @@ test('C19 non-reçu déclaré : tableau de scans vide explicite, portée KOMBOX 
   const writes=[],reads=[];
   await mountRelay(page,{api:apiFromRows(rows,{kombox:true}),writes,reads,onWrite:async()=>({status:200,json:{ok:true}})});
   await tab(page,'Réception & tri');
+  await page.locator("#v43OtherActions > summary").click();
   const f=page.locator('[data-wform="receiveShipment"]');
   await f.locator('[name=box_reference]').fill('KB-TEST-1');
   await f.locator('[name=declare_unreceived]').check();
@@ -291,6 +296,7 @@ test('C21 colis local : refus de contourner l’attestation puis réception cano
   let refused=true;
   await mountRelay(page,{api,writes,reads,onWrite:async()=>refused?{status:409,json:{code:'RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION',error:'Attestation requise'}}:{status:200,json:{ok:true}}});
   await tab(page,'Réception & tri');
+  await page.locator("#v43OtherActions > summary").click();
   const f=page.locator('[data-wform="receiveParcel"]');
   await f.locator('[name=target]').selectOption('KM|P-LOCAL');
   await f.locator('[name=reason]').selectOption('label_unreadable');

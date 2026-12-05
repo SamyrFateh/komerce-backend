@@ -30,3 +30,9 @@ test('consultation de scan : refus, inconnu et contenu', () => {
   expect(views.lookupOut({ denied: true })).toContain('refusée'); expect(views.lookupOut({ unavailable: true })).toContain('Non projeté');
   expect(views.lookupOut({ kind: 'box', box: 'KB', shipment: 'E', items: [{ product: 'P', expected: 2, repere: null, attested: false, received: null }] })).toContain('Non attesté');
 });
+
+test('les gestes de réception restent disponibles dans un panneau fermé', () => {
+  const html = views.other('tri', R, h);
+  expect(html).toMatch(/^<details class="card" id="v43OtherActions">/);
+  expect(html).toContain('data-wform="receiveShipment"');
+});

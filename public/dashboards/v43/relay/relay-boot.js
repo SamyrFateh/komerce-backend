@@ -42,7 +42,27 @@
     }, true);
     // « Autres actions » : hors #app (pixel du corps extrait intact), resynchronisé après chaque rendu du moteur selon l'onglet actif.
     const other = document.getElementById('other-actions');
-    const sync = () => { const b = app.querySelector('.v43-nav .tab.active button'), k = b && b.dataset.id; other.innerHTML = k === 'tri' || k === 'pickup' ? window.V43RelayViews.other(k, state._relay) : ''; };
+    let actionsTab;
+    const sync = () => {
+      const active = app.querySelector('.v43-nav .tab.active button');
+      const tab = active?.dataset.id;
+      const operational = tab === 'tri' || tab === 'pickup';
+      const nav = active?.closest?.('.v43-nav');
+      const scanner = app.querySelector('.scannerbar');
+      if (scanner?.classList && nav) {
+        scanner.classList.toggle('relay-tab-scanner-hidden', !operational);
+        if (operational && nav.nextElementSibling !== scanner) {
+          const focused = scanner.contains(document.activeElement) ? document.activeElement : null;
+          nav.after(scanner);
+          focused?.focus({ preventScroll: true });
+        }
+      }
+      const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
+      actionsTab = tab;
+      other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      const details = other.querySelector?.('#v43OtherActions');
+      if (wasOpen && details) details.open = true;
+    };
     let busy = false; // Verrou unique du poste, partagé par les formulaires et les boutons de maquette.
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     document.addEventListener('click', async ev => {
