@@ -89,14 +89,23 @@
       panel.replaceChildren(status);
       const current = () => panel.isConnected && view === target.reference && marketOK(target.market);
       try {
-        const [supply, eligibility] = await Promise.all([
-          W.run(fetch, W.readSupply(target.market)),
-          W.run(fetch, W.readReceiptChecks(target.market, target.id)),
-        ]);
+        const supply = await W.run(fetch, W.readSupply(target.market));
         if (!current()) return;
-        for (const result of [supply, eligibility]) if (!result.ok) throw new Error(message(result));
-        if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
-        const legacy = !eligibility.data.eligible;
+        if (!supply.ok) throw new Error(message(supply));
+        if (supply.data?.market?.code !== target.market ||
+            typeof supply.data?.supplier_quality_v3_enabled !== 'boolean') {
+          throw new Error('Disponibilité du contrôle qualité non projetée.');
+        }
+        // The V3 reader itself is gated by this server feature flag. A disabled
+        // feature uses the existing legacy receipt contract, not a failed V3 call.
+        let legacy = supply.data.supplier_quality_v3_enabled === false;
+        if (!legacy) {
+          const eligibility = await W.run(fetch, W.readReceiptChecks(target.market, target.id));
+          if (!current()) return;
+          if (!eligibility.ok) throw new Error(message(eligibility));
+          if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
+          legacy = !eligibility.data.eligible;
+        }
         let rows;
         if (legacy) {
           const receivable = await W.run(fetch, W.readReceivable());

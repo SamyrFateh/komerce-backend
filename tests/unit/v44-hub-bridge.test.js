@@ -66,3 +66,67 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   deps.invalidate();
   expect(deps.otherBusy()).toBe(true);
 });
+
+test.each([
+  { flag: false, eligibility: null, calls: ['supply', 'receivable'], action: 'receive-legacy' },
+  { flag: true, eligibility: { ok: true, data: { eligible: false } }, calls: ['supply', 'checks', 'receivable'], action: 'receive-legacy' },
+  { flag: true, eligibility: { ok: true, data: { eligible: true } }, calls: ['supply', 'checks'], action: 'receive-quality' },
+  { flag: true, eligibility: { ok: false, status: 403, code: 'DENIED', message: 'Refus serveur' }, calls: ['supply', 'checks'], error: 'DENIED · Refus serveur' },
+  { flag: undefined, eligibility: null, calls: ['supply'], error: 'Disponibilité du contrôle qualité non projetée.' },
+])('receipt selects the server-authorized contract: $action $error', async ({ flag, eligibility, calls, action: expectedAction, error }) => {
+  const sku = '58fad274-8c09-4055-8a04-1e4eebd389ec';
+  const poId = '030d87e1-ff8d-499d-9242-1def598a659c';
+  const rows = [{ sku, product: 'Article réel', quantity: 1 }];
+  const submit = { dataset: {}, disabled: false };
+  const status = { setAttribute: jest.fn(), textContent: '' };
+  const panel = { dataset: {}, isConnected: true, replaceChildren: jest.fn(), addEventListener: jest.fn(),
+    querySelector: selector => selector === '[data-quality-submit]' ? submit : null };
+  const W = {
+    readSupply: jest.fn(() => 'supply'), readReceiptChecks: jest.fn(() => 'checks'), readReceivable: jest.fn(() => 'receivable'),
+    run: jest.fn(async (_, request) => ({
+      supply: { ok: true, data: { market: { code: 'KM' }, supplier_quality_v3_enabled: flag } },
+      checks: eligibility,
+      receivable: { ok: true, data: { purchase_orders: [{ purchase_order_id: poId, lines: [{ product_sku_id: sku, product_name: 'Article réel', remaining_quantity: 1 }] }] } }
+    })[request]),
+  };
+  const V = { receiptRows: jest.fn(() => rows), receiptPanel: jest.fn(() => '<button data-quality-submit></button>') };
+  const state = {
+    actor: 'amina', _session: {}, _context: { consultation: false, market: 'KM' },
+    _hub: { canWrite: true, markets: ['KM'], pos: [{ id: poId, reference: 'PO-030D', market: 'KM' }] },
+    _product: {}, _upstream: { orders: [], details: {} },
+  };
+  let mount;
+  const control = { replaceChildren: jest.fn() };
+  const context = {
+    window: { V43HubGestures: { configure: jest.fn() }, V43HubWriter: W, V43HubViews: V,
+      V43HubAdapter: { load: async () => state }, V42Adapter: {},
+      frameElement: { dataset: { hubMarket: 'KM' } }, addEventListener: jest.fn() },
+    MutationObserver: function (callback) { mount = callback; this.observe = jest.fn(); },
+    Option: function () {}, fetch: jest.fn(),
+    document: { querySelectorAll: () => [], createElement: () => status },
+    app: { addEventListener: jest.fn(), querySelectorAll: () => [],
+      querySelector: selector => selector === '.receipt-work' ? panel : selector === '[data-r1-aux]' ? {} : null },
+    product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board',
+    hubConsultation: false, filter: 'ALL', integratedHubScope: '', hubTabRestore: jest.fn(),
+    hubTabAllowed: () => true, render: jest.fn(), $: () => control, dirSeed: jest.fn(), save: jest.fn(),
+    action: jest.fn(), po: jest.fn(), box: jest.fn(), unit: jest.fn(), activeBox: jest.fn(),
+    open: jest.fn(), tell: jest.fn(), processPhoneScan: jest.fn(), marketOK: market => market === 'KM',
+    activeByActor: {}, packFilter: 'ALL',
+  };
+  vm.runInNewContext(source, context);
+  await context.window.KomerceV44Hub();
+  context.view = 'PO-030D';
+  mount();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(W.run.mock.calls.map(call => call[1])).toEqual(calls);
+  if (error) {
+    expect(status.textContent).toBe(error);
+    expect(V.receiptPanel).not.toHaveBeenCalled();
+    expect(panel.r1Context).toBeUndefined();
+  } else {
+    expect(V.receiptPanel).toHaveBeenCalledWith(rows);
+    expect(submit.dataset).toEqual({ do: expectedAction, id: 'PO-030D' });
+    expect(typeof panel.r1Context).toBe('function');
+    expect(submit.disabled).toBe(true);
+  }
+});
