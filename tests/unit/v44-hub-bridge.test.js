@@ -13,7 +13,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/hub.js'), 'utf8');
 
 test.each([true, false])('native Hub dispatch applies the live session rights (writer=%s)', async canWrite => {
-  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'receive-legacy', 'shipment-open', 'article-issue', 'article-check'].includes(name)), run: jest.fn() };
+  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'v11-pay', 'receive-quality', 'receive-legacy', 'shipment-open', 'article-issue', 'article-check'].includes(name)), run: jest.fn() };
   const writer = { printUrl: jest.fn((m, kind, id) => '/api/admin/workspaces/operations/market/' + m + '/labels/' + kind + '/' + id + '/print') };
   const adapter42 = {};
   const load = jest.fn(async () => ({
@@ -48,7 +48,11 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   expect(control.disabled).toBe(true);
   context.action('hub-tab-focus', 'PO-1');
   expect(nativeAction).toHaveBeenCalledWith('hub-tab-focus', 'PO-1', undefined);
-  context.action('engage', 'PO-1');
+  context.view = 'PO-1';
+  const proofField = { value: 'Justificatif du dossier actif' };
+  const purchase = { isConnected: true, querySelector: jest.fn(() => proofField) };
+  const purchaseButton = { closest: selector => selector === '[data-r1="purchase"]' ? purchase : null };
+  context.action('engage', 'PO-1', purchaseButton);
   expect(gestures.run).toHaveBeenCalledTimes(canWrite ? 1 : 0);
   const target = '9056224a-b533-4246-8cb6-20cf9a5274b2';
   const printButton = value => ({ dataset: { print: 'boxes' }, closest: () => ({ querySelector: () => ({ value }) }) });
@@ -60,10 +64,15 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   context.action('aux-print', '', printButton('CM|' + target));
   expect(window.frameElement.dispatchEvent).toHaveBeenCalledTimes(canWrite ? 1 : 0);
   if (canWrite) {
+    expect(gestures.run.mock.calls.at(-1)[3].$('#proof')).toBe(proofField);
+    context.action('v11-pay', 'PO-1', purchaseButton);
+    expect(gestures.run.mock.calls.at(-1)[3].$('#v11PayProof')).toBe(proofField);
+    context.action('v11-pay', 'PO-2', purchaseButton);
+    expect(gestures.run).toHaveBeenCalledTimes(2);
     const receipt = { market: 'KM', id: 'real-po-uuid', payload: { reference: 'SCAN1' } };
-    context.action('receive-quality', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });
+    context.action('receive-quality', 'PO-1', { closest: selector => selector === '[data-r1="receipt"]' ? { isConnected: true, r1Context: () => receipt } : null });
     expect(gestures.run.mock.calls.at(-1)[3].receipt).toBe(receipt);
-    context.action('receive-legacy', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });
+    context.action('receive-legacy', 'PO-1', { closest: selector => selector === '[data-r1="receipt"]' ? { isConnected: true, r1Context: () => receipt } : null });
     expect(gestures.run.mock.calls.at(-1)).toEqual(['receive-legacy', 'PO-1', expect.anything(), expect.objectContaining({ receipt })]);
     const departure = { market: 'KM', reference: 'EXP-1', code: 'QR-1', current: () => true };
     context.action('shipment-open', '', { closest: () => ({ r1Departure: () => departure }) });
