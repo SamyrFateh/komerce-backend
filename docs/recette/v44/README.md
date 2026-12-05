@@ -2,7 +2,7 @@
 
 [Aperçu HTML](Komerce_V44_maquette.html). Télécharger et ouvrir dans Chromium pour parcourir la simulation autonome et ses modules embarqués.
 
-- SHA-256 V44 `94b4d50793005bd6fe1637da9ffaeee0dd8c4ed9ff7b7932d5f9254b56726cf0`
+- SHA-256 V44 `ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc`
 - SHA-256 V43 gelée `0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98`
 
 | Ajout | Aperçu Chromium |
@@ -27,3 +27,5 @@ D retire le lanceur de démonstration de poste, le raccourci QR de test et les r
 Les feuilles de style du shell et des modules Hub et ECO correspondent à celles de la V43.
 
 [Capture Chromium du Hub](captures/Hub.jpg). Le filtre Aujourd’hui / À venir est dans la barre du kanban. Le badge Exceptions Hub ouvre Alertes filtré sur le poste, dans le marché courant.
+
+[Capture Chromium de trois PO ouvertes](captures/Hub-3-PO.jpg). Les dossiers sont conservés dans la session du navigateur par profil et marché. Au-delà de six, utiliser le menu de débordement. Alt + Maj + ← / → bascule entre Tableau et les dossiers.
