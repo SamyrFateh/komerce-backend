@@ -117,6 +117,15 @@ test('V43 lot 2 : données GET réellement reçues et affichées, sans mutation'
       const valid=data.source_controls.filter(s=>typeof s.source_ref==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(s.source_ref));
       const expectedRefs=valid.map(s=>s.source_ref).sort();
       await expect.poll(async()=>same((await page.locator('.sl-source [data-sl="source"]').evaluateAll(es=>es.map(e=>e.dataset.ref))).sort(),expectedRefs),{message:'Registre des sources réelles'}).toBe(true);
+      // Compare also the actual connection label of each source, not a count computed only from the API.
+      const expectedConnections=valid.map(s=>({ref:s.source_ref,label:s.state==='manual'?'Non applicable':s.connection?.verified===true?'Vérifiée':s.connection?.verified===false?'À vérifier':NP})).sort((a,b)=>a.ref.localeCompare(b.ref));
+      await expect.poll(async()=>{
+        const actual=await page.locator('.sl-source').evaluateAll(cards=>cards.map(card=>({
+          ref:card.querySelector('[data-sl="source"]')?.dataset.ref,
+          labels:Array.from(card.querySelectorAll('dt,dd,div,span'),n=>n.textContent.trim())
+        })));
+        return actual.length===expectedConnections.length && expectedConnections.every(s=>actual.some(row=>row.ref===s.ref&&row.labels.includes(s.label)));
+      },{message:'État de connexion par source'}).toBe(true);
       check('sources_population',true,{displayed:expectedRefs.length,registry:data.source_controls.length,independentSelectedRun:true,verified:valid.filter(s=>s.connection?.verified===true).length});
     }else skip('sources_population','destination/capacité absente');
     check('no_business_write',evidence.blockedWrites===0);
