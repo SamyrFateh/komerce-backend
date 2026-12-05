@@ -203,6 +203,9 @@ module.exports = {
       'js/b-withdrawals.js',
     ],
     dash: [
+      'scan/index.html',
+      'scan/scan.css',
+      'scan/scan.js',
       'dashboards/admin/js/views/HubRelaisView.js',
       'dashboards/admin/js/views/OrdersLogisticsView.js',
     ],
