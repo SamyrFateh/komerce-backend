@@ -537,7 +537,8 @@ async function main(env = process.env) {
   const transport = TRANSPORT_STEPS.some(s => s.key === mode);
   const customs = CUSTOMS_STEPS.find(s => s.key === mode);
   const relayReceipt = mode === 'relay-receipt';
-  requireProof(mode === 'qualify' || ((transport || customs || relayReceipt) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  const pickup = mode === 'pickup';
+  requireProof(mode === 'qualify' || ((transport || customs || relayReceipt || pickup) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -560,6 +561,26 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
+    if (pickup) {
+      // Supply the freshly issued code only via a protected channel, never an issue.
+      const credential=env.G6_V44_R4_PICKUP_CREDENTIAL;
+      requireProof(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'V44_R4_PICKUP_SECURE_CREDENTIAL_REQUIRED');
+      browser=await chromium.launch({headless:true});
+      const actor=await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_AGENT_RELAIS_','agent_relais');
+      // Stop and discard tracing before the credential can enter the browser.
+      await actor.ctx.tracing.stop().catch(()=>{});
+      const navigation=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
+      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_PICKUP_UNAVAILABLE');
+      let result;
+      try {
+        result=await require('./v44-r4-pickup').pickup({...actor,db,checkpoint:r1,runtime,credential});
+      } catch(error) {
+        const message=String(error?.message||'');
+        throw Error(/^V44_R4_PICKUP_[A-Z_]+$/.test(message)?message:'V44_R4_PICKUP_STOP_RECONCILE_NO_REPLAY');
+      }
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      return;
+    }
     if (relayReceipt) {
       const proofs=[env.G6_V44_R4_SCAN_PROOF_REF,env.G6_V44_R4_ACCEPTED_PROOF_REF,env.G6_V44_R4_HANDOFF_PROOF_REF];
       const date=env.G6_V44_R4_CUSTOMS_DATE;

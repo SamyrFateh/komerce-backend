@@ -169,3 +169,31 @@ test('R4 relay snapshot rejects a missing/foreign staff assignment before any AP
   expect(db.query.mock.calls[0][0]).toContain("u.relais_id=o.relais_id");
   expect(db.query.mock.calls[0][0]).toContain("cash_confirmation_controls");
 });
+
+test('V35 pickup rejects any other order, extra unit or wrong scan count',()=>{
+  const {exactOrders}=require('../../scripts/recette/v44-r4-pickup');
+  const expected={id:checkpoint.order_id,reference:'KZSJS56',available:1,scanned:0};
+  expect(exactOrders([expected],checkpoint,0)).toBe(true);
+  expect(exactOrders([{...expected,scanned:1}],checkpoint,1)).toBe(true);
+  expect(exactOrders([expected,{...expected,id:id(8)}],checkpoint,0)).toBe(false);
+  expect(exactOrders([{...expected,available:2}],checkpoint,0)).toBe(false);
+  expect(exactOrders([{...expected,id:id(8)}],checkpoint,0)).toBe(false);
+  expect(exactOrders([expected],checkpoint,1)).toBe(false);
+});
+test('V35 pickup session writes cannot contain additional fields or duplicate requests',async()=>{
+  const {exactSessionPost}=require('../../scripts/recette/v44-r4-pickup');
+  let handler;
+  const blocked=[];
+  const request=body=>({method:()=> 'POST',postDataJSON:()=>body,url:()=> 'https://komerce-backend-production.up.railway.app/api/pickup/client-session/open'});
+  const route=body=>({request:()=>request(body),continue:jest.fn(),abort:jest.fn()});
+  const first=route({credential:'TEST2345'}),duplicate=route({credential:'TEST2345'}),extra=route({credential:'TEST2345',order_id:'other'});
+  const page={route:jest.fn(async(_,fn)=>{handler=fn}),unroute:jest.fn(),
+    waitForResponse:jest.fn(async()=>({status:()=>200,json:async()=>({sessionId:id(7)})}))};
+  await expect(exactSessionPost({page,tail:'/open',body:{credential:'TEST2345'},blocked,
+    gesture:async()=>{await handler(first);await handler(duplicate);await handler(extra)}})).rejects.toThrow('HTTP_UNCONFIRMED');
+  expect(first.continue).toHaveBeenCalledTimes(1);
+  expect(duplicate.abort).toHaveBeenCalledTimes(1);
+  expect(extra.abort).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(blocked)).not.toContain('TEST2345');
+  expect(page.unroute).toHaveBeenCalledTimes(1);
+});

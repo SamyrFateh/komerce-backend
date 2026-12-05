@@ -18,9 +18,9 @@ const PROOF='SIM-STAGING-R4-KZSJS56-relay-receipt';
 const OPS='/api/admin/workspaces/operations/market/KM';
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_RELAY_'+code)};
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-async function snapshot(db,page,c,actorId,received){
+async function snapshot(db,page,c,actorId,received,collected=false){
  const rows=(await db.query(
-  "SELECT o.id,o.relais_id,o.status::text AS order_status,o.payment_status::text AS payment_status,p.status::text AS parcel_status,pi.order_item_id,pi.qty_shipped,pi.qty_received,pi.qty_collected,s.stage,"+
+  "SELECT o.id,o.user_id,o.relais_id,o.status::text AS order_status,o.payment_status::text AS payment_status,p.status::text AS parcel_status,pi.order_item_id,pi.qty_shipped,pi.qty_received,pi.qty_collected,s.stage,"+
   "(SELECT count(*)::int FROM cash_collections cc WHERE cc.order_id=o.id) AS cash_count,"+
   "(SELECT count(*)::int FROM cash_confirmation_controls cc WHERE cc.order_id=o.id AND cc.state='CONFIRMED') AS cash_confirmed,"+
   "(SELECT count(*)::int FROM scans sc WHERE sc.order_id=o.id AND sc.step='collected') AS collected "+
@@ -29,9 +29,9 @@ async function snapshot(db,page,c,actorId,received){
   "WHERE o.id=$1 AND p.id=$2 AND a.id=$3 AND o.reference=$6 AND m.code='KM' AND o.simulation_scope='G6-BUYER'",
   [c.order_id,c.parcel_id,c.allocation_id,actorId,c.shipment_id,REFERENCE])).rows;
  const row=rows[0];
- check(rows.length===1&&UUID.test(row.relais_id||'')&&row.payment_status==='paid'&&row.cash_count===1&&row.cash_confirmed===1&&row.collected===0&&
-  row.stage===(received?'relay_received':'local_delivery')&&row.parcel_status===(received?'available':'shipped')&&(!received||row.order_status==='available')&&
-  Number(row.qty_shipped)===1&&Number(row.qty_received)===(received?1:0)&&Number(row.qty_collected)===0,'ORDER_SCOPE_DRIFT');
+ check(rows.length===1&&UUID.test(row.relais_id||'')&&row.payment_status==='paid'&&row.cash_count===1&&row.cash_confirmed===1&&row.collected===(collected?1:0)&&
+  row.stage===(received?'relay_received':'local_delivery')&&row.parcel_status===(collected?'collected':received?'available':'shipped')&&(!received||row.order_status===(collected?'collected':'available'))&&
+  Number(row.qty_shipped)===1&&Number(row.qty_received)===(received?1:0)&&Number(row.qty_collected)===(collected?1:0),'ORDER_SCOPE_DRIFT');
  const receipts=(await db.query('SELECT shipment_id,order_item_id,box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1',[c.shipment_id])).rows;
  check(receipts.length===(received?1:0)&&(!received||(receipts[0].order_item_id===row.order_item_id&&receipts[0].box_unit_id===c.box_id&&receipts[0].relais_id===row.relais_id&&Number(receipts[0].expected_qty)===1&&Number(receipts[0].received_qty)===1&&receipts[0].received_by===actorId&&receipts[0].proof_ref===PROOF&&receipts[0].incident_id==null)),'RECEIPT_DRIFT');
  const events=(await db.query("SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 ORDER BY occurred_at,id",[c.shipment_id])).rows;
@@ -42,7 +42,7 @@ async function snapshot(db,page,c,actorId,received){
  check(response.ok(),'API_REFUSED');
  const data=await response.json(), shipments=(data.shipments||[]).filter(s=>s.reference===c.shipment_ref);
  const shipment=shipments[0],box=shipment?.boxes?.[0],order=box?.orders?.[0],item=order?.items?.[0];
- check(shipments.length===1&&shipment.stage===row.stage&&shipment.boxes.length===1&&box.unit_id===c.box_id&&box.reference===c.box_ref&&box.orders.length===1&&order.order_id===c.order_id&&order.reference===REFERENCE&&order.items.length===1&&item.order_item_id===row.order_item_id&&item.expected===1&&item.received===(received?1:null)&&item.handed===0&&item.incident_id==null,'API_PG_DRIFT');
+ check(shipments.length===1&&shipment.stage===row.stage&&shipment.boxes.length===1&&box.unit_id===c.box_id&&box.reference===c.box_ref&&box.orders.length===1&&order.order_id===c.order_id&&order.reference===REFERENCE&&order.items.length===1&&item.order_item_id===row.order_item_id&&item.expected===1&&item.received===(received?1:null)&&item.handed===(collected?1:0)&&item.incident_id==null,'API_PG_DRIFT');
  return {row,receipts,events};
 }
 async function receipt({db,page,blocked,checkpoint:c,runtime,verifyPrior,exactPost}){
