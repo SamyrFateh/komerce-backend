@@ -578,9 +578,8 @@ async function main(env = process.env) {
       return;
     }
     if (pickup) {
-      // Supply the freshly issued code only via a protected channel, never an issue.
-      const credential=env.G6_V44_R4_PICKUP_CREDENTIAL;
-      requireProof(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'V44_R4_PICKUP_SECURE_CREDENTIAL_REQUIRED');
+      // Generate the test customer's credential in-memory via the real boutique.
+      requireProof(require('./v44-r4-pickup-credential').fixtureAllowed(env),'V44_R4_PICKUP_OTP_FIXTURE_GUARD');
       browser=await chromium.launch({headless:true});
       const actor=await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_AGENT_RELAIS_','agent_relais');
       // Stop and discard tracing before the credential can enter the browser.
@@ -589,7 +588,8 @@ async function main(env = process.env) {
       requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_PICKUP_UNAVAILABLE');
       let result;
       try {
-        result=await require('./v44-r4-pickup').pickup({...actor,db,checkpoint:r1,runtime,credential});
+        result=await require('./v44-r4-pickup').pickup({...actor,db,checkpoint:r1,runtime,
+          issueCredential: row=>require('./v44-r4-pickup-credential').issue({env,db,browser,row,checkpoint:r1,runtime})});
       } catch(error) {
         const message=String(error?.message||'');
         throw Error(/^V44_R4_PICKUP_[A-Z_]+$/.test(message)?message:'V44_R4_PICKUP_STOP_RECONCILE_NO_REPLAY');

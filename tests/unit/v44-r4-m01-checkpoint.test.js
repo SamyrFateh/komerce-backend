@@ -235,3 +235,10 @@ test('R4 workflow rejects wrong runtime, database, order or verdict before accep
  for(const wrong of [{sha:'b'.repeat(40)},{db_fingerprint:'other'},{order_reference:'other'},{step:'arrived'},{verdict:'PASS'}])
   expect(()=>validateProof({...proof,...wrong},'tracking',env)).toThrow('PROOF_DRIFT');
 });
+
+test('OTP fixture requires explicit owner pickup phase on pinned staging order',()=>{
+ const {fixtureAllowed}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 pickup',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',G6_CANONICAL_ORDER_ID:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',G6_V44_R4_MODE:'pickup'};
+ expect(fixtureAllowed(env)).toBe(true);
+ for(const patch of [{KOMERCE_ENV:'production'},{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 logistics'},{G6_CANONICAL_ORDER_ID:'other'},{G6_V44_R4_MODE:'qualify'}])expect(fixtureAllowed({...env,...patch})).toBe(false);
+});

@@ -66,15 +66,18 @@ async function sessionSnapshot(db,page,c,row,sid,actorId,labelId,phase){
   (consumed?isDeepStrictEqual(api.orders,[]):exactOrders(api.orders,c,scanned?1:0)),'SESSION_API_PG_DRIFT');
  return {status:session.status,items};
 }
-async function pickup({db,page,blocked,checkpoint:c,runtime,credential}){
+async function pickup({db,page,blocked,checkpoint:c,runtime,issueCredential}){
  // Only the test customer's freshly issued code from the real client screen.
  // Never record, print, guess, regenerate, or accept a credential from a public issue.
- check(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'SECURE_CLIENT_CREDENTIAL_REQUIRED');
+ check(typeof issueCredential==='function','SECURE_CLIENT_CREDENTIAL_REQUIRED');
  const me=await page.request.get('/api/auth/me'),actor=await me.json();
  check(me.ok()&&actor.role==='agent_relais'&&UUID.test(actor.id||''),'ACTOR_INVALID');
  const before=await snapshot(db,page,c,actor.id,true);
  const row=before.row;
  await eligible(db,row,c);
+ const credential=await issueCredential(row);
+ check(/^[A-HJ-NP-Z2-9]{8}$/.test(credential||''),'SECURE_CLIENT_CREDENTIAL_REQUIRED');
+ check(isDeepStrictEqual(await snapshot(db,page,c,actor.id,true),before),'CREDENTIAL_MOVED_PHYSICAL_STOCK');
  const hash=createHash('sha256').update(credential).digest('hex');
  const issued=(await db.query(
   "SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",
@@ -136,6 +139,6 @@ async function pickup({db,page,blocked,checkpoint:c,runtime,credential}){
  await toast.filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({timeout:20000});
  await runtime();
  return {verdict:'V44_R4_M01_PICKUP_API_PG_PASS',checkpoint:c,session_id:sid,actor_id:actor.id,
-  relay_id:row.relais_id,order_status:'collected',collected_units:1,session:finalSession,scans,credential_recorded:false};
+  relay_id:row.relais_id,order_status:'collected',collected_units:1,session:finalSession,scans,credential_recorded:false,otp_fixture:'guarded_marked_buyer_only'};
 }
 module.exports={pickup,exactOrders,exactSessionPost,sessionSnapshot};

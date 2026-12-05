@@ -66,7 +66,7 @@ function main(env=process.env){
  for(const mode of modes){
   manifest.in_progress=mode;save();
   const childEnv={...env,G6_V44_R4_MODE:mode,G6_V44_R4_PROOF_REF:proofFor(mode,env)||''};
-  if(mode!=='pickup')delete childEnv.G6_V44_R4_PICKUP_CREDENTIAL;
+  delete childEnv.G6_V44_R4_PICKUP_CREDENTIAL;
   // Captured output is never forwarded raw (auth/scan values may appear in driver errors).
   const child=spawnSync(process.execPath,[path.join(__dirname,'v44-r4-m01-checkpoint.js')],{
    env:childEnv,encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']
@@ -86,8 +86,8 @@ function main(env=process.env){
    validateProof(proof,mode,env);
    const encoded=JSON.stringify(proof);
    if(mode==='pickup'){
-    const secret=env.G6_V44_R4_PICKUP_CREDENTIAL;
-    check(proof.credential_recorded===false&&(!secret||!encoded.includes(secret)),'CREDENTIAL_LEAK');
+    check(proof.credential_recorded===false&&proof.otp_fixture==='guarded_marked_buyer_only'&&
+      !Object.keys(proof).some(k=>/^(credential|otp|token|code|code_hash)$/i.test(k)),'CREDENTIAL_LEAK');
    }
    fs.writeFileSync(path.join(dir,mode+'.json'),JSON.stringify(proof,null,2)+'\n');
   }catch(e){
