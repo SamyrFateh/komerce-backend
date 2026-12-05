@@ -61,6 +61,7 @@ module.exports = {
       // LOT12 ? unique persistence boundary for the users lifecycle.
       'services/user-mutation-service.js',
       'services/credential-action-store.js',
+      'services/scanner-token-revocation-service.js',
       'services/credential-invitation-email.js',
       'services/credential-link-token.js',
       // Lot 5 — autorisation nominative de retrait exceptionnel. Possède
@@ -111,6 +112,7 @@ module.exports = {
       'tests/unit/otp-test-mode.test.js',
       'tests/unit/user-mutation-service.test.js',
       'tests/unit/credential-action-store.test.js',
+      'tests/unit/scanner-token-revocation-service.test.js',
       'tests/unit/credential-link-token.test.js',
       'tests/unit/credential-session-guard.test.js',
       'tests/unit/client-auth.test.js',
