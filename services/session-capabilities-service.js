@@ -121,6 +121,13 @@ async function getSessionCapabilities(db, { userId }) {
     markets = active.map(r => ({ market_code: r.market_code, capabilities: [] }));
   } else {
     markets = await readMembershipCapabilities(db, userId);
+    // Le Hub central sans délégation est autorisé à lire le tableau Hub sur les marchés actifs.
+    // Même périmètre que hub-global-board.getGlobalBoard ; aucune capacité déléguée synthétique.
+    // Une affectation explicite conserve son périmètre : aucun élargissement de ses droits.
+    if (user.role === 'agent_hub' && markets.length === 0) {
+      const { rows: active } = await db.query('SELECT code AS market_code FROM markets WHERE is_active = TRUE ORDER BY code');
+      markets = [...new Set(active.map(r => r.market_code))].map(market_code => ({ market_code, capabilities: [] }));
+    }
   }
   // Miroir de requireWorkspaceReadAccess/financePostingAuthority :
   // grant dashboard global explicite, jamais déduit du rôle Finance.
