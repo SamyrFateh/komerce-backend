@@ -487,13 +487,12 @@ async function continueCustoms({ env, page, blocked, db, checkpoint, runtime, ur
     const nav = page.locator('#nav').getByRole('button',{name:/Expéditions/});
     requireProof(await nav.count() === 1,'V44_R4_CUSTOMS_NAV_AMBIGUOUS');
     await humanClick(page,nav);
-  }
-  await openProofPanel(page);
-  if (step.role === 'admin') {
+    await humanClick(page,page.getByRole('button',{name:'En douane',exact:true}));
+    await page.getByRole('heading',{name:'En douane',exact:true}).waitFor();
     const reader = page.locator('[data-wform="readJourney"]');
     await humanFill(page,reader.locator('[name="reference"]'),checkpoint.shipment_ref);
     await humanClick(page,reader.locator('[data-w="readJourney"]'));
-  }
+  } else await openProofPanel(page);
   await page.locator('[data-carrier-box=' + JSON.stringify(checkpoint.box_ref) + ']').waitFor({timeout:25000});
   const form = page.locator('[data-wform="' + step.kind + '"]');
   requireProof(await form.count() === 1 && (step.verb === 'create' ||
@@ -503,7 +502,8 @@ async function continueCustoms({ env, page, blocked, db, checkpoint, runtime, ur
   const fields = step.verb === 'create' ? {customs_reference:body.reference,shipment_date:date,cif_value_kmf:String(body.cif_value_kmf)} : body;
   for (const [field,value] of Object.entries(fields)) {
     const control = form.locator('[name="' + field + '"]');
-    if (field === 'to_stage') await humanSelect(page,control,value);
+    if (field === 'to_stage' && step.role === 'admin') requireProof(await control.inputValue() === value, 'V44_R4_CUSTOMS_RELEASE_STAGE');
+    else if (field === 'to_stage') await humanSelect(page,control,value);
     else await humanFill(page,control,value);
   }
   await runtime();

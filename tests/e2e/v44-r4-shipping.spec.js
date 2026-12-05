@@ -35,7 +35,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
           body: injectV44Bridge(mockup),
         });
       }
-      if (/^\/dashboards\/(v44\/bridge\/r0|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path)) {
+      if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path)) {
         return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
       }
       if (path === '/api/market-delegation/session/capabilities') {
@@ -73,6 +73,10 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     await expect(page.getByRole('heading', { name: 'Manifestes & preuves' })).toBeVisible();
 
     if (admin) {
+      await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
+      await page.getByRole('button', { name: 'En douane' }).click();
+      await expect(page.getByRole('heading', { name: 'En douane', exact: true })).toBeVisible();
+      await expect(page.locator('[data-v43-gestures]')).toHaveCount(0);
       const submit = async (kind, fields) => {
         const form = page.locator('[data-wform=' + kind + ']');
         for (const [field, value] of Object.entries(fields)) await form.locator('[name=' + field + ']').fill(value);
@@ -87,16 +91,15 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await expect(page.getByText('Douane D-77 · Droits et taxes Non projeté')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
       await expect(page.getByText('Douane D-77 · Droits et taxes 0 KMF')).toBeVisible();
-      await page.locator('[data-wform=transition] [name=to_stage]').selectOption('customs_released');
       await submit('transition', { proof_ref: 'P-MAINLEVEE' });
-      await success('transition');
+      await expect(page.getByText('Dossier INT-77 · customs_released')).toBeVisible();
       expect(customsWrites).toEqual([
         { reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
         { customs_reference: 'D-77', proof_ref: 'P-LIEN' },
         { amount_kmf: '0', proof_ref: 'P-DROITS' },
         { to_stage: 'customs_released', proof_ref: 'P-MAINLEVEE' },
       ]);
-      expect(reads).toBe(5);
+      expect(reads).toBe(6);
       return;
     }
     await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
@@ -134,7 +137,7 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === '/' || path === '/admin') return route.fulfill({ contentType: 'text/html',
       headers: { 'Content-Security-Policy': v44Policy(mockup) }, body: injectV44Bridge(mockup) });
-    if (/^\/dashboards\/(v44\/bridge\/r0|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+    if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
       return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if (path === '/api/market-delegation/session/capabilities')
       return route.fulfill({ json: { role: 'agent_transitaire', destinations: ['shipping'], markets: [{ market_code: 'KM' }] } });
@@ -199,7 +202,7 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
     const req=route.request(),path=new URL(req.url()).pathname;
     if(path==='/admin')return route.fulfill({contentType:'text/html',
       headers:{'Content-Security-Policy':v44Policy(mockup)},body:injectV44Bridge(mockup)});
-    if(/^\/dashboards\/(v44\/bridge\/r0|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+    if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs)|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
       return route.fulfill({contentType:'text/javascript',body:readFileSync(join(root,'public',path))});
     if(path==='/api/market-delegation/session/capabilities')
       return route.fulfill({json:{role:'agent_hub',destinations:['hub'],markets:[{market_code:'KM'}]}});

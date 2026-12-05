@@ -1,6 +1,6 @@
 'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference } = {}) {
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded } = {}) {
 
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -32,7 +32,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = window.V43ShippingViews.gestures(state, { reference, customs: true }) ||
+      main.innerHTML = (renderEmbedded ? renderEmbedded(state) : window.V43ShippingViews.gestures(state, { reference })) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -92,8 +92,12 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const market = state.market;
       const customsAction = ['createCustoms', 'linkCustoms', 'customsAmount'].includes(kind);
+      const release = kind === 'transition' && f.to_stage === 'customs_released';
       if (customsAction && (!embedded || reference || state.role !== 'admin')) return;
-      if (customsAction && [...form.querySelectorAll('input[required]')].some(input => !input.reportValidity())) return;
+      if (release && embedded && (!renderEmbedded || state.role !== 'admin' || f.reference !== state.journey?.shipment.reference ||
+        state.journey.shipment.stage !== 'arrived' || !state.journey.shipment.customs_reference ||
+        state.journey.shipment.customs_paid_kmf == null)) return;
+      if ((customsAction || renderEmbedded) && [...form.querySelectorAll('input[required]')].some(input => !input.reportValidity())) return;
       f.reference = (f.reference || '').trim();
       if (reference && (f.reference !== reference || kind === 'confirmTransit')) return;
       if (customsAction && kind !== 'createCustoms' && f.reference !== state.journey?.shipment.reference) return;

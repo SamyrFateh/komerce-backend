@@ -221,14 +221,18 @@
       });
     }
 
-    let shippingAssets;
-    function loadShippingAssets() {
-      shippingAssets ||= ['shipping-adapter', 'shipping-views', 'shipping-writer', 'shipping-boot']
-        .reduce((previous, name) => previous.then(() =>
-          loadScript('/dashboards/v43/shipping/' + name + '.js', true)), Promise.resolve());
-      return shippingAssets;
+    let shippingContracts;
+    let shippingViews;
+    function loadShippingAssets(customs) {
+      shippingContracts ||= Promise.all(['shipping-adapter', 'shipping-writer', 'shipping-boot'].map(name =>
+        loadScript('/dashboards/v43/shipping/' + name + '.js', true)));
+      const controls = customs
+        ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
+        : (shippingViews ||= loadScript('/dashboards/v43/shipping/shipping-views.js', true));
+      return Promise.all([shippingContracts, controls]);
     }
 
+    let customsAsset;
     let custodyAsset;
     function projectCustody() {
       const root = main.querySelector('[data-v44-custody]');
@@ -294,19 +298,24 @@
         suppressUnavailableData();
         return;
       }
-      if (!shippingPanels.has(market)) {
+      const customs = tab === 'En douane' && !reference;
+      const panelKey = customs ? market + ':customs' : market;
+      if (!shippingPanels.has(panelKey)) {
         const root = document.createElement('div');
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         status.textContent = 'Chargement des expéditions…';
         root.append(status);
         const code = market;
-        shippingPanels.set(code, root);
-        loadShippingAssets()
-          .then(() => window.V43ShippingBoot.mount({ main: root, market: code, embedded: true, reference }))
+        shippingPanels.set(panelKey, root);
+        loadShippingAssets(customs)
+          .then(() => window.V43ShippingBoot.mount({
+            main: root, market: code, embedded: true, reference,
+            renderEmbedded: customs ? window.KomerceV44Customs : undefined,
+          }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }
-      nativePanel.append(shippingPanels.get(market));
+      nativePanel.append(shippingPanels.get(panelKey));
     }
 
     render();
