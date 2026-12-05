@@ -174,7 +174,18 @@ async function main(){
    check(await button.isEnabled(),'G6_COMMITMENT_DIRECTOR_ACTION_DISABLED');
    await humanClick(null,button);
    // La première action ouvre la surface Direction, sans mutation financière.
-   await director.page.locator('[data-hub-decision-workspace]').waitFor({state:'visible',timeout:20000});
+   // Canonical Hub now redirects the old direction URL to the operations PO dossier.
+   await director.page.waitForURL(u=>u.pathname==='/admin/hub'&&
+    u.searchParams.get('branch')==='operations'&&u.searchParams.get('sel')==='po:'+env.G6_CANONICAL_PO_ID&&
+    u.searchParams.get('decision')==='review'&&u.searchParams.get('market')===MK.code,{timeout:20000});
+   await director.page.locator('[data-hub-po-v8]').waitFor({state:'visible',timeout:20000});
+   await director.page.locator('[data-hlc-purchase-only]').waitFor({state:'visible',timeout:20000});
+   check(await director.page.locator('[data-hlc-form="commitment"]').count()===0&&
+    await director.page.locator('[data-hlc-action="detach-line"]').count()===0,
+    'G6_COMMITMENT_DIRECTION_SURFACE_SCOPE');
+   const decisionBefore=await getState();
+   check(decisionBefore.order?.po_id===env.G6_CANONICAL_PO_ID&&decisionBefore.order?.po_status==='draft'&&
+    decisionBefore.decisions.length===0,'G6_COMMITMENT_OPEN_IS_READ_ONLY');
    await button.waitFor({state:'visible',timeout:20000});
    check(await button.isEnabled(),'G6_COMMITMENT_DIRECTION_ACTION_DISABLED');
    await humanClick(null,button);

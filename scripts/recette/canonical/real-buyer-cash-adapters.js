@@ -645,11 +645,12 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   attestRuntime:async({context})=>attestedRuntime(context),
   // Import only the authenticated, immutable failed-run artifact for this R1 continuation.
   importV44R1Checkpoint:async({checkpoint,context})=>{
-   const pinned={BUYER:'86d0f9cc13ef3e828e5e1b6c08ae88189eb27d05cd0a7b89c9acedaad2cdf0fb',RELAY_CASH:'fcb7c800937204e7cbcdc6158521629fe805512d0f7b2f05c325a199771e5593'};
+   const pinned={BUYER:'86d0f9cc13ef3e828e5e1b6c08ae88189eb27d05cd0a7b89c9acedaad2cdf0fb',RELAY_CASH:'fcb7c800937204e7cbcdc6158521629fe805512d0f7b2f05c325a199771e5593',HUB_PO:'51dc33d7ae19ebd223dbbef87ae9b58403e51145e18908eba3770b8ab639d552'};
+   const sourceRun=checkpoint.stage_id==='HUB_PO'?'47517625428':'47515746093';
    if(env.G6_V44_RESUME_SOURCE_RUN!=='47515746093'||SCENARIO!=='M01'||context.market!=='KM'||
      context.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4'||context.order_reference!=='KZSJS56'||
      context.staging_sha!=='7a942f25e08abcbaa678fee0aa1423a0e5470970'||context.db_fingerprint!=='8acbf99fef010c23eac7d252'||
-     !same(context,checkpoint)||checkpoint.source_run_id!=='47515746093'||checkpoint.verdict!=='PASS'||
+     !same(context,checkpoint)||checkpoint.source_run_id!==sourceRun||checkpoint.verdict!=='PASS'||
      checkpoint.attestation_origin!=='INDEPENDENT_CHROMIUM_POSTGRESQL'||!Object.hasOwn(pinned,checkpoint.stage_id)||
      checkpoint.evidence_path!==REPORT_PATH[checkpoint.stage_id]||checkpoint.evidence_sha256!==pinned[checkpoint.stage_id])
     throw Error('V44_R1_IMPORTED_CHECKPOINT_INVALID');
@@ -660,7 +661,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   },
   authenticateCheckpoint:async({checkpoint,context})=>{
    if(!['BUYER',...DOWNSTREAM_M01.slice(0,-1),...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(checkpoint.stage_id)||
-     (checkpoint.source_run_id!==String(env.GITHUB_RUN_ID)&&!(env.G6_V44_RESUME_SOURCE_RUN==='47515746093'&&checkpoint.source_run_id==='47515746093'&&['BUYER','RELAY_CASH'].includes(checkpoint.stage_id)))||
+     (checkpoint.source_run_id!==String(env.GITHUB_RUN_ID)&&!(env.G6_V44_RESUME_SOURCE_RUN==='47515746093'&&((checkpoint.source_run_id==='47515746093'&&['BUYER','RELAY_CASH'].includes(checkpoint.stage_id))||(checkpoint.source_run_id==='47517625428'&&checkpoint.stage_id==='HUB_PO'))))||
      checkpoint.evidence_path!==REPORT_PATH[checkpoint.stage_id])
     throw Error('G6_DYNAMIC_CROSS_RUN_REQUIRES_AUTHENTICATED_GITHUB_ARTIFACT');
    const saved=stageProofs.get(checkpoint.stage_id);

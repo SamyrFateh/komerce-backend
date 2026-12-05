@@ -11,7 +11,7 @@ jobs:
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      github.event.issue.title == '[staging-op] v44-r1-resume-KZSJS56'
+      github.event.issue.title == '[staging-op] v44-r1-resume-commitment-KZSJS56'
     concurrency:
       group: komerce-g6-canonical-real-transaction
       cancel-in-progress: false
@@ -49,17 +49,17 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --only-shell
-      - name: Restore only the four authenticated prior proof files
+      - name: Restore only the six authenticated prior proof files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931250576" > "$RUNNER_TEMP/r1-artifact.json"
-          jq -e '.id==15931250576 and .workflow_run.id==47515746093 and .workflow_run.head_sha=="7a942f25e08abcbaa678fee0aa1423a0e5470970" and .expired==false and .digest=="sha256:dc686bd33c0905f33e0b1a46e33214b5743c78f439b8bdacb1681cdf5b358ecd"' "$RUNNER_TEMP/r1-artifact.json"
-          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931250576/zip" > "$RUNNER_TEMP/r1-proof.zip"
-          echo "dc686bd33c0905f33e0b1a46e33214b5743c78f439b8bdacb1681cdf5b358ecd  $RUNNER_TEMP/r1-proof.zip" | sha256sum -c -
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931657448" > "$RUNNER_TEMP/r1-artifact.json"
+          jq -e '.id==15931657448 and .workflow_run.id==47517625428 and .workflow_run.head_sha=="7cb885afd0c6265c237cfd152ecfa926c1192f28" and .expired==false and .digest=="sha256:0f4e344c5e8d3bdd25f28c0cc770c1fd8aff29a75b9dfe3722c0e0aa462d9ac3"' "$RUNNER_TEMP/r1-artifact.json"
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931657448/zip" > "$RUNNER_TEMP/r1-proof.zip"
+          echo "0f4e344c5e8d3bdd25f28c0cc770c1fd8aff29a75b9dfe3722c0e0aa462d9ac3  $RUNNER_TEMP/r1-proof.zip" | sha256sum -c -
           mkdir -p test-results
-          unzip -q "$RUNNER_TEMP/r1-proof.zip" g6-dynamic-checkpoints/BUYER.json g6-dynamic-checkpoints/RELAY_CASH.json g6-p2-buyer-order/report.json g6-a-relay-cash/report.json -d test-results
+          unzip -q "$RUNNER_TEMP/r1-proof.zip" g6-dynamic-checkpoints/BUYER.json g6-dynamic-checkpoints/RELAY_CASH.json g6-dynamic-checkpoints/HUB_PO.json g6-p2-buyer-order/report.json g6-a-relay-cash/report.json g6-p3-kuyiyuk/evidence.json -d test-results
       - run: node scripts/recette/v44-r1-resume-kzsjs56.js
       - uses: actions/upload-artifact@v4
         if: always()
