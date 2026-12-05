@@ -35,7 +35,7 @@
       const lines = ($po.order_lines || []).map(($l, i) => {
         const $dl = (($dp || {}).lines || []).find($x => $x.order_ref === $l.order_ref && $x.product === $l.product);
         return { id: id + '-' + (i + 1), sku: key($l.product), qty: $l.expected, order: $l.order_ref, relay: $l.relais_code ?? null,
-          rail: RAIL[$l.requested_transport_rail] || null, good: $l.received, bad: $dl ? $dl.anomaly : 0, resolved: 0 };
+          rail: RAIL[$l.effective_transport_rail === undefined ? $l.requested_transport_rail : $l.effective_transport_rail] || null, good: $l.received, bad: $dl ? $dl.anomaly : 0, resolved: 0 };
       });
       const proof = {};
       if ($dp?.procurement_hub_ref) proof.engagement = $dp.procurement_hub_ref;
@@ -56,13 +56,13 @@
     const addUnits = ($row, n, state, boxId, labelled) => {
       const po = pos.find(p => uuidOfRef[p.id] === $row.purchase_order_id), l = lineOf($row);
       for (let i = 0; i < n; i++) units.push({ id: 'ART-' + String(++seq).padStart(4, '0'), po: po?.id, line: l?.id, sku: l?.sku, market: po?.market,
-        relay: $row.relais_code ?? l?.relay ?? null, rail: RAIL[$row.requested_transport_rail] || l?.rail || null,
+        relay: $row.relais_code ?? l?.relay ?? null, rail: $row.effective_transport_rail === undefined ? (RAIL[$row.requested_transport_rail] || l?.rail || null) : (RAIL[$row.effective_transport_rail] || null),
         state: i < labelled ? state : 'received', printed: i < labelled, box: boxId || null });
     };
     for (const [code, $d] of Object.entries(dossiers)) {
       for (const $b of $d.boxes || []) {
         const $first = ($b.contents || [])[0];
-        const rail = RAIL[$first ? $first.requested_transport_rail : $b.workshop?.rail] || null;
+        const rail = RAIL[$first ? ($first.effective_transport_rail === undefined ? $first.requested_transport_rail : $first.effective_transport_rail) : $b.workshop?.rail] || null;
         const relay = ($first ? $first.relais_code : $b.workshop?.relay) ?? null;
         boxes.push({ id: $b.reference, group: groupOf(code, relay, rail), state: $b.state === 'PACKED' || $b.state === 'DISPATCHED' ? 'sealed' : 'open',
           identified: true, weight: $b.gross_weight_kg ?? 0, verified: $b.state === 'PACKED' || $b.state === 'DISPATCHED', version: 0, ship: $b.shipment_ref || null, manifests: [] });

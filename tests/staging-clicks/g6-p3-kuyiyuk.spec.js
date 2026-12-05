@@ -233,6 +233,22 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
         const match=opts.find(x=>x.value&&/déjà associé/i.test(x.label));
         expect(match,'an existing supplier-to-product mapping is visible').toBeTruthy();
         await humanSelect(null,supplier,match.value);
+        const actualPrice=form.getByLabel('Prix unitaire réel',{exact:true});
+        const actualCurrency=form.getByLabel('Devise du prix réel (code à 3 lettres)',{exact:true});
+        if(await actualPrice.isVisible()){
+          // Explicit fixture quote only: never invent a vendor fact or change a catalogue mapping.
+          expect(process.env.G6_V44_RESUME_SOURCE_RUN).toBe('47515746093');
+          expect(CANONICAL&&!MULTI&&!M06&&MK.code==='KM'&&REF==='KZSJS56'&&orderId==='7051eb1c-1949-497e-85df-ad5e00b5dbc4').toBe(true);
+          expect(await actualPrice.isEditable()&&await actualCurrency.isEditable()).toBe(true);
+          expect(await actualPrice.inputValue()).toBe('');
+          expect(await actualCurrency.inputValue()).toBe('');
+          await humanFill(page,actualPrice,'10.00');
+          await humanFill(page,actualCurrency,'AED');
+          evidence.simulated_quote={unit_price:10,currency:'AED',supplier_id:match.value,source_run_id:'47515746093',order_id:orderId,provenance:'SIMULATED / STAGING ONLY — explicit test fixture, not supplier quotation',external_supplier_calls:0};
+          save();
+          expect(Number(await actualPrice.inputValue())).toBe(10);
+          expect(await actualCurrency.inputValue()).toBe('AED');
+        }
         await capture(page,'02-supplier-mapping-selected');
         const lineResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/purchasing/lines'&&r.request().method()==='POST',{timeout:30000});
         await humanClick(null,form.getByRole('button',{name:'Créer la ligne d’achat'}),{mutation:{path:'/api/purchasing/lines',statuses:ANY_STATUS}});

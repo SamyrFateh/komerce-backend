@@ -30,7 +30,8 @@ const ALLOCATION=env.G6_CANONICAL_ALLOCATION_ID;
 const SC=require('./canonical/multi-po').importScope(env,{po:PO,allocation:ALLOCATION});
 const sameSet=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const placementIdsOf=s=>s.placement.map(p=>p.placement_id);
-const BOXREF=M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
+const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&DIRECT;
+const BOXREF=M06?'G6-M06-COMBOX-'+REF:V44?env.G6_CANONICAL_BOX_REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
 const BOX=env.G6_CANONICAL_BOX_ID;
 const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
 const HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-M01-REMISE-TRANSITAIRE-'+REF;
@@ -224,7 +225,7 @@ async function gesture(actor,key,endpoint,button,validatePayload){
    r=>r.url()===url&&r.request().method()==='POST',{timeout}
   ).catch(()=>null);
   let pending=waitResponse(key==='handover-forwarder'?12000:30000);
-  await humanClick(null,button,{timeout:15000});
+  await humanClick(actor.page,button,{timeout:15000});
   let response=await pending;
   if(!response&&key==='handover-forwarder'&&count===0&&actor.blocked.length===0){
    // Never retry if PG recorded any transition, or a POST has been seen.
@@ -287,6 +288,54 @@ async function openTransport(page){
  await task.locator('button[type="submit"]').waitFor({state:'visible',timeout:25000});
  return task;
 }
+// R1 ends at the constituted Hub departure. R4 owns physical handover.
+async function nativeDeparture(actor,before,placementIds){
+ const {nativeHub,dossier,manualScan,nativePack,nativeDossier}=require('./g6-hub-kombox-direct-chromium');
+ const page=actor.page,frame=await nativeHub(page);
+ const d=await dossier(page),boxes=d.boxes.filter(x=>x.unit_id===BOX&&x.reference===BOXREF&&x.state==='PACKED');
+ check(boxes.length===1&&!boxes[0].shipment_ref&&boxes[0].contents?.length===1,'G6_SHIPMENT_V44_API_BOX_PRECONDITION');
+ const line=boxes[0].contents[0],relay=line.relais_code,rail=line.effective_transport_rail;
+ check(rail===require('../../services/hub-combox-destination-guard').effectiveRail(line.requested_transport_rail),'G6_SHIPMENT_V44_EFFECTIVE_RAIL_MISMATCH');
+ const mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail];
+ check(line.allocation_id===ALLOCATION&&Number(line.qty)===1&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
+ const group=[MK.code,relay,mode].join('|');
+ const labels=(await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[BOX])).rows;
+ check(labels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'G6_SHIPMENT_V44_FINAL_LABEL');
+ const qr=labels[0].qr_value;
+ await nativeDossier(frame,page,'ship:'+group);
+ await humanFill(page,frame.locator('[data-c14-reference]'),SHIPMENT);
+ const result=await gesture(actor,'open-shipment',API+'/boxes/shipment',frame.locator('[data-c14="shipment-open"]'),
+  b=>b?.reference===SHIPMENT&&Array.isArray(b.hub_unit_ids)&&b.hub_unit_ids.length===0&&Object.keys(b).length===2);
+ check(result.result?.reference===SHIPMENT&&result.result?.stage==='hub_ready'&&result.result?.hub_units===0,'G6_SHIPMENT_V44_OPEN_RESPONSE');
+ const opened=await readback();report.after_open=opened;save();checkLink(opened,BOX,placementIds);
+ check(opened.shipments.length===1&&opened.shipments[0].reference===SHIPMENT&&opened.shipments[0].stage==='hub_ready'&&opened.shipments[0].hub_draft===true&&opened.shipments[0].market_id===before.box[0].market_id&&opened.shipmentLinks.length===0&&opened.box[0].state==='PACKED'&&opened.shipmentEvents.length===1&&opened.shipmentEvents[0].event_type==='opened'&&opened.shipmentEvents[0].actor_id&&opened.shipmentEvents[0].payload?.hub_units?.length===0&&opened.parcelEvents.length===0,'G6_SHIPMENT_V44_EMPTY_OPEN_PG');
+ const shipmentId=opened.shipments[0].id;report.shipment_id=shipmentId;report.ui_generation='v44-r0';save();
+ const selected=frame.locator('[data-c14-select]');
+ await selected.locator('option[value='+JSON.stringify(SHIPMENT)+']').waitFor({state:'attached'});
+ if(await selected.inputValue()!==SHIPMENT)await humanSelect(page,selected,SHIPMENT);
+ await humanFill(page,frame.locator('[data-c14-scan]'),qr);
+ const attached=await gesture(actor,'attach-combox',API+'/boxes/'+BOX+'/shipment',frame.locator('[data-c14="shipment-attach"]'),
+  b=>b?.shipment_reference===SHIPMENT&&Object.keys(b).length===1);
+ check(attached.unit_id===BOX&&attached.shipment_id===shipmentId&&attached.shipment_reference===SHIPMENT&&attached.already_attached===false,'G6_SHIPMENT_V44_ATTACH_RESPONSE');
+ const linked=await readback();report.after_attach=linked;save();checkShipment(linked,shipmentId,'hub_ready');
+ checkLink(linked,BOX,placementIds);
+ check(linked.box[0].state==='PACKED'&&linked.shipmentEvents.length===2&&linked.shipmentEvents.some(e=>e.event_type==='box_attached'&&e.actor_id&&e.payload?.unit_id===BOX)&&linked.parcelEvents.length===0,'G6_SHIPMENT_V44_ATTACH_PG');
+ const linkedApi=await dossier(page);
+ check(linkedApi.boxes.filter(b=>b.unit_id===BOX&&b.reference===BOXREF&&b.shipment_ref===SHIPMENT&&b.shipment_stage==='hub_ready').length===1,'G6_SHIPMENT_V44_ATTACH_API');
+ await frame.locator('.dispatch-panel').first().getByText(BOXREF,{exact:true}).waitFor({state:'visible',timeout:20000});
+ // After packing, a group can disappear from the board's open-box lane. The all-workshops tile remains native and includes sealed boxes.
+ await nativeDossier(frame,page,'pack:all');
+ await manualScan(frame,page);
+ await humanFill(page,frame.locator('#boxScan'),qr);
+ await gesture(actor,'dispatch-box',API+'/boxes/'+BOX+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(BOXREF)+']'),
+  b=>b?.to_state==='DISPATCHED'&&b.box_qr_scan===qr&&b.label_applied_confirmed===true&&Object.keys(b).length===3);
+ const dispatched=await readback();report.after_dispatch=dispatched;save();checkShipment(dispatched,shipmentId,'hub_ready');checkLink(dispatched,BOX,placementIds);
+ check(dispatched.box[0].state==='DISPATCHED'&&dispatched.parcels[0].status==='preparation'&&dispatched.parcelItems.every(i=>Number(i.qty_shipped)===0)&&dispatched.parcelEvents.length===0&&dispatched.shipmentEvents.length===2&&dispatched.shipments[0].forwarder_name===null&&dispatched.shipments[0].transport_mode===null&&dispatched.custody.some(e=>e.event_type==='STATE_TRANSITION'&&e.from_state==='PACKED'&&e.to_state==='DISPATCHED'&&e.actor_id),'G6_SHIPMENT_V44_DISPATCH_PG');
+ const final=await dossier(page);
+ check(final.boxes.filter(b=>b.unit_id===BOX&&b.reference===BOXREF&&b.shipment_ref===SHIPMENT&&b.shipment_stage==='hub_ready'&&b.state==='DISPATCHED').length===1,'G6_SHIPMENT_V44_DISPATCH_API');
+ report.api_readback={box_id:BOX,box_ref:BOXREF,shipment_id:shipmentId,shipment_ref:SHIPMENT,stage:'hub_ready',state:'DISPATCHED'};
+ report.after=dispatched;await runtime();report.next_stage='R4_HANDOVER';report.verdict='G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER';save();
+}
 async function main(){
  let browser;
  try{
@@ -306,6 +355,7 @@ async function main(){
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_SHIPMENT_DB_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
+  if(V44)check(/^[A-Za-z0-9_.:-]{3,128}$/.test(BOXREF||''),'G6_SHIPMENT_V44_BOX_REFERENCE_REQUIRED');
   const before=await readback();checkLink(before,BOX,placementIdsOf(before));
   report.before=before;save();
   const partialId=env.G6_CANONICAL_PARTIAL_SHIPMENT_ID;
@@ -338,6 +388,7 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try{
+   if(V44){check(!partialId&&!partialPath,'G6_SHIPMENT_V44_PARTIAL_RECONCILIATION_REQUIRED');await nativeDeparture(actor,before,placementIds);return;}
    if(!partialId){
    let section=await openDetails(actor.page);
    let row=boxRow(section,actor.page);

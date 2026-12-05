@@ -23,7 +23,12 @@ const { join } = require('node:path');
 
 const FROZEN_SHA256 = 'ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc';
 const BRIDGE = Buffer.from('<script src="/dashboards/v44/bridge/r0.js"></script>');
-const HEADER_END = Buffer.from('</header>');
+const CURTAIN = Buffer.from('<style id="v44-r0-curtain">body{visibility:hidden!important}</style>');
+const START = Buffer.from('<meta charset="utf-8">');
+const END = Buffer.from('</html>');
+const DOMAINS = ['decision', 'operations', 'offer', 'records', 'management', 'administration'];
+const DESTINATIONS = ['pilot', 'commerce', 'action', 'ops', 'hub', 'shipping', 'relay', 'sourcing', 'catalog',
+  'stock', 'orders', 'clients', 'eco', 'cash', 'markets', 'users', 'settings', 'providers', 'docs', 'communications'];
 
 function v44Enabled(env = process.env) {
   return env.V44_FRONT === '1' && env.KOMERCE_ENV === 'staging' &&
@@ -35,10 +40,31 @@ function injectV44Bridge(frozen) {
     throw new Error('V44 frozen mockup hash mismatch');
   }
 
-  const index = frozen.indexOf(HEADER_END);
-  if (index === -1) throw new Error('V44 header missing');
-  const end = index + HEADER_END.length;
-  return Buffer.concat([frozen.subarray(0, end), BRIDGE, frozen.subarray(end)]);
+  const start = frozen.indexOf(START) + START.length;
+  const end = frozen.lastIndexOf(END);
+  if (start < START.length || end < start) throw new Error('V44 injection anchors missing');
+  return Buffer.concat([frozen.subarray(0, start), CURTAIN, frozen.subarray(start, end), BRIDGE, frozen.subarray(end)]);
+}
+
+function v44Policy(frozen, previous = '') {
+  const html = frozen.toString('utf8');
+  const modules = [...html.matchAll(/const integrated(?:Hub|Eco)Html="([A-Za-z0-9+/=]+)"/g)]
+    .map(match => Buffer.from(match[1], 'base64').toString('utf8'));
+  if (modules.length !== 2) throw new Error('V44 embedded modules missing');
+  const documents = [html, ...modules];
+  const hash = value => "'sha256-" + createHash('sha256').update(value.replace(/\r\n?/g, '\n')).digest('base64') + "'";
+  const scripts = documents.flatMap(document => [...document.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => hash(match[1])));
+  const handlers = documents.flatMap(document => [...document.matchAll(/\son[a-z]+="([^"\n]{1,2048})"/gi)]
+    .map(match => match[1]).filter(value => !value.includes('${') && !value.includes('<') && !value.includes('&')));
+  // These are the concrete handler values emitted by the frozen navigation templates.
+  handlers.push(...DOMAINS.map(id => "kmOpenDomain('" + id + "')"),
+    ...DESTINATIONS.map(id => "changePage('" + id + "')"));
+  const directives = String(previous || "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors 'none'")
+    .split(';').map(directive => directive.trim())
+    .filter(directive => directive && !/^(?:script-src(?:-elem|-attr)?|frame-src)(?: |$)/.test(directive));
+  directives.push("script-src 'self' " + [...new Set(scripts)].join(' '),
+    "script-src-attr 'unsafe-hashes' " + [...new Set(handlers.map(hash))].join(' '), "frame-src 'self'");
+  return directives.join('; ');
 }
 
 async function sendV44Admin(rootDir, res, next) {
@@ -48,12 +74,11 @@ async function sendV44Admin(rootDir, res, next) {
     res.setHeader('X-Admin-Generation', 'v44-r0');
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'private, no-store');
-    // Keep the existing Helmet policy and independently disable inline fixtures and embedded documents.
-    res.append('Content-Security-Policy', "script-src 'self'; script-src-attr 'none'; frame-src 'none'; object-src 'none'");
+    res.setHeader('Content-Security-Policy', v44Policy(frozen, res.getHeader('Content-Security-Policy')));
     return res.send(body);
   } catch (error) {
     return next(error);
   }
 }
 
-module.exports = { v44Enabled, injectV44Bridge, sendV44Admin };
+module.exports = { v44Enabled, injectV44Bridge, v44Policy, sendV44Admin };

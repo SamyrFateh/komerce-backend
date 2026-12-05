@@ -102,3 +102,17 @@ describe('security-guard-tokens', () => {
     expect(Array.from(aliases.requireOperationsRead.capabilityGuards)).toEqual(['requireMarketDelegatedCapability']);
   });
 });
+
+describe('Authentification dédiée du terminal de scan',()=>{
+  test('la garde authentifie sans accorder de droits admin ni capability implicite',()=>{
+    const result=require('../../scripts/lib/security-guard-tokens').tokens('terminal.authenticateTerminal');
+    expect(result.authn).toBe(true);
+    expect(result.authz).toBe(false);
+    expect(result.admin).toBe(false);
+    expect([...result.roles]).toEqual([]);
+  });
+  test('une fonction de nom voisin ne constitue pas une garde',()=>{
+    const result=require('../../scripts/lib/security-guard-tokens').tokens('terminal.authenticateTerminalOptional');
+    expect(result.authn).toBe(false);
+  });
+});

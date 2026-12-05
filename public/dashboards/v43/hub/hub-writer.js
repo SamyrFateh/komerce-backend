@@ -30,7 +30,11 @@
   const readAnomalies = id => ({method:'GET',url:po(id,'anomalies')});
   const reportAnomaly = (id,line,reason) => post(po(id,'lines/'+e(s(line))+'/anomaly'),{reason:s(reason),notify_clients:false});
   const resolveAnomaly = (id,incident,f) => post(po(id,'anomalies/'+e(s(incident))+'/resolve'),{reference:s(f.reference),action:s(f.action)});
-  const receivePackage = f => post('/api/scans/hub/receive', only({ reference: s(f.reference) }, f, ['tracking_ref', 'komerce_inbound_tag', 'location_ref']));
+  const receivePackage = f => post('/api/scans/hub/receive', {
+    ...only({ reference: s(f.reference) }, f, ['tracking_ref', 'komerce_inbound_tag', 'location_ref']),
+    ...(Array.isArray(f.contents) ? { contents: f.contents } : {}),
+  });
+  const readReceivable = () => ({ method: 'GET', url: '/api/scans/hub/receivable' });
   const readSupply = m => ({method:'GET',url:ops(m,'supply')});
   const readReceiptChecks = (m,id) => ({method:'GET',url:ops(m,'supply/receipt-checks')+'?'+new URLSearchParams({purchase_order_id:s(id)})});
   const receiptCheck = (m,f) => {
@@ -61,14 +65,22 @@
   const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), reference: s(f.reference) });
   const boxAttach = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/shipment'), { shipment_reference: s(f.shipment_reference) });
   const boxDetach = (m, unit) => post(ops(m, 'boxes/' + e(s(unit)) + '/detach'), {});
+  const boxKeys = new WeakMap();
   async function run(send, req) {
     let r;
-    try { r = await send(req.url, { method: req.method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req.body) }); }
+    try {
+      const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+      if (req.method === 'POST' && /^\/api\/admin\/workspaces\/operations\/market\/[^/]+\/boxes$/.test(req.url)) {
+        if (!boxKeys.has(req)) boxKeys.set(req, root.crypto.randomUUID());
+        headers['Idempotency-Key'] = boxKeys.get(req);
+      }
+      r = await send(req.url, { method: req.method, credentials: 'same-origin', headers, body: JSON.stringify(req.body) });
+    }
     catch (x) { return { ok: false, status: 0, code: null, message: 'Réseau indisponible : l’opération n’a pas été confirmée.' }; }
     let j = null; try { j = await r.json(); } catch (x) { j = null; }
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readReceivable, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -65,6 +65,28 @@ test('agent Hub : Hub, Documentation et Alertes terrain', async () => {
   setDb({ role: 'agent_hub' });
   expect((await get()).body.destinations).toEqual(['hub', 'docs', 'action']);
 });
+test('Hub central sans délégation : marchés actifs du tableau, aucune capacité synthétique', async () => {
+  setDb({ role: 'agent_hub', active: ['CM', 'KM'] });
+  const r = await get();
+  expect(r.status).toBe(200);
+  expect(r.body.central).toBe(false);
+  expect(r.body.markets).toEqual([{ market_code: 'CM', capabilities: [] }, { market_code: 'KM', capabilities: [] }]);
+  expect(r.body.destinations).toEqual(['hub', 'docs', 'action']);
+  expect(db.query.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
+});
+test('Hub avec délégation : ne projette pas les autres marchés actifs', async () => {
+  setDb({ role: 'agent_hub', active: ['CM', 'KM'], memberships: [{ market_code: 'KM', capability: 'operations.read' }] });
+  const r = await get();
+  expect(r.body.markets).toEqual([{ market_code: 'KM', capabilities: ['operations.read'] }]);
+  expect(r.body.destinations).toEqual(['hub', 'relay', 'docs', 'action']);
+  expect(db.query.mock.calls.some(([sql]) => String(sql).includes('FROM markets WHERE is_active = TRUE'))).toBe(false);
+});
+test('Hub sans marché actif : aucun marché inventé ; autres agents sans délégation inchangés', async () => {
+  setDb({ role: 'agent_hub' });
+  expect((await get()).body.markets).toEqual([]);
+  setDb({ role: 'agent_relais', active: ['KM'] });
+  expect((await get()).body.markets).toEqual([]);
+});
 test('agent relais : Relais et Caisse, affectation relais lue sur le serveur ; relais inactif = pas d\'affectation', async () => {
   setDb({ role: 'agent_relais', relais_id: 'r1', relay: { id: 'r1', name: 'Relais A', is_active: true, market_code: 'CM' } });
   const ok = await get();

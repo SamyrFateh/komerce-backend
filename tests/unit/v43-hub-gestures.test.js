@@ -280,3 +280,13 @@ test.each(['manual','whatsapp'])('confirmation %s : preuve et vendeur requis san
   fields['#v11Seller']='Vendeur constaté';
   expect(confirm().body).toEqual({purchase_proof_ref:'PIÈCE-1',seller_label:'Vendeur constaté'});
 });
+
+test('réception historique : transmet la ligne exacte, bloque un contexte périmé', () => {
+  const H = { pos: [{ id: 'P', reference: 'PO-1', market: 'KM' }] };
+  const payload = { reference: 'REC-1', contents: [{ purchase_order_id: 'P', product_sku_id: 'SKU', quantity: 1, evidence_code: 'QR' }] };
+  const receipt = { market: 'KM', id: 'P', current: () => true, payload };
+  expect(G.GESTURES['receive-legacy'](W, H, { receipt }, 'receive-legacy', 'PO-1'))
+    .toEqual([W.receivePackage(payload)]);
+  expect(() => G.GESTURES['receive-legacy'](W, H, { receipt: { ...receipt, id: 'OTHER' } }, 'receive-legacy', 'PO-1'))
+    .toThrow(/Contexte/);
+});

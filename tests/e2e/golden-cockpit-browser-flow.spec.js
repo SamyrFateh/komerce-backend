@@ -60,7 +60,7 @@ test.describe('Golden cockpit V4 — parcours guidé et preuves isolées',()=>{
     const state=await mount(page);
     await page.locator('#marketSelect').selectOption('KM');
     await page.locator('#createGolden').click();
-    expect(state.creates).toEqual([{marketCode:'KM'}]);
+    await expect.poll(()=>state.creates).toEqual([{marketCode:'KM'}]);
     await expect(page.locator('#wizardSetup')).toBeHidden();
     await expect(page.locator('#wizardStage')).toBeVisible();
     await expect(page.locator('#orderRef')).toHaveText('K-GOLDEN-BROWSER');
@@ -89,7 +89,7 @@ test.describe('Golden cockpit V4 — parcours guidé et preuves isolées',()=>{
     const state=await mount(page);
     await page.locator('#marketSelect').selectOption('CM');
     await page.locator('#createGolden').click();
-    expect(state.creates).toEqual([{marketCode:'CM'}]);
+    await expect.poll(()=>state.creates).toEqual([{marketCode:'CM'}]);
     await expect(page.locator('#wizardProofDetails')).not.toHaveAttribute('open');
     await expect(page.locator('#wizardTechnical')).not.toHaveAttribute('open');
     await page.locator('#wizardShowSteps').click();
@@ -101,7 +101,7 @@ test.describe('Golden cockpit V4 — parcours guidé et preuves isolées',()=>{
     await expect(page.locator('#openReal')).toHaveAttribute('href','/admin/hub-live');
     await page.locator('#wizardTechnical summary').click();
     await page.locator('#advance').click();
-    expect(state.advances).toBe(1);
+    await expect.poll(()=>state.advances).toBe(1);
     await page.locator('#refresh').click();
     await page.locator('#wizardProofDetails summary').click();
     await expect(page.locator('#backendEvidence')).toContainText(/matched/i);

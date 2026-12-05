@@ -880,6 +880,13 @@
       {
         "feature": "auth",
         "category": "middleware",
+        "declared": "middleware/scan-terminal-auth.js",
+        "resolvedPath": "middleware/scan-terminal-auth.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "auth",
+        "category": "middleware",
         "declared": "middleware/csrf-origin.js",
         "resolvedPath": "middleware/csrf-origin.js",
         "status": "resolved-in-technical-graph"
@@ -959,6 +966,13 @@
         "category": "tests",
         "declared": "tests/unit/auth.test.js",
         "resolvedPath": "tests/unit/auth.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "auth",
+        "category": "tests",
+        "declared": "tests/unit/scan-terminal-auth.test.js",
+        "resolvedPath": "tests/unit/scan-terminal-auth.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -1093,6 +1107,13 @@
         "declared": "services/credential-action-store.js",
         "resolvedPath": "services/credential-action-store.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "services",
+        "declared": "services/scanner-token-revocation-service.js",
+        "resolvedPath": "services/scanner-token-revocation-service.js",
+        "status": "resolved-on-disk-no-header"
       },
       {
         "feature": "auth-identity",
@@ -1260,6 +1281,13 @@
         "category": "tests",
         "declared": "tests/unit/credential-action-store.test.js",
         "resolvedPath": "tests/unit/credential-action-store.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "auth-identity",
+        "category": "tests",
+        "declared": "tests/unit/scanner-token-revocation-service.test.js",
+        "resolvedPath": "tests/unit/scanner-token-revocation-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -5836,6 +5864,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/hub.js",
+        "resolvedPath": "public/dashboards/v44/bridge/hub.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-boot.js",
         "resolvedPath": "public/dashboards/v43/v43-boot.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -7994,6 +8029,13 @@
         "category": "tests",
         "declared": "tests/unit/r0.test.js",
         "resolvedPath": "tests/unit/r0.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v44-hub-bridge.test.js",
+        "resolvedPath": "tests/unit/v44-hub-bridge.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -15292,6 +15334,13 @@
       },
       {
         "feature": "logistics",
+        "category": "docs",
+        "declared": "docs/architecture/SCAN_TERMINAL.md",
+        "resolvedPath": "docs/architecture/SCAN_TERMINAL.md",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
         "category": "utils",
         "declared": "utils/parcelSync.js",
         "resolvedPath": "utils/parcelSync.js",
@@ -15832,6 +15881,13 @@
       {
         "feature": "logistics",
         "category": "routes",
+        "declared": "routes/scan-terminal.js",
+        "resolvedPath": "routes/scan-terminal.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "logistics",
+        "category": "routes",
         "declared": "routes/carriers.js",
         "resolvedPath": "routes/carriers.js",
         "status": "resolved-in-technical-graph"
@@ -15905,6 +15961,27 @@
         "declared": "js/b-withdrawals.js",
         "resolvedPath": "public/boutique/js/b-withdrawals.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "logistics",
+        "category": "dash",
+        "declared": "scan/index.html",
+        "resolvedPath": "public/scan/index.html",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "dash",
+        "declared": "scan/scan.css",
+        "resolvedPath": "public/scan/scan.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "dash",
+        "declared": "scan/scan.js",
+        "resolvedPath": "public/scan/scan.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "logistics",
@@ -16688,6 +16765,20 @@
         "category": "tests",
         "declared": "tests/unit/scans.test.js",
         "resolvedPath": "tests/unit/scans.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/unit/scan-terminal-route.test.js",
+        "resolvedPath": "tests/unit/scan-terminal-route.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "logistics",
+        "category": "tests",
+        "declared": "tests/e2e/scan-terminal.spec.js",
+        "resolvedPath": "tests/e2e/scan-terminal.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -33129,6 +33220,12 @@
       },
       {
         "from": "logistics",
+        "to": "dashboard",
+        "raw": "dashboard (le terminal autonome réutilise les services de lecture étiquettes et de garde physique déjà utilisés par les espaces opérationnels, sans second writer)",
+        "resolved": true
+      },
+      {
+        "from": "logistics",
         "to": "auth-identity",
         "raw": "auth-identity (autorisation nominative de retrait exceptionnel — services/pickup-authorization-service.js:getActiveAuthorizationForUpdate/hasActiveAuthorization, jamais de requête directe sur user_pickup_authorizations, Lot 5)",
         "resolved": true
@@ -37236,6 +37333,14 @@
                 "targetFile": "utils/credential-session-guard.js"
               },
               {
+                "sourceFileId": "middleware/scan-terminal-auth.js",
+                "targetFile": "services/scanner-token-revocation-service.js"
+              },
+              {
+                "sourceFileId": "middleware/scan-terminal-auth.js",
+                "targetFile": "utils/credential-session-guard.js"
+              },
+              {
                 "sourceFileId": "middleware/auth-guest.js",
                 "targetFile": "utils/credential-session-guard.js"
               },
@@ -37293,6 +37398,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "middleware/scan-terminal-auth.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "middleware/csrf-origin.js",
                 "targetFile": "bootstrap/security.js"
               },
@@ -37334,6 +37443,10 @@
               },
               {
                 "sourceFileId": "tests/integration/auth-user-cache-real-db.test.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/scan-terminal-auth.test.js",
                 "targetFile": "db.js"
               },
               {
@@ -43854,6 +43967,10 @@
               },
               {
                 "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/scan-terminal.js"
+              },
+              {
+                "sourceFileId": "bootstrap/api-routes.js",
                 "targetFile": "routes/parcels.js"
               },
               {
@@ -44691,6 +44808,14 @@
                 "targetFile": "middleware/auth.js"
               },
               {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "middleware/scan-terminal-auth.js"
+              },
+              {
                 "sourceFileId": "routes/carriers.js",
                 "targetFile": "middleware/auth.js"
               },
@@ -44868,6 +44993,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "config/central-transit-roles.js"
+              },
+              {
                 "sourceFileId": "tests/integration/relay-shipment-receipt-postgres.test.js",
                 "targetFile": "services/operations-workspace.js"
               },
@@ -44878,7 +45007,7 @@
             ]
           }
         ],
-        "conformanceStatus": "OBSERVED_UNDECLARED"
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
       },
       {
         "from": "logistics",
@@ -45254,6 +45383,14 @@
                 "targetFile": "validators/index.js"
               },
               {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "middleware/rate-limit.js"
+              },
+              {
                 "sourceFileId": "routes/carriers.js",
                 "targetFile": "db.js"
               },
@@ -45496,6 +45633,10 @@
               {
                 "sourceFileId": "tests/unit/hub-operations.test.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "tests/unit/scan-terminal-route.test.js",
+                "targetFile": "db.js"
               }
             ]
           }
@@ -45586,6 +45727,10 @@
                 "targetFile": "middleware/require-market-delegated-capability.js"
               },
               {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "middleware/require-market-delegated-role.js"
               },
@@ -45603,6 +45748,10 @@
               },
               {
                 "sourceFileId": "tests/unit/market-transport-sale-rate-command.test.js",
+                "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/scan-terminal-route.test.js",
                 "targetFile": "services/market-delegation-service.js"
               }
             ]
@@ -45806,6 +45955,10 @@
                 "targetFile": "services/order-status-machine.js"
               },
               {
+                "sourceFileId": "routes/scan-terminal.js",
+                "targetFile": "services/verify-qr-collection.js"
+              },
+              {
                 "sourceFileId": "routes/pickup-secret.js",
                 "targetFile": "services/order-status-machine.js"
               },
@@ -45880,6 +46033,10 @@
               {
                 "sourceFileId": "tests/unit/parcels-route.test.js",
                 "targetFile": "utils/orderParcelLinkRules.js"
+              },
+              {
+                "sourceFileId": "tests/unit/scan-terminal-route.test.js",
+                "targetFile": "services/verify-qr-collection.js"
               }
             ]
           },
@@ -54958,7 +55115,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2655
+        "filesObserved": 2665
       },
       "boutique": {
         "filesObserved": 221,
@@ -54994,7 +55151,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 17,
-      "NON_RUNTIME_TEST": 19,
+      "NON_RUNTIME_TEST": 18,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -55235,21 +55392,6 @@
         "evidenceRole": "TEST_ONLY",
         "consumerKind": "business-feature",
         "providerKind": "business-feature",
-        "channels": [
-          "static-code"
-        ],
-        "couplingObserved": "business-file-import",
-        "policy": "non-runtime-evidence",
-        "exceptionRequired": false,
-        "exceptionReasons": []
-      },
-      {
-        "from": "logistics",
-        "to": "dashboard",
-        "family": "NON_RUNTIME_TEST",
-        "evidenceRole": "TEST_ONLY",
-        "consumerKind": "business-feature",
-        "providerKind": "business-transversal",
         "channels": [
           "static-code"
         ],
@@ -55555,7 +55697,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|MIXED|technical-foundation|business-feature|business-file-import": 1,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 6,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 4,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 3,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|unclassified|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-transversal|business-transversal|business-file-import": 1,
@@ -59625,11 +59767,6 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
-        "ref": "logistics -> dashboard",
-        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"logistics\" vers \"dashboard\""
-      },
-      {
-        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "loyalty -> logistics",
         "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"loyalty\" vers \"logistics\""
       },
@@ -59834,9 +59971,9 @@
     "summary": {
       "signals": 6,
       "debt": 6,
-      "expectedTopology": 47,
+      "expectedTopology": 46,
       "generatorLimitations": 12,
-      "classifiedCandidates": 65
+      "classifiedCandidates": 64
     }
   }
 }

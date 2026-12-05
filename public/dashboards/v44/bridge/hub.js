@@ -1,0 +1,464 @@
+/* V44 Hub: server projection and action dispatch for the frozen embedded engine. */
+(function () {
+  'use strict';
+
+  const READ_ONLY = new Set([
+    'view', 'open', 'close-tab', 'dir-back', 'dir-jump', 'drawer', 'drawer-mode', 'close-drawer',
+    'search', 'choice', 'v12-panel', 'v14-physical', 'v14-purchase', 'v21-management', 'v19-follow',
+    'dispatch-mode', 'pack-withdraw-mode', 'phone-toggle', 'phone-resume', 'hub-tab-focus',
+    'hub-tab-close', 'hub-tab-others', 'v44-hub-alerts',
+  ]);
+
+  async function fetchJson(url) {
+    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) {
+      const problem = await response.json().catch(() => ({}));
+      throw new Error(problem.error || problem.message || 'Lecture Hub indisponible (' + response.status + ').');
+    }
+    return response.json();
+  }
+
+  function replaceObject(target, source) {
+    for (const key of Object.keys(target)) delete target[key];
+    Object.assign(target, source);
+  }
+
+  window.KomerceV44Hub = async function connect() {
+    const G = window.V43HubGestures;
+    const W = window.V43HubWriter;
+    const adapter = window.V43HubAdapter;
+    const load = () => adapter.load(fetchJson, window.V42Adapter);
+    let blocked = true;
+    let requested = null;
+    let hydrated = false;
+
+    function applyScope(scope) {
+      if (scope === 'ALL' || S._hub.markets.includes(scope)) filter = scope;
+      if (filter !== 'ALL' && !S._hub.markets.includes(filter)) filter = S._context.market;
+    }
+
+    function project(fresh) {
+      if (!fresh._hub || fresh.denied || fresh.boardOnly) throw new Error('Dossier Hub indisponible pour cette session.');
+      replaceObject(product, fresh._product);
+      v36Orders.splice(0, v36Orders.length, ...fresh._upstream.orders);
+      replaceObject(v37Details, fresh._upstream.details);
+      S = fresh;
+      hubConsultation = fresh._context.consultation;
+      applyScope(requested || filter);
+      if (!hydrated) {
+        integratedHubScope = 'server|' + fresh.actor + '|' + filter;
+        hubTabRestore(integratedHubScope);
+        hydrated = true;
+      }
+      tabs = tabs.filter(hubTabAllowed);
+      if (view !== 'board' && !tabs.includes(view) && view !== 'management') view = 'board';
+      render();
+      const actorControl = $('#actor');
+      actorControl.replaceChildren(new Option(fresh._session.label || 'Profil connecté', S.actor));
+      actorControl.disabled = true;
+      document.querySelectorAll('[data-do="reset"], .demo').forEach(element => { element.hidden = true; });
+      const marketControl = $('#market');
+      if (marketControl) marketControl.disabled = true;
+    }
+
+    const reread = async () => project(await load());
+    const report = (message, error) => {
+      tell(message, error);
+    };
+    // Reuse the V43 contract controls inside the corresponding native V44 panels.
+    let auxiliaryBusy = false;
+    const departures = new Map();
+    const V = window.V43HubViews;
+    const findPo = id => S._hub.pos.find(p => p.reference === id && marketOK(p.market));
+    const message = result => (result.code ? result.code + ' · ' : '') + result.message;
+    const writable = () => !blocked && S._hub.canWrite && !hubConsultation;
+    const openPrint = url => window.frameElement.dispatchEvent(new window.parent.CustomEvent('v44-hub-print', { bubbles: true, detail: url }));
+    const field = (node, selector) => node.querySelector(selector)?.value || '';
+    const buttonFor = (node, selector) => node.querySelector(selector);
+    const setDataDo = (node, attribute, id = '') => {
+      for (const button of node.querySelectorAll('button[' + attribute + ']')) {
+        button.dataset.do = button.getAttribute(attribute);
+        button.dataset.id = id;
+      }
+    };
+
+    async function receipt(panel, target) {
+      panel.dataset.r1 = 'receipt';
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = 'Lecture du contrôle qualité…';
+      panel.replaceChildren(status);
+      const current = () => panel.isConnected && view === target.reference && marketOK(target.market);
+      try {
+        const supply = await W.run(fetch, W.readSupply(target.market));
+        if (!current()) return;
+        if (!supply.ok) throw new Error(message(supply));
+        if (supply.data?.market?.code !== target.market ||
+            typeof supply.data?.supplier_quality_v3_enabled !== 'boolean') {
+          throw new Error('Disponibilité du contrôle qualité non projetée.');
+        }
+        // The V3 reader itself is gated by this server feature flag. A disabled
+        // feature uses the existing legacy receipt contract, not a failed V3 call.
+        let legacy = supply.data.supplier_quality_v3_enabled === false;
+        if (!legacy) {
+          const eligibility = await W.run(fetch, W.readReceiptChecks(target.market, target.id));
+          if (!current()) return;
+          if (!eligibility.ok) throw new Error(message(eligibility));
+          if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
+          legacy = !eligibility.data.eligible;
+        }
+        let rows;
+        if (legacy) {
+          const receivable = await W.run(fetch, W.readReceivable());
+          if (!current()) return;
+          if (!receivable.ok) throw new Error(message(receivable));
+          const matches = (receivable.data?.purchase_orders || []).filter(po => po.purchase_order_id === target.id);
+          if (matches.length !== 1) throw new Error('PO absente ou ambiguë dans les réceptions à traiter.');
+          const active = matches[0].lines.filter(line => line.remaining_quantity > 0);
+          const skus = active.map(line => line.product_sku_id);
+          if (new Set(skus).size !== skus.length || active.some(line =>
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(line.product_sku_id || '') ||
+            !Number.isSafeInteger(line.remaining_quantity))) throw new Error('Variante ou quantité serveur non univoque.');
+          rows = active.map(line => ({ sku: line.product_sku_id, product: line.product_name, quantity: line.remaining_quantity }));
+        } else {
+          rows = V.receiptRows(supply.data, target);
+        }
+        if (!rows.length) throw new Error('Aucune quantité supplémentaire à contrôler.');
+        panel.innerHTML = V.receiptPanel(rows);
+        const submit = buttonFor(panel, '[data-quality-submit]');
+        submit.dataset.do = legacy ? 'receive-legacy' : 'receive-quality';
+        submit.dataset.id = target.reference;
+        function payload() {
+          const values = rows.map((row, i) => {
+            const line = panel.querySelector('[data-quality-row="' + i + '"]');
+            const proof = panel.querySelector('[data-quality-proof="' + i + '"]');
+            return {
+              choice: field(line, 'input[type=radio]:checked'), good: field(line, '[data-quality-good]'),
+              bad: field(line, '[data-quality-bad]'), confirmed: !!proof.querySelector('[data-quality-confirmed]')?.checked,
+              mode: field(proof, '[data-quality-mode]'), proof: field(proof, '[data-quality-code]'),
+            };
+          });
+          const checked = V.receiptPayload(rows, values, field(panel, '[data-quality-reference]').trim(),
+            !!panel.querySelector('[data-quality-physical]')?.checked);
+          if (!legacy) return checked;
+          if (checked.observations.some(observation => observation.rejected_quantity > 0)) {
+            throw new Error('La réception historique ne traite pas les articles en défaut.');
+          }
+          return {
+            reference: checked.reference,
+            contents: checked.observations.filter(observation => observation.received_quantity > 0).map(observation => ({
+              purchase_order_id: target.id,
+              product_sku_id: observation.product_sku_id,
+              quantity: observation.received_quantity,
+              evidence_method: observation.evidence_method,
+              ...(observation.evidence_code ? { evidence_code: observation.evidence_code } : {}),
+              ...(observation.evidence_ref ? { evidence_ref: observation.evidence_ref } : {}),
+            })),
+          };
+        }
+        panel.r1Context = () => ({ market: target.market, id: target.id, current, payload: payload() });
+        const sync = () => {
+          try { payload(); submit.disabled = !writable(); }
+          catch { submit.disabled = true; }
+        };
+        panel.addEventListener('input', sync);
+        panel.addEventListener('change', sync);
+        sync();
+      } catch (error) {
+        if (current()) status.textContent = error.message;
+      }
+    }
+
+    async function supplierReturns(labels, target) {
+      const holder = document.createElement('section');
+      holder.className = 'card';
+      holder.dataset.r1 = 'returns';
+      const current = () => holder.isConnected && view === target.reference && marketOK(target.market);
+      labels.before(holder);
+      const readChecks = () => W.run(fetch, W.readReceiptChecks(target.market, target.id));
+      const first = await readChecks();
+      if (!current()) return;
+      if (!first.ok || first.data?.eligible !== true) { holder.remove(); return; }
+      let rows;
+      try { rows = V.supplierReturnRows(first.data); }
+      catch (error) { holder.textContent = error.message; return; }
+      if (!rows.length) { holder.remove(); return; }
+      holder.innerHTML = V.supplierReturnPanel(rows);
+      const syncReturns = () => {
+        for (const row of holder.querySelectorAll('[data-return-row]')) {
+          const send = row.querySelector('[data-return-submit]');
+          if (!send) continue;
+          try {
+            V.supplierReturnPayload(rows[Number(row.dataset.returnRow)], field(row, '[data-return-ref]'),
+              field(row, '[data-return-qty]'), !!row.querySelector('[data-return-confirm]')?.checked);
+            send.disabled = !writable() || G.isBusy() || auxiliaryBusy;
+          } catch { send.disabled = true; }
+        }
+      };
+      holder.addEventListener('input', syncReturns);
+      holder.addEventListener('change', syncReturns);
+      syncReturns();
+      holder.addEventListener('click', async event => {
+        const button = event.target.closest('[data-return-submit]');
+        if (!button || !current() || !writable() || auxiliaryBusy || G.isBusy()) return;
+        const row = button.closest('[data-return-row]');
+        const source = rows[Number(row.dataset.returnRow)];
+        let payload;
+        try {
+          payload = V.supplierReturnPayload(source, field(row, '[data-return-ref]'), field(row, '[data-return-qty]'),
+            !!row.querySelector('[data-return-confirm]')?.checked);
+        } catch (error) { return report(error.message, true); }
+        auxiliaryBusy = true;
+        button.disabled = true;
+        try {
+          const result = await W.run(fetch, W.supplierReturn(target.market, source.line, payload));
+          if (!result.ok) {
+            if (!result.status || result.status >= 500) blocked = true;
+            return report(message(result), true);
+          }
+          try {
+            const readback = await readChecks();
+            if (!readback.ok) throw new Error(message(readback));
+            const confirmed = V.supplierReturnRows(readback.data).find(item => item.line === source.line);
+            if (!confirmed || confirmed.returned < source.returned + payload.quantity) throw new Error('Retour non confirmé.');
+            await reread();
+            report('Retour physique attesté et relu.');
+          } catch {
+            blocked = true;
+            report('Retour envoyé ; relecture non confirmée. Ne pas rejouer le geste.', true);
+          }
+        } finally {
+          auxiliaryBusy = false;
+          if (button.isConnected) button.disabled = false;
+        }
+      });
+    }
+
+    function departure(head, market) {
+      head.dataset.r1 = 'departure';
+      const panels = app.querySelectorAll('.dispatch-panel');
+      if (panels.length !== 2) return;
+      const nativeCreate = app.querySelector('[data-do="new-ship"]');
+      if (nativeCreate) nativeCreate.hidden = true;
+      const draw = () => {
+        const selected = departures.get(market) || '';
+        const parts = V.departurePanel({ ...S._hub, canWrite: writable() }, market, selected);
+        head.innerHTML = parts.create + parts.nav;
+        panels[0].innerHTML = parts.current;
+        panels[1].innerHTML = parts.available;
+        setDataDo(head, 'data-c14');
+        setDataDo(panels[1], 'data-c14');
+        head.querySelector('[data-c14-select]').addEventListener('change', event => {
+          departures.set(market, event.target.value);
+          draw();
+        });
+        for (const panel of [head, panels[1]]) {
+          panel.r1Departure = name => {
+            const reference = name === 'shipment-open' ? field(head, '[data-c14-reference]').trim() : selected;
+            const code = field(panels[1], '[data-c14-scan]');
+            return { market, reference, code, current: () => panel.isConnected && marketOK(market) &&
+              (name === 'shipment-open' ? field(head, '[data-c14-reference]').trim() === reference :
+                departures.get(market) === reference && field(panels[1], '[data-c14-scan]') === code) };
+          };
+        }
+      };
+      draw();
+    }
+
+    function mountContracts() {
+      if (!V || !S._hub) return;
+      const target = findPo(view);
+      if (target) {
+        const quality = app.querySelector('.receipt-work');
+        if (quality && !quality.dataset.r1 && writable()) void receipt(quality, target);
+        const labels = [...app.querySelectorAll('h2')].find(el => el.textContent.trim() === 'Étiquetage & vérification')?.closest('.card');
+        if (labels && !labels.dataset.r1) {
+          labels.dataset.r1 = 'labels';
+          labels.innerHTML = V.articleLabelPanel(S._hub, target, writable() && isAgent());
+          setDataDo(labels, 'data-c10', target.reference);
+          if (writable() && isAgent()) void supplierReturns(labels, target);
+        }
+        const work = app.querySelector('.v12work');
+        if (work && !work.dataset.r1 && !hubConsultation) {
+          work.dataset.r1 = 'purchase';
+          work.innerHTML = V.purchaseActions(S._hub, target.reference);
+        }
+      }
+      const head = app.querySelector('.dispatch-head');
+      const code = view.startsWith('ship:') ? view.slice(5).split('|')[0] : '';
+      if (head && !head.dataset.r1 && S._hub.markets.includes(code) && marketOK(code)) departure(head, code);
+      if (writable() && !app.querySelector('[data-r1-aux]')) {
+        const holder = document.createElement('template');
+        holder.innerHTML = V.gestures(S._hub);
+        const controls = holder.content.querySelector('[data-v43-gestures]');
+        if (!controls) return;
+        controls.dataset.r1Aux = '';
+        for (const button of controls.querySelectorAll('[data-w]')) {
+          button.dataset.do = 'aux-write';
+          button.dataset.id = button.dataset.w;
+        }
+        for (const link of controls.querySelectorAll('[data-print]')) link.dataset.do = 'aux-print';
+        app.append(controls);
+      }
+    }
+
+    async function auxiliary(name, button) {
+      const form = button.closest('[data-wform]');
+      if (!form) return;
+      const fields = Object.fromEntries([...form.querySelectorAll('[name]')].map(input => [input.name, input.value]));
+      const [code, id] = String(fields.target || '').split('|');
+      if (code && (!S._hub.markets.includes(code) || !marketOK(code))) return report('Marché hors du périmètre.', true);
+      const ops = {
+        receivePackage: () => W.receivePackage(fields),
+        receiptQuality: () => W.receiptQuality(code, fields.unit_id, { ...fields, purchase_order_id: id }),
+        physicalCode: () => W.physicalCode(fields),
+        issueBoxLabel: () => W.issueBoxLabel(code, id, fields),
+      };
+      if (!ops[name] || auxiliaryBusy || G.isBusy()) return;
+      auxiliaryBusy = true;
+      button.disabled = true;
+      try {
+        const result = await W.run(fetch, ops[name]());
+        if (!result.ok) {
+          if (!result.status || result.status >= 500) blocked = true;
+          return report(message(result), true);
+        }
+        try { await reread(); }
+        catch { blocked = true; return report('Enregistré par le serveur ; relecture impossible.', true); }
+        return report('Enregistré par le serveur ; lecture rafraîchie.');
+      } finally {
+        auxiliaryBusy = false;
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+
+    G.configure({
+      W, send: fetch.bind(window), reread, hub: () => S._hub,
+      invalidate: () => { blocked = true; },
+      otherBusy: () => blocked || auxiliaryBusy,
+    });
+
+    dirSeed = () => {};
+    save = () => {};
+    if (typeof v44SaveHub === 'function') {
+      v44SaveHub = event => {
+        event.preventDefault();
+        report('En cours de raccordement', true);
+      };
+    }
+    const nativeOpen = open;
+    open = id => { if (hubTabAllowed(id)) return nativeOpen(id); };
+    const nativeAction = action;
+    action = (name, id, button) => {
+      if (READ_ONLY.has(name)) return nativeAction(name, id, button);
+      if (!writable()) return report('Écriture indisponible dans cette session.', true);
+      if (name === 'aux-write') return auxiliary(id, button);
+      if (name === 'aux-print') {
+        const [code, ref] = String(button.closest('[data-wform]')?.querySelector('[name=target]')?.value || '').split('|');
+        if (S._hub.markets.includes(code) && marketOK(code) && ref) openPrint(W.printUrl(code, button.dataset.print, ref));
+        return;
+      }
+      if (name !== 'article-print' && name !== 'article-preview' && !G.has(name)) return report('Geste sans writer raccordé sur ce poste.', true);
+      const target = po(id);
+      if (target && !marketOK(target.market)) return report('PO hors du marché courant.', true);
+      const contract = { po, box, unit, $, tell: report, activeBox,
+        select: box => { activeByActor[S.actor] = box.id; packFilter = box.group; render(); } };
+      try {
+        if (name === 'engage' || name === 'v11-pay') {
+          const purchase = button?.closest('[data-r1="purchase"]');
+          if (!purchase?.isConnected || view !== id || !findPo(id)) throw new Error('Dossier d’achat modifié.');
+          contract.$ = selector => purchase.querySelector(selector);
+        }
+        if (name === 'receive-quality' || name === 'receive-legacy') {
+          const receipt = button?.closest('[data-r1="receipt"]');
+          if (!receipt?.isConnected || view !== id || !findPo(id)) throw new Error('Dossier de réception modifié.');
+          contract.receipt = receipt.r1Context();
+        }
+        if (name.startsWith('shipment-')) {
+          contract.departure = button.closest('.dispatch-head, .dispatch-panel').r1Departure(name);
+        }
+        if (name.startsWith('article-')) {
+          const poRef = id;
+          const currentPo = findPo(poRef);
+          const labelPanel = button.closest('[data-r1="labels"]');
+          if (!labelPanel || !labelPanel.isConnected) throw new Error('Contexte étiquetage modifié.');
+          const input = labelPanel.querySelector('#c10LabelScan');
+          const code = input?.value || '';
+          const allocation = button.dataset.allocation;
+          if (!currentPo) throw new Error('PO hors du dossier courant.');
+          if (name === 'article-print' || name === 'article-preview') {
+            if (!V.articleLabelRows(S._hub, currentPo).some(row => row.allocation === allocation && row.issued > 0)) return;
+            openPrint(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal');
+            return;
+          }
+          contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef, code,
+            current: () => labelPanel.isConnected && view === poRef && marketOK(currentPo.market) && (!input || input.value === code) };
+          id = allocation || '';
+        }
+      } catch (error) { return report(error.message, true); }
+      if (name === 'shipment-open') {
+        const { market, reference } = contract.departure;
+        contract.tell = (msg, error) => {
+          if (!error && S._hub.shipments.some(ship => ship.market === market && ship.reference === reference)) {
+            departures.set(market, reference);
+            const select = app.querySelector('[data-c14-select]');
+            if (select && marketOK(market)) {
+              select.value = reference;
+              select.dispatchEvent(new Event('change'));
+            }
+          }
+          report(msg, error);
+        };
+      }
+      return G.run(name, id, button, contract);
+    };
+    processPhoneScan = raw => {
+      if (!scannerEnabled || blocked || !S._hub?.canWrite || !isAgent()) return;
+      const code = String(raw || '').trim();
+      if (!code || !view.startsWith('pack:')) return report('Ouvrez l’atelier KOMBOX pour scanner.', true);
+      const current = activeBox();
+      if (!current || box(code)) {
+        const input = $('#boxScan');
+        if (!input) return report('Champ KOMBOX indisponible.', true);
+        input.value = code;
+        return action('identify-box', '');
+      }
+      const input = $('#unitScan');
+      if (!input) return report('Champ article indisponible.', true);
+      input.value = code;
+      return action(scannerMode === 'remove' ? 'scan-remove' : 'scan-unit', current.id);
+    };
+
+    window.addEventListener('v44-hub-context', event => {
+      if (event.detail?.type !== 'komerce-mock-context' || !S._hub) return;
+      requested = event.detail.market;
+      const previous = filter;
+      applyScope(requested);
+      if (previous !== filter) {
+        integratedHubScope = 'server|' + S.actor + '|' + filter;
+        hubTabRestore(integratedHubScope);
+      }
+      if (event.detail.hubDossier && hubTabAllowed(event.detail.hubDossier)) action('open', event.detail.hubDossier);
+      else {
+        tabs = tabs.filter(hubTabAllowed);
+        if (!tabs.includes(view)) view = 'board';
+        render();
+        if ($('#market')) $('#market').disabled = true;
+      }
+    });
+    requested = window.frameElement.dataset.hubMarket;
+    tabs = [];
+    view = 'board';
+    activeByActor = {};
+    packFilter = 'ALL';
+    await reread();
+    blocked = !S._hub.canWrite;
+    if (V) {
+      app.addEventListener('click', event => {
+        if (event.target.closest('[data-do="aux-print"]')) event.preventDefault();
+      });
+      new MutationObserver(mountContracts).observe(app, { childList: true });
+      mountContracts();
+    }
+  };
+})();
