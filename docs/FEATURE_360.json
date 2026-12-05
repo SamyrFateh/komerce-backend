@@ -56,7 +56,7 @@
     "healthy": 34,
     "attention": 6,
     "blocked": 0,
-    "businessDependencies": 355,
+    "businessDependencies": 356,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -468,6 +468,10 @@
       },
       "authority": "backend-core — tout changement de middleware d'authentification ou de politique de session doit etre valide par le proprietaire de auth",
       "invariants": [
+        {
+          "statement": "Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel.",
+          "test": "tests/unit/scan-terminal-auth.test.js"
+        },
         "toute route mutante passe par un middleware d'auth declare — jamais d'acces direct sans garde",
         "toute mutation portée par le cookie de session exige une Origin explicitement autorisée (AUTH-8b)",
         "staging/production utilisent exclusivement un cookie de session __Host- Secure, Path=/ et sans Domain (AUTH-8c)",
@@ -477,7 +481,7 @@
       "implementation": {
         "byCategory": {
           "middleware": {
-            "count": 7,
+            "count": 8,
             "files": [
               {
                 "declared": "middleware/auth-guest.js",
@@ -500,6 +504,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "middleware/scan-terminal-auth.js",
+                "resolvedPath": "middleware/scan-terminal-auth.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
                 "declared": "middleware/soft-auth.js",
                 "resolvedPath": "middleware/soft-auth.js",
                 "status": "resolved-in-technical-graph"
@@ -517,7 +526,7 @@
             ]
           },
           "tests": {
-            "count": 16,
+            "count": 17,
             "files": [
               {
                 "declared": "tests/integration/auth-user-cache-real-db.test.js",
@@ -585,6 +594,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/scan-terminal-auth.test.js",
+                "resolvedPath": "tests/unit/scan-terminal-auth.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/soft-auth.test.js",
                 "resolvedPath": "tests/unit/soft-auth.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -627,7 +641,7 @@
             ]
           }
         },
-        "totalFiles": 27,
+        "totalFiles": 29,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -1067,7 +1081,7 @@
             ]
           },
           "services": {
-            "count": 7,
+            "count": 8,
             "files": [
               {
                 "declared": "services/credential-action-store.js",
@@ -1100,6 +1114,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/scanner-token-revocation-service.js",
+                "resolvedPath": "services/scanner-token-revocation-service.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
                 "declared": "services/user-mutation-service.js",
                 "resolvedPath": "services/user-mutation-service.js",
                 "status": "resolved-in-technical-graph"
@@ -1107,7 +1126,7 @@
             ]
           },
           "tests": {
-            "count": 15,
+            "count": 16,
             "files": [
               {
                 "declared": "tests/e2e-api/auth-identity.pickup-authorization-staging.e2e.test.js",
@@ -1175,6 +1194,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/scanner-token-revocation-service.test.js",
+                "resolvedPath": "tests/unit/scanner-token-revocation-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/staging-hub-e2e-market-grant.test.js",
                 "resolvedPath": "tests/unit/staging-hub-e2e-market-grant.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -1202,7 +1226,7 @@
             ]
           }
         },
-        "totalFiles": 36,
+        "totalFiles": 38,
         "boutiqueManifest": "auth",
         "boutiqueFiles": {
           "count": 5,
@@ -11280,6 +11304,13 @@
           ]
         },
         {
+          "consumer": "logistics",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "consumer": "market-control-plane",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -19774,6 +19805,7 @@
       "perimeter": {
         "in": [
           "scan et operations colis",
+          "terminal autonome de scan : lecture seule par défaut, identité et périmètre relus, opérations physiques via les autorités existantes",
           "creation automatique de colis",
           "secrets de retrait",
           "retrait partiel parcel-scoped avec rotation one-shot du secret order-level",
@@ -19800,6 +19832,10 @@
       },
       "authority": "backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market",
       "invariants": [
+        {
+          "statement": "Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Le terminal ne possède aucun accès aux paiements.",
+          "test": "tests/unit/scan-terminal-route.test.js"
+        },
         {
           "statement": "Une commande IMPORT payée dont le fournisseur n est pas identifié ou dont les lignes d achat ne couvrent pas la quantité reste visible dans le dossier et le tableau global Hub comme sourcing requis ; les quantités à sourcer proviennent des lignes d achat effectives, jamais du stock ni de preuves physiques inventées. La reprise manuelle passe uniquement par le propriétaire purchasing.",
           "test": "tests/unit/hub-unsourced-order-dossier.test.js"
@@ -19903,7 +19939,7 @@
             ]
           },
           "dash": {
-            "count": 2,
+            "count": 5,
             "files": [
               {
                 "declared": "dashboards/admin/js/views/HubRelaisView.js",
@@ -19914,12 +19950,32 @@
                 "declared": "dashboards/admin/js/views/OrdersLogisticsView.js",
                 "resolvedPath": "public/dashboards/admin/js/views/OrdersLogisticsView.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scan/index.html",
+                "resolvedPath": "public/scan/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scan/scan.css",
+                "resolvedPath": "public/scan/scan.css",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scan/scan.js",
+                "resolvedPath": "public/scan/scan.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
           "docs": {
-            "count": 7,
+            "count": 8,
             "files": [
+              {
+                "declared": "docs/architecture/SCAN_TERMINAL.md",
+                "resolvedPath": "docs/architecture/SCAN_TERMINAL.md",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
               {
                 "declared": "docs/contract/INTERNATIONAL_SHIPMENT_CHAIN_V1_20261101.md",
                 "resolvedPath": "docs/contract/INTERNATIONAL_SHIPMENT_CHAIN_V1_20261101.md",
@@ -20063,7 +20119,7 @@
             ]
           },
           "routes": {
-            "count": 18,
+            "count": 19,
             "files": [
               {
                 "declared": "routes/auto-distribute-api.js",
@@ -20134,6 +20190,11 @@
                 "declared": "routes/relais.js",
                 "resolvedPath": "routes/relais.js",
                 "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "routes/scan-terminal.js",
+                "resolvedPath": "routes/scan-terminal.js",
+                "status": "resolved-on-disk-no-header"
               },
               {
                 "declared": "routes/scans.js",
@@ -20488,7 +20549,7 @@
             ]
           },
           "tests": {
-            "count": 116,
+            "count": 118,
             "files": [
               {
                 "declared": "scripts/recette/canonical/relay-receipt-scan.js",
@@ -20543,6 +20604,11 @@
               {
                 "declared": "tests/e2e/relay-spaces.spec.js",
                 "resolvedPath": "tests/e2e/relay-spaces.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/scan-terminal.spec.js",
+                "resolvedPath": "tests/e2e/scan-terminal.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -21031,6 +21097,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/scan-terminal-route.test.js",
+                "resolvedPath": "tests/unit/scan-terminal-route.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/scan-write-service.test.js",
                 "resolvedPath": "tests/unit/scan-write-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -21093,7 +21164,7 @@
             ]
           }
         },
-        "totalFiles": 232,
+        "totalFiles": 239,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -22109,6 +22180,13 @@
           ]
         },
         {
+          "provider": "dashboard",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
           "provider": "documents",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
@@ -22383,14 +22461,9 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 1,
+        "testOnlyRelations": 0,
         "compositionRootRelations": 0,
-        "details": [
-          {
-            "to": "dashboard",
-            "family": "NON_RUNTIME_TEST"
-          }
-        ]
+        "details": []
       },
       "boundaryHealth": {
         "status": "HEALTHY",

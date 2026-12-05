@@ -45,6 +45,7 @@ module.exports = {
   perimeter: {
     in: [
       'scan et operations colis',
+      'terminal autonome de scan : lecture seule par défaut, identité et périmètre relus, opérations physiques via les autorités existantes',
       'creation automatique de colis',
       'secrets de retrait',
       'retrait partiel parcel-scoped avec rotation one-shot du secret order-level',
@@ -102,6 +103,7 @@ module.exports = {
       'docs/doctrine/DOCTRINE_LOGISTICS_CONTROL_CHAIN.md',
       'docs/ops/NOTE_OPS_CALIBRATION_DENSITE_V5.md',
       'docs/contract/INTERNATIONAL_SHIPMENT_CHAIN_V1_20261101.md',
+      'docs/architecture/SCAN_TERMINAL.md',
     ],
     utils: [
       'utils/parcelSync.js',
@@ -185,6 +187,7 @@ module.exports = {
       'routes/client-tracking.js',
       'routes/tracking.js',
       'routes/scans.js',
+      'routes/scan-terminal.js',
       'routes/carriers.js',
       'routes/pickup-secret.js',
       'routes/parcel-label.js',
@@ -200,6 +203,9 @@ module.exports = {
       'js/b-withdrawals.js',
     ],
     dash: [
+      'scan/index.html',
+      'scan/scan.css',
+      'scan/scan.js',
       'dashboards/admin/js/views/HubRelaisView.js',
       'dashboards/admin/js/views/OrdersLogisticsView.js',
     ],
@@ -314,6 +320,8 @@ module.exports = {
       'tests/unit/routing.test.js',
       'tests/unit/transport-rails.test.js',
       'tests/unit/scans.test.js',
+      'tests/unit/scan-terminal-route.test.js',
+      'tests/e2e/scan-terminal.spec.js',
       'tests/unit/tracking.test.js',
       'tests/unit/transit-dashboard.test.js',
       'tests/unit/transitaire-api.test.js',
@@ -518,6 +526,7 @@ module.exports = {
       'orders (commande rattachée au colis ; HUB-001 ne lit que order_id/order_item_id/market_id/relais_id autoritatifs et ne les réassigne jamais)',
       'local-stock (lecture par SKU et marché des allocations consommées pour la réception directe au relais, sans Hub fictif)',
       'auth',
+      'dashboard (le terminal autonome réutilise les services de lecture étiquettes et de garde physique déjà utilisés par les espaces opérationnels, sans second writer)',
       'auth-identity (autorisation nominative de retrait exceptionnel — services/pickup-authorization-service.js:getActiveAuthorizationForUpdate/hasActiveAuthorization, jamais de requête directe sur user_pickup_authorizations, Lot 5)',
       'catalog',
       'notifications',
@@ -544,6 +553,8 @@ module.exports = {
   authority: 'backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market',
 
   invariants: [
+    { statement: 'Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Le terminal ne possède aucun accès aux paiements.',
+      test: 'tests/unit/scan-terminal-route.test.js' },
     { statement: 'Une commande IMPORT payée dont le fournisseur n est pas identifié ou dont les lignes d achat ne couvrent pas la quantité reste visible dans le dossier et le tableau global Hub comme sourcing requis ; les quantités à sourcer proviennent des lignes d achat effectives, jamais du stock ni de preuves physiques inventées. La reprise manuelle passe uniquement par le propriétaire purchasing.',
       test: 'tests/unit/hub-unsourced-order-dossier.test.js' },
     { statement: 'Relais live (lot 3, migration 364) : le contenu réellement expédié se lit Expédition → KOM-BOX → commandes → articles (attendu = placé en KOM-BOX de l\'expédition, manquant/reliquat, reçu, remis) ; la réception relais est attestée par un agent_relais article par article (attestation immuable, preuve obligatoire, uniquement ses propres articles, expédition au transport local), un écart ouvre un incident relay_agent traçable, et l\'étape relay_received découle des attestations de tous les articles attendus — ni admin ni agent_hub ne la posent (JOURNEY_RELAY_ATTESTATION_REQUIRED)',

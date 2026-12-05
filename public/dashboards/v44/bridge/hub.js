@@ -72,6 +72,7 @@
     const findPo = id => S._hub.pos.find(p => p.reference === id && marketOK(p.market));
     const message = result => (result.code ? result.code + ' · ' : '') + result.message;
     const writable = () => !blocked && S._hub.canWrite && !hubConsultation;
+    const openPrint = url => window.frameElement.dispatchEvent(new window.parent.CustomEvent('v44-hub-print', { bubbles: true, detail: url }));
     const field = (node, selector) => node.querySelector(selector)?.value || '';
     const buttonFor = (node, selector) => node.querySelector(selector);
     const setDataDo = (node, attribute, id = '') => {
@@ -89,14 +90,23 @@
       panel.replaceChildren(status);
       const current = () => panel.isConnected && view === target.reference && marketOK(target.market);
       try {
-        const [supply, eligibility] = await Promise.all([
-          W.run(fetch, W.readSupply(target.market)),
-          W.run(fetch, W.readReceiptChecks(target.market, target.id)),
-        ]);
+        const supply = await W.run(fetch, W.readSupply(target.market));
         if (!current()) return;
-        for (const result of [supply, eligibility]) if (!result.ok) throw new Error(message(result));
-        if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
-        const legacy = !eligibility.data.eligible;
+        if (!supply.ok) throw new Error(message(supply));
+        if (supply.data?.market?.code !== target.market ||
+            typeof supply.data?.supplier_quality_v3_enabled !== 'boolean') {
+          throw new Error('Disponibilité du contrôle qualité non projetée.');
+        }
+        // The V3 reader itself is gated by this server feature flag. A disabled
+        // feature uses the existing legacy receipt contract, not a failed V3 call.
+        let legacy = supply.data.supplier_quality_v3_enabled === false;
+        if (!legacy) {
+          const eligibility = await W.run(fetch, W.readReceiptChecks(target.market, target.id));
+          if (!current()) return;
+          if (!eligibility.ok) throw new Error(message(eligibility));
+          if (typeof eligibility.data?.eligible !== 'boolean') throw new Error('Éligibilité de réception non projetée.');
+          legacy = !eligibility.data.eligible;
+        }
         let rows;
         if (legacy) {
           const receivable = await W.run(fetch, W.readReceivable());
@@ -351,7 +361,7 @@
       if (name === 'aux-write') return auxiliary(id, button);
       if (name === 'aux-print') {
         const [code, ref] = String(button.closest('[data-wform]')?.querySelector('[name=target]')?.value || '').split('|');
-        if (S._hub.markets.includes(code) && marketOK(code) && ref) window.open(W.printUrl(code, button.dataset.print, ref), '_blank', 'noopener');
+        if (S._hub.markets.includes(code) && marketOK(code) && ref) openPrint(W.printUrl(code, button.dataset.print, ref));
         return;
       }
       if (name !== 'article-print' && name !== 'article-preview' && !G.has(name)) return report('Geste sans writer raccordé sur ce poste.', true);
@@ -366,18 +376,21 @@
           contract.departure = button.closest('.dispatch-head, .dispatch-panel').r1Departure(name);
         }
         if (name.startsWith('article-')) {
-          const currentPo = findPo(id);
-          const input = panel.querySelector('#c10LabelScan');
+          const poRef = id;
+          const currentPo = findPo(poRef);
+          const labelPanel = button.closest('[data-r1="labels"]');
+          if (!labelPanel || !labelPanel.isConnected) throw new Error('Contexte étiquetage modifié.');
+          const input = labelPanel.querySelector('#c10LabelScan');
           const code = input?.value || '';
           const allocation = button.dataset.allocation;
           if (!currentPo) throw new Error('PO hors du dossier courant.');
           if (name === 'article-print' || name === 'article-preview') {
             if (!V.articleLabelRows(S._hub, currentPo).some(row => row.allocation === allocation && row.issued > 0)) return;
-            window.open(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal', '_blank', 'noopener');
+            openPrint(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal');
             return;
           }
-          contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef: id, code,
-            current: () => panel.isConnected && view === id && (!input || input.value === code) };
+          contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef, code,
+            current: () => labelPanel.isConnected && view === poRef && marketOK(currentPo.market) && (!input || input.value === code) };
           id = allocation || '';
         }
       } catch (error) { return report(error.message, true); }
@@ -441,7 +454,6 @@
     if (V) {
       app.addEventListener('click', event => {
         if (event.target.closest('[data-do="aux-print"]')) event.preventDefault();
-
       });
       new MutationObserver(mountContracts).observe(app, { childList: true });
       mountContracts();

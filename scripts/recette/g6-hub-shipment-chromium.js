@@ -290,22 +290,19 @@ async function openTransport(page){
 }
 // R1 ends at the constituted Hub departure. R4 owns physical handover.
 async function nativeDeparture(actor,before,placementIds){
- const {nativeHub,dossier,manualScan,nativePack}=require('./g6-hub-kombox-direct-chromium');
+ const {nativeHub,dossier,manualScan,nativePack,nativeDossier}=require('./g6-hub-kombox-direct-chromium');
  const page=actor.page,frame=await nativeHub(page);
  const d=await dossier(page),boxes=d.boxes.filter(x=>x.unit_id===BOX&&x.reference===BOXREF&&x.state==='PACKED');
  check(boxes.length===1&&!boxes[0].shipment_ref&&boxes[0].contents?.length===1,'G6_SHIPMENT_V44_API_BOX_PRECONDITION');
- const line=boxes[0].contents[0],relay=line.relais_code,mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[line.requested_transport_rail];
+ const line=boxes[0].contents[0],relay=line.relais_code,rail=line.effective_transport_rail;
+ check(rail===require('../../services/hub-combox-destination-guard').effectiveRail(line.requested_transport_rail),'G6_SHIPMENT_V44_EFFECTIVE_RAIL_MISMATCH');
+ const mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail];
  check(line.allocation_id===ALLOCATION&&Number(line.qty)===1&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
  const group=[MK.code,relay,mode].join('|');
  const labels=(await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[BOX])).rows;
  check(labels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'G6_SHIPMENT_V44_FINAL_LABEL');
  const qr=labels[0].qr_value;
- const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
- await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
- await humanClick(page,frame.locator('[data-do="hub-review-tab"][data-id="operations"]'));
- const departure=frame.locator('[data-do="open"][data-id='+JSON.stringify('ship:'+group)+']');
- await departure.waitFor({state:'visible',timeout:20000});check(await departure.count()===1,'G6_SHIPMENT_V44_GROUP_AMBIGUOUS');
- await humanClick(page,departure);
+ await nativeDossier(frame,page,'ship:'+group);
  await humanFill(page,frame.locator('[data-c14-reference]'),SHIPMENT);
  const result=await gesture(actor,'open-shipment',API+'/boxes/shipment',frame.locator('[data-c14="shipment-open"]'),
   b=>b?.reference===SHIPMENT&&Array.isArray(b.hub_unit_ids)&&b.hub_unit_ids.length===0&&Object.keys(b).length===2);
@@ -326,7 +323,8 @@ async function nativeDeparture(actor,before,placementIds){
  const linkedApi=await dossier(page);
  check(linkedApi.boxes.filter(b=>b.unit_id===BOX&&b.reference===BOXREF&&b.shipment_ref===SHIPMENT&&b.shipment_stage==='hub_ready').length===1,'G6_SHIPMENT_V44_ATTACH_API');
  await frame.locator('.dispatch-panel').first().getByText(BOXREF,{exact:true}).waitFor({state:'visible',timeout:20000});
- await nativePack(frame,page,group);
+ // After packing, a group can disappear from the board's open-box lane. The all-workshops tile remains native and includes sealed boxes.
+ await nativeDossier(frame,page,'pack:all');
  await manualScan(frame,page);
  await humanFill(page,frame.locator('#boxScan'),qr);
  await gesture(actor,'dispatch-box',API+'/boxes/'+BOX+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(BOXREF)+']'),

@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        market_id, optional_supplier_id, order_or_purchase_order_id
  * @outputs       market_procurement_dossier, physical_trace
- * @depends       db, services/supplier-source-resolution.js, services/suppliers/provider-authority.js
+ * @depends       db, services/supplier-source-resolution.js, services/suppliers/provider-authority.js, services/hub-combox-destination-guard.js
  * @used-by       routes/hub.js, routes/admin-operations-workspace.js
  * @db-read       markets, orders, order_items, products, product_skus, product_suppliers, suppliers, purchase_lines, purchase_orders, purchase_order_authorizations, hub_authorization_grants, users, relais, v_purchase_line_progress, hub_purchase_allocations, hub_physical_units, hub_physical_unit_placements, hub_box_bags, hub_box_effective_placements, hub_custody_events, hub_scan_labels, order_delivery_waves, international_shipments, international_shipment_hub_units, parcels, parcel_items
  * @db-write      (none)
@@ -21,6 +21,7 @@
 const db = require('../db');
 const { hasEligibleSourceSql } = require('./supplier-source-resolution');
 const providerAuthority = require('./suppliers/provider-authority');
+const { effectiveRail } = require('./hub-combox-destination-guard');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HOUR = 3600 * 1000;
@@ -720,6 +721,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
       line_id: r.line_id, order_id: r.order_id, order_ref: r.order_ref, order_item_id: r.order_item_id,
       product: r.product_name, product_sku_id: r.product_sku_id,
       relais_code:r.relais_code??null, requested_transport_rail:r.requested_transport_rail??null,
+      effective_transport_rail: effectiveRail(r.requested_transport_rail),
       ordered: Number(r.ordered), confirmed: effective, received, missing: Math.max(effective - received, 0),
       anomaly: anomalyByLine.get(r.line_id) || 0,
       order_created_at: r.order_created_at || null,
@@ -782,6 +784,7 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     boxes.get(r.unit_id).contents.push({ order_id: r.order_id, order_ref: r.order_ref, line_id: r.purchase_line_id, qty: Number(r.quantity), bag_unit_id: r.bag_unit_id || null,
       allocation_id: r.allocation_id, issued_label_count: Number(r.issued_label_count || 0),
       purchase_order_id: r.purchase_order_id, requested_transport_rail: r.requested_transport_rail || null,
+      effective_transport_rail: effectiveRail(r.requested_transport_rail),
       relais_id: r.relais_id || null, relais_code: r.relais_code || null });
   }
 
@@ -819,7 +822,8 @@ async function getDossier({ marketId, supplierId = null, viewer = null, now = ne
     order_item_id: r.order_item_id, product_sku_id: r.product_sku_id,
     product: r.product_name || null, quantity: Number(r.quantity),
     issued_label_count:r.issued_label_count==null?null:Number(r.issued_label_count),
-    requested_transport_rail: r.requested_transport_rail || null, source_state: r.source_state || null,
+    requested_transport_rail: r.requested_transport_rail || null,
+    effective_transport_rail: effectiveRail(r.requested_transport_rail), source_state: r.source_state || null,
   }));
 
   // Bilan physique par PO (lecture seule, agrégation SQL indépendante de la pagination de `fillable`) :

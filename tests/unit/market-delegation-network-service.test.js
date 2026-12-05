@@ -23,6 +23,19 @@ function mockAuthz(db, { marketId = 'mkt-cm', marketCode = 'CM', assignmentId = 
     .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] });
 }
 
+function mockShortCode(db, { id = 'r1', marketId = 'mkt-cm', name = 'Relais Douala Centre', code = 'DO01' } = {}) {
+  db.query.mockImplementationOnce(async (sql, params) => {
+    expect(sql).toContain('SELECT id, name, short_code');
+    expect(params).toEqual([id, marketId]);
+    return { rows: [{ id, name, short_code: null }] };
+  }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [] })
+    .mockImplementationOnce(async (sql, params) => {
+      expect(sql).toContain('UPDATE relais SET short_code');
+      expect(params).toEqual([id, marketId, code]);
+      return { rows: [{ short_code: code }] };
+    });
+}
+
 describe('market-delegation network service — capabilities et audit', () => {
   test('création réussie insère le relais scopé au marché résolu et audite NETWORK_RELAIS_CREATED', async () => {
     const db = executor();
@@ -32,6 +45,7 @@ describe('market-delegation network service — capabilities et audit', () => {
       expect(params[0]).toBe('mkt-cm'); // market_id résolu serveur, jamais fourni par le client
       return { rows: [{ id: 'r1', market_id: 'mkt-cm', name: params[1], agent_name: params[2], phone: params[3], address: params[4], zone: null, hours: null, island: null, island_code: null, is_active: true, latitude: null, longitude: null, photo_url: null, created_at: '2026-09-09T00:00:00Z' }] };
     });
+    mockShortCode(db);
     db.query.mockImplementationOnce(async (sql, params) => {
       expect(sql).toMatch(/INSERT INTO market_delegation_audit/);
       expect(params[4]).toBe('NETWORK_RELAIS_CREATED');
@@ -45,6 +59,7 @@ describe('market-delegation network service — capabilities et audit', () => {
 
     expect(relais.id).toBe('r1');
     expect(relais.is_active).toBe(true);
+    expect(relais.short_code).toBe('DO01');
   });
 
   test('capability absente → 403, aucune écriture tentée', async () => {
@@ -111,6 +126,7 @@ describe('market-delegation network service — capabilities et audit', () => {
     mockAuthz(db, { capabilities: ['network.update'] });
     db.query.mockResolvedValueOnce({ rows: [{ id: 'r1', market_id: 'mkt-cm', is_active: false }] });
     db.query.mockResolvedValueOnce({ rows: [{ id: 'r1', market_id: 'mkt-cm', is_active: true }] });
+    mockShortCode(db);
     db.query.mockImplementationOnce(async (sql, params) => {
       expect(params[4]).toBe('NETWORK_RELAIS_ACTIVATED');
       return { rows: [] };
@@ -166,7 +182,9 @@ describe('network service — île obligatoire et rattachement agent -> relais',
       .rejects.toMatchObject({ code: 'NETWORK_ISLAND_CODE_INVALID' });
     db = executor();
     mockAuthz(db, { marketId: 'mkt-km', marketCode: 'KM', capabilities: ['network.create'] });
-    db.query.mockImplementationOnce(async (sql, params) => ({ rows: [{ id: 'r1', island_code: params[8] }] })).mockResolvedValueOnce({ rows: [] });
+    db.query.mockImplementationOnce(async (sql, params) => ({ rows: [{ id: 'r1', island_code: params[8], is_active: true, name: 'X' }] }));
+    mockShortCode(db, { marketId: 'mkt-km', name: 'X', code: 'XX01' });
+    db.query.mockResolvedValueOnce({ rows: [] });
     await expect(network.createRelais(db, { marketCode: 'KM', actorUserId: 'u1', name: 'X', agentName: 'Y', phone: '1', address: 'Z', islandCode: 'moheli' }))
       .resolves.toMatchObject({ island_code: 'MOHELI' });
   });
@@ -220,4 +238,42 @@ describe('network service — île obligatoire et rattachement agent -> relais',
     await expect(network.assignAgentToRelais(db, { marketCode: 'CM', relaisId: R, userId: 'nope', actorUserId: 'adm', actorRole: 'admin' }))
       .rejects.toMatchObject({ code: 'AGENT_ID_INVALID', status: 400 });
   });
+});
+
+test('gestion réseau : mise à jour autorisée d’un relais actif historique attribue son code réel, sans vague commerciale', async () => {
+  const db = executor();
+  mockAuthz(db, { capabilities: ['network.update'] });
+  const row = { id: 'r1', market_id: 'mkt-cm', name: 'Relais Douala Centre', phone: '1', address: 'Rue X', is_active: true, short_code: null };
+  db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [row] });
+  mockShortCode(db);
+  db.query.mockImplementationOnce(async (sql, params) => {
+    expect(sql).toMatch(/INSERT INTO market_delegation_audit/);
+    expect(params[4]).toBe('NETWORK_RELAIS_UPDATED');
+    return { rows: [] };
+  });
+  await expect(network.updateRelais(db, { marketCode: 'CM', relaisId: 'r1', actorUserId: 'u1', patch: {} }))
+    .resolves.toMatchObject({ short_code: 'DO01', name: row.name });
+});
+test('gestion réseau : code existant conservé après renommage, sans allocation supplémentaire', async () => {
+  const db = executor();
+  mockAuthz(db, { capabilities: ['network.update'] });
+  const row = { id: 'r1', market_id: 'mkt-cm', name: 'Relais Douala Centre', phone: '1', address: 'Rue X', is_active: true, short_code: 'DO01' };
+  db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [{...row, name: 'Relais Nouveau'}] })
+    .mockResolvedValueOnce({ rows: [] });
+  await expect(network.updateRelais(db, { marketCode: 'CM', relaisId: 'r1', actorUserId: 'u1', patch: { name: 'Relais Nouveau' } }))
+    .resolves.toMatchObject({ short_code: 'DO01', name: 'Relais Nouveau' });
+  expect(db.query.mock.calls.some(([sql]) => sql.includes('UPDATE relais SET short_code'))).toBe(false);
+});
+test('gestion réseau : réactivation explicite d’un relais déjà actif répare seulement son code absent', async () => {
+  const db = executor();
+  mockAuthz(db, { capabilities: ['network.update'] });
+  db.query.mockResolvedValueOnce({ rows: [{ id: 'r1', market_id: 'mkt-cm', is_active: true, short_code: null }] });
+  mockShortCode(db);
+  db.query.mockImplementationOnce(async (sql, params) => {
+    expect(params[4]).toBe('NETWORK_RELAIS_UPDATED');
+    return { rows: [] };
+  });
+  await expect(network.setRelaisActive(db, { marketCode: 'CM', relaisId: 'r1', actorUserId: 'u1', active: true }))
+    .resolves.toMatchObject({ short_code: 'DO01', is_active: true });
+  expect(db.query.mock.calls.some(([sql]) => sql.includes('UPDATE relais SET is_active'))).toBe(false);
 });

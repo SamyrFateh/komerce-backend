@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        express_app
  * @outputs       mounted_api_routes
- * @depends       routes/orders.js, routes/payments.js, routes/payments-mobile-money.js, routes/otp.js, routes/meta-whatsapp.js, routes/economic-engine.js, routes/boutique-suggestions.js, routes/catalog-product-detail.js, routes/shared-cart-saved.js, routes/integrations-aliexpress.js, routes/market-delegation-team.js, routes/market-delegation-cash-control.js, routes/market-delegation-network.js, routes/market-delegation-provider.js, routes/market-delegation-catalog.js, routes/market-delegation-session.js, routes/market-delegation-local-offer.js, routes/market-local-stock.js, routes/market-delegation-client-case.js, routes/market-delegation-settlement.js, routes/market-delegation-structure-event.js, routes/market-delegation-performance.js, routes/market-delegation-market-config.js, routes/admin-market-settlement.js, routes/admin-market-control-plane.js, routes/admin-order-360.js, routes/admin-client-360.js, routes/admin-product-360.js, routes/admin-supplier-360.js, routes/admin-providers-capabilities.js, routes/admin-operations-workspace.js, routes/admin-shipping-customs-workspace.js, routes/admin-catalog-workspace.js, routes/admin-finance-accounting-workspace.js, routes/admin-sourcing-workspace.js, routes/admin-pricing-workspace.js, routes/admin-action-center.js, routes/agent-action-center.js
+ * @depends       routes/orders.js, routes/payments.js, routes/payments-mobile-money.js, routes/otp.js, routes/meta-whatsapp.js, routes/economic-engine.js, routes/boutique-suggestions.js, routes/catalog-product-detail.js, routes/shared-cart-saved.js, routes/integrations-aliexpress.js, routes/market-delegation-team.js, routes/market-delegation-cash-control.js, routes/market-delegation-network.js, routes/market-delegation-provider.js, routes/market-delegation-catalog.js, routes/market-delegation-session.js, routes/market-delegation-local-offer.js, routes/market-local-stock.js, routes/market-delegation-client-case.js, routes/market-delegation-settlement.js, routes/market-delegation-structure-event.js, routes/market-delegation-performance.js, routes/market-delegation-market-config.js, routes/admin-market-settlement.js, routes/admin-market-control-plane.js, routes/admin-order-360.js, routes/admin-client-360.js, routes/admin-product-360.js, routes/admin-supplier-360.js, routes/admin-providers-capabilities.js, routes/admin-operations-workspace.js, routes/admin-shipping-customs-workspace.js, routes/admin-catalog-workspace.js, routes/admin-finance-accounting-workspace.js, routes/admin-sourcing-workspace.js, routes/admin-pricing-workspace.js, routes/admin-action-center.js, routes/agent-action-center.js, routes/scan-terminal.js
  * @db-write      none
  * @db-read       none
  * @used-by       server.js
@@ -80,6 +80,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const paymentsPaypalRouter = require('../routes/payments-paypal'); // Migration 079
   const paymentsMobileMoneyRouter = require('../routes/payments-mobile-money'); // Migration 169
   const scansRouter      = require('../routes/scans');
+  const scanTerminalRouter = require('../routes/scan-terminal');
   const financeRouter    = require('../routes/finance');
   const purchasingRouter = require('../routes/purchasing');
   const loyaltyRouter    = require('../routes/loyalty');
@@ -250,6 +251,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/payments/mobile-money', paymentsMobileMoneyRouter); // Migration 169 — avant /api/payments générique
   app.use('/api/payments',   paymentsRouter);
   app.use('/api/scans',      scansRouter);
+  app.use('/api/scan-terminal', scanTerminalRouter);
   app.use('/api/finance', (req, res) => {
     res.status(301).json({
       error:    'Endpoint déplacé',
