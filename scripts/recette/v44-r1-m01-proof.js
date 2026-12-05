@@ -22,7 +22,10 @@ const allowed=new Set([
  '.github/workflows/staging-v44-r1-proof.yml','docs/recette/v44/STATUS.md',
  'scripts/recette/v44-r1-m01-proof.js','scripts/recette/g6-hub-receiving-chromium.js',
  'scripts/recette/g6-hub-kombox-direct-chromium.js','scripts/recette/g6-hub-shipment-chromium.js',
- 'scripts/recette/canonical/real-buyer-cash-adapters.js'
+ 'scripts/recette/canonical/real-buyer-cash-adapters.js',
+ 'tests/staging-clicks/g6-p3-kuyiyuk.spec.js',
+ 'scripts/recette/v44-r1-resume-kzsjs56.js',
+ '.github/workflows/staging-v44-r1-resume-kzsjs56.yml'
 ]);
 function field(name){
  const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];

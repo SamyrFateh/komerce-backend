@@ -1,0 +1,79 @@
+name: V44 R1 — resume existing paid KZSJS56 (staging only)
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  resume:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] v44-r1-resume-KZSJS56'
+    concurrency:
+      group: komerce-g6-canonical-real-transaction
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_EXPECTED_DEPLOY_SHA: 7a942f25e08abcbaa678fee0aa1423a0e5470970
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      G6_CANONICAL_SCENARIO: M01
+      G6_TARGET_MARKET: KM
+      G6_V44_RESUME_SOURCE_RUN: '47515746093'
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+      E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium --only-shell
+      - name: Restore only the four authenticated prior proof files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931250576" > "$RUNNER_TEMP/r1-artifact.json"
+          jq -e '.id==15931250576 and .workflow_run.id==47515746093 and .workflow_run.head_sha=="7a942f25e08abcbaa678fee0aa1423a0e5470970" and .expired==false and .digest=="sha256:dc686bd33c0905f33e0b1a46e33214b5743c78f439b8bdacb1681cdf5b358ecd"' "$RUNNER_TEMP/r1-artifact.json"
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15931250576/zip" > "$RUNNER_TEMP/r1-proof.zip"
+          echo "dc686bd33c0905f33e0b1a46e33214b5743c78f439b8bdacb1681cdf5b358ecd  $RUNNER_TEMP/r1-proof.zip" | sha256sum -c -
+          mkdir -p test-results
+          unzip -q "$RUNNER_TEMP/r1-proof.zip" g6-dynamic-checkpoints/BUYER.json g6-dynamic-checkpoints/RELAY_CASH.json g6-p2-buyer-order/report.json g6-a-relay-cash/report.json -d test-results
+      - run: node scripts/recette/v44-r1-resume-kzsjs56.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-r1-resume-KZSJS56-${{ github.run_id }}
+          path: |
+            test-results/v44-r1-resume/
+            test-results/g6-dynamic-checkpoints/
+            test-results/g6-p2-buyer-order/report.json
+            test-results/g6-a-relay-cash/report.json
+            test-results/g6-p3-kuyiyuk/
+            test-results/g6-hub-commitment/
+            test-results/g6-hub-vendor-readiness/
+            test-results/g6-hub-vendor-simulation/
+            test-results/hub-v1-clicks/
+          if-no-files-found: warn
+          retention-days: 30
