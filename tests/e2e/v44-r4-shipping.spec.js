@@ -188,3 +188,40 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   ]);
   expect(reads).toBe(8);
 });
+
+test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', async ({ page }) => {
+  const root=join(__dirname,'../..');
+  const mockup=readFileSync(join(root,'docs/recette/v44/Komerce_V44_maquette.html'));
+  const workspace='/api/admin/workspaces/shipping-customs/market/KM', journey=workspace+'/international/INT-77';
+  let stage='customs_released', reads=0;
+  const writes=[];
+  await page.route('**/*',async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(path==='/admin')return route.fulfill({contentType:'text/html',
+      headers:{'Content-Security-Policy':v44Policy(mockup)},body:injectV44Bridge(mockup)});
+    if(/^\/dashboards\/(v44\/bridge\/r0|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+      return route.fulfill({contentType:'text/javascript',body:readFileSync(join(root,'public',path))});
+    if(path==='/api/market-delegation/session/capabilities')
+      return route.fulfill({json:{role:'agent_hub',destinations:['hub'],markets:[{market_code:'KM'}]}});
+    if(path===workspace)return route.fulfill({json:{transit:{ready:[],in_transit:[]}}});
+    if(path===workspace+'/international')return route.fulfill({json:{shipments:[{reference:'INT-77',stage}]}});
+    if(path===journey&&req.method()==='GET'){reads++;return route.fulfill({json:{shipment:{reference:'INT-77',stage,
+      customs_reference:'D-77',customs_paid_kmf:0},box_journey:{boxes:[]}}});}
+    if(path===journey+'/transition'&&req.method()==='POST'){
+      const body=req.postDataJSON();writes.push(body);stage=body.to_stage;
+      return route.fulfill({json:{ok:true,result:{reference:'INT-77',stage}}});
+    }
+    return route.abort();
+  });
+  await page.goto('http://v44-r4.test/admin#shippingMarket=KM&shipment=INT-77');
+  await page.getByRole('button',{name:'Manifestes & preuves'}).click();
+  await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
+  const form=page.locator('[data-wform=transition]');
+  await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
+  await form.locator('[name=to_stage]').selectOption('local_delivery');
+  await form.locator('[name=proof_ref]').fill('P-LOCAL');
+  await form.locator('[data-w=transition]').click();
+  await expect(form.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  expect(writes).toEqual([{to_stage:'local_delivery',proof_ref:'P-LOCAL'}]);
+  expect(reads).toBe(2);
+});

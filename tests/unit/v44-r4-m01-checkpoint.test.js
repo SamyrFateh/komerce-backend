@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
 const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
 const checkpoint = {
   order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
@@ -141,4 +141,21 @@ test('le checkpoint aval garde la filiation, le paiement unique et le nombre exa
   expect(db.query.mock.calls[0][0]).toContain('= $15::int');
   expect(db.query.mock.calls[0][0]).toContain('cash_confirmation_controls');
   expect(db.query.mock.calls[0][1].slice(-4)).toEqual(['arrived','shipped',1,4]);
+});
+
+test('douane M01 : création sans colis historique, lien, zéro confirmé, mainlevée et transport local distincts', () => {
+  expect(CUSTOMS_STEPS.map(s=>[s.key,s.from,s.to,s.role])).toEqual([
+    ['customs-create','arrived','arrived','admin'],['customs-link','arrived','arrived','admin'],
+    ['customs-amount','arrived','arrived','admin'],['customs-release','arrived','customs_released','admin'],
+    ['local-delivery','customs_released','local_delivery','agent_hub'],
+  ]);
+  expect(customsBody(CUSTOMS_STEPS[0],'2026-12-05')).toEqual({reference:'SIM-STAGING-DOU-KZSJS56',
+    shipment_date:'2026-12-05',cif_value_kmf:1000,parcel_refs:[]});
+  expect(customsBody(CUSTOMS_STEPS[1])).toEqual({customs_reference:'SIM-STAGING-DOU-KZSJS56',
+    proof_ref:'SIM-STAGING-R4-KZSJS56-customs-link'});
+  expect(customsBody(CUSTOMS_STEPS[2])).toEqual({amount_kmf:'0',proof_ref:'SIM-STAGING-R4-KZSJS56-customs-amount'});
+  expect(customsBody(CUSTOMS_STEPS[3])).toEqual({to_stage:'customs_released',proof_ref:'SIM-STAGING-R4-KZSJS56-customs-release'});
+  expect(customsBody(CUSTOMS_STEPS[4])).toEqual({to_stage:'local_delivery',proof_ref:'SIM-STAGING-R4-KZSJS56-local-delivery'});
+  expect(()=>customsBody(CUSTOMS_STEPS[0])).toThrow('CUSTOMS_DATE_REQUIRED');
+  expect(()=>customsBody({...CUSTOMS_STEPS[4]})).toThrow('UNKNOWN_CUSTOMS_STEP');
 });

@@ -296,9 +296,9 @@ function transportBody(step, alias) {
     ...(step.type === 'CARRIER_DEPARTED' ? { container_sealed: true } : {}) };
 }
 
-async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof, acceptedProof, handoffProof, completed }) {
+async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof, acceptedProof, handoffProof, completed, extension = null }) {
   const prior = TRANSPORT_STEPS.slice(0, completed);
-  const stage = prior.at(-1)?.to || 'handed_over';
+  const stage = extension?.stage || prior.at(-1)?.to || 'handed_over';
   const expectedScans = [
     { event_type: 'HUB_HANDOVER', proof_ref: hubProof },
     { event_type: 'CARRIER_ACCEPTED', proof_ref: acceptedProof },
@@ -321,17 +321,17 @@ async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof,
     [checkpoint.shipment_id])).rows;
   const shipment = rows[0], tracked = completed >= 2;
   requireProof(rows.length === 1 && shipment.stage === stage && shipment.transport_mode === 'sea' &&
-    shipment.customs_shipment_id == null &&
+    (shipment.customs_shipment_id ?? null) === (extension?.customsId ?? null) &&
     Object.keys(TRACKING).every(k => tracked ? shipment[k] === TRACKING[k] : shipment[k] == null) &&
     Boolean(shipment.departed_at) === (completed >= 5) && Boolean(shipment.arrived_at) === (completed >= 6),
   'V44_R4_TRANSPORT_SHIPMENT_DRIFT');
   if (completed >= 4) requireProof(isDeepStrictEqual(custody.at(-1).transport_evidence,
     { transport_mode: 'sea', ...TRACKING, container_sealed: true }), 'V44_R4_TRANSPORT_SEAL_DRIFT');
   const events = (await db.query(
-    "SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type IN ('stage_changed','tracking_updated') ORDER BY occurred_at,id",
+    "SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 AND event_type IN ('stage_changed','tracking_updated','customs_linked','customs_amount_confirmed') ORDER BY occurred_at,id",
     [checkpoint.shipment_id])).rows;
   const expectedEvents = [{ type: 'stage_changed', from: 'hub_ready', to: 'handed_over', proof: handoffProof, actor: custody[0].actor_id },
-    ...prior.filter(s => s.verb !== 'box-scan').map(s => ({ ...s, proof: transportProof(s), actor: actorId }))];
+    ...prior.filter(s => s.verb !== 'box-scan').map(s => ({ ...s, proof: transportProof(s), actor: actorId })), ...(extension?.events || [])];
   requireProof(events.length === expectedEvents.length && events.every((e,i) => {
     const x = expectedEvents[i]; return e.event_type === x.type && e.from_stage === x.from &&
       e.to_stage === x.to && e.proof_ref === x.proof && e.actor_id === x.actor;
@@ -343,6 +343,7 @@ async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof,
     : completed >= 3 ? 'loaded_awaiting_departure' : 'carrier_accepted';
   requireProof(api.shipment?.id === checkpoint.shipment_id && api.shipment.reference === checkpoint.shipment_ref &&
     api.shipment.stage === stage && api.shipment.transport_mode === 'sea' &&
+    (api.shipment.customs_shipment_id ?? null) === (extension?.customsId ?? null) &&
     Object.keys(TRACKING).every(k => api.shipment[k] === shipment[k]) &&
     api.hub_units?.length === 1 && unit.unit_id === checkpoint.box_id && unit.reference === checkpoint.box_ref &&
     unit.state === 'DISPATCHED' && unit.contents?.length === 1 && unit.contents[0].order_ref === REFERENCE &&
@@ -352,10 +353,11 @@ async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof,
     box.proofs.every((p,i) => p.event_type === custody[i].event_type && p.actor_id === custody[i].actor_id &&
       p.proof_ref === custody[i].proof_ref && (p.event_type !== 'CARRIER_DEPARTED' ||
       isDeepStrictEqual(p.transport,custody[i].transport_evidence))) &&
-    isDeepStrictEqual((api.events || []).filter(e => ['stage_changed','tracking_updated'].includes(e.event_type))
+    isDeepStrictEqual((api.events || []).filter(e => ['stage_changed','tracking_updated','customs_linked','customs_amount_confirmed'].includes(e.event_type))
       .map(({event_type,from_stage,to_stage,proof_ref,actor_id}) => ({event_type,from_stage,to_stage,proof_ref,actor_id})),events),
   'V44_R4_TRANSPORT_API_PG_DRIFT');
-  return { stage, custody, events, shipment };
+  return { stage, custody, events, shipment, customsProjection: { reference: api.shipment.customs_reference ?? null,
+    paid: api.shipment.customs_paid_kmf ?? null, status: api.shipment.customs_status ?? null } };
 }
 
 async function continueTransport({ env, page, blocked, db, checkpoint, runtime, url }) {
@@ -402,6 +404,126 @@ async function continueTransport({ env, page, blocked, db, checkpoint, runtime, 
     stage: after.stage, actor_id: actor.id, checkpoint, custody: after.custody, events: after.events };
 }
 
+
+const CUSTOMS_REF = 'SIM-STAGING-DOU-' + REFERENCE;
+const CUSTOMS_STEPS = Object.freeze([
+  { key: 'customs-create', kind: 'createCustoms', verb: 'create', from: 'arrived', to: 'arrived', role: 'admin' },
+  { key: 'customs-link', kind: 'linkCustoms', verb: 'link-customs', type: 'customs_linked', from: 'arrived', to: 'arrived', role: 'admin' },
+  { key: 'customs-amount', kind: 'customsAmount', verb: 'customs-amount', type: 'customs_amount_confirmed', from: 'arrived', to: 'arrived', role: 'admin' },
+  { key: 'customs-release', kind: 'transition', verb: 'transition', type: 'stage_changed', from: 'arrived', to: 'customs_released', role: 'admin' },
+  { key: 'local-delivery', kind: 'transition', verb: 'transition', type: 'stage_changed', from: 'customs_released', to: 'local_delivery', role: 'agent_hub' },
+]);
+function customsBody(step, date) {
+  requireProof(CUSTOMS_STEPS.includes(step), 'V44_R4_UNKNOWN_CUSTOMS_STEP');
+  if (step.verb === 'create') {
+    requireProof(/^\d{4}-\d{2}-\d{2}$/.test(date || ''), 'V44_R4_CUSTOMS_DATE_REQUIRED');
+    return { reference: CUSTOMS_REF, shipment_date: date, cif_value_kmf: 1000, parcel_refs: [] };
+  }
+  const proof_ref = transportProof(step);
+  if (step.verb === 'link-customs') return { customs_reference: CUSTOMS_REF, proof_ref };
+  if (step.verb === 'customs-amount') return { amount_kmf: '0', proof_ref };
+  return { to_stage: step.to, proof_ref };
+}
+
+async function customsSnapshot({ db, checkpoint, page, url, env, actor, completed, date }) {
+  const carrierRows = (await db.query(
+    "SELECT actor_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND box_unit_id=$2 AND event_type='CARRIER_ACCEPTED'",
+    [checkpoint.shipment_id,checkpoint.box_id])).rows;
+  requireProof(carrierRows.length === 1 && UUID.test(carrierRows[0].actor_id || ''), 'V44_R4_CUSTOMS_CARRIER_MISSING');
+  const records = (await db.query(
+    "SELECT c.id,c.reference,c.status,c.is_active,c.shipment_date::text AS shipment_date,c.cif_value_kmf,c.customs_paid_kmf,c.created_by,c.declared_by," +
+    "(SELECT count(*)::int FROM customs_shipment_parcels p WHERE p.shipment_id=c.id) AS legacy_count," +
+    "(SELECT count(*)::int FROM international_shipments s WHERE s.customs_shipment_id=c.id) AS link_count " +
+    "FROM customs_shipments c JOIN markets m ON m.id=c.market_id WHERE c.reference=$1 AND m.code='KM'",
+    [CUSTOMS_REF])).rows;
+  requireProof(records.length === (completed >= 1 ? 1 : 0), 'V44_R4_CUSTOMS_RECORD_COUNT');
+  const record = records[0], paid = completed >= 3;
+  if (record) requireProof(UUID.test(record.id || '') && UUID.test(record.created_by || '') &&
+    record.is_active === true && record.shipment_date === date && Number(record.cif_value_kmf) === 1000 &&
+    record.legacy_count === 0 && record.link_count === (completed >= 2 ? 1 : 0) &&
+    (paid ? record.status === 'declared' && record.customs_paid_kmf != null &&
+      Number(record.customs_paid_kmf) === 0 && record.declared_by === record.created_by
+      : record.status === 'pending' && record.customs_paid_kmf == null && record.declared_by == null) &&
+    (actor.role !== 'admin' || record.created_by === actor.id),
+  'V44_R4_CUSTOMS_RECORD_DRIFT');
+  const prior = CUSTOMS_STEPS.slice(0,completed);
+  const hubRows = (await db.query(
+    "SELECT actor_id FROM hub_box_custody_scans WHERE shipment_id=$1 AND box_unit_id=$2 AND event_type='HUB_HANDOVER'",
+    [checkpoint.shipment_id,checkpoint.box_id])).rows;
+  requireProof(hubRows.length === 1 && UUID.test(hubRows[0].actor_id || '') &&
+    (actor.role !== 'agent_hub' || actor.id === hubRows[0].actor_id), 'V44_R4_CUSTOMS_HUB_ACTOR_DRIFT');
+  const extension = { stage: prior.at(-1)?.to || 'arrived', customsId: completed >= 2 ? record.id : null,
+    events: prior.filter(s => s.type).map(s => ({ ...s, proof: transportProof(s),
+      actor: s.role === 'admin' ? record.created_by : hubRows[0].actor_id })) };
+  const physical = await transportSnapshot({ db, checkpoint, page, url, actorId: carrierRows[0].actor_id,
+    hubProof: env.G6_V44_R4_SCAN_PROOF_REF, acceptedProof: env.G6_V44_R4_ACCEPTED_PROOF_REF,
+    handoffProof: env.G6_V44_R4_HANDOFF_PROOF_REF, completed: TRANSPORT_STEPS.length, extension });
+  const expected = completed >= 2 ? CUSTOMS_REF : null;
+  requireProof(physical.customsProjection.reference === expected &&
+    physical.customsProjection.status === (completed >= 2 ? record.status : null) &&
+    (paid ? physical.customsProjection.paid != null && Number(physical.customsProjection.paid) === 0
+      : physical.customsProjection.paid == null), 'V44_R4_CUSTOMS_API_PG_DRIFT');
+  return { physical, record: record || null };
+}
+
+async function continueCustoms({ env, page, blocked, db, checkpoint, runtime, url }) {
+  const { humanFill, humanSelect, humanClick } = require('./canonical/actors/human-gestures');
+  const step = CUSTOMS_STEPS.find(s => s.key === env.G6_V44_R4_MODE);
+  requireProof(step && env.GITHUB_EVENT_NAME === 'issues', 'V44_R4_CUSTOMS_MODE_INVALID');
+  const proofs = [env.G6_V44_R4_SCAN_PROOF_REF,env.G6_V44_R4_ACCEPTED_PROOF_REF,env.G6_V44_R4_HANDOFF_PROOF_REF];
+  requireProof(proofs.every(p => REF.test(p || '') && p.length >= 3) && new Set(proofs).size === 3,
+    'V44_R4_CUSTOMS_PRIOR_PROOFS_REQUIRED');
+  const date = env.G6_V44_R4_CUSTOMS_DATE;
+  requireProof(/^\d{4}-\d{2}-\d{2}$/.test(date || ''), 'V44_R4_CUSTOMS_DATE_REQUIRED');
+  const me = await page.request.get('/api/auth/me', { maxRedirects: 0 }), actor = await me.json();
+  requireProof(me.ok() && actor.role === step.role && UUID.test(actor.id || ''), 'V44_R4_CUSTOMS_ACTOR_INVALID');
+  const completed = CUSTOMS_STEPS.indexOf(step);
+  const context = { db, checkpoint, page, url, env, actor, date };
+  const before = await customsSnapshot({ ...context, completed });
+  if (step.role === 'admin') {
+    const market = page.locator('#market');
+    await market.locator('option[value="KM"]').waitFor({ state: 'attached' });
+    if (await market.inputValue() !== 'KM') await humanSelect(page,market,'KM');
+    const nav = page.locator('#nav').getByRole('button',{name:/Expéditions/});
+    requireProof(await nav.count() === 1,'V44_R4_CUSTOMS_NAV_AMBIGUOUS');
+    await humanClick(page,nav);
+  }
+  await openProofPanel(page);
+  if (step.role === 'admin') {
+    const reader = page.locator('[data-wform="readJourney"]');
+    await humanFill(page,reader.locator('[name="reference"]'),checkpoint.shipment_ref);
+    await humanClick(page,reader.locator('[data-w="readJourney"]'));
+  }
+  await page.locator('[data-carrier-box=' + JSON.stringify(checkpoint.box_ref) + ']').waitFor({timeout:25000});
+  const form = page.locator('[data-wform="' + step.kind + '"]');
+  requireProof(await form.count() === 1 && (step.verb === 'create' ||
+    await form.locator('[name="reference"]').inputValue() === checkpoint.shipment_ref),
+    'V44_R4_CUSTOMS_FORM_SCOPE');
+  const body = customsBody(step,date);
+  const fields = step.verb === 'create' ? {customs_reference:body.reference,shipment_date:date,cif_value_kmf:String(body.cif_value_kmf)} : body;
+  for (const [field,value] of Object.entries(fields)) {
+    const control = form.locator('[name="' + field + '"]');
+    if (field === 'to_stage') await humanSelect(page,control,value);
+    else await humanFill(page,control,value);
+  }
+  await runtime();
+  requireProof(blocked.length === 0 && isDeepStrictEqual(await customsSnapshot({...context,completed}),before),
+    'V44_R4_CUSTOMS_PREWRITE_DRIFT');
+  const endpoint = step.verb === 'create' ? '/api/admin/workspaces/shipping-customs/market/KM/customs/shipments' : url + '/' + step.verb;
+  const response = await exactHandoverPost({ page, endpoint: BASE + endpoint,
+    button:form.locator('[data-w="' + step.kind + '"]'),body,blocked });
+  requireProof(response.status === (step.verb === 'create' ? 201 : 200) &&
+    (step.verb === 'create' ? response.result?.shipment?.reference === CUSTOMS_REF
+      : response.result?.reference === checkpoint.shipment_ref), 'V44_R4_CUSTOMS_HTTP_DRIFT');
+  const after = await customsSnapshot({...context,completed:completed+1});
+  requireProof(isDeepStrictEqual(after.physical.custody,before.physical.custody) &&
+    isDeepStrictEqual(after.physical.events.slice(0,before.physical.events.length),before.physical.events) &&
+    (!before.record || after.record.id === before.record.id) && blocked.length === 0, 'V44_R4_CUSTOMS_HISTORY_DRIFT');
+  await runtime();
+  return { verdict:'V44_R4_M01_CUSTOMS_STEP_API_PG_PASS',step:step.key,stage:after.physical.stage,
+    actor_id:actor.id,checkpoint,customs:after.record,events:after.physical.events };
+}
+
 async function main(env = process.env) {
   requireProof(env.GITHUB_REPOSITORY === 'SamyrFateh/komerce-backend' && env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER &&
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
@@ -413,7 +535,8 @@ async function main(env = process.env) {
   const transfer = mode === 'transition-handover';
   const carrier = mode === 'carrier-accept';
   const transport = TRANSPORT_STEPS.some(s => s.key === mode);
-  requireProof(mode === 'qualify' || (transport && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  const customs = CUSTOMS_STEPS.find(s => s.key === mode);
+  requireProof(mode === 'qualify' || ((transport || customs) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -436,6 +559,18 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
+    if (customs) {
+      browser = await chromium.launch({ headless: true });
+      const actor = customs.role === 'admin' ? await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_ADMIN_','admin') : await login(browser,'E2E_AGENT_HUB_', {readOnly:true});
+      const entry = new URL('/admin', BASE);
+      if (customs.role === 'agent_hub') entry.hash = new URLSearchParams({shippingMarket:'KM',shipment:r1.shipment_ref}).toString();
+      const navigation = await actor.page.goto(entry.href,{waitUntil:'domcontentloaded'});
+      requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0','V44_R4_NATIVE_CUSTOMS_UNAVAILABLE');
+      const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(r1.shipment_ref);
+      const result = await continueCustoms({env,...actor,db,checkpoint:r1,runtime,url});
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      return;
+    }
     if (transport) {
       browser = await chromium.launch({ headless: true });
       const { page, blocked } = await require('./g6-canonical-forwarder-chromium').login(browser);
@@ -510,4 +645,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody };
+module.exports = { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
