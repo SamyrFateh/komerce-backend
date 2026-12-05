@@ -70,7 +70,15 @@ async function main(){
    const ctx=await browser.newContext({baseURL:ORIGIN,viewport:{width:1440,height:900},serviceWorkers:'block'});
    await ctx.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url()),key=u.pathname+u.search;
-    if(u.origin!==ORIGIN){unexpected++;return route.abort();}
+    if(u.origin!==ORIGIN){
+     // The frozen HTML includes cosmetic Google fonts. Abort them locally;
+     // never allow an external request and never count a font GET as a business mutation.
+     const cosmetic=req.method()==='GET'&&(
+       (u.origin==='https://fonts.googleapis.com'&&u.pathname==='/css2'&&req.resourceType()==='stylesheet')||
+       (u.origin==='https://fonts.gstatic.com'&&req.resourceType()==='font'));
+     if(!cosmetic)unexpected++;
+     return route.abort();
+    }
     if(req.method()==='POST'){
      const e=expected[writes];let payload;try{payload=req.postDataJSON();}catch{}
      if(!e||u.pathname!==e.url||!isDeepStrictEqual(payload,e.payload)){unexpected++;return route.fulfill({status:409,json:{code:'PREFLIGHT_UNEXPECTED_POST'}});}
