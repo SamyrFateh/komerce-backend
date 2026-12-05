@@ -8167,6 +8167,20 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/unit/shipping-views.test.js",
+        "resolvedPath": "tests/unit/shipping-views.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-compact.test.js",
+        "resolvedPath": "tests/unit/v43-compact.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/unit/v43-writers.test.js",
         "resolvedPath": "tests/unit/v43-writers.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -54901,7 +54915,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2647
+        "filesObserved": 2649
       },
       "boutique": {
         "filesObserved": 221,
