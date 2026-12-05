@@ -74,6 +74,10 @@
       notice.textContent = pending;
       main.replaceChildren(head, notice);
     }
+    suppressProfilePreview();
+  }
+
+  function suppressProfilePreview() {
     const header = document.querySelector('body > header');
     header.querySelector('.tag').textContent = 'BACK-OFFICE · V44';
     header.querySelector('.profile').textContent = 'Profil connecté';
@@ -146,9 +150,65 @@
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
+    const integratedRoute = routeIntegrated;
+    routeIntegrated = () => page === 'shipping' ? null : integratedRoute();
+
+    const shippingPanels = new Map();
+    let shippingAssets;
+    function loadShippingAssets() {
+      shippingAssets ||= ['shipping-adapter', 'shipping-views', 'shipping-writer', 'shipping-boot']
+        .reduce((previous, name) => previous.then(() => new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = '/dashboards/v43/shipping/' + name + '.js';
+          script.dataset.embedded = 'true';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.append(script);
+        })), Promise.resolve());
+      return shippingAssets;
+    }
+
+    function projectSessionData() {
+      if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
+        suppressUnavailableData();
+        return;
+      }
+
+      // Keep the native heading and tabs. Replace the demonstration panel contents.
+      const nativePanel = main.querySelector('.tabs + .panel');
+      if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
+      nativePanel.dataset.v44ShippingMounted = 'true';
+      main.querySelectorAll(':scope > p.muted, :scope > .notice, :scope > .footer, :scope > .integrated-launch').forEach(element => element.remove());
+      for (const element of [...nativePanel.children]) {
+        if (element.tagName !== 'H2') element.remove();
+      }
+      suppressProfilePreview();
+
+      if (market === 'ALL' || !codes.includes(market)) {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Sélectionnez un marché pour ouvrir le poste.';
+        nativePanel.append(status);
+        return;
+      }
+      if (!shippingPanels.has(market)) {
+        const root = document.createElement('div');
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Chargement des expéditions…';
+        root.append(status);
+        const code = market;
+        shippingPanels.set(code, root);
+        loadShippingAssets()
+          .then(() => window.V43ShippingBoot.mount({ main: root, market: code, embedded: true }))
+          .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
+      }
+      nativePanel.append(shippingPanels.get(market));
+    }
+
     render();
-    suppressUnavailableData();
-    new MutationObserver(suppressUnavailableData).observe(main, { childList: true });
+    projectSessionData();
+    new MutationObserver(projectSessionData).observe(main, { childList: true });
     curtain.remove();
   }
 
