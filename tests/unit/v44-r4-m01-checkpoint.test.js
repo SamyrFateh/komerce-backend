@@ -1,0 +1,279 @@
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief An R4 read-only qualification is pinned to the R1 order, PO and physical shipment.
+ */
+'use strict';
+
+const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
+const checkpoint = {
+  order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
+  po_id: '030d87e1-ff8d-499d-9242-1def598a659c',
+  box_id: id(1), parcel_id: id(2), allocation_id: id(3), shipment_id: id(4),
+  box_ref: 'KB-1', shipment_ref: 'INT-1', stage: 'hub_ready', box_state: 'DISPATCHED',
+};
+const report = {
+  schema: 'komerce-v44-r1-proof/1', verdict: 'V44_R1_M01_HUB_CHROMIUM_API_PG_PASS_NOT_R4',
+  db_write: false, external_effects: false, production_permitted: false,
+  sha: 'a'.repeat(40), db_fingerprint: 'b'.repeat(24), checkpoint,
+};
+
+test('le checkpoint exige la certification R1 de la commande et de la PO exactes', () => {
+  expect(checkpointFromR1(report)).toBe(checkpoint);
+  expect(() => checkpointFromR1({ ...report, verdict: 'BLOCKED' })).toThrow('R1_CHECKPOINT_INVALID');
+  expect(() => checkpointFromR1({ ...report, checkpoint: { ...checkpoint, order_id: id(5) } })).toThrow('R1_CHECKPOINT_INVALID');
+});
+
+test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation absente ou ambiguë', async () => {
+  const row = { quantity: 1 };
+  const db = { query: jest.fn().mockResolvedValueOnce({ rows: [row] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [row, row] }) };
+  await expect(qualifyPostgres(db, checkpoint)).resolves.toBeUndefined();
+  expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
+  expect(db.query.mock.calls[0][0]).toContain("po.status = 'hub_received'");
+  expect(db.query.mock.calls[0][1]).toEqual([
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0, 0,
+  ]);
+  await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
+  await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
+});
+
+test('la lecture API confirme le même manifeste et refuse une remise déjà entamée', () => {
+  const box = { unit_id: id(1), reference: 'KB-1', status: { key: 'not_started' }, proofs: [] };
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'hub_ready' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [box] },
+  };
+  expect(() => qualifyApi(api, checkpoint)).not.toThrow();
+  expect(() => qualifyApi({ ...api, shipment: { ...api.shipment, id: id(5) } }, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
+  box.proofs.push({ event_type: 'HUB_HANDOVER' });
+  expect(() => qualifyApi(api, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
+});
+
+test('le premier scan autorise un seul POST dont le corps correspond exactement', () => {
+  const body = { event_type: 'HUB_HANDOVER', qr_code: 'ABCD2345', confirmed: true, proof_ref: 'PREUVE-1' };
+  const request = (method, payload) => ({ method: () => method, postDataJSON: () => payload });
+  expect(acceptHandoverPost(request('POST', { ...body }), body, false)).toBe(true);
+  expect(acceptHandoverPost(request('POST', body), body, true)).toBe(false);
+  expect(acceptHandoverPost(request('POST', { ...body, qr_code: 'WRONG' }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request('POST', { ...body, extra: true }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request('GET', body), body, false)).toBe(false);
+});
+
+test('la relecture du scan exige la preuve et l’acteur attestés par PostgreSQL', () => {
+  const scan = { actor_id: id(6), proof_ref: 'PREUVE-1' };
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'hub_ready' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [{ unit_id: id(1), reference: 'KB-1', status: { key: 'hub_handed_over' },
+      proofs: [{ event_type: 'HUB_HANDOVER', ...scan }] }] },
+  };
+  expect(() => qualifyApi(api, checkpoint, scan)).not.toThrow();
+  expect(() => qualifyApi(api, checkpoint, { ...scan, actor_id: id(7) })).toThrow('API_SCAN_PROOF_DRIFT');
+});
+
+test('la transition réclame le scan du bon acteur et refuse un payload de transport différent', async () => {
+  const prior = { actor_id: id(6), proof_ref: 'PREUVE-SCAN' };
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
+  await qualifyPostgres(db, checkpoint, prior);
+  expect(db.query.mock.calls[0][0]).toContain("c.event_type = 'HUB_HANDOVER' AND c.proof_ref = $10 AND c.actor_id = $11::uuid");
+  expect(db.query.mock.calls[0][1].slice(9, 11)).toEqual([prior.proof_ref, prior.actor_id]);
+  const body = { to_stage: 'handed_over', forwarder_name: 'Transitaire M01', transport_mode: 'air', proof_ref: 'PREUVE-REMISE' };
+  const request = payload => ({ method: () => 'POST', postDataJSON: () => payload });
+  expect(acceptHandoverPost(request({ ...body }), body, false)).toBe(true);
+  expect(acceptHandoverPost(request({ ...body, transport_mode: 'sea' }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request(body), body, true)).toBe(false);
+});
+
+test('la prise en charge conserve la remise Hub et exige un acteur transitaire distinct', async () => {
+  const handed = { ...checkpoint, stage: 'handed_over' };
+  const scan = { actor_id: id(6), proof_ref: 'PREUVE-HUB' };
+  const accepted = { actor_id: id(7), proof_ref: 'PREUVE-TRANSITAIRE' };
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
+  await qualifyPostgres(db, handed, scan);
+  expect(db.query.mock.calls[0][1].slice(-6)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1, 1]);
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'handed_over' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [{ unit_id: id(1), reference: 'KB-1', status: { key: 'carrier_accepted' },
+      proofs: [{ event_type: 'HUB_HANDOVER', ...scan }, { event_type: 'CARRIER_ACCEPTED', ...accepted }] }] },
+  };
+  expect(() => qualifyApi(api, handed, scan, accepted)).not.toThrow();
+  api.box_journey.boxes[0].proofs[1].actor_id = scan.actor_id;
+  expect(() => qualifyApi(api, handed, scan, { ...accepted, actor_id: scan.actor_id })).toThrow('API_CARRIER_PROOF_DRIFT');
+});
+
+
+test('la remise M01 respecte le rail effectif canonique et non le choix nullable du client', async () => {
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1, requested_transport_rail: null }] }) };
+  await expect(qualifyPostgres(db, checkpoint, null, 'sea')).resolves.toBeUndefined();
+  await expect(qualifyPostgres(db, checkpoint, null, 'air')).rejects.toThrow('V44_R4_EFFECTIVE_RAIL_DRIFT');
+});
+
+test('continuation maritime M01 : six étapes ordonnées et payloads bornés', () => {
+  expect(TRANSPORT_STEPS.map(s => [s.key,s.from,s.to,s.scans])).toEqual([
+    ['forwarder-received','handed_over','forwarder_received',2],
+    ['tracking','forwarder_received','forwarder_received',2],
+    ['carrier-loaded','forwarder_received','forwarder_received',2],
+    ['carrier-departed','forwarder_received','forwarder_received',3],
+    ['in-transit','forwarder_received','in_transit',4],
+    ['arrived','in_transit','arrived',4],
+  ]);
+  expect(transportBody(TRANSPORT_STEPS[1])).toEqual({
+    tracking_reference:'SIM-STAGING-TRK-KZSJS56',container_reference:'SIM-STAGING-CONT-KZSJS56',
+    bill_of_lading_ref:'SIM-STAGING-BL-KZSJS56',proof_ref:'SIM-STAGING-R4-KZSJS56-tracking',
+  });
+  expect(transportBody(TRANSPORT_STEPS[3],'ABCD2345')).toEqual({
+    event_type:'CARRIER_DEPARTED',qr_code:'ABCD2345',confirmed:true,container_sealed:true,
+    proof_ref:'SIM-STAGING-R4-KZSJS56-carrier-departed',
+  });
+  expect(() => transportBody(TRANSPORT_STEPS[2],'WRONG')).toThrow('BOX_ALIAS_INVALID');
+  expect(() => transportBody({...TRANSPORT_STEPS[3]},'ABCD2345')).toThrow('UNKNOWN_TRANSPORT_STEP');
+});
+test('le checkpoint aval garde la filiation, le paiement unique et le nombre exact de scans', async () => {
+  const db = { query: jest.fn().mockResolvedValue({rows:[{quantity:1,requested_transport_rail:null}]}) };
+  await qualifyPostgres(db,{...checkpoint,stage:'arrived'},{proof_ref:'P-HUB',actor_id:id(6)},'sea',4);
+  expect(db.query.mock.calls[0][0]).toContain('= $15::int');
+  expect(db.query.mock.calls[0][0]).toContain('cash_confirmation_controls');
+  expect(db.query.mock.calls[0][1].slice(-4)).toEqual(['arrived','shipped',1,4]);
+});
+
+test('douane M01 : création sans colis historique, lien, zéro confirmé, mainlevée et transport local distincts', () => {
+  expect(CUSTOMS_STEPS.map(s=>[s.key,s.from,s.to,s.role])).toEqual([
+    ['customs-create','arrived','arrived','admin'],['customs-link','arrived','arrived','admin'],
+    ['customs-amount','arrived','arrived','admin'],['customs-release','arrived','customs_released','admin'],
+    ['local-delivery','customs_released','local_delivery','agent_hub'],
+  ]);
+  expect(customsBody(CUSTOMS_STEPS[0],'2026-12-05')).toEqual({reference:'SIM-STAGING-DOU-KZSJS56',
+    shipment_date:'2026-12-05',cif_value_kmf:1000,parcel_refs:[]});
+  expect(customsBody(CUSTOMS_STEPS[1])).toEqual({customs_reference:'SIM-STAGING-DOU-KZSJS56',
+    proof_ref:'SIM-STAGING-R4-KZSJS56-customs-link'});
+  expect(customsBody(CUSTOMS_STEPS[2])).toEqual({amount_kmf:'0',proof_ref:'SIM-STAGING-R4-KZSJS56-customs-amount'});
+  expect(customsBody(CUSTOMS_STEPS[3])).toEqual({to_stage:'customs_released',proof_ref:'SIM-STAGING-R4-KZSJS56-customs-release'});
+  expect(customsBody(CUSTOMS_STEPS[4])).toEqual({to_stage:'local_delivery',proof_ref:'SIM-STAGING-R4-KZSJS56-local-delivery'});
+  expect(()=>customsBody(CUSTOMS_STEPS[0])).toThrow('CUSTOMS_DATE_REQUIRED');
+  expect(()=>customsBody({...CUSTOMS_STEPS[4]})).toThrow('UNKNOWN_CUSTOMS_STEP');
+});
+
+test('R4 relay snapshot rejects a missing/foreign staff assignment before any API or mutation', async()=>{
+  const {snapshot}=require('../../scripts/recette/v44-r4-relay-receipt');
+  const db={query:jest.fn().mockResolvedValue({rows:[]})};
+  const page={request:{get:jest.fn()}};
+  await expect(snapshot(db,page,checkpoint,id(6),false)).rejects.toThrow('V44_R4_RELAY_ORDER_SCOPE_DRIFT');
+  expect(page.request.get).not.toHaveBeenCalled();
+  expect(db.query.mock.calls[0][0]).toContain("u.relais_id=o.relais_id");
+  expect(db.query.mock.calls[0][0]).toContain("cash_confirmation_controls");
+});
+
+test('V35 pickup rejects any other order, extra unit or wrong scan count',()=>{
+  const {exactOrders}=require('../../scripts/recette/v44-r4-pickup');
+  const expected={id:checkpoint.order_id,reference:'KZSJS56',available:1,scanned:0};
+  expect(exactOrders([expected],checkpoint,0)).toBe(true);
+  expect(exactOrders([{...expected,scanned:1}],checkpoint,1)).toBe(true);
+  expect(exactOrders([expected,{...expected,id:id(8)}],checkpoint,0)).toBe(false);
+  expect(exactOrders([{...expected,available:2}],checkpoint,0)).toBe(false);
+  expect(exactOrders([{...expected,id:id(8)}],checkpoint,0)).toBe(false);
+  expect(exactOrders([expected],checkpoint,1)).toBe(false);
+});
+test('V35 pickup session writes cannot contain additional fields or duplicate requests',async()=>{
+  const {exactSessionPost}=require('../../scripts/recette/v44-r4-pickup');
+  let handler;
+  const blocked=[];
+  const request=body=>({method:()=> 'POST',postDataJSON:()=>body,url:()=> 'https://komerce-backend-production.up.railway.app/api/pickup/client-session/open'});
+  const route=body=>({request:()=>request(body),continue:jest.fn(),abort:jest.fn()});
+  const first=route({credential:'TEST2345'}),duplicate=route({credential:'TEST2345'}),extra=route({credential:'TEST2345',order_id:'other'});
+  const page={route:jest.fn(async(_,fn)=>{handler=fn}),unroute:jest.fn(),
+    waitForResponse:jest.fn(async()=>({status:()=>200,json:async()=>({sessionId:id(7)})}))};
+  await expect(exactSessionPost({page,tail:'/open',body:{credential:'TEST2345'},blocked,
+    gesture:async()=>{await handler(first);await handler(duplicate);await handler(extra)}})).rejects.toThrow('HTTP_UNCONFIRMED');
+  expect(first.continue).toHaveBeenCalledTimes(1);
+  expect(duplicate.abort).toHaveBeenCalledTimes(1);
+  expect(extra.abort).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(blocked)).not.toContain('TEST2345');
+  expect(page.unroute).toHaveBeenCalledTimes(1);
+});
+
+test('R4 cash does not confirm the customer payment again: final declaration, receipt, control are separate',()=>{
+ const {payload,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const destination=id(7);
+ expect(STEPS.map(s=>[s.key,s.role,s.state])).toEqual([
+  ['cash-declare','agent_relais','AWAITING_PROOF'],['cash-receive','finance','TO_CONTROL'],['cash-control','admin','CLOSED']]);
+ expect(payload(STEPS[0],destination,500)).toEqual({destination_id:destination,declared_currency:'KMF',declared_amount:500,reference:'SIM-STAGING-R4-KZSJS56-CASH'});
+ expect(payload(STEPS[1],destination,500)).toEqual({outcome:'received',received_amount:500,proof_ref:'SIM-STAGING-R4-KZSJS56-CASH-RECEIPT'});
+ expect(payload(STEPS[2],destination,500)).toEqual({controlled_kmf:500});
+ expect(()=>payload(STEPS[0],destination,0)).toThrow('PAYLOAD_INVALID');
+ expect(()=>payload(STEPS[0],destination,12.345)).toThrow('PAYLOAD_INVALID');
+ expect(()=>payload(STEPS[0],'wrong',500)).toThrow('PAYLOAD_INVALID');
+});
+test('R4 cash refuses missing paid-and-collected M01 before custody reads',async()=>{
+ const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
+ const db={query:jest.fn().mockResolvedValue({rows:[]})};
+ await expect(cashSnapshot(db,checkpoint,id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ expect(db.query).toHaveBeenCalledTimes(1);
+});
+
+test('R4 workflow runs the full logistics block, then pickup and cash, never an R1 step',()=>{
+ const {plan,MODES}=require('../../scripts/recette/v44-r4-run-phase');
+ const prefix='[staging-op] v44-r4-M01-KZSJS56 ';
+ expect(plan(prefix+'logistics')).toEqual(['prequalify-cash',...MODES.slice(0,16)]);
+ expect(plan(prefix+'prequalify-cash')).toEqual(['prequalify-cash']);
+ expect(plan(prefix+'pickup')).toEqual(['pickup']);
+ expect(plan(prefix+'cash')).toEqual(['cash-declare','cash-receive','cash-control']);
+ expect(plan(prefix+'carrier-departed')).toEqual(['carrier-departed']);
+ for(const bad of ['','full','logistics;echo x','pickup\n','scan-handover ','R1','../qualify'])expect(()=>plan(prefix+bad)).toThrow('MODE_INVALID');
+ expect(()=>plan('[staging-op] v44-r4-M01-other qualify')).toThrow('TITLE_INVALID');
+});
+test('R4 workflow rejects wrong runtime, database, order or verdict before accepting a proof',()=>{
+ const {validateProof,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const env={E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
+ const proof={verdict:verdict('tracking'),sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:'8acbf99fef010c23eac7d252',order_reference:'KZSJS56',step:'tracking'};
+ expect(()=>validateProof(proof,'tracking',env)).not.toThrow();
+ for(const wrong of [{sha:'b'.repeat(40)},{db_fingerprint:'other'},{order_reference:'other'},{step:'arrived'},{verdict:'PASS'}])
+  expect(()=>validateProof({...proof,...wrong},'tracking',env)).toThrow('PROOF_DRIFT');
+});
+
+test('OTP fixture requires explicit owner pickup phase on pinned staging order',()=>{
+ const {fixtureAllowed}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 pickup',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',G6_CANONICAL_ORDER_ID:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',G6_V44_R4_MODE:'pickup'};
+ expect(fixtureAllowed(env)).toBe(true);
+ for(const patch of [{KOMERCE_ENV:'production'},{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 logistics'},{G6_CANONICAL_ORDER_ID:'other'},{G6_V44_R4_MODE:'qualify'}])expect(fixtureAllowed({...env,...patch})).toBe(false);
+});
+
+test('R4 prequalification cash stops if the original paid shipment is absent',async()=>{
+ const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
+ const db={query:jest.fn().mockResolvedValue({rows:[]})};
+ await expect(cashSnapshot(db,checkpoint,id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ expect(db.query.mock.calls[0][0]).toContain("p.status='preparation'");
+ expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
+ expect(db.query).toHaveBeenCalledTimes(1);
+});
+
+test('consolidation only accepts three distinct ordered phase run IDs, not shell input',()=>{
+ const {parseRuns}=require('../../scripts/recette/v44-r4-consolidate');
+ expect(parseRuns('logistics: 123\npickup: 456\ncash: 789')).toEqual({logistics:'123',pickup:'456',cash:'789'});
+ for(const body of ['','logistics: 123\npickup: 123\ncash: 789','logistics: 123;ls\npickup: 456\ncash: 789','pickup: 456\nlogistics: 123\ncash: 789'])expect(()=>parseRuns(body)).toThrow('RUN_IDS_INVALID');
+});
+test('consolidation refuses partial or foreign manifests and mismatched pickup/cash chains',()=>{
+ const {manifestProofs,chain}=require('../../scripts/recette/v44-r4-consolidate');
+ const {verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const p={verdict:verdict('pickup'),sha,db_fingerprint,order_reference:'KZSJS56',checkpoint};
+ const m={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:'KZSJS56',sha,db_fingerprint,run_id:'456',verdict:'V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION',production_permitted:false,automatic_retry:false,requested:['pickup'],completed:[{mode:'pickup',verdict:p.verdict,file:'pickup.json'}]};
+ const input={manifest:m,proofs:{pickup:p},phase:'pickup',runId:'456',sha,checkpoint};
+ expect(()=>manifestProofs({...input,manifest:{...m,completed:[]}})).toThrow('MANIFEST_DRIFT');
+ expect(()=>manifestProofs({...input,manifest:{...m,run_id:'999'}})).toThrow('MANIFEST_DRIFT');
+ expect(()=>manifestProofs({...input,proofs:{pickup:{...p,checkpoint:{...checkpoint,box_id:id(8)}}}})).toThrow('CHECKPOINT_DRIFT');
+ const actors=[{id:id(6),role:'agent_relais'},{id:id(7),role:'finance'},{id:id(8),role:'admin'}];
+ const pre={isolated_cash:true,db_write:false,business_write:false,actors,amount_kmf:500};
+ const relay={stage:'relay_received',actor_id:id(6),relay_id:id(5),order_item_id:id(4),receipt:{expected_qty:1,received_qty:1,received_by:id(6),order_item_id:id(4)}};
+ const hand={actor_id:id(6),relay_id:id(5),order_status:'collected',collected_units:1,credential_recorded:false,session_id:id(9),session:{status:'CONSUMED',items:[{order_item_id:id(4)}]}};
+ const cash=Object.fromEntries(['cash-declare','cash-receive','cash-control'].map((k,i)=>[k,{actor_id:actors[i].id,amount_kmf:500,external_payment_executed:false,order_payment_repeated:false,deposit_ref:'KDP-77',state:['AWAITING_PROOF','TO_CONTROL','CLOSED'][i],balance_kmf:i===2?0:500}]));
+ expect(chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},cash).balance_kmf).toBe(0);
+ expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},cash)).toThrow('RELAY_PICKUP_DRIFT');
+ expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},{...cash,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
+});

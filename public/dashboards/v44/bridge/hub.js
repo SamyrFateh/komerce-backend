@@ -245,6 +245,12 @@
         const parts = V.departurePanel({ ...S._hub, canWrite: writable() }, market, selected);
         head.innerHTML = parts.create + parts.nav;
         panels[0].innerHTML = parts.current;
+        const handover = panels[0].querySelector('a[data-do="handover"]');
+        if (handover) {
+          const entry = new URL('/admin', window.parent.location.origin);
+          entry.hash = new URLSearchParams({ shippingMarket: market, shipment: selected }).toString();
+          handover.href = entry.href;
+        }
         panels[1].innerHTML = parts.available;
         setDataDo(head, 'data-c14');
         setDataDo(panels[1], 'data-c14');

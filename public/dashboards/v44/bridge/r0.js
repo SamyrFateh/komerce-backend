@@ -74,13 +74,17 @@
       notice.textContent = pending;
       main.replaceChildren(head, notice);
     }
+    suppressProfilePreview();
+  }
+
+  function suppressProfilePreview() {
     const header = document.querySelector('body > header');
     header.querySelector('.tag').textContent = 'BACK-OFFICE · V44';
     header.querySelector('.profile').textContent = 'Profil connecté';
     const selector = document.getElementById('role');
     selector.disabled = true;
     selector.onchange = null;
-    selector.replaceChildren(new Option(roles[role], role));
+    selector.replaceChildren(new Option(role === 'relay' ? 'Agent relais' : roles[role], role));
     document.getElementById('period').hidden = true;
     document.getElementById('exception-shortcut').hidden = true;
     document.querySelectorAll('.km-context-links').forEach(element => element.remove());
@@ -104,7 +108,9 @@
     for (const key of Object.keys(rights)) rights[key] = [];
     rights[profile] = destinations;
     role = profile;
-    const codes = [...new Set((caps.markets || []).map(entry => entry.market_code))]
+    const marketCodes = caps.role === 'agent_relais'
+      ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
+    const codes = [...new Set(marketCodes)]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
     const scopes = codes.length > 1 || !codes.length ? ['ALL', ...codes] : codes;
     // The frozen Hub iframe has no allow-popups. Open only its exact label GET
@@ -120,22 +126,43 @@
     allowedMarkets = () => scopes.slice();
     kmNavAllowed = key => destinations.includes(key);
     market = scopes[0];
-    page = destinations[0];
+    page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
     tab = '';
     record = null;
+    const entry = new URLSearchParams(location.hash.slice(1));
+    const requestedMarket = entry.get('shippingMarket');
+    const requestedShipment = entry.get('shipment');
+    const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
+      codes.includes(requestedMarket) && /^[A-Za-z0-9_-]{1,96}$/.test(requestedShipment || '');
+    if (hubHandover) {
+      market = requestedMarket;
+      page = 'shipping';
+    }
+
+    if (location.hash === '#cash' && destinations.includes('cash')) {
+      page = 'cash';
+      tab = 'Garde cash';
+    }
 
     for (const rows of [exceptions, refundRequests, workObjects, workEvents, control52, slSources, slRuns, cgFixtures, ccRows, v44Ledger]) {
       rows.length = 0;
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
     slContent = () => panel(pending, '');
+    const nativeFinance = financeV4;
+    financeV4 = () => {
+      if (!tab) tab = 'Garde cash';
+      return nativeFinance();
+    };
+    kcFinView = () => panel('Garde cash', '<div data-v44-custody></div>');
     // Install the same empty data adapter before either srcdoc module starts.
     const decodeModule = decoded;
     const showFrame = showIntegrated;
     let hubMode;
     showIntegrated = context => {
       if (context.kind === 'hub') {
-        const mode = page === 'hub' && ['admin', 'agent_hub', 'market_operator'].includes(caps.role);
+        const mode = page === 'relay' && caps.role === 'agent_relais' ? 'relay'
+          : page === 'hub' && ['admin', 'agent_hub', 'market_operator'].includes(caps.role) ? 'hub' : null;
         if (frames.hub && hubMode !== mode) {
           frames.hub.remove();
           delete frames.hub;
@@ -143,12 +170,29 @@
         hubMode = mode;
         showFrame(context);
         frames.hub.dataset.hubMarket = market;
+        if (mode === 'relay') {
+          document.getElementById('integrated-label').textContent = 'Comptoir Relais';
+          document.getElementById('integrated-description').textContent = '';
+        }
       } else {
         showFrame(context);
       }
     };
     decoded = source => {
-      const live = source === integratedHubHtml && hubMode;
+      if (source === integratedHubHtml && hubMode === 'relay') {
+        // Keep the embedded workstation's original markup and styles. Its V43
+        // controller supplies the server state before any relay controls render.
+        const dependencies = ['relay-views', 'relay-reader', 'relay-writer', 'relay-session', 'relay-reference', 'relay-adapter']
+          .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
+        return decodeModule(source)
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">' +
+            '<style>#scannerState { min-inline-size: 15em; white-space: nowrap; }</style></head>')
+          .replace(/<script>[\s\S]*?<\/script>/,
+          '<div id="other-actions"></div>' + dependencies +
+          '<script src="/dashboards/v43/hub/hub-render.js"></script>' +
+          '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script>');
+      }
+      const live = source === integratedHubHtml && hubMode === 'hub';
       const dependencies = live
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
@@ -156,9 +200,127 @@
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
+    const integratedRoute = routeIntegrated;
+    routeIntegrated = () => {
+      if (page === 'shipping') return null;
+      if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
+        return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
+      }
+      return integratedRoute();
+    };
+
+    const shippingPanels = new Map();
+    function loadScript(src, embedded = false) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        if (embedded) script.dataset.embedded = 'true';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+
+    let shippingContracts;
+    let transportAsset;
+    function loadShippingAssets(customs) {
+      shippingContracts ||= Promise.all(['shipping-adapter', 'shipping-writer', 'shipping-boot'].map(name =>
+        loadScript('/dashboards/v43/shipping/' + name + '.js', true)));
+      const controls = customs
+        ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
+        : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
+      return Promise.all([shippingContracts, controls]);
+    }
+
+    let customsAsset;
+    let custodyAsset;
+    function projectCustody() {
+      const root = main.querySelector('[data-v44-custody]');
+      if (!root || root.dataset.mounted) return;
+      root.dataset.mounted = 'true';
+      main.querySelectorAll(':scope > .notice, :scope > .footer, [data-v44="A5"]').forEach(node => node.remove());
+      suppressProfilePreview();
+
+      const code = market;
+      if (!codes.includes(code)) {
+        root.textContent = 'Sélectionnez un marché pour consulter la garde.';
+        return;
+      }
+      root.textContent = 'Lecture de la garde…';
+      custodyAsset ||= loadScript('/dashboards/canonical/js/finance-accounting-workspace.js');
+      custodyAsset.then(() => {
+        if (!root.isConnected) return;
+        return window.KomerceCanonicalFinanceAccountingWorkspace.mountCustodyActions({
+          root, document, fetch, marketCode: code,
+          confirm: window.confirm.bind(window), prompt: window.prompt.bind(window),
+          recoveryOptions: { storage: window.localStorage, locks: navigator.locks, uuid: () => crypto.randomUUID() },
+          onBusyChange: busy => {
+            if (!root.isConnected) return;
+            document.getElementById('market').disabled = busy;
+            document.getElementById('nav').inert = busy;
+            const tabs = main.querySelector('.tabs');
+            if (tabs) tabs.inert = busy;
+          },
+        });
+      }).catch(() => { if (root.isConnected) root.textContent = 'Garde indisponible ou accès refusé.'; });
+    }
+
+    function projectSessionData() {
+      if (page === 'relay') stage.querySelector('[data-v44="A5"]')?.remove();
+      if (page === 'cash' && tab === 'Garde cash' && !record && destinations.includes('cash')) {
+        projectCustody();
+        return;
+      }
+      if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
+        suppressUnavailableData();
+        return;
+      }
+
+      // Keep the native heading and tabs. Replace the demonstration panel contents.
+      const nativePanel = main.querySelector('.tabs + .panel');
+      if (!nativePanel || nativePanel.dataset.v44ShippingMounted) return;
+      nativePanel.dataset.v44ShippingMounted = 'true';
+      main.querySelectorAll(':scope > p.muted, :scope > .notice, :scope > .footer, :scope > .integrated-launch').forEach(element => element.remove());
+      for (const element of [...nativePanel.children]) {
+        if (element.tagName !== 'H2') element.remove();
+      }
+      suppressProfilePreview();
+
+      if (market === 'ALL' || !codes.includes(market)) {
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Sélectionnez un marché pour ouvrir le poste.';
+        nativePanel.append(status);
+        return;
+      }
+      const reference = hubHandover && market === requestedMarket ? requestedShipment : undefined;
+      if (caps.role === 'agent_hub' && !reference) {
+        suppressUnavailableData();
+        return;
+      }
+      const customs = tab === 'En douane' && !reference;
+      const panelKey = customs ? market + ':customs' : market;
+      if (!shippingPanels.has(panelKey)) {
+        const root = document.createElement('div');
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Chargement des expéditions…';
+        root.append(status);
+        const code = market;
+        shippingPanels.set(panelKey, root);
+        loadShippingAssets(customs)
+          .then(() => window.V43ShippingBoot.mount({
+            main: root, market: code, embedded: true, reference,
+            renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference),
+          }))
+          .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
+      }
+      nativePanel.append(shippingPanels.get(panelKey));
+    }
+
     render();
-    suppressUnavailableData();
-    new MutationObserver(suppressUnavailableData).observe(main, { childList: true });
+    projectSessionData();
+    new MutationObserver(projectSessionData).observe(main, { childList: true });
     curtain.remove();
   }
 

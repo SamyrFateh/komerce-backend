@@ -2,6 +2,7 @@
 (async function () {
   'use strict';
   const app = document.getElementById('app');
+  const embedded = document.currentScript?.dataset.v44Embedded === 'true';
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
@@ -60,6 +61,15 @@
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
       other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      if (embedded && tab === 'funds' && state._relay.canScan) {
+        const link = document.createElement('a');
+        link.className = 'btn';
+        link.href = '/admin#cash';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Ouvrir la garde cash';
+        other.append(link);
+      }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
     };
@@ -282,7 +292,7 @@
     window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
-    window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
+    if (!embedded) window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
     app.innerHTML = '<section class="card"><h2>Lecture impossible</h2><p class="muted">Les données du Comptoir Relais ne sont pas disponibles pour le moment.</p></section>';

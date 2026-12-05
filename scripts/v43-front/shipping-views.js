@@ -33,6 +33,7 @@
     const count = event => boxes.filter(box => box.proofs.some(proof => proof.event_type === event)).length;
     return '<section class="panel" aria-label="Manifeste des KomBox">'
       + '<h3>' + esc(ship.reference) + '</h3><p>' + v(ship.forwarder_name) + ' · ' + esc(ship.stage) + '</p>'
+      + (ship.customs_reference ? '<p>Douane ' + v(ship.customs_reference) + ' · Droits et taxes ' + v(ship.customs_paid_kmf, 'KMF') + '</p>' : '')
       + '<p>Suivi ' + v(ship.tracking_reference) + ' · Conteneur ' + v(ship.container_reference)
       + ' · Connaissement ' + v(ship.bill_of_lading_ref) + '</p>'
       + '<div class="grid" aria-label="Progression des scans"><div class="panel">Au manifeste <strong class="value">' + boxes.length + '</strong></div>'
@@ -48,13 +49,15 @@
           : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KomBox dans le manifeste.</p>')
       + '</section>';
   }
-  function gestures(s) {
+  function gestures(s, { reference, customs = false } = {}) {
     if (!s.transit || readOnly(s.role)) return '';
     const hub = s.role !== 'agent_transitaire';
     const carrier = s.role !== 'agent_hub';
     const refs = (s.journeys || []).map(d => option(d.reference, d.stage)).join('');
     const parcels = s.transit.ready.concat(s.transit.inTransit).map(p => p.parcel).filter(x => x != null);
-    const ref = () => inp('reference', 'Dossier international', ' list="v43Journeys" value="' + esc(s.journey?.shipment.reference) + '"');
+    const ref = () => inp('reference', 'Dossier international', reference
+      ? ' readonly value="' + esc(reference) + '"'
+      : ' list="v43Journeys" value="' + esc(s.journey?.shipment.reference) + '"');
     return '<section class="panel" data-v43-gestures><h2>' + (hub && !carrier ? 'Remise au transitaire' : 'Poste transitaire') + '</h2>'
       + '<datalist id="v43Journeys">' + refs + '</datalist><datalist id="v43Parcels">' + parcels.map(r => option(r, '')).join('') + '</datalist>'
       + (s.journeys === null ? '<p role="status">Liste des dossiers indisponible. Saisissez une référence connue.</p>' : '')
@@ -76,7 +79,28 @@
       + (carrier ? '<div class="panel shipping-action-form" data-wform="tracking"><h3>Renseigner le suivi</h3>' + ref()
         + inp('tracking_reference', 'Référence de suivi', ' maxlength="160"') + inp('container_reference', 'Conteneur', ' maxlength="160"')
         + inp('bill_of_lading_ref', 'Connaissement', ' maxlength="160"') + proof() + btn('tracking', 'Enregistrer le suivi') + '</div>' : '')
-      + '<div class="panel shipping-action-form" data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div></section>';
+      + (customs && s.role === 'admin' && !reference ? customsGestures(s) : '')
+      + (reference ? '' : '<div class="panel shipping-action-form" data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div>') + '</section>';
+  }
+  function customsGestures(s) {
+    const shipment = s.journey?.shipment;
+    const ref = () => inp('reference', 'Dossier international', ' readonly value="' + esc(shipment?.reference) + '"');
+    const dossier = inp('customs_reference', 'Référence douane', ' required');
+    const currency = ' type="number" min="0" step="any" required';
+    return '<div class="panel shipping-action-form" data-wform="createCustoms"><h3>Créer un dossier de douane</h3>' + dossier
+      + inp('shipment_date', 'Date d’expédition', ' type="date" required')
+      + inp('cif_value_kmf', 'Valeur CIF (KMF)', currency)
+      + btn('createCustoms', 'Créer le dossier de douane') + '</div>'
+      + (shipment?.stage === 'arrived' && !shipment.customs_reference
+        ? '<div class="panel shipping-action-form" data-wform="linkCustoms"><h3>Lier le dossier de douane</h3>'
+          + ref() + inp('customs_reference', 'Référence douane', ' list="v44CustomsReferences" required')
+          + '<datalist id="v44CustomsReferences">' + (s.customs?.shipments || []).filter(row => row.active)
+            .map(row => option(row.ref, row.status)).join('') + '</datalist>'
+          + proof() + btn('linkCustoms', 'Lier le dossier de douane') + '</div>' : '')
+      + (shipment?.stage === 'arrived' && shipment.customs_reference && shipment.customs_paid_kmf == null
+        ? '<div class="panel shipping-action-form" data-wform="customsAmount"><h3>Constater les droits et taxes</h3>'
+          + ref() + inp('amount_kmf', 'Droits et taxes (KMF)', currency) + proof()
+          + btn('customsAmount', 'Constater les droits et taxes') + '</div>' : '');
   }
   function others(s) {
     const g = gestures(s);

@@ -32,3 +32,23 @@ test('loads the existing contract views in the live Hub iframe', () => {
   expect(bridge).toContain("'v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'");
   expect(bridge).toContain("source === integratedHubHtml && hubMode");
 });
+
+test('loads the shipping workstation into the native V44 panel', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain("main.querySelector('.tabs + .panel')");
+  expect(bridge).toMatch(/V43ShippingBoot\.mount\(\{\s*main: root, market: code, embedded: true, reference,/);
+  expect(bridge).toContain('renderEmbedded: customs ? window.KomerceV44Customs : state => window.KomerceV44Transport(state, reference)');
+  expect(bridge).not.toContain('shipping-views.js');
+});
+
+test('the existing V44 relay frame loads the scoped V35 workstation', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain("hubMode === 'relay'");
+  expect(bridge).toContain('relay-boot.js" data-v44-embedded="true"');
+});
+
+test('mounts the existing custody controller with its persistent recovery contract', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain('KomerceCanonicalFinanceAccountingWorkspace.mountCustodyActions');
+  expect(bridge).toContain('recoveryOptions: { storage: window.localStorage, locks: navigator.locks');
+});

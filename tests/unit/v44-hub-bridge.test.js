@@ -173,3 +173,7 @@ test.each([
     expect(submit.disabled).toBe(true);
   }
 });
+
+test('the Hub handover link carries the displayed market and shipment to V44', () => {
+  expect(source).toContain('new URLSearchParams({ shippingMarket: market, shipment: selected })');
+});

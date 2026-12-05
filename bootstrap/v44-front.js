@@ -58,7 +58,9 @@ function v44Policy(frozen, previous = '') {
     .map(match => match[1]).filter(value => !value.includes('${') && !value.includes('<') && !value.includes('&')));
   // These are the concrete handler values emitted by the frozen navigation templates.
   handlers.push(...DOMAINS.map(id => "kmOpenDomain('" + id + "')"),
-    ...DESTINATIONS.map(id => "changePage('" + id + "')"));
+    ...DESTINATIONS.map(id => "changePage('" + id + "')"),
+    ...['En transit', 'En douane', 'Manifestes & preuves', 'Coûts documentés']
+      .map(label => "chooseTab('" + label + "')"));
   const directives = String(previous || "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors 'none'")
     .split(';').map(directive => directive.trim())
     .filter(directive => directive && !/^(?:script-src(?:-elem|-attr)?|frame-src)(?: |$)/.test(directive));

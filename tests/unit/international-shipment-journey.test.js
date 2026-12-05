@@ -256,3 +256,18 @@ test('le départ du dossier reste bloqué tant qu’un carton attend après un p
   const complete=fixture('forwarder_received',{departureCoverage:0});
   expect(await journey.transition(market,forwarder,'INT-KM-001',payload,complete.db)).toMatchObject({stage:'in_transit'});
 });
+
+test.each([null,'0.00'])('detail projects scoped customs facts without confusing unknown and zero (%s)',async paid=>{
+  const customsId='33333333-3333-4333-8333-333333333333';
+  const database={query:jest.fn(async(sql,params)=>{
+    if(sql.startsWith('SELECT * FROM international_shipments'))return {rows:[{...base,stage:'arrived',customs_shipment_id:customsId}]};
+    if(sql.startsWith('SELECT reference AS customs_reference')) {
+      expect(params).toEqual([customsId,market.id]);
+      return {rows:[{customs_reference:'DOU-KM-1',customs_paid_kmf:paid,customs_status:paid===null?'pending':'declared'}]};
+    }
+    return {rows:[]};
+  })};
+  const result=await journey.detail(market,'INT-KM-001',database);
+  expect(result.shipment).toMatchObject({customs_reference:'DOU-KM-1',customs_paid_kmf:paid,customs_status:paid===null?'pending':'declared'});
+  expect(database.query.mock.calls.every(([sql])=>sql.startsWith('SELECT'))).toBe(true);
+});

@@ -37,6 +37,18 @@
     return { method: 'POST', url: url(market, 'international', ref, 'tracking'), body };
   }
   const confirmTransit = (market, ref, f) => ({ method: 'POST', url: url(market, 'parcels', ref, 'confirm-transit'), body: s(f && f.notes) ? { notes: s(f.notes) } : {} });
+  const createCustoms = (market, f) => ({
+    method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments',
+    body: { reference: s(f.customs_reference), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
+  });
+  const linkCustoms = (market, ref, f) => ({
+    method: 'POST', url: url(market, 'international', ref, 'link-customs'),
+    body: withProof({ customs_reference: s(f.customs_reference) }, f),
+  });
+  const customsAmount = (market, ref, f) => ({
+    method: 'POST', url: url(market, 'international', ref, 'customs-amount'),
+    body: withProof({ amount_kmf: s(f.amount_kmf) }, f),
+  });
   /** Envoi : `send(url, init)` = fetch. Aucun effet local ; refus = { ok:false, status, code, message } du serveur. */
   async function run(send, req) {
     let r;
@@ -46,6 +58,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { boxScan, transition, tracking, confirmTransit, run };
+  const api = { boxScan, transition, tracking, confirmTransit, createCustoms, linkCustoms, customsAmount, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43ShippingWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);
