@@ -17,27 +17,39 @@ const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/
   const id = 'pilot', cfg = pilotCfg, Name = 'Pilot';
   const file = id + '/' + id + '-boot.js';
   describe('démarrage de ' + Name + ' V43', () => {
-    test('accès refusé : message neutre, aucun rendu ni écouteur', async () => {
+    test('accès refusé : message neutre, aucun rendu', async () => {
       const v = { render: jest.fn() };
-      const r = await boot(file, cfg(async () => ({ denied: true }), v));
-      expect(r.main.innerHTML).toContain('data-v43-denied'); expect(v.render).not.toHaveBeenCalled(); expect(r.document.addEventListener).not.toHaveBeenCalled();
+      const r = await boot(file, { ...cfg(async () => ({ denied: true }), v), standalone: true });
+      expect(r.main.innerHTML).toContain('data-v43-denied');
+      expect(v.render).not.toHaveBeenCalled();
     });
     test('403 : même refus ; autre échec : « Lecture impossible », aucune valeur', async () => {
-      const forbidden = await boot(file, cfg(async () => { const e = new Error('403'); e.status = 403; throw e; }));
+      const forbidden = await boot(file, { ...cfg(async () => { const e = new Error('403'); e.status = 403; throw e; }), standalone: true });
       expect(forbidden.main.innerHTML).toContain('data-v43-denied');
-      const down = await boot(file, cfg(async () => { throw new Error('503'); }));
-      expect(down.main.innerHTML).toContain('Lecture impossible'); expect(down.main.innerHTML).not.toContain('data-v43-denied');
+      const down = await boot(file, { ...cfg(async () => { throw new Error('503'); }), standalone: true });
+      expect(down.main.innerHTML).toContain('Lecture impossible');
+      expect(down.main.innerHTML).not.toContain('data-v43-denied');
     });
-    test('succès : rendu, prêt signalé au shell same-origin ; la période du shell (même origine, fenêtre parente) relance la lecture, tout autre message est ignoré', async () => {
-      const v = { render: jest.fn() }, load = jest.fn(async () => ({ denied: false, market: 'KM', scopes: ['KM'], period: '30 jours' }));
+    test('intégré : attend le contexte du shell same-origin et relit seulement les changements de contexte', async () => {
+      const v = { render: jest.fn() };
+      const load = jest.fn(async (_fetch, args) => ({ denied: false, ...args }));
       const r = await boot(file, cfg(load, v));
-      expect(v.render).toHaveBeenCalledTimes(1); expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-' + id + '-ready' }, 'http://x');
+      expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-compact-ready' }, 'http://x');
+      expect(load).not.toHaveBeenCalled();
       const onMessage = r.window.addEventListener.mock.calls.find(c => c[0] === 'message')[1];
-      await onMessage({ origin: 'http://evil', source: r.parent, data: { type: 'km-v43-period', period: '7 jours' } });
-      await onMessage({ origin: 'http://x', source: {}, data: { type: 'km-v43-period', period: '7 jours' } });
+      const data = period => ({ type: 'km-v43-compact-context', market: { value: 'KM' }, period: { value: period } });
+      onMessage({ origin: 'http://evil', source: r.parent, data: data('7 jours') });
+      onMessage({ origin: 'http://x', source: {}, data: data('7 jours') });
+      expect(load).not.toHaveBeenCalled();
+      onMessage({ origin: 'http://x', source: r.parent, data: data('30 jours') });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(v.render).toHaveBeenCalledTimes(1);
+      onMessage({ origin: 'http://x', source: r.parent, data: data('30 jours') });
       expect(load).toHaveBeenCalledTimes(1);
-      await onMessage({ origin: 'http://x', source: r.parent, data: { type: 'km-v43-period', period: '90 jours' } });
-      expect(load).toHaveBeenLastCalledWith(expect.any(Function), { market: 'KM', period: '90 jours' }); expect(v.render).toHaveBeenCalledTimes(2);
+      onMessage({ origin: 'http://x', source: r.parent, data: data('90 jours') });
+      await new Promise(resolve => setImmediate(resolve));
+      expect(load).toHaveBeenLastCalledWith(expect.any(Function), { market: 'KM', period: '90 jours' });
+      expect(v.render).toHaveBeenCalledTimes(2);
     });
     test('GET same-origin uniquement, aucun stockage navigateur', () => {
       const t = read(file);

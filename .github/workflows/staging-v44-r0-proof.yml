@@ -1,0 +1,87 @@
+name: V44 R0 staging Chromium proof
+on:
+  push:
+    branches: [main]
+    paths:
+      - public/dashboards/v44/bridge/r0.js
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: komerce-staging-v44-r0-proof
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.repository == 'SamyrFateh/komerce-backend' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      STAGING_ORIGIN: https://komerce-backend-production.up.railway.app
+      E2E_SOURCING_EMAIL: ${{ secrets.E2E_SOURCING_EMAIL }}
+      E2E_SOURCING_PASSWORD: ${{ secrets.E2E_SOURCING_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Capture the merged V44 entry in its real staging session
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const { setTimeout: delay } = require('node:timers/promises');
+          const { chromium } = require('playwright');
+
+          (async () => {
+            const origin = process.env.STAGING_ORIGIN;
+            const expected = process.env.GITHUB_SHA;
+            const email = process.env.E2E_SOURCING_EMAIL;
+            const password = process.env.E2E_SOURCING_PASSWORD;
+            assert.match(expected, /^[a-f0-9]{40}$/);
+            assert.ok(email && password, 'Staging sourcing test credentials are absent');
+            let ready = false;
+            for (let attempt = 0; attempt < 48 && !ready; attempt += 1) {
+              try {
+                const version = await fetch(origin + '/health/version', { signal: AbortSignal.timeout(5000) });
+                const page = await fetch(origin + '/admin', { signal: AbortSignal.timeout(5000) });
+                ready = (await version.json()).commit === expected && page.headers.get('x-admin-generation') === 'v44-r0';
+                await page.body?.cancel();
+              } catch {}
+              if (!ready) await delay(10000);
+            }
+            assert.ok(ready, 'Staging is not serving V44 on the merge SHA');
+
+            const browser = await chromium.launch();
+            try {
+              const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 900 } });
+              const login = await context.request.post('/api/auth/login', { data: { email, password }, headers: { Origin: origin } });
+              assert.equal(login.status(), 200, 'Staging sourcing login failed');
+              const session = await context.request.get('/api/market-delegation/session/capabilities');
+              assert.equal(session.status(), 200);
+              const caps = await session.json();
+              assert.equal(caps.role, 'sourcing');
+              assert.ok(caps.destinations.includes('sourcing'));
+
+              const page = await context.newPage();
+              const response = await page.goto('/admin');
+              assert.equal(response.headers()['x-admin-generation'], 'v44-r0');
+              await page.getByText('En cours de raccordement', { exact: true }).waitFor();
+              assert.equal(await page.locator('#role, iframe').count(), 0);
+              assert.equal(await page.evaluate(() => typeof integratedHubHtml), 'undefined');
+              assert.equal(await page.getByRole('button', { name: 'Utilisateurs', exact: true }).count(), 0);
+              const version = await context.request.get('/health/version');
+              assert.equal((await version.json()).commit, expected, 'Staging SHA changed during the capture');
+              await page.screenshot({ path: 'v44-r0-staging.png' });
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v44-r0-staging-${{ github.sha }}
+          path: v44-r0-staging.png
+          if-no-files-found: error
+          retention-days: 30
