@@ -6938,7 +6938,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 333,
+            "count": 332,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8463,11 +8463,6 @@
               {
                 "declared": "dashboards/v43/sourcing/sourcing-tools.js",
                 "resolvedPath": "public/dashboards/v43/sourcing/sourcing-tools.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v43/sourcing/tools-legacy.html",
-                "resolvedPath": "public/dashboards/v43/sourcing/tools-legacy.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10498,7 +10493,7 @@
             ]
           }
         },
-        "totalFiles": 706,
+        "totalFiles": 705,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
