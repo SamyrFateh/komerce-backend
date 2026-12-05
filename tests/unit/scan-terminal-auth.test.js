@@ -52,3 +52,12 @@ test('déconnexion révoque le jti exact',async()=>{
  await terminal.revokeTerminal({scanTerminal:{jti,expires}},r,next);
  expect(db.query.mock.calls[0][1]).toEqual([jti,expires]);expect(r.status).toHaveBeenCalledWith(204);
 });
+
+test('le vrai middleware back-office rejette le jeton scanner avant toute lecture DB',async()=>{
+ const {token}=terminal.mintTerminal(base,parent()),req={headers:{authorization:'Bearer '+token},cookies:{}},r=res(),next=jest.fn();
+ const {authenticate}=require('../../middleware/auth');
+ await authenticate(req,r,next);
+ expect(r.status).toHaveBeenCalledWith(401);
+ expect(next).not.toHaveBeenCalled();
+ expect(db.query).not.toHaveBeenCalled();
+});
