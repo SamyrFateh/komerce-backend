@@ -12,6 +12,7 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const {spawnSync,execFileSync}=require('node:child_process');
 const db=require('../../db'),{confirmTarget}=require('./target-guard');
 const {attestHealthVersion}=require('./canonical/health-read-only-retry');
+const {effectiveRail}=require('../../services/hub-combox-destination-guard');
 const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/;
 const OUT=path.resolve('test-results/v44-r1-proof');
@@ -97,6 +98,7 @@ async function reconcileReceived(){
   'V44_R1_RECEIVED_ALREADY_ADVANCED_OR_AMBIGUOUS');
  report.workshop_readback={relais_id:rows[0].relais_id,relais_code:rows[0].relais_code,
   relay_active:rows[0].relay_active,requested_transport_rail:rows[0].requested_transport_rail,
+  effective_transport_rail:effectiveRail(rows[0].requested_transport_rail),
   allocation_id:p.allocation,receipt_unit_id:p.unit,parcel_id:p.parcel};
  save();
  return rows[0];
@@ -180,9 +182,9 @@ async function main(){
  const independent=execute('g6-hub-receiving-readback.js','HUB_RECEIVING_READBACK','g6-hub-receiving-readback',{...child,G6_CANONICAL_RECEIPT_REFERENCE:receipt.receipt.reference},'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS');
  check(independent.readback?.placements?.[0]?.id===receipt.pg_readback.unit_id,'V44_R1_RECEIPT_READBACK_UUID');
  if(mode==='resume-received'){
-  // A null requested rail is not SEA_STANDARD. Never invent the missing relay code either.
+  // Use the same canonical packing rule as the server; never change the client's request.
   check(workshop.relay_active===true&&/^[A-Z0-9_-]+$/i.test(workshop.relais_code||'')&&
-    ['SEA_STANDARD','AIR_EXPRESS'].includes(workshop.requested_transport_rail),'V44_R1_RECEIVED_WORKSHOP_DATA_MISSING');
+    ['SEA_STANDARD','AIR_EXPRESS'].includes(report.workshop_readback.effective_transport_rail),'V44_R1_RECEIVED_WORKSHOP_DATA_MISSING');
  }
  const box=execute('g6-hub-kombox-direct-chromium.js','HUB_KOMBOX_DIRECT','g6-hub-kombox-direct',child,'G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS');
  check(box.ui_generation==='v44-r0'&&UUID.test(box.box_id)&&UUID.test(box.parcel_id)&&UUID.test(box.allocation_id)&&box.api_readback?.box_id===box.box_id,'V44_R1_KOMBOX_NOT_NATIVE');
