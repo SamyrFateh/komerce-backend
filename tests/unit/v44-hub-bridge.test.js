@@ -13,7 +13,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/hub.js'), 'utf8');
 
 test.each([true, false])('native Hub dispatch applies the live session rights (writer=%s)', async canWrite => {
-  const gestures = { configure: jest.fn(), has: jest.fn(name => name === 'engage'), run: jest.fn() };
+  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'shipment-open'].includes(name)), run: jest.fn() };
   const writer = {};
   const adapter42 = {};
   const load = jest.fn(async () => ({
@@ -49,6 +49,14 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   expect(nativeAction).toHaveBeenCalledWith('hub-tab-focus', 'PO-1', undefined);
   context.action('engage', 'PO-1');
   expect(gestures.run).toHaveBeenCalledTimes(canWrite ? 1 : 0);
+  if (canWrite) {
+    const receipt = { market: 'KM', id: 'real-po-uuid', payload: { reference: 'SCAN1' } };
+    context.action('receive-quality', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });
+    expect(gestures.run.mock.calls.at(-1)[3].receipt).toBe(receipt);
+    const departure = { market: 'KM', reference: 'EXP-1', code: 'QR-1', current: () => true };
+    context.action('shipment-open', '', { closest: () => ({ r1Departure: () => departure }) });
+    expect(gestures.run.mock.calls.at(-1)[3].departure).toBe(departure);
+  }
   const deps = gestures.configure.mock.calls[0][0];
   expect(deps.W).toBe(writer);
   await deps.reread();

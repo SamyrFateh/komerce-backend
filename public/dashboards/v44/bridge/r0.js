@@ -140,7 +140,7 @@
     decoded = source => {
       const live = source === integratedHubHtml && hubMode;
       const dependencies = live
-        ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures'].map(name =>
+        ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       return decodeModule(source).replace('<script>', dependencies +
