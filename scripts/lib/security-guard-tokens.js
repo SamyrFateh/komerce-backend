@@ -49,7 +49,7 @@ function emptyGuards() {
 
 function tokens(s) {
   const out = emptyGuards();
-  if (/\b(authenticate|softAuthenticate|requireInternalKey|authenticateOrCreateGuest)\b/.test(s)) out.authn = true;
+  if (/\b(authenticate|softAuthenticate|requireInternalKey|authenticateOrCreateGuest|authenticateTerminal)\b/.test(s)) out.authn = true;
   if (/\b(requireAdmin|requireAdminOrFounder)\b/.test(s)) { out.admin = true; out.authn = true; out.roles.add('admin'); }
   for (const r of s.matchAll(/requireRole\(\s*\[([^\]]*)\]/g)) {
     out.authn = true;
