@@ -25,7 +25,8 @@ const allowed=new Set([
  'scripts/recette/canonical/real-buyer-cash-adapters.js',
  'tests/staging-clicks/g6-p3-kuyiyuk.spec.js',
  'scripts/recette/v44-r1-resume-kzsjs56.js',
- '.github/workflows/staging-v44-r1-resume-kzsjs56.yml'
+ '.github/workflows/staging-v44-r1-resume-kzsjs56.yml',
+ 'scripts/recette/g6-hub-commitment-chromium.js'
 ]);
 function field(name){
  const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];
