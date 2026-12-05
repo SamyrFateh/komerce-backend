@@ -56,7 +56,7 @@ function render(data){
  }else if(state.view==='item'){
   const i=data.item;
   body=v.panel(str(i.product_name)||NP,v.kv([['Identifiant source',i.supplier_product_id],['Candidat',i.candidate_ref],['Produit Catalogue',i.product_ref],['Classement',i.canonical_category],['Situation',i.certification?.outcome],['Motif',i.certification?.reason],['Prix fournisseur',NP],['Poids',NP]])+v.kv([['Préparation',typeof i.refinery?.done==='boolean'?(i.refinery.done?'Terminée':'Non terminée'):NP],['Classement commercial',i.commercial_review?.status],['Douane et calcul',i.customs_review?.status],['Validation Sourcing',typeof i.certification?.sourcing_certified==='boolean'?(i.certification.sourcing_certified?'Certifiée':'Non certifiée'):NP],['Catalogue',i.catalogue_status]])+(data.canWrite&&candidateRef(i.candidate_ref)?'<a class="sl-btn" href="./tools.html?candidate_ref='+encodeURIComponent(i.candidate_ref)+'">Ouvrir les actions du candidat</a>':''));
- }else if(state.tab==='sources')body=v.sources()+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
+ }else if(state.tab==='sources')body=(sources.length?v.sources():v.panel('Sources','<p>Aucune source configurée renvoyée par le serveur.</p>'))+(rows(c.source_requests).length?'<p class="muted">Demandes de connexion : Non projeté dans cette vue.</p>':'');
  else if(state.tab==='passages')body='<p class="muted">Filtres appliqués aux passages de cette page.</p>'+v.passages()+'<div class="sl-row">'+(state.offset>0?btn('Précédent','page',Math.max(0,state.offset-30)):'')+(Number.isSafeInteger(data.passages?.next_offset)?btn('Suivant','page',data.passages.next_offset):'')+'</div>';
  else if(run){
   const count=run.counts.action;
@@ -72,9 +72,11 @@ async function load(next){
  const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;
  try{
   const caps=await get(CAPS);if(!['admin','sourcing'].includes(caps?.role)||!rows(caps.destinations).includes('sourcing'))throw Error('denied');
-  const q=runRef(next.run)?'?run='+encodeURIComponent(next.run):'';
+  const sourceView=next.tab==='sources'||next.view==='source';
+  const selectedRun=sourceView?null:next.run;
+  const q=runRef(selectedRun)?'?run='+encodeURIComponent(selectedRun):'';
   const cockpit=await get(API+'/import-cockpit'+q);if(!cockpit||!Array.isArray(cockpit.source_controls)||!Array.isArray(cockpit.lots))throw Error('invalid');
-  if(next.run&&cockpit.selected?.run_ref!==next.run)throw Error('wrong run');
+  if(selectedRun&&cockpit.selected?.run_ref!==selectedRun)throw Error('wrong run');
   const data={cockpit,canWrite:caps.sourcingWrite===true};
   if(next.tab==='passages')data.passages=await get(API+'/import-passages?limit=30&offset='+next.offset);
   if(next.view==='population'){if(!runRef(next.run)||!['received','ready','deferred','discarded'].includes(next.kind))throw Error('invalid population');data.population=await get(API+'/import-runs/'+next.run+'/population?kind='+next.kind);if(data.population?.kind!==next.kind)throw Error('wrong population');}

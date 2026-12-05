@@ -36,10 +36,14 @@ function buildRecords({html,js,ast,headings,list}){
     if(item.type!=='StringLiteral')throw Error('Clients : libellé dynamique');
     return item.value;
   })]));
+  const orderTabsAnchor = /tabs\(page==='relay'\?\[[^\]]+\]:(\['Toutes','Bloquées','Paiement en attente','Historique'\])\)/g;
+  const orderTabMatches = [...js.matchAll(orderTabsAnchor)];
+  if (orderTabMatches.length !== 1) throw Error('Commandes : onglets de référence absents ou ambigus');
+  const orderTabs = orderTabMatches[0][1].match(/'[^']+'/g).map(item => item.slice(1, -1));
   const headingCode='const headings={orders:()=>`'+headings.orders.template+'`,clients:()=>`'+headings.clients.template+'`};';
   const code="'use strict';\n/* Généré depuis V43 R1. */\nwindow.V43RecordsView=function(E){let tab=E.tab;const esc=E.esc;\n"+
     ['panel','table','tabs','infoRows'].map(key=>map[key]).join('\n')+
-    '\n'+headingCode+'\n'+list.code+'\nreturn {heading:headings[E.id],panel,table,tabs,infoRows,listTable,searchToolbar,clientConfig:'+JSON.stringify(clientConfig)+',labels:'+JSON.stringify(labels)+'};};\n';
+    '\n'+headingCode+'\n'+list.code+'\nreturn {heading:headings[E.id],panel,table,tabs,infoRows,listTable,searchToolbar,clientConfig:'+JSON.stringify(clientConfig)+',orderTabs:'+JSON.stringify(orderTabs)+',labels:'+JSON.stringify(labels)+'};};\n';
   const runtime=fs.readFileSync(path.join(__dirname,'../v43-front/records-read.js'),'utf8');
   const files={'records/records-reference.js':code,'records/records-read.js':runtime};
   for(const id of ['orders','clients']){
