@@ -461,3 +461,32 @@ describe('GET /api/admin/dashboard/orders/rct1 — strict authorization', () => 
     expect(mockBuildRct1Orders).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/admin/dashboard/orders/index — autorité exacte et index réel', () => {
+  test('admin central : page globale, SQL réel et total indépendant de la page', async () => {
+    mockQuery.mockResolvedValue({ rows: [{ total: 26, reference: null }] });
+    const res = await request(makeApp()).get('/api/admin/dashboard/orders/index?page=2&tab=history');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toContain('no-store');
+    expect(res.body.scope.mode).toBe('global');
+    expect(res.body.simulation).toBeNull();
+    expect(res.body.pagination.total).toBe(26);
+    expect(mockQuery.mock.calls.at(-1)[0]).toContain('o.simulation_scope IS NULL');
+  });
+  test('délégué : seulement le marché habilité, aucune lecture globale ou étrangère', async () => {
+    mockCurrentUser = { id: 'operator-1', role: 'market_operator' };
+    const allowed = await request(makeApp()).get('/api/admin/dashboard/orders/index/market/CM?tab=all');
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.scope.market.code).toBe('CM');
+    expect(mockQuery.mock.calls.find(([sql]) => String(sql).includes('filtered AS'))[1][0]).toBe('market-cm-id');
+    mockQuery.mockClear();
+    expect((await request(makeApp()).get('/api/admin/dashboard/orders/index/market/CG')).status).toBe(403);
+    expect((await request(makeApp()).get('/api/admin/dashboard/orders/index')).status).toBe(403);
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('filtered AS'))).toBe(false);
+  });
+  test.each(['market_id=untrusted','simulation_scope=RCT1','tab=fake'])('refus de %s', async query => {
+    const res = await request(makeApp()).get('/api/admin/dashboard/orders/index?'+query);
+    expect(res.status).toBe(400);
+    expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('filtered AS'))).toBe(false);
+  });
+});

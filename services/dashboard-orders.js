@@ -5,10 +5,10 @@
  * @layer         service
  * @criticality   high
  * @inputs        authenticated dashboard reader, optional resolved market scope
- * @outputs       canonical decision-first orders payload (files de travail, cycle de vie, mix paiement)
- * @depends       db, services/dashboard-operations.js (publicScope helper via re-export)
+ * @outputs       canonical decision-first orders payload (files de travail, cycle de vie, mix paiement), paginated real orders index
+ * @depends       db, services/order-physical-coverage-service, services/dashboard-metrics/_helpers, services/dashboard-metrics/control-tower
  * @used-by       routes/admin-dashboard.js, routes/admin-dashboard-market.js
- * @db-read       orders, order_incidents, disputes, relais, users, markets, order_items, products, parcels
+ * @db-read       orders, order_incidents, disputes, relais, users, markets, order_items, products, parcels, alerts, incidents
  * @db-write      none
  * @db-txn        none
  * @doctrine      workspace_acts_dashboard_observes, browser_never_recomputes_truth, missing_data_never_means_zero, client_market_id_never_authority
