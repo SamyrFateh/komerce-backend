@@ -80,6 +80,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   const paymentsPaypalRouter = require('../routes/payments-paypal'); // Migration 079
   const paymentsMobileMoneyRouter = require('../routes/payments-mobile-money'); // Migration 169
   const scansRouter      = require('../routes/scans');
+  const scanTerminalRouter = require('../routes/scan-terminal');
   const financeRouter    = require('../routes/finance');
   const purchasingRouter = require('../routes/purchasing');
   const loyaltyRouter    = require('../routes/loyalty');
@@ -250,6 +251,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
   app.use('/api/payments/mobile-money', paymentsMobileMoneyRouter); // Migration 169 — avant /api/payments générique
   app.use('/api/payments',   paymentsRouter);
   app.use('/api/scans',      scansRouter);
+  app.use('/api/scan-terminal', scanTerminalRouter);
   app.use('/api/finance', (req, res) => {
     res.status(301).json({
       error:    'Endpoint déplacé',
