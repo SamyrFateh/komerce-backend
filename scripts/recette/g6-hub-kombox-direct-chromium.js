@@ -171,35 +171,7 @@ async function dossier(page){
  check(r.ok(),'G6_KOMBOX_V44_DOSSIER_HTTP_'+r.status());
  const d=await r.json();check(Array.isArray(d.boxes)&&Array.isArray(d.fillable),'G6_KOMBOX_V44_DOSSIER_SHAPE');return d;
 }
-async function manualScan(frame,page,field='#boxScan'){
- check(['#boxScan','#unitScan'].includes(field),'G6_KOMBOX_V44_SCAN_FIELD');
- const input=frame.locator(field);
- const details=frame.locator('details.manual-scan').filter({has:input});
- await details.waitFor({state:'attached',timeout:20000});
- check(await details.count()===1,'G6_KOMBOX_V44_SCAN_PANEL_AMBIGUOUS');
- if(!await details.evaluate(el=>el.open))await humanClick(page,details.locator('summary').first());
- await input.waitFor({state:'visible',timeout:20000});
- check(await input.count()===1&&await input.isEditable(),'G6_KOMBOX_V44_SCAN_FIELD_UNAVAILABLE');
-}
-async function nativeDossier(frame,page,key){
- check(/^(pack|ship):[A-Z]{2}\|[A-Z0-9_-]+\|(SEA|AIR)$/i.test(key),'G6_V44_DOSSIER_KEY');
- const id=JSON.stringify(key);
- const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
- const tab=nav.locator('[data-do="hub-tab-focus"][data-id='+id+']');
- const tile=frame.locator('[data-do="open"][data-id='+id+']');
- // V44 retains the already opened workshop. Its Tableau is the native board, not the old review tab.
- if(await tab.isVisible())await humanClick(page,tab);
- else{
-   if(!await tile.isVisible())await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
-   await tile.waitFor({state:'visible',timeout:20000});
-   check(await tile.count()===1,'G6_KOMBOX_V44_WORKSHOP_AMBIGUOUS');
-   await humanClick(page,tile);
- }
-}
-async function nativePack(frame,page,group){
- await nativeDossier(frame,page,'pack:'+group);
- await frame.locator('[data-do="new-box"]').waitFor({state:'visible',timeout:20000});
-}
+const {manualScan,nativeDossier,nativePack}=require('./v44-r1-browser-controls');
 async function nativeKombox(actor,plan){
  check(METHOD==='SCAN'&&plan.length===1&&plan[0].quantity===1,'G6_KOMBOX_V44_SINGLE_M01_SCAN_REQUIRED');
  const page=actor.page,alloc=plan[0],frame=await nativeHub(page);
@@ -277,6 +249,7 @@ async function nativeKombox(actor,plan){
  check(filled.direct.length===1&&filled.direct[0].box_id===created.id&&filled.direct[0].allocation_id===alloc.allocation_id&&filled.direct[0].operation_type==='REPACK'&&filled.direct[0].evidence_method==='SCAN'&&Number(filled.direct[0].quantity)===1&&filled.scans.length===1&&filled.bags===0&&filled.bagLinks===0&&filled.allocations.every(a=>a.receipt_state==='SUPERSEDED'&&!!a.receipt_removed_at)&&
   filledApi.boxes.filter(x=>x.unit_id===created.id&&(x.contents||[]).some(c=>c.allocation_id===alloc.allocation_id&&Number(c.qty)===1)).length===1,'G6_KOMBOX_V44_FILL_READBACK');
  report.fill_checkpoint={box_id:created.id,allocation_id:alloc.allocation_id,placement_id:filled.direct[0].placement_id,label_id:filled.scans[0].label_id,api_pg_reconciled:true};save();
+ await frame.locator('#toast').filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:20000});
  await manualScan(frame,page);
  await humanFill(page,frame.locator('#boxScan'),boxQr);
  await humanClick(page,frame.locator('[data-do="identify-box"]'));

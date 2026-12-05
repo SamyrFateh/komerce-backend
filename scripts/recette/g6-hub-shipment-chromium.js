@@ -323,7 +323,8 @@ async function nativeDeparture(actor,before,placementIds){
  const linkedApi=await dossier(page);
  check(linkedApi.boxes.filter(b=>b.unit_id===BOX&&b.reference===BOXREF&&b.shipment_ref===SHIPMENT&&b.shipment_stage==='hub_ready').length===1,'G6_SHIPMENT_V44_ATTACH_API');
  await frame.locator('.dispatch-panel').first().getByText(BOXREF,{exact:true}).waitFor({state:'visible',timeout:20000});
- await nativePack(frame,page,group);
+ // After packing, a group can disappear from the board's open-box lane. The all-workshops tile remains native and includes sealed boxes.
+ await nativeDossier(frame,page,'pack:all');
  await manualScan(frame,page);
  await humanFill(page,frame.locator('#boxScan'),qr);
  await gesture(actor,'dispatch-box',API+'/boxes/'+BOX+'/advance',frame.locator('[data-do="verify-box"][data-id='+JSON.stringify(BOXREF)+']'),
