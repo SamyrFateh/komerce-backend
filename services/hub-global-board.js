@@ -272,6 +272,7 @@ function summarizePurchaseOrders(market, payload) {
         product_sku_id:l.product_sku_id || null, ordered:number(l.ordered),
         ...(Object.prototype.hasOwnProperty.call(l,'relais_code')?{relais_code:l.relais_code??null}:{}),
         ...(Object.prototype.hasOwnProperty.call(l,'requested_transport_rail')?{requested_transport_rail:l.requested_transport_rail??null}:{}),
+        ...(Object.prototype.hasOwnProperty.call(l,'effective_transport_rail')?{effective_transport_rail:l.effective_transport_rail??null}:{}),
         fifo_rank:Number.isInteger(l.fifo_rank)?l.fifo_rank:null, fifo_next:l.fifo_next===true,
         expected:number(l.confirmed), received:number(l.received),
         missing:l.missing == null ? Math.max(0,number(l.confirmed)-number(l.received)) : number(l.missing),
@@ -329,11 +330,13 @@ function summarizeMarketPurchaseOrders(market, payload) {
 // Les cartons fermés ou sortis ne deviennent jamais une preuve de remise.
 function summarizeLogisticsWork(market,payload) {
   const groups=new Map(), seenBoxes=new Set();
-  const key=row=>row.relais_id?JSON.stringify([String(row.relais_id),row.requested_transport_rail||null]):null;
+  // Older payloads may lack the additive projection; an explicit null must remain unassigned.
+  const railOf=row=>row.effective_transport_rail===undefined?row.requested_transport_rail||null:row.effective_transport_rail;
+  const key=row=>row.relais_id?JSON.stringify([String(row.relais_id),railOf(row)]):null;
   const get=row=>{
     const k=key(row);
     if(!k)return null;
-    if(!groups.has(k))groups.set(k,{market:market.code,relay:String(row.relais_id),relay_code:row.relais_code||'Relais à vérifier',rail:row.requested_transport_rail||null,group_key:k,to_pack:0,boxes_in_progress:0,boxes_to_dispatch:0,boxes_to_attach:0,boxes_to_handover:0});
+    if(!groups.has(k))groups.set(k,{market:market.code,relay:String(row.relais_id),relay_code:row.relais_code||'Relais à vérifier',rail:railOf(row),group_key:k,to_pack:0,boxes_in_progress:0,boxes_to_dispatch:0,boxes_to_attach:0,boxes_to_handover:0});
     return groups.get(k);
   };
   for(const row of payload.fillable||[]){
