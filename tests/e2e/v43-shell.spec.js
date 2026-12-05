@@ -241,7 +241,9 @@ test('Pilotage initial : une erreur de relecture restitue la période au shell',
   await expect(pilot.getByText('Priorités immédiates')).toBeVisible();
   await expect(pilot.getByRole('button', { name: /^Retour à / })).toHaveCount(0);
   await filter.selectOption('90 jours');
-  await expect(pilot.locator('[data-v43-denied]')).toBeVisible();
+  await expect(pilot.locator('[data-v43-denied][data-v43-read-error]')).toBeVisible();
+  await expect(pilot.getByRole('heading', { name: 'Lecture impossible' })).toBeVisible();
+  await expect(pilot.getByText('Priorités immédiates')).toHaveCount(0);
   await expect(filter).toHaveCount(0);
   await expect(page.locator('#period')).toBeVisible();
   await expect(page.locator('#period')).toHaveValue('90 jours');

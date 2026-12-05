@@ -24,24 +24,24 @@ const commerceFromMaquette = (page, market) => page.evaluate(m => { role = 'admi
 
 const kpi = (key, v, extra = {}) => ({ key, label: key, value: v == null ? null : v.value, unit: v == null ? 'count' : v.unit, delta: null, data_quality: { completeness: 'complete' }, drill_to: null, ...extra });
 const count = (key, s) => kpi(key, countOf(s) == null ? null : { value: Number(countOf(s)), unit: 'count' });
-function unified(code, d) {
+function unified(code, d, period = 30) {
   const cur = d.currency || 'XAF';
   return { scope: { mode: 'market', market: { code, name: d.name || 'Marché ' + code, currency: cur } },
-    decision_clocks: { stock: { basis: 'current_active_orders', observed_at: GENERATED_AT, simulation_scope: null }, flow: { basis: 'orders.created_at', from: '2026-10-29T00:00:00.000Z', to: GENERATED_AT, period: 30, timezone: 'UTC', timezone_source: 'default' },
+    decision_clocks: { stock: { basis: 'current_active_orders', observed_at: GENERATED_AT, simulation_scope: null }, flow: { basis: 'orders.created_at', from: '2026-10-29T00:00:00.000Z', to: GENERATED_AT, period, timezone: 'UTC', timezone_source: 'default' },
       economic: { basis: 'utc_calendar_month', period_start: '2026-11-01', metric_id: 'eco.period_result' } },
     kpis_global: [kpi('ca_encaisse', amountOf(d.paid)), kpi('economic_period_result', amountOf(d.result), { data_quality: { metric_id: 'eco.period_result', period_start: '2026-11-01', status: 'PROVISIONAL', reasons: [], completeness: 'provisional' } }), count('alertes_critiques', d.alerts)],
     view_blocks: [{ view: 'orders_logistics', title: 't', subtitle: 's', url: '/admin/operations', kpis_summary: [count('retards_critiques', d.delays)] }],
     data_quality: { generated_at: GENERATED_AT, warnings: [], incomplete_fields: [], scope_enforced: true } };
 }
-function commerce(code, d) {
+function commerce(code, d, period = 30) {
   const cur = d.currency || 'XAF', cash = amountOf(d.cash);
-  return { scope: { mode: 'market', market: { code, name: d.name || 'Marché ' + code, currency: cur } }, period: 30,
-    period_definition: { kind: 'civil_days_including_today', days: 30, timezone: 'UTC', timezone_source: 'default', from: '2026-10-29T00:00:00.000Z', to: GENERATED_AT },
+  return { scope: { mode: 'market', market: { code, name: d.name || 'Marché ' + code, currency: cur } }, period, simulation: null,
+    period_definition: { kind: 'civil_days_including_today', days: period, timezone: 'UTC', timezone_source: 'default', from: '2026-10-29T00:00:00.000Z', to: GENERATED_AT },
     kpis: [kpi('ca_encaisse', amountOf(d.paid)), count('cmds_creees', d.orders), kpi('panier_moyen', null), kpi('produits_actifs_vendus', null)],
     buyer_cohort: { paid_buyers: null, repeat_paid_buyers: null, unidentified_paid_orders: null, paid_orders: null, completeness: 'unknown', population_token: null },
     top_products: (d.products || []).map(([name, qty, val]) => ({ product_ref: null, name, category: null, quantity: Number(qty), revenue_kmf: null, revenue_display: { value: amountOf(val).value, unit: amountOf(val).unit, base_currency: 'KMF', minor_unit: 0 } })),
     collected: cash ? { available: true, eur_net: null, eur_partial: false, native_net: [{ currency: cash.unit, total: cash.value }], movements: 1, coverage: 'DOCUMENTED_SUBTOTAL' } : { available: false, reason: 'no_documented_customer_cash' },
-    decision_signals: [], data_quality: { generated_at: GENERATED_AT } };
+    decision_signals: [], data_quality: { generated_at: GENERATED_AT, scope_enforced: true } };
 }
 async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, models = {}, reads = [], writes = [], deny = [] } = {}) {
   await page.route(ORIGIN + '/**', async r => {
@@ -53,7 +53,7 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
     const m = /^\/api\/admin\/dashboard\/(unified|commerce)\/market\/([A-Z]{2})$/.exec(p);
     if (m) {
       if (deny.includes(m[2]) || !models[m[2]]) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
-      return r.fulfill({ json: (m[1] === 'unified' ? unified : commerce)(m[2], models[m[2]]) });
+      return r.fulfill({ json: (m[1] === 'unified' ? unified : commerce)(m[2], models[m[2]], Number(u.searchParams.get('period') || 30)) });
     }
     return r.fulfill({ status: 404, body: '' });
   });

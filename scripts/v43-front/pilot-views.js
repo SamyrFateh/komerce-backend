@@ -24,8 +24,10 @@
     const { E, ref } = instance(s);
     let heading = ref.heading();
     const pills = [...heading.matchAll(/<span class="pill">[^<]*<\/span>/g)];
-    if (s.scopes.length > 1 && pills[0]) heading = heading.replace(pills[0][0], '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    el.innerHTML = heading + (s.kpis ? ref.body() : '<div class="panel"><h2>Pilotage</h2>' + NPT + '</div>');
+    if (s.scopes.length > 1 && pills[0]) heading = heading.replace(pills[0][0], '<label class="pill">Marché <select id="market">' + ['ALL', ...s.scopes].map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc(c === 'ALL' ? 'Tous les marchés autorisés' : 'Marché ' + c) + '</option>').join('') + '</select></label>');
+    el.innerHTML = heading + (s.market === 'ALL'
+      ? '<div class="note" data-projection="non-projete">Indicateurs consolidés : Non projeté. Le comparatif présente uniquement les lectures autorisées par marché.</div>' + ref.body()
+      : s.kpis ? ref.body() : '<div class="panel"><h2>Pilotage</h2>' + NPT + '</div>');
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     if (slot) slot.innerHTML = others(s);
     return E;

@@ -15,9 +15,17 @@
     const value = key => ({ paid: k.paid && fmt(k.paid.value, k.paid.unit), result: k.result && k.result.value != null ? fmt(k.result.value, k.result.unit) : null,
       cash: S.cash && fmt(S.cash.value, S.cash.unit), alerts: k.alerts && k.alerts.value, delays: k.delays && k.delays.value })[key];
     const st = k.result ? (STATUS[k.result.status] || k.result.status || NP) : NP;
+    const all = S.market === 'ALL';
+    const rows = new Map((S.comparison || []).map(row => [row.code, row]));
+    const visible = all ? S.scopes : [S.market];
+    const markets = Object.fromEntries(visible.map(code => {
+      const row = rows.get(code);
+      return [code, all ? [row?.name || 'Marché ' + code, row?.currency || NP] : [label, S.scope?.currency || NP]];
+    }));
     return {
       NP, role: S.role, market: S.market, period: S.period, rights: { [S.role]: S.caps ? (S.caps.destinations || []).concat(S.caps.contextual || []) : [] },
-      markets: { [S.market]: [label, ''] }, visible: [S.market], scopeLabel: () => h.esc(label) + (S.scope && S.scope.currency ? ' · ' + h.esc(S.scope.currency) : ''),
+      markets, visible, scopeLabel: () => all ? 'Tous les marchés autorisés' : h.esc(label) + (S.scope && S.scope.currency ? ' · ' + h.esc(S.scope.currency) : ''),
+      compareAlerts: code => rows.get(code)?.alerts?.value ?? NP,
       kpiFreshness: () => (S.generatedAt ? ' · ' + utc(S.generatedAt) : ''),
       has: key => value(key) != null,
       metric: key => (value(key) == null ? NP : String(value(key))),
