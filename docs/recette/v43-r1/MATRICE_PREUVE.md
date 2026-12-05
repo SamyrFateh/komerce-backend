@@ -859,11 +859,49 @@ Références : [47407719694](https://github.com/SamyrFateh/komerce-backend/actio
 - **Caisse** : garde de marché Non projeté sans adhésion `finance.read`; l’accès central n’accorde pas cette adhésion.
 - **Relais** : tri par unité et suivi individuel de remise non projetés là où le serveur ne renvoie pas cette granularité.
 
+## Lecteurs requis par écran
+
+Statuts distincts des 422 gestes : **EXISTE** indique qu'une autorité fournit la donnée, même si le front ne l'affiche pas. Les preuves staging décrivent uniquement le SHA observé.
+
+| Écran | Liste, indicateur ou filtre | Statut | Autorité ou besoin |
+|---|---|---|---|
+| Commandes · C1 | Toutes, avec pagination et total | PARTIELLE | `GET /api/admin/orders` (`routes/admin/orders.js`) pagine le registre central sans filtre marché ni exclusion des simulations. `GET /api/admin/dashboard/orders/market/:code` (`services/dashboard-orders.js:buildOrders`) est borné au marché, mais `priority_orders` est une file prioritaire. Il manque la population complète réelle et paginée dans le périmètre autorisé. |
+| Commandes · C1 | Bloquées | PARTIELLE | Manquent le filtre canonique de blocage sur cette population, les motifs et le total filtré. |
+| Commandes · C1 | Paiement en attente | PARTIELLE | `work_queues.pending_cash` couvre le cash à confirmer ; manque la file de tous les paiements en attente par marché et moyen de paiement, paginée et dénombrée. |
+| Commandes · C1 | Historique | PARTIELLE | Manque le filtre serveur des commandes terminales sur la liste réelle paginée, avec total et ordre stables. |
+| Commandes | Dossier, articles, paiements et traçabilité | EXISTE | `GET /api/admin/entities/orders/:reference` · `routes/admin-order-360.js` → `services/order-360.js:loadOrder360`. |
+| Clients | Annuaire paginé et recherche | PARTIELLE | `GET /api/admin/entities/clients[/market/:marketCode]` · `services/client-index.js:listClients`. Le modèle agrège les commandes sans distinguer le rôle du titulaire ; il manque le critère serveur d’exclusion des comptes internes lorsque ceux-ci ont des commandes. |
+| Clients | Dossier et activité du client | EXISTE | `GET /api/admin/entities/clients/:phone` · `routes/admin-client-360.js` → `services/client-360.js:loadClient360`, sous la garde du périmètre. |
+| Pilotage · P1 | Exceptions critiques par marché | EXISTE | `GET /api/admin/dashboard/unified/market/:code` · `services/dashboard-pilotage-market.js:buildMarketPilotage`, KPI `alertes_critiques`. |
+| Pilotage · P1 | Exceptions critiques pour tous les marchés autorisés | PARTIELLE | La valeur existe par marché. Il manque la population consolidée des exceptions en périmètre tous marchés autorisés, avec total et couverture explicite des marchés refusés ou indisponibles. |
+| Pilotage · P1 | Commandes payées bloquées par marché | MANQUANTE | Lire la population et le total canoniques des commandes payées bloquées par marché. Carte Dashboard. |
+| Pilotage · P1 | Commandes payées bloquées pour tous les marchés autorisés | MANQUANTE | Fournir cette même population et son total sur l’ensemble des marchés autorisés, avec périmètre et motifs explicites. Carte Dashboard. |
+| Pilotage | Ventes payées, résultat économique et retards critiques | EXISTE | `GET /api/admin/dashboard/unified/market/:code?period=N` · `services/dashboard-pilotage-market.js:buildMarketPilotage`. |
+| Pilotage / Commerce | Encaissements nets attestés | EXISTE | `GET /api/admin/dashboard/commerce/market/:code?period=N` · `services/financial-journal-reporting.js:customerCashSubtotal`. Sous-total attesté, sans extrapolation. |
+| Alertes | En cours et Historique | EXISTE | `GET /api/admin/action-center/market/:marketCode` et `?status=resolved` · `services/action-center-workspace.js:buildMarketWorkspace`. |
+| Alertes | Déléguées | PARTIELLE | Manquent une affectation déléguée explicite et un filtre serveur avec total paginé. Le propriétaire du signal ne suffit pas. |
+| Alertes | En retard | PARTIELLE | Manquent l’échéance métier et le verdict de retard projetés, avec filtre et total cohérents. La sévérité ne suffit pas. |
+| Supervision des opérations | Population, jalons, état et détail des files | EXISTE | `GET /api/admin/dashboard/operations/market/:code` et `?chain_drill=…` · `services/dashboard-operations.js` et `services/logistics-control-chain-projection.js` ; recensement et détail paginé. |
+| Expéditions et douane | En transit, en douane, manifestes et coûts documentés | EXISTE | `GET /api/admin/workspaces/shipping-customs/market/:code` · `services/shipping-customs-workspace.js:buildWorkspace`. Les preuves opérationnelles détaillées relèvent du dossier Journey. |
+| Sourcing · S1 | Registre Sources et statut de connexion | EXISTE | `GET /api/admin/workspaces/sourcing/import-cockpit` · `services/sourcing-workspace.js:listSourceControls`. Staging : **62 sources renvoyées, 0 affichée**. Défaut de raccordement front, sans nouveau lecteur serveur requis. |
+| Sourcing | Passages, pagination, filtres source / état / recherche | PARTIELLE | `GET /api/admin/workspaces/sourcing/import-passages` pagine les passages. Manquent les trois filtres sur la population entière et le total filtré. Le front filtre sa page. |
+| Sourcing | Détail et populations du passage | EXISTE | `GET /api/admin/workspaces/sourcing/import-runs/:runRef` et `/population?kind=…` · `services/import-runtime-runs.js:getRun/getPopulation`. |
+| Sourcing | Population remise au Catalogue | PARTIELLE | Le compteur `catalogued` est projeté ; manque la liste filtrable et paginée des articles effectivement remis. |
+| Catalogue | Dossier produit, registre et arbitrages | PARTIELLE | Le workspace Catalogue projette le registre et le dossier. Manquent les filtres d’arbitrage sur la population complète, le total filtré et la décision précise attendue par dossier. |
+| Relais | Expéditions, KOMBOX et articles attendus/reçus | EXISTE | `GET /api/admin/workspaces/operations/market/:marketCode/relay-shipments` · `routes/admin-operations-workspace.js`, projection de réception Relais. |
+| Relais | Tri par unité et suivi individuel de remise | PARTIELLE | La réception par article est disponible ; manque la projection de l’état individuel de tri/remise lorsque seule la quantité d’article est attestée. |
+| Caisse | Habilités, destinations et plafonds | EXISTE | `GET /api/market-delegation/markets/:marketCode/cash-custody` · `services/cash-custody-service.js:readCustody`, réservé à l’autorité marché `finance.read`. |
+| Documents et notifications | Registre, filtres et détail d’émission | PARTIELLE | `GET /api/admin/communications` · `services/documents/communications-registry.js:list`. Manquent le filtre de catégorie avec total paginé et la relecture du détail par identifiant avec les états d’émission séparés. |
+| Marchés et responsables | Registre et détail du marché | EXISTE | `GET /api/admin/markets` et `/:marketCode/control-plane` · `services/market-control-plane.js:listMarkets/getControlPlane`. |
+| Finance | Refacturation Hub par marché et période | EXISTE | `GET /api/admin/market-settlements/markets/:marketCode/hub-invoices` · `services/hub-internal-invoice-service.js:preview`. |
+| ECO | Centres en écart et sélecteurs période / rail | PARTIELLE | Lecture des centres mensuelle ; manquent l’indicateur serveur d’écart et la population filtrée par rail et plage de périodes avec bornes explicites. |
+
+
 ## (a) À ajouter à la maquette V44
 
-**Capacités MANQUANTES à arbitrer (maintenant / plus tard / à retirer)**
+**Capacités MANQUANTES à arbitrer (maintenant / plus tard / à retirer)** · 4 besoins distincts, dont P1 couvre deux périmètres de lecture. C1 et les filtres Alertes sont PARTIELLE ; S1 est un défaut front.
 
-- `G0002` : Lecture des commandes payées bloquées par marché, définition canonique et total.
+- **P1 / `G0002`** : lire les commandes payées bloquées, avec population, définition canonique, motifs et total par marché et sur tous les marchés autorisés. Carte Dashboard.
 - `G0275` : Enregistrer un commentaire métier attaché à l’unité ou au dossier Hub, avec acteur et relecture · carte pressentie : logistics.
 - `G0329` : Qualifier et enregistrer une demande d’assistance depuis le poste opérateur, avec dossier et suivi · carte pressentie : incident-management.
 - `G0343` : Envoyer un message au client depuis le poste Relais et lire émission, acquittement et réception séparément · carte pressentie : notifications.
@@ -879,9 +917,9 @@ Références : [47407719694](https://github.com/SamyrFateh/komerce-backend/actio
 
 ## (b) Sans réalité métier démontrée — à arbitrer avant gel
 
-**Capacités MANQUANTES à arbitrer (maintenant / plus tard / à retirer)**
+**Capacités MANQUANTES à arbitrer (maintenant / plus tard / à retirer)** · 4 besoins distincts, dont P1 couvre deux périmètres de lecture. C1 et les filtres Alertes sont PARTIELLE ; S1 est un défaut front.
 
-- `G0002` : Lecture des commandes payées bloquées par marché, définition canonique et total.
+- **P1 / `G0002`** : lire les commandes payées bloquées, avec population, définition canonique, motifs et total par marché et sur tous les marchés autorisés. Carte Dashboard.
 - `G0275` : Enregistrer un commentaire métier attaché à l’unité ou au dossier Hub, avec acteur et relecture · carte pressentie : logistics.
 - `G0329` : Qualifier et enregistrer une demande d’assistance depuis le poste opérateur, avec dossier et suivi · carte pressentie : incident-management.
 - `G0343` : Envoyer un message au client depuis le poste Relais et lire émission, acquittement et réception séparément · carte pressentie : notifications.
