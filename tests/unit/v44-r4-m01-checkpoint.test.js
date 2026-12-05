@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
 const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
 const checkpoint = {
   order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
@@ -33,7 +33,7 @@ test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation ab
   expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
   expect(db.query.mock.calls[0][0]).toContain("po.status = 'hub_received'");
   expect(db.query.mock.calls[0][1]).toEqual([
-    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0,
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0, 0,
   ]);
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
@@ -95,7 +95,7 @@ test('la prise en charge conserve la remise Hub et exige un acteur transitaire d
   const accepted = { actor_id: id(7), proof_ref: 'PREUVE-TRANSITAIRE' };
   const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
   await qualifyPostgres(db, handed, scan);
-  expect(db.query.mock.calls[0][1].slice(-5)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1]);
+  expect(db.query.mock.calls[0][1].slice(-6)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1, 1]);
   const api = {
     shipment: { id: id(4), reference: 'INT-1', stage: 'handed_over' },
     hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
@@ -113,4 +113,32 @@ test('la remise M01 respecte le rail effectif canonique et non le choix nullable
   const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1, requested_transport_rail: null }] }) };
   await expect(qualifyPostgres(db, checkpoint, null, 'sea')).resolves.toBeUndefined();
   await expect(qualifyPostgres(db, checkpoint, null, 'air')).rejects.toThrow('V44_R4_EFFECTIVE_RAIL_DRIFT');
+});
+
+test('continuation maritime M01 : six étapes ordonnées et payloads bornés', () => {
+  expect(TRANSPORT_STEPS.map(s => [s.key,s.from,s.to,s.scans])).toEqual([
+    ['forwarder-received','handed_over','forwarder_received',2],
+    ['tracking','forwarder_received','forwarder_received',2],
+    ['carrier-loaded','forwarder_received','forwarder_received',2],
+    ['carrier-departed','forwarder_received','forwarder_received',3],
+    ['in-transit','forwarder_received','in_transit',4],
+    ['arrived','in_transit','arrived',4],
+  ]);
+  expect(transportBody(TRANSPORT_STEPS[1])).toEqual({
+    tracking_reference:'SIM-STAGING-TRK-KZSJS56',container_reference:'SIM-STAGING-CONT-KZSJS56',
+    bill_of_lading_ref:'SIM-STAGING-BL-KZSJS56',proof_ref:'SIM-STAGING-R4-KZSJS56-tracking',
+  });
+  expect(transportBody(TRANSPORT_STEPS[3],'ABCD2345')).toEqual({
+    event_type:'CARRIER_DEPARTED',qr_code:'ABCD2345',confirmed:true,container_sealed:true,
+    proof_ref:'SIM-STAGING-R4-KZSJS56-carrier-departed',
+  });
+  expect(() => transportBody(TRANSPORT_STEPS[2],'WRONG')).toThrow('BOX_ALIAS_INVALID');
+  expect(() => transportBody({...TRANSPORT_STEPS[3]},'ABCD2345')).toThrow('UNKNOWN_TRANSPORT_STEP');
+});
+test('le checkpoint aval garde la filiation, le paiement unique et le nombre exact de scans', async () => {
+  const db = { query: jest.fn().mockResolvedValue({rows:[{quantity:1,requested_transport_rail:null}]}) };
+  await qualifyPostgres(db,{...checkpoint,stage:'arrived'},{proof_ref:'P-HUB',actor_id:id(6)},'sea',4);
+  expect(db.query.mock.calls[0][0]).toContain('= $15::int');
+  expect(db.query.mock.calls[0][0]).toContain('cash_confirmation_controls');
+  expect(db.query.mock.calls[0][1].slice(-4)).toEqual(['arrived','shipped',1,4]);
 });
