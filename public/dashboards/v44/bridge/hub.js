@@ -370,8 +370,11 @@
           contract.departure = button.closest('.dispatch-head, .dispatch-panel').r1Departure(name);
         }
         if (name.startsWith('article-')) {
-          const currentPo = findPo(id);
-          const input = panel.querySelector('#c10LabelScan');
+          const poRef = id;
+          const currentPo = findPo(poRef);
+          const labelPanel = button.closest('[data-r1="labels"]');
+          if (!labelPanel || !labelPanel.isConnected) throw new Error('Contexte étiquetage modifié.');
+          const input = labelPanel.querySelector('#c10LabelScan');
           const code = input?.value || '';
           const allocation = button.dataset.allocation;
           if (!currentPo) throw new Error('PO hors du dossier courant.');
@@ -380,8 +383,8 @@
             openPrint(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal');
             return;
           }
-          contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef: id, code,
-            current: () => panel.isConnected && view === id && (!input || input.value === code) };
+          contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef, code,
+            current: () => labelPanel.isConnected && view === poRef && marketOK(currentPo.market) && (!input || input.value === code) };
           id = allocation || '';
         }
       } catch (error) { return report(error.message, true); }
