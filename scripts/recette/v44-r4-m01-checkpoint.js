@@ -14,6 +14,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { readFileSync } = require('node:fs');
 const { confirmTarget } = require('./target-guard');
 const { attestHealthVersion } = require('./canonical/health-read-only-retry');
+const { effectiveRail } = require('../../services/hub-combox-destination-guard');
 
 const BASE = 'https://komerce-backend-production.up.railway.app';
 const REFERENCE = 'KZSJS56';
@@ -40,10 +41,10 @@ function checkpointFromR1(report) {
   return checkpoint;
 }
 
-async function qualifyPostgres(db, checkpoint, scan = null) {
+async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null) {
   const handed = checkpoint.stage === 'handed_over';
   const { rows } = await db.query(
-    `SELECT p.status::text AS parcel_status, place.quantity
+    `SELECT p.status::text AS parcel_status, place.quantity, oi.requested_transport_rail
        FROM orders o
        JOIN markets m ON m.id = o.market_id
        JOIN order_items oi ON oi.order_id = o.id
@@ -59,7 +60,7 @@ async function qualifyPostgres(db, checkpoint, scan = null) {
       WHERE o.id = $1 AND po.id = $2 AND b.id = $3 AND s.id = $4 AND a.id = $5
         AND o.reference = $7 AND b.reference = $8 AND s.reference = $9
         AND m.code = 'KM' AND o.simulation_scope = 'G6-BUYER' AND o.payment_status = 'paid'
-        AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = 1 AND po.status = 'confirmed'
+        AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = 1 AND po.status = 'hub_received'
         AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = $12 AND s.hub_draft IS TRUE
         AND p.status = $13 AND pi.qty_shipped = $14
         AND (SELECT count(*) FROM international_shipment_hub_units l WHERE l.shipment_id = s.id) = 1
@@ -78,6 +79,7 @@ async function qualifyPostgres(db, checkpoint, scan = null) {
       checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0],
   );
   requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
+  if (transportMode) requireProof(({ SEA_STANDARD: 'sea', AIR_EXPRESS: 'air' })[effectiveRail(rows[0].requested_transport_rail)] === transportMode, 'V44_R4_EFFECTIVE_RAIL_DRIFT');
 }
 
 function qualifyApi(result, checkpoint, scan, accepted) {
@@ -193,7 +195,7 @@ async function transitionHandover({ page, db, checkpoint, url, runtime, blocked,
   await humanFill(page, form.locator('[name="forwarder_name"]'), body.forwarder_name);
   await humanSelect(page, form.locator('[name="transport_mode"]'), body.transport_mode);
   await humanFill(page, form.locator('[name="proof_ref"]'), body.proof_ref);
-  await qualifyPostgres(db, checkpoint, scan);
+  await qualifyPostgres(db, checkpoint, scan, body.transport_mode);
   await runtime();
   requireProof(blocked.length === 0, 'V44_R4_UNEXPECTED_UI_WRITE');
 
@@ -236,11 +238,30 @@ async function transitionHandover({ page, db, checkpoint, url, runtime, blocked,
   return { stage: 'handed_over', parcel_ref: row.parcel_reference, actor_id: row.actor_id, proof_ref: body.proof_ref };
 }
 
+async function openProofPanel(page) {
+  const { humanClick } = require('./canonical/actors/human-gestures');
+  const tab = page.getByRole('button', { name: 'Manifestes & preuves', exact: true });
+  await tab.waitFor({ state: 'visible', timeout: 25000 });
+  requireProof(await tab.count() === 1, 'V44_R4_PROOF_TAB_AMBIGUOUS');
+  await humanClick(page, tab);
+  await page.getByRole('heading', { name: 'Manifestes & preuves', exact: true }).waitFor({ state: 'visible', timeout: 25000 });
+  await page.locator('[data-wform="readJourney"]').waitFor({ state: 'visible', timeout: 25000 });
+}
+
 async function openCarrier(page, checkpoint) {
   const { humanFill, humanSelect, humanClick } = require('./canonical/actors/human-gestures');
   const market = page.locator('#market');
   await market.locator('option[value="KM"]').waitFor({ state: 'attached' });
-  if (await market.inputValue() !== 'KM') await humanSelect(page, market, 'KM');
+  if (await market.isVisible()) {
+    if (await market.inputValue() !== 'KM') await humanSelect(page, market, 'KM');
+  } else {
+    const res = await page.request.get('/api/market-delegation/session/capabilities');
+    const caps = await res.json();
+    const scopes = [...new Set((caps.markets || []).map(x => x.market_code).filter(x => x && x !== 'ALL'))];
+    requireProof(res.ok() && caps.role === 'agent_transitaire' && caps.destinations?.includes('shipping') &&
+      scopes.length === 1 && scopes[0] === 'KM' && await market.inputValue() === 'KM', 'V44_R4_IMPLICIT_MARKET_NOT_UNIQUE');
+  }
+  await openProofPanel(page);
   const reader = page.locator('[data-wform="readJourney"]');
   await humanFill(page, reader.locator('[name="reference"]'), checkpoint.shipment_ref);
   await humanClick(page, reader.locator('[data-w="readJourney"]'));
@@ -287,7 +308,7 @@ async function main(env = process.env) {
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
     const previousScan = transfer || carrier ? await priorScan(db, checkpoint, scanProof) : null;
-    await qualifyPostgres(db, checkpoint, previousScan);
+    await qualifyPostgres(db, checkpoint, previousScan, transfer ? transportMode : null);
     browser = await chromium.launch({ headless: true });
     const { page, blocked } = carrier
       ? await require('./g6-canonical-forwarder-chromium').login(browser)
@@ -315,6 +336,7 @@ async function main(env = process.env) {
         sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: REFERENCE, checkpoint }));
       return;
     }
+    await openProofPanel(page);
     const handover = page.locator('[data-wform="boxScan"]');
     await handover.waitFor({ timeout: 25000 });
     requireProof(await handover.locator('[name="reference"]').inputValue() === checkpoint.shipment_ref &&

@@ -31,6 +31,7 @@ test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation ab
     .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [row, row] }) };
   await expect(qualifyPostgres(db, checkpoint)).resolves.toBeUndefined();
   expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
+  expect(db.query.mock.calls[0][0]).toContain("po.status = 'hub_received'");
   expect(db.query.mock.calls[0][1]).toEqual([
     checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0,
   ]);
@@ -105,4 +106,11 @@ test('la prise en charge conserve la remise Hub et exige un acteur transitaire d
   expect(() => qualifyApi(api, handed, scan, accepted)).not.toThrow();
   api.box_journey.boxes[0].proofs[1].actor_id = scan.actor_id;
   expect(() => qualifyApi(api, handed, scan, { ...accepted, actor_id: scan.actor_id })).toThrow('API_CARRIER_PROOF_DRIFT');
+});
+
+
+test('la remise M01 respecte le rail effectif canonique et non le choix nullable du client', async () => {
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1, requested_transport_rail: null }] }) };
+  await expect(qualifyPostgres(db, checkpoint, null, 'sea')).resolves.toBeUndefined();
+  await expect(qualifyPostgres(db, checkpoint, null, 'air')).rejects.toThrow('V44_R4_EFFECTIVE_RAIL_DRIFT');
 });

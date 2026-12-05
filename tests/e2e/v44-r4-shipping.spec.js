@@ -121,3 +121,70 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     expect(reads).toBe(2);
   });
 }
+
+
+test('prévol transport maritime V44 : tous les gestes transitaire et payloads avant recette réelle', async ({ page }) => {
+  const root = join(__dirname, '../..');
+  const mockup = readFileSync(join(root, 'docs/recette/v44/Komerce_V44_maquette.html'));
+  const workspace = '/api/admin/workspaces/shipping-customs/market/KM', journey = workspace + '/international/INT-77';
+  let stage = 'handed_over', reads = 0;
+  const writes = [];
+  const projection = () => ({ shipment: { reference: 'INT-77', stage, transport_mode: 'sea' }, box_journey: { boxes: [] } });
+  await page.route('**/*', async route => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    if (path === '/' || path === '/admin') return route.fulfill({ contentType: 'text/html',
+      headers: { 'Content-Security-Policy': v44Policy(mockup) }, body: injectV44Bridge(mockup) });
+    if (/^\/dashboards\/(v44\/bridge\/r0|v43\/shipping\/shipping-(adapter|views|writer|boot))\.js$/.test(path))
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
+    if (path === '/api/market-delegation/session/capabilities')
+      return route.fulfill({ json: { role: 'agent_transitaire', destinations: ['shipping'], markets: [{ market_code: 'KM' }] } });
+    if (path === workspace) return route.fulfill({ json: { transit: { ready: [], in_transit: [] } } });
+    if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77', stage }] } });
+    if (path === journey && request.method() === 'GET') { reads++; return route.fulfill({ json: projection() }); }
+    if (request.method() === 'POST' && ['box-scan','transition','tracking'].some(k => path === journey + '/' + k)) {
+      const verb = path.split('/').at(-1), body = request.postDataJSON();
+      writes.push({ verb, body });
+      if (verb === 'transition') stage = body.to_stage;
+      return route.fulfill({ status: verb === 'box-scan' ? 201 : 200, json: { ok: true, result: {} } });
+    }
+    return route.abort();
+  });
+  await page.goto('http://v44-r4.test/admin');
+  await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
+  const form = kind => page.locator('[data-wform=' + kind + ']');
+  const reader = form('readJourney');
+  await reader.locator('[name=reference]').fill('INT-77');
+  await reader.locator('[data-w=readJourney]').click();
+  await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
+  const submit = async (kind, fields) => {
+    const f = form(kind);
+    await expect(f.locator('[name=reference]')).toHaveValue('INT-77');
+    for (const [field, value] of Object.entries(fields)) {
+      const control = f.locator('[name=' + field + ']');
+      if (typeof value === 'boolean') await control.setChecked(value);
+      else if (['event_type', 'to_stage'].includes(field)) await control.selectOption(value);
+      else await control.fill(value);
+    }
+    await f.locator('[data-w=' + kind + ']').click();
+    await expect(f.locator('[data-w-out]')).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  };
+  const scan = (event_type, proof_ref, sealed = false) => submit('boxScan', { event_type, qr_code: 'KB-1', proof_ref, confirmed: true, ...(sealed ? { container_sealed: true } : {}) });
+  const transition = (to_stage, proof_ref) => submit('transition', { to_stage, proof_ref });
+  await scan('CARRIER_ACCEPTED', 'P-ACCEPT');
+  await transition('forwarder_received', 'P-RECU');
+  await submit('tracking', { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' });
+  await scan('CARRIER_LOADED', 'P-LOAD');
+  await scan('CARRIER_DEPARTED', 'P-DEPART', true);
+  await transition('in_transit', 'P-TRANSIT');
+  await transition('arrived', 'P-ARRIVE');
+  expect(writes).toEqual([
+    { verb: 'box-scan', body: { event_type: 'CARRIER_ACCEPTED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-ACCEPT' } },
+    { verb: 'transition', body: { to_stage: 'forwarder_received', proof_ref: 'P-RECU' } },
+    { verb: 'tracking', body: { tracking_reference: 'TRACK-77', container_reference: 'CONT-77', bill_of_lading_ref: 'BL-77', proof_ref: 'P-SUIVI' } },
+    { verb: 'box-scan', body: { event_type: 'CARRIER_LOADED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-LOAD' } },
+    { verb: 'box-scan', body: { event_type: 'CARRIER_DEPARTED', qr_code: 'KB-1', confirmed: true, proof_ref: 'P-DEPART', container_sealed: true } },
+    { verb: 'transition', body: { to_stage: 'in_transit', proof_ref: 'P-TRANSIT' } },
+    { verb: 'transition', body: { to_stage: 'arrived', proof_ref: 'P-ARRIVE' } },
+  ]);
+  expect(reads).toBe(8);
+});
