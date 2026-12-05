@@ -102,12 +102,25 @@ test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, m
 test('garde cash du marché : habilités et destinations finales lus (finance.read) ; compte jamais affiché', async ({ page }) => {
   const custody = { market: { code: 'KM' }, limits: { max_holding_kmf: 500000, market_max_days: 7 }, recipients: [{ full_name: 'Habilité Un', role: 'market_operator', holding_limit_kmf: 100000 }],
     destinations: [{ label: 'Banque KM', kind: 'BANK', currency: 'KMF', status: 'ACTIVE', account_ref: 'SECRET-123' }], can_manage: false };
-  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }), custody });
+  const reads = [];
+  await mountRelay(page, { role: 'market_operator', markets: ['KM'], memberships: [{ market_code: 'KM', capabilities: ['operations.read', 'finance.read'] }], relay: null, api: apiFromRows(rows, { kombox: true }), custody, reads });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await tab(page, 'Caisse');
   await expect(page.locator('#app')).toContainText('Habilité Un');
   await expect(page.locator('#app')).toContainText('Banque KM');
   await expect(page.locator('#app')).not.toContainText('SECRET-123');
+  expect(reads).toContain('/api/market-delegation/markets/KM/cash-custody');
+  expect(reads).not.toContain('/api/cash/collections');
+  expect(reads).not.toContain('/api/cash/deposits');
+});
+test('admin central : listes cash autorisées, garde déléguée non appelée', async ({ page }) => {
+  const reads = [];
+  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }), reads });
+  await expect(page.locator('#app')).toContainText('Accueil & information');
+  await tab(page, 'Caisse');
+  expect(reads).toContain('/api/cash/collections');
+  expect(reads).toContain('/api/cash/deposits');
+  expect(reads).not.toContain('/api/market-delegation/markets/KM/cash-custody');
 });
 test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
   const writes = [], reads = [];

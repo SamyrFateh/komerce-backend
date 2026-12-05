@@ -125,15 +125,62 @@ describe('adaptateur relais : session = autorité, lectures seules, Non projeté
     const calls = [];
     const s = await adapter.load(async u => {
       calls.push(u);
-      if (u.includes('session/capabilities')) return caps('market_operator', { relay: null });
+      if (u.includes('session/capabilities')) return caps('market_operator', { relay: null, markets: [{ market_code: 'KM', capabilities: ['operations.read', 'finance.read'] }] });
       if (u.startsWith('/api/relay/orders?')) return { orders: [order()] };
       if (u.includes('cash-custody')) { const e = new Error('403'); e.status = 403; throw e; }
       if (u.startsWith('/api/relay/orders/')) return { items: [{ produit: 'Robe', quantity: 2 }] };
       return {};
     });
     expect(calls.every(u => u.startsWith('/api/'))).toBe(true);
+    expect(calls).toContain('/api/market-delegation/markets/KM/cash-custody');
+    expect(calls).not.toContain('/api/cash/collections');
+    expect(calls).not.toContain('/api/cash/deposits');
     expect(s._relay.custody).toEqual({ KM: null });
     expect(s._relay.orders[0].facts.total).toBe(2);
+  });
+});
+
+describe('lot 3 : lectures Caisse autorisées et refus conservés', () => {
+  const KM = '/api/market-delegation/markets/KM/cash-custody';
+  const CG = '/api/market-delegation/markets/CG/cash-custody';
+  const legacy = ['/api/cash/collections', '/api/cash/deposits'];
+  const market = (market_code, capabilities = []) => ({ market_code, capabilities });
+  async function load(role, markets, relay = null, result = { market: { code: 'KM' }, recipients: [], destinations: [] }) {
+    const calls = [];
+    const state = await adapter.load(async url => {
+      calls.push(url);
+      if (url.endsWith('session/capabilities')) return { role, relay, markets, destinations: ['relay'] };
+      if (url.startsWith('/api/relay/orders?')) return { orders: [] };
+      if (url.endsWith('/cash-custody')) return result;
+      if (url === legacy[0]) return { collections: [] };
+      if (url === legacy[1]) return { deposits: [] };
+      return {};
+    });
+    return { calls, state };
+  }
+  test('admin central : listes cash conservées, aucune garde déléguée sans capacité', async () => {
+    const { calls, state } = await load('admin', [market('KM'), market('CG')]);
+    expect(calls).toEqual(expect.arrayContaining(legacy));
+    expect(calls).not.toContain(KM); expect(calls).not.toContain(CG);
+    expect(state._relay.custody).toEqual({ KM: null, CG: null });
+    expect(state._relay.reads).toMatchObject({ collections: true, deposits: true });
+  });
+  test('responsable marché : aucun GET cash central, garde seulement sur le marché finance.read', async () => {
+    const { calls, state } = await load('market_operator', [market('KM', ['operations.read', 'finance.read']), market('CG', ['operations.read'])]);
+    legacy.forEach(url => expect(calls).not.toContain(url));
+    expect(calls).toContain(KM); expect(calls).not.toContain(CG);
+    expect(state._relay.custody.KM).not.toBeNull(); expect(state._relay.custody.CG).toBeNull();
+    expect(state._relay.reads).toMatchObject({ collections: false, deposits: false });
+  });
+  test('agent relais : listes personnelles conservées, aucune garde hors marché du relais', async () => {
+    const { calls, state } = await load('agent_relais', [market('KM', ['operations.read']), market('CG', ['finance.read'])], { name: 'Relais A', relais_id: 'r1', market_code: 'KM' });
+    expect(calls).toEqual(expect.arrayContaining(legacy));
+    expect(calls).not.toContain(KM); expect(calls).not.toContain(CG);
+    expect(state._relay.custody).toEqual({ KM: null });
+  });
+  test('réponse garde d’un autre marché : aucune projection', async () => {
+    const { state } = await load('market_operator', [market('KM', ['finance.read'])], null, { market: { code: 'CG' }, recipients: [{ full_name: 'Hors périmètre' }] });
+    expect(state._relay.custody.KM).toBeNull();
   });
 });
 

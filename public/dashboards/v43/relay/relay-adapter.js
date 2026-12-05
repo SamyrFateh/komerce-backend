@@ -104,11 +104,23 @@
     const ids = (orders.orders || []).filter($o => inScope(caps, $o)).map($o => $o.id);
     for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(async id => { details[id] = await optional('/api/relay/orders/' + encodeURIComponent(id)); }));
     for (const id of Object.keys(details)) if (!details[id]) delete details[id];
-    const [incidents, dashboard, collections, deposits] = await Promise.all(['/api/relay/incidents', '/api/relay/dashboard', '/api/cash/collections', '/api/cash/deposits'].map(optional));
-    const custody = {};
-    for (const code of (caps.markets || []).map($m => $m.market_code)) custody[code] = await optional('/api/market-delegation/markets/' + encodeURIComponent(code) + '/cash-custody');
-    const base = '/api/admin/workspaces/operations/market/';
+    // Legacy cash lists are restricted by routes/cash.js to admin and relay agents.
+    // The delegated finance workspace has its own reader; do not substitute its population here.
+    const legacyCash = caps.role === 'admin' || caps.role === 'agent_relais';
+    const [incidents, dashboard, collections, deposits] = await Promise.all([
+      optional('/api/relay/incidents'), optional('/api/relay/dashboard'),
+      legacyCash ? optional('/api/cash/collections') : null,
+      legacyCash ? optional('/api/cash/deposits') : null
+    ]);
     const codes = marketCodes(caps);
+    const custody = {};
+    for (const code of codes) {
+      // Central admin capabilities do not imply an active finance.read membership.
+      const granted = (caps.markets || []).some(entry => entry.market_code === code && entry.capabilities?.includes('finance.read'));
+      const result = granted ? await optional('/api/market-delegation/markets/' + encodeURIComponent(code) + '/cash-custody') : null;
+      custody[code] = result?.market?.code === code ? result : null;
+    }
+    const base = '/api/admin/workspaces/operations/market/';
     const workspaces = {}, shipments = {};
     for (const code of codes) {
       workspaces[code] = await optional(base + encodeURIComponent(code));
