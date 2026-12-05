@@ -536,7 +536,8 @@ async function main(env = process.env) {
   const carrier = mode === 'carrier-accept';
   const transport = TRANSPORT_STEPS.some(s => s.key === mode);
   const customs = CUSTOMS_STEPS.find(s => s.key === mode);
-  requireProof(mode === 'qualify' || ((transport || customs) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  const relayReceipt = mode === 'relay-receipt';
+  requireProof(mode === 'qualify' || ((transport || customs || relayReceipt) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -559,6 +560,28 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
+    if (relayReceipt) {
+      const proofs=[env.G6_V44_R4_SCAN_PROOF_REF,env.G6_V44_R4_ACCEPTED_PROOF_REF,env.G6_V44_R4_HANDOFF_PROOF_REF];
+      const date=env.G6_V44_R4_CUSTOMS_DATE;
+      requireProof(proofs.every(p=>REF.test(p||'')&&p.length>=3)&&new Set(proofs).size===3&&/^\d{4}-\d{2}-\d{2}$/.test(date||''),'V44_R4_RELAY_PRIOR_PROOFS_REQUIRED');
+      browser=await chromium.launch({headless:true});
+      const loginStaff=require('./g6-canonical-forwarder-chromium').login;
+      const actor=await loginStaff(browser,'E2E_AGENT_RELAIS_','agent_relais');
+      const admin=await loginStaff(browser,'E2E_ADMIN_','admin');
+      const adminMe=await admin.page.request.get('/api/auth/me'), adminProfile=await adminMe.json();
+      requireProof(adminMe.ok()&&adminProfile.role==='admin'&&UUID.test(adminProfile.id||''),'V44_R4_RELAY_ADMIN_READ_INVALID');
+      const navigation=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
+      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_RELAY_UNAVAILABLE');
+      const url='/api/admin/workspaces/shipping-customs/market/KM/international/'+encodeURIComponent(r1.shipment_ref);
+      const verifyPrior=async()=>{
+        requireProof(admin.blocked.length===0,'V44_R4_RELAY_ADMIN_UNEXPECTED_WRITE');
+        return customsSnapshot({db,checkpoint:r1,page:admin.page,url,env,actor:adminProfile,completed:CUSTOMS_STEPS.length,date});
+      };
+      const result=await require('./v44-r4-relay-receipt').receipt({...actor,db,checkpoint:r1,runtime,verifyPrior,exactPost:exactHandoverPost});
+      requireProof(admin.blocked.length===0,'V44_R4_RELAY_ADMIN_UNEXPECTED_WRITE');
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      return;
+    }
     if (customs) {
       browser = await chromium.launch({ headless: true });
       const actor = customs.role === 'admin' ? await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_ADMIN_','admin') : await login(browser,'E2E_AGENT_HUB_', {readOnly:true});

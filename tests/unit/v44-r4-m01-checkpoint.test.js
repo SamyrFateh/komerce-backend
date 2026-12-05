@@ -159,3 +159,13 @@ test('douane M01 : création sans colis historique, lien, zéro confirmé, mainl
   expect(()=>customsBody(CUSTOMS_STEPS[0])).toThrow('CUSTOMS_DATE_REQUIRED');
   expect(()=>customsBody({...CUSTOMS_STEPS[4]})).toThrow('UNKNOWN_CUSTOMS_STEP');
 });
+
+test('R4 relay snapshot rejects a missing/foreign staff assignment before any API or mutation', async()=>{
+  const {snapshot}=require('../../scripts/recette/v44-r4-relay-receipt');
+  const db={query:jest.fn().mockResolvedValue({rows:[]})};
+  const page={request:{get:jest.fn()}};
+  await expect(snapshot(db,page,checkpoint,id(6),false)).rejects.toThrow('V44_R4_RELAY_ORDER_SCOPE_DRIFT');
+  expect(page.request.get).not.toHaveBeenCalled();
+  expect(db.query.mock.calls[0][0]).toContain("u.relais_id=o.relais_id");
+  expect(db.query.mock.calls[0][0]).toContain("cash_confirmation_controls");
+});
