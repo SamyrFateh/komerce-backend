@@ -6,20 +6,20 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 
 ## Totals
 
-- Scanned code files: 855
-- Files with full headers: 790
+- Scanned code files: 863
+- Files with full headers: 798
 - Files with lite headers: 65
-- Files with any headers: 855
+- Files with any headers: 863
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2211
-- Edges: 11084
-- DB tables: 270
-- Doctrines: 872
-- Impact areas: 214
-- Unresolved code edges: 1025
-- Tables multi-écrivains directs (>=2): 101
+- Graph nodes: 2242
+- Edges: 11245
+- DB tables: 271
+- Doctrines: 893
+- Impact areas: 215
+- Unresolved code edges: 1031
+- Tables multi-écrivains directs (>=2): 102
 - Avertissements db-write / db-write-via en chevauchement: 13
 
 ## Domains
@@ -37,7 +37,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - customs: 8
 - dashboard: 34
 - decision-signals: 14
-- documents: 16
+- documents: 17
 - economic-engine: 77
 - external-provider-contracts: 1
 - finance: 3
@@ -50,14 +50,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - loyalty: 3
 - market: 10
 - market-autonomy: 4
-- market-control-plane: 5
-- market-delegation: 43
+- market-control-plane: 6
+- market-delegation: 47
 - markets: 1
 - notification: 22
 - notifications: 2
 - operations: 11
-- orders: 44
-- payment: 30
+- orders: 45
+- payment: 31
 - payments: 1
 - platform-ops: 2
 - providers-services: 7
@@ -93,10 +93,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - manual-test: 1
 - middleware: 27
 - presenter: 1
-- route: 141
+- route: 142
 - route-manifest: 1
 - schema: 1
-- service: 527
+- service: 534
 - service-policy: 1
 - state: 1
 - state-store: 1
@@ -378,6 +378,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - routes/market-delegation-cost-statement.js — market-delegation-cost-statement-api (market-delegation, high, full)
 - routes/market-delegation-customs.js — market-delegation-customs-api (market-delegation, high, full)
 - routes/market-delegation-local-offer.js — market-delegation-local-offer-api (market-delegation, high, full)
+- routes/market-delegation-management-recovery.js — management-recovery-api (market-delegation, high, full)
 - routes/market-delegation-network.js — market-delegation-network-api (market-delegation, high, full)
 - routes/market-delegation-payment-accounts.js — market-delegation-payment-accounts-api (market-delegation, high, full)
 - routes/market-delegation-performance.js — market-delegation-performance-api (market-delegation, high, full)
@@ -411,6 +412,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/canonical-reference-resolver.js — canonical-reference-resolver (admin-dashboard, high, full)
 - services/capability-registry.js — market-delegation-capability-registry (market-delegation, high, full)
 - services/cash-deposit-service.js — payment-cash-deposit-service (payment, high, full)
+- services/cash-operation-closure.js — cash-operation-closure (payment, high, full)
 - services/cash-order-provenance-readonly.js — payment-cash-order-provenance-reader (payment, high, full)
 - services/catalog-approval.js — catalog-approval-queue (catalog, high, full)
 - services/catalog-candidate-product-service.js — catalog-candidate-product-owner (catalog, high, full)
@@ -442,6 +444,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/catalog-unified-registry.js — unified-catalog-operator-read (catalog, high, full)
 - services/catalog-workspace.js — canonical-catalog-workspace-service (catalog, high, full)
 - services/central-authority.js — central-authority-single-lookup (market-control-plane, high, full)
+- services/central-market-operation-service.js — central-market-operation-service (market-control-plane, high, full)
+- services/central-user-operation-service.js — central-user-operation-service (market-delegation, high, full)
+- services/checkout-observation-reader.js — checkout-observation-reader (orders, high, full)
 - services/client-360.js — canonical-client-360-service (admin-dashboard, high, full)
 - services/client-index.js — canonical-client-index-service (admin-dashboard, high, full)
 - services/client-notification-service.js — client-notification-service (notification, high, full)
@@ -480,6 +485,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/dashboard-ops-queries.js — dashboard-dashboard-ops-queries (dashboard, high, full)
 - services/dashboard-orders.js — dashboard-orders-service (admin-dashboard, high, full)
 - services/dashboard-pilotage-market.js — dashboard-pilotage-market-aggregate (admin-dashboard, high, full)
+- services/documents/communications-registry.js — communications-registry-read-model (documents, high, full)
 - services/documents/customs-invoice.js — customs-invoice (documents, high, full)
 - services/documents/pdf-renderer.js — private-document-pdf-renderer (documents, high, full)
 - services/economic-config.js — economic-config-canonical-bridge (economic-engine, high, full)
@@ -525,6 +531,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/local-stock-decision-projection.js — local-stock-decision-projection (local-stock, high, full)
 - services/local-stock-service.js — local-stock-local-stock-service (local-stock, high, full)
 - services/logistics-control-chain-projection.js — logistics-control-chain-projection (admin-dashboard, high, full)
+- services/management-preparation-fence.js — management-preparation-fence (market-delegation, high, full)
 - services/manual-scan-confirmation.js — manual-scan-confirmation (dashboard, high, full)
 - services/market-business-day.js — market-business-day-authority (admin-dashboard, high, full)
 - services/market-commercial-price-service.js — market-commercial-price-decision-owner (market-autonomy, high, full)
@@ -536,6 +543,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - services/market-delegation-customs-service.js — market-delegation-customs-service (market-delegation, high, full)
 - services/market-delegation-local-offer-service.js — market-delegation-local-offer-service (market-delegation, high, full)
 - services/market-delegation-local-stock-service.js — market-delegation-local-stock-service (market-delegation, high, full)
+- services/market-delegation-network-operation-service.js — market-delegation-network-operation-service (market-delegation, high, full)
 - services/market-delegation-network-service.js — market-delegation-network-service (market-delegation, high, full)
 - services/market-delegation-performance-service.js — market-delegation-performance-service (market-delegation, high, full)
 - services/market-delegation-provider-service.js — market-delegation-provider-service (market-delegation, high, full)
@@ -935,7 +943,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin-finance-config.js -> finance_config
 - WRITE services/economic-config.js -> finance_config
 - WRITE services/economic-engine-queries.js -> finance_config
-- WRITE bootstrap/crons.js -> financial_movement_documents
+- WRITE services/cash-operation-closure.js -> finance_operation_closures
 
 ## DB Write-Via Edges (délégation déclarée)
 
@@ -947,10 +955,14 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/admin-market-control-plane.js -> assignment_capability_ceiling (via market-provisioning-service)
 - WRITE services/market-provisioning-service.js -> assignment_capability_ceiling (via market-delegation-service)
 - WRITE routes/admin-market-control-plane.js -> assignment_memberships (via market-provisioning-service)
+- WRITE routes/admin-market-control-plane.js -> assignment_memberships (via market-delegation-service)
 - WRITE routes/admin/users.js -> assignment_memberships (via market-operator-provisioning)
+- WRITE routes/market-delegation-network.js -> assignment_memberships (via market-delegation-network-service)
 - WRITE routes/market-delegation-team.js -> assignment_memberships (via market-delegation-team-service)
+- WRITE services/market-delegation-network-service.js -> assignment_memberships (via market-delegation-service)
 - WRITE services/market-delegation-team-service.js -> assignment_memberships (via market-delegation-service)
 - WRITE services/market-operator-provisioning.js -> assignment_memberships (via market-delegation-service)
+- WRITE services/market-provisioning-service.js -> assignment_memberships (via market-delegation-service)
 - WRITE services/market-provisioning-service.js -> assignment_memberships (via market-delegation-team-service)
 - WRITE services/finance-accounting-workspace.js -> cash_deposits (via cash-deposit-service)
 - WRITE services/catalog-media-recovery.js -> catalog_media (via catalog-promotion)
@@ -965,6 +977,8 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/market-delegation-client-request-service.js -> conversation_attachments (via conversation-service)
 - WRITE routes/client-requests.js -> conversation_messages (via conversation-service)
 - WRITE services/market-delegation-client-request-service.js -> conversation_messages (via conversation-service)
+- WRITE routes/market-delegation-network.js -> credential_action_tokens (via market-delegation-network-service)
+- WRITE services/market-delegation-network-service.js -> credential_action_tokens (via credential-action-store)
 - WRITE routes/admin-customs-shipments.js -> customs_shipment_fees (via customs-shipment-fee-service)
 - WRITE services/shipping-customs-workspace.js -> customs_shipment_parcels (via customs-shipment-service)
 - WRITE services/international-shipment-journey.js -> customs_shipments (via customs-shipment-service)
@@ -980,6 +994,10 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE services/economic-cost-post-actual-service.js -> economic_structure_cost_events (via pricing-period-structure)
 - WRITE services/market-delegation-structure-event-service.js -> economic_structure_cost_events (via pricing-period-structure)
 - WRITE services/market-structure-charge-reference.js -> economic_structure_cost_events (via pricing-period-structure)
+- WRITE routes/admin-market-settlement.js -> finance_operation_closures (via market-settlement-service)
+- WRITE routes/admin-market-settlement.js -> finance_operation_closures (via hub-internal-invoice-service)
+- WRITE routes/market-delegation-settlement.js -> finance_operation_closures (via market-settlement-service)
+- WRITE services/market-delegation-settlement-service.js -> finance_operation_closures (via market-settlement-service)
 - WRITE services/g6-hub-recipe-closure.js -> hub_custody_events (via hub-physical-identity)
 - WRITE services/hub-operations.js -> hub_custody_events (via hub-physical-identity)
 - WRITE routes/admin-market-settlement.js -> hub_internal_invoices (via hub-internal-invoice-service)
@@ -1023,6 +1041,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-client-case.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-client.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-local-offer.js -> market_delegation_audit (via market-delegation-service)
+- WRITE routes/market-delegation-management-recovery.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-network.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-provider.js -> market_delegation_audit (via market-delegation-service)
 - WRITE routes/market-delegation-settlement.js -> market_delegation_audit (via market-delegation-service)
@@ -1030,35 +1049,24 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - WRITE routes/market-delegation-team.js -> market_delegation_audit (via market-delegation-team-service)
 - WRITE routes/market-local-stock.js -> market_delegation_audit (via market-delegation-local-stock-service)
 - WRITE services/cash-custody-service.js -> market_delegation_audit (via market-delegation-service)
+- WRITE services/central-market-operation-service.js -> market_delegation_audit (via market-delegation-service)
+- WRITE services/central-user-operation-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/economic-cost-reference-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/economic-cost-write-authority.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/finance-accounting-workspace.js -> market_delegation_audit (via market-delegation-service)
+- WRITE services/management-preparation-fence.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-cash-control-policy-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-catalog-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-client-case-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-local-offer-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-local-stock-service.js -> market_delegation_audit (via market-delegation-service)
+- WRITE services/market-delegation-network-operation-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-network-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-provider-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-settlement-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-structure-event-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delegation-team-service.js -> market_delegation_audit (via market-delegation-service)
 - WRITE services/market-delivery-proof-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/market-operator-provisioning.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/market-payment-account-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE services/market-provisioning-service.js -> market_delegation_audit (via market-delegation-service)
-- WRITE routes/admin-market-control-plane.js -> market_delivery_attestations (via market-delivery-proof-service)
-- WRITE routes/admin-market-control-plane.js -> market_operating_assignments (via market-provisioning-service)
-- WRITE routes/admin/users.js -> market_operating_assignments (via market-operator-provisioning)
-- WRITE services/market-operator-provisioning.js -> market_operating_assignments (via market-delegation-service)
-- WRITE services/market-provisioning-service.js -> market_operating_assignments (via market-delegation-service)
-- WRITE routes/admin-market-payment-accounts.js -> market_payment_accounts (via market-payment-account-service)
-- WRITE routes/admin-market-control-plane.js -> market_payment_providers (via market-provisioning-service)
-- WRITE services/market-provisioning-service.js -> market_payment_providers (via market-payment-provider-config-service)
-- WRITE routes/admin-market-settlement.js -> market_settlement_events (via market-settlement-service)
-- WRITE routes/market-delegation-settlement.js -> market_settlement_events (via market-settlement-service)
-- WRITE services/market-delegation-settlement-service.js -> market_settlement_events (via market-settlement-service)
-- WRITE routes/admin-market-settlement.js -> market_settlements (via market-settlement-service)
 
 ## Multi-Writer Tables (>=2 écrivains directs, hors délégations)
 
@@ -1095,6 +1103,7 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - baskets: 4 écrivains directs — routes/admin/system.js, services/shared-cart-creation.js, services/shared-cart-engine.js, services/shared-cart-user-cleanup.js
 - cash_confirmation_controls: 4 écrivains directs — services/cash-confirmation-control-service.js, services/cash-operations.js, services/confirm-pickup-cash-payment.js, services/payment-cash-confirm.js
 - catalog_media: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/catalog-visual-fr-human-review-write.js, services/catalog-workspace.js
+- finance_operation_closures: 4 écrivains directs — services/cash-operation-closure.js, services/hub-internal-invoice-service.js, services/market-settlement-service.js, services/supplier-payment-settlement-service.js
 - product_skus: 4 écrivains directs — services/catalog-promotion.js, services/catalog-stock-sync-application.js, services/product-sku-service.js, services/product-stock-service.js
 - product_variants: 4 écrivains directs — services/catalog-product-mutation-service.js, services/catalog-promotion.js, services/product-stock-service.js, services/product-variant-service.js
 - refunds: 4 écrivains directs — services/item-refund-psp-orchestrator.js, services/paypal-refund-authority.js, services/refund-service.js, services/stripe-refund-authority.js
@@ -1121,7 +1130,6 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - wallet_consumptions: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 - wallet_credit_lots: 3 écrivains directs — routes/admin/system.js, routes/wallet.js, services/wallet-service.js
 - assignment_memberships: 2 écrivains directs — services/market-delegation-service.js, services/market-delegation-team-service.js
-- business_rules: 2 écrivains directs — routes/admin-rules.js, utils/rules.js
 
 ## DB Write / Write-Via Overlap Warnings
 

@@ -1843,6 +1843,19 @@ END $$;
 
 
 --
+-- Name: guard_finance_operation_closure(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.guard_finance_operation_closure() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'finance_operation_closures are append-only';
+END;
+$$;
+
+
+--
 -- Name: guard_hub_internal_invoice(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7826,6 +7839,47 @@ COMMENT ON COLUMN public.finance_config.margin_rail_d IS 'Marge Rail D — sourc
 --
 
 COMMENT ON COLUMN public.finance_config.taux_pln_kmf IS 'KMF per PLN, explicitly maintained in Finance sourcing configuration. NULL blocks PLN sourcing valuation; native provider amounts remain PLN.';
+
+
+--
+-- Name: finance_operation_closures; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.finance_operation_closures (
+    namespace text NOT NULL,
+    operation_key text NOT NULL,
+    actor_id uuid NOT NULL,
+    market_id uuid,
+    assignment_id uuid,
+    action text NOT NULL,
+    request jsonb NOT NULL,
+    closed_at timestamp with time zone DEFAULT now() NOT NULL,
+    outcome text DEFAULT 'CLOSED'::text NOT NULL,
+    CONSTRAINT finance_operation_closures_action_check CHECK ((action = ANY (ARRAY['READY'::text, 'REQUESTED'::text, 'PAID'::text, 'RECEIVED'::text, 'SUPPLIER_SETTLEMENT'::text, 'CASH_DECLARE'::text, 'CASH_RECEIPT'::text, 'CASH_CONTROL'::text, 'CASH_VERIFY'::text, 'CASH_DISPUTE'::text, 'CASH_REVERSAL'::text, 'CASH_LOSS'::text, 'CASH_REVERSE_LOSS'::text, 'HUB_INVOICE_ISSUE'::text, 'HUB_INVOICE_PAYMENT'::text]))),
+    CONSTRAINT finance_operation_closures_check CHECK (((outcome = 'CLOSED'::text) OR (namespace = ANY (ARRAY['hub-invoice-issue'::text, 'hub-invoice-payment'::text])))),
+    CONSTRAINT finance_operation_closures_check1 CHECK (((namespace = 'market-settlement-ready'::text) = (action = 'READY'::text))),
+    CONSTRAINT finance_operation_closures_check2 CHECK (((namespace = 'supplier-settlement'::text) = (action = 'SUPPLIER_SETTLEMENT'::text))),
+    CONSTRAINT finance_operation_closures_check3 CHECK (
+CASE
+    WHEN (namespace = 'supplier-settlement'::text) THEN ((market_id IS NULL) AND (assignment_id IS NULL))
+    WHEN ((namespace ~~ 'cash-%'::text) OR (namespace ~~ 'hub-invoice-%'::text)) THEN ((market_id IS NOT NULL) AND (assignment_id IS NULL) AND (operation_key ~~ ((((actor_id)::text || ':'::text) || (market_id)::text) || ':%'::text)) AND (length(operation_key) = 110))
+    ELSE ((market_id IS NOT NULL) AND (assignment_id IS NOT NULL) AND (operation_key ~ '^[a-zA-Z0-9][a-zA-Z0-9_-]{15,127}$'::text))
+END),
+    CONSTRAINT finance_operation_closures_check4 CHECK (
+CASE namespace
+    WHEN 'cash-deposit-create'::text THEN (action = 'CASH_DECLARE'::text)
+    WHEN 'cash-custody-receipt'::text THEN (action = ANY (ARRAY['CASH_RECEIPT'::text, 'CASH_CONTROL'::text]))
+    WHEN 'cash-deposit-review'::text THEN (action = ANY (ARRAY['CASH_VERIFY'::text, 'CASH_DISPUTE'::text]))
+    WHEN 'cash-custody-reversal'::text THEN (action = ANY (ARRAY['CASH_REVERSAL'::text, 'CASH_LOSS'::text, 'CASH_REVERSE_LOSS'::text]))
+    WHEN 'hub-invoice-issue'::text THEN (action = 'HUB_INVOICE_ISSUE'::text)
+    WHEN 'hub-invoice-payment'::text THEN (action = 'HUB_INVOICE_PAYMENT'::text)
+    ELSE ((action !~~ 'CASH_%'::text) AND (action !~~ 'HUB_INVOICE_%'::text))
+END),
+    CONSTRAINT finance_operation_closures_namespace_check CHECK ((namespace = ANY (ARRAY['market-settlement-ready'::text, 'market-settlement-transition'::text, 'supplier-settlement'::text, 'cash-deposit-create'::text, 'cash-custody-receipt'::text, 'cash-deposit-review'::text, 'cash-custody-reversal'::text, 'hub-invoice-issue'::text, 'hub-invoice-payment'::text]))),
+    CONSTRAINT finance_operation_closures_operation_key_check CHECK (((length(operation_key) >= 16) AND (length(operation_key) <= 237))),
+    CONSTRAINT finance_operation_closures_outcome_check CHECK ((outcome = ANY (ARRAY['CLOSED'::text, 'RECORDED'::text]))),
+    CONSTRAINT finance_operation_closures_request_check CHECK ((jsonb_typeof(request) = 'object'::text))
+);
 
 
 --
@@ -16229,6 +16283,14 @@ ALTER TABLE ONLY public.finance_config
 
 
 --
+-- Name: finance_operation_closures finance_operation_closures_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_pkey PRIMARY KEY (namespace, operation_key);
+
+
+--
 -- Name: financial_movement_documents financial_movement_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22877,6 +22939,13 @@ CREATE TRIGGER guard_customs_freight_after_international_n1 BEFORE UPDATE OF fre
 
 
 --
+-- Name: finance_operation_closures guard_finance_operation_closure; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER guard_finance_operation_closure BEFORE DELETE OR UPDATE ON public.finance_operation_closures FOR EACH ROW EXECUTE FUNCTION public.guard_finance_operation_closure();
+
+
+--
 -- Name: hub_internal_invoices guard_hub_internal_invoice; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -25295,6 +25364,30 @@ ALTER TABLE ONLY public.economic_structure_cost_events
 
 ALTER TABLE ONLY public.economic_structure_cost_events
     ADD CONSTRAINT economic_structure_cost_events_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: finance_operation_closures finance_operation_closures_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: finance_operation_closures finance_operation_closures_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.market_operating_assignments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: finance_operation_closures finance_operation_closures_market_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.finance_operation_closures
+    ADD CONSTRAINT finance_operation_closures_market_id_fkey FOREIGN KEY (market_id) REFERENCES public.markets(id) ON DELETE RESTRICT;
 
 
 --
