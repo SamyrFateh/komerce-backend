@@ -2,7 +2,7 @@
 
 [Aperçu HTML](Komerce_V44_maquette.html). Télécharger et ouvrir dans Chromium pour parcourir la simulation autonome et ses modules embarqués.
 
-- SHA-256 V44 `aa655dc8342f9b658af4073f9b0f427a4453d405649e17c9ac0b4146a3e9a824`
+- SHA-256 V44 `94b4d50793005bd6fe1637da9ffaeee0dd8c4ed9ff7b7932d5f9254b56726cf0`
 - SHA-256 V43 gelée `0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98`
 
 | Ajout | Aperçu Chromium |
@@ -22,6 +22,8 @@ Les captures illustrent un écran représentatif par ajout. Le formulaire de rep
 
 C précise le périmètre et les totaux des listes Commandes, Clients et Alertes ainsi que du comparatif Pilotage. Le module Relais conserve son détail par article. La pagination multi-page, les filtres réels et les données de tous les profils restent à vérifier au raccordement.
 
-D retire le lanceur de démonstration de poste, le raccourci QR de test et les références d’expédition ECO codées pour la démo. Le formulaire ECO présente un aperçu en attente d'accusé. La revue des autres confirmations et états de tri reste ouverte.
+D retire le lanceur de démonstration de poste, le raccourci QR de test et les références d’expédition ECO codées pour la démo. Le formulaire ECO présente un aperçu en attente d'accusé. Les confirmations locales sont identifiées comme simulées. Au Relais, le passage en remise correspond à la clôture du contrôle de la KOMBOX après les scans d’articles.
 
 Les feuilles de style du shell et des modules Hub et ECO correspondent à celles de la V43.
+
+[Capture Chromium du Hub](captures/Hub.jpg). Le filtre Aujourd’hui / À venir est dans la barre du kanban. Le badge Exceptions Hub ouvre Alertes filtré sur le poste, dans le marché courant.
