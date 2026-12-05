@@ -13,14 +13,14 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/hub.js'), 'utf8');
 
 test.each([true, false])('native Hub dispatch applies the live session rights (writer=%s)', async canWrite => {
-  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'receive-legacy', 'shipment-open'].includes(name)), run: jest.fn() };
+  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'receive-legacy', 'shipment-open', 'article-issue', 'article-check'].includes(name)), run: jest.fn() };
   const writer = { printUrl: jest.fn((m, kind, id) => '/api/admin/workspaces/operations/market/' + m + '/labels/' + kind + '/' + id + '/print') };
   const adapter42 = {};
   const load = jest.fn(async () => ({
     actor: 'amina',
     _session: {},
     _context: { consultation: !canWrite, market: 'KM' },
-    _hub: { canWrite, markets: ['KM'] },
+    _hub: { canWrite, markets: ['KM'], pos: [{ market: 'KM', id: 'real-po-uuid', reference: 'PO-1' }] },
     _product: { sku: ['Actual product'] },
     _upstream: { orders: [], details: {} },
   }));
@@ -68,6 +68,30 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
     const departure = { market: 'KM', reference: 'EXP-1', code: 'QR-1', current: () => true };
     context.action('shipment-open', '', { closest: () => ({ r1Departure: () => departure }) });
     expect(gestures.run.mock.calls.at(-1)[3].departure).toBe(departure);
+    context.view = 'PO-1';
+    const scan = { value: 'QR-1' };
+    const labels = { isConnected: true, querySelector: () => scan };
+    const allocation = '71d47f7e-96a8-4d3a-9b6a-a9e6e1111aae';
+    const articleButton = { dataset: { allocation }, closest: selector => selector === '[data-r1="labels"]' ? labels : null };
+    context.action('article-issue', 'PO-1', articleButton);
+    const call = gestures.run.mock.calls.at(-1);
+    expect(call.slice(0, 3)).toEqual(['article-issue', allocation, articleButton]);
+    expect(call[3].labelWork).toEqual(expect.objectContaining({ poRef: 'PO-1', poId: 'real-po-uuid', market: 'KM' }));
+    expect(call[3].labelWork.current()).toBe(true);
+    context.view = 'PO-2';
+    expect(call[3].labelWork.current()).toBe(false);
+    context.view = 'PO-1';
+    scan.value = 'QR-2';
+    expect(call[3].labelWork.current()).toBe(false);
+    scan.value = 'QR-1';
+    labels.isConnected = false;
+    expect(call[3].labelWork.current()).toBe(false);
+    labels.isConnected = true;
+    const checkButton = { dataset: {}, closest: articleButton.closest };
+    context.action('article-check', 'PO-1', checkButton);
+    const verify = gestures.run.mock.calls.at(-1);
+    expect(verify.slice(0, 3)).toEqual(['article-check', '', checkButton]);
+    expect(verify[3].labelWork.current()).toBe(true);
   }
   const deps = gestures.configure.mock.calls[0][0];
   expect(deps.W).toBe(writer);
