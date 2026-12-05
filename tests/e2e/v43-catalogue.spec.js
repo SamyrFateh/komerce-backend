@@ -79,24 +79,13 @@ test('la recherche et les états disponibles interrogent le registre canonique',
  expect(calls.every(c=>c.method==='GET')).toBe(true);
 });
 
-test('les actions historiques chargent leurs assets uniquement dans leur cadre', async({page})=>{
- await page.setViewportSize({width:1440,height:1050});
- const assets=[];
- page.on('request',req=>{if(req.url().includes('/dashboards/canonical/'))assets.push(req.url());});
+test('Catalogue ne monte aucun cadre historique dans Autres actions',async({page})=>{
+ const assets=[];page.on('request',req=>{if(req.url().includes('/dashboards/canonical/'))assets.push(req.url());});
  const {frame:f,send,calls}=await mount(page);
- await send('KM');
- await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
- expect(assets).toEqual([]);
+ await send('KM');await expect(f.getByText('Assortiment KM',{exact:true})).toBeVisible();
  await f.locator('#other-actions summary').click();
+ await expect(f.locator('iframe')).toHaveCount(0);
+ await expect(f.getByRole('button',{name:'Offres et stock locaux'})).toHaveCount(0);
  expect(assets).toEqual([]);
- await f.getByRole('button',{name:'Décider les prix pays'}).click();
- const pricing=f.frameLocator('iframe[title="Décisions de prix pays"]');
- await expect(pricing.locator('head script[src$="market-catalog-pricing-list.js"]')).toBeAttached();
- await expect(f.locator('head link[href*="/canonical/"]')).toHaveCount(0);
- await f.getByRole('button',{name:'Fermer',exact:true}).click();
- await f.getByRole('button',{name:'Offres et stock locaux'}).click();
- const offers=f.frameLocator('iframe[title="Offres et stock locaux"]');
- await expect(offers.locator('head script[src$="market-local-offer.js"]')).toBeAttached();
- await f.getByRole('button',{name:'Fermer',exact:true}).click();
  expect(calls.every(call=>call.method==='GET')).toBe(true);
 });

@@ -653,7 +653,6 @@ module.exports = {
       'dashboards/v43/catalog/provenance.json',
       'dashboards/v43/sourcing/index.html',
       'dashboards/v43/sourcing/tools.html',
-      'dashboards/v43/sourcing/tools-legacy.html',
       'dashboards/v43/sourcing/sourcing-legacy-panel.js',
       'dashboards/v43/sourcing/sourcing-legacy-panel.css',
       'dashboards/v43/sourcing/sourcing-tools.js',
