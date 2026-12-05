@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { checkpointFromR1, qualifyPostgres, qualifyApi } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverScan } = require('../../scripts/recette/v44-r4-m01-checkpoint');
 const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
 const checkpoint = {
   order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
@@ -50,4 +50,27 @@ test('la lecture API confirme le même manifeste et refuse une remise déjà ent
   expect(() => qualifyApi({ ...api, shipment: { ...api.shipment, id: id(5) } }, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
   box.proofs.push({ event_type: 'HUB_HANDOVER' });
   expect(() => qualifyApi(api, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
+});
+
+test('le premier scan autorise un seul POST dont le corps correspond exactement', () => {
+  const body = { event_type: 'HUB_HANDOVER', qr_code: 'ABCD2345', confirmed: true, proof_ref: 'PREUVE-1' };
+  const request = (method, payload) => ({ method: () => method, postDataJSON: () => payload });
+  expect(acceptHandoverScan(request('POST', { ...body }), body, false)).toBe(true);
+  expect(acceptHandoverScan(request('POST', body), body, true)).toBe(false);
+  expect(acceptHandoverScan(request('POST', { ...body, qr_code: 'WRONG' }), body, false)).toBe(false);
+  expect(acceptHandoverScan(request('POST', { ...body, extra: true }), body, false)).toBe(false);
+  expect(acceptHandoverScan(request('GET', body), body, false)).toBe(false);
+});
+
+test('la relecture du scan exige la preuve et l’acteur attestés par PostgreSQL', () => {
+  const scan = { actor_id: id(6), proof_ref: 'PREUVE-1' };
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'hub_ready' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [{ unit_id: id(1), reference: 'KB-1', status: { key: 'hub_handed_over' },
+      proofs: [{ event_type: 'HUB_HANDOVER', ...scan }] }] },
+  };
+  expect(() => qualifyApi(api, checkpoint, scan)).not.toThrow();
+  expect(() => qualifyApi(api, checkpoint, { ...scan, actor_id: id(7) })).toThrow('API_SCAN_PROOF_DRIFT');
 });
