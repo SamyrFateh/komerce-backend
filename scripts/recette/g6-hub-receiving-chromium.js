@@ -147,9 +147,10 @@ async function main(){
   // Allow precisely one real UI receipt write, never a direct test request or external transport.
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try {
-   const useV44=env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
+   const useV44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
    const proof='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-'+REF;
-   const reference='SIM-STAGING-RECEPTION-'+REF;
+   const reference=useV44?'SUPPLIER_PACKAGE-'+PO:'SIM-STAGING-RECEPTION-'+REF;
+   if(useV44)check((await physical(reference)).length===0,'G6_RECEIPT_V44_REFERENCE_ALREADY_EXISTS');
    let sent=0,button;
    await actor.page.route('**/api/scans/hub/receive',async route=>{
      const req=route.request();
@@ -185,8 +186,8 @@ async function main(){
    const response=await responsePromise;
    const json=await response.json().catch(()=>({}));
    check(response.status()===200||response.status()===201,'G6_RECEIPT_UI_HTTP_'+response.status()+'_'+(json.code||''));
-   check(json.unit?.reference?.startsWith('SUPPLIER_PACKAGE-'),'G6_RECEIPT_PHYSICAL_REFERENCE_ABSENT');
-   report.receipt={http:response.status(),reference:json.unit.reference,
+   check(useV44?json.unit?.reference===reference&&UUID.test(json.unit?.id||'')&&json.quarantined===false:json.unit?.reference?.startsWith('SUPPLIER_PACKAGE-'),'G6_RECEIPT_PHYSICAL_REFERENCE_ABSENT');
+   report.receipt={http:response.status(),reference:json.unit.reference,...(useV44?{unit_id:json.unit.id}:{}),
     unit_type:json.unit.unit_type,quarantined:json.quarantined||false,
     gesture:'Chromium button click',evidence_method:'MANUAL',evidence_ref:proof};
    save();
@@ -211,6 +212,7 @@ async function main(){
     'SELECT COALESCE(SUM(GREATEST(v.effective_quantity-v.received_quantity,0)),0)::int remaining FROM v_purchase_line_progress v JOIN purchase_lines pl ON pl.id=v.line_id WHERE pl.purchase_order_id=$1 AND NOT v.cancelled',[PO]);
   check(endProgress.rows[0]?.remaining===0,'G6_RECEIPT_PO_NOT_SOLD_OUT');
   if(report.ui_generation==='v44-r0'){
+   check(physicalUnits[0].id===report.receipt.unit_id,'G6_RECEIPT_V44_PHYSICAL_UUID_MISMATCH');
    const placement=(await db.query("SELECT a.order_id,a.purchase_order_id,a.purchase_line_id,p.quantity,p.operation_type::text operation_type,p.evidence_method::text evidence_method,p.evidence_ref FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL",[physicalUnits[0].id])).rows;
    check(placement.length===1&&placement[0].order_id===ORDER&&placement[0].purchase_order_id===PO&&placement[0].purchase_line_id===before.line_id&&Number(placement[0].quantity)===1&&placement[0].operation_type==='RECEIVE'&&placement[0].evidence_method==='MANUAL'&&placement[0].evidence_ref==='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-'+REF,'G6_RECEIPT_V44_PG_LINEAGE');
    report.pg_readback={order_id:ORDER,purchase_order_id:PO,purchase_line_id:before.line_id,unit_id:physicalUnits[0].id,remaining:0};

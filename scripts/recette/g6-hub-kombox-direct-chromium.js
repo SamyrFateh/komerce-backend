@@ -22,7 +22,7 @@ const ORDER=env.G6_CANONICAL_ORDER_ID,PO=env.G6_CANONICAL_PO_ID,REF=env.G6_CANON
 const OUT=path.resolve('test-results/g6-hub-kombox-direct');
 const API='/api/admin/workspaces/operations/market/'+MK.code;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/i;
-const V44=env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
+const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
 let BOXREF='G6-KOMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
 const WEIGHT_KG='1.5';
 // V35 : nominal = SCAN (QR de l'étiquette lu via la saisie clavier du lecteur). MANUAL (alias tapé + preuve) seulement pour le profil N36,
@@ -99,7 +99,7 @@ async function gesture(actor,key,endpoint,button,validate){
   await button.waitFor({state:'visible',timeout:20000});
   check(await button.isEnabled(),'G6_KOMBOX_DIRECT_UI_DISABLED_'+key);
   const pending=actor.page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST',{timeout:30000});
-  await humanClick(null,button,{timeout:15000});
+  await humanClick(actor.page,button,{timeout:15000});
   const response=await pending,json=await response.json().catch(()=>({}));
   report.events.push({key,http:response.status(),code:json.code||null});save();
   await actor.page.screenshot({path:path.join(OUT,key+'.png')});
@@ -109,12 +109,14 @@ async function gesture(actor,key,endpoint,button,validate){
  }finally{await actor.page.unroute(url,handler);}
 }
 async function printLabels(actor,link,endpoint,key,expected){
- const http=actor.page.waitForResponse(r=>r.url()===BASE+endpoint&&r.request().method()==='GET',{timeout:30000});
- const popup=actor.page.waitForEvent('popup',{timeout:30000});
- await humanClick(null,link);
+ const match=r=>r.url()===BASE+endpoint&&r.request().method()==='GET';
+ const http=V44?actor.ctx.waitForEvent('response',{predicate:match,timeout:30000}):actor.page.waitForResponse(match,{timeout:30000});
+ const popup=V44?actor.ctx.waitForEvent('page',{timeout:30000}):actor.page.waitForEvent('popup',{timeout:30000});
+ await humanClick(actor.page,link);
  const [preview,response]=await Promise.all([popup,http]);
  try{
   check(response.status()===200,'G6_KOMBOX_DIRECT_PRINT_HTTP_'+key);
+  if(V44){await preview.waitForLoadState('domcontentloaded');check(preview.url()===BASE+endpoint,'G6_KOMBOX_V44_PRINT_IDENTITY');}
   await preview.locator('.ticket').first().waitFor({state:'visible',timeout:30000});
   const aliases=await preview.locator('.ticket .alias').allTextContents();
   check(aliases.length===expected.length&&new Set(aliases).size===expected.length&&expected.every(x=>aliases.includes(x)),'G6_KOMBOX_DIRECT_PRINT_ALIAS_MISMATCH_'+key);
@@ -341,4 +343,4 @@ async function main(){
   await db.pool.end().catch(()=>{});console.log(JSON.stringify({verdict:report.verdict,error:report.error||null,reference:REF||null,box_reference:BOXREF}));}
 }
 if(require.main===module)main();
-module.exports={main,readState};
+module.exports={main,readState,nativeHub,dossier,manualScan,nativePack};
