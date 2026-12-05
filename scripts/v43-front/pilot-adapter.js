@@ -31,7 +31,10 @@
         comparison: scopes.map(code => compareMarket(code, data?.comparison?.[code], per)) };
     }
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
-    const $u = (data && data.unified) || null, $c = (data && data.commerce) || null;
+    const per = PERIODS.includes(period) ? period : '30 jours';
+    // Un retour d'un autre marché ou d'une autre période ne nourrit aucun indicateur.
+    const $u = validUnified(data?.unified, market, per) ? data.unified : null;
+    const $c = validCommerce(data?.commerce, market, per) ? data.commerce : null;
     const $all = $u ? ($u.kpis_global || []).concat(...($u.view_blocks || []).map($b => $b.kpis_summary || [])) : [];
     const $res = find($all, 'economic_period_result'), $dq = ($res && $res.data_quality) || {};
     const cur = $u && $u.scope && $u.scope.market ? nz($u.scope.market.currency) : null;
@@ -45,12 +48,18 @@
       cash: $native ? { value: String($native.total), unit: cur, partial: $col.eur_partial === true } : null,
       clocks: $u && $u.decision_clocks ? { flow: $u.decision_clocks.flow || null, economic: $u.decision_clocks.economic || null } : null };
   }
+  const scoped = (payload, code) => payload?.scope?.mode === 'market' &&
+    payload.scope.market?.code === code && payload.data_quality?.scope_enforced === true;
+  const validUnified = ($u, code, period) => scoped($u, code) &&
+    $u.decision_clocks?.flow?.period === parseInt(period, 10) &&
+    $u.decision_clocks.flow.simulation_scope == null;
+  const validCommerce = ($c, code, period) => scoped($c, code) &&
+    $c.period === parseInt(period, 10) && $c.period_definition?.days === parseInt(period, 10) &&
+    $c.simulation == null;
   // Comparatif = stock par marché lu, jamais agrégation des marchés ou calcul ECO.
   function compareMarket(code, $u, period) {
     const unavailable = { code, name: null, currency: null, alerts: null };
-    if ($u?.scope?.mode !== 'market' || $u.scope.market?.code !== code ||
-        $u.data_quality?.scope_enforced !== true ||
-        $u.decision_clocks?.flow?.period !== parseInt(period, 10)) return unavailable;
+    if (!validUnified($u, code, period)) return unavailable;
     return { code, name: nz($u.scope.market.name), currency: nz($u.scope.market.currency),
       alerts: value(find($u.kpis_global, 'alertes_critiques')) };
   }
