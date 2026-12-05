@@ -23,7 +23,7 @@ function parse(argv){
 function run(argv=process.argv.slice(2),deps={}){
  const opts=parse(argv);
  if(opts.help)return {help:true};
- const source=(deps.discovery||fromRepo)();
+ const source=(deps.discovery||fromRepo)({mode:'quick'});
  const census=(deps.census||normalize)();
  const result=plan({paths:opts.files,discovery:source,census,budget:opts.budget});
  if(opts.out){
@@ -39,6 +39,7 @@ function run(argv=process.argv.slice(2),deps={}){
    '- Expériences générées : **0**',
    '- Exécutions physiques : **0**',
    '- Verdict : **STATIC_TRIAGE_ONLY**','',
+   ...(source.calibration?.blocked||[]).map(x=>'- '+x.domain+' : '+x.status+' — '+x.reason+' ; NOT_PHYSICALLY_COVERED'),
    '| Classe de risque | Domaine | Rang | Statut |',
    '|---|---|---:|---|',
    ...result.selected.map(x=>'| '+x.pairId+' | '+x.domain+' | '+
