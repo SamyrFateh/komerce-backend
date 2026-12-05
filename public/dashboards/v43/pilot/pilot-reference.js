@@ -26,7 +26,9 @@ metrics.cash[0]='Encaissements nets attestés';
 metrics.cash[2]='Journal daté · sous-total non exhaustif';
 metrics.result[2]=E.resultSub();
 for(const k of ['blocked']){if(!E.has(k)){metrics[k][1]=()=> 'Non certifié';metrics[k][2]='Population justificative à raccorder';}}
-function pilotV4(){return '<div class="v4-pilot">'+band('Priorités immédiates','Stocks · sans période')+cards(['alerts','blocked','delays'])+'<div class="v4-period-pair"><div>'+band('Flux de la période',period+' · cohorte / journal')+cards(['paid','cash'])+'</div><div>'+band('Résultat économique','Novembre UTC · indépendant')+cards(['result'])+'</div></div>'+panel('Clôture mensuelle',link(E.closureTitle(),E.closureNote(),'eco'))+'</div>';}
+function qtable(cols,rows){return `<div class="sheet"><table class="table v4-queue"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map((v,i)=>`<td>${i===r.length-1?v:esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}">Aucun dossier dans ce périmètre.</td></tr>`}</tbody></table></div>`;}
+function compare(){if(market!=='ALL')return '';return panel('Comparatif des marchés autorisés',qtable(['Marché','Devise native','Exceptions critiques','Commandes bloquées','Décision'],visibleMarkets().map(m=>[E.markets[m][0],E.markets[m][1],E.compareAlerts(m),E.NP,E.NP])));}
+function pilotV4(){return '<div class="v4-pilot">'+band('Priorités immédiates','Stocks · sans période')+cards(['alerts','blocked','delays'])+'<div class="v4-period-pair"><div>'+band('Flux de la période',period+' · cohorte / journal')+cards(['paid','cash'])+'</div><div>'+band('Résultat économique','Novembre UTC · indépendant')+cards(['result'])+'</div></div>'+panel('Clôture mensuelle',link(E.closureTitle(),E.closureNote(),'eco'))+compare()+'</div>';}
 return {heading:()=>`<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${['pilot','commerce','cash'].includes(page)?period:'Maintenant'}</span></div>`,body:()=>pilotV4()};
 };
 })(typeof window!=='undefined'?window:globalThis);

@@ -93,6 +93,31 @@ describe('Pilotage V43 : périmètre, refus, Non projeté, lecture seule', () =>
   });
 });
 
+test('comparatif : seules les lectures unifiées autorisées, refus et réponse hors périmètre non projetés', async () => {
+  const calls = [];
+  const session = caps('market_operator', { markets: [
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+    { market_code: 'CM', capabilities: ['dashboard.market.read'] },
+    { market_code: 'CG', capabilities: ['team.read'] },
+  ] });
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    if (url.includes('capabilities')) return session;
+    if (url.includes('/CM?')) { const e = new Error('403'); e.status = 403; throw e; }
+    return fx.unified('KM', model);
+  }, { market: 'ALL', period: '30 jours' });
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/unified/market/CM?period=30']);
+  expect(state.kpis).toBeNull();
+  expect(state.comparison).toEqual([
+    { code: 'KM', name: 'Comores', currency: 'KMF', alerts: { value: '2', unit: 'count' } },
+    { code: 'CM', name: null, currency: null, alerts: null }
+  ]);
+  const wrong = adapter.build({ caps: session, market: 'ALL', period: '30 jours', data: { comparison: { KM: fx.unified('CG', model) } } });
+  expect(wrong.comparison[0].alerts).toBeNull();
+  const wrongPeriod = adapter.build({ caps: session, market: 'ALL', period: '90 jours', data: { comparison: { KM: fx.unified('KM', model) } } });
+  expect(wrongPeriod.comparison[0].alerts).toBeNull();
+});
+
 test('le périmètre délégué pilot exige la capacité sur le marché choisi', async () => {
   const session = caps('market_operator', { markets: [
     { market_code: 'CG', capabilities: ['team.read'] },

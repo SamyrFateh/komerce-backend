@@ -31,6 +31,14 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   const writes = [], reads = [];
   await mountPilot(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes });
   const km = models.KM;
+  await expect(page.locator('#main')).toContainText('Comparatif des marchés autorisés');
+  await expect(page.locator('#main .v4-queue tbody tr')).toHaveCount(2);
+  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText(km.name);
+  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText('Non projeté');
+  await expect(page.locator('#market')).toHaveValue('ALL');
+  expect(reads.filter(u => u.includes('/commerce/'))).toEqual([]);
+  await page.locator('#market').selectOption('KM');
+  await expect(page.locator('#main')).not.toContainText('Comparatif des marchés autorisés');
   await expect(page.locator('#main')).toContainText(km.paid);
   await expect(page.locator('#main')).toContainText(km.result);
   await expect(page.locator('#main')).toContainText(km.cash);
