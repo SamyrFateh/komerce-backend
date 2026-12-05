@@ -6,9 +6,10 @@
  * @criticality   high
  * @inputs        canonical staff session for pairing, scanner Bearer for execution
  * @outputs       restricted terminal actor, never a canonical session
- * @depends       db, jsonwebtoken, crypto, utils/credential-session-guard, utils/auth-token-policy
+ * @depends       db, jsonwebtoken, crypto, utils/credential-session-guard, utils/auth-token-policy, services/scanner-token-revocation-service
  * @db-read       users, revoked_tokens
- * @db-write      revoked_tokens
+ * @db-write      none
+ * @db-write-via:scanner-token-revocation-service revoked_tokens
  * @doctrine      scoped_tokens_never_upgrade, current_staff_role_and_relay_binding, no_credential_in_url
  * @impact-areas  auth, logistics
  * @version       2026-12
@@ -17,6 +18,7 @@
 const jwt = require('jsonwebtoken');
 const {randomUUID} = require('crypto');
 const db = require('../db');
+const {revokeScannerToken}=require('../services/scanner-token-revocation-service');
 const {sessionPredatesCredentials} = require('../utils/credential-session-guard');
 
 const ROLES = Object.freeze(['agent_hub','agent_transitaire','agent_relais']);
@@ -85,8 +87,7 @@ async function authenticateTerminal(req,res,next) {
 }
 async function revokeTerminal(req,res,next) {
   try {
-    await db.query('INSERT INTO revoked_tokens (jti,expires_at) VALUES ($1,to_timestamp($2)) ON CONFLICT (jti) DO NOTHING',
-      [req.scanTerminal.jti,req.scanTerminal.expires]);
+    await revokeScannerToken(db,{jti:req.scanTerminal.jti,expires:req.scanTerminal.expires});
     return res.status(204).end();
   } catch(err){return next(err);}
 }

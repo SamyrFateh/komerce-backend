@@ -523,6 +523,7 @@ module.exports = {
       'orders (commande rattachée au colis ; HUB-001 ne lit que order_id/order_item_id/market_id/relais_id autoritatifs et ne les réassigne jamais)',
       'local-stock (lecture par SKU et marché des allocations consommées pour la réception directe au relais, sans Hub fictif)',
       'auth',
+      'dashboard (le terminal autonome réutilise les services de lecture étiquettes et de garde physique déjà utilisés par les espaces opérationnels, sans second writer)',
       'auth-identity (autorisation nominative de retrait exceptionnel — services/pickup-authorization-service.js:getActiveAuthorizationForUpdate/hasActiveAuthorization, jamais de requête directe sur user_pickup_authorizations, Lot 5)',
       'catalog',
       'notifications',

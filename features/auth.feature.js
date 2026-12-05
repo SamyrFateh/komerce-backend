@@ -108,7 +108,7 @@ module.exports = {
 
   db: {
     tables: [
-      'revoked_tokens: RW',
+      'revoked_tokens: R',
       'users: R',
     ],
   },
@@ -124,7 +124,6 @@ module.exports = {
     internalApi: [
       { fn: 'requireAuth / requireVerifiedIdentity / softAuth', file: 'middleware/auth.js, middleware/require-verified-identity.js, middleware/soft-auth.js' },
       { fn: 'signAuthToken / resolveSessionTtlSeconds / sessionClaimsVerdict', file: 'utils/auth-session.js, utils/auth-session-policy.js, utils/auth-token-policy.js' },
-      { fn: 'mintTerminal / authenticateTerminal / revokeTerminal', file: 'middleware/scan-terminal-auth.js' },
     ],
     consumes: [
       'auth-identity',

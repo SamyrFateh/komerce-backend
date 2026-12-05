@@ -107,6 +107,16 @@
     const codes = [...new Set((caps.markets || []).map(entry => entry.market_code))]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
     const scopes = codes.length > 1 || !codes.length ? ['ALL', ...codes] : codes;
+    // The frozen Hub iframe has no allow-popups. Open only its exact label GET
+    // in the parent, synchronously within the original click, without changing its sandbox.
+    document.addEventListener('v44-hub-print', event => {
+      if (!frames.hub || event.target !== frames.hub || page !== 'hub' ||
+          !destinations.includes('hub') || !['admin', 'agent_hub', 'market_operator'].includes(caps.role) ||
+          typeof event.detail !== 'string') return;
+      const match = /^\/api\/admin\/workspaces\/operations\/market\/([A-Z]{2})\/labels\/(?:boxes|articles)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/print(?:\?format=thermal)?$/i.exec(event.detail);
+      if (!match || !codes.includes(match[1]) || (market !== 'ALL' && market !== match[1])) return;
+      window.open(event.detail, '_blank', 'noopener');
+    });
     allowedMarkets = () => scopes.slice();
     kmNavAllowed = key => destinations.includes(key);
     market = scopes[0];
