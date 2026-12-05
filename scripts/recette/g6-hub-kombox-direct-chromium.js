@@ -133,8 +133,17 @@ async function nativeHub(page){
  const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_KOMBOX_V44_GENERATION');
  const market=page.locator('#market');
- await market.waitFor({state:'visible',timeout:25000});
- if(await market.inputValue()!==MK.code)await humanSelect(page,market,MK.code);
+ // A single authorized market is implicit in V44; do not reveal or mutate a hidden select.
+ const capsResponse=await page.request.get('/api/market-delegation/session/capabilities');
+ check(capsResponse.ok(),'G6_KOMBOX_V44_CAPABILITIES_HTTP');
+ const caps=await capsResponse.json();
+ const scopes=[...new Set((caps.markets||[]).map(x=>x.market_code).filter(x=>x&&x!=='ALL'))];
+ check(caps.role==='agent_hub'&&scopes.includes(MK.code)&&caps.destinations?.includes('hub'),'G6_KOMBOX_V44_MARKET_SCOPE');
+ await page.getByRole('navigation',{name:'Domaines'}).waitFor({state:'visible',timeout:25000});
+ await market.waitFor({state:'attached',timeout:25000});
+ if(await market.isVisible()){
+   if(await market.inputValue()!==MK.code)await humanSelect(page,market,MK.code);
+ }else check(scopes.length===1&&scopes[0]===MK.code,'G6_KOMBOX_V44_IMPLICIT_MARKET_NOT_UNIQUE');
  await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
  await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
  const frame=page.frameLocator('iframe:visible');

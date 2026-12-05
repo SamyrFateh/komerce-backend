@@ -83,8 +83,17 @@ async function openV44Receipt(page,before,proof,reference){
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_RECEIPT_V44_GENERATION_REQUIRED');
  report.ui_generation='v44-r0';save();
  const markets=page.locator('#market');
- await markets.waitFor({state:'visible',timeout:25000});
- if(await markets.inputValue()!==MK.code)await humanSelect(page,markets,MK.code);
+ // A single authorized market is implicit in V44; do not reveal or mutate a hidden select.
+ const capsResponse=await page.request.get('/api/market-delegation/session/capabilities');
+ check(capsResponse.ok(),'G6_RECEIPT_V44_CAPABILITIES_HTTP');
+ const caps=await capsResponse.json();
+ const scopes=[...new Set((caps.markets||[]).map(x=>x.market_code).filter(x=>x&&x!=='ALL'))];
+ check(caps.role==='agent_hub'&&scopes.includes(MK.code)&&caps.destinations?.includes('hub'),'G6_RECEIPT_V44_MARKET_SCOPE');
+ await page.getByRole('navigation',{name:'Domaines'}).waitFor({state:'visible',timeout:25000});
+ await markets.waitFor({state:'attached',timeout:25000});
+ if(await markets.isVisible()){
+   if(await markets.inputValue()!==MK.code)await humanSelect(page,markets,MK.code);
+ }else check(scopes.length===1&&scopes[0]===MK.code,'G6_RECEIPT_V44_IMPLICIT_MARKET_NOT_UNIQUE');
  const board=await page.request.get('/api/hub/board?view=po');
  check(board.status()===200,'G6_RECEIPT_V44_BOARD_HTTP_'+board.status());
  const matches=(await board.json()).purchase_orders.filter(p=>p.id===PO&&p.market===MK.code);
