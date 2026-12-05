@@ -91,3 +91,12 @@ test('C10 : nombre de QR émis projeté sans le confondre avec la quantité à p
 });
 
 test('anomalies : seules les lignes exactes des PO du marché autorisé',()=>{const h=adapter.writeTargets({purchase_orders:[{id:'P',reference:'PO',market:'KM'}]},{KM:{purchase_orders:[{id:'P',lines:[{line_id:'L',product:'Lampe',order_ref:'O'},{product:'Sans id'}]},{id:'HORS',lines:[{line_id:'X'}]}]}},caps('agent_hub',['hub'],[{market_code:'KM'}]));expect(h.anomalyLines).toEqual([{market:'KM',poId:'P',line:'L',product:'Lampe',order:'O'}]);});
+
+test('writer target rail uses the explicit effective projection, preserving unassigned', () => {
+  const base = { allocation_id: 'a', purchase_order_id: 'p', relais_code: 'AJ01', requested_transport_rail: null, quantity: 1 };
+  const targets = adapter.writeTargets({ purchase_orders: [] }, { KM: { fillable: [
+    {...base, effective_transport_rail: 'SEA_STANDARD'},
+    {...base, allocation_id: 'b', requested_transport_rail: 'SEA_STANDARD', effective_transport_rail: null},
+  ] } }, caps('agent_hub', ['hub']), null);
+  expect(targets.fillable.map(x => x.rail)).toEqual(['SEA_STANDARD', null]);
+});

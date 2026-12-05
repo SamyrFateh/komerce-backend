@@ -13,6 +13,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),db=require('../../db');
 const {confirmTarget}=require('./target-guard');
+const {effectiveRail}=require('../../services/hub-combox-destination-guard');
 const {login}=require('./g6-hub-commitment-chromium');
 const {marketProfile}=require('./canonical/market-profile');
 const {observe,fullError}=require('./canonical/observability');
@@ -176,7 +177,8 @@ async function nativeKombox(actor,plan){
  const page=actor.page,alloc=plan[0],frame=await nativeHub(page);
  const d=await dossier(page),matches=d.fillable.filter(x=>x.allocation_id===alloc.allocation_id&&x.purchase_order_id===PO&&x.from_unit_id===alloc.receipt_unit_id);
  check(matches.length===1&&Number(matches[0].quantity)===1,'G6_KOMBOX_V44_ALLOCATION_API_PG_MISMATCH');
- const f=matches[0],rail=f.requested_transport_rail,mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail],relay=f.relais_code;
+ const f=matches[0],rail=f.effective_transport_rail,mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail],relay=f.relais_code;
+ check(rail===effectiveRail(f.requested_transport_rail),'G6_KOMBOX_V44_EFFECTIVE_RAIL_MISMATCH');
  check(!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_KOMBOX_V44_WORKSHOP_NOT_PROJECTED');
  const group=[MK.code,relay,mode].join('|');
  const board=await page.request.get('/api/hub/board?view=po');

@@ -48,3 +48,10 @@ describe('V42 (C8) : compatibilité de rail de transport', () => {
     expect(await checkBoxDestination(db,'box-1',{market_id:'KM',destination_ref:'relais:A',order_item_id:'item-1'})).toMatchObject({code:'HUB_BOX_RAIL_MISMATCH'});
   });
 });
+
+test('packing projection shares the guard rail resolver and preserves existing explicit legacy rail', () => {
+  const {effectiveRail}=require('../../services/hub-combox-destination-guard');
+  expect(effectiveRail(null)).toBe('SEA_STANDARD');
+  expect(effectiveRail('SEA_STANDARD')).toBe('SEA_STANDARD');
+  expect(effectiveRail('AIR_EXPRESS')).toBe('AIR_EXPRESS');
+});

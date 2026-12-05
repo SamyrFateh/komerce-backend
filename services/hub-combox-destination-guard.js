@@ -60,4 +60,4 @@ async function checkBoxRail(db, toUnitId, allocation) {
   return null;
 }
 
-module.exports = { checkBoxDestination, checkBoxRail };
+module.exports = { checkBoxDestination, checkBoxRail, effectiveRail };

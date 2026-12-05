@@ -109,3 +109,13 @@ test('V42 — dossier Hub : poids physique unique par KOMBOX, absence conservée
   expect(d.boxes.find(b=>b.reference==='B9').gross_weight_kg).toBeNull();
   expect(q.query.mock.calls.filter(([sql])=>sql.includes('u.gross_weight_kg')).length).toBe(2);
 });
+
+test('dossier Hub projects the effective packing rail separately from the nullable customer request', async () => {
+  const { d } = await dossierFor([
+    { ...poRow(1, 'KA', 'G6-BUYER', '2026-11-01'), requested_transport_rail: null },
+    { ...poRow(2, 'KB', 'G6-BUYER', '2026-11-02'), requested_transport_rail: 'AIR_EXPRESS' },
+  ]);
+  expect(d.purchase_orders[0].lines.map(l => [l.requested_transport_rail, l.effective_transport_rail])).toEqual([
+    [null, 'SEA_STANDARD'], ['AIR_EXPRESS', 'AIR_EXPRESS'],
+  ]);
+});
