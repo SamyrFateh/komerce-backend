@@ -46,7 +46,8 @@ jobs:
       - name: Import immutable native receipt proof (continuation only)
         if: >-
           contains(github.event.issue.body, 'mode: resume-received') ||
-          contains(github.event.issue.body, 'mode: resume-created')
+          contains(github.event.issue.body, 'mode: resume-created') ||
+          contains(github.event.issue.body, 'mode: resume-labelled')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,7 +64,8 @@ jobs:
             -d test-results/v44-r1-import
       - name: Import immutable KomBox creation proof (created continuation only)
         if: >-
-          contains(github.event.issue.body, 'mode: resume-created')
+          contains(github.event.issue.body, 'mode: resume-created') ||
+          contains(github.event.issue.body, 'mode: resume-labelled')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,6 +80,23 @@ jobs:
           unzip -q /tmp/v44-r1-created-proof.zip \
             g6-hub-kombox-direct/report.json v44-r1-proof/report.json \
             -d test-results/v44-r1-created-import
+      - name: Import immutable article label proof (labelled continuation only)
+        if: >-
+          contains(github.event.issue.body, 'mode: resume-labelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/SamyrFateh/komerce-backend/actions/artifacts/15948821146/zip \
+            -o /tmp/v44-r1-labelled-proof.zip
+          echo '029dea5e0e4eac4789c1996a331ca0c0af5502032cd6a7f12bebae9c9941b654  /tmp/v44-r1-labelled-proof.zip' | sha256sum --check
+          mkdir -p test-results/v44-r1-labelled-import
+          unzip -q /tmp/v44-r1-labelled-proof.zip \
+            g6-hub-kombox-direct/report.json v44-r1-proof/report.json \
+            -d test-results/v44-r1-labelled-import
       - run: node scripts/recette/v44-r1-m01-proof.js
       - uses: actions/upload-artifact@v4
         if: always()
