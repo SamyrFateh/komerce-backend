@@ -14,7 +14,7 @@ const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/
 
 test.each([true, false])('native Hub dispatch applies the live session rights (writer=%s)', async canWrite => {
   const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'receive-legacy', 'shipment-open'].includes(name)), run: jest.fn() };
-  const writer = {};
+  const writer = { printUrl: jest.fn((m, kind, id) => '/api/admin/workspaces/operations/market/' + m + '/labels/' + kind + '/' + id + '/print') };
   const adapter42 = {};
   const load = jest.fn(async () => ({
     actor: 'amina',
@@ -26,7 +26,8 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   }));
   const window = {
     V43HubGestures: gestures, V43HubWriter: writer, V43HubAdapter: { load }, V42Adapter: adapter42,
-    frameElement: { dataset: { hubMarket: 'KM' } }, addEventListener: jest.fn(),
+    frameElement: { dataset: { hubMarket: 'KM' }, dispatchEvent: jest.fn() },
+    parent: { CustomEvent: function (type, options) { Object.assign(this, { type }, options); } }, addEventListener: jest.fn(),
   };
   const nativeAction = jest.fn();
   const control = { replaceChildren: jest.fn() };
@@ -49,6 +50,15 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
   expect(nativeAction).toHaveBeenCalledWith('hub-tab-focus', 'PO-1', undefined);
   context.action('engage', 'PO-1');
   expect(gestures.run).toHaveBeenCalledTimes(canWrite ? 1 : 0);
+  const target = '9056224a-b533-4246-8cb6-20cf9a5274b2';
+  const printButton = value => ({ dataset: { print: 'boxes' }, closest: () => ({ querySelector: () => ({ value }) }) });
+  context.action('aux-print', '', printButton('KM|' + target));
+  expect(window.frameElement.dispatchEvent).toHaveBeenCalledTimes(canWrite ? 1 : 0);
+  if (canWrite) expect(window.frameElement.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({
+    type: 'v44-hub-print', bubbles: true, detail: '/api/admin/workspaces/operations/market/KM/labels/boxes/' + target + '/print',
+  }));
+  context.action('aux-print', '', printButton('CM|' + target));
+  expect(window.frameElement.dispatchEvent).toHaveBeenCalledTimes(canWrite ? 1 : 0);
   if (canWrite) {
     const receipt = { market: 'KM', id: 'real-po-uuid', payload: { reference: 'SCAN1' } };
     context.action('receive-quality', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });

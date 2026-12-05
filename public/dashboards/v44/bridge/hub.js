@@ -72,6 +72,7 @@
     const findPo = id => S._hub.pos.find(p => p.reference === id && marketOK(p.market));
     const message = result => (result.code ? result.code + ' · ' : '') + result.message;
     const writable = () => !blocked && S._hub.canWrite && !hubConsultation;
+    const openPrint = url => window.frameElement.dispatchEvent(new window.parent.CustomEvent('v44-hub-print', { bubbles: true, detail: url }));
     const field = (node, selector) => node.querySelector(selector)?.value || '';
     const buttonFor = (node, selector) => node.querySelector(selector);
     const setDataDo = (node, attribute, id = '') => {
@@ -354,7 +355,7 @@
       if (name === 'aux-write') return auxiliary(id, button);
       if (name === 'aux-print') {
         const [code, ref] = String(button.closest('[data-wform]')?.querySelector('[name=target]')?.value || '').split('|');
-        if (S._hub.markets.includes(code) && marketOK(code) && ref) window.open(W.printUrl(code, button.dataset.print, ref), '_blank', 'noopener');
+        if (S._hub.markets.includes(code) && marketOK(code) && ref) openPrint(W.printUrl(code, button.dataset.print, ref));
         return;
       }
       if (name !== 'article-print' && name !== 'article-preview' && !G.has(name)) return report('Geste sans writer raccordé sur ce poste.', true);
@@ -376,7 +377,7 @@
           if (!currentPo) throw new Error('PO hors du dossier courant.');
           if (name === 'article-print' || name === 'article-preview') {
             if (!V.articleLabelRows(S._hub, currentPo).some(row => row.allocation === allocation && row.issued > 0)) return;
-            window.open(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal', '_blank', 'noopener');
+            openPrint(W.printUrl(currentPo.market, 'articles', allocation) + '?format=thermal');
             return;
           }
           contract.labelWork = { market: currentPo.market, poId: currentPo.id, poRef: id, code,
