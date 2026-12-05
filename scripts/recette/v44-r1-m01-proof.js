@@ -43,7 +43,7 @@ async function qualify(){
  "AND (SELECT count(*) FROM purchase_lines l WHERE l.purchase_order_id=po.id AND l.cancelled_at IS NULL)=1 "+
  "AND (SELECT count(*) FROM purchase_lines l WHERE l.order_item_id=oi.id AND l.cancelled_at IS NULL)=1 "+
  "AND (SELECT count(*) FROM manual_purchase_executions e WHERE e.purchase_order_id=po.id)=1 "+
- "AND (SELECT count(*) FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='commitment')=1 "+
+ "AND (SELECT count(*) FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='purchase_commitment')=1 "+
  "AND NOT EXISTS (SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='supplier_payment') "+
  "AND NOT EXISTS (SELECT 1 FROM hub_purchase_allocations a WHERE a.order_id=o.id) "+
  "AND NOT EXISTS (SELECT 1 FROM hub_physical_units u WHERE u.reference='SUPPLIER_PACKAGE-'||po.id::text) "+
