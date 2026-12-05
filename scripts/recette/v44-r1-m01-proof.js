@@ -1,0 +1,100 @@
+/** @komerce-arch-lite
+ * @role v44-r1-m01-native-proof
+ * @domain logistics
+ * @layer test
+ * @owner backend-core
+ * @purpose Read-only fixture qualification, then owner-pinned native M01 Hub continuation only.
+ * @db-write none
+ * @impact-areas hub, staging-only
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {spawnSync,execFileSync}=require('node:child_process');
+const db=require('../../db'),{confirmTarget}=require('./target-guard');
+const {attestHealthVersion}=require('./canonical/health-read-only-retry');
+const env=process.env,BASE='https://komerce-backend-production.up.railway.app';
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/;
+const OUT=path.resolve('test-results/v44-r1-proof');
+const report={schema:'komerce-v44-r1-proof/1',verdict:'BLOCKED',stages:[],production_permitted:false,db_write:false,external_effects:false};
+const save=()=>{fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n');};
+const check=(x,c)=>{if(!x)throw Error(c);};
+const allowed=new Set([
+ '.github/workflows/staging-v44-r1-proof.yml','docs/recette/v44/STATUS.md',
+ 'scripts/recette/v44-r1-m01-proof.js','scripts/recette/g6-hub-receiving-chromium.js',
+ 'scripts/recette/g6-hub-kombox-direct-chromium.js','scripts/recette/g6-hub-shipment-chromium.js',
+ 'scripts/recette/canonical/real-buyer-cash-adapters.js'
+]);
+function field(name){
+ const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];
+ check(matches.length===1,'V44_R1_ISSUE_FIELD_'+name);
+ return matches[0][1].trim();
+}
+async function qualify(){
+ const {rows}=await db.query(
+ "SELECT o.id order_id,o.reference,po.id po_id,pl.id line_id,pl.product_sku_id "+
+ "FROM orders o JOIN markets m ON m.id=o.market_id JOIN order_items oi ON oi.order_id=o.id "+
+ "JOIN purchase_lines pl ON pl.order_item_id=oi.id AND pl.cancelled_at IS NULL "+
+ "JOIN purchase_orders po ON po.id=pl.purchase_order_id JOIN v_purchase_line_progress v ON v.line_id=pl.id "+
+ "WHERE m.code='KM' AND po.market_id=o.market_id AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
+ "AND oi.fulfillment_source='IMPORT' AND oi.quantity=1 AND pl.quantity=1 AND pl.confirmed_quantity=1 "+
+ "AND po.status='confirmed' AND po.sent_note LIKE '[SIMULATED / STAGING ONLY]%' AND po.supplier_order_id='SIM-STAGING-'||po.id::text "+
+ "AND NOT v.cancelled AND v.effective_quantity=1 AND v.received_quantity=0 AND pl.product_sku_id IS NOT NULL "+
+ "AND (SELECT count(*) FROM order_items i WHERE i.order_id=o.id)=1 "+
+ "AND (SELECT count(*) FROM purchase_lines l WHERE l.purchase_order_id=po.id AND l.cancelled_at IS NULL)=1 "+
+ "AND (SELECT count(*) FROM purchase_lines l WHERE l.order_item_id=oi.id AND l.cancelled_at IS NULL)=1 "+
+ "AND (SELECT count(*) FROM manual_purchase_executions e WHERE e.purchase_order_id=po.id)=1 "+
+ "AND (SELECT count(*) FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='commitment')=1 "+
+ "AND NOT EXISTS (SELECT 1 FROM purchase_order_authorizations a WHERE a.purchase_order_id=po.id AND a.authorization_type='supplier_payment') "+
+ "AND NOT EXISTS (SELECT 1 FROM hub_purchase_allocations a WHERE a.order_id=o.id) "+
+ "AND NOT EXISTS (SELECT 1 FROM hub_physical_units u WHERE u.reference='SUPPLIER_PACKAGE-'||po.id::text) "+
+ "ORDER BY o.id LIMIT 101");
+ return rows.filter(x=>UUID.test(x.order_id)&&UUID.test(x.po_id)&&UUID.test(x.line_id)&&UUID.test(x.product_sku_id)&&/^[A-Z0-9][A-Z0-9-]{5,63}$/.test(x.reference));
+}
+function execute(script,phase,dir,child,expected){
+ const filename=path.resolve('test-results',dir,'report.json');
+ check(!fs.existsSync(filename),'V44_R1_REPORT_ALREADY_PRESENT_'+phase);
+ const r=spawnSync(process.execPath,[path.join(__dirname,script)],{env:{...env,...child,G6_CANONICAL_PHASE:phase},stdio:'inherit',timeout:10*60*1000});
+ let proof;try{proof=JSON.parse(fs.readFileSync(filename,'utf8'));}catch(_){}
+ report.stages.push({phase,report:dir+'/report.json',verdict:proof?.verdict||'BLOCKED',exit_code:r.status});save();
+ check(!r.error&&r.status===0&&proof?.verdict===expected&&proof.sha===child.E2E_EXPECTED_DEPLOY_SHA&&proof.db_fingerprint===child.G6_CANONICAL_DB_FINGERPRINT&&proof.po_id===child.G6_CANONICAL_PO_ID&&proof.order_id===child.G6_CANONICAL_ORDER_ID,'V44_R1_STAGE_BLOCKED_'+phase);
+ return proof;
+}
+async function main(){
+ save();
+ check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&String(env.PGOPTIONS).includes('default_transaction_read_only=on'),'V44_R1_OWNER_STAGING_GUARD');
+ const mode=field('mode'),sha=field('runtime_sha');
+ check(['census','execute'].includes(mode)&&SHA.test(sha),'V44_R1_INPUT_INVALID');
+ const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+ execFileSync('git',['merge-base','--is-ancestor',sha,checkout]);
+ const changes=execFileSync('git',['diff','--name-only',sha,checkout],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
+ check(changes.every(x=>allowed.has(x)),'V44_R1_RUNTIME_DIFF_NOT_PROOF_ONLY');
+ await attestHealthVersion({fetchImpl:fetch,url:BASE+'/health/version',expectedSha:sha});
+ const target=await confirmTarget({db,env});
+ check(target.confirmed&&!!target.fingerprint,'V44_R1_DB_TARGET');
+ const readOnly=await db.query('SHOW default_transaction_read_only');
+ check(readOnly.rows[0]?.default_transaction_read_only==='on','V44_R1_SQL_NOT_READ_ONLY');
+ report.sha=sha;report.checkout=checkout;report.db_fingerprint=target.fingerprint;report.mode=mode;save();
+ const candidates=await qualify();
+ check(candidates.length<=100,'V44_R1_CENSUS_TOO_BROAD');
+ if(mode==='census'){report.candidates=candidates;report.verdict='V44_R1_CENSUS_READ_ONLY';save();return;}
+ const orderId=field('order_id'),poId=field('po_id');
+ check(UUID.test(orderId)&&UUID.test(poId),'V44_R1_FIXTURE_ID_INVALID');
+ const matches=candidates.filter(x=>x.order_id===orderId&&x.po_id===poId);
+ check(matches.length===1,'V44_R1_FIXTURE_NOT_QUALIFIED_OR_ALREADY_ADVANCED');
+ const fixture=matches[0];report.fixture=fixture;save();
+ const child={G6_V44_R1_ONLY:'1',G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_SCENARIO:'M01',G6_TARGET_MARKET:'KM',
+  G6_CANONICAL_ORDER_ID:orderId,G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_REFERENCE:fixture.reference,
+  G6_CANONICAL_DB_FINGERPRINT:target.fingerprint,E2E_EXPECTED_DEPLOY_SHA:sha};
+ const receipt=execute('g6-hub-receiving-chromium.js','HUB_RECEIVING','g6-hub-receiving',child,'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO');
+ check(receipt.ui_generation==='v44-r0'&&receipt.pg_readback?.purchase_line_id===fixture.line_id&&receipt.api_readback?.purchase_order_id===poId,'V44_R1_RECEIPT_NOT_NATIVE');
+ const independent=execute('g6-hub-receiving-readback.js','HUB_RECEIVING_READBACK','g6-hub-receiving-readback',{...child,G6_CANONICAL_RECEIPT_REFERENCE:receipt.receipt.reference},'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS');
+ check(independent.readback?.placements?.[0]?.id===receipt.pg_readback.unit_id,'V44_R1_RECEIPT_READBACK_UUID');
+ const box=execute('g6-hub-kombox-direct-chromium.js','HUB_KOMBOX_DIRECT','g6-hub-kombox-direct',child,'G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS');
+ check(box.ui_generation==='v44-r0'&&UUID.test(box.box_id)&&UUID.test(box.parcel_id)&&UUID.test(box.allocation_id)&&box.api_readback?.box_id===box.box_id,'V44_R1_KOMBOX_NOT_NATIVE');
+ const shipment=execute('g6-hub-shipment-chromium.js','HUB_SHIPMENT','g6-hub-shipment',{...child,G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref,G6_CANONICAL_PARCEL_ID:box.parcel_id,G6_CANONICAL_ALLOCATION_ID:box.allocation_id},'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER');
+ check(shipment.ui_generation==='v44-r0'&&shipment.api_readback?.box_id===box.box_id&&shipment.api_readback?.shipment_id===shipment.shipment_id,'V44_R1_DEPARTURE_NOT_NATIVE');
+ await attestHealthVersion({fetchImpl:fetch,url:BASE+'/health/version',expectedSha:sha});
+ report.checkpoint={order_id:orderId,po_id:poId,box_id:box.box_id,box_ref:box.box_ref,parcel_id:box.parcel_id,allocation_id:box.allocation_id,shipment_id:shipment.shipment_id,shipment_ref:shipment.shipment_ref,stage:'hub_ready',box_state:'DISPATCHED'};
+ report.verdict='V44_R1_M01_HUB_CHROMIUM_API_PG_PASS_NOT_R4';save();
+}
+main().catch(e=>{report.error=String(e.message||e).slice(0,1000);save();process.exitCode=2;}).finally(async()=>{await db.pool.end();console.log(JSON.stringify(report));});
