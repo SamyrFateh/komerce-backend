@@ -9033,7 +9033,7 @@
             ]
           },
           "tests": {
-            "count": 290,
+            "count": 292,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9323,6 +9323,11 @@
               {
                 "declared": "tests/unit/action-center-agent-scope.test.js",
                 "resolvedPath": "tests/unit/action-center-agent-scope.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/action-reference.test.js",
+                "resolvedPath": "tests/unit/action-reference.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10141,6 +10146,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/records-reference.test.js",
+                "resolvedPath": "tests/unit/records-reference.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/relay-boot.test.js",
                 "resolvedPath": "tests/unit/relay-boot.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10488,7 +10498,7 @@
             ]
           }
         },
-        "totalFiles": 704,
+        "totalFiles": 706,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
