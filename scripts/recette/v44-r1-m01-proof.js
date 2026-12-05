@@ -22,6 +22,7 @@ const check=(x,c)=>{if(!x)throw Error(c);};
 const allowed=new Set([
  '.github/workflows/staging-v44-r1-proof.yml','docs/recette/v44/STATUS.md',
  'scripts/recette/v44-r1-m01-proof.js','scripts/recette/g6-hub-receiving-chromium.js',
+ 'scripts/recette/v44-r1-browser-controls.js','scripts/recette/v44-r1-isolated-preflight.js',
  'scripts/recette/g6-hub-kombox-direct-chromium.js','scripts/recette/g6-hub-shipment-chromium.js',
  'scripts/recette/canonical/real-buyer-cash-adapters.js',
  'tests/staging-clicks/g6-p3-kuyiyuk.spec.js',

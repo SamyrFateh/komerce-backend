@@ -97,12 +97,28 @@ jobs:
           unzip -q /tmp/v44-r1-labelled-proof.zip \
             g6-hub-kombox-direct/report.json v44-r1-proof/report.json \
             -d test-results/v44-r1-labelled-import
+      - name: Mandatory isolated native V44 rehearsal before labelled continuation
+        if: >-
+          contains(github.event.issue.body, 'mode: resume-labelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/SamyrFateh/komerce-backend/actions/artifacts/15949022634/zip \
+            -o /tmp/v44-r1-replay.zip
+          echo '6af8a0da9d69330155dbee8b855af8536ce4d9a21f27af82310d1fb1d8059467  /tmp/v44-r1-replay.zip' | sha256sum --check
+          unzip -p /tmp/v44-r1-replay.zip g6-hub-kombox-direct/trace-ctx1.zip > /tmp/v44-r1-replay-trace.zip
+          env -u DATABASE_URL -u E2E_AGENT_HUB_EMAIL -u E2E_AGENT_HUB_PASSWORD -u E2E_MARKET_OPERATOR_KM_EMAIL -u E2E_MARKET_OPERATOR_KM_PASSWORD -u GH_TOKEN node scripts/recette/v44-r1-isolated-preflight.js /tmp/v44-r1-replay-trace.zip
       - run: node scripts/recette/v44-r1-m01-proof.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: v44-r1-m01-proof-${{ github.run_id }}
           path: |
+            test-results/v44-r1-isolated-preflight/
             test-results/v44-r1-proof/
             test-results/g6-hub-receiving/
             test-results/g6-hub-receiving-readback/
