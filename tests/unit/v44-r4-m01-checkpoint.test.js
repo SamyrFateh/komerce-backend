@@ -252,3 +252,28 @@ test('R4 prequalification cash stops if the original paid shipment is absent',as
  expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
  expect(db.query).toHaveBeenCalledTimes(1);
 });
+
+test('consolidation only accepts three distinct ordered phase run IDs, not shell input',()=>{
+ const {parseRuns}=require('../../scripts/recette/v44-r4-consolidate');
+ expect(parseRuns('logistics: 123\npickup: 456\ncash: 789')).toEqual({logistics:'123',pickup:'456',cash:'789'});
+ for(const body of ['','logistics: 123\npickup: 123\ncash: 789','logistics: 123;ls\npickup: 456\ncash: 789','pickup: 456\nlogistics: 123\ncash: 789'])expect(()=>parseRuns(body)).toThrow('RUN_IDS_INVALID');
+});
+test('consolidation refuses partial or foreign manifests and mismatched pickup/cash chains',()=>{
+ const {manifestProofs,chain}=require('../../scripts/recette/v44-r4-consolidate');
+ const {verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const p={verdict:verdict('pickup'),sha,db_fingerprint,order_reference:'KZSJS56',checkpoint};
+ const m={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:'KZSJS56',sha,db_fingerprint,run_id:'456',verdict:'V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION',production_permitted:false,automatic_retry:false,requested:['pickup'],completed:[{mode:'pickup',verdict:p.verdict,file:'pickup.json'}]};
+ const input={manifest:m,proofs:{pickup:p},phase:'pickup',runId:'456',sha,checkpoint};
+ expect(()=>manifestProofs({...input,manifest:{...m,completed:[]}})).toThrow('MANIFEST_DRIFT');
+ expect(()=>manifestProofs({...input,manifest:{...m,run_id:'999'}})).toThrow('MANIFEST_DRIFT');
+ expect(()=>manifestProofs({...input,proofs:{pickup:{...p,checkpoint:{...checkpoint,box_id:id(8)}}}})).toThrow('CHECKPOINT_DRIFT');
+ const actors=[{id:id(6),role:'agent_relais'},{id:id(7),role:'finance'},{id:id(8),role:'admin'}];
+ const pre={isolated_cash:true,db_write:false,business_write:false,actors,amount_kmf:500};
+ const relay={stage:'relay_received',actor_id:id(6),relay_id:id(5),order_item_id:id(4),receipt:{expected_qty:1,received_qty:1,received_by:id(6),order_item_id:id(4)}};
+ const hand={actor_id:id(6),relay_id:id(5),order_status:'collected',collected_units:1,credential_recorded:false,session_id:id(9),session:{status:'CONSUMED',items:[{order_item_id:id(4)}]}};
+ const cash=Object.fromEntries(['cash-declare','cash-receive','cash-control'].map((k,i)=>[k,{actor_id:actors[i].id,amount_kmf:500,external_payment_executed:false,order_payment_repeated:false,deposit_ref:'KDP-77',state:['AWAITING_PROOF','TO_CONTROL','CLOSED'][i],balance_kmf:i===2?0:500}]));
+ expect(chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},cash).balance_kmf).toBe(0);
+ expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},cash)).toThrow('RELAY_PICKUP_DRIFT');
+ expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},{...cash,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
+});

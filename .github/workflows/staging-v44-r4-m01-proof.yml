@@ -105,6 +105,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/r4-r1-proof.zip" v44-r1-proof/report.json -d test-results/v44-r4-import
           jq -e '.schema=="komerce-v44-r1-proof/1" and .verdict=="V44_R1_M01_HUB_CHROMIUM_API_PG_PASS_NOT_R4" and .sha=="c990826fcfc0036d94cc56f92a68c823e5ac903b" and .db_fingerprint=="8acbf99fef010c23eac7d252" and .checkpoint.order_id=="7051eb1c-1949-497e-85df-ad5e00b5dbc4" and .checkpoint.po_id=="030d87e1-ff8d-499d-9242-1def598a659c" and .checkpoint.box_id=="9056224a-b533-4246-8cb6-20cf9a5274b2" and .checkpoint.parcel_id=="6fcc6121-5f36-4604-afcb-26c31264e372" and .checkpoint.shipment_id=="acd8eceb-ad6e-4401-a959-6736ffcdd4f0"' "$G6_V44_R1_REPORT" >/dev/null
       - name: Execute only the owner-selected phase, stopping at first failure
+        if: github.event.issue.title != '[staging-op] v44-r4-M01-KZSJS56 consolidate'
         env:
           R4_ISSUE_TITLE: ${{ github.event.issue.title }}
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
@@ -119,6 +120,13 @@ jobs:
           E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
           E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
         run: node scripts/recette/v44-r4-run-phase.js
+      - name: Consolidate authenticated phase artifacts (no DB or staging credentials)
+        if: github.event.issue.title == '[staging-op] v44-r4-M01-KZSJS56 consolidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          R4_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/recette/v44-r4-consolidate.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

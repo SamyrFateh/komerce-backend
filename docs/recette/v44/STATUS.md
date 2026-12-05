@@ -31,3 +31,7 @@ Run 47559255806 : import des preuves et réconciliation du label réussis, aucun
 #### Préqualification de garde R4
 
 Avant la phase logistics, contrôle en lecture seule du montant de l'encaissement M01 isolé, destination finale KM de recette ACTIVE et pouvoirs de trois acteurs distincts. Mode autonome `prequalify-cash` possible ; aucun transfert, aucune réaffectation, aucun paiement. Contrôle répété automatiquement au début de logistics. Si refus : aucune avancée physique. La preuve réelle sur staging reste requise.
+
+#### Consolidation de preuves R4
+
+Issue propriétaire `[staging-op] v44-r4-M01-KZSJS56 consolidate`, corps strict sur trois lignes `logistics: <run_id>`, `pickup: <run_id>`, `cash: <run_id>`. Vérifie l'origine GitHub (workflow, acteur, run réussi sans retry, SHA identique, chronologie), SHA-256 des ZIP, manifestes complets, chaque rapport et filiation R1, remise, acteurs, session consommée, montant, dépôt et solde final. Aucun accès DB ni identifiant staging dans l'étape de consolidation. Produit `V44_R4_M01_EVIDENCE_CONSOLIDATED_REVIEW_REQUIRED`, jamais GO production. Les runs partiels repris individuellement nécessitent une réconciliation/revue dédiée ; le consolidateur refuse de les déclarer complets automatiquement.
