@@ -65,6 +65,10 @@ test('suivi, population, détail, sources, passages; GET uniquement',async({page
  await f.getByRole('button',{name:'Passages',exact:true}).click();
  await f.getByRole('button',{name:RUN,exact:true}).click();
  await expect(f.getByRole('heading',{name:RUN+' · Fournisseur test'})).toBeVisible();
+ await f.getByRole('button',{name:'Sources',exact:true}).click();
+ await expect(f.getByRole('heading',{name:'Source test'})).toBeVisible();
+ expect(calls.filter(c=>c.path===API+'/import-cockpit').at(-1).query).toBe('');
+
  expect(calls.every(c=>c.method==='GET'&&!/market_(code|id)|marketCode|marketId/.test(c.query))).toBe(true);
 });
 test('Passages : recherche et états filtrent uniquement la page serveur relue',async({page})=>{

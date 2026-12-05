@@ -34,7 +34,11 @@ test('admin : signaux du marché lus en GET (actifs puis résolus), onglets, auc
   await expect(page.locator('#market')).toHaveCount(1);
   await expect(page.locator('#main tbody tr').first()).toContainText('KSG-000001');
   await page.locator('.tabs button', { hasText: 'En retard' }).click();
-  await expect(page.locator('#main')).toContainText('exception(s) · En retard');
+  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non projeté');
+  await expect(page.locator('#main tbody tr')).toHaveCount(0);
+  await page.locator('.tabs button', { hasText: 'Déléguées' }).click();
+  await expect(page.locator('#main [data-projection="non-projete"]')).toContainText('Non projeté');
+  await expect(page.locator('#main tbody tr')).toHaveCount(0);
   await page.locator('.tabs button', { hasText: 'Historique' }).click();
   await expect(page.locator('#main')).toContainText('0 exception(s) · Historique');
   await page.locator('#market').selectOption('CM');
