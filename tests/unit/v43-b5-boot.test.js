@@ -63,3 +63,10 @@ test('une décision centrale perdue reste bloquée après réouverture et dans u
  expect(writer).not.toHaveBeenCalled();
  expect(JSON.stringify([...values.values()])).not.toContain('Accusé perdu');
 });
+
+test('les surfaces B5 n’exposent pas le chargeur de cadres historiques',()=>{
+ for(const id of ['markets','users','providers','docs']){
+  const html=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v43',id,'index.html'),'utf8');
+  expect(html).not.toMatch(/b5-legacy-frame|\/dashboards\/canonical\/js\//);
+ }
+});

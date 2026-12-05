@@ -128,9 +128,7 @@ test('Marchés : registre, dossier propriétaire et accès, sans écriture',asyn
  await expect(page.getByRole('heading',{name:'Gestion des marchés'})).toBeVisible();
  await expect(page.getByText('Djibouti')).toBeVisible();
  const create = page.locator('[data-b5-market-control="new"]');
- await expect(create).toBeHidden();
- await page.locator('details').filter({has:create}).locator('summary').click();
- await expect(page.getByRole('button',{name:'+ Nouveau marché'})).toBeEnabled();
+ await expect(create).toHaveCount(0);
  await page.locator('[data-b5-market-open="KM"]').click();
  await expect(page.getByText('Préparation et prérequis d’ouverture')).toBeVisible();
  await expect(page.getByText('Prêt à l’ouverture')).toBeVisible();
@@ -176,19 +174,13 @@ test('les cinq entrées Work ne chargent aucun contrôleur Canonical au repos',a
  }
 });
 
-test('la documentation et les achats chargent leurs contrôleurs dans le cadre enfant',async({page})=>{
- await mount(page,'docs',caps);
- await page.locator('details').filter({has:page.locator('[data-b5-doc-guide]')}).locator('summary').click();
- await page.getByRole('button',{name:'Consulter les procédures Komerce'}).click();
- const guide=page.frameLocator('iframe[title="Procédures Komerce"]');
- await expect(guide.locator('.doc-chapter').first()).toBeAttached();
- await expect(page.locator('head link[href*="documentation.css"]')).toHaveCount(0);
- await page.getByRole('button',{name:'Retour aux procédures'}).click();
- await expect(page.locator('iframe')).toHaveCount(0);
- await page.unrouteAll({behavior:'wait'});
- await mount(page,'purchase',{...caps,contextual:['purchase']});
- await expect(page.locator('iframe')).toHaveCount(0);
- await page.getByText('Autres actions',{exact:true}).click();
- await expect(page.frameLocator('iframe[title="Actions sur les achats fournisseurs"]').locator('[data-workspace-kind="purchasing"]')).toBeVisible();
- await expect(page.locator('head link[href*="purchasing-workspace.css"]')).toHaveCount(0);
+test('Documentation et Achats conservent leurs lectures sans cadre historique',async({page})=>{
+ const assets=[];page.on('request',req=>{if(req.url().includes('/dashboards/canonical/'))assets.push(req.url());});
+ await mount(page,'docs',{...caps,contextual:['purchase']});
+ await expect(page.getByRole('heading',{level:1})).toBeVisible();
+ await expect(page.locator('[data-b5-doc-guide], iframe')).toHaveCount(0);
+ await page.goto(ORIGIN+'/dashboards/v43/purchase/index.html');
+ await expect(page.getByRole('heading',{name:'Bons de commande récents'})).toBeVisible();
+ await expect(page.locator('details,iframe')).toHaveCount(0);
+ expect(assets).toEqual([]);
 });
