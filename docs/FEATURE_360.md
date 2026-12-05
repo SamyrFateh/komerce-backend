@@ -605,13 +605,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 707 fichier(s) déclaré(s)
-  - dash : 333
+**Implementation** : 709 fichier(s) déclaré(s)
+  - dash : 334
   - middleware : 1
   - migrations : 3
   - routes : 29
   - services : 48
-  - tests : 293
+  - tests : 294
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="dashboard"]_
 
