@@ -118,6 +118,18 @@ test('comparatif : seules les lectures unifiées autorisées, refus et réponse 
   expect(wrongPeriod.comparison[0].alerts).toBeNull();
 });
 
+test('ALL du shell avec un seul marché pilot autorisé : lecture de ce seul marché', async () => {
+  const calls = [];
+  const session = caps('market_operator', { markets: [{ market_code: 'KM', capabilities: ['dashboard.market.read'] }, { market_code: 'CG', capabilities: ['team.read'] }] });
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    if (url.includes('capabilities')) return session;
+    return url.includes('/unified/') ? fx.unified('KM', model) : fx.commerce('KM', model);
+  }, { market: 'ALL', period: '30 jours' });
+  expect(state.market).toBe('KM');
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/commerce/market/KM?period=30']);
+});
+
 test('le périmètre délégué pilot exige la capacité sur le marché choisi', async () => {
   const session = caps('market_operator', { markets: [
     { market_code: 'CG', capabilities: ['team.read'] },

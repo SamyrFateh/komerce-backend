@@ -61,7 +61,7 @@
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
-    const code = market || (scopes.length > 1 ? 'ALL' : scopes[0]), per = PERIODS.includes(period) ? period : '30 jours';
+    const code = market === 'ALL' && scopes.length === 1 ? scopes[0] : (market || (scopes.length > 1 ? 'ALL' : scopes[0])), per = PERIODS.includes(period) ? period : '30 jours';
     if (code === 'ALL' && scopes.length > 1) {
       const comparison = {};
       // Lecture bornée : une seule lecture unifiée par marché autorisé, même période.
