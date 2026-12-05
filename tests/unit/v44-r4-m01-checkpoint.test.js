@@ -1,0 +1,53 @@
+/** @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief An R4 read-only qualification is pinned to the R1 order, PO and physical shipment.
+ */
+'use strict';
+
+const { checkpointFromR1, qualifyPostgres, qualifyApi } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
+const checkpoint = {
+  order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
+  po_id: '030d87e1-ff8d-499d-9242-1def598a659c',
+  box_id: id(1), parcel_id: id(2), allocation_id: id(3), shipment_id: id(4),
+  box_ref: 'KB-1', shipment_ref: 'INT-1', stage: 'hub_ready', box_state: 'DISPATCHED',
+};
+const report = {
+  schema: 'komerce-v44-r1-proof/1', verdict: 'V44_R1_M01_HUB_CHROMIUM_API_PG_PASS_NOT_R4',
+  db_write: false, external_effects: false, production_permitted: false,
+  sha: 'a'.repeat(40), db_fingerprint: 'b'.repeat(24), checkpoint,
+};
+
+test('le checkpoint exige la certification R1 de la commande et de la PO exactes', () => {
+  expect(checkpointFromR1(report)).toBe(checkpoint);
+  expect(() => checkpointFromR1({ ...report, verdict: 'BLOCKED' })).toThrow('R1_CHECKPOINT_INVALID');
+  expect(() => checkpointFromR1({ ...report, checkpoint: { ...checkpoint, order_id: id(5) } })).toThrow('R1_CHECKPOINT_INVALID');
+});
+
+test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation absente ou ambiguë', async () => {
+  const row = { quantity: 1 };
+  const db = { query: jest.fn().mockResolvedValueOnce({ rows: [row] })
+    .mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [row, row] }) };
+  await expect(qualifyPostgres(db, checkpoint)).resolves.toBeUndefined();
+  expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
+  expect(db.query.mock.calls[0][1]).toEqual([
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1',
+  ]);
+  await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
+  await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
+});
+
+test('la lecture API confirme le même manifeste et refuse une remise déjà entamée', () => {
+  const box = { unit_id: id(1), reference: 'KB-1', status: { key: 'not_started' }, proofs: [] };
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'hub_ready' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [box] },
+  };
+  expect(() => qualifyApi(api, checkpoint)).not.toThrow();
+  expect(() => qualifyApi({ ...api, shipment: { ...api.shipment, id: id(5) } }, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
+  box.proofs.push({ event_type: 'HUB_HANDOVER' });
+  expect(() => qualifyApi(api, checkpoint)).toThrow('API_CHECKPOINT_DRIFT');
+});
