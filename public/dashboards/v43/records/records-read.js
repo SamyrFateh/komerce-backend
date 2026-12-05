@@ -27,7 +27,8 @@
     .map(entry=>entry.market_code).filter(code=>/^[A-Z]{2}$/.test(code));
   const orderDetailMarkets=new Set((caps.markets??[])
     .filter(entry=>entry.capabilities?.includes('operations.read')).map(entry=>entry.market_code));
-  const indexEndpoint=orders?'/api/admin/dashboard/orders':'/api/admin/entities/clients';
+  const indexEndpoint=orders?'/api/admin/dashboard/orders/index':'/api/admin/entities/clients';
+  const orderTabs={'Toutes':'all','Bloquées':'blocked','Paiement en attente':'pending_payment','Historique':'history'};
   const allowedReference=ref=>typeof ref==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(ref);
   const allowedClientId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
   // Independent, read-only observation window. No fixture creation, no business writer.
@@ -531,7 +532,7 @@
     window.addEventListener('pagehide',()=>{closed=true;controller?.abort();purge();latest=null;});
     await refresh();
   }
-  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
+  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,totalOrders=null,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
     pending?.abort();
@@ -548,7 +549,7 @@
       }
     }
   }
-  const visibleRows=()=>orders&&listTab!=='Toutes'?[]:orders&&search.trim()?rows.filter(row=>[row.reference,row.status,row.market_code].some(value=>String(value??'').toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))):rows;
+  const visibleRows=()=>rows;
   function canOpen(i){
     const row=visibleRows()[i];
     return !!row&&(orders
@@ -559,13 +560,13 @@
     const ref=search.trim();
     return orders&&allowedReference(ref)&&(central||orderDetailMarkets.has(market))?ref:null;
   }
-  function listView({preserveList=false}={}){
+  function listView({preserveList=false,loading=false}={}){
     const visible=visibleRows();
-    const label=visible.length+' dossier(s) affiché(s)';
+    const label=loading?'Chargement…':visible.length+' dossier(s) affiché(s)'+(orders&&totalOrders!==null?' sur '+totalOrders:'');
     const view=window.V43RecordsView({esc,tab:listTab,canOpen,id,search,countLabel:label,scopeLabel:market==='ALL'?'Tous les marchés autorisés':'Marché '+market});
     const cols=orders?['Référence','Marché','État','Unités']:view.clientConfig.cols;
-    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,null]:[row.name,null,row.last_order_at]);
-    const pagination=orders||totalPages<2?'':'<nav aria-label="Pagination clients"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
+    const entries=visible.map(row=>orders?[row.reference,row.market_code??(market==='ALL'?null:market),row.status,row.ordered_units]:[row.name,null,row.last_order_at]);
+    const pagination=loading||totalPages<2?'':'<nav aria-label="Pagination '+(orders?'commandes':'clients')+'"><button data-record-command="previous" '+(page<=1?'disabled':'')+'>Précédent</button> Page '+page+' sur '+totalPages+' <button data-record-command="next" '+(page>=totalPages?'disabled':'')+'>Suivant</button></nav>';
     const exact=exactReference();
     const objectForms=orders?[['settlement','Règlement marché'],['deposit','Dépôt'],['unsold','Invendu']].map(([kind,label])=>{
       const scopes=(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&objectAllowed(caps,kind,code));
@@ -575,10 +576,9 @@
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
     const checkoutScopes=orders&&recipeMode?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
-    const orderNotice = orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
-    const table = orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
-      : entries.length ? view.listTable(cols,entries) : '<p>Aucun résultat.</p>';
-    const body=direct+checkoutGuide+objectGuide+view.panel(orders&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
+    const orderNotice = orders ? '<p class="muted">Activité réelle · unités commandées'+(listTab==='Historique'?' · commandes terminées, annulées ou remboursées':'')+'.</p>' : '';
+    const table = loading ? '<p>Chargement…</p>' : entries.length ? view.listTable(cols,entries) : '<p>Aucun résultat.</p>';
+    const body=direct+checkoutGuide+objectGuide+view.panel(listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -598,7 +598,8 @@
       return;
     }
     const suffix=market==='ALL'?'':'/market/'+encodeURIComponent(market);
-    const query=orders?'':'?'+new URLSearchParams({page:String(page),search,...(listTab==='Activité récente'?{sort:'recent'}:{})});
+    const requestedSearch=orders?search.trim().slice(0,80):search;
+    const query='?'+new URLSearchParams({page:String(page),search:requestedSearch,...(orders?{tab:orderTabs[listTab]}:listTab==='Activité récente'?{sort:'recent'}:{})});
     if(preserveList){
       rows=[];
       main.querySelector('#match-count').textContent='';
@@ -607,13 +608,20 @@
     const result=await load(indexEndpoint+suffix+query,{preserveList});
     if(!result)return;
     const correctScope=market==='ALL'?result.scope?.mode==='global':result.scope?.mode==='market'&&result.scope.market?.code===market;
-    const entries=orders?result.priority_orders:result.clients;
-    if(!correctScope||!Array.isArray(entries)){
+    const entries=orders?result.orders:result.clients;
+    const pg=result.pagination;
+    const orderContract=!orders||(result.simulation===null&&result.data_quality?.scope_enforced===true&&
+      result.query?.tab===orderTabs[listTab]&&result.query?.search===requestedSearch&&
+      pg?.page===page&&Number.isSafeInteger(pg.total)&&pg.total>=0&&Number.isSafeInteger(pg.page_size)&&pg.page_size>0&&pg.page_size<=100&&
+      pg.total_pages===Math.ceil(pg.total/pg.page_size)&&Array.isArray(entries)&&entries.length===Math.max(0,Math.min(pg.page_size,pg.total-(page-1)*pg.page_size))&&
+      (market==='ALL'||entries.every(row=>row.market_code===market)));
+    if(!correctScope||!Array.isArray(entries)||!orderContract){
       const target=preserveList?main.querySelector('[data-record-results]'):main;
       target.innerHTML=notProjected;
       return;
     }
     rows=entries;
+    totalOrders=orders?pg.total:null;
     totalPages=Number.isSafeInteger(result.pagination?.total_pages)?result.pagination.total_pages:0;
     listView({preserveList});
   }
@@ -660,6 +668,7 @@
     return openRecord(orders?row.reference:row.phone);
   }
   async function openRecord(key){
+    clearTimeout(searchTimer);
     record=null;
     const contextQuery=!orders&&window.parent!==window&&caps.destinations.includes('communications')?'?include_communications_context=1':'';
     const result=await load('/api/admin/entities/'+id+'/'+encodeURIComponent(key)+contextQuery);
@@ -681,10 +690,7 @@
     if(row){open(Number(row.dataset.b4Open));return;}
     const next=event.target.closest('[data-record-tab]')?.dataset.recordTab;
     if(record&&next){tab=next;recordView();return;}
-    if(orders&&next&&next!==listTab){
-      listTab=next;listView();return;
-    }
-    if(!orders&&next&&next!==listTab){
+    if(next&&next!==listTab&&(orders?Object.hasOwn(orderTabs,next):['Comptes','Activité récente'].includes(next))){
       clearTimeout(searchTimer);
       listTab=next;page=1;loadList();return;
     }
@@ -702,11 +708,10 @@
   main.addEventListener('input',event=>{
     if(event.target.id!=='list-search')return;
     search=event.target.value;
-    if(orders){listView({preserveList:true});return;}
     pending?.abort();
     rows=[];
-    main.querySelector('#match-count').textContent='';
-    main.querySelector('[data-record-results]').textContent='Chargement…';
+    if(orders){totalOrders=null;totalPages=0;listView({preserveList:true,loading:true});}
+    else{main.querySelector('#match-count').textContent='';main.querySelector('[data-record-results]').textContent='Chargement…';}
     clearTimeout(searchTimer);
     page=1;
     searchTimer=setTimeout(()=>loadList({preserveList:true}),250);

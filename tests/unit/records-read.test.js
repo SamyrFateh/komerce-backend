@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const code = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/records/records-read.js'), 'utf8');
 
 test.each([
-  ['orders', 'dashboard.market.read', '/api/admin/dashboard/orders/market/KM', 'priority_orders'],
+  ['orders', 'dashboard.market.read', '/api/admin/dashboard/orders/index/market/KM?page=1&search=&tab=all', 'orders'],
   ['clients', 'client.read', '/api/admin/entities/clients/market/KM?page=1&search=', 'clients'],
 ])('la destination %s du délégué charge une liste de marché et respecte le refus inter-marchés', async (id, capability, endpoint, rowsKey) => {
   const origin = 'https://komerce.test';
@@ -23,7 +23,7 @@ test.each([
     { market_code: 'KM', capabilities: [capability] },
   ] };
   const fetch = jest.fn(async url => ({ ok: true, json: async () => url.includes('/session/')
-    ? caps : { scope: { mode: 'market', market: { code: 'KM' } }, [rowsKey]: [] } }));
+    ? caps : { scope: { mode: 'market', market: { code: 'KM' } }, [rowsKey]: [], simulation:null, data_quality:{scope_enforced:true}, query:{tab:'all',search:''}, pagination:{page:1,page_size:25,total:0,total_pages:0} } }));
   const document = { getElementById: () => main, body: { dataset: { destination: id } } };
   const V43RecordsView = () => ({ clientConfig: { tabs: [], cols: [] },
     panel: () => 'Liste', heading: () => '', searchToolbar: () => '', tabs: () => '' });
@@ -109,9 +109,9 @@ test('une commande hors liste prioritaire reste accessible par référence exact
  const window={parent,addEventListener:(k,f)=>listeners[k]=f,V43RecordsView:()=>({heading:()=>'',searchToolbar:()=>'',panel:(_,body)=>body,listTable:()=>'',tabs:()=>'',labels:{orders:[]},infoRows:()=>''})};
  const caps={role:'market_operator',destinations:['orders'],markets:[{market_code:'KM',capabilities:['dashboard.market.read','operations.read']}]};
  let foreign=false;const calls=[];
- const fetch=async url=>{calls.push(url);return{ok:true,json:async()=>url.endsWith('capabilities')?caps:url.includes('/dashboard/orders')?{scope:{mode:'market',market:{code:'KM'}},priority_orders:[]}:{order:{reference:'K123456',market:{code:foreign?'CG':'KM'}}}};};
+ const fetch=async url=>{calls.push(url);return{ok:true,json:async()=>url.endsWith('capabilities')?caps:url.includes('/dashboard/orders')?{scope:{mode:'market',market:{code:'KM'}},orders:[],simulation:null,data_quality:{scope_enforced:true},query:{tab:'all',search:new URL(url,'https://test').searchParams.get('search')||''},pagination:{page:1,page_size:25,total:0,total_pages:0}}:{order:{reference:'K123456',market:{code:foreign?'CG':'KM'}}}};};
  const doc={getElementById:()=>main,body:{dataset:{destination:'orders'}}};
- await vm.runInNewContext(code,{window,document:doc,fetch,location:{origin:'https://test'},AbortController,URLSearchParams,clearTimeout});
+ await vm.runInNewContext(code,{window,document:doc,fetch,location:{origin:'https://test'},AbortController,URLSearchParams,URL,clearTimeout,setTimeout});
  listeners.message({origin:'https://test',source:parent,data:{type:'km-v43-records-market',market:'KM'}});await new Promise(setImmediate);
  events.input({target:{id:'list-search',value:'K123456'}});
  expect(region.innerHTML).toContain('Ouvrir la commande par référence exacte');
