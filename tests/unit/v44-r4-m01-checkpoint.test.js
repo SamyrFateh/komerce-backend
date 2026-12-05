@@ -197,3 +197,22 @@ test('V35 pickup session writes cannot contain additional fields or duplicate re
   expect(JSON.stringify(blocked)).not.toContain('TEST2345');
   expect(page.unroute).toHaveBeenCalledTimes(1);
 });
+
+test('R4 cash does not confirm the customer payment again: final declaration, receipt, control are separate',()=>{
+ const {payload,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const destination=id(7);
+ expect(STEPS.map(s=>[s.key,s.role,s.state])).toEqual([
+  ['cash-declare','agent_relais','AWAITING_PROOF'],['cash-receive','finance','TO_CONTROL'],['cash-control','admin','CLOSED']]);
+ expect(payload(STEPS[0],destination,500)).toEqual({destination_id:destination,declared_currency:'KMF',declared_amount:500,reference:'SIM-STAGING-R4-KZSJS56-CASH'});
+ expect(payload(STEPS[1],destination,500)).toEqual({outcome:'received',received_amount:500,proof_ref:'SIM-STAGING-R4-KZSJS56-CASH-RECEIPT'});
+ expect(payload(STEPS[2],destination,500)).toEqual({controlled_kmf:500});
+ expect(()=>payload(STEPS[0],destination,0)).toThrow('PAYLOAD_INVALID');
+ expect(()=>payload(STEPS[0],destination,12.345)).toThrow('PAYLOAD_INVALID');
+ expect(()=>payload(STEPS[0],'wrong',500)).toThrow('PAYLOAD_INVALID');
+});
+test('R4 cash refuses missing paid-and-collected M01 before custody reads',async()=>{
+ const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
+ const db={query:jest.fn().mockResolvedValue({rows:[]})};
+ await expect(cashSnapshot(db,checkpoint,id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ expect(db.query).toHaveBeenCalledTimes(1);
+});

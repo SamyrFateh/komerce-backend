@@ -538,7 +538,8 @@ async function main(env = process.env) {
   const customs = CUSTOMS_STEPS.find(s => s.key === mode);
   const relayReceipt = mode === 'relay-receipt';
   const pickup = mode === 'pickup';
-  requireProof(mode === 'qualify' || ((transport || customs || relayReceipt || pickup) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  const cashStep = require('./v44-r4-cash').STEPS.find(s=>s.key===mode);
+  requireProof(mode === 'qualify' || ((transport || customs || relayReceipt || pickup || cashStep) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -561,6 +562,21 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
+    if (cashStep) {
+      // Only a pre-existing, explicitly selected test destination and isolated M01
+      // cash balance can be used. This records simulated staging custody facts,
+      // never calls a bank, PSP or supplier and never confirms customer payment.
+      const destination=env.G6_V44_R4_CASH_TEST_DESTINATION_ID;
+      requireProof(UUID.test(destination||''),'V44_R4_CASH_TEST_DESTINATION_REQUIRED');
+      browser=await chromium.launch({headless:true});
+      const prefix={agent_relais:'E2E_AGENT_RELAIS_',finance:'E2E_FINANCE_',admin:'E2E_ADMIN_'}[cashStep.role];
+      const actor=await require('./g6-canonical-forwarder-chromium').login(browser,prefix,cashStep.role);
+      const navigation=await actor.page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
+      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_CASH_UNAVAILABLE');
+      const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep});
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      return;
+    }
     if (pickup) {
       // Supply the freshly issued code only via a protected channel, never an issue.
       const credential=env.G6_V44_R4_PICKUP_CREDENTIAL;

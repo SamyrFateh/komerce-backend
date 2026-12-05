@@ -1,0 +1,162 @@
+/** @komerce-arch-lite
+ * @role v44-r4-cash
+ * @domain payment
+ * @layer test
+ * @owner backend-core
+ * @purpose Verify isolated M01 cash custody, final receipt and independent control via V44 only.
+ * @db-read orders, parcels, parcel_items, cash_collections, cash_confirmation_controls, cash_deposits, cash_custody_receipts, cash_custody_movements, market_cash_destinations, markets, pickup_client_sessions, pickup_client_session_items
+ * @db-write none
+ * @impact-areas staging-only, payment
+ */
+'use strict';
+const {isDeepStrictEqual}=require('node:util');
+const {humanClick,humanSelect}=require('./canonical/actors/human-gestures');
+const BASE='https://komerce-backend-production.up.railway.app';
+const API='/api/admin/workspaces/accounting/market/KM';
+const REF='SIM-STAGING-R4-KZSJS56-CASH';
+const PROOF=REF+'-RECEIPT';
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const check=(condition,code)=>{if(!condition)throw Error('V44_R4_CASH_'+code)};
+const STEPS=Object.freeze([
+ {key:'cash-declare',role:'agent_relais',authority:'declare',action:'create-cash-deposit',state:'AWAITING_PROOF'},
+ {key:'cash-receive',role:'finance',authority:'receive',action:'record-custody-receipt',state:'TO_CONTROL'},
+ {key:'cash-control',role:'admin',authority:'review',action:'control-final-reception',state:'CLOSED'},
+]);
+function payload(step,destination,amount){
+ check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
+ if(step.key==='cash-declare')return {destination_id:destination,declared_currency:'KMF',declared_amount:amount,reference:REF};
+ if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:PROOF};
+ return {controlled_kmf:amount};
+}
+async function cashSnapshot(db,c,destination,completed){
+ const rows=(await db.query(
+  "SELECT cc.id,cc.amount_kmf,cc.collected_by,cc.relais_id,m.id AS market_id,o.user_id "+
+  "FROM cash_collections cc JOIN orders o ON o.id=cc.order_id JOIN markets m ON m.id=o.market_id "+
+  "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
+  "WHERE o.id=$1 AND o.reference='KZSJS56' AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
+  "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 AND m.code='KM' "+
+  "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
+  "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')=1",
+  [c.order_id,c.parcel_id])).rows;
+ check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
+ const collection=rows[0],amount=Number(collection.amount_kmf);
+ const dest=(await db.query("SELECT id,label,currency,status FROM market_cash_destinations WHERE id=$1 AND market_id=$2",[destination,collection.market_id])).rows;
+ check(dest.length===1&&dest[0].status==='ACTIVE'&&dest[0].currency==='KMF'&&/SIM[- ]STAGING|RECETTE|E2E/i.test(dest[0].label),'TEST_DESTINATION_REQUIRED');
+ const deposits=(await db.query(
+  "SELECT id,deposit_ref,agent_id,market_id,movement_kind,destination_id,amount_kmf,declared_amount,declared_currency,status,reference "+
+  "FROM cash_deposits WHERE market_id=$1 AND agent_id=$2 AND (status='pending' OR reference=$3) ORDER BY id",
+  [collection.market_id,collection.collected_by,REF])).rows;
+ check(deposits.length===(completed?1:0),'OTHER_PENDING_DEPOSIT_OR_REPLAY');
+ const deposit=deposits[0];
+ if(deposit)check(deposit.reference===REF&&deposit.destination_id===destination&&deposit.movement_kind==='FINAL'&&
+  deposit.declared_currency==='KMF'&&Number(deposit.amount_kmf)===amount&&Number(deposit.declared_amount)===amount&&
+  deposit.status===(completed===3?'verified':'pending'),'DEPOSIT_DRIFT');
+ const receipts=deposit?(await db.query(
+  "SELECT id,kind,actor_id,amount_kmf,received_amount,received_currency,proof_ref,reverses_id FROM cash_custody_receipts WHERE deposit_id=$1 ORDER BY created_at,id",[deposit.id])).rows:[];
+ check(receipts.length===Math.max(0,completed-1)&&(!receipts.length||(receipts[0].kind==='RECEIVED'&&
+  receipts[0].actor_id!==collection.collected_by&&Number(receipts[0].amount_kmf)===amount&&Number(receipts[0].received_amount)===amount&&
+  receipts[0].received_currency==='KMF'&&receipts[0].proof_ref===PROOF&&receipts[0].reverses_id==null))&&
+  (completed!==3||(receipts[1].kind==='CONTROL'&&receipts[1].actor_id!==collection.collected_by&&
+  receipts[1].actor_id!==receipts[0].actor_id&&Number(receipts[1].amount_kmf)===amount&&receipts[1].reverses_id==null)),'RECEIPT_CONTROL_DRIFT');
+ const movements=(await db.query(
+  'SELECT source,ref_id,deposit_id,delta_kmf FROM cash_custody_movements WHERE holder_id=$1 AND market_id=$2 ORDER BY occurred_at,ref_id',
+  [collection.collected_by,collection.market_id])).rows;
+ // Deliberately strict: no other collection/transfer/loss may contaminate this proof.
+ check(movements.length===(completed===3?2:1)&&movements[0].source==='COLLECTION'&&movements[0].ref_id===collection.id&&
+  Number(movements[0].delta_kmf)===amount&&(completed!==3||(movements[1].source==='FINAL_CLOSURE'&&
+  movements[1].deposit_id===deposit.id&&movements[1].ref_id===receipts[1].id&&Number(movements[1].delta_kmf)===-amount)),'ISOLATED_CASH_REQUIRED');
+ return {collection,destination:dest[0],deposit:deposit||null,receipts,movements,balance:completed===3?0:amount};
+}
+async function readJson(page,path){
+ const response=await page.request.get(path,{maxRedirects:0});
+ check(response.ok(),'READ_REFUSED');
+ return response.json();
+}
+async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
+ const completed=STEPS.indexOf(step);
+ check(completed>=0&&UUID.test(destination||''),'MODE_DESTINATION_INVALID');
+ const actor=await readJson(page,'/api/auth/me');
+ check(actor.role===step.role&&UUID.test(actor.id||''),'ACTOR_INVALID');
+ const before=await cashSnapshot(db,checkpoint,destination,completed);
+ const {collection,deposit,receipts}=before,amount=Number(collection.amount_kmf);
+ check(completed===0?actor.id===collection.collected_by:actor.id!==collection.collected_by&&
+  (completed!==2||actor.id!==receipts[0].actor_id),'INDEPENDENT_ACTOR_REQUIRED');
+ const authority=await readJson(page,API+'/custody/actions');
+ check(authority.market==='KM'&&authority.actor?.id===actor.id&&authority.actor.role===actor.role&&authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED');
+ const workspace=await readJson(page,API),custody=workspace.custody;
+ check(workspace.scope?.code==='KM'&&Array.isArray(custody?.transfers),'WORKSPACE_SCOPE');
+ const expected=payload(step,destination,amount);
+ const cashRoot=page.locator('[data-v44-custody]');
+ const market=page.locator('#market');
+ if(await market.count()===1&&await market.inputValue()!=='KM'){
+  await humanSelect(page,market,'KM');
+ }
+ await cashRoot.waitFor({state:'visible',timeout:25000});
+ let control,answers,confirmPattern;
+ if(completed===0){
+  const targets=[...(custody.recipients||[]).filter(r=>r.user_id!==actor.id).map(r=>({id:r.user_id})),
+   ...(custody.destinations||[]).filter(d=>d.status==='ACTIVE')];
+  const index=targets.findIndex(t=>t.id===destination);
+  check(index>=0&&targets.filter(t=>t.id===destination).length===1,'DESTINATION_NOT_OFFERED');
+  control=cashRoot.locator('[data-workspace-action="create-cash-deposit"]');
+  answers=[String(index+1),'KMF',String(amount),REF,''];
+  confirmPattern=/Annoncer/;
+ }else{
+  const projected=custody.transfers.filter(t=>t.deposit_ref===deposit.deposit_ref);
+  check(projected.length===1&&projected[0].state===(completed===1?'AWAITING_PROOF':'TO_CONTROL')&&
+   projected[0].remitter_id===collection.collected_by&&Number(projected[0].amount_kmf)===amount,'TRANSFER_PROJECTION_DRIFT');
+  const row=cashRoot.locator('tr').filter({has:cashRoot.getByText(deposit.deposit_ref,{exact:true})});
+  check(await row.count()===1,'DEPOSIT_ROW_AMBIGUOUS');
+  control=row.locator('[data-workspace-action="'+step.action+'"]');
+  answers=completed===1?[String(amount),PROOF]:[String(amount)];
+  confirmPattern=completed===1?/réception|reçu/i:/contrôl|clôtur/i;
+ }
+ check(await control.count()===1&&await control.isEnabled(),'ACTION_UNAVAILABLE');
+ const endpoint=BASE+API+(completed===0?'/deposits':'/custody/'+encodeURIComponent(deposit.deposit_ref)+'/'+(completed===1?'receipt':'control'));
+ let key=null,sent=false,dialogError=false;
+ const dialog=async d=>{
+  if(d.type()==='prompt'&&answers.length)return d.accept(answers.shift());
+  if(d.type()==='confirm'&&!answers.length&&confirmPattern.test(d.message()))return d.accept();
+  dialogError=true;return d.dismiss();
+ };
+ const handler=async route=>{
+  const request=route.request();
+  if(request.method()!=='POST')return route.fallback();
+  let body;try{body=request.postDataJSON()}catch(_){}
+  const headers=request.headers();
+  if(!sent&&!dialogError&&!answers.length&&isDeepStrictEqual(body,expected)&&
+   UUID.test(headers['idempotency-key']||'')&&headers['x-custody-actor']===actor.id){
+   sent=true;key=headers['idempotency-key'];return route.continue();
+  }
+  blocked.push({method:request.method(),path:new URL(request.url()).pathname});return route.abort('blockedbyclient');
+ };
+ await runtime();
+ check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,completed),before)&&blocked.length===0,'PREWRITE_DRIFT');
+ page.on('dialog',dialog);await page.route(endpoint,handler);
+ let result;
+ try{
+  const [response]=await Promise.all([page.waitForResponse(r=>r.url()===endpoint&&r.request().method()==='POST',{timeout:30000}),humanClick(page,control)]);
+  const body=await response.json();
+  check(sent&&!dialogError&&!answers.length&&response.ok()&&body.ok===true&&blocked.length===0,'HTTP_UNCONFIRMED');
+  result=body.result;
+ }finally{await page.unroute(endpoint,handler);page.off('dialog',dialog)}
+ const proofPath=API+(completed===0?'/deposits':'/custody/'+(completed===1?'receipt':'control'))+'/operation/'+key;
+ const proof=await readJson(page,proofPath);
+ check(proof.actor_id===actor.id&&proof.market==='KM'&&proof.proof,'OPERATION_PROOF_MISSING');
+ const after=await cashSnapshot(db,checkpoint,destination,completed+1);
+ check(result?.deposit_ref===after.deposit.deposit_ref&&isDeepStrictEqual(after.collection,before.collection)&&
+  isDeepStrictEqual(after.receipts.slice(0,before.receipts.length),before.receipts)&&
+  (completed===0?result.kind==='FINAL'&&Number(result.amount_kmf)===amount:
+   completed===1?result.state==='TO_CONTROL'&&result.receipt_id===after.receipts[0].id&&Number(result.received_kmf)===amount&&Number(result.discrepancy_kmf)===0:
+   result.state==='CLOSED'&&result.control_id===after.receipts[1].id&&Number(result.controlled_kmf)===amount),'RESULT_PG_DRIFT');
+ const feedback=cashRoot.locator('[data-workspace-feedback]');
+ await feedback.filter({hasText:completed===0?'Remise annoncée':completed===1?'Réception enregistrée.':'Réception finale contrôlée'}).waitFor({timeout:20000});
+ const reread=await readJson(page,API);
+ const projection=(reread.custody?.transfers||[]).filter(t=>t.deposit_ref===after.deposit.deposit_ref);
+ check(projection.length===1&&projection[0].state===step.state&&blocked.length===0,'API_PG_DRIFT');
+ await runtime();
+ return {verdict:'V44_R4_M01_CASH_STEP_API_PG_PASS',step:step.key,checkpoint,deposit_ref:after.deposit.deposit_ref,
+  actor_id:actor.id,amount_kmf:amount,balance_kmf:after.balance,state:step.state,operation_key:key,
+  external_payment_executed:false,order_payment_repeated:false};
+}
+module.exports={cash,cashSnapshot,payload,STEPS};
