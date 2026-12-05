@@ -30,7 +30,8 @@ const ALLOCATION=env.G6_CANONICAL_ALLOCATION_ID;
 const SC=require('./canonical/multi-po').importScope(env,{po:PO,allocation:ALLOCATION});
 const sameSet=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const placementIdsOf=s=>s.placement.map(p=>p.placement_id);
-const BOXREF=M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
+const V44=env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&DIRECT;
+const BOXREF=M06?'G6-M06-COMBOX-'+REF:V44?env.G6_CANONICAL_BOX_REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
 const BOX=env.G6_CANONICAL_BOX_ID;
 const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
 const HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-M01-REMISE-TRANSITAIRE-'+REF;
@@ -306,6 +307,7 @@ async function main(){
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_SHIPMENT_DB_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
+  if(V44)check(/^[A-Za-z0-9_.:-]{3,128}$/.test(BOXREF||''),'G6_SHIPMENT_V44_BOX_REFERENCE_REQUIRED');
   const before=await readback();checkLink(before,BOX,placementIdsOf(before));
   report.before=before;save();
   const partialId=env.G6_CANONICAL_PARTIAL_SHIPMENT_ID;
