@@ -246,6 +246,20 @@ router.get(
   }
 );
 
+async function ordersIndexHandler(req, res, next) {
+  if (Object.hasOwn(req.query || {}, 'simulation_scope')) return res.status(400).json({ error: 'orders_index_real_only' });
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await orders.listOrders(req.query, { market: req.dashboardMarket || null }));
+  } catch (err) {
+    if (err.status === 400) return res.status(400).json({ error: err.message });
+    next(err);
+  }
+}
+
+router.get('/orders/index/market/:marketCode', authenticate, attachMarketDashboardDelegation,
+  requireMarketDashboardReadRole, rejectClientMarketId, resolveRequestedMarket, requireOrdersMarketRead, ordersIndexHandler);
+
 router.get(
   '/orders/market/:marketCode',
   authenticate,
@@ -372,6 +386,8 @@ router.get(
     }
   }
 );
+
+router.get('/orders/index', rejectClientMarketId, ordersIndexHandler);
 
 router.get(
   '/orders',
