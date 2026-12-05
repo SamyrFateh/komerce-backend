@@ -103,6 +103,62 @@ async function reconcileReceived(){
  save();
  return rows[0];
 }
+// One explicitly authorized recovery command on the relay already bound to M01.
+// The SQL connection remains read-only. Authentication and the prepared writer are canonical.
+async function repairReceivedRelay(workshop,sha){
+ const relay='c75ab380-23c4-46a1-9104-8d22456580e6';
+ check(field('repair_relay_id')===relay&&workshop.relais_id===relay&&workshop.relay_active===true&&
+  ['SEA_STANDARD','AIR_EXPRESS'].includes(report.workshop_readback.effective_transport_rail),'V44_R1_RELAY_REPAIR_SCOPE');
+ if(workshop.relais_code){
+  check(/^[A-Z0-9_-]+$/i.test(workshop.relais_code),'V44_R1_RELAY_CODE_INVALID');
+  report.relay_repair={state:'ALREADY_PRESENT',relay_id:relay,code:workshop.relais_code};save();return workshop;
+ }
+ check(workshop.relais_code===null,'V44_R1_RELAY_REPAIR_NOT_NULL');
+ check(env.E2E_MARKET_OPERATOR_KM_EMAIL&&env.E2E_MARKET_OPERATOR_KM_PASSWORD,'V44_R1_KM_OPERATOR_REQUIRED');
+ await attestHealthVersion({fetchImpl:fetch,url:BASE+'/health/version',expectedSha:sha});
+ const api=await require('playwright').request.newContext({baseURL:BASE,extraHTTPHeaders:{origin:BASE},maxRedirects:0});
+ const root='/api/market-delegation/markets/KM/network/relais';
+ const correlation=require('node:crypto').randomUUID();
+ try{
+  const login=await api.post('/api/auth/login',{data:{email:env.E2E_MARKET_OPERATOR_KM_EMAIL,password:env.E2E_MARKET_OPERATOR_KM_PASSWORD}});
+  check(login.status()===200,'V44_R1_KM_OPERATOR_LOGIN');
+  const meRes=await api.get('/api/auth/me');
+  check(meRes.status()===200,'V44_R1_KM_OPERATOR_ME');
+  const me=await meRes.json();
+  check(me.role==='market_operator'&&UUID.test(me.id),'V44_R1_KM_OPERATOR_ROLE');
+  const read=await api.get(root,{headers:{'x-delegation-actor':me.id}});
+  check(read.status()===200,'V44_R1_KM_NETWORK_READ');
+  const network=await read.json(),matches=(network.relais||[]).filter(r=>r.id===relay);
+  check(network.market?.code==='KM'&&UUID.test(network.assignment_id)&&
+   ['network.read','network.update'].every(c=>network.actor_capabilities?.includes(c))&&matches.length===1&&
+   matches[0].is_active===true&&matches[0].short_code===null,'V44_R1_KM_NETWORK_SCOPE');
+  const fresh=await reconcileReceived();
+  check(fresh.relais_id===relay&&fresh.relais_code===null&&fresh.relay_active===true,'V44_R1_RELAY_REPAIR_RACE');
+  const headers={'x-delegation-actor':me.id,'x-delegation-assignment':network.assignment_id,'x-correlation-id':correlation};
+  report.relay_repair={state:'PREPARED',relay_id:relay,correlation_id:correlation,actor_id:me.id,assignment_id:network.assignment_id};save();
+  // Never suspend or recreate the relay. A single prepared activate repairs its missing code.
+  const mutation=await api.post(root+'/'+relay+'/activate',{headers,data:{}});
+  report.relay_repair.http=mutation.status();save();
+  check(mutation.status()===200,'V44_R1_RELAY_REPAIR_HTTP');
+  const result=await mutation.json(),code=result.relais?.short_code;
+  check(result.success===true&&result.relais?.id===relay&&result.relais.is_active===true&&/^[A-Z0-9_-]+$/i.test(code||''),'V44_R1_RELAY_REPAIR_RESPONSE');
+  const recovery=await api.get(root,{headers:{...headers,'x-recovery-network-operation':'relay_activate','x-recovery-network-target':relay}});
+  check(recovery.status()===200,'V44_R1_RELAY_RECOVERY_HTTP');
+  const fact=(await recovery.json()).network_recovery;
+  check(fact?.state==='COMMITTED'&&fact.actor_id===me.id&&fact.assignment_id===network.assignment_id&&fact.correlation_id===correlation&&
+   fact.operation==='relay_activate'&&fact.target_id===relay&&fact.object_id===relay,'V44_R1_RELAY_RECOVERY_FACT');
+  const reread=await api.get(root,{headers:{'x-delegation-actor':me.id}});
+  check(reread.status()===200,'V44_R1_RELAY_READBACK_HTTP');
+  const afterNetwork=await reread.json(),afterRows=(afterNetwork.relais||[]).filter(r=>r.id===relay);
+  check(afterNetwork.market?.code==='KM'&&afterNetwork.assignment_id===network.assignment_id&&afterRows.length===1&&afterRows[0].short_code===code&&afterRows[0].is_active===true,'V44_R1_RELAY_API_READBACK');
+  const after=await reconcileReceived();
+  check(after.relais_id===relay&&after.relais_code===code&&after.relay_active===true&&
+    after.requested_transport_rail===workshop.requested_transport_rail,'V44_R1_RELAY_PG_READBACK');
+  report.relay_repair={...report.relay_repair,state:'VERIFIED',code,api_readback:true,pg_readback:true,recovery:true};save();
+  await attestHealthVersion({fetchImpl:fetch,url:BASE+'/health/version',expectedSha:sha});
+  return after;
+ }finally{await api.dispose();}
+}
 function field(name){
  const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];
  check(matches.length===1,'V44_R1_ISSUE_FIELD_'+name);
@@ -168,6 +224,7 @@ async function main(){
   report.imported_receipt={source_run:RECEIVED.run,artifact_id:RECEIVED.artifact,source_sha:RECEIVED.sha,
     files:RECEIVED.files,unit_id:RECEIVED.unit,verdict:receipt.verdict};
   workshop=await reconcileReceived();
+  if(!workshop.relais_code)workshop=await repairReceivedRelay(workshop,sha);
  }else{
   const matches=candidates.filter(x=>x.order_id===orderId&&x.po_id===poId);
   check(matches.length===1,'V44_R1_FIXTURE_NOT_QUALIFIED_OR_ALREADY_ADVANCED');
