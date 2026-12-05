@@ -7,7 +7,10 @@ Deux entrées same-origin, sans infrastructure de scan ni application de transfe
 ## Authentification et appairage
 POST /api/scan-terminal/pair, corps {}, session agent canonique, CSRF existant et authLimiter. Appairage depuis le navigateur agent ; transfert privé du jeton vers le terminal. JWT scope=scan:terminal, token_use=scan-terminal, audience et issuer propres, jti propre, échéance min(session parente, 8 h). Aucun token dans URL, cookie ou stockage persistant. Chaque appel revérifie la révocation de la session parente et du jeton, l'identité, le rôle et le rattachement relais actuels. POST /api/scan-terminal/logout révoque le jeton. L'authentification canonique refuse les tokens scoped. Aucun rôle admin/delegué/finance/client n'obtient ce jeton.
 
-## Gestes réellement raccordés dans ce premier candidat
+## Mode essai (défaut)
+`SCAN_TERMINAL_WRITES` absent ou différent de `1` : seul `inspect_label` est autorisé, même via un appel direct de l'API. Jeton signé `mode=read_only` non promouvable ; désactiver le flag rabaisse aussi les jetons opérationnels existants. Ne pas activer les writers sans certification et GO séparé. POST /api/scan-terminal {action:inspect_label,code,market} pour Hub/Transitaire (marché actif) ; relais {action:inspect_label,code}, marché déduit de l'affectation DB avec capability `execution.parcel.receive`. Le résolveur canonique vérifie l'étiquette et son scope ; Transitaire limité aux KOMBOX. Réponse type/alias/marché seulement. Aucune mutation métier, aucun justificatif client, pas de création d'étiquette. Authentification et révocation restent autorisées. Le code est envoyé dans le corps et non dans l'URL.
+
+## Gestes réellement raccordés dans ce premier candidat (mode opérationnel, désactivé par défaut)
 GET /api/scan-terminal : poste, échéance, opérations autorisées.
 POST /api/scan-terminal : action explicite :
 - agent_relais : pickup_open {credential}, pickup_scan {session_id,code}, pickup_confirm / pickup_cancel {session_id,confirmed:true} ; GET /api/scan-terminal/pickup/:sessionId relit le retrait. Autorité V35 existante, scope relais, code client, rate limiter, aucune action d'encaissement.

@@ -2,7 +2,7 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const API='/api/scan-terminal';
-  let token='',role='',session=null,busy=false,uncertain=false,stream=null,detector=null,cameraGeneration=0;
+  let token='',role='',mode='read_only',session=null,busy=false,uncertain=false,stream=null,detector=null,cameraGeneration=0;
   const feedback=(message,state='')=>{$('feedback').textContent=message;$('feedback').dataset.state=state;};
   function stopCamera(){
     cameraGeneration++;
@@ -28,7 +28,7 @@
     return payload;
   }
   function forget(){
-    stopCamera();token='';role='';session=null;uncertain=false;$('code').value='';$('token').value='';
+    stopCamera();token='';role='';mode='read_only';session=null;uncertain=false;$('code').value='';$('token').value='';
     $('counts').textContent='';$('station').hidden=true;$('connect').hidden=false;
     $('pair-token').value='';$('pair-token').hidden=true;$('pair-expiry').textContent='';
     controls();
@@ -42,8 +42,8 @@
     }
   }
   function drawSession(){
-    $('pickup').hidden=role!=='agent_relais'||!session;
-    $('scan-label').textContent=role==='agent_relais'?(session?'Scanner l’article à remettre':'Scanner le QR client ou saisir son code de retrait'):'Scanner la KOMBOX';
+    $('pickup').hidden=mode!=='operational'||role!=='agent_relais'||!session;
+    $('scan-label').textContent=mode==='read_only'?'Scanner une étiquette Komerce (article ou KOMBOX)':role==='agent_relais'?(session?'Scanner l’article à remettre':'Scanner le QR client ou saisir son code de retrait'):'Scanner la KOMBOX';
     $('session-state').textContent=session?'Session de retrait active — '+session:'';
     controls();
   }
@@ -64,11 +64,14 @@
     try{
       const info=await request('',undefined,candidate);
       if(!['agent_hub','agent_transitaire','agent_relais'].includes(info.role)||!Array.isArray(info.operations)||!info.operations.length)throw Error('Poste non autorisé.');
-      token=candidate;role=info.role;uncertain=false;
+      if(!['read_only','operational'].includes(info.mode))throw Error('Mode serveur non confirmé.');
+      token=candidate;role=info.role;mode=info.mode;uncertain=false;
       $('pair-token').value='';$('pair-token').hidden=true;$('pair-expiry').textContent='';
       $('role').textContent={agent_hub:'Hub · remise au transitaire',agent_transitaire:'Transitaire · scans de garde',agent_relais:'Relais · remise client'}[role];
       $('expiry').textContent='Accès jusqu’au '+new Date(info.expires_at).toLocaleString('fr-FR');
-      $('custody').hidden=role==='agent_relais';$('step').replaceChildren();
+      $('mode').textContent=mode==='read_only'?'MODE ESSAI · Lecture seule · Aucun mouvement logistique':'MODE OPÉRATIONNEL · Les gestes validés modifient le système';
+      $('market-field').hidden=role==='agent_relais';
+      $('custody').hidden=mode!=='operational'||role==='agent_relais';$('step').replaceChildren();
       for(const value of info.custody_steps||[]){const o=document.createElement('option');o.value=value;o.textContent={HUB_HANDOVER:'Remise Hub',CARRIER_ACCEPTED:'Acceptation transitaire',CARRIER_LOADED:'Chargement'}[value]||value;$('step').append(o);}
       $('connect').hidden=true;$('station').hidden=false;drawSession();feedback('Terminal connecté.','ok');$('code').focus();
     }catch(e){forget();feedback(e.message,'error');}finally{lock(false);}
@@ -82,7 +85,11 @@
     e.preventDefault();if(!token||busy||uncertain)return;
     const code=$('code').value.trim();if(!code){feedback('Scannez un code.','error');return;}
     let body;
-    if(role==='agent_relais')body=session?{action:'pickup_scan',session_id:session,code}:{action:'pickup_open',credential:code};
+    if(mode==='read_only'){
+      const market=$('market').value.trim().toUpperCase();
+      if(role!=='agent_relais'&&!/^[A-Z]{2}$/.test(market)){feedback('Indiquez le code du marché.','error');return;}
+      body={action:'inspect_label',code,...(role==='agent_relais'?{}:{market})};
+    }else if(role==='agent_relais')body=session?{action:'pickup_scan',session_id:session,code}:{action:'pickup_open',credential:code};
     else{
       const market=$('market').value.trim().toUpperCase(),shipment_ref=$('shipment').value.trim(),proof_ref=$('proof').value.trim();
       if(!/^[A-Z]{2}$/.test(market)||!shipment_ref||!proof_ref||!$('step').value){feedback('Marché, expédition, étape et preuve sont requis.','error');return;}
@@ -92,12 +99,17 @@
     stopCamera();lock(true);$('code').value='';
     try{
       const out=await request('',body);
+      if(body.action==='inspect_label'){
+        if(out.ok!==true||out.read_only!==true||!['ARTICLE','COMBOX'].includes(out.label?.type)||typeof out.label.alias!=='string'||typeof out.label.market!=='string')throw Error('Lecture serveur non confirmée.');
+        feedback((out.label.type==='COMBOX'?'KOMBOX':'Article')+' '+out.label.alias+' · '+out.label.market+' · reconnu, aucune modification.','ok');
+        return;
+      }
       if(body.action==='pickup_open'){
         if(typeof out.sessionId!=='string'){uncertain=true;throw Object.assign(Error('Session non confirmée'),{uncertain:true});}
         session=out.sessionId;showOrders(out.orders);drawSession();
       }else if(body.action==='pickup_scan'){showOrders(out.orders);}
       feedback('Scan accepté par Komerce.','ok');
-    }catch(e){rejected(e,true);}finally{lock(false);if(token&&!uncertain)$('code').focus();}
+    }catch(e){rejected(e,body.action!=='inspect_label');}finally{lock(false);if(token&&!uncertain)$('code').focus();}
   });
   $('read-session').addEventListener('click',async()=>{
     if(!token||!session||busy)return;lock(true);

@@ -22,7 +22,7 @@ test('page autonome : appairage, saisie HID, remise et révocation, réseau excl
    requests.push({path:u.pathname,method,body,authorization:r.request().headers().authorization});
    if(u.pathname===API+'/pair')return r.fulfill({status:201,json:{token,role:'agent_relais',expires_at:'2030-01-01T00:00:00Z'}});
    if(r.request().headers().authorization!=='Bearer '+token)return r.fulfill({status:401,json:{code:'SCAN_TERMINAL_TOKEN_REQUIRED'}});
-   if(u.pathname===API&&method==='GET')return r.fulfill({json:{role:'agent_relais',operations:['pickup_open','pickup_scan','pickup_confirm','pickup_cancel'],custody_steps:[],expires_at:'2030-01-01T00:00:00Z'}});
+   if(u.pathname===API&&method==='GET')return r.fulfill({json:{role:'agent_relais',mode:'operational',operations:['inspect_label','pickup_open','pickup_scan','pickup_confirm','pickup_cancel'],custody_steps:[],expires_at:'2030-01-01T00:00:00Z'}});
    if(u.pathname===API+'/logout')return r.fulfill({status:204});
    if(body?.action==='pickup_open')return r.fulfill({json:{sessionId:SESSION,orders}});
    if(body?.action==='pickup_scan')return r.fulfill({json:{orders:[{...orders[0],scanned:1}]}});
@@ -53,5 +53,29 @@ test('page autonome : appairage, saisie HID, remise et révocation, réseau excl
  await expect(page.locator('#connect')).toBeVisible();
  expect(requests.at(-1).path).toBe(API+'/logout');
  expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
+ expect(external).toEqual([]);
+});
+
+test('essai HID : seule la lecture de label est envoyée, aucun writer',async({page})=>{
+ const requests=[],external=[],token='fixture-read-only';
+ await page.route('**/*',async r=>{
+   const u=new URL(r.request().url()),method=r.request().method();
+   if(u.origin!==ORIGIN){external.push(u.origin);return r.abort();}
+   if(u.pathname==='/scan/')return r.fulfill({path:path.join(__dirname,'../../public/scan/index.html')});
+   if(['/scan/scan.css','/scan/scan.js'].includes(u.pathname))return r.fulfill({path:path.join(__dirname,'../../public',u.pathname)});
+   if(u.pathname!==API)return r.fulfill({status:404});
+   if(r.request().headers().authorization!=='Bearer '+token)return r.fulfill({status:401,json:{code:'SCAN_TERMINAL_TOKEN_REQUIRED'}});
+   if(method==='GET')return r.fulfill({json:{role:'agent_relais',mode:'read_only',operations:['inspect_label'],custody_steps:[],expires_at:'2030-01-01T00:00:00Z'}});
+   const body=r.request().postDataJSON();requests.push(body);
+   if(body?.action!=='inspect_label')return r.fulfill({status:403,json:{code:'SCAN_TERMINAL_OPERATION_FORBIDDEN'}});
+   return r.fulfill({json:{ok:true,read_only:true,label:{type:'ARTICLE',alias:'ABCDEFGH',market:'KM'}}});
+ });
+ await page.goto(ORIGIN+'/scan/');
+ await page.locator('#token').fill(token);await page.locator('#connect-form button').click();
+ await expect(page.locator('#mode')).toContainText('MODE ESSAI');
+ await expect(page.locator('#pickup')).toBeHidden();await expect(page.locator('#custody')).toBeHidden();
+ await page.locator('#code').fill('ABCDEFGH');await page.locator('#code').press('Enter');
+ await expect(page.locator('#feedback')).toContainText('Article ABCDEFGH · KM · reconnu, aucune modification.');
+ expect(requests).toEqual([{action:'inspect_label',code:'ABCDEFGH'}]);
  expect(external).toEqual([]);
 });

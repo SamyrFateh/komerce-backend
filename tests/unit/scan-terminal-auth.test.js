@@ -13,7 +13,9 @@ const terminal=require('../../middleware/scan-terminal-auth');
 const base={id:randomUUID(),role:'agent_relais',relais_id:randomUUID(),account_activation_required:false};
 const parent=()=>({scoped:false,jti:randomUUID(),authTime:Math.floor(Date.now()/1000)-10,exp:Math.floor(Date.now()/1000)+600});
 const res=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis(),end:jest.fn()});
-beforeEach(()=>{process.env.JWT_SECRET='scanner-unit-test-secret-at-least-32-characters';db.query.mockReset();});
+const initialWrites=process.env.SCAN_TERMINAL_WRITES;
+beforeEach(()=>{delete process.env.SCAN_TERMINAL_WRITES;process.env.JWT_SECRET='scanner-unit-test-secret-at-least-32-characters';db.query.mockReset();});
+afterAll(()=>{if(initialWrites===undefined)delete process.env.SCAN_TERMINAL_WRITES;else process.env.SCAN_TERMINAL_WRITES=initialWrites;});
 test('jeton distinct, ne devient jamais session et ne dépasse pas le parent',()=>{
  const p=parent(),out=terminal.mintTerminal(base,p),claims=jwt.verify(out.token,process.env.JWT_SECRET,{algorithms:['HS256'],audience:'komerce-scan-terminal',issuer:'komerce'});
  expect(terminal.validClaims(claims)).toBe(true);
@@ -60,4 +62,15 @@ test('le vrai middleware back-office rejette le jeton scanner avant toute lectur
  expect(r.status).toHaveBeenCalledWith(401);
  expect(next).not.toHaveBeenCalled();
  expect(db.query).not.toHaveBeenCalled();
+});
+
+test('un jeton essai ne devient pas opérationnel quand le flag change ; révocation globale immédiate des writes',async()=>{
+ const p=parent(),readOnly=terminal.mintTerminal(base,p);expect(readOnly.mode).toBe('read_only');
+ process.env.SCAN_TERMINAL_WRITES='1';
+ const operational=terminal.mintTerminal(base,p);expect(operational.mode).toBe('operational');
+ async function readMode(token){db.query.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[base]});const req={headers:{authorization:'Bearer '+token}},r=res(),next=jest.fn();await terminal.authenticateTerminal(req,r,next);expect(next).toHaveBeenCalled();return req.scanTerminal.mode;}
+ expect(await readMode(readOnly.token)).toBe('read_only');
+ expect(await readMode(operational.token)).toBe('operational');
+ delete process.env.SCAN_TERMINAL_WRITES;
+ expect(await readMode(operational.token)).toBe('read_only');
 });
