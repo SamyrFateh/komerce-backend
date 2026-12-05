@@ -14,7 +14,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { readFileSync } = require('node:fs');
 const { confirmTarget } = require('./target-guard');
 const { attestHealthVersion } = require('./canonical/health-read-only-retry');
-const { effectiveRail } = require('../../services/hub-combox-destination-guard');
+const { resolveOrderItemTransportRail } = require('../../services/transport-pricing');
 
 const BASE = 'https://komerce-backend-production.up.railway.app';
 const REFERENCE = 'KZSJS56';
@@ -79,7 +79,7 @@ async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null
       checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0],
   );
   requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
-  if (transportMode) requireProof(({ SEA_STANDARD: 'sea', AIR_EXPRESS: 'air' })[effectiveRail(rows[0].requested_transport_rail)] === transportMode, 'V44_R4_EFFECTIVE_RAIL_DRIFT');
+  if (transportMode) requireProof(({ SEA_STANDARD: 'sea', AIR_EXPRESS: 'air' })[resolveOrderItemTransportRail(rows[0].requested_transport_rail || null)] === transportMode, 'V44_R4_EFFECTIVE_RAIL_DRIFT');
 }
 
 function qualifyApi(result, checkpoint, scan, accepted) {
