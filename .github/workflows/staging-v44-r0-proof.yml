@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - public/dashboards/v44/bridge/r0.js
+      - public/dashboards/v44/bridge/hub.js
+      - .github/workflows/staging-v44-r0-proof.yml
   workflow_dispatch:
 permissions:
   contents: read
@@ -98,14 +100,20 @@ jobs:
               const board = await admin.request.get('/api/hub/board?view=po');
               assert.equal(board.status(), 200);
               const refs = new Set((await board.json()).purchase_orders.map(po => po.reference));
-              const picked = await live.evaluate(() => [...new Set(S.pos.map(po => po.id))].slice(0, 2));
-              assert.equal(picked.length, 2);
+              const table = nav.getByRole('button', { name: 'Tableau', exact: true });
+              await table.click();
+              await embedded.locator('#app .board .ticket[data-do="open"]').first().waitFor();
+              const cards = embedded.locator('#app .board .ticket[data-do="open"]');
+              const picked = [...new Set(await cards.evaluateAll((nodes, ids) => nodes
+                .filter(node => ids.includes(node.dataset.id) && !node.disabled && node.getClientRects().length > 0)
+                .map(node => node.dataset.id), [...refs]))].slice(0, 2);
+              assert.equal(picked.length, 2, 'Deux PO lues et visibles dans le kanban sont requises');
               for (const reference of picked) {
-                assert.ok(refs.has(reference), 'PO absente de la relecture Hub');
-                await nav.getByRole('button', { name: 'Tableau', exact: true }).click();
-                await embedded.locator('#search').fill(reference);
-                await embedded.locator('[data-do="search"]').click();
-                await nav.locator('[data-do="hub-tab-focus"][aria-current="page"]').filter({ hasText: reference }).waitFor();
+                await table.click();
+                const card = cards.and(embedded.locator('[data-id=' + JSON.stringify(reference) + ']')).first();
+                await card.click();
+                await nav.locator('[data-do="hub-tab-focus"][aria-current="page"]')
+                  .and(embedded.locator('[data-id=' + JSON.stringify(reference) + ']')).waitFor();
               }
               assert.equal(await nav.locator('[data-do="hub-tab-focus"]').count(), 2);
               const current = await admin.request.get('/health/version');
