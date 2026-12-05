@@ -78,7 +78,7 @@ test('Hub avec délégation : ne projette pas les autres marchés actifs', async
   setDb({ role: 'agent_hub', active: ['CM', 'KM'], memberships: [{ market_code: 'KM', capability: 'operations.read' }] });
   const r = await get();
   expect(r.body.markets).toEqual([{ market_code: 'KM', capabilities: ['operations.read'] }]);
-  expect(r.body.destinations).toEqual(['hub', 'docs', 'action']);
+  expect(r.body.destinations).toEqual(['hub', 'relay', 'docs', 'action']);
   expect(db.query.mock.calls.some(([sql]) => String(sql).includes('FROM markets WHERE is_active = TRUE'))).toBe(false);
 });
 test('Hub sans marché actif : aucun marché inventé ; autres agents sans délégation inchangés', async () => {
