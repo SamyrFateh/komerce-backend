@@ -33,6 +33,14 @@ function unified(code, d, period = 30) {
     view_blocks: [{ view: 'orders_logistics', title: 't', subtitle: 's', url: '/admin/operations', kpis_summary: [count('retards_critiques', d.delays)] }],
     data_quality: { generated_at: GENERATED_AT, warnings: [], incomplete_fields: [], scope_enforced: true } };
 }
+function globalUnified(d, period = 30) {
+  const { scope, data_quality, decision_clocks, ...rest } = unified('ALL', d, period);
+  return { ...rest, decision_clocks: { ...decision_clocks, flow: { ...decision_clocks.flow, simulation_scope: null } },
+    data_quality: { generated_at: data_quality.generated_at, filters: { simulation_scope: null }, warnings: [], incomplete_fields: [] } };
+}
+function controlTower(d) {
+  return { kpis: [count('cmds_bloquees', d.blocked)], data_quality: { generated_at: GENERATED_AT, filters: { simulation_scope: null } } };
+}
 function commerce(code, d, period = 30) {
   const cur = d.currency || 'XAF', cash = amountOf(d.cash);
   return { scope: { mode: 'market', market: { code, name: d.name || 'Marché ' + code, currency: cur } }, period, simulation: null,
@@ -43,13 +51,15 @@ function commerce(code, d, period = 30) {
     collected: cash ? { available: true, eur_net: null, eur_partial: false, native_net: [{ currency: cash.unit, total: cash.value }], movements: 1, coverage: 'DOCUMENTED_SUBTOTAL' } : { available: false, reason: 'no_documented_customer_cash' },
     decision_signals: [], data_quality: { generated_at: GENERATED_AT, scope_enforced: true } };
 }
-async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, models = {}, reads = [], writes = [], deny = [] } = {}) {
+async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], memberships = null, models = {}, globalModel = null, reads = [], writes = [], deny = [] } = {}) {
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url()), p = u.pathname;
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + p); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (p.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, p.slice('/dashboards/v43/'.length)) });
     if (p.startsWith('/api/')) reads.push(p + u.search);
     if (p === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, memberships }); return r.fulfill({ status: c.status, json: c.json }); }
+    if (globalModel && p === '/api/admin/dashboard/unified') return r.fulfill({ json: globalUnified(globalModel, Number(u.searchParams.get('period') || 30)) });
+    if (globalModel && p === '/api/admin/dashboard/control-tower') return r.fulfill({ json: controlTower(globalModel) });
     const m = /^\/api\/admin\/dashboard\/(unified|commerce)\/market\/([A-Z]{2})$/.exec(p);
     if (m) {
       if (deny.includes(m[2]) || !models[m[2]]) return r.fulfill({ status: 403, json: { code: 'forbidden' } });
@@ -59,4 +69,4 @@ async function mount(page, kind, { role = 'admin', markets = ['CM', 'KM'], membe
   });
   await page.goto(ORIGIN + '/dashboards/v43/' + kind + '/index.html', { waitUntil: 'domcontentloaded' });
 }
-module.exports = { mountPilot: (p, o) => mount(p, 'pilot', o), mountCommerce: (p, o) => mount(p, 'commerce', o), pilotFromMaquette, commerceFromMaquette, unified, commerce, ORIGIN, GENERATED_AT };
+module.exports = { mountPilot: (p, o) => mount(p, 'pilot', o), mountCommerce: (p, o) => mount(p, 'commerce', o), pilotFromMaquette, commerceFromMaquette, unified, globalUnified, controlTower, commerce, ORIGIN, GENERATED_AT };
