@@ -27,6 +27,9 @@ describe('W Hub : requêtes exactes', () => {
   });
   test('réception 6-7, codes physiques 9', () => {
     expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
+    const contents = [{ purchase_order_id: 'P', product_sku_id: 'SKU', quantity: 1, evidence_method: 'MANUAL', evidence_ref: 'PREUVE' }];
+    expect(W.receivePackage({ reference: 'R', contents })).toEqual(post('/api/scans/hub/receive', { reference: 'R', contents }));
+    expect(W.readReceivable()).toEqual({ method: 'GET', url: '/api/scans/hub/receivable' });
     const observations=[{product_sku_id:'SKU',received_quantity:2,rejected_quantity:1,quantity_confirmed:true,evidence_method:'SCAN',evidence_code:'QR'}];
     expect(W.receiptCheck('KM',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations})).toEqual(post(OP+'/supply/receipt-checks',{purchase_order_id:'P',reference:'R',physical_confirmed:true,observations}));
     expect(()=>W.receiptCheck('KM',{observations:'texte'})).toThrow(/structurées/);

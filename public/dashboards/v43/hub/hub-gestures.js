@@ -163,6 +163,11 @@
       const p = poRow(H, id), al = [...new Set((H.fillable || []).filter(f => f.purchase_order_id === p.id && f.market === p.market).map(f => f.allocation_id))];
       return need(al.length, 'Aucune allocation à étiqueter lue pour cette commande.') && al.map(x => W.issueArticleLabels(p.market, x));
     },
+    'receive-legacy':(W,H,c,a,id)=>{
+      const p=poRow(H,id),r=c.receipt;
+      if(!r||!r.current()||r.market!==p.market||r.id!==p.id)throw Error('Contexte de réception modifié.');
+      return [W.receivePackage(r.payload)];
+    },
     'receive-quality':(W,H,c,a,id)=>{
       const p=poRow(H,id),r=c.receipt;
       if(!r||!r.current()||r.market!==p.market||r.id!==p.id)throw Error('Contexte de réception modifié.');

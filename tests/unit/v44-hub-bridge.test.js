@@ -13,7 +13,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/hub.js'), 'utf8');
 
 test.each([true, false])('native Hub dispatch applies the live session rights (writer=%s)', async canWrite => {
-  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'shipment-open'].includes(name)), run: jest.fn() };
+  const gestures = { configure: jest.fn(), has: jest.fn(name => ['engage', 'receive-quality', 'receive-legacy', 'shipment-open'].includes(name)), run: jest.fn() };
   const writer = {};
   const adapter42 = {};
   const load = jest.fn(async () => ({
@@ -53,6 +53,8 @@ test.each([true, false])('native Hub dispatch applies the live session rights (w
     const receipt = { market: 'KM', id: 'real-po-uuid', payload: { reference: 'SCAN1' } };
     context.action('receive-quality', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });
     expect(gestures.run.mock.calls.at(-1)[3].receipt).toBe(receipt);
+    context.action('receive-legacy', 'PO-1', { closest: () => ({ r1Context: () => receipt }) });
+    expect(gestures.run.mock.calls.at(-1)).toEqual(['receive-legacy', 'PO-1', expect.anything(), expect.objectContaining({ receipt })]);
     const departure = { market: 'KM', reference: 'EXP-1', code: 'QR-1', current: () => true };
     context.action('shipment-open', '', { closest: () => ({ r1Departure: () => departure }) });
     expect(gestures.run.mock.calls.at(-1)[3].departure).toBe(departure);
