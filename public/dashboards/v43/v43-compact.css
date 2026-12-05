@@ -175,3 +175,31 @@ body:has(> header #km-global-navigation) > header .profile { display: inline; co
 .relay-role .relay-tile .dispatch-meta .code { overflow-wrap: anywhere; }
 .relay-role .relay-order-counts strong,
 .relay-role .pickup-metrics strong { font-size: var(--km-font-16); }
+
+/* Relais : les onglets restent au-dessus du scanner, y compris après activation
+   du mode compact. Les compteurs de remise sont des informations de ligne. */
+.relay-role #app .scannerbar:not(.relay-tab-scanner-hidden) {
+  position: static;
+  top: auto;
+  margin-block: 0 var(--km-space-sm);
+}
+.relay-role #app .relay-order-counts,
+.relay-role #app .pickup-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--km-space-sm);
+  margin-block: var(--km-space-sm);
+}
+.relay-role #app .relay-order-counts > div,
+.relay-role #app .pickup-metrics > div {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 5px 9px;
+}
+.relay-role #app .relay-order-counts strong,
+.relay-role #app .pickup-metrics strong {
+  font-size: var(--km-font-14);
+  line-height: 1.25;
+}
+[data-v43-sourcing-links] { display: flex; flex-wrap: wrap; gap: var(--km-space-sm); margin-block: var(--km-space-sm); }
+[data-v43-sourcing-links] a { text-decoration: none; }

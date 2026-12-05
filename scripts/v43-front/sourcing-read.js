@@ -36,6 +36,14 @@ const attrs=(fn,disabled=false)=>{
  return 'disabled';
 };
 function flowAttrs(v,ref){if(v==='source'&&srcRef(ref))return 'data-sl="source" data-ref="'+esc(ref)+'"';if(v==='population')return 'data-sl="population" data-ref="received"';if(v==='control')return 'data-sl="history"';return 'disabled';}
+function syncToolLinks(html){
+ const panel=document.querySelector?.('details[data-v43-sourcing-panel]');
+ if(!panel)return;
+ let nav=panel.querySelector('[data-v43-sourcing-links]');
+ if(!html){nav?.remove();return;}
+ if(!nav){nav=document.createElement('nav');nav.setAttribute('data-v43-sourcing-links','');nav.setAttribute('aria-label','Actions opérateur');panel.insertBefore(nav,panel.querySelector('iframe'));}
+ nav.innerHTML=html;
+}
 function render(data){
  const tools=data.canWrite?'<a class="sl-btn" href="./tools.html?view=sources">Gérer les sources</a> '
   +'<a class="sl-btn" href="./tools.html?tab=candidates">Traiter les candidats</a> '
@@ -66,11 +74,12 @@ function render(data){
   if(count>0&&!listed)body+=v.panel('Actions signalées',v.kv([['Nombre',count],['Détail',NP]]));
   else if(count>listed)body+='<p class="note">'+esc(listed)+' actions affichées sur '+esc(count)+'. Le serveur borne la liste détaillée.</p>';
  }else body='<p>Aucun passage sélectionné par le serveur.</p>';
- main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+tools+operateRun+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ main.innerHTML='<div class="sl-root"><div class="heading"><div><h1>Sourcing Live</h1><div class="sub">Acquérir des produits et les remettre au Catalogue global.</div></div><div class="grow"></div>'+(manual||v.button('Import manuel','',true,true))+'</div><nav class="tabs" aria-label="Rubriques Sourcing">'+[['overview','Suivi'],['sources','Sources'],['passages','Passages']].map(([k,l])=>'<button type="button" class="'+(state.tab===k?'on':'')+'" data-sl="tab" data-ref="'+k+'">'+l+'</button>').join('')+'</nav>'+(state.view?'<div class="sl-row sl-back">'+btn('← Retour','back')+'</div>':'')+body+'</div>';
+ syncToolLinks(tools+operateRun);
  snapshot={data,run:run?.ref||null,sources,passages,actionItems:run?.items??[]};
 }
 async function load(next){
- const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;
+ const n=++serial;state=next;main.textContent='Lecture serveur…';snapshot=null;syncToolLinks('');
  try{
   const caps=await get(CAPS);if(!['admin','sourcing'].includes(caps?.role)||!rows(caps.destinations).includes('sourcing'))throw Error('denied');
   const sourceView=next.tab==='sources'||next.view==='source';

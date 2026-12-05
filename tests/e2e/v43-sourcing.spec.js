@@ -135,6 +135,8 @@ test('Sourcing : aucun CSS/JS historique avant ouverture et aucune écriture à 
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
  await expect(f.locator('iframe[data-v43-legacy-panel="sourcing"]')).toHaveCount(0);
  expect(assets).toHaveLength(0);
+ await expect(f.getByRole('link',{name:'Gérer les sources'})).toBeHidden();
+ await openPanel(f);
  await f.getByRole('link',{name:'Gérer les sources'}).click();
  const child=historical(f);
  await expect(child.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
@@ -154,6 +156,8 @@ test('Sourcing avec grant ouvre les contrôleurs métier depuis /admin',async({p
  const {f,calls}=await mount(page,session,false,null,'/admin');
  await expect(page).toHaveURL(ORIGIN+'/admin');
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
+ await expect(f.getByRole('link',{name:'Gérer les sources'})).toBeHidden();
+ await openPanel(f);
  await f.getByRole('link',{name:'Gérer les sources'}).click();
  const child=historical(f);
  await expect(child.locator('[data-sourcing-active-view="sources"]')).toBeVisible();
@@ -216,7 +220,8 @@ test('la révocation après ouverture interrompt un import avant le POST',async(
 test('le classement boutique relit la paire exacte et expose la remise partielle',async({page})=>{
  const write={candidate:{candidate_ref:'KSC-TEST',product_name:'Lampe',supplier_category:'Lights',state:'watchlist'}};
  const {f,calls}=await mount(page,{role:'sourcing',destinations:['sourcing'],sourcingWrite:true},false,write);
- await expect(f.getByRole('link',{name:'Traiter les candidats'})).toBeVisible();
+ await expect(f.getByRole('link',{name:'Traiter les candidats'})).toBeHidden();
+ await expect(f.locator('[data-v43-sourcing-links]')).toBeAttached();
  const frame=page.frames().find(frame=>frame!==page.mainFrame());
  await frame.goto(ORIGIN+'/dashboards/v43/sourcing/tools.html?candidate_ref=KSC-TEST');
  await expect(f.getByRole('heading',{name:'Sourcing Live'})).toBeVisible();
