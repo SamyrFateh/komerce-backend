@@ -8,7 +8,7 @@
  * @impact-areas hub, staging-only
  */
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node:crypto');
 const {spawnSync,execFileSync}=require('node:child_process');
 const db=require('../../db'),{confirmTarget}=require('./target-guard');
 const {attestHealthVersion}=require('./canonical/health-read-only-retry');
@@ -28,6 +28,79 @@ const allowed=new Set([
  '.github/workflows/staging-v44-r1-resume-kzsjs56.yml',
  'scripts/recette/g6-hub-commitment-chromium.js'
 ]);
+// One immutable receipt proof, actually acquired by native Chromium in run 47526454187.
+// No new receipt can be issued in this continuation mode.
+const RECEIVED=Object.freeze({
+ run:47526454187,artifact:15934968560,sha:'006d24ec6653ac16edaf65821dee3456c849964f',
+ db:'8acbf99fef010c23eac7d252',order:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',
+ po:'030d87e1-ff8d-499d-9242-1def598a659c',line:'d9017034-3702-4c60-8c68-e26306e587c9',
+ sku:'58fad274-8c09-4055-8a04-1e4eebd389ec',ref:'KZSJS56',
+ unit:'81f6a8e7-34f5-4897-8cc6-b252f596e2f9',allocation:'71d47f7e-96a8-4d3a-9b6a-a9e6e1111aae',
+ parcel:'6fcc6121-5f36-4604-afcb-26c31264e372',
+ files:{
+  'g6-hub-receiving/report.json':'27260b084dfb5c0a9991ab44c5e2d9e2023979a3336bdefaf33d60a2725063bc',
+  'g6-hub-receiving-readback/report.json':'0181f68d0932ba275e96396ad36b647474471bebb5e7a0269e222bdd141dcb09',
+  'g6-hub-kombox-direct/report.json':'157c3d1cade5abf01f12e8d444c6f7690abf611ff8895e981189bdf65a664b70',
+ },
+});
+function importReceipt(orderId,poId,fingerprint){
+ const p=RECEIVED;
+ check(orderId===p.order&&poId===p.po&&fingerprint===p.db,'V44_R1_RECEIVED_SCOPE');
+ const read=name=>{
+  const bytes=fs.readFileSync(path.resolve('test-results/v44-r1-import',name));
+  check(createHash('sha256').update(bytes).digest('hex')===p.files[name],'V44_R1_RECEIVED_BYTES_CHANGED');
+  const data=JSON.parse(bytes);
+  check(data.order_id===p.order&&data.po_id===p.po&&data.reference===p.ref&&data.sha===p.sha&&
+    data.db_fingerprint===p.db&&data.external_supplier_calls===0&&data.external_payment_executed===false,'V44_R1_RECEIVED_PROVENANCE');
+  return data;
+ };
+ const receipt=read('g6-hub-receiving/report.json');
+ const previous=read('g6-hub-receiving-readback/report.json');
+ const stopped=read('g6-hub-kombox-direct/report.json');
+ check(receipt.verdict==='G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO'&&receipt.ui_generation==='v44-r0'&&
+  receipt.physical_receipt_certified===true&&receipt.receipt?.http===201&&receipt.receipt.unit_id===p.unit&&
+  receipt.api_readback?.remaining===0&&receipt.pg_readback?.purchase_line_id===p.line&&receipt.pg_readback?.unit_id===p.unit&&
+  previous.verdict==='G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS'&&previous.readback?.placements?.[0]?.id===p.unit&&
+  stopped.verdict==='BLOCKED'&&stopped.error?.includes('G6_KOMBOX_V44_WORKSHOP_NOT_PROJECTED')&&stopped.box_id===null&&
+  stopped.allocation_id===p.allocation&&stopped.parcel_id===p.parcel&&stopped.events?.length===0,'V44_R1_RECEIVED_CHECKPOINT_INVALID');
+ return receipt;
+}
+async function reconcileReceived(){
+ const p=RECEIVED;
+ // Exact active receipt, no previous packing or labels, same parcel and line.
+ const {rows}=await db.query(`SELECT a.id allocation_id,u.id receipt_id,pl.id line_id,oi.id order_item_id,
+  o.relais_id,rl.short_code relais_code,rl.is_active relay_active,oi.requested_transport_rail,
+  (SELECT count(*)::int FROM hub_purchase_allocations a2 WHERE a2.order_id=o.id) allocation_count,
+  (SELECT count(*)::int FROM hub_physical_unit_placements pp WHERE pp.allocation_id=a.id AND pp.removed_at IS NULL) active_placements,
+  (SELECT count(*)::int FROM hub_scan_labels l WHERE l.allocation_id=a.id) labels,
+  (SELECT count(*)::int FROM hub_box_effective_placements e WHERE e.allocation_id=a.id) boxed,
+  (SELECT count(*)::int FROM parcels x WHERE x.order_id=o.id AND x.status<>'cancelled') parcel_count,
+  (SELECT count(*)::int FROM parcels x JOIN parcel_items pi ON pi.parcel_id=x.id WHERE x.id=$5 AND x.order_id=o.id AND pi.order_item_id=oi.id AND x.status='preparation') target_parcel,
+  (SELECT count(*)::int FROM hub_physical_units b WHERE b.order_id=o.id AND b.unit_type='HANDLING_UNIT') bags
+  FROM hub_purchase_allocations a JOIN orders o ON o.id=a.order_id
+  JOIN markets m ON m.id=o.market_id JOIN order_items oi ON oi.id=a.order_item_id
+  JOIN purchase_lines pl ON pl.id=a.purchase_line_id JOIN purchase_orders po ON po.id=a.purchase_order_id
+  JOIN hub_physical_unit_placements h ON h.allocation_id=a.id AND h.removed_at IS NULL
+  JOIN hub_physical_units u ON u.id=h.physical_unit_id
+  LEFT JOIN relais rl ON rl.id=o.relais_id AND rl.market_id=o.market_id
+  WHERE o.id=$1 AND po.id=$2 AND a.id=$3 AND u.id=$4 AND m.code='KM' AND a.market_id=o.market_id
+  AND oi.order_id=o.id AND pl.order_item_id=oi.id AND pl.purchase_order_id=po.id AND pl.cancelled_at IS NULL
+  AND o.reference='KZSJS56' AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid'
+  AND o.status='preparation' AND po.status='hub_received' AND pl.quantity=1 AND pl.confirmed_quantity=1
+  AND oi.quantity=1 AND oi.fulfillment_source='IMPORT' AND pl.product_sku_id=$6
+  AND a.quantity=1 AND h.quantity=1 AND h.operation_type='RECEIVE' AND h.evidence_method='MANUAL'
+  AND h.evidence_ref='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-KZSJS56'
+  AND u.state='RECEIVED' AND u.unit_type='SUPPLIER_PACKAGE' AND u.reference='SUPPLIER_PACKAGE-'||po.id::text`,
+  [p.order,p.po,p.allocation,p.unit,p.parcel,p.sku]);
+ check(rows.length===1&&rows[0].line_id===p.line&&rows[0].allocation_count===1&&rows[0].active_placements===1&&
+  rows[0].labels===0&&rows[0].boxed===0&&rows[0].parcel_count===1&&rows[0].target_parcel===1&&rows[0].bags===0,
+  'V44_R1_RECEIVED_ALREADY_ADVANCED_OR_AMBIGUOUS');
+ report.workshop_readback={relais_id:rows[0].relais_id,relais_code:rows[0].relais_code,
+  relay_active:rows[0].relay_active,requested_transport_rail:rows[0].requested_transport_rail,
+  allocation_id:p.allocation,receipt_unit_id:p.unit,parcel_id:p.parcel};
+ save();
+ return rows[0];
+}
 function field(name){
  const re=new RegExp('^'+name+':[ \\t]*([^\\r\\n]+)[ \\t]*$','gm'),matches=[...String(env.G6_V44_ISSUE_BODY||'').matchAll(re)];
  check(matches.length===1,'V44_R1_ISSUE_FIELD_'+name);
@@ -67,7 +140,7 @@ async function main(){
  save();
  check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&String(env.PGOPTIONS).includes('default_transaction_read_only=on'),'V44_R1_OWNER_STAGING_GUARD');
  const mode=field('mode'),sha=field('runtime_sha');
- check(['census','execute'].includes(mode)&&SHA.test(sha),'V44_R1_INPUT_INVALID');
+ check(['census','execute','resume-received'].includes(mode)&&SHA.test(sha),'V44_R1_INPUT_INVALID');
  const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  execFileSync('git',['merge-base','--is-ancestor',sha,checkout]);
  const changes=execFileSync('git',['diff','--name-only',sha,checkout],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
@@ -78,21 +151,39 @@ async function main(){
  const readOnly=await db.query('SHOW default_transaction_read_only');
  check(readOnly.rows[0]?.default_transaction_read_only==='on','V44_R1_SQL_NOT_READ_ONLY');
  report.sha=sha;report.checkout=checkout;report.db_fingerprint=target.fingerprint;report.mode=mode;save();
- const candidates=await qualify();
- check(candidates.length<=100,'V44_R1_CENSUS_TOO_BROAD');
- if(mode==='census'){report.candidates=candidates;report.verdict='V44_R1_CENSUS_READ_ONLY';save();return;}
+ let candidates;
+ if(mode!=='resume-received'){
+  candidates=await qualify();
+  check(candidates.length<=100,'V44_R1_CENSUS_TOO_BROAD');
+  if(mode==='census'){report.candidates=candidates;report.verdict='V44_R1_CENSUS_READ_ONLY';save();return;}
+ }
  const orderId=field('order_id'),poId=field('po_id');
  check(UUID.test(orderId)&&UUID.test(poId),'V44_R1_FIXTURE_ID_INVALID');
- const matches=candidates.filter(x=>x.order_id===orderId&&x.po_id===poId);
- check(matches.length===1,'V44_R1_FIXTURE_NOT_QUALIFIED_OR_ALREADY_ADVANCED');
- const fixture=matches[0];report.fixture=fixture;save();
+ let receipt,workshop,fixture;
+ if(mode==='resume-received'){
+  receipt=importReceipt(orderId,poId,target.fingerprint);
+  fixture={order_id:RECEIVED.order,po_id:RECEIVED.po,reference:RECEIVED.ref,line_id:RECEIVED.line,product_sku_id:RECEIVED.sku};
+  report.imported_receipt={source_run:RECEIVED.run,artifact_id:RECEIVED.artifact,source_sha:RECEIVED.sha,
+    files:RECEIVED.files,unit_id:RECEIVED.unit,verdict:receipt.verdict};
+  workshop=await reconcileReceived();
+ }else{
+  const matches=candidates.filter(x=>x.order_id===orderId&&x.po_id===poId);
+  check(matches.length===1,'V44_R1_FIXTURE_NOT_QUALIFIED_OR_ALREADY_ADVANCED');
+  fixture=matches[0];
+ }
+ report.fixture=fixture;save();
  const child={G6_V44_R1_ONLY:'1',G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_SCENARIO:'M01',G6_TARGET_MARKET:'KM',
   G6_CANONICAL_ORDER_ID:orderId,G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_REFERENCE:fixture.reference,
   G6_CANONICAL_DB_FINGERPRINT:target.fingerprint,E2E_EXPECTED_DEPLOY_SHA:sha};
- const receipt=execute('g6-hub-receiving-chromium.js','HUB_RECEIVING','g6-hub-receiving',child,'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO');
+ if(mode!=='resume-received')receipt=execute('g6-hub-receiving-chromium.js','HUB_RECEIVING','g6-hub-receiving',child,'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO');
  check(receipt.ui_generation==='v44-r0'&&receipt.pg_readback?.purchase_line_id===fixture.line_id&&receipt.api_readback?.purchase_order_id===poId,'V44_R1_RECEIPT_NOT_NATIVE');
  const independent=execute('g6-hub-receiving-readback.js','HUB_RECEIVING_READBACK','g6-hub-receiving-readback',{...child,G6_CANONICAL_RECEIPT_REFERENCE:receipt.receipt.reference},'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS');
  check(independent.readback?.placements?.[0]?.id===receipt.pg_readback.unit_id,'V44_R1_RECEIPT_READBACK_UUID');
+ if(mode==='resume-received'){
+  // A null requested rail is not SEA_STANDARD. Never invent the missing relay code either.
+  check(workshop.relay_active===true&&/^[A-Z0-9_-]+$/i.test(workshop.relais_code||'')&&
+    ['SEA_STANDARD','AIR_EXPRESS'].includes(workshop.requested_transport_rail),'V44_R1_RECEIVED_WORKSHOP_DATA_MISSING');
+ }
  const box=execute('g6-hub-kombox-direct-chromium.js','HUB_KOMBOX_DIRECT','g6-hub-kombox-direct',child,'G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS');
  check(box.ui_generation==='v44-r0'&&UUID.test(box.box_id)&&UUID.test(box.parcel_id)&&UUID.test(box.allocation_id)&&box.api_readback?.box_id===box.box_id,'V44_R1_KOMBOX_NOT_NATIVE');
  const shipment=execute('g6-hub-shipment-chromium.js','HUB_SHIPMENT','g6-hub-shipment',{...child,G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref,G6_CANONICAL_PARCEL_ID:box.parcel_id,G6_CANONICAL_ALLOCATION_ID:box.allocation_id},'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER');

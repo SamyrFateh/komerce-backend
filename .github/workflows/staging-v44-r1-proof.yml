@@ -4,6 +4,7 @@ on:
     types: [opened]
 permissions:
   contents: read
+  actions: read
 jobs:
   proof:
     if: >-
@@ -40,6 +41,21 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --only-shell
+      - name: Import immutable native receipt proof (continuation only)
+        if: contains(github.event.issue.body, 'mode: resume-received')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/SamyrFateh/komerce-backend/actions/artifacts/15934968560/zip \
+            -o /tmp/v44-r1-receipt-proof.zip
+          echo '7a3f7807f9c63bd00258b1293c2cf8af55bd1e340c2a29fa93c2f842d38fa812  /tmp/v44-r1-receipt-proof.zip' | sha256sum --check
+          unzip -q /tmp/v44-r1-receipt-proof.zip \
+            g6-hub-receiving/report.json g6-hub-receiving-readback/report.json g6-hub-kombox-direct/report.json \
+            -d test-results/v44-r1-import
       - run: node scripts/recette/v44-r1-m01-proof.js
       - uses: actions/upload-artifact@v4
         if: always()
