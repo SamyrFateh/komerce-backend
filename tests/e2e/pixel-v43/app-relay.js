@@ -36,15 +36,15 @@ function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [], 
   return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
 
-async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null }) {
-  const memberships = role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null;
+async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null }) {
+  const delegated = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null);
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url());
     if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); const reply = await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length); return reply === null ? r.abort('connectionreset') : r.fulfill(reply); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
-    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships }); return r.fulfill({ status: c.status, json: c.json }); }
+    if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: delegated }); return r.fulfill({ status: c.status, json: c.json }); }
     if (u.pathname === '/api/relay/orders') return r.fulfill({ json: api.orders });
     if (u.pathname.startsWith('/api/relay/orders/')) { const d = api.details[decodeURIComponent(u.pathname.split('/').pop())]; return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, body: '' }); }
     if (u.pathname === '/api/relay/incidents') return r.fulfill({ json: api.incidents });
