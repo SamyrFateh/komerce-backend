@@ -2,7 +2,7 @@
 
 [Aperçu HTML](Komerce_V44_maquette.html). Télécharger et ouvrir dans Chromium pour parcourir la simulation autonome et ses modules embarqués.
 
-- SHA-256 V44 `ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc`
+- SHA-256 V44 gelée `ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc`
 - SHA-256 V43 gelée `0b4779220cc97be7706433dc753c4f1051e6f0ea535de858e222866b7da8ca98`
 
 | Ajout | Aperçu Chromium |
