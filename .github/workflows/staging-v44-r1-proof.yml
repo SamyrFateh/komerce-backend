@@ -56,6 +56,7 @@ jobs:
             https://api.github.com/repos/SamyrFateh/komerce-backend/actions/artifacts/15934968560/zip \
             -o /tmp/v44-r1-receipt-proof.zip
           echo '7a3f7807f9c63bd00258b1293c2cf8af55bd1e340c2a29fa93c2f842d38fa812  /tmp/v44-r1-receipt-proof.zip' | sha256sum --check
+          mkdir -p test-results/v44-r1-import
           unzip -q /tmp/v44-r1-receipt-proof.zip \
             g6-hub-receiving/report.json g6-hub-receiving-readback/report.json g6-hub-kombox-direct/report.json \
             -d test-results/v44-r1-import
