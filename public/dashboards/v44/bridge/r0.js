@@ -3,14 +3,38 @@
   'use strict';
 
   const pending = 'En cours de raccordement';
+  const font = document.createElement('link');
+  font.rel = 'stylesheet';
+  font.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+  document.head.append(font);
+  document.documentElement.style.setProperty('font-family', 'Inter, system-ui, sans-serif');
   if (window.parent !== window) {
+    const liveHub = document.currentScript.dataset.liveHub === 'true';
     document.documentElement.style.visibility = 'hidden';
+    if (liveHub) {
+      try { window.localStorage.removeItem('komerce-hub-v43-comptoir-local'); } catch { /* Storage may be disabled. */ }
+    }
     // The frozen module runs, but it gets no persistent demo storage or live actions in R0.
     Object.defineProperty(window, 'localStorage', {
       value: Object.freeze({ getItem: () => null, setItem: () => {}, removeItem: () => {} }),
     });
-    window.addEventListener('message', event => event.stopImmediatePropagation(), true);
-    document.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('message', event => {
+      if (liveHub && event.source === window.parent && event.origin === window.parent.location.origin) {
+        window.dispatchEvent(new CustomEvent('v44-hub-context', { detail: event.data }));
+      }
+      event.stopImmediatePropagation();
+    }, true);
+    document.addEventListener('DOMContentLoaded', async () => {
+      let message = pending;
+      if (liveHub) {
+        try {
+          await window.KomerceV44Hub();
+          document.documentElement.style.visibility = '';
+          return;
+        } catch (error) {
+          message = error.message || 'Lecture Hub indisponible.';
+        }
+      }
       if (typeof save === 'function') save = () => {};
       if (typeof S === 'object') {
         for (const value of Object.values(S)) if (Array.isArray(value)) value.length = 0;
@@ -20,7 +44,7 @@
       }
       const notice = document.createElement('p');
       notice.setAttribute('role', 'status');
-      notice.textContent = pending;
+      notice.textContent = message;
       document.body.replaceChildren(notice);
       document.documentElement.style.visibility = '';
     }, { once: true });
@@ -97,8 +121,31 @@
     slContent = () => panel(pending, '');
     // Install the same empty data adapter before either srcdoc module starts.
     const decodeModule = decoded;
-    decoded = source => decodeModule(source).replace('<script>',
-      '<script src="/dashboards/v44/bridge/r0.js"></script><script>');
+    const showFrame = showIntegrated;
+    let hubMode;
+    showIntegrated = context => {
+      if (context.kind === 'hub') {
+        const mode = page === 'hub' && ['admin', 'agent_hub', 'market_operator'].includes(caps.role);
+        if (frames.hub && hubMode !== mode) {
+          frames.hub.remove();
+          delete frames.hub;
+        }
+        hubMode = mode;
+        showFrame(context);
+        frames.hub.dataset.hubMarket = market;
+      } else {
+        showFrame(context);
+      }
+    };
+    decoded = source => {
+      const live = source === integratedHubHtml && hubMode;
+      const dependencies = live
+        ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures'].map(name =>
+          '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
+          '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
+      return decodeModule(source).replace('<script>', dependencies +
+        '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
+    };
     render();
     suppressUnavailableData();
     new MutationObserver(suppressUnavailableData).observe(main, { childList: true });

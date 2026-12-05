@@ -572,6 +572,7 @@ module.exports = {
       'dashboards/v43/v43-render.js',
       'dashboards/v43/v43-data.js',
       'dashboards/v44/bridge/r0.js',
+      'dashboards/v44/bridge/hub.js',
       'dashboards/v43/v43-boot.js',
       'dashboards/v43/purchase/index.html',
       'dashboards/v43/purchase/purchase-boot.js',
@@ -898,6 +899,7 @@ module.exports = {
       'tests/unit/records-reference.test.js',
       'tests/unit/v43-front-build.test.js',
       'tests/unit/r0.test.js',
+      'tests/unit/v44-hub-bridge.test.js',
       // B4 : parcours Chromium
       'tests/e2e/v43-b4-pixel.spec.js',
       'tests/e2e/v43-catalogue.spec.js',
