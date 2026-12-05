@@ -216,3 +216,22 @@ test('R4 cash refuses missing paid-and-collected M01 before custody reads',async
  await expect(cashSnapshot(db,checkpoint,id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
  expect(db.query).toHaveBeenCalledTimes(1);
 });
+
+test('R4 workflow runs the full logistics block, then pickup and cash, never an R1 step',()=>{
+ const {plan,MODES}=require('../../scripts/recette/v44-r4-run-phase');
+ const prefix='[staging-op] v44-r4-M01-KZSJS56 ';
+ expect(plan(prefix+'logistics')).toEqual(MODES.slice(0,16));
+ expect(plan(prefix+'pickup')).toEqual(['pickup']);
+ expect(plan(prefix+'cash')).toEqual(['cash-declare','cash-receive','cash-control']);
+ expect(plan(prefix+'carrier-departed')).toEqual(['carrier-departed']);
+ for(const bad of ['','full','logistics;echo x','pickup\n','scan-handover ','R1','../qualify'])expect(()=>plan(prefix+bad)).toThrow('MODE_INVALID');
+ expect(()=>plan('[staging-op] v44-r4-M01-other qualify')).toThrow('TITLE_INVALID');
+});
+test('R4 workflow rejects wrong runtime, database, order or verdict before accepting a proof',()=>{
+ const {validateProof,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const env={E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
+ const proof={verdict:verdict('tracking'),sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:'8acbf99fef010c23eac7d252',order_reference:'KZSJS56',step:'tracking'};
+ expect(()=>validateProof(proof,'tracking',env)).not.toThrow();
+ for(const wrong of [{sha:'b'.repeat(40)},{db_fingerprint:'other'},{order_reference:'other'},{step:'arrived'},{verdict:'PASS'}])
+  expect(()=>validateProof({...proof,...wrong},'tracking',env)).toThrow('PROOF_DRIFT');
+});

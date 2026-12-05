@@ -1,0 +1,106 @@
+/** @komerce-arch-lite
+ * @role v44-r4-run-phase
+ * @domain logistics
+ * @layer test
+ * @owner backend-core
+ * @purpose Owner-selected M01 continuation; strict ordered steps, durable checkpoints, no automatic retry.
+ * @db-write none
+ * @impact-areas staging-only, logistics, payment
+ */
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const {spawnSync}=require('node:child_process');
+const PREFIX='[staging-op] v44-r4-M01-KZSJS56 ';
+const MODES=Object.freeze([
+ 'qualify','scan-handover','transition-handover','carrier-accept',
+ 'forwarder-received','tracking','carrier-loaded','carrier-departed','in-transit','arrived',
+ 'customs-create','customs-link','customs-amount','customs-release','local-delivery','relay-receipt',
+ 'pickup','cash-declare','cash-receive','cash-control',
+]);
+const LOGISTICS=Object.freeze(MODES.slice(0,16));
+const CASH=Object.freeze(MODES.slice(17));
+const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PHASE_'+code)};
+function plan(title){
+ check(typeof title==='string'&&title.startsWith(PREFIX),'TITLE_INVALID');
+ const phase=title.slice(PREFIX.length);
+ if(phase==='logistics')return LOGISTICS.slice();
+ if(phase==='cash')return CASH.slice();
+ check(MODES.includes(phase),'MODE_INVALID');
+ return [phase];
+}
+function proofFor(mode,env){
+ return {'scan-handover':env.G6_V44_R4_SCAN_PROOF_REF,'transition-handover':env.G6_V44_R4_HANDOFF_PROOF_REF,
+ 'carrier-accept':env.G6_V44_R4_ACCEPTED_PROOF_REF}[mode];
+}
+function verdict(mode){
+ if(mode==='qualify')return 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY';
+ if(mode==='scan-handover')return 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS';
+ if(mode==='transition-handover')return 'V44_R4_M01_HUB_HANDOVER_API_PG_PASS';
+ if(mode==='carrier-accept')return 'V44_R4_M01_CARRIER_ACCEPTED_API_PG_PASS';
+ if(MODES.slice(4,10).includes(mode))return 'V44_R4_M01_TRANSPORT_STEP_API_PG_PASS';
+ if(MODES.slice(10,15).includes(mode))return 'V44_R4_M01_CUSTOMS_STEP_API_PG_PASS';
+ if(mode==='relay-receipt')return 'V44_R4_M01_RELAY_RECEIPT_API_PG_PASS';
+ if(mode==='pickup')return 'V44_R4_M01_PICKUP_API_PG_PASS';
+ if(CASH.includes(mode))return 'V44_R4_M01_CASH_STEP_API_PG_PASS';
+ throw Error('V44_R4_PHASE_VERDICT_UNKNOWN');
+}
+function validateProof(p,mode,env){
+ check(p?.verdict===verdict(mode)&&p.sha===env.E2E_EXPECTED_DEPLOY_SHA&&
+ p.db_fingerprint==='8acbf99fef010c23eac7d252'&&p.order_reference==='KZSJS56'&&
+ (p.step===undefined||p.step===mode),'PROOF_DRIFT');
+}
+function main(env=process.env){
+ check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
+ env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
+ env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA&&/^[a-f0-9]{40}$/.test(env.GITHUB_SHA||''),
+ 'OWNER_OR_RETRY_GUARD');
+ const modes=plan(env.R4_ISSUE_TITLE);
+ const dir=path.resolve('test-results/v44-r4-phase');
+ fs.mkdirSync(dir,{recursive:true});
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:'KZSJS56',
+ sha:env.GITHUB_SHA,run_id:env.GITHUB_RUN_ID,db_fingerprint:'8acbf99fef010c23eac7d252',
+ requested:modes,completed:[],verdict:'BLOCKED',production_permitted:false,automatic_retry:false};
+ const save=()=>fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
+ save();
+ for(const mode of modes){
+  manifest.in_progress=mode;save();
+  const childEnv={...env,G6_V44_R4_MODE:mode,G6_V44_R4_PROOF_REF:proofFor(mode,env)||''};
+  if(mode!=='pickup')delete childEnv.G6_V44_R4_PICKUP_CREDENTIAL;
+  // Captured output is never forwarded raw (auth/scan values may appear in driver errors).
+  const child=spawnSync(process.execPath,[path.join(__dirname,'v44-r4-m01-checkpoint.js')],{
+   env:childEnv,encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']
+  });
+  if(child.status!==0||child.error){
+   const lines=String(child.stderr||'').trim().split('\n');
+   const safe=lines.find(s=>/^V44_R4_[A-Z0-9_]+$/.test(s));
+   manifest.failure={mode,code:safe||'V44_R4_PHASE_STOP_RECONCILE',write_outcome:'UNKNOWN_DO_NOT_REPLAY'};
+   save();throw Error(manifest.failure.code);
+  }
+  const lines=String(child.stdout||'').trim().split('\n');
+  let proof=null;
+  for(let i=lines.length-1;i>=0;i--){
+   try{const p=JSON.parse(lines[i]);if(p?.verdict){proof=p;break}}catch(_){}
+  }
+  try{
+   validateProof(proof,mode,env);
+   const encoded=JSON.stringify(proof);
+   if(mode==='pickup'){
+    const secret=env.G6_V44_R4_PICKUP_CREDENTIAL;
+    check(proof.credential_recorded===false&&(!secret||!encoded.includes(secret)),'CREDENTIAL_LEAK');
+   }
+   fs.writeFileSync(path.join(dir,mode+'.json'),JSON.stringify(proof,null,2)+'\n');
+  }catch(e){
+   manifest.failure={mode,code:'V44_R4_PHASE_PROOF_DRIFT',write_outcome:'UNKNOWN_DO_NOT_REPLAY'};
+   save();throw Error(manifest.failure.code);
+  }
+  manifest.completed.push({mode,verdict:proof.verdict,file:mode+'.json'});
+  delete manifest.in_progress;save();
+  console.log(mode+' : '+proof.verdict);
+ }
+ manifest.verdict='V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION';save();
+}
+if(require.main===module){
+ try{main()}catch(e){console.error(/^V44_R4_[A-Z0-9_]+$/.test(e.message)?e.message:'V44_R4_PHASE_STOP_RECONCILE');process.exitCode=1}
+}
+module.exports={plan,verdict,validateProof,MODES};
