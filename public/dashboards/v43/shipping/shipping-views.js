@@ -48,13 +48,15 @@
           : '<p>Aucun scan confirmé</p>') + '</article>').join('') + '</div>' : '<p>Aucune KomBox dans le manifeste.</p>')
       + '</section>';
   }
-  function gestures(s) {
+  function gestures(s, { reference } = {}) {
     if (!s.transit || readOnly(s.role)) return '';
     const hub = s.role !== 'agent_transitaire';
     const carrier = s.role !== 'agent_hub';
     const refs = (s.journeys || []).map(d => option(d.reference, d.stage)).join('');
     const parcels = s.transit.ready.concat(s.transit.inTransit).map(p => p.parcel).filter(x => x != null);
-    const ref = () => inp('reference', 'Dossier international', ' list="v43Journeys" value="' + esc(s.journey?.shipment.reference) + '"');
+    const ref = () => inp('reference', 'Dossier international', reference
+      ? ' readonly value="' + esc(reference) + '"'
+      : ' list="v43Journeys" value="' + esc(s.journey?.shipment.reference) + '"');
     return '<section class="panel" data-v43-gestures><h2>' + (hub && !carrier ? 'Remise au transitaire' : 'Poste transitaire') + '</h2>'
       + '<datalist id="v43Journeys">' + refs + '</datalist><datalist id="v43Parcels">' + parcels.map(r => option(r, '')).join('') + '</datalist>'
       + (s.journeys === null ? '<p role="status">Liste des dossiers indisponible. Saisissez une référence connue.</p>' : '')
@@ -76,7 +78,7 @@
       + (carrier ? '<div class="panel shipping-action-form" data-wform="tracking"><h3>Renseigner le suivi</h3>' + ref()
         + inp('tracking_reference', 'Référence de suivi', ' maxlength="160"') + inp('container_reference', 'Conteneur', ' maxlength="160"')
         + inp('bill_of_lading_ref', 'Connaissement', ' maxlength="160"') + proof() + btn('tracking', 'Enregistrer le suivi') + '</div>' : '')
-      + '<div class="panel shipping-action-form" data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div></section>';
+      + (reference ? '' : '<div class="panel shipping-action-form" data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div>') + '</section>';
   }
   function others(s) {
     const g = gestures(s);

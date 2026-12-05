@@ -117,6 +117,15 @@
     page = destinations[0];
     tab = '';
     record = null;
+    const entry = new URLSearchParams(location.hash.slice(1));
+    const requestedMarket = entry.get('shippingMarket');
+    const requestedShipment = entry.get('shipment');
+    const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
+      codes.includes(requestedMarket) && /^[A-Za-z0-9_-]{1,96}$/.test(requestedShipment || '');
+    if (hubHandover) {
+      market = requestedMarket;
+      page = 'shipping';
+    }
 
     for (const rows of [exceptions, refundRequests, workObjects, workEvents, control52, slSources, slRuns, cgFixtures, ccRows, v44Ledger]) {
       rows.length = 0;
@@ -191,6 +200,11 @@
         nativePanel.append(status);
         return;
       }
+      const reference = hubHandover && market === requestedMarket ? requestedShipment : undefined;
+      if (caps.role === 'agent_hub' && !reference) {
+        suppressUnavailableData();
+        return;
+      }
       if (!shippingPanels.has(market)) {
         const root = document.createElement('div');
         const status = document.createElement('p');
@@ -200,7 +214,7 @@
         const code = market;
         shippingPanels.set(code, root);
         loadShippingAssets()
-          .then(() => window.V43ShippingBoot.mount({ main: root, market: code, embedded: true }))
+          .then(() => window.V43ShippingBoot.mount({ main: root, market: code, embedded: true, reference }))
           .catch(() => { status.textContent = 'Poste Expéditions indisponible.'; });
       }
       nativePanel.append(shippingPanels.get(market));

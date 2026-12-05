@@ -1,6 +1,6 @@
 'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-async function mountShipping({ main = document.getElementById('main'), market, embedded = false } = {}) {
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference } = {}) {
 
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -18,10 +18,10 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   let state = null, tab = '', busy = false;
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
-  const fromHub = !embedded && entry.get('from') === 'hub';
+  const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
   const fromRecipe = !embedded && entry.has('recette');
   const initialMarket = embedded ? market : fromHub || fromRecipe ? entry.get('market') : undefined;
-  const initialJourney = fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
+  const initialJourney = embedded ? reference : fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
   async function load(market) {
     const next = await A.load(fetchJson, { market, fromHub });
     if (next.transit && ['admin', 'agent_hub', 'agent_transitaire'].includes(next.role)) {
@@ -32,7 +32,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = window.V43ShippingViews.gestures(state) ||
+      main.innerHTML = window.V43ShippingViews.gestures(state, { reference }) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -92,6 +92,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const market = state.market;
       f.reference = f.reference.trim();
+      if (reference && (f.reference !== reference || kind === 'confirmTransit')) return;
       if (!f.reference) { out.textContent = 'Saisissez une référence.'; return; }
       const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
