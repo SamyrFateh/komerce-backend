@@ -171,13 +171,19 @@ async function dossier(page){
  check(r.ok(),'G6_KOMBOX_V44_DOSSIER_HTTP_'+r.status());
  const d=await r.json();check(Array.isArray(d.boxes)&&Array.isArray(d.fillable),'G6_KOMBOX_V44_DOSSIER_SHAPE');return d;
 }
-async function manualScan(frame,page){
- const details=frame.locator('details.manual-scan').filter({has:frame.locator('#boxScan')});
- if(await details.count()===1&&!await details.evaluate(el=>el.open))await humanClick(page,details.locator('summary').first());
- await frame.locator('#boxScan').waitFor({state:'visible',timeout:20000});
+async function manualScan(frame,page,field='#boxScan'){
+ check(['#boxScan','#unitScan'].includes(field),'G6_KOMBOX_V44_SCAN_FIELD');
+ const input=frame.locator(field);
+ const details=frame.locator('details.manual-scan').filter({has:input});
+ await details.waitFor({state:'attached',timeout:20000});
+ check(await details.count()===1,'G6_KOMBOX_V44_SCAN_PANEL_AMBIGUOUS');
+ if(!await details.evaluate(el=>el.open))await humanClick(page,details.locator('summary').first());
+ await input.waitFor({state:'visible',timeout:20000});
+ check(await input.count()===1&&await input.isEditable(),'G6_KOMBOX_V44_SCAN_FIELD_UNAVAILABLE');
 }
-async function nativePack(frame,page,group){
- const id=JSON.stringify('pack:'+group);
+async function nativeDossier(frame,page,key){
+ check(/^(pack|ship):[A-Z]{2}\|[A-Z0-9_-]+\|(SEA|AIR)$/i.test(key),'G6_V44_DOSSIER_KEY');
+ const id=JSON.stringify(key);
  const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
  const tab=nav.locator('[data-do="hub-tab-focus"][data-id='+id+']');
  const tile=frame.locator('[data-do="open"][data-id='+id+']');
@@ -189,6 +195,9 @@ async function nativePack(frame,page,group){
    check(await tile.count()===1,'G6_KOMBOX_V44_WORKSHOP_AMBIGUOUS');
    await humanClick(page,tile);
  }
+}
+async function nativePack(frame,page,group){
+ await nativeDossier(frame,page,'pack:'+group);
  await frame.locator('[data-do="new-box"]').waitFor({state:'visible',timeout:20000});
 }
 async function nativeKombox(actor,plan){
@@ -228,6 +237,16 @@ async function nativeKombox(actor,plan){
  const boxLabels=(await db.query("SELECT short_alias,qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[created.id])).rows;
  check(boxLabels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(boxLabels[0].qr_value||''),'G6_KOMBOX_V44_CREATION_QR');
  const boxQr=boxLabels[0].qr_value;
+ let articleQr;
+ if(LABELLED){
+  // The immutable run proved both prints and the only label issue.
+  // Never navigate back to a PO which has left the board after labelling.
+  const fresh=await readState();
+  check(emptyCreated(fresh),'G6_KOMBOX_V44_LABELLED_STATE_DRIFT');
+  articleQr=fresh.labels.find(x=>x.allocation_id===alloc.allocation_id&&x.short_alias===LABEL_ALIAS)?.qr_value;
+  check(/^KQ1_[A-F0-9]{32}$/.test(articleQr||''),'G6_KOMBOX_V44_ARTICLE_QR');
+  report.imported_label={run:47558103265,artifact:15948821146,allocation_id:alloc.allocation_id,http:201,print_http:200,api_pg_reconciled:true};save();
+ }else{
  const print=frame.locator('[data-wform="issueBoxLabel"]');
  await humanSelect(page,print.locator('[name="target"]'),MK.code+'|'+created.id);
  await printLabels(actor,print.locator('[data-print="boxes"]'),API+'/labels/boxes/'+created.id+'/print','print-combox-at-creation',[boxLabels[0].short_alias]);
@@ -235,40 +254,38 @@ async function nativeKombox(actor,plan){
  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(poRef)+']');
  await card.waitFor({state:'visible',timeout:20000});check(await card.count()===1,'G6_KOMBOX_V44_PO_CARD_AMBIGUOUS');
  await humanClick(page,card);
- let aliases;
- if(LABELLED){
-  const fresh=await readState();
-  check(emptyCreated(fresh),'G6_KOMBOX_V44_LABELLED_STATE_DRIFT');
-  aliases=[LABEL_ALIAS];
-  report.imported_label={run:47558103265,artifact:15948821146,allocation_id:alloc.allocation_id,http:201,print_http:200,api_pg_reconciled:true};save();
- }else{
   const row=frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(alloc.allocation_id)+']');
   const issued=await gesture(actor,'issue-article-labels-'+alloc.allocation_id.slice(0,8),API+'/labels/articles/'+alloc.allocation_id+'/issue',row,b=>b&&Object.keys(b).length===0);
-  aliases=(issued.labels||[]).map(x=>x.alias);
+  const aliases=(issued.labels||[]).map(x=>x.alias);
   check(issued.type==='ARTICLE'&&issued.count===1&&aliases.length===1,'G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
+  articleQr=(await readState()).labels.find(x=>x.allocation_id===alloc.allocation_id&&x.short_alias===aliases[0])?.qr_value;
+  check(/^KQ1_[A-F0-9]{32}$/.test(articleQr||''),'G6_KOMBOX_V44_ARTICLE_QR');
+  await printLabels(actor,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(alloc.allocation_id)+']'),API+'/labels/articles/'+alloc.allocation_id+'/print?format=thermal','print-article-labels-'+alloc.allocation_id.slice(0,8),aliases);
  }
- const articleQr=(await readState()).labels.find(x=>x.allocation_id===alloc.allocation_id&&x.short_alias===aliases[0])?.qr_value;
- check(/^KQ1_[A-F0-9]{32}$/.test(articleQr||''),'G6_KOMBOX_V44_ARTICLE_QR');
- await printLabels(actor,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(alloc.allocation_id)+']'),API+'/labels/articles/'+alloc.allocation_id+'/print?format=thermal','print-article-labels-'+alloc.allocation_id.slice(0,8),aliases);
  await nativePack(frame,page,group);
  await manualScan(frame,page);
  await humanFill(page,frame.locator('#boxScan'),boxQr);
  await humanClick(page,frame.locator('[data-do="identify-box"]'));
  await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});
- await manualScan(frame,page);
+ await manualScan(frame,page,'#unitScan');
  await humanFill(page,frame.locator('#unitScan'),articleQr);
- await gesture(actor,'fill-combox-1',API+'/boxes/'+created.id+'/fill',frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(BOXREF)+']'),
+ const fillButton=frame.locator('[data-do="scan-unit"][data-id='+JSON.stringify(BOXREF)+']');
+ check(await fillButton.count()===1,'G6_KOMBOX_V44_FILL_CONTROL_AMBIGUOUS');
+ await gesture(actor,'fill-combox-1',API+'/boxes/'+created.id+'/fill',fillButton,
    b=>b?.from_unit_id===alloc.receipt_unit_id&&b.allocation_id===alloc.allocation_id&&Number(b.quantity)===1&&b.box_reference_scan===boxQr&&b.evidence_method==='SCAN'&&b.evidence_code===articleQr&&Object.keys(b).length===6);
  const filled=await readState(),filledApi=await dossier(page);
  check(filled.direct.length===1&&filled.direct[0].box_id===created.id&&filled.direct[0].allocation_id===alloc.allocation_id&&filled.direct[0].operation_type==='REPACK'&&filled.direct[0].evidence_method==='SCAN'&&Number(filled.direct[0].quantity)===1&&filled.scans.length===1&&filled.bags===0&&filled.bagLinks===0&&filled.allocations.every(a=>a.receipt_state==='SUPERSEDED'&&!!a.receipt_removed_at)&&
   filledApi.boxes.filter(x=>x.unit_id===created.id&&(x.contents||[]).some(c=>c.allocation_id===alloc.allocation_id&&Number(c.qty)===1)).length===1,'G6_KOMBOX_V44_FILL_READBACK');
+ report.fill_checkpoint={box_id:created.id,allocation_id:alloc.allocation_id,placement_id:filled.direct[0].placement_id,label_id:filled.scans[0].label_id,api_pg_reconciled:true};save();
  await manualScan(frame,page);
  await humanFill(page,frame.locator('#boxScan'),boxQr);
  await humanClick(page,frame.locator('[data-do="identify-box"]'));
  await frame.locator('#toast').filter({hasText:'KOMBOX reconnue'}).waitFor({state:'visible',timeout:15000});
  await humanFill(page,frame.locator('#weight'),WEIGHT_KG);
  await humanCheck(page,frame.locator('#sealChecked'));
- const closed=await gesture(actor,'close-combox',API+'/boxes/'+created.id+'/close',frame.locator('[data-do="seal"]'),
+ const sealButton=frame.locator('[data-do="seal"][data-id='+JSON.stringify(BOXREF)+']');
+ check(await sealButton.count()===1,'G6_KOMBOX_V44_SEAL_CONTROL_AMBIGUOUS');
+ const closed=await gesture(actor,'close-combox',API+'/boxes/'+created.id+'/close',sealButton,
   b=>b?.box_reference_scan===boxQr&&Number(b.weight_kg)===Number(WEIGHT_KG)&&Object.keys(b).length===2);
  check(closed.state==='PACKED','G6_KOMBOX_V44_CLOSE_RESPONSE');
  const closedApi=await dossier(page);
@@ -398,4 +415,4 @@ async function main(){
   await db.pool.end().catch(()=>{});console.log(JSON.stringify({verdict:report.verdict,error:report.error||null,reference:REF||null,box_reference:BOXREF}));}
 }
 if(require.main===module)main();
-module.exports={main,readState,nativeHub,dossier,manualScan,nativePack};
+module.exports={main,readState,nativeHub,dossier,manualScan,nativePack,nativeDossier};
