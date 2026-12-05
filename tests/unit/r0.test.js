@@ -26,3 +26,9 @@ test('calls the frozen render and does not define or rewrite navigation', () => 
   expect(bridge).not.toMatch(/km-domains|km-destinations|kmNavRender|kmOpenDomain|createElement\('button'\)/);
   expect(bridge).toContain('/api/market-delegation/session/capabilities');
 });
+
+test('loads the existing contract views in the live Hub iframe', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain("'v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'");
+  expect(bridge).toContain("source === integratedHubHtml && hubMode");
+});

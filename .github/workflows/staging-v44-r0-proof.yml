@@ -91,12 +91,26 @@ jobs:
               await domains.getByRole('button', { name: 'Opérations' }).click();
               await hub.getByRole('navigation', { name: 'Rubriques du domaine' }).getByRole('button', { name: 'Hub', exact: true }).click();
               const embedded = hub.frameLocator('iframe:visible');
-              await embedded.getByRole('status').filter({ hasText: 'En cours de raccordement' }).waitFor();
-              assert.equal(await embedded.getByRole('status').evaluate(element =>
-                typeof element.ownerDocument.defaultView.board), 'function');
+              const nav = embedded.getByRole('navigation', { name: 'Dossiers ouverts' });
+              await nav.getByRole('button', { name: 'Tableau', exact: true }).waitFor();
+              const live = await (await hub.locator('iframe:visible').elementHandle()).contentFrame();
+              await live.waitForFunction(() => S._hub?.pos?.length >= 2, null, { timeout: 30000 });
+              const board = await admin.request.get('/api/hub/board?view=po');
+              assert.equal(board.status(), 200);
+              const refs = new Set((await board.json()).purchase_orders.map(po => po.reference));
+              const picked = await live.evaluate(() => [...new Set(S.pos.map(po => po.id))].slice(0, 2));
+              assert.equal(picked.length, 2);
+              for (const reference of picked) {
+                assert.ok(refs.has(reference), 'PO absente de la relecture Hub');
+                await nav.getByRole('button', { name: 'Tableau', exact: true }).click();
+                await embedded.locator('#search').fill(reference);
+                await embedded.locator('[data-do="search"]').click();
+                await nav.locator('[data-do="hub-tab-focus"][aria-current="page"]').filter({ hasText: reference }).waitFor();
+              }
+              assert.equal(await nav.locator('[data-do="hub-tab-focus"]').count(), 2);
               const current = await admin.request.get('/health/version');
               assert.equal((await current.json()).commit, expected, 'Staging SHA changed during the Hub capture');
-              await hub.screenshot({ path: 'v44-r0-staging-hub.png' });
+              await hub.screenshot({ path: 'v44-r0-staging-hub-deux-po.png' });
             } finally {
               await browser.close();
             }

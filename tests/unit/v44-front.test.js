@@ -53,6 +53,8 @@ describe('V44 staging entry', () => {
     expect(policy).toContain("script-src 'self' 'sha256-");
     expect(policy).toContain("script-src-attr 'unsafe-hashes' 'sha256-");
     expect(policy).toContain("frame-src 'self'");
+    expect(policy).toMatch(/style-src[^;]*https:\/\/fonts\.googleapis\.com/);
+    expect(policy).toMatch(/font-src[^;]*https:\/\/fonts\.gstatic\.com/);
     expect(policy).toContain("frame-ancestors 'none'");
     expect(policy).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     const scriptHash = value => 'sha256-' + createHash('sha256').update(value).digest('base64');
@@ -78,6 +80,7 @@ describe('V44 staging entry', () => {
     expect(recovered.equals(frozen)).toBe(true);
     expect(createHash('sha256').update(recovered).digest('hex')).toBe('ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc');
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(200);
+    await request(app).get('/dashboards/v44/bridge/hub.js').expect(200);
   });
 
   test.each([
@@ -91,5 +94,6 @@ describe('V44 staging entry', () => {
     const result = await request(app).get('/admin').expect(200);
     expect(result.headers['x-admin-generation']).toBe('canonical');
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(404);
+    await request(app).get('/dashboards/v44/bridge/hub.js').expect(404);
   });
 });
