@@ -224,7 +224,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - routes: 29
 - migrations: 3
 - dash: 333
-- tests: 288
+- tests: 293
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
 - interfaces exposed: 107
@@ -319,7 +319,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - middleware: 7
 - utils: 5
 - validators: 1
-- bootstrap: 9
+- bootstrap: 10
 - migrations: 9
 - scripts: 115
 - docs: 61
@@ -328,7 +328,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - db: 16
 - routes: 1
 - config: 12
-- tests: 107
+- tests: 108
 - tables owned (lifecycle): 3 — `schema_migrations`, `outbox_events`, `physical_outcome_receipts`
 - tables written: 10
 - interfaces exposed: 4
@@ -2451,7 +2451,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2647 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2655 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2610,7 +2610,7 @@ Meta Graph monté : oui.
 | infrastructure | notifications | static-code | 5 | **DECLARED_AND_OBSERVED** |
 | infrastructure | orders | static-code | 6 | **DECLARED_AND_OBSERVED** |
 | infrastructure | payments | static-code | 12 | **DECLARED_AND_OBSERVED** |
-| infrastructure | platform-ops | static-code | 7 | **DECLARED_AND_OBSERVED** |
+| infrastructure | platform-ops | static-code | 8 | **DECLARED_AND_OBSERVED** |
 | infrastructure | providers-services | static-code | 2 | **OBSERVED_UNDECLARED** |
 | infrastructure | purchasing | static-code | 5 | **OBSERVED_UNDECLARED** |
 | infrastructure | recommendations | static-code | 1 | **DECLARED_AND_OBSERVED** |
@@ -2761,7 +2761,7 @@ Meta Graph monté : oui.
 | platform-ops | documents | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | economic-engine | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | platform-ops | incident-management | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
-| platform-ops | infrastructure | static-code, interface | 31 | **DECLARED_AND_OBSERVED** |
+| platform-ops | infrastructure | static-code, interface | 32 | **DECLARED_AND_OBSERVED** |
 | platform-ops | logistics | static-code, interface, data-read | 14 | **DECLARED_AND_OBSERVED** |
 | platform-ops | notifications | static-code | 4 | **OBSERVED_UNDECLARED** |
 | platform-ops | orders | static-code, interface, data-read | 21 | **DECLARED_AND_OBSERVED** |

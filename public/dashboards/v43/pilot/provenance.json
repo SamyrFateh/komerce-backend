@@ -83,6 +83,16 @@
    "length": 183
   },
   {
+   "selector": "fn:qtable",
+   "referenceSha256": "2084f363451e8c64995f6f05a0f8ef347ca513684b43aae07f612595fd772e8b",
+   "length": 374
+  },
+  {
+   "selector": "fn:compare",
+   "referenceSha256": "257f42444653844117548866f79816bd7fb861913beaa3f08ad7449be14c7af7",
+   "length": 370
+  },
+  {
    "selector": "fn:pilotV4",
    "referenceSha256": "5ea6b769079e89d2906d809978b23bb4d912b2ace3629236ef1c934eff0c0efd",
    "length": 496
@@ -105,14 +115,16 @@
   "T05-cash-sub": 1,
   "T06-result-sub": 1,
   "T07-closure": 1,
-  "T08-compare": 1
+  "T08-compare-markets": 1,
+  "T09-compare-alerts": 1,
+  "T10-compare-blocked": 1,
+  "T11-compare-decision": 1
  },
  "metricsSha256": "6803e97bc2841041c1390745f1e81dd771dac071db371d2b55ee4ef47279e7e5",
  "notCarried": [
   "sample",
   "money",
   "myEx",
-  "compare",
   "scopeEx",
   "buttonGo",
   "workJump",
@@ -136,5 +148,5 @@
   "pilot-reader.js : lecteurs E (aucun corps de page)",
   "pilot-views.js : refus, sélecteurs de marché et de période, Autres actions"
  ],
- "generatedSha256": "4db6499e8e22c90a81662c24fde1fac3ce375bd54ecf0c98242a498a40d734b8"
+ "generatedSha256": "13605a5c8ae379535ecf046073e3fbab8e966c53301ca69bbbc709cc30b53160"
 }

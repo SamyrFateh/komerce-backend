@@ -15,6 +15,7 @@
   // Independent object routes are not Commande 360: evaluate their own read authority.
   const objectParams=orders&&window.parent===window&&typeof location!=='undefined'&&location.search?new URLSearchParams(location.search):null;
   const objectEntry=objectParams?.has('observe_object')===true;
+  const recipeMode=objectParams?.get('recette')==='1';
   if(!objectEntry&&((!central&&caps?.role!=='market_operator')||!caps?.destinations?.includes(id))){
     main.textContent='Accès indisponible.';
     return;
@@ -530,7 +531,7 @@
     window.addEventListener('pagehide',()=>{closed=true;controller?.abort();purge();latest=null;});
     await refresh();
   }
-  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab='Comptes',pending,searchTimer;
+  let market=central?'ALL':marketCodes[0],rows=[],page=1,totalPages=0,search='',record=null,tab='Synthèse',listTab=orders?'Toutes':'Comptes',pending,searchTimer;
   const notProjected='<p class="note">Lecture indisponible pour ce périmètre.</p>';
   async function load(path,{preserveList=false}={}){
     pending?.abort();
@@ -547,7 +548,7 @@
       }
     }
   }
-  const visibleRows=()=>orders&&search.trim()?rows.filter(row=>[row.reference,row.status,row.market_code].some(value=>String(value??'').toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))):rows;
+  const visibleRows=()=>orders&&listTab!=='Toutes'?[]:orders&&search.trim()?rows.filter(row=>[row.reference,row.status,row.market_code].some(value=>String(value??'').toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))):rows;
   function canOpen(i){
     const row=visibleRows()[i];
     return !!row&&(orders
@@ -572,9 +573,12 @@
     }).join(''):'';
     const objectGuide=objectForms?'<details><summary>Observer un règlement, un dépôt ou un invendu</summary>'+objectForms+'</details>':'';
     const direct=exact?'<p><button class="link" type="button" data-record-command="exact">Ouvrir la commande par référence exacte : '+esc(exact)+'</button></p>':'';
-    const checkoutScopes=orders?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
+    const checkoutScopes=orders&&recipeMode?(caps.markets||[]).map(m=>m.market_code).filter(code=>/^[A-Z]{2}$/.test(code)&&observationAllowed(caps,code)):[];
     const checkoutGuide=checkoutScopes.length?'<form action="/dashboards/v43/orders/index.html" target="_blank" rel="noopener"><input type="hidden" name="observe_checkout" value="1"><strong>G01 · Observer avant création</strong> <label>Marché <select name="market">'+checkoutScopes.map(code=>'<option>'+esc(code)+'</option>').join('')+'</select></label> <button>Ouvrir la recette checkout</button></form>':'';
-    const body=direct+checkoutGuide+objectGuide+view.panel(orders?'Commandes prioritaires':listTab,entries.length?view.listTable(cols,entries):'<p>Aucun résultat.</p>')+pagination+
+    const orderNotice = orders && listTab === 'Toutes' ? '<p class="note">Liste complète non projetée. Le serveur fournit ici les commandes prioritaires.</p>' : '';
+    const table = orders && listTab !== 'Toutes' ? '<p class="note" data-projection="non-projete">Non projeté : aucune liste dédiée fournie par le serveur pour cet onglet.</p>'
+      : entries.length ? view.listTable(cols,entries) : '<p>Aucun résultat.</p>';
+    const body=direct+checkoutGuide+objectGuide+view.panel(orders&&listTab==='Toutes'?'Commandes prioritaires':listTab,orderNotice+table)+pagination+
       (!orders&&central&&market!=='ALL'?'<p class="note">Le dossier client central est accessible dans la vue tous marchés.</p>':'');
     const region=main.querySelector('[data-record-results]');
     if(preserveList&&region){
@@ -582,7 +586,7 @@
       region.innerHTML=body;
       return;
     }
-    const tabs=orders?'':view.tabs(view.clientConfig.tabs);
+    const tabs=view.tabs(orders?(view.orderTabs||[]):view.clientConfig.tabs);
     main.innerHTML=view.heading()+view.searchToolbar()+tabs+'<div data-record-results>'+body+'</div>';
   }
   async function loadList({preserveList=false}={}){
@@ -677,6 +681,9 @@
     if(row){open(Number(row.dataset.b4Open));return;}
     const next=event.target.closest('[data-record-tab]')?.dataset.recordTab;
     if(record&&next){tab=next;recordView();return;}
+    if(orders&&next&&next!==listTab){
+      listTab=next;listView();return;
+    }
     if(!orders&&next&&next!==listTab){
       clearTimeout(searchTimer);
       listTab=next;page=1;loadList();return;

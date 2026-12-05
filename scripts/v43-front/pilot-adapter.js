@@ -24,8 +24,17 @@
   function build({ caps, market, period, data }) {
     const $caps = caps || {}, scopes = scopesFor($caps);
     if (!scopes.length) return { denied: true };
+    if (market === 'ALL' && scopes.length > 1) {
+      const per = PERIODS.includes(period) ? period : '30 jours';
+      return { denied: false, role: $caps.role, scopes, market, period: per, caps: $caps,
+        scope: null, kpis: null, cash: null, clocks: null,
+        comparison: scopes.map(code => compareMarket(code, data?.comparison?.[code], per)) };
+    }
     if (!scopes.includes(market)) return { denied: true, reason: 'scope', scopes };
-    const $u = (data && data.unified) || null, $c = (data && data.commerce) || null;
+    const per = PERIODS.includes(period) ? period : '30 jours';
+    // Un retour d'un autre marché ou d'une autre période ne nourrit aucun indicateur.
+    const $u = validUnified(data?.unified, market, per) ? data.unified : null;
+    const $c = validCommerce(data?.commerce, market, per) ? data.commerce : null;
     const $all = $u ? ($u.kpis_global || []).concat(...($u.view_blocks || []).map($b => $b.kpis_summary || [])) : [];
     const $res = find($all, 'economic_period_result'), $dq = ($res && $res.data_quality) || {};
     const cur = $u && $u.scope && $u.scope.market ? nz($u.scope.market.currency) : null;
@@ -39,14 +48,36 @@
       cash: $native ? { value: String($native.total), unit: cur, partial: $col.eur_partial === true } : null,
       clocks: $u && $u.decision_clocks ? { flow: $u.decision_clocks.flow || null, economic: $u.decision_clocks.economic || null } : null };
   }
+  const scoped = (payload, code) => payload?.scope?.mode === 'market' &&
+    payload.scope.market?.code === code && payload.data_quality?.scope_enforced === true;
+  const validUnified = ($u, code, period) => scoped($u, code) &&
+    $u.decision_clocks?.flow?.period === parseInt(period, 10) &&
+    $u.decision_clocks.flow.simulation_scope == null;
+  const validCommerce = ($c, code, period) => scoped($c, code) &&
+    $c.period === parseInt(period, 10) && $c.period_definition?.days === parseInt(period, 10) &&
+    $c.simulation == null;
+  // Comparatif = stock par marché lu, jamais agrégation des marchés ou calcul ECO.
+  function compareMarket(code, $u, period) {
+    const unavailable = { code, name: null, currency: null, alerts: null };
+    if (!validUnified($u, code, period)) return unavailable;
+    return { code, name: nz($u.scope.market.name), currency: nz($u.scope.market.currency),
+      alerts: value(find($u.kpis_global, 'alertes_critiques')) };
+  }
   const reasonsOf = $dq => (Array.isArray($dq.reasons) ? $dq.reasons.map(String) : []);
   async function optional(fetchJson, u) { try { return await fetchJson(u); } catch (e) { if (e && [400, 401, 403, 404, 409].includes(e.status)) return null; throw e; } }
-  /** Chargement initial : capacités, puis lecture du marché choisi (deux GET) ; un marché hors périmètre n'appelle rien. */
+  /** Chargement initial : capacités, puis comparatif multi-marché ou deux GET du marché choisi ; un marché hors périmètre n'appelle rien. */
   async function load(fetchJson, { market, period } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     const scopes = scopesFor(caps);
     if (!scopes.length) return { denied: true, caps, data: {} };
-    const code = market || scopes[0], per = PERIODS.includes(period) ? period : '30 jours';
+    const code = market === 'ALL' && scopes.length === 1 ? scopes[0] : (market || (scopes.length > 1 ? 'ALL' : scopes[0])), per = PERIODS.includes(period) ? period : '30 jours';
+    if (code === 'ALL' && scopes.length > 1) {
+      const comparison = {};
+      // Lecture bornée : une seule lecture unifiée par marché autorisé, même période.
+      for (const mk of scopes) comparison[mk] = await optional(fetchJson, UNIFIED + encodeURIComponent(mk) + '?period=' + parseInt(per, 10));
+      const data = { comparison };
+      return { ...build({ caps, market: code, period: per, data }), caps, data };
+    }
     if (!scopes.includes(code)) return { ...build({ caps, market: code, period: per }), caps, data: {} };
     const q = encodeURIComponent(code) + '?period=' + parseInt(per, 10);
     const [unified, commerce] = await Promise.all([optional(fetchJson, UNIFIED + q), optional(fetchJson, COMMERCE + q)]);

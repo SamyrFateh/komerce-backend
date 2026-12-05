@@ -243,3 +243,9 @@ describe('recette Relais avec le véritable adaptateur de lecture', () => {
     expect(click).not.toHaveBeenCalled();
   });
 });
+
+test('le scanner est repositionné sous la navigation par le boot Relais', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../../public/dashboards/v43/relay/relay-boot.js'), 'utf8');
+  expect(source).toContain("tab === 'tri' || tab === 'pickup'");
+  expect(source).toContain('nav.after(scanner)');
+});

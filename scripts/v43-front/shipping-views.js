@@ -15,7 +15,7 @@
     return { E, ref: root.V43ShippingReference(E) };
   }
   const inp = (name, label, extra) => '<label class="field">' + label + '<input name="' + name + '" autocomplete="off"' + (extra || '') + '></label>';
-  const btn = (kind, label) => '<button type="button" class="btn" data-w="' + kind + '">' + label + '</button><output data-w-out aria-live="polite"></output>';
+  const btn = (kind, label) => '<button type="button" class="button" data-w="' + kind + '">' + label + '</button><output data-w-out aria-live="polite"></output>';
   const option = (value, label) => '<option value="' + esc(value) + '">' + esc(label) + '</option>';
   const checkbox = (name, label) => '<label class="field"><input type="checkbox" name="' + name + '"> ' + label + '</label>';
   const readOnly = role => !['admin', 'agent_hub', 'agent_transitaire'].includes(role);
@@ -58,13 +58,13 @@
     return '<section class="panel" data-v43-gestures><h2>' + (hub && !carrier ? 'Remise au transitaire' : 'Poste transitaire') + '</h2>'
       + '<datalist id="v43Journeys">' + refs + '</datalist><datalist id="v43Parcels">' + parcels.map(r => option(r, '')).join('') + '</datalist>'
       + (s.journeys === null ? '<p role="status">Liste des dossiers indisponible. Saisissez une référence connue.</p>' : '')
-      + '<div data-wform="readJourney">' + ref() + btn('readJourney', 'Ouvrir le dossier') + journeyProofs(s.journey) + '</div>'
-      + '<div data-wform="boxScan"><h3>Scanner une KomBox</h3>' + ref()
+      + '<div class="panel shipping-action-form" data-wform="readJourney">' + ref() + btn('readJourney', 'Ouvrir le dossier') + journeyProofs(s.journey) + '</div>'
+      + '<div class="panel shipping-action-form" data-wform="boxScan"><h3>Scanner une KomBox</h3>' + ref()
       + '<label class="field">Geste<select name="event_type">' + (hub ? option('HUB_HANDOVER', 'Remise par le Hub') : '')
       + (carrier ? option('CARRIER_ACCEPTED', 'Prise en charge') + option('CARRIER_LOADED', 'Chargement') + option('CARRIER_DEPARTED', 'Départ de cette KomBox') : '') + '</select></label>'
       + (carrier ? '<div data-transition-fields="CARRIER_DEPARTED" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime de cette KomBox') + '</div>' : '')
       + inp('qr_code', 'Code du carton') + proof() + checkbox('confirmed', 'Je confirme le geste physique après scan') + btn('boxScan', 'Confirmer le scan') + '</div>'
-      + '<div data-wform="transition"><h3>Valider une étape du dossier</h3>' + ref()
+      + '<div class="panel shipping-action-form" data-wform="transition"><h3>Valider une étape du dossier</h3>' + ref()
       + '<label class="field">Nouvelle étape<select name="to_stage">' + (hub ? option('handed_over', 'Remis au transitaire') : '')
       + (carrier ? option('forwarder_received', 'Reçu par le transitaire') + option('in_transit', 'Départ confirmé') + option('arrived', 'Arrivé') : '')
       + (s.role === 'admin' ? option('customs_released', 'Dédouané') : '') + (hub ? option('local_delivery', 'Acheminement local') : '') + '</select></label>'
@@ -73,17 +73,17 @@
         + option('air', 'Aérien') + '</select></label></div>' : '')
       + (carrier ? '<div data-transition-fields="in_transit" hidden>' + checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime et son départ') + '</div>' : '')
       + proof() + btn('transition', 'Valider l’étape') + '</div>'
-      + (carrier ? '<div data-wform="tracking"><h3>Renseigner le suivi</h3>' + ref()
+      + (carrier ? '<div class="panel shipping-action-form" data-wform="tracking"><h3>Renseigner le suivi</h3>' + ref()
         + inp('tracking_reference', 'Référence de suivi', ' maxlength="160"') + inp('container_reference', 'Conteneur', ' maxlength="160"')
         + inp('bill_of_lading_ref', 'Connaissement', ' maxlength="160"') + proof() + btn('tracking', 'Enregistrer le suivi') + '</div>' : '')
-      + '<div data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div></section>';
+      + '<div class="panel shipping-action-form" data-wform="confirmTransit"><h3>Confirmer le transit d’un colis</h3>' + inp('reference', 'Colis', ' list="v43Parcels"') + inp('notes', 'Notes') + btn('confirmTransit', 'Confirmer le transit') + '</div></section>';
   }
   function others(s) {
     const g = gestures(s);
     if (s.role === 'agent_transitaire') return '';
-    if (!s.customs || s.fromHub) return g ? '<details open><summary>Autres actions</summary>' + g + '</details>' : '';
+    if (!s.customs || s.fromHub) return g ? '<details class="panel" data-shipping-actions><summary>Autres actions</summary>' + g + '</details>' : '';
     const rows = s.customs.shipments.map(d => '<tr><td>' + v(d.ref) + '</td><td>' + v(d.transitaire) + '</td><td>' + v(d.mode) + '</td><td>' + v(d.cif, 'KMF') + '</td><td>' + v(d.customs, 'KMF') + '</td><td>' + v(d.freight, 'KMF') + '</td><td>' + v(d.parcels) + '</td><td>' + (d.active ? v(d.status) : 'Inactif') + '</td></tr>').join('');
-    return '<details' + (g ? ' open' : '') + '><summary>Autres actions</summary>' + g + '<section class="panel"><h2>Dossiers de douane du marché</h2><p class="muted" data-shipping-candidates>Colis sans dossier : ' + esc(s.customs.candidates) + '</p>'
+    return '<details class="panel" data-shipping-actions><summary>Autres actions</summary>' + g + '<section class="panel"><h2>Dossiers de douane du marché</h2><p class="muted" data-shipping-candidates>Colis sans dossier : ' + esc(s.customs.candidates) + '</p>'
       + '<div class="sheet"><table class="table"><thead><tr><th>Dossier</th><th>Transitaire</th><th>Mode</th><th>Valeur CIF</th><th>Droits payés</th><th>Fret</th><th>Colis liés</th><th>État</th></tr></thead><tbody>'
       + (rows || '<tr><td colspan="8">Aucun dossier</td></tr>') + '</tbody></table></div></section></details>';
   }

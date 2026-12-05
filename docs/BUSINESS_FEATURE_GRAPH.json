@@ -5829,6 +5829,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/r0.js",
+        "resolvedPath": "public/dashboards/v44/bridge/r0.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/v43-boot.js",
         "resolvedPath": "public/dashboards/v43/v43-boot.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -6391,13 +6398,6 @@
         "category": "dash",
         "declared": "dashboards/v43/sourcing/tools.html",
         "resolvedPath": "public/dashboards/v43/sourcing/tools.html",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "dash",
-        "declared": "dashboards/v43/sourcing/tools-legacy.html",
-        "resolvedPath": "public/dashboards/v43/sourcing/tools-legacy.html",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -7971,8 +7971,29 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/unit/action-reference.test.js",
+        "resolvedPath": "tests/unit/action-reference.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/records-reference.test.js",
+        "resolvedPath": "tests/unit/records-reference.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/unit/v43-front-build.test.js",
         "resolvedPath": "tests/unit/v43-front-build.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/r0.test.js",
+        "resolvedPath": "tests/unit/r0.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -8162,6 +8183,20 @@
         "category": "tests",
         "declared": "tests/unit/v43-shipping-boot.test.js",
         "resolvedPath": "tests/unit/v43-shipping-boot.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/shipping-views.test.js",
+        "resolvedPath": "tests/unit/shipping-views.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v43-compact.test.js",
+        "resolvedPath": "tests/unit/v43-compact.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -12269,6 +12304,13 @@
       {
         "feature": "infrastructure",
         "category": "bootstrap",
+        "declared": "bootstrap/v44-front.js",
+        "resolvedPath": "bootstrap/v44-front.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "bootstrap",
         "declared": "bootstrap/security.js",
         "resolvedPath": "bootstrap/security.js",
         "status": "resolved-in-technical-graph"
@@ -14665,6 +14707,13 @@
         "category": "tests",
         "declared": "tests/unit/bootstrap-html-routes.test.js",
         "resolvedPath": "tests/unit/bootstrap-html-routes.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
+        "declared": "tests/unit/v44-front.test.js",
+        "resolvedPath": "tests/unit/v44-front.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44210,6 +44259,10 @@
               {
                 "sourceFileId": "server.js",
                 "targetFile": "middleware/versioned-asset-cache.js"
+              },
+              {
+                "sourceFileId": "tests/unit/v44-front.test.js",
+                "targetFile": "middleware/internal-static-guard.js"
               }
             ]
           }
@@ -50929,6 +50982,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "middleware/internal-static-guard.js",
+                "targetFile": "bootstrap/v44-front.js"
+              },
+              {
                 "sourceFileId": "services/monitoring.js",
                 "targetFile": "utils/logger.js"
               },
@@ -54901,7 +54958,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2647
+        "filesObserved": 2655
       },
       "boutique": {
         "filesObserved": 221,

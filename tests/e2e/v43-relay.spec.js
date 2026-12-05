@@ -34,11 +34,14 @@ test('agent relais affecté : commandes du relais, tri et remise lus, aucune éc
   await expect(page.locator('#app')).toContainText('POSTE RELAIS · KM · AJ01');
   await tab(page, 'Réception & tri');
   await expect(page.locator('#app')).toContainText('KB-TEST-1');
+  await expect(page.locator('#app .v43-nav + .scannerbar')).toBeVisible();
+  await expect(page.locator('#v43OtherActions')).not.toHaveAttribute('open', '');
   await expect(page.locator('#other-actions')).toContainText('Non attesté');
   await tab(page, 'Remise client');
   await expect(page.locator('#other-actions')).toContainText('Sessions de retrait');
   await expect(page.locator('#other-actions [data-projection="non-projete"]').first()).toBeAttached();
   await tab(page, 'Caisse');
+  await expect(page.locator('#app .scannerbar')).toBeHidden();
   await expect(page.locator('#app .v42-head-metrics strong', { hasText: 'Non projeté' })).toHaveCount(3);
   expect(writes).toEqual([]);
 });
@@ -99,12 +102,25 @@ test('gestes de lecture : recherche, dossier client, commande, onglets, reçu, m
 test('garde cash du marché : habilités et destinations finales lus (finance.read) ; compte jamais affiché', async ({ page }) => {
   const custody = { market: { code: 'KM' }, limits: { max_holding_kmf: 500000, market_max_days: 7 }, recipients: [{ full_name: 'Habilité Un', role: 'market_operator', holding_limit_kmf: 100000 }],
     destinations: [{ label: 'Banque KM', kind: 'BANK', currency: 'KMF', status: 'ACTIVE', account_ref: 'SECRET-123' }], can_manage: false };
-  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }), custody });
+  const reads = [];
+  await mountRelay(page, { role: 'market_operator', markets: ['KM'], memberships: [{ market_code: 'KM', capabilities: ['operations.read', 'finance.read'] }], relay: null, api: apiFromRows(rows, { kombox: true }), custody, reads });
   await expect(page.locator('#app')).toContainText('Accueil & information');
   await tab(page, 'Caisse');
   await expect(page.locator('#app')).toContainText('Habilité Un');
   await expect(page.locator('#app')).toContainText('Banque KM');
   await expect(page.locator('#app')).not.toContainText('SECRET-123');
+  expect(reads).toContain('/api/market-delegation/markets/KM/cash-custody');
+  expect(reads).not.toContain('/api/cash/collections');
+  expect(reads).not.toContain('/api/cash/deposits');
+});
+test('admin central : listes cash autorisées, garde déléguée non appelée', async ({ page }) => {
+  const reads = [];
+  await mountRelay(page, { role: 'admin', markets: ['KM'], relay: null, api: apiFromRows(rows, { kombox: true }), reads });
+  await expect(page.locator('#app')).toContainText('Accueil & information');
+  await tab(page, 'Caisse');
+  expect(reads).toContain('/api/cash/collections');
+  expect(reads).toContain('/api/cash/deposits');
+  expect(reads).not.toContain('/api/market-delegation/markets/KM/cash-custody');
 });
 test('lectures V35 refusées (403) : « Non projeté » par marché, jamais zéro ; consultation d\'un scan en lecture pure', async ({ page }) => {
   const writes = [], reads = [];
@@ -215,6 +231,7 @@ test('lot C : attestation de réception (refus puis succès), remise par code et
   };
   await mountRelay(page, { api: apiFromRows(rows, { kombox: true }), writes, reads, onWrite });
   await tab(page, 'Réception & tri');
+  await page.locator('#v43OtherActions > summary').click();
   const rc = page.locator('[data-wform="receiveShipment"]');
   await expect(rc.locator('[name=target] option')).toHaveText(['KM · EXP-TEST-1']);
   await rc.locator('[name=scanned_labels]').fill('LBL-1\nLBL-2');
@@ -277,6 +294,7 @@ test('C19 non-reçu déclaré : tableau de scans vide explicite, portée KOMBOX 
   const writes=[],reads=[];
   await mountRelay(page,{api:apiFromRows(rows,{kombox:true}),writes,reads,onWrite:async()=>({status:200,json:{ok:true}})});
   await tab(page,'Réception & tri');
+  await page.locator("#v43OtherActions > summary").click();
   const f=page.locator('[data-wform="receiveShipment"]');
   await f.locator('[name=box_reference]').fill('KB-TEST-1');
   await f.locator('[name=declare_unreceived]').check();
@@ -291,6 +309,7 @@ test('C21 colis local : refus de contourner l’attestation puis réception cano
   let refused=true;
   await mountRelay(page,{api,writes,reads,onWrite:async()=>refused?{status:409,json:{code:'RELAY_RECEIVE_REQUIRES_SHIPMENT_ATTESTATION',error:'Attestation requise'}}:{status:200,json:{ok:true}}});
   await tab(page,'Réception & tri');
+  await page.locator("#v43OtherActions > summary").click();
   const f=page.locator('[data-wform="receiveParcel"]');
   await f.locator('[name=target]').selectOption('KM|P-LOCAL');
   await f.locator('[name=reason]').selectOption('label_unreadable');

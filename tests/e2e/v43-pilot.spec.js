@@ -31,6 +31,14 @@ test('admin : indicateurs lus sur le serveur, rentabilité = résultat ECO tel q
   const writes = [], reads = [];
   await mountPilot(page, { role: 'admin', markets: ['KM', 'CM'], models, reads, writes });
   const km = models.KM;
+  await expect(page.locator('#main')).toContainText('Comparatif des marchés autorisés');
+  await expect(page.locator('#main .v4-queue tbody tr')).toHaveCount(2);
+  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText(km.name);
+  await expect(page.locator('#main .v4-queue tbody tr').first()).toContainText('Non projeté');
+  await expect(page.locator('#market')).toHaveValue('ALL');
+  expect(reads.filter(u => u.includes('/commerce/'))).toEqual([]);
+  await page.locator('#market').selectOption('KM');
+  await expect(page.locator('#main')).not.toContainText('Comparatif des marchés autorisés');
   await expect(page.locator('#main')).toContainText(km.paid);
   await expect(page.locator('#main')).toContainText(km.result);
   await expect(page.locator('#main')).toContainText(km.cash);
@@ -56,6 +64,28 @@ test('marché refusé par le serveur : « Non projeté », jamais un zéro', asy
   await mountPilot(page, { role: 'admin', markets: ['KM'], models, deny: ['KM'] });
   await expect(page.locator('#main [data-projection="non-projete"]').first()).toBeVisible();
   await expect(page.locator('#main .card')).toHaveCount(0);
+});
+
+test('Pilotage intégré : suit le marché du shell, renvoie le geste de sélection au shell', async ({ page }) => {
+  const reads = [];
+  await mountPilot(page, { role: 'admin', markets: ['KM', 'CM'], models, reads });
+  await expect(page.locator('#main .v4-queue tbody tr')).toHaveCount(2);
+  reads.length = 0;
+  await page.route('http://komerce.test/pilot-parent', route => route.fulfill({ contentType: 'text/html', body:
+    '<iframe id="pilot" src="/dashboards/v43/pilot/index.html"></iframe><script>' +
+    'let selected="CM";function context(){document.querySelector("#pilot").contentWindow.postMessage({type:"km-v43-compact-context",market:{label:"Marché",value:selected,options:[{value:"ALL",text:"Tous"},{value:"KM",text:"KM"},{value:"CM",text:"CM"}]},period:{value:"30 jours",options:[{value:"30 jours",text:"30 jours"}]}},location.origin)}' +
+    'addEventListener("message",e=>{if(e.origin!==location.origin||e.source!==document.querySelector("#pilot").contentWindow)return;if(e.data?.type==="km-v43-compact-ready")context();if(e.data?.type==="km-v43-compact-action"&&e.data.action==="market"){selected=e.data.value;context()}});</script>' }));
+  await page.goto('http://komerce.test/pilot-parent');
+  const frame = page.frameLocator('#pilot');
+  await expect(frame.locator('#market')).toHaveValue('CM');
+  await expect(frame.locator('#main')).toContainText(models.CM.paid);
+  expect(reads.filter(u => u.includes('/market/KM?'))).toEqual([]);
+  await frame.locator('#market').selectOption('ALL');
+  await expect(frame.locator('#main .v4-queue tbody tr')).toHaveCount(2);
+  await page.evaluate(() => { selected = 'KM'; context(); });
+  await expect(frame.locator('#market')).toHaveValue('KM');
+  await expect(frame.locator('#main')).not.toContainText('Comparatif des marchés autorisés');
+  await expect(frame.locator('#main')).toContainText(models.KM.paid);
 });
 
 const results = [];

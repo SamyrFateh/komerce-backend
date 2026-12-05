@@ -5,13 +5,14 @@ const path = require('path');
 const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/', f), 'utf8');
 const el = () => ({ innerHTML: '', dataset: {}, addEventListener: jest.fn(), setAttribute() {} });
 
-async function boot(file, { adapterKey, adapter, viewsKey, views, ids }) {
+async function boot(file, { adapterKey, adapter, viewsKey, views, ids, standalone = false }) {
   const nodes = Object.fromEntries(ids.map(i => [i, el()]));
   const main = el();
   const document = { querySelector: () => main, getElementById: id => nodes[id] || main, addEventListener: jest.fn() };
   const parent = { postMessage: jest.fn() };
   const window = { [adapterKey]: adapter, [viewsKey]: views, parent, addEventListener: jest.fn() };
   const fetch = jest.fn(async () => ({ ok: true, json: async () => ({}) }));
+  if (standalone) window.parent = window;
   new Function('window', 'document', 'fetch', 'console', 'location', read(file))(window, document, fetch, { error() {} }, { origin: 'http://x' });
   await new Promise(r => setImmediate(r));
   return { main, nodes, parent, document, fetch, views, window };

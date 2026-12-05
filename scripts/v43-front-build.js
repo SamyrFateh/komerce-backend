@@ -310,7 +310,6 @@ const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 function b5Page(id,title,subtitle){
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>'
     + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script>'
-    + (['markets','users','providers','docs'].includes(id) ? '<script src="/dashboards/v43/b5-legacy-frame.js"></script>' : '')
     + '<script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';
 }
 for (const [id, value] of Object.entries(b5Outputs)) {
@@ -331,7 +330,6 @@ const purchaseTitle = pagesNode.properties.find(p => (p.key.name || p.key.value)
 writes['purchase/index.html'] = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Achats administratifs</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">'
   + '</head><body><main id="main"><div class="heading"><div class="grow"><h1>'+purchaseTitle[0]+'</h1><div class="sub">'+purchaseTitle[1]+'</div></div></div></main>'
-  + '<script src="/dashboards/v43/b5-legacy-frame.js"></script>'
   + '<script src="/dashboards/v43/purchase/purchase-boot.js"></script></body></html>\n';
 writes['purchase/purchase-boot.js'] = fs.readFileSync(path.join(__dirname,'v43-front','purchase-boot.js'));
 for (const f of ['b5-adapter.js','b5-boot.js','b5-legacy-frame.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
@@ -380,8 +378,11 @@ for (const rel of Object.keys(writes).filter(name => name.endsWith('index.html')
     + '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">'
     + '<script defer src="/dashboards/v43/v43-compact.js"></script></head>');
 }
-for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'sourcing/tools-legacy.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html', 'catalog/index.html']) {
+for (const rel of ['sourcing/index.html', 'sourcing/tools.html', 'finance/index.html', 'markets/index.html', 'users/index.html', 'providers/index.html', 'docs/index.html', 'purchase/index.html', 'catalog/index.html']) {
   require('./lib/v43-sourcing-legacy-layout').assertNoCanonicalAssets(rel, writes[rel]);
+  if (/b5-legacy-frame|sourcing-legacy-panel|tools-legacy\.html/.test(writes[rel])) {
+    throw Error('V43 : montage historique interdit dans ' + rel);
+  }
 }
 for (const [rel, data] of Object.entries(writes)) {
   const p = path.join(OUT, rel);

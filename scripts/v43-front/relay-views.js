@@ -77,7 +77,7 @@
   let H = null;
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
-  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"' + (g ? ' open' : '') + '><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
+  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
   const api = { page, other, tri, pickup, lookupOut, gestures };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

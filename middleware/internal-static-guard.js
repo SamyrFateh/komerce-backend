@@ -28,6 +28,8 @@
  */
 'use strict';
 
+const { v44Enabled } = require('../bootstrap/v44-front');
+
 const INTERNAL_STATIC_EXTENSIONS = /\.(md|txt|exe|sh|py)$/i;
 const INTERNAL_STATIC_DIR_SEGMENTS = new Set([
   'tests', 'docs', 'scripts', 'governance', 'coverage', 'test-results',
@@ -64,6 +66,10 @@ function internalStaticGuard(req, res, next) {
   const raw = String(req.path || '');
   let decoded = raw;
   try { decoded = decodeURIComponent(raw); } catch { /* Express traite l'URL invalide. */ }
+  if (/^\/dashboards\/v44(?:\/|$)/i.test(decoded) &&
+      (!v44Enabled() || decoded !== '/dashboards/v44/bridge/r0.js')) {
+    return res.status(404).end();
+  }
   const v43 = /^\/dashboards\/v43(?:\/|$)/i.test(decoded);
   // Ce middleware précède express.static ; le garde de route HTML est trop tardif.
   if (v43 && process.env.V43_FRONT !== '1') return res.status(404).end();

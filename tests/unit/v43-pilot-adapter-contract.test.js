@@ -62,7 +62,8 @@ const route = (calls, role = 'admin') => async u => {
   calls.push(u);
   if (u.includes('capabilities')) return caps(role);
   const code = /market\/(\w+)/.exec(u)[1];
-  return u.includes('/unified/') ? fx.unified(code, model) : fx.commerce(code, model);
+  const period = Number(new URL(u, 'http://komerce.test').searchParams.get('period') || 30);
+  return u.includes('/unified/') ? fx.unified(code, model, period) : fx.commerce(code, model, period);
 };
 describe('Pilotage V43 : périmètre, refus, Non projeté, lecture seule', () => {
   test('périmètres : admin = marchés de la session ; tout autre rôle (destination absente) : refusé', () => {
@@ -91,6 +92,56 @@ describe('Pilotage V43 : périmètre, refus, Non projeté, lecture seule', () =>
     const s = adapter.build({ ...base, data: { unified: u, commerce: { collected: { available: false, reason: 'no_documented_customer_cash' } } } });
     expect(s.kpis.paid).toBeNull(); expect(s.kpis.result.value).toBeUndefined(); expect(s.kpis.alerts).toBeNull(); expect(s.cash).toBeNull();
   });
+});
+
+test('Pilotage mono-marché : une réponse de marché ou période différente ne s’affiche pas', () => {
+  const base = { caps: caps('admin'), market: 'KM', period: '90 jours' };
+  const good = fx.unified('KM', model, 90), cash = fx.commerce('KM', model, 90);
+  const build = (unified, commerce) => adapter.build({ ...base, data: { unified, commerce } });
+  expect(build(good, cash).cash).toMatchObject({ value: '500', unit: 'KMF' });
+  expect(build(fx.unified('CM', model, 90), cash).kpis).toBeNull();
+  expect(build(fx.unified('KM', model, 30), cash).cash).toBeNull();
+  expect(build(good, fx.commerce('CM', model, 90)).cash).toBeNull();
+  expect(build(good, fx.commerce('KM', model, 30)).cash).toBeNull();
+  expect(build(good, { ...cash, data_quality: { scope_enforced: false } }).cash).toBeNull();
+  expect(build(good, { ...cash, simulation: { scope: 'recipe' } }).cash).toBeNull();
+});
+
+test('comparatif : seules les lectures unifiées autorisées, refus et réponse hors périmètre non projetés', async () => {
+  const calls = [];
+  const session = caps('market_operator', { markets: [
+    { market_code: 'KM', capabilities: ['dashboard.market.read'] },
+    { market_code: 'CM', capabilities: ['dashboard.market.read'] },
+    { market_code: 'CG', capabilities: ['team.read'] },
+  ] });
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    if (url.includes('capabilities')) return session;
+    if (url.includes('/CM?')) { const e = new Error('403'); e.status = 403; throw e; }
+    return fx.unified('KM', model);
+  }, { market: 'ALL', period: '30 jours' });
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/unified/market/CM?period=30']);
+  expect(state.kpis).toBeNull();
+  expect(state.comparison).toEqual([
+    { code: 'KM', name: 'Comores', currency: 'KMF', alerts: { value: '2', unit: 'count' } },
+    { code: 'CM', name: null, currency: null, alerts: null }
+  ]);
+  const wrong = adapter.build({ caps: session, market: 'ALL', period: '30 jours', data: { comparison: { KM: fx.unified('CG', model) } } });
+  expect(wrong.comparison[0].alerts).toBeNull();
+  const wrongPeriod = adapter.build({ caps: session, market: 'ALL', period: '90 jours', data: { comparison: { KM: fx.unified('KM', model) } } });
+  expect(wrongPeriod.comparison[0].alerts).toBeNull();
+});
+
+test('ALL du shell avec un seul marché pilot autorisé : lecture de ce seul marché', async () => {
+  const calls = [];
+  const session = caps('market_operator', { markets: [{ market_code: 'KM', capabilities: ['dashboard.market.read'] }, { market_code: 'CG', capabilities: ['team.read'] }] });
+  const state = await adapter.load(async url => {
+    calls.push(url);
+    if (url.includes('capabilities')) return session;
+    return url.includes('/unified/') ? fx.unified('KM', model) : fx.commerce('KM', model);
+  }, { market: 'ALL', period: '30 jours' });
+  expect(state.market).toBe('KM');
+  expect(calls).toEqual(['/api/market-delegation/session/capabilities', '/api/admin/dashboard/unified/market/KM?period=30', '/api/admin/dashboard/commerce/market/KM?period=30']);
 });
 
 test('le périmètre délégué pilot exige la capacité sur le marché choisi', async () => {

@@ -26,7 +26,7 @@ function buildCatalog({html,js,ast,sourceDir=path.join(__dirname,'../v43-front/c
   if(js!==html.slice(start,html.lastIndexOf('</script>')))throw Error('Catalogue: script différent de la référence gelée');
   const {code,manifest}=assemble(js,ast,sourceDir);
   const boot=fs.readFileSync(path.join(sourceDir,'catalog-boot.js'),'utf8');
-  const page='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Catalogue V43</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">>></head><body><main id="main"></main><div id="other-actions"></div><script src="/dashboards/v43/catalog/catalog-surface.js"></script><script src="/dashboards/v43/b5-legacy-frame.js"></script><script src="/dashboards/v43/catalog/catalog-boot.js"></script></body></html>\n';
+  const page='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Catalogue V43</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css">>></head><body><main id="main"></main><div id="other-actions"></div><script src="/dashboards/v43/catalog/catalog-surface.js"></script><script src="/dashboards/v43/catalog/catalog-boot.js"></script></body></html>\n';
   return {'catalog/index.html':page,'catalog/catalog-surface.js':code,'catalog/catalog-boot.js':boot,'catalog/provenance.json':JSON.stringify({...manifest,referenceSha256:EXPECTED,bootSha256:sha(boot),pageSha256:sha(page)},null,1)+'\n'};
 }
 module.exports={buildCatalog,assemble};

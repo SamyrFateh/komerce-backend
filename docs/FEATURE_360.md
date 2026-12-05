@@ -605,13 +605,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 702 fichier(s) déclaré(s)
+**Implementation** : 707 fichier(s) déclaré(s)
   - dash : 333
   - middleware : 1
   - migrations : 3
   - routes : 29
   - services : 48
-  - tests : 288
+  - tests : 293
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="dashboard"]_
 
@@ -1007,9 +1007,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 406 fichier(s) déclaré(s)
+**Implementation** : 408 fichier(s) déclaré(s)
   - assets : 33
-  - bootstrap : 9
+  - bootstrap : 10
   - ci : 27
   - config : 12
   - db : 16
@@ -1019,7 +1019,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - routes : 1
   - scripts : 115
   - services : 3
-  - tests : 107
+  - tests : 108
   - utils : 5
   - validators : 1
 

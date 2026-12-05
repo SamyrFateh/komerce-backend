@@ -19,6 +19,7 @@
 'use strict';
 
 const path = require('path');
+const { v44Enabled, sendV44Admin } = require('./v44-front');
 const log  = require('../utils/logger').child({ module: 'html-routes' });
 // Ne pas charger auth/db pendant l'enregistrement des routes HTML publiques :
 // plusieurs consommateurs de ce bootstrap n'utilisent jamais la documentation.
@@ -167,7 +168,8 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
 
   // Porte d'entrée commune après login. Les liens métier historiques explicites
   // (y compris les requêtes contextuelles) restent inchangés durant D0.
-  app.get('/admin', (req, res) => {
+  app.get('/admin', (req, res, next) => {
+    if (v44Enabled() && Object.keys(req.query || {}).length === 0) return sendV44Admin(rootDir, res, next);
     if (v43Enabled() && Object.keys(req.query || {}).length === 0) return sendV43Admin(res);
     return sendCanonicalAdmin(res);
   });

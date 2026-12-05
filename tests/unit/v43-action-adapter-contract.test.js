@@ -84,7 +84,7 @@ describe('Alertes V43 : périmètre, refus, Non projeté, lecture seule', () => 
     expect(calls.slice(1).sort()).toEqual(['/api/admin/action-center/market/KM', '/api/admin/action-center/market/KM?status=resolved']);
     expect(s.active.total).toBe(2); expect(s.history.total).toBe(1);
     const E = reader.make(s, { esc: x => x }, 'M'), rows = E.rows();
-    expect(rows.map(r => [r.priority, r.status, r.late, r.age])).toEqual([['Critique', 'Ouvert', true, 'Non projeté'], ['Urgent', 'Ouvert', false, 'Non projeté'], ['À surveiller', 'Résolu', false, 'Non projeté']]);
+    expect(rows.map(r => [r.priority, r.status, r.age])).toEqual([['Critique', 'Ouvert', 'Non projeté'], ['Urgent', 'Ouvert', 'Non projeté'], ['À surveiller', 'Résolu', 'Non projeté']]);
     expect(E.owner('customs')).toBe('Transitaire'); expect(E.owner(null)).toBe('Non projeté'); expect(E.post({})).toBe('Non projeté');
     // liste tronquée par la pagination : total serveur (En cours) ou « Non projeté » (jamais le nombre de lignes chargées)
     const part = { ...s, active: { total: 120, rows: s.active.rows } };

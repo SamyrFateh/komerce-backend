@@ -37,6 +37,7 @@ test.each([
   await new Promise(setImmediate);
   expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/market-delegation/session/capabilities', endpoint]);
   expect(main.innerHTML).toContain('Liste');
+  expect(main.innerHTML).not.toContain('G01 · Observer avant création');
 });
 
 test('le raccourci de signal ouvre uniquement une commande dans le contexte opérations autorisé',async()=>{

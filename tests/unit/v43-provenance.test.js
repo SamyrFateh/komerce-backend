@@ -248,7 +248,13 @@ describe('Alertes & exceptions V43 : rendu extrait de la référence, modèle si
     const E = reader.make(S, h, 'Comores'); const ref = globalThis.V43ActionReference(E);
     let out = ref.body();
     expect(out).toContain('2 exception(s) · En cours'); expect(out).toContain('KSG-000001'); expect(out).toContain('Transitaire'); expect(out).not.toMatch(/INC-|4 j|6 h/);
-    E.tab = 'En retard'; out = globalThis.V43ActionReference(E).body(); expect(out).toContain('1 exception(s) · En retard'); expect(out).not.toContain('KSG-000002');
+    for (const tab of ['En retard', 'Déléguées']) {
+      E.tab = tab;
+      out = globalThis.V43ActionReference(E).body();
+      expect(out).toContain('Non projeté : aucun indicateur serveur pour ce filtre.');
+      expect(out).not.toContain('KSG-000001');
+      expect(out).not.toContain('KSG-000002');
+    }
     const none = reader.make({ ...S, active: null, history: null }, h, 'Comores'); expect(none.count('En cours', 0)).toBe('Non projeté');
   });
 });
