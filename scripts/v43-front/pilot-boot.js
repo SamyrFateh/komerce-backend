@@ -9,7 +9,7 @@
   };
   const denied = () => { main.innerHTML = '<section class="panel" data-v43-denied><h2>Pilotage non disponible</h2><p class="muted">Ce rôle ou ce marché n’a pas accès au pilotage.</p></section>'; };
   const embedded = window.parent !== window;
-  let state = null, requested = null, sequence = 0, controller = null;
+  let state = null, requested = null, sequence = 0, controller = null, hasRead = false;
   const loading = () => {
     state = null;
     delete main.dataset.compactMarket;
@@ -33,11 +33,13 @@
       state = next;
       main.dataset.compactMarket = state.market;
       window.V43PilotViews.render(main, state);
+      hasRead = true;
     } catch (err) {
       if (run !== sequence) return;
       requested = null;
       if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
-      main.innerHTML = '<section class="panel"><h2>Lecture impossible</h2><p class="muted">Les lectures du pilotage ne sont pas disponibles pour le moment. Aucune valeur n’est affichée.</p></section>';
+      // Le shell connaît le marqueur d'indisponibilité après relecture. Le libellé reste distinct d'un refus d'autorisation (401/403).
+      main.innerHTML = '<section class="panel" data-v43-read-error' + (hasRead ? ' data-v43-denied' : '') + '><h2>Lecture impossible</h2><p class="muted">Les lectures du pilotage ne sont pas disponibles pour le moment. Aucune valeur n’est affichée.</p></section>';
       console.error('v43-pilot', err);
     }
   }
