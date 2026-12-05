@@ -24,7 +24,8 @@ const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PHASE_'+code)};
 function plan(title){
  check(typeof title==='string'&&title.startsWith(PREFIX),'TITLE_INVALID');
  const phase=title.slice(PREFIX.length);
- if(phase==='logistics')return LOGISTICS.slice();
+ if(phase==='logistics')return ['prequalify-cash',...LOGISTICS];
+ if(phase==='prequalify-cash')return [phase];
  if(phase==='cash')return CASH.slice();
  check(MODES.includes(phase),'MODE_INVALID');
  return [phase];
@@ -34,6 +35,7 @@ function proofFor(mode,env){
  'carrier-accept':env.G6_V44_R4_ACCEPTED_PROOF_REF}[mode];
 }
 function verdict(mode){
+ if(mode==='prequalify-cash')return 'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY';
  if(mode==='qualify')return 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY';
  if(mode==='scan-handover')return 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS';
  if(mode==='transition-handover')return 'V44_R4_M01_HUB_HANDOVER_API_PG_PASS';

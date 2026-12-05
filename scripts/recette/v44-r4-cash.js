@@ -28,15 +28,17 @@ function payload(step,destination,amount){
  if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:PROOF};
  return {controlled_kmf:amount};
 }
-async function cashSnapshot(db,c,destination,completed){
+async function cashSnapshot(db,c,destination,completed,prePickup=false){
+ check(!prePickup||completed===0,'PREQUAL_PHASE_INVALID');
  const rows=(await db.query(
   "SELECT cc.id,cc.amount_kmf,cc.collected_by,cc.relais_id,m.id AS market_id,o.user_id "+
   "FROM cash_collections cc JOIN orders o ON o.id=cc.order_id JOIN markets m ON m.id=o.market_id "+
   "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
   "WHERE o.id=$1 AND o.reference='KZSJS56' AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
-  "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 AND m.code='KM' "+
+  (prePickup?"AND o.status NOT IN ('cancelled','refunded','collected') AND p.status='preparation' AND pi.qty_shipped=0 AND pi.qty_received=0 AND pi.qty_collected=0 ":
+    "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 ")+"AND m.code='KM' "+
   "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
-  "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')=1",
+  "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')="+(prePickup?'0':'1'),
   [c.order_id,c.parcel_id])).rows;
  check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
  const collection=rows[0],amount=Number(collection.amount_kmf);
@@ -159,4 +161,35 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
   actor_id:actor.id,amount_kmf:amount,balance_kmf:after.balance,state:step.state,operation_key:key,
   external_payment_executed:false,order_payment_repeated:false};
 }
-module.exports={cash,cashSnapshot,payload,STEPS};
+async function prequalifyCash({db,browser,checkpoint,runtime,destination,login}){
+ check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
+ const before=await cashSnapshot(db,checkpoint,destination,0,true),actors=[];
+ const prefixes={agent_relais:'E2E_AGENT_RELAIS_',finance:'E2E_FINANCE_',admin:'E2E_ADMIN_'};
+ for(const step of STEPS){
+  await runtime();
+  const {ctx,page,blocked}=await login(browser,prefixes[step.role],step.role);
+  try{
+   const actor=await readJson(page,'/api/auth/me'),authority=await readJson(page,API+'/custody/actions');
+   check(UUID.test(actor.id||'')&&actor.role===step.role&&authority.market==='KM'&&
+    authority.actor?.id===actor.id&&authority.actor.role===actor.role&&authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED');
+   check(!actors.some(a=>a.id===actor.id)&&(step.role==='agent_relais'?actor.id===before.collection.collected_by:actor.id!==before.collection.collected_by),'INDEPENDENT_ACTOR_REQUIRED');
+   const workspace=await readJson(page,API);
+   check(workspace.scope?.code==='KM'&&Array.isArray(workspace.custody?.transfers),'WORKSPACE_SCOPE');
+   if(step.role==='agent_relais'){
+    const targets=(workspace.custody.destinations||[]).filter(d=>d.id===destination&&d.status==='ACTIVE'&&d.currency==='KMF');
+    check(targets.length===1,'DESTINATION_NOT_OFFERED');
+   }
+   const navigation=await page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
+   check(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','NATIVE_CASH_UNAVAILABLE');
+   await page.locator('[data-v44-custody]').waitFor({state:'visible',timeout:25000});
+   check(blocked.length===0,'UNEXPECTED_UI_WRITE');
+   actors.push({id:actor.id,role:actor.role,authority:step.authority});
+  }finally{await ctx.close()}
+ }
+ await runtime();
+ check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0,true),before),'PREQUAL_CASH_DRIFT');
+ return {verdict:'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY',step:'prequalify-cash',checkpoint,
+  collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
+  isolated_cash:true,db_write:false,business_write:false};
+}
+module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS};

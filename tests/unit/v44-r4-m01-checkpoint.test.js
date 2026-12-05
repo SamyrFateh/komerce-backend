@@ -220,7 +220,8 @@ test('R4 cash refuses missing paid-and-collected M01 before custody reads',async
 test('R4 workflow runs the full logistics block, then pickup and cash, never an R1 step',()=>{
  const {plan,MODES}=require('../../scripts/recette/v44-r4-run-phase');
  const prefix='[staging-op] v44-r4-M01-KZSJS56 ';
- expect(plan(prefix+'logistics')).toEqual(MODES.slice(0,16));
+ expect(plan(prefix+'logistics')).toEqual(['prequalify-cash',...MODES.slice(0,16)]);
+ expect(plan(prefix+'prequalify-cash')).toEqual(['prequalify-cash']);
  expect(plan(prefix+'pickup')).toEqual(['pickup']);
  expect(plan(prefix+'cash')).toEqual(['cash-declare','cash-receive','cash-control']);
  expect(plan(prefix+'carrier-departed')).toEqual(['carrier-departed']);
@@ -241,4 +242,13 @@ test('OTP fixture requires explicit owner pickup phase on pinned staging order',
  const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 pickup',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',G6_CANONICAL_ORDER_ID:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',G6_V44_R4_MODE:'pickup'};
  expect(fixtureAllowed(env)).toBe(true);
  for(const patch of [{KOMERCE_ENV:'production'},{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 logistics'},{G6_CANONICAL_ORDER_ID:'other'},{G6_V44_R4_MODE:'qualify'}])expect(fixtureAllowed({...env,...patch})).toBe(false);
+});
+
+test('R4 prequalification cash stops if the original paid shipment is absent',async()=>{
+ const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
+ const db={query:jest.fn().mockResolvedValue({rows:[]})};
+ await expect(cashSnapshot(db,checkpoint,id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ expect(db.query.mock.calls[0][0]).toContain("p.status='preparation'");
+ expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
+ expect(db.query).toHaveBeenCalledTimes(1);
 });
