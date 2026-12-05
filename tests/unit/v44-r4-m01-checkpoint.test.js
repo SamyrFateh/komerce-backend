@@ -32,7 +32,7 @@ test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation ab
   await expect(qualifyPostgres(db, checkpoint)).resolves.toBeUndefined();
   expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
   expect(db.query.mock.calls[0][1]).toEqual([
-    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null,
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0,
   ]);
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
@@ -80,10 +80,29 @@ test('la transition réclame le scan du bon acteur et refuse un payload de trans
   const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
   await qualifyPostgres(db, checkpoint, prior);
   expect(db.query.mock.calls[0][0]).toContain("c.event_type = 'HUB_HANDOVER' AND c.proof_ref = $10 AND c.actor_id = $11::uuid");
-  expect(db.query.mock.calls[0][1].slice(-2)).toEqual([prior.proof_ref, prior.actor_id]);
+  expect(db.query.mock.calls[0][1].slice(9, 11)).toEqual([prior.proof_ref, prior.actor_id]);
   const body = { to_stage: 'handed_over', forwarder_name: 'Transitaire M01', transport_mode: 'air', proof_ref: 'PREUVE-REMISE' };
   const request = payload => ({ method: () => 'POST', postDataJSON: () => payload });
   expect(acceptHandoverPost(request({ ...body }), body, false)).toBe(true);
   expect(acceptHandoverPost(request({ ...body, transport_mode: 'sea' }), body, false)).toBe(false);
   expect(acceptHandoverPost(request(body), body, true)).toBe(false);
+});
+
+test('la prise en charge conserve la remise Hub et exige un acteur transitaire distinct', async () => {
+  const handed = { ...checkpoint, stage: 'handed_over' };
+  const scan = { actor_id: id(6), proof_ref: 'PREUVE-HUB' };
+  const accepted = { actor_id: id(7), proof_ref: 'PREUVE-TRANSITAIRE' };
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
+  await qualifyPostgres(db, handed, scan);
+  expect(db.query.mock.calls[0][1].slice(-5)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1]);
+  const api = {
+    shipment: { id: id(4), reference: 'INT-1', stage: 'handed_over' },
+    hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
+      contents: [{ order_ref: 'KZSJS56', purchase_order_id: checkpoint.po_id, quantity: 1 }] }],
+    box_journey: { boxes: [{ unit_id: id(1), reference: 'KB-1', status: { key: 'carrier_accepted' },
+      proofs: [{ event_type: 'HUB_HANDOVER', ...scan }, { event_type: 'CARRIER_ACCEPTED', ...accepted }] }] },
+  };
+  expect(() => qualifyApi(api, handed, scan, accepted)).not.toThrow();
+  api.box_journey.boxes[0].proofs[1].actor_id = scan.actor_id;
+  expect(() => qualifyApi(api, handed, scan, { ...accepted, actor_id: scan.actor_id })).toThrow('API_CARRIER_PROOF_DRIFT');
 });

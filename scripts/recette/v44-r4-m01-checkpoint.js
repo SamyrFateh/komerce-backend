@@ -41,6 +41,7 @@ function checkpointFromR1(report) {
 }
 
 async function qualifyPostgres(db, checkpoint, scan = null) {
+  const handed = checkpoint.stage === 'handed_over';
   const { rows } = await db.query(
     `SELECT p.status::text AS parcel_status, place.quantity
        FROM orders o
@@ -59,8 +60,8 @@ async function qualifyPostgres(db, checkpoint, scan = null) {
         AND o.reference = $7 AND b.reference = $8 AND s.reference = $9
         AND m.code = 'KM' AND o.simulation_scope = 'G6-BUYER' AND o.payment_status = 'paid'
         AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = 1 AND po.status = 'confirmed'
-        AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = 'hub_ready' AND s.hub_draft IS TRUE
-        AND p.status = 'preparation' AND pi.qty_shipped = 0
+        AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = $12 AND s.hub_draft IS TRUE
+        AND p.status = $13 AND pi.qty_shipped = $14
         AND (SELECT count(*) FROM international_shipment_hub_units l WHERE l.shipment_id = s.id) = 1
         AND (SELECT count(*) FROM hub_box_effective_placements e WHERE e.box_unit_id = b.id) = 1
         AND (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) = 1
@@ -74,12 +75,12 @@ async function qualifyPostgres(db, checkpoint, scan = null) {
         ))
         AND NOT EXISTS (SELECT 1 FROM international_shipment_relay_receipts r WHERE r.shipment_id = s.id)`,
     [checkpoint.order_id, checkpoint.po_id, checkpoint.box_id, checkpoint.shipment_id, checkpoint.allocation_id,
-      checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null],
+      checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0],
   );
   requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
 }
 
-function qualifyApi(result, checkpoint, scan) {
+function qualifyApi(result, checkpoint, scan, accepted) {
   const shipment = result?.shipment;
   const boxes = result?.box_journey?.boxes;
   const units = result?.hub_units;
@@ -91,12 +92,17 @@ function qualifyApi(result, checkpoint, scan) {
     contents[0].order_ref === REFERENCE && contents[0].purchase_order_id === checkpoint.po_id &&
     contents[0].quantity === 1 && Array.isArray(boxes) && boxes.length === 1 &&
     boxes[0].unit_id === checkpoint.box_id && boxes[0].reference === checkpoint.box_ref &&
-    boxes[0].status?.key === (scan ? 'hub_handed_over' : 'not_started') && Array.isArray(boxes[0].proofs) &&
-    boxes[0].proofs.length === (scan ? 1 : 0), 'V44_R4_API_CHECKPOINT_DRIFT');
+    boxes[0].status?.key === (accepted ? 'carrier_accepted' : scan ? 'hub_handed_over' : 'not_started') && Array.isArray(boxes[0].proofs) &&
+    boxes[0].proofs.length === (accepted ? 2 : scan ? 1 : 0), 'V44_R4_API_CHECKPOINT_DRIFT');
   if (scan) {
     const [proof] = boxes[0].proofs;
     requireProof(proof.event_type === 'HUB_HANDOVER' && proof.actor_id === scan.actor_id &&
       proof.proof_ref === scan.proof_ref, 'V44_R4_API_SCAN_PROOF_DRIFT');
+  }
+  if (accepted) {
+    const [, proof] = boxes[0].proofs;
+    requireProof(proof.event_type === 'CARRIER_ACCEPTED' && proof.actor_id === accepted.actor_id &&
+      proof.proof_ref === accepted.proof_ref && proof.actor_id !== scan.actor_id, 'V44_R4_API_CARRIER_PROOF_DRIFT');
   }
 }
 
@@ -130,18 +136,18 @@ async function exactHandoverPost({ page, endpoint, button, body, blocked }) {
   } finally { await page.unroute(endpoint, handler); }
 }
 
-async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked, proofRef }) {
+async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked, proofRef, scan = null, actorId }) {
   const { humanFill, humanCheck } = require('./canonical/actors/human-gestures');
   const { rows: labels } = await db.query(
     "SELECT id, short_alias FROM hub_scan_labels WHERE physical_unit_id = $1 AND target_type = 'COMBOX'",
     [checkpoint.box_id],
   );
   requireProof(labels.length === 1 && /^[A-HJ-NP-Z2-9]{8}$/.test(labels[0].short_alias), 'V44_R4_BOX_LABEL_SCOPE');
-  const body = { event_type: 'HUB_HANDOVER', qr_code: labels[0].short_alias, confirmed: true, proof_ref: proofRef };
+  const body = { event_type: scan ? 'CARRIER_ACCEPTED' : 'HUB_HANDOVER', qr_code: labels[0].short_alias, confirmed: true, proof_ref: proofRef };
   await humanFill(page, form.locator('[name="qr_code"]'), body.qr_code);
   await humanFill(page, form.locator('[name="proof_ref"]'), proofRef);
   await humanCheck(page, form.locator('[name="confirmed"]'));
-  await qualifyPostgres(db, checkpoint);
+  await qualifyPostgres(db, checkpoint, scan);
   await runtime();
   requireProof(blocked.length === 0, 'V44_R4_UNEXPECTED_UI_WRITE');
 
@@ -155,14 +161,14 @@ async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked,
   const { rows } = await db.query(
     `SELECT scan.actor_id, scan.proof_ref, scan.label_id, scan.event_type, shipment.stage
        FROM hub_box_custody_scans scan JOIN international_shipments shipment ON shipment.id = scan.shipment_id
-      WHERE scan.shipment_id = $1 AND scan.box_unit_id = $2`, [checkpoint.shipment_id, checkpoint.box_id],
+      WHERE scan.shipment_id = $1 AND scan.box_unit_id = $2 AND scan.event_type = $3`, [checkpoint.shipment_id, checkpoint.box_id, body.event_type],
   );
   requireProof(rows.length === 1 && UUID.test(rows[0].actor_id || '') && rows[0].proof_ref === proofRef &&
-    rows[0].label_id === labels[0].id && rows[0].event_type === body.event_type && rows[0].stage === 'hub_ready',
+    rows[0].label_id === labels[0].id && rows[0].event_type === body.event_type && rows[0].stage === checkpoint.stage && (!scan || (rows[0].actor_id === actorId && actorId !== scan.actor_id)),
   'V44_R4_SCAN_PG_PROOF_DRIFT');
   const response = await page.request.get(url, { maxRedirects: 0 });
   requireProof(response.status() === 200 && blocked.length === 0, 'V44_R4_SCAN_API_REREAD_REFUSED');
-  qualifyApi(await response.json(), checkpoint, rows[0]);
+  qualifyApi(await response.json(), checkpoint, scan || rows[0], scan ? rows[0] : null);
   return { event_type: rows[0].event_type, actor_id: rows[0].actor_id, proof_ref: proofRef };
 }
 
@@ -230,6 +236,23 @@ async function transitionHandover({ page, db, checkpoint, url, runtime, blocked,
   return { stage: 'handed_over', parcel_ref: row.parcel_reference, actor_id: row.actor_id, proof_ref: body.proof_ref };
 }
 
+async function openCarrier(page, checkpoint) {
+  const { humanFill, humanSelect, humanClick } = require('./canonical/actors/human-gestures');
+  const market = page.locator('#market');
+  await market.locator('option[value="KM"]').waitFor({ state: 'attached' });
+  if (await market.inputValue() !== 'KM') await humanSelect(page, market, 'KM');
+  const reader = page.locator('[data-wform="readJourney"]');
+  await humanFill(page, reader.locator('[name="reference"]'), checkpoint.shipment_ref);
+  await humanClick(page, reader.locator('[data-w="readJourney"]'));
+  const box = page.locator('[data-carrier-box=' + JSON.stringify(checkpoint.box_ref) + ']');
+  await box.waitFor({ timeout: 25000 });
+  const form = page.locator('[data-wform="boxScan"]');
+  requireProof(await form.locator('[name="reference"]').inputValue() === checkpoint.shipment_ref &&
+    await market.inputValue() === 'KM', 'V44_R4_CARRIER_SCOPE_DRIFT');
+  await humanSelect(page, form.locator('[name="event_type"]'), 'CARRIER_ACCEPTED');
+  return form;
+}
+
 async function main(env = process.env) {
   requireProof(env.GITHUB_REPOSITORY === 'SamyrFateh/komerce-backend' && env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER &&
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
@@ -239,7 +262,8 @@ async function main(env = process.env) {
   const mode = env.G6_V44_R4_MODE || 'qualify';
   const proofRef = env.G6_V44_R4_PROOF_REF;
   const transfer = mode === 'transition-handover';
-  requireProof(mode === 'qualify' || (['scan-handover', 'transition-handover'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  const carrier = mode === 'carrier-accept';
+  requireProof(mode === 'qualify' || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -247,8 +271,10 @@ async function main(env = process.env) {
   requireProof(!transfer || (forwarder.length >= 2 && forwarder.length <= 180 &&
     ['sea', 'air'].includes(transportMode) && REF.test(scanProof || '') && scanProof.length >= 3),
   'V44_R4_TRANSITION_INPUT_INVALID');
+  requireProof(!carrier || (REF.test(scanProof || '') && scanProof.length >= 3), 'V44_R4_CARRIER_INPUT_INVALID');
   const report = JSON.parse(readFileSync(env.G6_V44_R1_REPORT, 'utf8'));
-  const checkpoint = checkpointFromR1(report);
+  const r1 = checkpointFromR1(report);
+  const checkpoint = carrier ? { ...r1, stage: 'handed_over' } : r1;
   const db = require('../../db');
   const { chromium } = require('playwright');
   const { login } = require('./g6-hub-commitment-chromium');
@@ -260,19 +286,35 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
-    const previousScan = transfer ? await priorScan(db, checkpoint, scanProof) : null;
+    const previousScan = transfer || carrier ? await priorScan(db, checkpoint, scanProof) : null;
     await qualifyPostgres(db, checkpoint, previousScan);
     browser = await chromium.launch({ headless: true });
-    const { page, blocked } = await login(browser, 'E2E_AGENT_HUB_', { readOnly: true });
+    const { page, blocked } = carrier
+      ? await require('./g6-canonical-forwarder-chromium').login(browser)
+      : await login(browser, 'E2E_AGENT_HUB_', { readOnly: true });
     const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(checkpoint.shipment_ref);
     const response = await page.request.get(url, { maxRedirects: 0 });
     requireProof(response.status() === 200 && blocked.length === 0, 'V44_R4_API_READ_REFUSED');
     qualifyApi(await response.json(), checkpoint, previousScan);
     const entry = new URL('/admin', BASE);
-    entry.hash = new URLSearchParams({ shippingMarket: 'KM', shipment: checkpoint.shipment_ref }).toString();
+    if (!carrier) entry.hash = new URLSearchParams({ shippingMarket: 'KM', shipment: checkpoint.shipment_ref }).toString();
     const navigation = await page.goto(entry.href, { waitUntil: 'domcontentloaded' });
     requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0',
       'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+    if (carrier) {
+      const me = await page.request.get('/api/auth/me', { maxRedirects: 0 });
+      const actor = await me.json();
+      requireProof(me.ok() && actor.role === 'agent_transitaire' && UUID.test(actor.id || '') &&
+        actor.id !== previousScan.actor_id, 'V44_R4_CARRIER_IDENTITY_INVALID');
+      const form = await openCarrier(page, checkpoint);
+      const accepted = await scanHandover({
+        page, form, db, checkpoint, url, runtime, blocked, proofRef, scan: previousScan, actorId: actor.id,
+      });
+      await runtime();
+      console.log(JSON.stringify({ verdict: 'V44_R4_M01_CARRIER_ACCEPTED_API_PG_PASS', accepted,
+        sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: REFERENCE, checkpoint }));
+      return;
+    }
     const handover = page.locator('[data-wform="boxScan"]');
     await handover.waitFor({ timeout: 25000 });
     requireProof(await handover.locator('[name="reference"]').inputValue() === checkpoint.shipment_ref &&
