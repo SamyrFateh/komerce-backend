@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverScan } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost } = require('../../scripts/recette/v44-r4-m01-checkpoint');
 const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
 const checkpoint = {
   order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
@@ -32,7 +32,7 @@ test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation ab
   await expect(qualifyPostgres(db, checkpoint)).resolves.toBeUndefined();
   expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
   expect(db.query.mock.calls[0][1]).toEqual([
-    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1',
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null,
   ]);
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
@@ -55,11 +55,11 @@ test('la lecture API confirme le même manifeste et refuse une remise déjà ent
 test('le premier scan autorise un seul POST dont le corps correspond exactement', () => {
   const body = { event_type: 'HUB_HANDOVER', qr_code: 'ABCD2345', confirmed: true, proof_ref: 'PREUVE-1' };
   const request = (method, payload) => ({ method: () => method, postDataJSON: () => payload });
-  expect(acceptHandoverScan(request('POST', { ...body }), body, false)).toBe(true);
-  expect(acceptHandoverScan(request('POST', body), body, true)).toBe(false);
-  expect(acceptHandoverScan(request('POST', { ...body, qr_code: 'WRONG' }), body, false)).toBe(false);
-  expect(acceptHandoverScan(request('POST', { ...body, extra: true }), body, false)).toBe(false);
-  expect(acceptHandoverScan(request('GET', body), body, false)).toBe(false);
+  expect(acceptHandoverPost(request('POST', { ...body }), body, false)).toBe(true);
+  expect(acceptHandoverPost(request('POST', body), body, true)).toBe(false);
+  expect(acceptHandoverPost(request('POST', { ...body, qr_code: 'WRONG' }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request('POST', { ...body, extra: true }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request('GET', body), body, false)).toBe(false);
 });
 
 test('la relecture du scan exige la preuve et l’acteur attestés par PostgreSQL', () => {
@@ -73,4 +73,17 @@ test('la relecture du scan exige la preuve et l’acteur attestés par PostgreSQ
   };
   expect(() => qualifyApi(api, checkpoint, scan)).not.toThrow();
   expect(() => qualifyApi(api, checkpoint, { ...scan, actor_id: id(7) })).toThrow('API_SCAN_PROOF_DRIFT');
+});
+
+test('la transition réclame le scan du bon acteur et refuse un payload de transport différent', async () => {
+  const prior = { actor_id: id(6), proof_ref: 'PREUVE-SCAN' };
+  const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
+  await qualifyPostgres(db, checkpoint, prior);
+  expect(db.query.mock.calls[0][0]).toContain("c.event_type = 'HUB_HANDOVER' AND c.proof_ref = $10 AND c.actor_id = $11::uuid");
+  expect(db.query.mock.calls[0][1].slice(-2)).toEqual([prior.proof_ref, prior.actor_id]);
+  const body = { to_stage: 'handed_over', forwarder_name: 'Transitaire M01', transport_mode: 'air', proof_ref: 'PREUVE-REMISE' };
+  const request = payload => ({ method: () => 'POST', postDataJSON: () => payload });
+  expect(acceptHandoverPost(request({ ...body }), body, false)).toBe(true);
+  expect(acceptHandoverPost(request({ ...body, transport_mode: 'sea' }), body, false)).toBe(false);
+  expect(acceptHandoverPost(request(body), body, true)).toBe(false);
 });

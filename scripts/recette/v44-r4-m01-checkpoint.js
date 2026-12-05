@@ -3,8 +3,8 @@
  * @domain logistics
  * @layer test
  * @owner backend-core
- * @purpose Qualify the exact R1 M01 checkpoint and optionally attest its first Hub scan through V44.
- * @db-read orders, order_items, markets, purchase_orders, purchase_lines, hub_purchase_allocations, hub_box_effective_placements, hub_physical_units, international_shipments, international_shipment_hub_units, parcels, parcel_items, hub_box_custody_scans, international_shipment_relay_receipts, hub_scan_labels, cash_collections, cash_confirmation_controls
+ * @purpose Qualify the exact R1 M01 checkpoint and attest the Hub scan and handover through V44.
+ * @db-read orders, order_items, markets, purchase_orders, purchase_lines, hub_purchase_allocations, hub_box_effective_placements, hub_physical_units, international_shipments, international_shipment_hub_units, parcels, parcel_items, parcel_events, international_shipment_events, hub_box_custody_scans, international_shipment_relay_receipts, hub_scan_labels, cash_collections, cash_confirmation_controls
  * @db-write none
  * @impact-areas logistics, staging-only
  */
@@ -40,7 +40,7 @@ function checkpointFromR1(report) {
   return checkpoint;
 }
 
-async function qualifyPostgres(db, checkpoint) {
+async function qualifyPostgres(db, checkpoint, scan = null) {
   const { rows } = await db.query(
     `SELECT p.status::text AS parcel_status, place.quantity
        FROM orders o
@@ -59,17 +59,22 @@ async function qualifyPostgres(db, checkpoint) {
         AND o.reference = $7 AND b.reference = $8 AND s.reference = $9
         AND m.code = 'KM' AND o.simulation_scope = 'G6-BUYER' AND o.payment_status = 'paid'
         AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = 1 AND po.status = 'confirmed'
-        AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = 'hub_ready'
+        AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = 'hub_ready' AND s.hub_draft IS TRUE
         AND p.status = 'preparation' AND pi.qty_shipped = 0
         AND (SELECT count(*) FROM international_shipment_hub_units l WHERE l.shipment_id = s.id) = 1
         AND (SELECT count(*) FROM hub_box_effective_placements e WHERE e.box_unit_id = b.id) = 1
         AND (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) = 1
         AND (SELECT count(*) FROM cash_collections c WHERE c.order_id = o.id) = 1
         AND (SELECT count(*) FROM cash_confirmation_controls c WHERE c.order_id = o.id AND c.state = 'CONFIRMED') = 1
-        AND NOT EXISTS (SELECT 1 FROM hub_box_custody_scans c WHERE c.shipment_id = s.id OR c.box_unit_id = b.id)
+        AND (SELECT count(*) FROM hub_box_custody_scans c WHERE c.shipment_id = s.id OR c.box_unit_id = b.id)
+          = CASE WHEN $10::text IS NULL THEN 0 ELSE 1 END
+        AND ($10::text IS NULL OR EXISTS (
+          SELECT 1 FROM hub_box_custody_scans c WHERE c.shipment_id = s.id AND c.box_unit_id = b.id
+            AND c.event_type = 'HUB_HANDOVER' AND c.proof_ref = $10 AND c.actor_id = $11::uuid
+        ))
         AND NOT EXISTS (SELECT 1 FROM international_shipment_relay_receipts r WHERE r.shipment_id = s.id)`,
     [checkpoint.order_id, checkpoint.po_id, checkpoint.box_id, checkpoint.shipment_id, checkpoint.allocation_id,
-      checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref],
+      checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null],
   );
   requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
 }
@@ -95,14 +100,38 @@ function qualifyApi(result, checkpoint, scan) {
   }
 }
 
-function acceptHandoverScan(request, body, alreadySent) {
+function acceptHandoverPost(request, body, alreadySent) {
   if (alreadySent || request.method() !== 'POST') return false;
   try { return isDeepStrictEqual(request.postDataJSON(), body); }
   catch { return false; }
 }
 
+async function exactHandoverPost({ page, endpoint, button, body, blocked }) {
+  const { humanClick } = require('./canonical/actors/human-gestures');
+  let sent = false;
+  const handler = async route => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fallback();
+    if (!acceptHandoverPost(request, body, sent)) {
+      blocked.push({ method: request.method(), path: new URL(request.url()).pathname });
+      return route.abort('blockedbyclient');
+    }
+    sent = true;
+    return route.continue();
+  };
+  await page.route(endpoint, handler);
+  try {
+    const responsePromise = page.waitForResponse(response => response.url() === endpoint &&
+      response.request().method() === 'POST', { timeout: 30000 });
+    const [response] = await Promise.all([responsePromise, humanClick(page, button)]);
+    const json = await response.json();
+    requireProof(sent && response.ok() && json.ok === true && blocked.length === 0, 'V44_R4_HANDOVER_HTTP_UNCONFIRMED');
+    return { status: response.status(), result: json.result };
+  } finally { await page.unroute(endpoint, handler); }
+}
+
 async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked, proofRef }) {
-  const { humanFill, humanCheck, humanClick } = require('./canonical/actors/human-gestures');
+  const { humanFill, humanCheck } = require('./canonical/actors/human-gestures');
   const { rows: labels } = await db.query(
     "SELECT id, short_alias FROM hub_scan_labels WHERE physical_unit_id = $1 AND target_type = 'COMBOX'",
     [checkpoint.box_id],
@@ -116,28 +145,12 @@ async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked,
   await runtime();
   requireProof(blocked.length === 0, 'V44_R4_UNEXPECTED_UI_WRITE');
 
-  const endpoint = BASE + url + '/box-scan';
-  let sent = false;
-  const handler = async route => {
-    const request = route.request();
-    if (request.method() !== 'POST') return route.fallback();
-    if (!acceptHandoverScan(request, body, sent)) {
-      blocked.push({ method: request.method(), path: new URL(request.url()).pathname });
-      return route.abort('blockedbyclient');
-    }
-    sent = true;
-    return route.continue();
-  };
-  await page.route(endpoint, handler);
-  try {
-    const responsePromise = page.waitForResponse(response => response.url() === endpoint &&
-      response.request().method() === 'POST', { timeout: 30000 });
-    const [response] = await Promise.all([responsePromise, humanClick(page, form.locator('[data-w="boxScan"]'))]);
-    const json = await response.json();
-    requireProof(sent && response.status() === 201 && json.ok === true && json.result?.confirmed === true &&
-      json.result.event_type === body.event_type && json.result.box_unit_id === checkpoint.box_id &&
-      json.result.shipment_reference === checkpoint.shipment_ref, 'V44_R4_SCAN_HTTP_UNCONFIRMED');
-  } finally { await page.unroute(endpoint, handler); }
+  const { status, result } = await exactHandoverPost({
+    page, endpoint: BASE + url + '/box-scan', button: form.locator('[data-w="boxScan"]'), body, blocked,
+  });
+  requireProof(status === 201 && result?.confirmed === true && result.event_type === body.event_type &&
+    result.box_unit_id === checkpoint.box_id && result.shipment_reference === checkpoint.shipment_ref,
+  'V44_R4_SCAN_HTTP_UNCONFIRMED');
 
   const { rows } = await db.query(
     `SELECT scan.actor_id, scan.proof_ref, scan.label_id, scan.event_type, shipment.stage
@@ -153,6 +166,70 @@ async function scanHandover({ page, form, db, checkpoint, url, runtime, blocked,
   return { event_type: rows[0].event_type, actor_id: rows[0].actor_id, proof_ref: proofRef };
 }
 
+async function priorScan(db, checkpoint, proofRef) {
+  const { rows } = await db.query(
+    `SELECT scan.actor_id, scan.proof_ref, scan.event_type
+       FROM hub_box_custody_scans scan JOIN hub_scan_labels label ON label.id = scan.label_id
+      WHERE scan.shipment_id = $1 AND scan.box_unit_id = $2 AND label.physical_unit_id = $2
+        AND label.target_type = 'COMBOX' AND scan.event_type = 'HUB_HANDOVER' AND scan.proof_ref = $3`,
+    [checkpoint.shipment_id, checkpoint.box_id, proofRef],
+  );
+  requireProof(rows.length === 1 && UUID.test(rows[0].actor_id || ''), 'V44_R4_PRIOR_SCAN_REQUIRED');
+  return rows[0];
+}
+
+async function transitionHandover({ page, db, checkpoint, url, runtime, blocked, scan, body }) {
+  const { humanFill, humanSelect } = require('./canonical/actors/human-gestures');
+  const form = page.locator('[data-wform="transition"]');
+  requireProof(await form.locator('[name="reference"]').inputValue() === checkpoint.shipment_ref,
+    'V44_R4_TRANSITION_SCOPE_DRIFT');
+  await humanSelect(page, form.locator('[name="to_stage"]'), body.to_stage);
+  await humanFill(page, form.locator('[name="forwarder_name"]'), body.forwarder_name);
+  await humanSelect(page, form.locator('[name="transport_mode"]'), body.transport_mode);
+  await humanFill(page, form.locator('[name="proof_ref"]'), body.proof_ref);
+  await qualifyPostgres(db, checkpoint, scan);
+  await runtime();
+  requireProof(blocked.length === 0, 'V44_R4_UNEXPECTED_UI_WRITE');
+
+  const { result } = await exactHandoverPost({
+    page, endpoint: BASE + url + '/transition', button: form.locator('[data-w="transition"]'), body, blocked,
+  });
+  requireProof(result?.reference === checkpoint.shipment_ref && result.from_stage === 'hub_ready' &&
+    result.stage === 'handed_over' && result.client_parcels_shipped?.length === 1, 'V44_R4_TRANSITION_HTTP_UNCONFIRMED');
+
+  const { rows } = await db.query(
+    `SELECT shipment.stage, shipment.forwarder_name, shipment.transport_mode,
+            parcel.reference AS parcel_reference, parcel.status AS parcel_status, item.qty_shipped,
+            shipment_event.actor_id, parcel_event.actor_id AS parcel_actor
+       FROM international_shipments shipment
+       JOIN international_shipment_events shipment_event ON shipment_event.shipment_id = shipment.id
+       JOIN parcels parcel ON parcel.id = $2 AND parcel.order_id = $3
+       JOIN parcel_items item ON item.parcel_id = parcel.id
+       JOIN parcel_events parcel_event ON parcel_event.parcel_id = parcel.id
+      WHERE shipment.id = $1 AND shipment_event.event_type = 'stage_changed'
+        AND shipment_event.from_stage = 'hub_ready' AND shipment_event.to_stage = 'handed_over'
+        AND shipment_event.proof_ref = $4 AND parcel_event.event_type = 'shipped'
+        AND parcel_event.metadata->>'shipment_id' = shipment.id::text
+        AND parcel_event.metadata->>'proof_ref' = $4`,
+    [checkpoint.shipment_id, checkpoint.parcel_id, checkpoint.order_id, body.proof_ref],
+  );
+  const row = rows[0];
+  requireProof(rows.length === 1 && row.stage === 'handed_over' && row.forwarder_name === body.forwarder_name &&
+    row.transport_mode === body.transport_mode && row.parcel_status === 'shipped' && Number(row.qty_shipped) === 1 &&
+    row.parcel_reference === result.client_parcels_shipped[0] &&
+    UUID.test(row.actor_id || '') && row.actor_id === row.parcel_actor, 'V44_R4_TRANSITION_PG_PROOF_DRIFT');
+
+  const response = await page.request.get(url, { maxRedirects: 0 });
+  requireProof(response.status() === 200 && blocked.length === 0, 'V44_R4_TRANSITION_API_REREAD_REFUSED');
+  const api = await response.json();
+  qualifyApi(api, { ...checkpoint, stage: 'handed_over' }, scan);
+  requireProof(api.shipment.forwarder_name === body.forwarder_name && api.shipment.transport_mode === body.transport_mode &&
+    api.events?.some(event => event.event_type === 'stage_changed' && event.from_stage === 'hub_ready' &&
+      event.to_stage === 'handed_over' && event.actor_id === row.actor_id && event.proof_ref === body.proof_ref),
+  'V44_R4_TRANSITION_API_PROOF_DRIFT');
+  return { stage: 'handed_over', parcel_ref: row.parcel_reference, actor_id: row.actor_id, proof_ref: body.proof_ref };
+}
+
 async function main(env = process.env) {
   requireProof(env.GITHUB_REPOSITORY === 'SamyrFateh/komerce-backend' && env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER &&
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
@@ -161,8 +238,15 @@ async function main(env = process.env) {
     env.G6_CANONICAL_ORDER_ID === ORDER && env.G6_CANONICAL_PO_ID === PO, 'V44_R4_OWNER_STAGING_GUARD');
   const mode = env.G6_V44_R4_MODE || 'qualify';
   const proofRef = env.G6_V44_R4_PROOF_REF;
-  requireProof(mode === 'qualify' || (mode === 'scan-handover' && env.GITHUB_EVENT_NAME === 'issues' &&
+  const transfer = mode === 'transition-handover';
+  requireProof(mode === 'qualify' || (['scan-handover', 'transition-handover'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
+  const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
+  const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
+  const scanProof = env.G6_V44_R4_SCAN_PROOF_REF;
+  requireProof(!transfer || (forwarder.length >= 2 && forwarder.length <= 180 &&
+    ['sea', 'air'].includes(transportMode) && REF.test(scanProof || '') && scanProof.length >= 3),
+  'V44_R4_TRANSITION_INPUT_INVALID');
   const report = JSON.parse(readFileSync(env.G6_V44_R1_REPORT, 'utf8'));
   const checkpoint = checkpointFromR1(report);
   const db = require('../../db');
@@ -176,13 +260,14 @@ async function main(env = process.env) {
     requireProof(target.confirmed && target.fingerprint === report.db_fingerprint, 'V44_R4_DB_TARGET_DRIFT');
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
-    await qualifyPostgres(db, checkpoint);
+    const previousScan = transfer ? await priorScan(db, checkpoint, scanProof) : null;
+    await qualifyPostgres(db, checkpoint, previousScan);
     browser = await chromium.launch({ headless: true });
     const { page, blocked } = await login(browser, 'E2E_AGENT_HUB_', { readOnly: true });
     const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(checkpoint.shipment_ref);
     const response = await page.request.get(url, { maxRedirects: 0 });
     requireProof(response.status() === 200 && blocked.length === 0, 'V44_R4_API_READ_REFUSED');
-    qualifyApi(await response.json(), checkpoint);
+    qualifyApi(await response.json(), checkpoint, previousScan);
     const entry = new URL('/admin', BASE);
     entry.hash = new URLSearchParams({ shippingMarket: 'KM', shipment: checkpoint.shipment_ref }).toString();
     const navigation = await page.goto(entry.href, { waitUntil: 'domcontentloaded' });
@@ -197,12 +282,17 @@ async function main(env = process.env) {
     requireProof(blocked.length === 0, 'V44_R4_UNEXPECTED_UI_WRITE');
     const scan = mode === 'scan-handover'
       ? await scanHandover({ page, form: handover, db, checkpoint, url, runtime, blocked, proofRef })
-      : null;
+      : previousScan;
+    const handoff = transfer ? await transitionHandover({
+      page, db, checkpoint, url, runtime, blocked, scan,
+      body: { to_stage: 'handed_over', forwarder_name: forwarder, transport_mode: transportMode, proof_ref: proofRef },
+    }) : null;
     if (!scan) await qualifyPostgres(db, checkpoint);
     await runtime();
     console.log(JSON.stringify({
-      verdict: scan ? 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS' : 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY',
-      scan, sha: env.E2E_EXPECTED_DEPLOY_SHA,
+      verdict: handoff ? 'V44_R4_M01_HUB_HANDOVER_API_PG_PASS'
+        : scan ? 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS' : 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY',
+      scan, handoff, sha: env.E2E_EXPECTED_DEPLOY_SHA,
       db_fingerprint: target.fingerprint, order_reference: REFERENCE, checkpoint,
     }));
   } finally {
@@ -217,4 +307,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverScan };
+module.exports = { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost };
