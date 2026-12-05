@@ -6,7 +6,7 @@ const API='/api/admin/workspaces/sourcing',RUN='KIR-000123';
 const caps={role:'admin',destinations:['sourcing'],markets:[{market_code:'KM'}]};
 const selected={run_ref:RUN,provider:'Fournisseur test',source_ref:'SRC-TEST',started_at:'2026-12-01',sourcing_status:'DONE',accounting:{source_total:7,certified:3,deferred:2,duplicates:1,rejected:1,catalogued:2,action_required:3},action_items:[{supplier_product_id:'ART-TEST',product_name:'Article à examiner',reason:'Donnée fournisseur manquante'}],diagnostics:{provider_runtime_status:'CERTIFIED'},stages:[{key:'SOURCE_CONNECTED',status:'COMPLETED',processed:1,total:1}]};
 const source={source_ref:'SRC-TEST',label:'Source test',state:'ready',autopilot_enabled:false,autopilot_ready:true,connection:{verified:true},auth:{mode:'api_key'}};
-async function mount(page,session=caps,deny=false,writeFixture=null,entry='/'){
+async function mount(page,session=caps,deny=false,writeFixture=null,entry='/',registry=[source]){
  const calls=[];
  await page.route(ORIGIN+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
@@ -36,7 +36,7 @@ async function mount(page,session=caps,deny=false,writeFixture=null,entry='/'){
   if(u.pathname===API+'/operation-actor')return session.sourcingWrite
    ? route.fulfill({json:{role:session.role,actor:session.actor || 'actor-1'}})
    : route.fulfill({status:403});
-  if(u.pathname===API+'/import-cockpit')return route.fulfill({json:{source_controls:[source],source_requests:[],lots:[{run_ref:RUN}],selected}});
+  if(u.pathname===API+'/import-cockpit')return route.fulfill({json:{source_controls:registry,source_requests:[],lots:[{run_ref:RUN}],selected}});
   if(u.pathname===API+'/catalog-suppliers')return route.fulfill({json:[{id:'supplier-1',name:'Central Hub',system_key:'central_hub'}]});
   if(u.pathname===API+'/candidates/KSC-TEST/boutique-category-options')return route.fulfill({json:{
    candidate_ref:'KSC-TEST',categories:[{category:'maison',subcategory:'luminaires',category_label:'Maison',subcategory_label:'Luminaires'}],
@@ -70,6 +70,21 @@ test('suivi, population, détail, sources, passages; GET uniquement',async({page
  expect(calls.filter(c=>c.path===API+'/import-cockpit').at(-1).query).toBe('');
 
  expect(calls.every(c=>c.method==='GET'&&!/market_(code|id)|marketCode|marketId/.test(c.query))).toBe(true);
+});
+test('Sources : toutes les références opaques du registre, y compris séparateurs et guillemets, sont visibles et consultables',async({page})=>{
+ const registry=Array.from({length:62},(_,i)=>({...source,source_ref:'provider:catalog/'+i+'.v1',label:'Source réelle '+i}));
+ registry[61]={...registry[61],source_ref:"supplier:quote'\"<tag>",label:'Source opaque'};
+ const {f,calls}=await mount(page,caps,false,null,'/',registry);
+ await f.getByRole('button',{name:'Sources',exact:true}).click();
+ await expect(f.locator('.sl-source')).toHaveCount(registry.length);
+ const refs=await f.locator('.sl-source [data-sl="source"]').evaluateAll(es=>es.map(e=>e.dataset.ref));
+ expect(refs).toEqual(registry.map(s=>s.source_ref));
+ const card=f.locator('.sl-source').filter({has:f.getByRole('heading',{name:'Source opaque',exact:true})});
+ await expect(card).toContainText(registry[61].source_ref);
+ await expect(card.locator('tag')).toHaveCount(0);
+ await card.getByRole('button',{name:'Gérer',exact:true}).click();
+ await expect(f.locator('.sl-kv dd').filter({hasText:registry[61].source_ref})).toBeVisible();
+ expect(calls.every(c=>c.method==='GET')).toBe(true);
 });
 test('Passages : recherche et états filtrent uniquement la page serveur relue',async({page})=>{
  const {f,calls}=await mount(page);

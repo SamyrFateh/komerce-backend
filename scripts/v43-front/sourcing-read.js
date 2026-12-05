@@ -7,7 +7,8 @@ const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
-const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
+// Les références de source sont opaques : jamais de validation d'un alphabet inventé par le front.
+const srcRef=v=>typeof v==='string'&&v.length>0;
 const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
@@ -28,7 +29,7 @@ const attrs=(fn,disabled=false)=>{
  if(disabled||typeof fn!=='string')return 'disabled';
  let m;
  if((m=fn.match(/^slSelectRun\('(KIR-\d{6,})'\)$/)))return 'data-sl="run" data-ref="'+esc(m[1])+'"';
- if((m=fn.match(/^slPush\('source',\{source:'([A-Za-z0-9_-]{1,120})'\}\)$/)))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
+ if((m=fn.match(/^slPush\('source',\{source:'([\s\S]*)'\}\)$/))&&srcRef(m[1]))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
  if((m=fn.match(/^slPush\('population',\{kind:'(received|ready|deferred|discarded)'\}\)$/)))return 'data-sl="population" data-ref="'+esc(m[1])+'"';
  if(fn==="sl.q=document.getElementById('sl-search').value;render()")return 'data-sl="search"';
  if(fn==="slPush('history')")return 'data-sl="history"';
@@ -40,7 +41,7 @@ function render(data){
   +'<a class="sl-btn" href="./tools.html?tab=candidates">Traiter les candidats</a> '
   +'<a class="sl-btn" href="./tools.html?mode=partners">Gérer les fournisseurs</a> ':'';
  const manual=data.canWrite?'<a class="sl-btn" href="./tools.html?mode=manual">Import manuel</a>':null;
- const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).filter(s=>srcRef(s.source_ref)).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
+ const c=data.cockpit,run=selected(c.selected),sources=rows(c.source_controls).map(source),passages=rows(data.passages?.passages).filter(p=>runRef(p.run_ref)).map(passage);
  const operateRun=data.canWrite&&run?'<a class="sl-btn" href="./tools.html?run='+encodeURIComponent(run.ref)+'">Traiter le passage '+esc(run.ref)+'</a> ':'';
  const e={esc,NP,attrs,flowAttrs,sl:{tab:state.tab,...passageFilters,requests:[]},slRuns:passages,slSources:sources,selected:run,source:sources.find(s=>s.ref===state.source)};
 
