@@ -61,6 +61,15 @@
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
       other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      if (embedded && tab === 'funds' && state._relay.canScan) {
+        const link = document.createElement('a');
+        link.className = 'btn';
+        link.href = '/admin#cash';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Ouvrir la garde cash';
+        other.append(link);
+      }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
     };

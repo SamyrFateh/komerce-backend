@@ -51,4 +51,5 @@ test('le poste embarqué rend le comptoir sans notification de disponibilité V4
   const r = await boot({ load: async () => ({ actor: 'relay' }), embedded: true });
   expect(r.render).toHaveBeenCalledWith({ actor: 'relay' });
   expect(r.post).not.toHaveBeenCalled();
+  expect(src).toContain("link.href = '/admin#cash'");
 });

@@ -91,6 +91,8 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await expect(frame.locator('#pickupActive')).toHaveCount(0);
   await expect(app).toContainText('Remis au client');
 
+  await tab('Caisse');
+  await expect(frame.getByRole('link', { name: 'Ouvrir la garde cash' })).toHaveAttribute('href', '/admin#cash');
   expect(sessionReads).toBe(2);
   expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/CM'))).toBe(true);
   expect(writes.map(write => write.path)).toEqual([

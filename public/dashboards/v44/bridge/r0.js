@@ -129,11 +129,22 @@
       page = 'shipping';
     }
 
+    if (location.hash === '#cash' && destinations.includes('cash')) {
+      page = 'cash';
+      tab = 'Garde cash';
+    }
+
     for (const rows of [exceptions, refundRequests, workObjects, workEvents, control52, slSources, slRuns, cgFixtures, ccRows, v44Ledger]) {
       rows.length = 0;
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
     slContent = () => panel(pending, '');
+    const nativeFinance = financeV4;
+    financeV4 = () => {
+      if (!tab) tab = 'Garde cash';
+      return nativeFinance();
+    };
+    kcFinView = () => panel('Garde cash', '<div data-v44-custody></div>');
     // Install the same empty data adapter before either srcdoc module starts.
     const decodeModule = decoded;
     const showFrame = showIntegrated;
@@ -189,22 +200,63 @@
     };
 
     const shippingPanels = new Map();
+    function loadScript(src, embedded = false) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        if (embedded) script.dataset.embedded = 'true';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+
     let shippingAssets;
     function loadShippingAssets() {
       shippingAssets ||= ['shipping-adapter', 'shipping-views', 'shipping-writer', 'shipping-boot']
-        .reduce((previous, name) => previous.then(() => new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = '/dashboards/v43/shipping/' + name + '.js';
-          script.dataset.embedded = 'true';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.append(script);
-        })), Promise.resolve());
+        .reduce((previous, name) => previous.then(() =>
+          loadScript('/dashboards/v43/shipping/' + name + '.js', true)), Promise.resolve());
       return shippingAssets;
+    }
+
+    let custodyAsset;
+    function projectCustody() {
+      const root = main.querySelector('[data-v44-custody]');
+      if (!root || root.dataset.mounted) return;
+      root.dataset.mounted = 'true';
+      main.querySelectorAll(':scope > .notice, :scope > .footer, [data-v44="A5"]').forEach(node => node.remove());
+      suppressProfilePreview();
+
+      const code = market;
+      if (!codes.includes(code)) {
+        root.textContent = 'Sélectionnez un marché pour consulter la garde.';
+        return;
+      }
+      root.textContent = 'Lecture de la garde…';
+      custodyAsset ||= loadScript('/dashboards/canonical/js/finance-accounting-workspace.js');
+      custodyAsset.then(() => {
+        if (!root.isConnected) return;
+        return window.KomerceCanonicalFinanceAccountingWorkspace.mountCustodyActions({
+          root, document, fetch, marketCode: code,
+          confirm: window.confirm.bind(window), prompt: window.prompt.bind(window),
+          recoveryOptions: { storage: window.localStorage, locks: navigator.locks, uuid: () => crypto.randomUUID() },
+          onBusyChange: busy => {
+            if (!root.isConnected) return;
+            document.getElementById('market').disabled = busy;
+            document.getElementById('nav').inert = busy;
+            const tabs = main.querySelector('.tabs');
+            if (tabs) tabs.inert = busy;
+          },
+        });
+      }).catch(() => { if (root.isConnected) root.textContent = 'Garde indisponible ou accès refusé.'; });
     }
 
     function projectSessionData() {
       if (page === 'relay') stage.querySelector('[data-v44="A5"]')?.remove();
+      if (page === 'cash' && tab === 'Garde cash' && !record && destinations.includes('cash')) {
+        projectCustody();
+        return;
+      }
       if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
         suppressUnavailableData();
         return;

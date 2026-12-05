@@ -63,6 +63,7 @@ const DASHBOARD_SPECS = [
   'v43-shipping-write',
   'v44-r4-shipping',
   'v44-r4-relay',
+  'v44-r4-cash',
   'v43-c24-cash',
   'v43-hub-write',
   'v43-pilot',
