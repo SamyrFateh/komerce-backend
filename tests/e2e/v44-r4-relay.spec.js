@@ -1,0 +1,102 @@
+/**
+ * @e2e v44-r4-relay.spec.js
+ * @feature dashboard
+ * @brief Verifies receipt and V35 pickup in the V44 relay workstation with isolated HTTP fixtures.
+ */
+'use strict';
+
+const { test, expect } = require('@playwright/test');
+const { mountRelay, apiFromRows, RELAY } = require('./pixel-v43/app-relay');
+
+test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ page }) => {
+  const ref = 'KTEST01';
+  const sid = '3f2b8c1e-0000-4000-8000-000000000001';
+  const api = apiFromRows([{
+    ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500,
+    facts: { ready: 0, handed: 0, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
+  }], { kombox: true, relayName: 'Relais B', market: 'CM' });
+  const item = api.shipments.shipments[0].boxes[0].orders[0].items[0];
+  const orders = [{ id: api.orders.orders[0].id, reference: ref, available: 1, scanned: 0 }];
+  const writes = [], reads = [];
+  let sessionReads = 0;
+  let received = false;
+  await mountRelay(page, {
+    api, relay: { ...RELAY, name: 'Relais B', market_code: 'CM' }, writes, reads, v44: true,
+    onWrite: async (_, path) => {
+      if (path.endsWith('/receive')) {
+        item.received = 1;
+        item.received_gap = 0;
+        api.orders.orders[0].relay_ready_units = 1;
+        received = true;
+        return { status: 201, json: {} };
+      }
+      if (path.endsWith('/open')) return { json: { sessionId: sid, orders } };
+      if (path.endsWith('/scan')) {
+        orders[0].scanned = 1;
+        return { json: { refused: false, orders } };
+      }
+      if (path.endsWith('/confirm')) {
+        item.handed = 1;
+        api.orders.orders[0].relay_handed_units = 1;
+        api.orders.orders[0].relay_ready_units = 0;
+        api.orders.orders[0].status = 'collected';
+        return { json: { success: true, orders: [], needs_new_credential: false } };
+      }
+      return { status: 405, json: { error: 'Écriture inattendue' } };
+    },
+  });
+  await page.route(/\/relay\/labels\/resolve\?/, route => route.fulfill({
+    json: { label: { target_type: 'ARTICLE', label_id: 'L1', order_item_id: item.order_item_id, box_unit_id: 'u-1' } },
+  }));
+  await page.route('**/api/pickup/client-session/' + sid, route => {
+    sessionReads++;
+    return route.fulfill({ json: { sessionId: sid, status: 'OPEN', orders } });
+  });
+  await page.route(/\/relay\/boxes\/scan\?/, route => route.fulfill({
+    json: { shipment_reference: 'EXP-TEST-1', stage: 'local_delivery', box_reference: 'KB-TEST-1',
+      items: [{ order_item_id: item.order_item_id, product: 'Article test', expected_in_box: 1, attested: received }] },
+  }));
+
+  const frame = page.frameLocator('#integrated-host iframe');
+  const app = frame.locator('#app');
+  const toast = frame.locator('#toast');
+  const button = name => frame.locator('[data-do="' + name + '"]');
+  const tab = name => app.locator('.v43-nav').getByRole('button', { name: new RegExp('^' + name) }).click();
+  async function scan(code) {
+    await frame.locator('#phoneScan').fill(code);
+    await frame.locator('#phoneScan').press('Enter');
+  }
+  await expect(app).toContainText('CM · Relais B');
+  await tab('Réception & tri');
+  await button('phone-toggle').click();
+  await scan('KB-TEST-1');
+  await expect(toast).toContainText('KOMBOX reconnue');
+  await scan('L1');
+  await expect(app).toContainText('1 / 1 scanné(s)');
+  await frame.locator('#v43ReceiptProof').fill('BORD-1');
+  await button('relay-finish').click();
+  await expect(app).toContainText('Réception attestée');
+  await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+
+  await tab('Remise client');
+  await button('pickup-open').first().click();
+  await frame.locator('#pickupCode').fill('ABCD2345');
+  await button('pickup-auth').click();
+  await expect(frame.locator('#pickupActive')).toContainText('Retrait autorisé');
+  if (!await frame.locator('#phoneScan').isVisible()) await button('phone-toggle').click();
+  await scan('L1');
+  await expect(button('pickup-finish')).toBeEnabled();
+  await button('pickup-finish').click();
+  await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
+  await expect(frame.locator('#pickupActive')).toHaveCount(0);
+  await expect(app).toContainText('Remis au client');
+
+  expect(sessionReads).toBe(2);
+  expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/CM'))).toBe(true);
+  expect(writes.map(write => write.path)).toEqual([
+    '/api/admin/workspaces/operations/market/CM/relay-shipments/EXP-TEST-1/receive',
+    '/api/pickup/client-session/open',
+    '/api/pickup/client-session/' + sid + '/scan',
+    '/api/pickup/client-session/' + sid + '/confirm',
+  ]);
+});

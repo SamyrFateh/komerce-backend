@@ -10,10 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/relay/relay-boot.js'), 'utf8');
 
-async function boot({ load, render = jest.fn(), lookup = jest.fn(), lookupOut = () => 'RESULT' }) {
+async function boot({ load, render = jest.fn(), lookup = jest.fn(), lookupOut = () => 'RESULT', embedded = false }) {
   const app = { innerHTML: '', querySelector: () => null }, other = { innerHTML: '' }, post = jest.fn(), out = { innerHTML: '' }, listeners = [];
   const win = { V43RelayAdapter: { load, lookup }, V43RelayViews: { lookupOut, other: () => 'OTHER' }, V43HubRender: render, parent: { postMessage: post } };
-  const doc = { getElementById: id => (id === 'v43LookupOut' ? out : id === 'app' ? app : id === 'other-actions' ? other : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
+  const doc = { currentScript: { dataset: { v44Embedded: String(embedded) } }, getElementById: id => (id === 'v43LookupOut' ? out : id === 'app' ? app : id === 'other-actions' ? other : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
   new Function('window', 'document', 'fetch', 'console', 'location', 'MutationObserver', src)(win, doc, jest.fn(), { error() {} }, { origin: 'http://x' }, class { observe() {} });
   await new Promise(r => setImmediate(r));
   return { html: app.innerHTML, render, post, out, listeners, lookup };
@@ -45,4 +45,10 @@ test('consultation de scan : capturée avant le moteur, lecture seule, résultat
   expect(r.out.innerHTML).toBe('RESULT');
   const other = { target: { closest: () => null }, stopImmediatePropagation: jest.fn(), preventDefault: jest.fn() };
   await l.f(other); expect(other.stopImmediatePropagation).not.toHaveBeenCalled();
+});
+
+test('le poste embarqué rend le comptoir sans notification de disponibilité V43', async () => {
+  const r = await boot({ load: async () => ({ actor: 'relay' }), embedded: true });
+  expect(r.render).toHaveBeenCalledWith({ actor: 'relay' });
+  expect(r.post).not.toHaveBeenCalled();
 });

@@ -84,7 +84,7 @@
     const selector = document.getElementById('role');
     selector.disabled = true;
     selector.onchange = null;
-    selector.replaceChildren(new Option(roles[role], role));
+    selector.replaceChildren(new Option(role === 'relay' ? 'Agent relais' : roles[role], role));
     document.getElementById('period').hidden = true;
     document.getElementById('exception-shortcut').hidden = true;
     document.querySelectorAll('.km-context-links').forEach(element => element.remove());
@@ -108,13 +108,15 @@
     for (const key of Object.keys(rights)) rights[key] = [];
     rights[profile] = destinations;
     role = profile;
-    const codes = [...new Set((caps.markets || []).map(entry => entry.market_code))]
+    const marketCodes = caps.role === 'agent_relais'
+      ? [caps.relay?.market_code] : (caps.markets || []).map(entry => entry.market_code);
+    const codes = [...new Set(marketCodes)]
       .filter(code => code !== 'ALL' && Object.hasOwn(markets, code));
     const scopes = codes.length > 1 || !codes.length ? ['ALL', ...codes] : codes;
     allowedMarkets = () => scopes.slice();
     kmNavAllowed = key => destinations.includes(key);
     market = scopes[0];
-    page = destinations[0];
+    page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
     tab = '';
     record = null;
     const entry = new URLSearchParams(location.hash.slice(1));
@@ -138,7 +140,8 @@
     let hubMode;
     showIntegrated = context => {
       if (context.kind === 'hub') {
-        const mode = page === 'hub' && ['admin', 'agent_hub', 'market_operator'].includes(caps.role);
+        const mode = page === 'relay' && caps.role === 'agent_relais' ? 'relay'
+          : page === 'hub' && ['admin', 'agent_hub', 'market_operator'].includes(caps.role) ? 'hub' : null;
         if (frames.hub && hubMode !== mode) {
           frames.hub.remove();
           delete frames.hub;
@@ -146,12 +149,29 @@
         hubMode = mode;
         showFrame(context);
         frames.hub.dataset.hubMarket = market;
+        if (mode === 'relay') {
+          document.getElementById('integrated-label').textContent = 'Comptoir Relais';
+          document.getElementById('integrated-description').textContent = '';
+        }
       } else {
         showFrame(context);
       }
     };
     decoded = source => {
-      const live = source === integratedHubHtml && hubMode;
+      if (source === integratedHubHtml && hubMode === 'relay') {
+        // Keep the embedded workstation's original markup and styles. Its V43
+        // controller supplies the server state before any relay controls render.
+        const dependencies = ['relay-views', 'relay-reader', 'relay-writer', 'relay-session', 'relay-reference', 'relay-adapter']
+          .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
+        return decodeModule(source)
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">' +
+            '<style>#scannerState { min-inline-size: 15em; white-space: nowrap; }</style></head>')
+          .replace(/<script>[\s\S]*?<\/script>/,
+          '<div id="other-actions"></div>' + dependencies +
+          '<script src="/dashboards/v43/hub/hub-render.js"></script>' +
+          '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script>');
+      }
+      const live = source === integratedHubHtml && hubMode === 'hub';
       const dependencies = live
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
@@ -160,7 +180,13 @@
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
     const integratedRoute = routeIntegrated;
-    routeIntegrated = () => page === 'shipping' ? null : integratedRoute();
+    routeIntegrated = () => {
+      if (page === 'shipping') return null;
+      if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
+        return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
+      }
+      return integratedRoute();
+    };
 
     const shippingPanels = new Map();
     let shippingAssets;
@@ -178,6 +204,7 @@
     }
 
     function projectSessionData() {
+      if (page === 'relay') stage.querySelector('[data-v44="A5"]')?.remove();
       if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
         suppressUnavailableData();
         return;

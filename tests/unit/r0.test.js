@@ -38,3 +38,9 @@ test('loads the shipping workstation into the native V44 panel', () => {
   expect(bridge).toContain("main.querySelector('.tabs + .panel')");
   expect(bridge).toContain('V43ShippingBoot.mount({ main: root, market: code, embedded: true, reference })');
 });
+
+test('the existing V44 relay frame loads the scoped V35 workstation', () => {
+  const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  expect(bridge).toContain("hubMode === 'relay'");
+  expect(bridge).toContain('relay-boot.js" data-v44-embedded="true"');
+});
