@@ -26,6 +26,7 @@ const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/
 const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
 let BOXREF='G6-KOMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
 const RESUME=env.G6_V44_RESUME_CREATED==='1';
+const LABELLED=env.G6_V44_RESUME_LABELLED==='1', LABEL_ALIAS='ZTLE32R2';
 const EXISTING=Object.freeze({id:'9056224a-b533-4246-8cb6-20cf9a5274b2',reference:'KOM-BOX-F3CC53A186D8D7573E',
  order:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',po:'030d87e1-ff8d-499d-9242-1def598a659c',
  allocation:'71d47f7e-96a8-4d3a-9b6a-a9e6e1111aae',unit:'81f6a8e7-34f5-4897-8cc6-b252f596e2f9',
@@ -80,7 +81,7 @@ async function readState(){
 }
 function emptyCreated(s){
  return s.box.length===1&&s.box[0].id===EXISTING.id&&s.box[0].state==='RECEIVED'&&s.box[0].unit_type==='MARKET_PARCEL'&&
- s.box[0].gross_weight_kg==null&&s.direct.length===0&&s.effective.length===0&&s.scans.length===0&&s.labels.length===0&&
+ s.box[0].gross_weight_kg==null&&s.direct.length===0&&s.effective.length===0&&s.scans.length===0&&(LABELLED?s.labels.length===1&&s.labels[0].allocation_id===EXISTING.allocation&&s.labels[0].short_alias===LABEL_ALIAS&&/^KQ1_[A-F0-9]{32}$/.test(s.labels[0].qr_value||''):s.labels.length===0)&&
  s.boxLabel===1&&s.bags===0&&s.bagLinks===0&&s.allocations.length===1&&s.allocations[0].allocation_id===EXISTING.allocation&&
  s.allocations[0].receipt_unit_id===EXISTING.unit&&s.allocations[0].quantity===1&&s.allocations[0].receipt_state==='RECEIVED'&&
  s.allocations[0].receipt_removed_at==null&&s.parcels.length===1&&s.parcels[0].id===EXISTING.parcel&&
@@ -176,14 +177,18 @@ async function manualScan(frame,page){
  await frame.locator('#boxScan').waitFor({state:'visible',timeout:20000});
 }
 async function nativePack(frame,page,group){
- const review=frame.locator('[data-do="hub-review-tab"][data-id="operations"]');
- if(!await frame.locator('[data-do="open"][data-id='+JSON.stringify('pack:'+group)+']').isVisible()){
-   await humanClick(page,frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}));
-   await humanClick(page,review);
+ const id=JSON.stringify('pack:'+group);
+ const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
+ const tab=nav.locator('[data-do="hub-tab-focus"][data-id='+id+']');
+ const tile=frame.locator('[data-do="open"][data-id='+id+']');
+ // V44 retains the already opened workshop. Its Tableau is the native board, not the old review tab.
+ if(await tab.isVisible())await humanClick(page,tab);
+ else{
+   if(!await tile.isVisible())await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
+   await tile.waitFor({state:'visible',timeout:20000});
+   check(await tile.count()===1,'G6_KOMBOX_V44_WORKSHOP_AMBIGUOUS');
+   await humanClick(page,tile);
  }
- const tile=frame.locator('[data-do="open"][data-id='+JSON.stringify('pack:'+group)+']');
- await tile.waitFor({state:'visible',timeout:20000});
- await humanClick(page,tile);
  await frame.locator('[data-do="new-box"]').waitFor({state:'visible',timeout:20000});
 }
 async function nativeKombox(actor,plan){
@@ -194,6 +199,7 @@ async function nativeKombox(actor,plan){
  const f=matches[0],rail=f.effective_transport_rail,mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail],relay=f.relais_code;
  check(rail===effectiveRail(f.requested_transport_rail),'G6_KOMBOX_V44_EFFECTIVE_RAIL_MISMATCH');
  check(!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_KOMBOX_V44_WORKSHOP_NOT_PROJECTED');
+ check(!LABELLED||Number(f.issued_label_count)===1,'G6_KOMBOX_V44_RESUME_LABEL_API_COUNT');
  const group=[MK.code,relay,mode].join('|');
  const board=await page.request.get('/api/hub/board?view=po');
  check(board.ok(),'G6_KOMBOX_V44_BOARD_HTTP');
@@ -229,10 +235,18 @@ async function nativeKombox(actor,plan){
  const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(poRef)+']');
  await card.waitFor({state:'visible',timeout:20000});check(await card.count()===1,'G6_KOMBOX_V44_PO_CARD_AMBIGUOUS');
  await humanClick(page,card);
- const row=frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(alloc.allocation_id)+']');
- const issued=await gesture(actor,'issue-article-labels-'+alloc.allocation_id.slice(0,8),API+'/labels/articles/'+alloc.allocation_id+'/issue',row,b=>b&&Object.keys(b).length===0);
- const aliases=(issued.labels||[]).map(x=>x.alias);
- check(issued.type==='ARTICLE'&&issued.count===1&&aliases.length===1,'G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
+ let aliases;
+ if(LABELLED){
+  const fresh=await readState();
+  check(emptyCreated(fresh),'G6_KOMBOX_V44_LABELLED_STATE_DRIFT');
+  aliases=[LABEL_ALIAS];
+  report.imported_label={run:47558103265,artifact:15948821146,allocation_id:alloc.allocation_id,http:201,print_http:200,api_pg_reconciled:true};save();
+ }else{
+  const row=frame.locator('[data-c10="article-issue"][data-allocation='+JSON.stringify(alloc.allocation_id)+']');
+  const issued=await gesture(actor,'issue-article-labels-'+alloc.allocation_id.slice(0,8),API+'/labels/articles/'+alloc.allocation_id+'/issue',row,b=>b&&Object.keys(b).length===0);
+  aliases=(issued.labels||[]).map(x=>x.alias);
+  check(issued.type==='ARTICLE'&&issued.count===1&&aliases.length===1,'G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
+ }
  const articleQr=(await readState()).labels.find(x=>x.allocation_id===alloc.allocation_id&&x.short_alias===aliases[0])?.qr_value;
  check(/^KQ1_[A-F0-9]{32}$/.test(articleQr||''),'G6_KOMBOX_V44_ARTICLE_QR');
  await printLabels(actor,frame.locator('[data-c10="article-print"][data-allocation='+JSON.stringify(alloc.allocation_id)+']'),API+'/labels/articles/'+alloc.allocation_id+'/print?format=thermal','print-article-labels-'+alloc.allocation_id.slice(0,8),aliases);
@@ -276,6 +290,7 @@ async function main(){
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_KOMBOX_DIRECT_DB_TARGET_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
+  check(!LABELLED||RESUME,'G6_KOMBOX_V44_LABELLED_SCOPE');
   if(RESUME){
    check(V44&&ORDER===EXISTING.order&&PO===EXISTING.po&&REF==='KZSJS56'&&target.fingerprint===EXISTING.db&&
     env.G6_CANONICAL_BOX_ID===EXISTING.id&&env.G6_CANONICAL_BOX_REF===EXISTING.reference,'G6_KOMBOX_V44_RESUME_SCOPE');

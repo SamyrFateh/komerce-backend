@@ -67,6 +67,31 @@ function importCreation(){
   parent.error==='V44_R1_STAGE_BLOCKED_HUB_KOMBOX_DIRECT','V44_R1_CREATED_CHECKPOINT_INVALID');
  return {source_run:p.run,artifact_id:p.artifact,source_sha:p.sha,box_id:p.id,box_ref:p.ref,files:p.files};
 }
+const LABELLED=Object.freeze({run:47558103265,artifact:15948821146,sha:'c990826fcfc0036d94cc56f92a68c823e5ac903b',alias:'ZTLE32R2',
+ files:{'g6-hub-kombox-direct/report.json':'90ca433650d93f3ad20fa20bae686b1567aa08b21d2b6e20595af468d40cc909',
+ 'v44-r1-proof/report.json':'f148d9986f1eef74b3504d467c158d9ca9d370785c382c6bab4c9e357c651c50'}});
+function importLabel(){
+ const p=LABELLED,r=RECEIVED,c=CREATED;
+ const read=name=>{
+  const bytes=fs.readFileSync(path.resolve('test-results/v44-r1-labelled-import',name));
+  check(createHash('sha256').update(bytes).digest('hex')===p.files[name],'V44_R1_LABELLED_BYTES_CHANGED');
+  const data=JSON.parse(bytes);
+  check(data.sha===p.sha&&data.db_fingerprint===r.db&&data.production_permitted===false&&data.verdict==='BLOCKED','V44_R1_LABELLED_PROVENANCE');
+  return data;
+ };
+ const b=read('g6-hub-kombox-direct/report.json'),parent=read('v44-r1-proof/report.json');
+ check(b.order_id===r.order&&b.po_id===r.po&&b.reference===r.ref&&b.box_id===c.id&&b.box_ref===c.ref&&b.allocation_id===r.allocation&&b.parcel_id===r.parcel&&
+  b.ui_generation==='v44-r0'&&b.workshop?.relay==='IT01'&&b.workshop?.rail==='SEA_STANDARD'&&b.events?.length===3&&
+  b.events[0].key==='print-combox-at-creation'&&b.events[0].http===200&&b.events[0].ticket_count===1&&
+  b.events[1].key==='issue-article-labels-71d47f7e'&&b.events[1].http===201&&
+  b.events[2].key==='print-article-labels-71d47f7e'&&b.events[2].http===200&&b.events[2].ticket_count===1&&
+  b.imported_creation?.api_pg_reconciled===true&&b.external_supplier_calls===0&&b.external_payment_executed===false&&
+  b.error?.includes('hub-review-tab')&&b.error?.includes('at async nativePack')&&
+  parent.checkout===p.sha&&parent.mode==='resume-created'&&parent.fixture?.order_id===r.order&&parent.fixture?.po_id===r.po&&
+  parent.imported_receipt?.artifact_id===r.artifact&&parent.imported_creation?.artifact_id===c.artifact&&
+  parent.error==='V44_R1_STAGE_BLOCKED_HUB_KOMBOX_DIRECT','V44_R1_LABELLED_CHECKPOINT_INVALID');
+ return {source_run:p.run,artifact_id:p.artifact,source_sha:p.sha,box_id:c.id,allocation_id:r.allocation,files:p.files};
+}
 function importReceipt(orderId,poId,fingerprint){
  const p=RECEIVED;
  check(orderId===p.order&&poId===p.po&&fingerprint===p.db,'V44_R1_RECEIVED_SCOPE');
@@ -89,7 +114,7 @@ function importReceipt(orderId,poId,fingerprint){
   stopped.allocation_id===p.allocation&&stopped.parcel_id===p.parcel&&stopped.events?.length===0,'V44_R1_RECEIVED_CHECKPOINT_INVALID');
  return receipt;
 }
-async function reconcileReceived(){
+async function reconcileReceived(labelled=false){
  const p=RECEIVED;
  // Exact active receipt, no previous packing or labels, same parcel and line.
  const {rows}=await db.query(`SELECT a.id allocation_id,u.id receipt_id,pl.id line_id,oi.id order_item_id,
@@ -117,8 +142,12 @@ async function reconcileReceived(){
   AND u.state='RECEIVED' AND u.unit_type='SUPPLIER_PACKAGE' AND u.reference='SUPPLIER_PACKAGE-'||po.id::text`,
   [p.order,p.po,p.allocation,p.unit,p.parcel,p.sku]);
  check(rows.length===1&&rows[0].line_id===p.line&&rows[0].allocation_count===1&&rows[0].active_placements===1&&
-  rows[0].labels===0&&rows[0].boxed===0&&rows[0].parcel_count===1&&rows[0].target_parcel===1&&rows[0].bags===0,
+  rows[0].labels===(labelled?1:0)&&rows[0].boxed===0&&rows[0].parcel_count===1&&rows[0].target_parcel===1&&rows[0].bags===0,
   'V44_R1_RECEIVED_ALREADY_ADVANCED_OR_AMBIGUOUS');
+ if(labelled){
+  const labels=(await db.query("SELECT short_alias,qr_value,target_type FROM hub_scan_labels WHERE allocation_id=$1",[p.allocation])).rows;
+  check(labels.length===1&&labels[0].target_type==='ARTICLE'&&labels[0].short_alias===LABELLED.alias&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'V44_R1_LABELLED_PG_IDENTITY');
+ }
  report.workshop_readback={relais_id:rows[0].relais_id,relais_code:rows[0].relais_code,
   relay_active:rows[0].relay_active,requested_transport_rail:rows[0].requested_transport_rail,
   effective_transport_rail:effectiveRail(rows[0].requested_transport_rail),
@@ -221,8 +250,9 @@ async function main(){
  save();
  check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&String(env.PGOPTIONS).includes('default_transaction_read_only=on'),'V44_R1_OWNER_STAGING_GUARD');
  const mode=field('mode'),sha=field('runtime_sha');
- check(['census','execute','resume-received','resume-created'].includes(mode)&&SHA.test(sha),'V44_R1_INPUT_INVALID');
- const resume=mode==='resume-received'||mode==='resume-created';
+ check(['census','execute','resume-received','resume-created','resume-labelled'].includes(mode)&&SHA.test(sha),'V44_R1_INPUT_INVALID');
+ const labelled=mode==='resume-labelled',created=mode==='resume-created'||labelled;
+ const resume=mode==='resume-received'||created;
  const checkout=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  execFileSync('git',['merge-base','--is-ancestor',sha,checkout]);
  const changes=execFileSync('git',['diff','--name-only',sha,checkout],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
@@ -247,12 +277,13 @@ async function main(){
   fixture={order_id:RECEIVED.order,po_id:RECEIVED.po,reference:RECEIVED.ref,line_id:RECEIVED.line,product_sku_id:RECEIVED.sku};
   report.imported_receipt={source_run:RECEIVED.run,artifact_id:RECEIVED.artifact,source_sha:RECEIVED.sha,
     files:RECEIVED.files,unit_id:RECEIVED.unit,verdict:receipt.verdict};
-  workshop=await reconcileReceived();
-  if(mode==='resume-created'){
+  workshop=await reconcileReceived(labelled);
+  if(created){
    check(field('box_id')===CREATED.id&&field('box_ref')===CREATED.ref&&workshop.relais_code==='IT01'&&
     workshop.relais_id==='c75ab380-23c4-46a1-9104-8d22456580e6'&&workshop.relay_active===true&&
     report.workshop_readback.effective_transport_rail==='SEA_STANDARD','V44_R1_CREATED_SCOPE');
-   report.imported_creation=importCreation();save();
+   report.imported_creation=importCreation();
+   if(labelled)report.imported_label=importLabel();save();
   }else if(!workshop.relais_code)workshop=await repairReceivedRelay(workshop,sha);
  }else{
   const matches=candidates.filter(x=>x.order_id===orderId&&x.po_id===poId);
@@ -263,7 +294,7 @@ async function main(){
  const child={G6_V44_R1_ONLY:'1',G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_SCENARIO:'M01',G6_TARGET_MARKET:'KM',
   G6_CANONICAL_ORDER_ID:orderId,G6_CANONICAL_PO_ID:poId,G6_CANONICAL_ORDER_REFERENCE:fixture.reference,
   G6_CANONICAL_DB_FINGERPRINT:target.fingerprint,E2E_EXPECTED_DEPLOY_SHA:sha,
-  G6_V44_RESUME_CREATED:mode==='resume-created'?'1':'0',...(mode==='resume-created'?{G6_CANONICAL_BOX_ID:CREATED.id,G6_CANONICAL_BOX_REF:CREATED.ref}:{})};
+  G6_V44_RESUME_CREATED:created?'1':'0',G6_V44_RESUME_LABELLED:labelled?'1':'0',...(created?{G6_CANONICAL_BOX_ID:CREATED.id,G6_CANONICAL_BOX_REF:CREATED.ref}:{})};
  if(!resume)receipt=execute('g6-hub-receiving-chromium.js','HUB_RECEIVING','g6-hub-receiving',child,'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO');
  check(receipt.ui_generation==='v44-r0'&&receipt.pg_readback?.purchase_line_id===fixture.line_id&&receipt.api_readback?.purchase_order_id===poId,'V44_R1_RECEIPT_NOT_NATIVE');
  const independent=execute('g6-hub-receiving-readback.js','HUB_RECEIVING_READBACK','g6-hub-receiving-readback',{...child,G6_CANONICAL_RECEIPT_REFERENCE:receipt.receipt.reference},'G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS');
@@ -275,7 +306,8 @@ async function main(){
  }
  const box=execute('g6-hub-kombox-direct-chromium.js','HUB_KOMBOX_DIRECT','g6-hub-kombox-direct',child,'G6_HUB_KOMBOX_DIRECT_CHROMIUM_PG_PASS');
  check(box.ui_generation==='v44-r0'&&UUID.test(box.box_id)&&UUID.test(box.parcel_id)&&UUID.test(box.allocation_id)&&box.api_readback?.box_id===box.box_id,'V44_R1_KOMBOX_NOT_NATIVE');
- if(mode==='resume-created')check(box.box_id===CREATED.id&&box.box_ref===CREATED.ref&&box.imported_creation?.api_pg_reconciled===true&&!box.events?.some(e=>e.key==='create-combox'),'V44_R1_CREATED_REPLAY');
+ if(created)check(box.box_id===CREATED.id&&box.box_ref===CREATED.ref&&box.imported_creation?.api_pg_reconciled===true&&!box.events?.some(e=>e.key==='create-combox'),'V44_R1_CREATED_REPLAY');
+ if(labelled)check(box.imported_label?.api_pg_reconciled===true&&!box.events?.some(e=>e.key.startsWith('issue-article-labels')),'V44_R1_LABELLED_REPLAY');
  const shipment=execute('g6-hub-shipment-chromium.js','HUB_SHIPMENT','g6-hub-shipment',{...child,G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref,G6_CANONICAL_PARCEL_ID:box.parcel_id,G6_CANONICAL_ALLOCATION_ID:box.allocation_id},'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER');
  check(shipment.ui_generation==='v44-r0'&&shipment.api_readback?.box_id===box.box_id&&shipment.api_readback?.shipment_id===shipment.shipment_id,'V44_R1_DEPARTURE_NOT_NATIVE');
  await attestHealthVersion({fetchImpl:fetch,url:BASE+'/health/version',expectedSha:sha});
