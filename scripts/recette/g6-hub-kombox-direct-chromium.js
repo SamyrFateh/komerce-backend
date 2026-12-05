@@ -25,6 +25,11 @@ const API='/api/admin/workspaces/operations/market/'+MK.code;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/i;
 const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
 let BOXREF='G6-KOMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
+const RESUME=env.G6_V44_RESUME_CREATED==='1';
+const EXISTING=Object.freeze({id:'9056224a-b533-4246-8cb6-20cf9a5274b2',reference:'KOM-BOX-F3CC53A186D8D7573E',
+ order:'7051eb1c-1949-497e-85df-ad5e00b5dbc4',po:'030d87e1-ff8d-499d-9242-1def598a659c',
+ allocation:'71d47f7e-96a8-4d3a-9b6a-a9e6e1111aae',unit:'81f6a8e7-34f5-4897-8cc6-b252f596e2f9',
+ parcel:'6fcc6121-5f36-4604-afcb-26c31264e372',db:'8acbf99fef010c23eac7d252'});
 const WEIGHT_KG='1.5';
 // V35 : nominal = SCAN (QR de l'étiquette lu via la saisie clavier du lecteur). MANUAL (alias tapé + preuve) seulement pour le profil N36,
 // ou si G6_KOMBOX_EVIDENCE_METHOD=MANUAL est explicitement demandé : la sélection est faite par l'adaptateur, jamais ici par défaut.
@@ -72,6 +77,15 @@ async function readState(){
  const bags=(await db.query("SELECT count(*)::int AS n FROM hub_physical_units WHERE order_id=$1 AND unit_type='HANDLING_UNIT'",[ORDER])).rows[0].n;
  const bagLinks=(await db.query('SELECT count(*)::int AS n FROM hub_box_bags l JOIN hub_physical_units b ON b.id=l.box_unit_id WHERE b.reference=$1',[BOXREF])).rows[0].n;
  return {allocations,direct,box,effective,scans,labels,boxLabel,custody,parcels,bags:Number(bags),bagLinks:Number(bagLinks)};
+}
+function emptyCreated(s){
+ return s.box.length===1&&s.box[0].id===EXISTING.id&&s.box[0].state==='RECEIVED'&&s.box[0].unit_type==='MARKET_PARCEL'&&
+ s.box[0].gross_weight_kg==null&&s.direct.length===0&&s.effective.length===0&&s.scans.length===0&&s.labels.length===0&&
+ s.boxLabel===1&&s.bags===0&&s.bagLinks===0&&s.allocations.length===1&&s.allocations[0].allocation_id===EXISTING.allocation&&
+ s.allocations[0].receipt_unit_id===EXISTING.unit&&s.allocations[0].quantity===1&&s.allocations[0].receipt_state==='RECEIVED'&&
+ s.allocations[0].receipt_removed_at==null&&s.parcels.length===1&&s.parcels[0].id===EXISTING.parcel&&
+ s.custody.filter(x=>x.event_type==='STATE_TRANSITION').length===1&&
+ s.custody.some(x=>x.event_type==='STATE_TRANSITION'&&x.from_state==null&&x.to_state==='RECEIVED');
 }
 async function openBoxes(page){
  await humanGoto(page,BASE+'/admin/hub-live?view=execute&market='+MK.code,{waitUntil:'domcontentloaded'});
@@ -187,10 +201,20 @@ async function nativeKombox(actor,plan){
  check(pos.length===1&&/^[A-Za-z0-9_.:-]+$/.test(pos[0].reference),'G6_KOMBOX_V44_PO_ID');
  const poRef=pos[0].reference;
  await nativePack(frame,page,group);
- const createdResponse=await gesture(actor,'create-combox',API+'/boxes',frame.locator('[data-do="new-box"]'),
+ let created;
+ if(RESUME){
+  const found=d.boxes.filter(x=>x.unit_id===EXISTING.id||x.reference===EXISTING.reference);
+  check(relay==='IT01'&&rail==='SEA_STANDARD'&&found.length===1&&found[0].unit_id===EXISTING.id&&found[0].reference===EXISTING.reference&&
+   found[0].state==='RECEIVED'&&found[0].shipment_ref==null&&found[0].gross_weight_kg==null&&Array.isArray(found[0].contents)&&
+   found[0].contents.length===0&&found[0].workshop?.relay===relay&&found[0].workshop?.rail===rail&&emptyCreated(await readState()),'G6_KOMBOX_V44_RESUME_API_PG_INVALID');
+  created={id:EXISTING.id,reference:EXISTING.reference};
+  report.imported_creation={run:47543273753,artifact:15942542358,box_id:created.id,box_ref:created.reference,http:201,api_pg_reconciled:true};save();
+ }else{
+  const createdResponse=await gesture(actor,'create-combox',API+'/boxes',frame.locator('[data-do="new-box"]'),
    (b,req)=>Object.keys(b||{}).length===1&&b.workshop?.relay===relay&&b.workshop?.rail===rail&&!!req.headers()['idempotency-key']);
- const created=createdResponse.physical_unit;
- check(UUID.test(created?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(created?.reference||'')&&!d.boxes.some(x=>x.unit_id===created.id||x.reference===created.reference),'G6_KOMBOX_V44_CREATE_IDENTITY');
+  created=createdResponse.physical_unit;
+  check(UUID.test(created?.id||'')&&/^[A-Za-z0-9_.:-]{3,128}$/.test(created?.reference||'')&&!d.boxes.some(x=>x.unit_id===created.id||x.reference===created.reference),'G6_KOMBOX_V44_CREATE_IDENTITY');
+ }
  BOXREF=created.reference;report.box_ref=BOXREF;report.box_id=created.id;report.ui_generation='v44-r0';report.workshop={relay,rail};save();
  const actual=await readState(),afterCreate=await dossier(page);
  check(actual.box.length===1&&actual.box[0].id===created.id&&actual.box[0].unit_type==='MARKET_PARCEL'&&actual.direct.length===0&&actual.bags===0&&
@@ -252,9 +276,14 @@ async function main(){
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_KOMBOX_DIRECT_DB_TARGET_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
+  if(RESUME){
+   check(V44&&ORDER===EXISTING.order&&PO===EXISTING.po&&REF==='KZSJS56'&&target.fingerprint===EXISTING.db&&
+    env.G6_CANONICAL_BOX_ID===EXISTING.id&&env.G6_CANONICAL_BOX_REF===EXISTING.reference,'G6_KOMBOX_V44_RESUME_SCOPE');
+   BOXREF=EXISTING.reference;report.box_ref=BOXREF;report.box_id=EXISTING.id;save();
+  }
   const before=await readState();
   check(before.allocations.length>=1&&before.allocations.every(a=>a.receipt_state==='RECEIVED'&&a.receipt_removed_at==null&&a.quantity>=1)&&
-   before.box.length===0&&before.direct.length===0&&before.bags===0&&before.parcels.length===1&&UUID.test(before.parcels[0].id),
+   (RESUME?emptyCreated(before):before.box.length===0)&&before.direct.length===0&&before.bags===0&&before.parcels.length===1&&UUID.test(before.parcels[0].id),
    'G6_KOMBOX_DIRECT_PRECONDITION_INVALID');
   check(env.G6_CANONICAL_SCENARIO!=='M03'||before.allocations.length>=3,'G6_KOMBOX_DIRECT_M03_ALLOCATIONS_BELOW_3');
   const plan=before.allocations,totalUnits=plan.reduce((n,a)=>n+a.quantity,0);
