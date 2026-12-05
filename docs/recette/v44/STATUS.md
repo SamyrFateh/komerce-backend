@@ -6,7 +6,7 @@ Référence gelée `ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088
 |---|---|
 | R0 | Fusionné [#5442](https://github.com/SamyrFateh/komerce-backend/pull/5442), staging `e1dbacd`, empreinte et navigation vérifiées. |
 | R1 | [#5443](https://github.com/SamyrFateh/komerce-backend/pull/5443), [#5445](https://github.com/SamyrFateh/komerce-backend/pull/5445), [#5446](https://github.com/SamyrFateh/komerce-backend/pull/5446) fusionnées ; multi-PO staging acquis, 679 Chromium verts, staging `d3f0d50` déployé. Recette native M01-Hub réception, KOMBOX et constitution du départ préparée (preuve R1 séparée de la remise R4) ; certification API/PostgreSQL encore requise. |
-| R4 | En cours sur branche dédiée. Premier raccord Expéditions dans le panneau V44. Remise contextuelle Hub raccordée à la référence exacte. Douane, Relais V35, Caisse et preuve M01 KM restent à compléter. Recette staging après le checkpoint R1 certifié. |
+| R4 | En cours sur branche dédiée. Premier raccord Expéditions dans le panneau V44. Remise contextuelle Hub raccordée à la référence exacte. Douane M01 raccordée (création, lien, droits, mainlevée). Relais V35, Caisse et preuve M01 KM restent à compléter. Recette staging après le checkpoint R1 certifié. |
 | S-A | À faire après R4. Cadrage B4 soumis à Opus avant le code. |
 | S-B | À faire après S-A. Lecteurs L1–L5. |
 | R5a | À faire après S-B. Pilotage, Alertes, Supervision, Commerce. |

@@ -32,7 +32,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
   }
   const draw = () => {
     if (embedded) {
-      main.innerHTML = window.V43ShippingViews.gestures(state, { reference }) ||
+      main.innerHTML = window.V43ShippingViews.gestures(state, { reference, customs: true }) ||
         '<p role="status">Lecture des expéditions indisponible.</p>';
       return;
     }
@@ -91,10 +91,19 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
       if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const market = state.market;
-      f.reference = f.reference.trim();
+      const customsAction = ['createCustoms', 'linkCustoms', 'customsAmount'].includes(kind);
+      if (customsAction && (!embedded || reference || state.role !== 'admin')) return;
+      if (customsAction && [...form.querySelectorAll('input[required]')].some(input => !input.reportValidity())) return;
+      f.reference = (f.reference || '').trim();
       if (reference && (f.reference !== reference || kind === 'confirmTransit')) return;
-      if (!f.reference) { out.textContent = 'Saisissez une référence.'; return; }
+      if (customsAction && kind !== 'createCustoms' && f.reference !== state.journey?.shipment.reference) return;
+      if (!f.reference && kind !== 'createCustoms') { out.textContent = 'Saisissez une référence.'; return; }
       const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
+      if (customsAction) {
+        factories.createCustoms = () => W.createCustoms(market, f);
+        factories.linkCustoms = () => W.linkCustoms(market, f.reference, f);
+        factories.customsAmount = () => W.customsAmount(market, f.reference, f);
+      }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
       const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
@@ -109,7 +118,7 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         }
         const r = await W.run(fetch, factories[kind]());
         const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
-        const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
+        const journeyRef = ['confirmTransit', 'createCustoms'].includes(kind) ? state.journey?.shipment.reference : f.reference;
         if (!r.ok) {
           if (r.status === 0 || r.status >= 500) recover(market, journeyRef, 'Résultat non confirmé. Relisez le dossier avant toute autre opération.');
           else out.textContent = msg;
