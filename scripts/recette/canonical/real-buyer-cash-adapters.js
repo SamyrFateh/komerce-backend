@@ -179,7 +179,7 @@ async function finalMileIdentity(db,context,{beforeShipment=false,m03=false,m06=
  return {shipment_id:shipment.rows[0]?.id||null,
   shipment_ref:shipment.rows[0]?.reference||null,
   order_item_id:items.rows[0].id,parcel_id:parcel,box_id:box,
-  allocation_id:packed.allocation_id};
+  allocation_id:packed.allocation_id,...(packed.ui_generation==='v44-r0'?{box_ref:packed.box_ref}:{})};
 }
 async function orderPg(db,context){
  const {rows}=await db.query(`

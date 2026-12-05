@@ -77,6 +77,49 @@ async function physical(reference){
  const r=await db.query('SELECT id,reference,unit_type::text unit_type,state::text state FROM hub_physical_units WHERE reference=$1',[reference]);
  return r.rows;
 }
+// M01/KM is certified against the frozen V44, never the legacy Hub page.
+async function openV44Receipt(page,before,proof,reference){
+ const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
+ check(response?.headers()['x-admin-generation']==='v44-r0','G6_RECEIPT_V44_GENERATION_REQUIRED');
+ report.ui_generation='v44-r0';save();
+ const markets=page.locator('#market');
+ await markets.waitFor({state:'visible',timeout:25000});
+ if(await markets.inputValue()!==MK.code)await humanSelect(page,markets,MK.code);
+ const board=await page.request.get('/api/hub/board?view=po');
+ check(board.status()===200,'G6_RECEIPT_V44_BOARD_HTTP_'+board.status());
+ const matches=(await board.json()).purchase_orders.filter(p=>p.id===PO&&p.market===MK.code);
+ check(matches.length===1&&/^[A-Za-z0-9_.:-]+$/.test(matches[0].reference),'G6_RECEIPT_V44_PO_IDENTITY');
+ const poRef=matches[0].reference;
+ const available=await page.request.get('/api/scans/hub/receivable');
+ check(available.status()===200,'G6_RECEIPT_V44_RECEIVABLE_HTTP_'+available.status());
+ const pos=(await available.json()).purchase_orders;
+ check(Array.isArray(pos),'G6_RECEIPT_V44_RECEIVABLE_SHAPE');
+ const candidates=pos.filter(p=>p.purchase_order_id===PO);
+ const lines=candidates.length===1&&Array.isArray(candidates[0].lines)?candidates[0].lines.filter(l=>l.remaining_quantity>0):[];
+ check(lines.length===1&&lines[0].product_sku_id===before.product_sku_id&&lines[0].remaining_quantity===1,'G6_RECEIPT_V44_RECEIVABLE_LINE_MISMATCH');
+ const domains=page.getByRole('navigation',{name:'Domaines'});
+ await humanClick(page,domains.getByRole('button',{name:'Opérations',exact:true}));
+ await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+ const frame=page.frameLocator('iframe:visible');
+ const nav=frame.getByRole('navigation',{name:'Dossiers ouverts'});
+ await humanClick(page,nav.getByRole('button',{name:'Tableau',exact:true}));
+ const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+JSON.stringify(poRef)+']');
+ await card.waitFor({state:'visible',timeout:30000});
+ check(await card.count()===1,'G6_RECEIPT_V44_PO_CARD_AMBIGUOUS');
+ await humanClick(page,card);
+ await nav.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+JSON.stringify(poRef)+']').waitFor();
+ const panel=frame.locator('.receipt-work');
+ const button=panel.locator('[data-do="receive-legacy"][data-id='+JSON.stringify(poRef)+']');
+ await button.waitFor({state:'visible',timeout:25000});
+ check(await panel.locator('[data-quality-row]').count()===1,'G6_RECEIPT_V44_UI_LINE_COUNT');
+ await humanFill(page,panel.locator('[data-quality-reference]'),reference);
+ await humanCheck(page,panel.locator('[data-quality-row="0"] input[value="good"]'));
+ await humanSelect(page,panel.locator('[data-quality-mode]'),'MANUAL');
+ await humanFill(page,panel.locator('[data-quality-code]'),proof);
+ await humanCheck(page,panel.locator('[data-quality-physical]'));
+ report.v44_preflight={purchase_order_id:PO,po_reference:poRef,product_sku_id:before.product_sku_id,remaining:1};save();
+ return button;
+}
 async function main(){
  let browser;
  try {
@@ -104,32 +147,60 @@ async function main(){
   // Allow precisely one real UI receipt write, never a direct test request or external transport.
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try {
-   await actor.page.route('**/api/scans/hub/receive',route=>{
-     if(route.request().method()==='POST'&&new URL(route.request().url()).origin===env.STAGING_BASE_URL)
-       return route.continue();
+   const useV44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM';
+   const proof='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-'+REF;
+   const reference=useV44?'SUPPLIER_PACKAGE-'+PO:'SIM-STAGING-RECEPTION-'+REF;
+   if(useV44)check((await physical(reference)).length===0,'G6_RECEIPT_V44_REFERENCE_ALREADY_EXISTS');
+   let sent=0,button;
+   await actor.page.route('**/api/scans/hub/receive',async route=>{
+     const req=route.request();
+     let exact=req.method()==='POST'&&new URL(req.url()).origin===env.STAGING_BASE_URL&&sent===0;
+     if(exact&&useV44){
+       let body;try{body=req.postDataJSON()}catch(_){body=null;}
+       const c=body?.contents;
+       exact=body?.reference===reference&&Array.isArray(c)&&c.length===1&&
+         c[0].purchase_order_id===PO&&c[0].product_sku_id===before.product_sku_id&&
+         c[0].quantity===1&&c[0].evidence_method==='MANUAL'&&c[0].evidence_ref===proof;
+     }
+     if(exact){sent++;return route.continue();}
+     actor.blocked.push({method:req.method(),path:new URL(req.url()).pathname});
      return route.abort('blockedbyclient');
    });
-   await humanGoto(actor.page,'/admin/hub-live?view=execute&market='+MK.code+'',{waitUntil:'domcontentloaded'});
-   await humanClick(null,actor.page.getByRole('tab',{name:'Réceptions'}));
-   const card=actor.page.locator('[data-receive-po="'+PO+'"]');
-   await card.waitFor({state:'visible',timeout:25000});
-   const proof='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-'+REF;
-   const toggle=card.locator('[data-receive-manual-toggle]');
-   await humanCheck(null,toggle);
-   await humanFill(null,card.locator('[data-receive-manual-proof]'),proof);
-   await humanFill(null,card.locator('[data-receive-line="0"]'),'1');
-   await humanFill(null,card.locator('.kmc-workspace-receive-tracking'),'SIM-STAGING-RECEPTION-'+REF);
-   const button=card.locator('[data-workspace-action="receive-supplier"]');
+   if(useV44){
+     button=await openV44Receipt(actor.page,before,proof,reference);
+   }else{
+     await humanGoto(actor.page,'/admin/hub-live?view=execute&market='+MK.code+'',{waitUntil:'domcontentloaded'});
+     await humanClick(null,actor.page.getByRole('tab',{name:'Réceptions'}));
+     const card=actor.page.locator('[data-receive-po="'+PO+'"]');
+     await card.waitFor({state:'visible',timeout:25000});
+     await humanCheck(null,card.locator('[data-receive-manual-toggle]'));
+     await humanFill(null,card.locator('[data-receive-manual-proof]'),proof);
+     await humanFill(null,card.locator('[data-receive-line="0"]'),'1');
+     await humanFill(null,card.locator('.kmc-workspace-receive-tracking'),reference);
+     button=card.locator('[data-workspace-action="receive-supplier"]');
+   }
    check(await button.isEnabled(),'G6_RECEIPT_UI_ACTION_DISABLED');
    const responsePromise=actor.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/scans/hub/receive'&&r.request().method()==='POST',{timeout:30000});
-   await humanClick(null,button);
+   const refreshed=useV44?actor.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/hub/board'&&r.request().method()==='GET'&&r.ok(),{timeout:30000}).catch(()=>null):null;
+   await humanClick(actor.page,button);
    const response=await responsePromise;
    const json=await response.json().catch(()=>({}));
    check(response.status()===200||response.status()===201,'G6_RECEIPT_UI_HTTP_'+response.status()+'_'+(json.code||''));
-   check(json.unit?.reference?.startsWith('SUPPLIER_PACKAGE-'),'G6_RECEIPT_PHYSICAL_REFERENCE_ABSENT');
-   report.receipt={http:response.status(),reference:json.unit.reference,
+   check(useV44?json.unit?.reference===reference&&UUID.test(json.unit?.id||'')&&json.quarantined===false:json.unit?.reference?.startsWith('SUPPLIER_PACKAGE-'),'G6_RECEIPT_PHYSICAL_REFERENCE_ABSENT');
+   report.receipt={http:response.status(),reference:json.unit.reference,...(useV44?{unit_id:json.unit.id}:{}),
     unit_type:json.unit.unit_type,quarantined:json.quarantined||false,
     gesture:'Chromium button click',evidence_method:'MANUAL',evidence_ref:proof};
+   save();
+   check(sent===1,'G6_RECEIPT_POST_COUNT');
+   if(useV44){
+     check(await refreshed,'G6_RECEIPT_V44_UI_READBACK_ABSENT');
+     const reread=await actor.page.request.get('/api/scans/hub/receivable');
+     check(reread.status()===200,'G6_RECEIPT_V44_API_READBACK_HTTP_'+reread.status());
+     const remaining=(await reread.json()).purchase_orders;
+     check(Array.isArray(remaining)&&remaining.filter(p=>p.purchase_order_id===PO).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number.isSafeInteger(l.remaining_quantity)&&l.remaining_quantity===0)),'G6_RECEIPT_V44_API_REMAINING');
+     report.api_readback={purchase_order_id:PO,remaining:0,hub_board_http:200,receivable_http:reread.status()};
+     save();
+   }
    await actor.page.screenshot({path:path.join(OUT,'hub-receipt-simulated.png'),fullPage:true});
    check(actor.blocked.length===0,'G6_RECEIPT_UNEXPECTED_UI_WRITES');
   }finally{await actor.ctx.close();}
@@ -140,6 +211,12 @@ async function main(){
   const endProgress=await db.query(
     'SELECT COALESCE(SUM(GREATEST(v.effective_quantity-v.received_quantity,0)),0)::int remaining FROM v_purchase_line_progress v JOIN purchase_lines pl ON pl.id=v.line_id WHERE pl.purchase_order_id=$1 AND NOT v.cancelled',[PO]);
   check(endProgress.rows[0]?.remaining===0,'G6_RECEIPT_PO_NOT_SOLD_OUT');
+  if(report.ui_generation==='v44-r0'){
+   check(physicalUnits[0].id===report.receipt.unit_id,'G6_RECEIPT_V44_PHYSICAL_UUID_MISMATCH');
+   const placement=(await db.query("SELECT a.order_id,a.purchase_order_id,a.purchase_line_id,p.quantity,p.operation_type::text operation_type,p.evidence_method::text evidence_method,p.evidence_ref FROM hub_physical_unit_placements p JOIN hub_purchase_allocations a ON a.id=p.allocation_id WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL",[physicalUnits[0].id])).rows;
+   check(placement.length===1&&placement[0].order_id===ORDER&&placement[0].purchase_order_id===PO&&placement[0].purchase_line_id===before.line_id&&Number(placement[0].quantity)===1&&placement[0].operation_type==='RECEIVE'&&placement[0].evidence_method==='MANUAL'&&placement[0].evidence_ref==='[SIMULATED / STAGING ONLY] G6-M01-RECEPTION-'+REF,'G6_RECEIPT_V44_PG_LINEAGE');
+   report.pg_readback={order_id:ORDER,purchase_order_id:PO,purchase_line_id:before.line_id,unit_id:physicalUnits[0].id,remaining:0};
+  }
   await runtimeSha(report.sha);
   report.after={remaining:0,physical_units:1,unit_state:physicalUnits[0].state,
     external_payment_authorizations:after.payment_authorizations};
