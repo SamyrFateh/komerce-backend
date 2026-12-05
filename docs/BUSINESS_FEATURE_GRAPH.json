@@ -6396,13 +6396,6 @@
       {
         "feature": "dashboard",
         "category": "dash",
-        "declared": "dashboards/v43/sourcing/tools-legacy.html",
-        "resolvedPath": "public/dashboards/v43/sourcing/tools-legacy.html",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "dash",
         "declared": "dashboards/v43/sourcing/sourcing-legacy-panel.js",
         "resolvedPath": "public/dashboards/v43/sourcing/sourcing-legacy-panel.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
