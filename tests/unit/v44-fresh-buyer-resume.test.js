@@ -50,3 +50,18 @@ test('cash artifact must be the exact original first attempt with matching archi
  expect(()=>verifyPaidSource(CASH,{...r,run_attempt:2},a,'SamyrFateh')).toThrow('PAID_RUN_DRIFT');
  expect(()=>bindCash({},Buffer.from('{}'),{})).toThrow('CASH_CHECKPOINT_DRIFT');
 });
+
+const {DRAFT,assertDraftState,bindDraft}=require('../../scripts/recette/canonical/v44-fresh-buyer-resume');
+test('draft resume accepts only the existing exact PO and no new downstream effects',()=>{
+ const p={...pg(),status:'ordered',payment_status:'paid',cash_count:1,control_count:1};
+ const s=snapshot();Object.assign(s.order,{status:'ordered',payment_status:'paid',cash_paid_at:'2026-12-06T11:17:37Z'});s.counts.purchase_lines=1;s.counts.cash_collections=1;s.counts.purchase_orders=1;
+ const l={...line(),purchase_order_id:DRAFT.po};
+ expect(()=>assertPaid(p,s,[l],true)).not.toThrow();
+ expect(()=>assertPaid(p,s,[l])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...l,purchase_order_id:'wrong'}],true)).toThrow('ORDER_NOT_REPAIRED_PAID');
+ s.counts.hub_units=1;expect(()=>assertPaid(p,s,[l],true)).toThrow('ORDER_NOT_REPAIRED_PAID');
+ const state={id:DRAFT.po,status:'draft',trigger_mode:'manual',commitments:0,payments:0,executions:0,all_authorizations:0,peer_lines:0};
+ expect(()=>assertDraftState(state)).not.toThrow();
+ for(const delta of [{id:'wrong'},{status:'notified'},{trigger_mode:'auto'},{commitments:1},{payments:1},{executions:1},{all_authorizations:1},{peer_lines:1}])expect(()=>assertDraftState({...state,...delta})).toThrow('DRAFT_LIVE_STATE_DRIFT');
+ expect(()=>bindDraft({},Buffer.from('{}'),{},{})).toThrow('DRAFT_CHECKPOINT_DRIFT');
+});
