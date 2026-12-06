@@ -60,21 +60,24 @@ async function apiPage(context, scope, queue, page, rows, search = '') {
     sourcing_blocked: o.sourcing_blocked, units: o.units === null ? null : Number(o.units) }));
   assert.ok(JSON.stringify(actual) === JSON.stringify(rows.slice((page - 1) * 25, page * 25)), 'API_ROWS_DIFFER');
 }
-async function uiPage(frame, queue, rows, page = 1) {
+async function uiPage(browserPage, scope, queue, rows, page = 1) {
   const wanted = rows.slice((page - 1) * 25, page * 25).map(o => [
     o.reference, o.market_code ?? 'Non projeté', queue === 'blocked' ? 'Bloquée · sourcing' : o.status,
     o.units === null ? 'Non projeté' : String(o.units)]);
-  await frame.waitForFunction(({wanted, label, page}) => {
-    const result = document.querySelector('[data-record-results]');
-    const active = document.querySelector('[data-record-tab].on');
+  await browserPage.waitForFunction(({wanted, label, page, scopeLabel, totalPages}) => {
+    const doc = document.querySelector('[data-v44-workspace="orders"] iframe')?.contentDocument;
+    if (!doc) return false;
+    const result = doc.querySelector('[data-record-results]');
+    const active = doc.querySelector('[data-record-tab].on');
+    if (![...doc.querySelectorAll('.heading .pill')].some(el=>el.textContent.trim()===scopeLabel)) return false;
     if (!result || active?.textContent.trim() !== label) return false;
     const observed = [...result.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].slice(0,4).map(td=>td.textContent.trim()));
     const pagination = result.parentElement.querySelector('[aria-label="Pagination des dossiers"]');
     return JSON.stringify(observed) === JSON.stringify(wanted)
-      && document.querySelector('#match-count')?.textContent.trim() === wanted.length + ' dossier(s) affiché(s)'
+      && doc.querySelector('#match-count')?.textContent.trim() === wanted.length + ' dossier(s) affiché(s)'
       && (wanted.length > 0 || result.textContent.includes('Aucun résultat.'))
-      && (!pagination || pagination.textContent.includes('Page '+page+' sur'));
-  }, {wanted, label: queues[queue], page}, {timeout: 20000});
+      && (totalPages > 1 ? Boolean(pagination?.textContent.includes('Page '+page+' sur '+totalPages)) : !pagination);
+  }, {wanted, label: queues[queue], page, totalPages: Math.ceil(rows.length/25), scopeLabel: scope==='ALL'?'Tous les marchés autorisés':'Marché '+scope}, {timeout: 20000});
 }
 async function run() {
   assert.equal(process.env.STAGING_BASE_URL, origin);
@@ -116,11 +119,12 @@ async function run() {
     assert.equal(response.headers()['x-admin-generation'],'v44-r0');
     await page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Dossiers',exact:true}).click();
     await page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Commandes',exact:true}).click();
-    const frameHandle=await page.locator('[data-v44-workspace="orders"] iframe').elementHandle({timeout:15000});
-    const frame=await frameHandle.contentFrame();
+    // The bridge re-mounts the iframe when the market changes. Resolve it lazily.
+    const frame=page.frameLocator('[data-v44-workspace="orders"] iframe');
     await frame.locator('#list-search').waitFor();
     for (const scope of scopes) {
       if (scope!=='ALL') await page.locator('#market').selectOption(scope);
+      await uiPage(page,scope,'all',expected(before,scope,'all'));
       for (const queue of Object.keys(queues)) {
         const row={scope,queue,verdict:'NOT_PROVEN'};report.results.push(row);
         try {
@@ -133,11 +137,11 @@ async function run() {
           // Returning to first page before each queue: select the queue; if it is
           // already selected after a scope change its loadList starts at page 1.
           await frame.locator('[data-record-tab='+JSON.stringify(queues[queue])+']').click();
-          await uiPage(frame,queue,wanted);
+          await uiPage(page,scope,queue,wanted);
           row.ui_pages=1;
           if(pages>1) {
             await frame.locator('[data-record-command="next"]').click();
-            await uiPage(frame,queue,wanted,2);
+            await uiPage(page,scope,queue,wanted,2);
             row.ui_pages=2;
           }
           row.verdict='PASS';
@@ -148,19 +152,23 @@ async function run() {
     await page.locator('#market').selectOption('KM');
     await frame.locator('[data-record-tab="Toutes"]').click();
     const search=frame.locator('#list-search');
+    const searchResponse=page.waitForResponse(res=>{const u=new URL(res.url());return u.pathname==='/api/admin/dashboard/orders/market/KM'&&u.searchParams.get('search')==='K2O7M8Q'&&res.status()===200;});
     await search.fill('K2O7M8Q');
+    await searchResponse;
     const wanted=expected(before,'KM','all','K2O7M8Q');
     const row={scope:'KM',queue:'all',search:'K2O7M8Q',postgresql_total:wanted.length,verdict:'NOT_PROVEN'};
     report.results.push(row);
     try {
       await apiPage(context,'KM','all',1,wanted,'K2O7M8Q');
-      await uiPage(frame,'all',wanted);
+      await uiPage(page,'KM','all',wanted);
       row.api_total=wanted.length;row.ui_total=wanted.length;row.verdict='PASS';
     } catch(e) {row.verdict='FAIL';row.reason=String(e.code||e.message).slice(0,160);}
     await version();
     const after=await snapshot();
     report.snapshot_stable=digest(before)===digest(after);
     assert.ok(report.snapshot_stable,'ORDER_POPULATION_CHANGED_DURING_READ');
+    report.pagination_exercised=report.results.some(row=>row.ui_pages>1);
+    report.nonempty_queues=report.results.filter(row=>row.postgresql_total>0).length;
     report.status=report.results.every(row=>row.verdict==='PASS')?'PASS_ORDERS_SCOPE_ONLY':'FAIL_OR_NOT_PROVEN';
     if(report.status!=='PASS_ORDERS_SCOPE_ONLY') process.exitCode=1;
   } finally {await browser.close();}
