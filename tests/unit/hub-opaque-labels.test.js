@@ -233,3 +233,20 @@ test('article placement print reads only the selected active placement, or avail
   await expect(labels.listArticlePlacementLabels(q,{...common,placement:UUID.box})).rejects.toThrow('HUB_LABEL_NOT_ISSUED');
   await expect(labels.listArticlePlacementLabels(q,{...common,placement:'invalid'})).rejects.toThrow('HUB_LABEL_ID_INVALID');
 });
+
+describe('inspection admin inter-marchés active uniquement',()=>{
+ const labels=require('../../services/hub-opaque-labels');
+ test('QR ou alias : projection minimale, paramètre normalisé, scope actif',async()=>{
+  const q={query:jest.fn().mockResolvedValue({rows:[{type:'COMBOX',alias:'ABCDEFGH',market:'KM',order_id:'private'}]})};
+  await expect(labels.inspectLabelAcrossActiveMarkets(q,{code:' abcdefgh '})).resolves.toEqual({type:'COMBOX',alias:'ABCDEFGH',market:'KM'});
+  expect(q.query.mock.calls[0][0]).toContain("m.lifecycle_status='ACTIVE'");
+  expect(q.query.mock.calls[0][0]).toContain('m.is_active=TRUE');expect(q.query.mock.calls[0][1]).toEqual(['ABCDEFGH']);
+ });
+ test('inconnu et ambigu refusés ; code invalide sans requête',async()=>{
+  const q={query:jest.fn().mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{},{}]})};
+  await expect(labels.inspectLabelAcrossActiveMarkets(q,{code:'ABCDEFGH'})).rejects.toThrow('HUB_LABEL_NOT_FOUND');
+  await expect(labels.inspectLabelAcrossActiveMarkets(q,{code:'ABCDEFGH'})).rejects.toThrow('HUB_LABEL_AMBIGUOUS');
+  await expect(labels.inspectLabelAcrossActiveMarkets(q,{code:'https://example.test'})).rejects.toThrow('HUB_LABEL_CODE_INVALID');
+  expect(q.query).toHaveBeenCalledTimes(2);
+ });
+});

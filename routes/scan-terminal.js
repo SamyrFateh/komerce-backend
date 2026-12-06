@@ -40,7 +40,7 @@ const STEPS=Object.freeze({
 });
 function operations(role,mode){
   if(!terminal.ROLES.includes(role))return [];
-  if(mode!=='operational')return ['inspect_label'];
+  if(role==='admin'||mode!=='operational')return ['inspect_label'];
   if(role==='agent_relais')return ['inspect_label','pickup_open','pickup_scan','pickup_confirm','pickup_cancel'];
   return Object.hasOwn(STEPS,role)?['inspect_label','custody_scan']:[];
 }
@@ -49,6 +49,13 @@ function operations(role,mode){
 // Hub and transit use their existing active-market central authority; transit
 // may inspect only COMBOX labels (its physical custody objects).
 async function inspectLabel(b,actor,res){
+  // Admin inspection is deliberately separate from every operational writer.
+  // Globally unique label identities resolve the market without a client hint.
+  if(actor.role==='admin'){
+    if(!exact(b,['action','code'])||!str(b.code,128))return fail(res,400,'SCAN_TERMINAL_SCAN_INVALID');
+    const label=await labels.inspectLabelAcrossActiveMarkets(db,{code:b.code});
+    return res.json({ok:true,read_only:true,label});
+  }
   if(!exact(b,actor.role==='agent_relais'?['action','code']:['action','market','code'])
      ||!str(b.code,128)||actor.role!=='agent_relais'&&(typeof b.market!=='string'||!/^[A-Z]{2}$/.test(b.market)))
     return fail(res,400,'SCAN_TERMINAL_SCAN_INVALID');

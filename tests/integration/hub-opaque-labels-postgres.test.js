@@ -22,6 +22,11 @@ describeDb('hub_scan_labels — contraintes SQL PostgreSQL réelles',()=>{
     const {rows:[{id}]}=await db.query('SELECT gen_random_uuid() AS id');
     await expect(labels.boxRequiresOpaqueQr(db,id)).resolves.toBe(false);
   });
+  test('inspection admin : requête réelle sur PostgreSQL, code inexistant',async()=>{
+    const labels=require('../../services/hub-opaque-labels');
+    const code='KQ1_'+require('crypto').randomBytes(16).toString('hex').toUpperCase();
+    await expect(labels.inspectLabelAcrossActiveMarkets(db,{code})).rejects.toThrow('HUB_LABEL_NOT_FOUND');
+  });
   test('tables créées et colonnes sensibles absentes du ticket',async()=>{
     const {rows}=await db.query(`SELECT
       to_regclass('public.hub_scan_labels')::text AS labels,

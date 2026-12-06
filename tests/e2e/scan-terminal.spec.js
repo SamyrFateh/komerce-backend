@@ -79,3 +79,25 @@ test('essai HID : seule la lecture de label est envoyée, aucun writer',async({p
  expect(requests).toEqual([{action:'inspect_label',code:'ABCDEFGH'}]);
  expect(external).toEqual([]);
 });
+
+test('admin : scan direct sans sélectionner de marché, deux marchés successifs',async({page})=>{
+ const requests=[],token='fixture-admin-read-only';
+ await page.route('**/*',async r=>{
+  const u=new URL(r.request().url()),method=r.request().method();
+  if(u.origin!==ORIGIN)return r.abort();
+  if(u.pathname==='/scan/')return r.fulfill({path:path.join(__dirname,'../../public/scan/index.html')});
+  if(['/scan/scan.css','/scan/scan.js'].includes(u.pathname))return r.fulfill({path:path.join(__dirname,'../../public',u.pathname)});
+  if(u.pathname!==API||r.request().headers().authorization!=='Bearer '+token)return r.fulfill({status:401});
+  if(method==='GET')return r.fulfill({json:{role:'admin',mode:'read_only',operations:['inspect_label'],custody_steps:[],expires_at:'2030-01-01T00:00:00Z'}});
+  const body=r.request().postDataJSON();requests.push(body);
+  return r.fulfill({json:{ok:true,read_only:true,label:{type:requests.length===1?'ARTICLE':'COMBOX',alias:body.code,market:requests.length===1?'KM':'CG'}}});
+ });
+ await page.goto(ORIGIN+'/scan/');await page.locator('#token').fill(token);await page.locator('#connect-form button').click();
+ await expect(page.locator('#mode')).toContainText('MODE ESSAI');
+ await expect(page.locator('#market-field')).toBeHidden();await expect(page.locator('#custody')).toBeHidden();await expect(page.locator('#pickup')).toBeHidden();
+ await page.locator('#code').fill('ABCDEFGH');await page.locator('#code').press('Enter');
+ await expect(page.locator('#feedback')).toContainText('Article ABCDEFGH · KM');
+ await page.locator('#code').fill('JKLMNPQR');await page.locator('#code').press('Enter');
+ await expect(page.locator('#feedback')).toContainText('KOMBOX JKLMNPQR · CG');
+ expect(requests).toEqual([{action:'inspect_label',code:'ABCDEFGH'},{action:'inspect_label',code:'JKLMNPQR'}]);
+});

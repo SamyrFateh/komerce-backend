@@ -158,6 +158,20 @@ async function issueBoxLabel(q,{boxId,marketId,relaisId=null,actorId}) {
   return label;
 }
 
+// Read-only administrator inspection. Caller must authenticate the current
+// admin and enforce the dedicated scanner scope; never use this as a writer guard.
+async function inspectLabelAcrossActiveMarkets(q,{code}) {
+  const scan=normalizeScan(code);
+  const {rows}=await q.query(
+    `SELECT l.target_type AS type,l.short_alias AS alias,m.code AS market
+       FROM hub_scan_labels l JOIN markets m ON m.id=l.market_id
+      WHERE (l.qr_value=$1 OR l.short_alias=$1)
+        AND m.is_active=TRUE AND m.lifecycle_status='ACTIVE' LIMIT 2`,[scan]);
+  if(rows.length!==1)throw new LabelError(rows.length?409:404,rows.length?'HUB_LABEL_AMBIGUOUS':'HUB_LABEL_NOT_FOUND');
+  const {type,alias,market}=rows[0];
+  if(!['ARTICLE','COMBOX'].includes(type))throw new LabelError(409,'SCAN_TERMINAL_LABEL_TYPE_INVALID');
+  return {type,alias,market};
+}
 async function resolveLabel(q,{code,marketId,relaisId=null}) {
   const scan=normalizeScan(code);
   const {rows:[row]}=await q.query(
@@ -288,4 +302,4 @@ async function boxRequiresOpaqueQr(db, unitId) {
     ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z][A-Z0-9]{2}[0-9]{2}$']);
   return qrPolicy?.qr_required === true;
 }
-module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};
+module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};

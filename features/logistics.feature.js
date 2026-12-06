@@ -553,7 +553,7 @@ module.exports = {
   authority: 'backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market',
 
   invariants: [
-    { statement: 'Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Le terminal ne possède aucun accès aux paiements.',
+    { statement: 'Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Admin inspecte les QR opaques ou alias de tous marchés actifs sans marché fourni et ne peut jamais appeler un writer. Le terminal ne possède aucun accès aux paiements.',
       test: 'tests/unit/scan-terminal-route.test.js' },
     { statement: 'Une commande IMPORT payée dont le fournisseur n est pas identifié ou dont les lignes d achat ne couvrent pas la quantité reste visible dans le dossier et le tableau global Hub comme sourcing requis ; les quantités à sourcer proviennent des lignes d achat effectives, jamais du stock ni de preuves physiques inventées. La reprise manuelle passe uniquement par le propriétaire purchasing.',
       test: 'tests/unit/hub-unsourced-order-dossier.test.js' },

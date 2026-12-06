@@ -22,7 +22,7 @@ test('jeton distinct, ne devient jamais session et ne dépasse pas le parent',()
  expect(sessionClaimsVerdict(claims).ok).toBe(false);
  expect(claims.parent_jti).toBe(p.jti);
  expect(claims.exp).toBe(p.exp);
- expect(terminal.mintTerminal({...base,role:'admin'},p)).toBeNull();
+ expect(terminal.mintTerminal({...base,role:'client'},p)).toBeNull();
  expect(terminal.mintTerminal({...base,relais_id:null},p)).toBeNull();
  expect(terminal.mintTerminal(base,{...p,scoped:true})).toBeNull();
 });
@@ -73,4 +73,21 @@ test('un jeton essai ne devient pas opérationnel quand le flag change ; révoca
  expect(await readMode(operational.token)).toBe('operational');
  delete process.env.SCAN_TERMINAL_WRITES;
  expect(await readMode(operational.token)).toBe('read_only');
+});
+
+test('admin : inspection seule même lorsque les writers sont activés, refus du changement de rôle',async()=>{
+ process.env.SCAN_TERMINAL_WRITES='1';
+ const admin={...base,role:'admin',relais_id:null},out=terminal.mintTerminal(admin,parent());
+ const claims=jwt.verify(out.token,process.env.JWT_SECRET,{algorithms:['HS256'],audience:'komerce-scan-terminal',issuer:'komerce'});
+ expect(out.mode).toBe('read_only');expect(terminal.validClaims(claims)).toBe(true);
+ expect(terminal.validClaims({...claims,mode:'operational'})).toBe(false);
+ expect(sessionClaimsVerdict(claims).ok).toBe(false);
+ const req={headers:{authorization:'Bearer '+out.token}},r=res(),next=jest.fn();
+ db.query.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[admin]});
+ await terminal.authenticateTerminal(req,r,next);
+ expect(next).toHaveBeenCalledWith();expect(req.scanTerminal.mode).toBe('read_only');
+ db.query.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[{...admin,role:'agent_hub'}]});
+ const rejected=res(),denied=jest.fn();
+ await terminal.authenticateTerminal({headers:req.headers},rejected,denied);
+ expect(rejected.status).toHaveBeenCalledWith(403);expect(denied).not.toHaveBeenCalled();
 });
