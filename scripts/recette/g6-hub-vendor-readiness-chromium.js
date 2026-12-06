@@ -90,41 +90,49 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try{
-   await openPo(actor.page);
-   const send=actor.page.locator('[data-hlc-action="record-sent"]');
-   await send.waitFor({state:'visible',timeout:18000});
-   check(await send.isEnabled(),'G6_VENDOR_SEND_SCREEN_ACTION_UNAVAILABLE');
-   // Clicking only opens the existing form. Never submit, contact, or mark a vendor as sent.
-   const form=actor.page.locator('form[data-hlc-form="sent"]');
-   // The Hub cockpit repaints this action frequently. First attempt an actual
-   // pointer click, then a real keyboard Enter on the same visible control.
-   // Never force-click, mutate the DOM, or POST directly in a read-only stage.
-   let gesture='pointer';
-   try{await humanClick(null,send,{timeout:7000});}
-   catch(e){
-    if(e&&e.verdict==='BLOCKED')throw e;
-    if(!(await form.isVisible().catch(()=>false))){
-     await send.waitFor({state:'visible',timeout:10000});
-     check(await send.isEnabled(),'G6_VENDOR_SEND_ACTION_DISABLED_ON_RETRY');
-     await humanPress(null,send,'Enter',{timeout:7000});
-     gesture='keyboard-enter';
+   const panel=await openPo(actor.page);
+   if(env.G6_V44_M01_NATIVE==='1'){
+    const send=panel.locator('[data-v44-vendor-simulation="sent"]');
+    await send.waitFor({state:'visible',timeout:20000});
+    check(await send.isEnabled()&&actor.blocked.length===0,'G6_V44_VENDOR_NOT_READY');
+    report.ui_generation='v44-r0';
+    report.screen={record_sent_action_visible:true,external_send_form_not_submitted:true,blocked_requests:0};
+   }else{
+    const send=actor.page.locator('[data-hlc-action="record-sent"]');
+    await send.waitFor({state:'visible',timeout:18000});
+    check(await send.isEnabled(),'G6_VENDOR_SEND_SCREEN_ACTION_UNAVAILABLE');
+    // Clicking only opens the existing form. Never submit, contact, or mark a vendor as sent.
+    const form=actor.page.locator('form[data-hlc-form="sent"]');
+    // The Hub cockpit repaints this action frequently. First attempt an actual
+    // pointer click, then a real keyboard Enter on the same visible control.
+    // Never force-click, mutate the DOM, or POST directly in a read-only stage.
+    let gesture='pointer';
+    try{await humanClick(null,send,{timeout:7000});}
+    catch(e){
+     if(e&&e.verdict==='BLOCKED')throw e;
+     if(!(await form.isVisible().catch(()=>false))){
+      await send.waitFor({state:'visible',timeout:10000});
+      check(await send.isEnabled(),'G6_VENDOR_SEND_ACTION_DISABLED_ON_RETRY');
+      await humanPress(null,send,'Enter',{timeout:7000});
+      gesture='keyboard-enter';
+     }
     }
+    await form.waitFor({state:'visible',timeout:10000});
+    report.screen_gesture=gesture;save();
+    const choices=await form.locator('select option').evaluateAll(items=>items.map(x=>x.value));
+    // Staging must expose the safe simulated/manual channel. Production
+    // delivery channels may be hidden or disabled under the staging fixture:
+    // do not require them here and never submit the supplier-send form.
+    check(choices.filter(x=>x==='other').length===1,
+     'G6_VENDOR_STAGING_SIMULATION_CHANNEL_NOT_UNIQUE');
+    check(await form.locator('[name="supplier_order_id"]').count()===1,
+     'G6_VENDOR_SUPPLIER_ORDER_REFERENCE_FIELD_MISSING');
+    check(await form.locator('[data-hlc-action="submit-sent"]').count()===1,
+     'G6_VENDOR_REAL_SEND_SUBMIT_MISSING');
+    check(actor.blocked.length===0,'G6_VENDOR_UNEXPECTED_BROWSER_WRITE');
+    report.screen={record_sent_action_visible:true,form_visible:true,
+     channels:choices,external_send_form_not_submitted:true,blocked_requests:actor.blocked.length};
    }
-   await form.waitFor({state:'visible',timeout:10000});
-   report.screen_gesture=gesture;save();
-   const choices=await form.locator('select option').evaluateAll(items=>items.map(x=>x.value));
-   // Staging must expose the safe simulated/manual channel. Production
-   // delivery channels may be hidden or disabled under the staging fixture:
-   // do not require them here and never submit the supplier-send form.
-   check(choices.filter(x=>x==='other').length===1,
-    'G6_VENDOR_STAGING_SIMULATION_CHANNEL_NOT_UNIQUE');
-   check(await form.locator('[name="supplier_order_id"]').count()===1,
-    'G6_VENDOR_SUPPLIER_ORDER_REFERENCE_FIELD_MISSING');
-   check(await form.locator('[data-hlc-action="submit-sent"]').count()===1,
-    'G6_VENDOR_REAL_SEND_SUBMIT_MISSING');
-   check(actor.blocked.length===0,'G6_VENDOR_UNEXPECTED_BROWSER_WRITE');
-   report.screen={record_sent_action_visible:true,form_visible:true,
-    channels:choices,external_send_form_not_submitted:true,blocked_requests:actor.blocked.length};
   }finally{await actor.ctx.close();}
   const after=await state();
   verifyBoundary(after);

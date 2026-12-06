@@ -384,6 +384,69 @@
       });
     }
 
+    async function mountSupplierSimulation(panel, po) {
+      const current = () => panel.isConnected && view === po.reference && marketOK(po.market) && writable();
+      const read = async () => {
+        const detail = await fetchJson('/api/purchasing/po/' + po.id);
+        const header = detail.purchase_order;
+        const lines = detail.lines;
+        if (detail.g6_recipe?.eligible !== true || header?.id !== po.id || header.status !== 'notified' ||
+            header.trigger_mode === 'auto' || !lines?.length ||
+            lines.some(line => line.market_code !== po.market || line.simulation_scope !== 'G6-BUYER' ||
+              line.cancelled !== false || !uuid.test(line.line_id))) return null;
+        return detail;
+      };
+      try {
+        const detail = await read();
+        if (!current() || !detail) return;
+        const confirming = Boolean(detail.purchase_order.sent_at);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'primary';
+        button.dataset.v44VendorSimulation = confirming ? 'confirm' : 'sent';
+        button.textContent = confirming ? 'Confirmer l’achat fournisseur simulé' : 'Attester l’envoi fournisseur simulé';
+        const note = document.createElement('p');
+        note.textContent = 'Recette staging · aucun contact fournisseur.';
+        panel.replaceChildren(note, button);
+        button.addEventListener('click', async () => {
+          if (!current() || auxiliaryBusy || G.isBusy()) return;
+          auxiliaryBusy = true;
+          button.disabled = true;
+          let sent = false;
+          try {
+            const fresh = await read();
+            if (!current()) return;
+            if (!fresh || Boolean(fresh.purchase_order.sent_at) !== confirming ||
+                (confirming && fresh.purchase_order.supplier_order_id !== 'SIM-STAGING-' + po.id))
+              throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
+            const lines = confirming ? fresh.lines.map(line => {
+              if (!Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0 ||
+                  !(Number(line.expected_unit_price) > 0) || !/^[A-Z]{3}$/.test(line.supplier_currency || ''))
+                throw new Error('Quantité, prix ou devise fournisseur indisponible.');
+              return { purchase_line_id: line.line_id, confirmed_quantity: Number(line.quantity) };
+            }) : null;
+            sent = true;
+            const result = await W.run(fetch, W.simulateVendor(po.id, lines));
+            if (!result.ok) {
+              if (!result.status || result.status >= 500) blocked = true;
+              return report(message(result), true);
+            }
+            await reread();
+            report('Étape fournisseur simulée enregistrée.');
+          } catch (error) {
+            if (sent) blocked = true;
+            report(error.message, true);
+          } finally {
+            auxiliaryBusy = false;
+            if (button.isConnected) button.disabled = blocked;
+          }
+        });
+      } catch {
+        // Detail may be unavailable to a consultation role. The original form
+        // and its own server authorization remain authoritative.
+      }
+    }
+
     function mountContracts() {
       if (!V || !S._hub) return;
       mountPreparation();
@@ -402,6 +465,8 @@
         if (work && !work.dataset.r1 && !hubConsultation) {
           work.dataset.r1 = 'purchase';
           work.innerHTML = V.purchaseActions(S._hub, target.reference);
+          if (writable() && S._hub.rights?.po === true && target.status === 'notified' && uuid.test(target.id))
+            void mountSupplierSimulation(work, target);
         }
       }
       const head = app.querySelector('.dispatch-head');

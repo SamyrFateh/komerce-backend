@@ -72,7 +72,7 @@ async function main(){
    po[0].simulation_scope==='G6-BUYER'&&po[0].payment_status==='paid'&&
    po[0].sent_note?.startsWith('[SIMULATED / STAGING ONLY]')&&
    po[0].supplier_order_id==='SIM-STAGING-'+po[0].id&&
-   Number(po[0].manual_executions)===1&&Number(po[0].payment_authorizations)===0,
+   Number(po[0].manual_executions)===1&&Number(po[0].payment_authorizations)===(env.G6_V44_M01_NATIVE==='1'?1:0),
    'G6_RECEIPT_READBACK_ORDER_NOT_SAME_SIMULATION');
   check(unit.length===1&&unit[0].unit_type==='SUPPLIER_PACKAGE'&&
    unit[0].operation_type==='RECEIVE'&&unit[0].evidence_method==='MANUAL'&&
