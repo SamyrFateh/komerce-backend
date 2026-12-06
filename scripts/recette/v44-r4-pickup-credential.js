@@ -53,7 +53,8 @@ async function firstWithdrawalCredential(page,relaisId){
  try{await button.click({timeout:15000});}catch(_){throw Error('V44_R4_PICKUP_WITHDRAWAL_CLICK_RECONCILE');}
  const response=await pending;
  check(!!response,'WITHDRAWAL_POST_NOT_OBSERVED_RECONCILE');
- check(response.status()===200,'WITHDRAWAL_POST_REJECTED_RECONCILE');
+ // issueClientSessionCredential creates a session and returns HTTP 201.
+ check(response.status()===201,'WITHDRAWAL_POST_REJECTED_RECONCILE');
  await codeEl.waitFor({state:'visible',timeout:20000}).catch(()=>{throw Error('V44_R4_PICKUP_WITHDRAWAL_CODE_NOT_VISIBLE_RECONCILE');});
  const code=await codeEl.getAttribute('data-withdrawal-code',{timeout:2000});
  const qr=card.locator('img.k-withdrawal-qr');
@@ -142,7 +143,7 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   stage='WITHDRAWAL_SCREEN';
   const {response,code}=await firstWithdrawalCredential(page,row.relais_id);
   const issued=await response.json();
-  check(response.status()===200&&issued.code===code&&/^[A-HJ-NP-Z2-9]{8}$/.test(code)&&sent.size===3&&blocked.length===0,'CREDENTIAL_ISSUE_DRIFT');
+  check(response.status()===201&&issued.code===code&&/^[A-HJ-NP-Z2-9]{8}$/.test(code)&&sent.size===3&&blocked.length===0,'CREDENTIAL_ISSUE_DRIFT');
   stage='CREDENTIAL_READBACK';
   const rows=(await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",
    [buyer.id,row.relais_id,createHash('sha256').update(code).digest('hex')])).rows;
