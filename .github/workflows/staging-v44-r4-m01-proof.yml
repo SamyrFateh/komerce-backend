@@ -23,7 +23,8 @@ jobs:
       (github.event_name == 'pull_request' ||
       (github.event_name == 'issues' && github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      startsWith(github.event.issue.title, '[staging-op] v44-r4-M01-KZSJS56 ')))
+      (startsWith(github.event.issue.title, '[staging-op] v44-r4-M01-KZSJS56 ') ||
+      github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM qualify')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -133,4 +134,66 @@ jobs:
           name: v44-r4-M01-KZSJS56-${{ github.run_id }}
           path: test-results/v44-r4-phase/
           if-no-files-found: warn
+          retention-days: 30
+
+  qualify-fresh:
+    needs: preflight
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.event_name == 'issues' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.run_attempt == 1 &&
+      github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM qualify'
+    concurrency:
+      group: komerce-g6-canonical-real-transaction
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_EXPECTED_DEPLOY_SHA: ${{ github.sha }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      G6_CANONICAL_SCENARIO: M01
+      G6_TARGET_MARKET: KM
+      G6_V44_M01_NATIVE: '1'
+      G6_V44_R4_MODE: qualify
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium --only-shell
+      - name: Authenticate and import the exact Hub departure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          R4_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/recette/v44-r4-import-fresh-hub.js
+      - name: Qualify the exact freshly dispatched shipment in read-only mode
+        env:
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+          E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/v44-r4-qualification
+          node scripts/recette/v44-r4-m01-checkpoint.js > "$RUNNER_TEMP/r4-qualification.log"
+          jq -R -s -e 'split("\n") | map(fromjson? | select(.verdict == "V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY"))
+            | select(length == 1) | .[0]' "$RUNNER_TEMP/r4-qualification.log" > test-results/v44-r4-qualification/report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v44-r4-fresh-qualification-${{ github.run_id }}
+          path: test-results/v44-r4-qualification/report.json
+          if-no-files-found: error
           retention-days: 30

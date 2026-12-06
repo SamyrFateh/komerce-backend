@@ -1,0 +1,90 @@
+/** @komerce-arch-lite
+ * @role v44-r4-import-fresh-hub
+ * @domain logistics
+ * @layer test
+ * @owner backend-core
+ * @purpose Import only the authenticated fresh Hub departure artifact for R4 qualification.
+ * @db-write none
+ * @impact-areas staging-only
+ */
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { checkpointFromFreshHub } = require('./v44-r4-m01-checkpoint');
+
+const REPO = 'SamyrFateh/komerce-backend';
+const WORKFLOW = '.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml';
+const TITLE = '[staging-op] v44-r4-fresh-M01-KM qualify';
+const hash = data => createHash('sha256').update(data).digest('hex');
+const check = (condition, code) => { if (!condition) throw Error('V44_R4_FRESH_IMPORT_' + code); };
+
+function verifySource(run, artifactList, { id, sha, owner }) {
+  check(String(run?.id) === id && run.path === WORKFLOW && run.head_sha === sha && run.event === 'issues' &&
+    run.status === 'completed' && run.conclusion === 'success' && run.run_attempt === 1 &&
+    run.actor?.login === owner && run.repository?.full_name === REPO, 'RUN_DRIFT');
+  const matches = (artifactList?.artifacts || []).filter(artifact => artifact.name === 'g6-dynamic-fresh-buyer-cash-' + id);
+  const artifact = matches[0];
+  check(matches.length === 1 && Number.isSafeInteger(artifact.id) && artifact.id > 0 && !artifact.expired &&
+    String(artifact.workflow_run?.id) === id && artifact.workflow_run.head_sha === sha &&
+    /^sha256:[a-f0-9]{64}$/.test(artifact.digest || ''), 'ARTIFACT_DRIFT');
+  return artifact;
+}
+
+const gh = (...args) => execFileSync('gh', ['api', ...args], { maxBuffer: 64 * 1024 * 1024 });
+function main(env = process.env) {
+  check(env.GITHUB_REPOSITORY === REPO && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_REPOSITORY_OWNER &&
+    env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER && env.GITHUB_RUN_ATTEMPT === '1' &&
+    env.R4_ISSUE_TITLE === TITLE && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || ''), 'OWNER_GUARD');
+  const match = /^hub_run: ([1-9][0-9]{4,19})$/.exec((env.R4_ISSUE_BODY || '').trim());
+  check(match, 'RUN_ID_REQUIRED');
+  const id = match[1], sha = env.GITHUB_SHA;
+  const base = '/repos/' + REPO + '/actions';
+  const run = JSON.parse(gh(base + '/runs/' + id));
+  const artifacts = JSON.parse(gh(base + '/runs/' + id + '/artifacts?per_page=100'));
+  const artifact = verifySource(run, artifacts, { id, sha, owner: env.GITHUB_REPOSITORY_OWNER });
+  const zip = gh(base + '/artifacts/' + artifact.id + '/zip');
+  check('sha256:' + hash(zip) === artifact.digest, 'ARTIFACT_HASH_DRIFT');
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'v44-r4-fresh-'));
+  try {
+    const file = path.join(temp, 'proof.zip');
+    fs.writeFileSync(file, zip, { mode: 0o600 });
+    const read = name => execFileSync('unzip', ['-p', file, name], { maxBuffer: 8 * 1024 * 1024 });
+    const record = JSON.parse(read('g6-dynamic-checkpoints/HUB_SHIPMENT.json'));
+    const departure = read('g6-hub-shipment/report.json');
+    const original = JSON.parse(departure);
+    const summary = JSON.parse(read('g6-dynamic-buyer-cash/report.json'));
+    const checkpoint = checkpointFromFreshHub(record, {
+      sha, run_id: id, db_fingerprint: original.db_fingerprint, evidence_sha256: hash(departure),
+    });
+    check(summary.verdict === 'G6_DYNAMIC_FRESH_HUB_SHIPMENT_CHROMIUM_PG_PASS_NOT_FULL_M01' &&
+      summary.order_id === checkpoint.order_id && summary.reference === checkpoint.order_reference &&
+      summary.stages?.some(step => step.stage_id === 'HUB_SHIPMENT' && step.evidence_sha256 === record.evidence_sha256) &&
+      original.ui_generation === 'v44-r0' && original.sha === sha && original.order_id === checkpoint.order_id &&
+      original.api_readback?.shipment_id === checkpoint.shipment_id &&
+      original.verdict === 'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER', 'EVIDENCE_DRIFT');
+
+    const dir = 'test-results/v44-r4-fresh-import';
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'hub-checkpoint.json'), JSON.stringify(record), { mode: 0o600 });
+    fs.writeFileSync(path.join(dir, 'hub-departure.json'), departure, { mode: 0o600 });
+    fs.appendFileSync(env.GITHUB_ENV, [
+      'G6_V44_R4_FRESH_CHECKPOINT=' + dir + '/hub-checkpoint.json',
+      'G6_V44_R4_FRESH_DEPARTURE_REPORT=' + dir + '/hub-departure.json',
+      'G6_V44_R4_FRESH_SOURCE_RUN=' + id,
+      'G6_CANONICAL_DB_FINGERPRINT=' + record.db_fingerprint,
+      '',
+    ].join('\n'));
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+}
+
+if (require.main === module) {
+  try { main(); } catch (error) {
+    console.error(/^V44_R4_[A-Z0-9_]+$/.test(error.message) ? error.message : 'V44_R4_FRESH_IMPORT_FAILED');
+    process.exitCode = 1;
+  }
+}
+module.exports = { verifySource };

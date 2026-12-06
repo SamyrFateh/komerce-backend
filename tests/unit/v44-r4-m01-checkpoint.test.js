@@ -314,3 +314,19 @@ test('les preuves R4 utilisent la commande fraîche dans chaque contrat', () => 
   expect(payload(STEPS[0], id(2), 500, checkpoint).reference).toBe('SIM-STAGING-R4-KNEWM01-CASH');
   expect(payload(STEPS[1], id(2), 500, checkpoint).proof_ref).toBe('SIM-STAGING-R4-KNEWM01-CASH-RECEIPT');
 });
+
+test('l’import frais exige le workflow, le propriétaire, le SHA et la tentative exacts', () => {
+  const { verifySource } = require('../../scripts/recette/v44-r4-import-fresh-hub');
+  const id = '12345', sha = 'a'.repeat(40), owner = 'SamyrFateh';
+  const run = { id: 12345, path: '.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml',
+    head_sha: sha, event: 'issues', status: 'completed', conclusion: 'success', run_attempt: 1,
+    actor: { login: owner }, repository: { full_name: 'SamyrFateh/komerce-backend' } };
+  const art = { id: 42, name: 'g6-dynamic-fresh-buyer-cash-' + id, expired: false,
+    digest: 'sha256:' + 'b'.repeat(64), workflow_run: { id: 12345, head_sha: sha } };
+  const expected = { id, sha, owner };
+  expect(verifySource(run, { artifacts: [art] }, expected)).toBe(art);
+  expect(() => verifySource({ ...run, run_attempt: 2 }, { artifacts: [art] }, expected)).toThrow('RUN_DRIFT');
+  expect(() => verifySource({ ...run, actor: { login: 'other' } }, { artifacts: [art] }, expected)).toThrow('RUN_DRIFT');
+  expect(() => verifySource(run, { artifacts: [art, art] }, expected)).toThrow('ARTIFACT_DRIFT');
+  expect(() => verifySource(run, { artifacts: [{ ...art, workflow_run: { id: 12344, head_sha: sha } }] }, expected)).toThrow('ARTIFACT_DRIFT');
+});
