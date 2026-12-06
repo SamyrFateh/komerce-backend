@@ -106,6 +106,50 @@ describe('repairOrderedWithoutPurchaseOrders', () => {
     expect(alertCall[1][4]).toMatch(/KM-1/);
   });
 
+  const TARGET = 'd2fca501-eb2f-4a17-ad6c-41655923063b';
+
+  test.each([null, '', 'not-a-uuid', 42])('ciblage invalide refusé sans repli batch (%j)', async orderId => {
+    const result = await repairOrderedWithoutPurchaseOrders({ user: ADMIN, orderId, dryRun: false });
+    expect(result.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+    expect(triggerPurchasing).not.toHaveBeenCalled();
+  });
+
+  test('dry-run ciblé filtre UUID et paiement, sans déclencheur', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: TARGET, reference: 'KYJGM48' }] });
+    const result = await repairOrderedWithoutPurchaseOrders({ user: ADMIN, orderId: TARGET });
+    expect(result.body).toMatchObject({ dry_run: true, count: 1 });
+    expect(db.query.mock.calls[0][0]).toContain("o.id = $2::uuid AND o.payment_status = 'paid'");
+    expect(db.query.mock.calls[0][1]).toEqual([1, TARGET]);
+    expect(triggerPurchasing).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { rows: [] },
+    { rows: [{ id: '00000000-0000-0000-0000-000000000001' }] },
+  ])('cible absente ou divergente refusée (%j)', async ({ rows }) => {
+    db.query.mockResolvedValueOnce({ rows });
+    const result = await repairOrderedWithoutPurchaseOrders({ user: ADMIN, orderId: TARGET, dryRun: false });
+    expect(result.status).toBe(409);
+    expect(triggerPurchasing).not.toHaveBeenCalled();
+  });
+
+  test('réparation ciblée appelle uniquement le déclencheur canonique exact', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: TARGET, reference: 'KYJGM48' }] });
+    triggerPurchasing.mockResolvedValueOnce({ purchase_orders: [{ status: 'line_opened', purchase_line_id: 'line-1' }] });
+    const result = await repairOrderedWithoutPurchaseOrders({ user: ADMIN, orderId: TARGET, dryRun: false });
+    expect(result.body).toMatchObject({ repaired_count: 1, failed_count: 0 });
+    expect(triggerPurchasing).toHaveBeenCalledTimes(1);
+    expect(triggerPurchasing).toHaveBeenCalledWith(TARGET);
+  });
+
+  test.each(['error', 'no_supplier', 'unknown'])('réparation ciblée refuse un faux succès article (%s)', async status => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: TARGET, reference: 'KYJGM48' }] });
+    triggerPurchasing.mockResolvedValueOnce({ purchase_orders: [{ status }] });
+    const result = await repairOrderedWithoutPurchaseOrders({ user: ADMIN, orderId: TARGET, dryRun: false });
+    expect(result).toMatchObject({ status: 207, body: { repaired_count: 0, failed_count: 1 } });
+  });
+
   test('limit est borné entre 1 et 100', async () => {
     db.query.mockResolvedValue({ rows: [] });
 

@@ -227,20 +227,20 @@ test('R4 cash does not confirm the customer payment again: final declaration, re
  expect(()=>payload(STEPS[0],destination,12.345)).toThrow('PAYLOAD_INVALID');
  expect(()=>payload(STEPS[0],'wrong',500)).toThrow('PAYLOAD_INVALID');
 });
-test('R4 cash refuses missing paid-and-collected M01 before custody reads',async()=>{
+test('R4 cash refuses a missing confirmed collection before custody reads',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('CONFIRMED_CASH_COLLECTION_REQUIRED');
  expect(db.query).toHaveBeenCalledTimes(1);
 });
 
-test('R4 workflow runs the full logistics block, then pickup and cash, never an R1 step',()=>{
+test('R4 logistics and cash are independent, pickup remains a separate physical phase',()=>{
  const {plan,MODES}=require('../../scripts/recette/v44-r4-run-phase');
  const prefix='[staging-op] v44-r4-M01-KZSJS56 ';
- expect(plan(prefix+'logistics')).toEqual(['prequalify-cash',...MODES.slice(0,16)]);
+ expect(plan(prefix+'logistics')).toEqual(MODES.slice(0,16));
  expect(plan(prefix+'prequalify-cash')).toEqual(['prequalify-cash']);
  expect(plan(prefix+'pickup')).toEqual(['pickup']);
- expect(plan(prefix+'cash')).toEqual(['cash-declare','cash-receive','cash-control']);
+ expect(plan(prefix+'cash')).toEqual(['prequalify-cash','cash-declare','cash-receive','cash-control']);
  expect(plan(prefix+'carrier-departed')).toEqual(['carrier-departed']);
  for(const bad of ['','full','logistics;echo x','pickup\n','scan-handover ','R1','../qualify'])expect(()=>plan(prefix+bad)).toThrow('MODE_INVALID');
  expect(()=>plan('[staging-op] v44-r4-M01-other qualify')).toThrow('TITLE_INVALID');
@@ -261,12 +261,13 @@ test('OTP fixture requires explicit owner pickup phase on pinned staging order',
  for(const patch of [{KOMERCE_ENV:'production'},{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 logistics'},{G6_CANONICAL_ORDER_ID:'other'},{G6_V44_R4_MODE:'qualify'}])expect(fixtureAllowed({...env,...patch})).toBe(false);
 });
 
-test('R4 prequalification cash stops if the original paid shipment is absent',async()=>{
+test('R4 cash qualification has no physical stage or pickup gate',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
- expect(db.query.mock.calls[0][0]).toContain("p.status='preparation'");
- expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('CONFIRMED_CASH_COLLECTION_REQUIRED');
+ expect(db.query.mock.calls[0][0]).toContain("o.payment_status='paid'");
+ expect(db.query.mock.calls[0][0]).toContain("q.state='CONFIRMED'");
+ expect(db.query.mock.calls[0][0]).not.toMatch(/qty_collected|p\.status|pickup_client_session/);
  expect(db.query).toHaveBeenCalledTimes(1);
 });
 
@@ -291,9 +292,9 @@ test('consolidation refuses partial or foreign manifests and mismatched pickup/c
  const relay={stage:'relay_received',actor_id:id(6),relay_id:id(5),order_item_id:id(4),receipt:{expected_qty:1,received_qty:1,received_by:id(6),order_item_id:id(4)}};
  const hand={actor_id:id(6),relay_id:id(5),order_status:'collected',collected_units:1,credential_recorded:false,session_id:id(9),session:{status:'CONSUMED',items:[{order_item_id:id(4)}]}};
  const cash=Object.fromEntries(['cash-declare','cash-receive','cash-control'].map((k,i)=>[k,{actor_id:actors[i].id,amount_kmf:500,external_payment_executed:false,order_payment_repeated:false,deposit_ref:'KDP-77',state:['AWAITING_PROOF','TO_CONTROL','CLOSED'][i],balance_kmf:i===2?0:500}]));
- expect(chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},cash).balance_kmf).toBe(0);
- expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},cash)).toThrow('RELAY_PICKUP_DRIFT');
- expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},{...cash,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
+ expect(chain({'relay-receipt':relay},{pickup:hand},{...cash,'prequalify-cash':pre}).balance_kmf).toBe(0);
+ expect(()=>chain({'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},{...cash,'prequalify-cash':pre})).toThrow('RELAY_PICKUP_DRIFT');
+ expect(()=>chain({'relay-receipt':relay},{pickup:hand},{...cash,'prequalify-cash':pre,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
 });
 
 test('les preuves R4 utilisent la commande fraîche dans chaque contrat', () => {
@@ -372,3 +373,218 @@ test('la préqualification avant commande est propriétaire, staging, tentative 
  expect(guard(env)).toBe(true);
  for(const patch of [{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{KOMERCE_ENV:'production'},{E2E_EXPECTED_DEPLOY_SHA:'b'.repeat(40)},{R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM logistics'}])expect(guard({...env,...patch})).toBe(false);
 });
+
+test('R4 selects only an already authorized marked receipt actor and never grants rights', async ()=>{
+ const {selectCashActor,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const finance='00000000-0000-4000-8000-000000000001',operator='00000000-0000-4000-8000-000000000002';
+ const env={E2E_FINANCE_EMAIL:'finance@test.invalid',E2E_FINANCE_PASSWORD:'test',
+  E2E_MARKET_OPERATOR_EMAIL:'operator@test.invalid',E2E_MARKET_OPERATOR_PASSWORD:'test'};
+ const db={query:jest.fn(async(sql,[email])=>{
+  expect(sql).toMatch(/JOIN e2e_test_accounts/);
+  return {rows:[{id:email===env.E2E_FINANCE_EMAIL?finance:operator}]};
+ })};
+ const authorize=jest.fn(async(_db,{userId,marketCode,requiredCapability})=>{
+  expect(marketCode).toBe('KM');expect(requiredCapability).toBe('cash.custody.receive');
+  if(userId===finance)throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});
+  return {market_id:'KM'};
+ });
+ expect(await selectCashActor(db,STEPS[1],env,authorize)).toEqual({prefix:'E2E_MARKET_OPERATOR_',role:'market_operator',id:operator});
+ expect(authorize).toHaveBeenCalledTimes(2);
+ await expect(selectCashActor(db,STEPS[1],env,async()=>{throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});})).rejects.toThrow('NO_AUTHORIZED_RECIPE_RECEIVER');
+});
+
+test('R4 consolidation accepts cash before or after pickup but never pickup before logistics',()=>{
+ const {checkPhaseOrder}=require('../../scripts/recette/v44-r4-consolidate');
+ const span=(start,end)=>({created_at:'2026-12-06T'+start+':00Z',updated_at:'2026-12-06T'+end+':00Z'});
+ const logistics=span('10:00','10:10'),pickup=span('10:20','10:25');
+ for(const cash of [span('09:00','09:05'),span('10:11','10:19'),span('11:00','11:05')])
+  expect(()=>checkPhaseOrder([logistics,pickup,cash])).not.toThrow();
+ expect(()=>checkPhaseOrder([pickup,logistics,span('11:00','11:05')])).toThrow('RUN_ORDER_DRIFT');
+});
+
+test('R4 attests the actual native document after same-document hash navigation',async()=>{
+ const {navigateNative}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ const href='https://komerce-backend-production.up.railway.app/admin#shippingMarket=KM&shipment=SIM-STAGING-EXP-KNEWM01';
+ const response={status:()=>200,headers:()=>({'x-admin-generation':'v44-r0'})};
+ const page={url:()=>href,goto:jest.fn().mockResolvedValue(null),reload:jest.fn().mockResolvedValue(response)};
+ expect(await navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).toBe(response);
+ expect(page.reload).toHaveBeenCalledTimes(1);
+ page.goto.mockResolvedValue(response);
+ await navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+ expect(page.reload).toHaveBeenCalledTimes(1);
+ page.goto.mockResolvedValue({status:()=>200,headers:()=>({'x-admin-generation':'v43'})});
+ await expect(navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).rejects.toThrow('V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+ page.url=()=>href.replace('/admin','/login.html');
+ await expect(navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).rejects.toThrow('URL_DRIFT');
+});
+
+test('R4 resume imports only the exact ten-step prefix before customs, never a partial or foreign archive',()=>{
+ const {validateResume,MODES,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const fresh={...checkpoint,order_reference:'KNEWM01'},scope={checkpoint:fresh,db_fingerprint,source_run_id:'47665642481',evidence_sha256:'b'.repeat(64)};
+ const modes=MODES.slice(0,10);
+ const proofs=Object.fromEntries(modes.map(mode=>[mode,{verdict:verdict(mode),sha,db_fingerprint,order_reference:fresh.order_reference,checkpoint:fresh}]));
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:fresh.order_reference,sha,db_fingerprint,source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,run_id:'47678281582',verdict:'BLOCKED',production_permitted:false,automatic_retry:false,requested:MODES.slice(0,16),in_progress:'customs-create',failure:{mode:'customs-create',code:'V44_R4_CUSTOMS_NAV_AMBIGUOUS'},completed:modes.map(mode=>({mode,verdict:verdict(mode),file:mode+'.json'}))};
+ const env={E2E_EXPECTED_DEPLOY_SHA:sha};
+ expect(validateResume(manifest,proofs,env,scope)).toHaveLength(10);
+ expect(()=>validateResume({...manifest,completed:manifest.completed.slice(0,9)},proofs,env,scope)).toThrow('RESUME_MANIFEST_DRIFT');
+ expect(()=>validateResume({...manifest,failure:{mode:'customs-create',code:'OTHER'}},proofs,env,scope)).toThrow('RESUME_MANIFEST_DRIFT');
+ expect(()=>validateResume(manifest,{...proofs,arrived:{...proofs.arrived,order_reference:'OTHER'}},env,scope)).toThrow('PROOF_DRIFT');
+});
+
+test('R4 cash resume preserves the declaration and only resumes receipt and control',()=>{
+ const {validateResume,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const fresh={...checkpoint,order_reference:'KNEWM01'},scope={checkpoint:fresh,db_fingerprint,source_run_id:'47665642481',evidence_sha256:'b'.repeat(64)};
+ const modes=['prequalify-cash','cash-declare'];
+ const proofs=Object.fromEntries(modes.map(mode=>[mode,{verdict:verdict(mode),sha,db_fingerprint,order_reference:fresh.order_reference,checkpoint:fresh}]));
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:fresh.order_reference,sha,db_fingerprint,source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,run_id:'47680557564',verdict:'BLOCKED',production_permitted:false,automatic_retry:false,requested:[...modes,'cash-receive','cash-control'],in_progress:'cash-receive',failure:{mode:'cash-receive',code:'V44_R4_CASH_DEPOSIT_ROW_AMBIGUOUS'},completed:modes.map(mode=>({mode,verdict:verdict(mode),file:mode+'.json'}))};
+ expect(validateResume(manifest,proofs,{E2E_EXPECTED_DEPLOY_SHA:sha},scope)).toHaveLength(2);
+ expect(()=>validateResume({...manifest,run_id:'47678281582'},proofs,{E2E_EXPECTED_DEPLOY_SHA:sha},scope)).toThrow('RESUME_MANIFEST_DRIFT');
+});
+
+test('pickup reconciliation distinguishes an untouched parcel, an active session and a consumed pickup',()=>{
+ const {classifyPickupState}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ const row={order_status:'available',parcel_status:'available',qty_collected:0,collected_scans:0,consumed_items:0,session_items:0,issued_sessions:0,open_sessions:0};
+ expect(classifyPickupState(row)).toBe('AVAILABLE_NO_SESSION');
+ expect(classifyPickupState({...row,issued_sessions:1})).toBe('AVAILABLE_WITH_SESSION_RECONCILE');
+ expect(classifyPickupState({...row,open_sessions:1,session_items:1})).toBe('AVAILABLE_WITH_SESSION_RECONCILE');
+ expect(classifyPickupState({...row,order_status:'collected',parcel_status:'collected',qty_collected:1,collected_scans:1,consumed_items:1})).toBe('COLLECTED_DO_NOT_REPLAY');
+ expect(classifyPickupState({...row,qty_collected:1})).toBe('INCONSISTENT_DO_NOT_REPLAY');
+});
+
+test('R4 selects an independent authorized reviewer, even when the first receiver is the only reviewer',async()=>{
+ const {selectCashPair}=require('../../scripts/recette/v44-r4-cash');
+ const a=id(1),b=id(2);
+ const env={E2E_MARKET_OPERATOR_KM_EMAIL:'a@test.invalid',E2E_MARKET_OPERATOR_KM_PASSWORD:'test',E2E_MARKET_OPERATOR_EMAIL:'b@test.invalid',E2E_MARKET_OPERATOR_PASSWORD:'test'};
+ const db={query:jest.fn(async(_sql,[email])=>({rows:[{id:email==='a@test.invalid'?a:b}]}))};
+ const authorize=async(_db,{userId,marketCode,requiredCapability})=>{
+  expect(marketCode).toBe('KM');
+  if(requiredCapability==='finance.act'&&userId!==a)throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});
+ };
+ const pair=await selectCashPair(db,env,authorize);
+ expect(pair.receive.id).toBe(b);
+ expect(pair.review.id).toBe(a);
+ await expect(selectCashPair(db,{E2E_MARKET_OPERATOR_KM_EMAIL:'a@test.invalid',E2E_MARKET_OPERATOR_KM_PASSWORD:'test'},authorize)).rejects.toThrow('NO_INDEPENDENT_AUTHORIZED_PAIR');
+});
+
+test('pickup failure diagnostics never include raw credential or browser error',()=>{
+ const {safePickupError}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ expect(safePickupError('timeout with secret ABCD2345',false)).toBe('V44_R4_PICKUP_BEFORE_CREDENTIAL_RECONCILE');
+ expect(safePickupError('timeout with secret ABCD2345',true)).toBe('V44_R4_PICKUP_AFTER_CREDENTIAL_RECONCILE');
+ expect(safePickupError('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY',false)).toBe('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY');
+ expect(safePickupError('V44_R4_RELAY_ORDER_SCOPE_DRIFT',false)).toBe('V44_R4_PICKUP_RELAY_SNAPSHOT_ORDER_SCOPE_DRIFT');
+});
+
+test('R4 buyer reaches the exact withdrawal card through the real desktop navigation without reload',async()=>{
+ const {openWithdrawalScreen}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const nav={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined)};
+ const card={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined)};
+ const page={locator:jest.fn().mockReturnValueOnce(nav).mockReturnValueOnce(card),goto:jest.fn()};
+ const click=jest.fn().mockResolvedValue(undefined);
+ await openWithdrawalScreen(page,id(1),click);
+ expect(page.locator.mock.calls).toEqual([
+  ['.k-header-actions .k-header-nav-btn[data-tab="track"]'],
+  ['#k-track-view [data-withdrawal-relay="'+id(1)+'"]']
+ ]);
+ expect(click).toHaveBeenCalledWith(null,nav);
+ expect(card.waitFor).toHaveBeenCalledWith({state:'visible',timeout:25000});
+ expect(page.goto).not.toHaveBeenCalled();
+ nav.count.mockResolvedValue(2);page.locator.mockReturnValueOnce(nav);
+ await expect(openWithdrawalScreen(page,id(1),click)).rejects.toThrow('WITHDRAWAL_NAV_AMBIGUOUS');
+ expect(click).toHaveBeenCalledTimes(1);
+});
+
+test('R4 first withdrawal does not wait for a nonexistent old code and clicks exactly once',async()=>{
+ const {firstWithdrawalCredential}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const response={status:()=>201};
+ const codeEl={count:jest.fn().mockResolvedValue(0),waitFor:jest.fn().mockResolvedValue(undefined),getAttribute:jest.fn().mockResolvedValue('ABCDEFGH')};
+ const button={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined),isEnabled:jest.fn().mockResolvedValue(true),click:jest.fn().mockResolvedValue(undefined)};
+ const qr={waitFor:jest.fn().mockResolvedValue(undefined)};
+ const card={count:jest.fn().mockResolvedValue(1),locator:jest.fn(s=>({'[data-withdrawal-code]':codeEl,'button.k-withdrawal-action':button,'img.k-withdrawal-qr':qr})[s])};
+ const page={locator:jest.fn().mockReturnValue(card),waitForResponse:jest.fn().mockResolvedValue(response)};
+ await expect(firstWithdrawalCredential(page,id(1))).resolves.toEqual({response,code:'ABCDEFGH'});
+ expect(button.click).toHaveBeenCalledTimes(1);
+ expect(codeEl.getAttribute).toHaveBeenCalledTimes(1);
+ expect(button.click.mock.invocationCallOrder[0]).toBeLessThan(codeEl.getAttribute.mock.invocationCallOrder[0]);
+ codeEl.count.mockResolvedValue(1);
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_FIRST_ISSUE_REQUIRED');
+ expect(button.click).toHaveBeenCalledTimes(1);
+ codeEl.count.mockResolvedValue(0);page.waitForResponse.mockRejectedValueOnce(Error('timeout'));
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_NOT_OBSERVED_RECONCILE');
+ expect(button.click).toHaveBeenCalledTimes(2);
+ page.waitForResponse.mockResolvedValueOnce({status:()=>200});
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_REJECTED_RECONCILE');
+ expect(button.click).toHaveBeenCalledTimes(3);
+});
+
+test('R4 recovery is owner-selected, pinned to the failed M01 and refuses any opened or scanned session',()=>{
+ const {recoveryAllowed,recoverableSession,recoverablePhysical}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const env={R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM pickup-recover',G6_V44_R4_FRESH_SOURCE_RUN:'47665642481'};
+ expect(recoveryAllowed(env,{order_reference:'KYJGM48'})).toBe(true);
+ expect(recoveryAllowed(env,{order_reference:'KOTHER1'})).toBe(false);
+ expect(recoveryAllowed({...env,G6_V44_R4_FRESH_SOURCE_RUN:'12345'},{order_reference:'KYJGM48'})).toBe(false);
+ expect(require('../../scripts/recette/v44-r4-run-phase').plan(env.R4_ISSUE_TITLE)).toEqual(['pickup']);
+ const session={status:'ISSUED',never_opened:true,never_closed:true,attempts:0,items:0,from_failed_run:true};
+ expect(recoverableSession([session])).toBe(true);
+ for(const patch of [{status:'OPEN'},{never_opened:false},{never_closed:false},{attempts:1},{items:1},{from_failed_run:false}])expect(recoverableSession([{...session,...patch}])).toBe(false);
+ expect(recoverableSession([])).toBe(false);
+ expect(recoverableSession([session,session])).toBe(false);
+ const physical={order_status:'available',parcel_status:'available',qty_collected:0,collected_scans:0,consumed_items:0,session_items:0,issued_sessions:1,open_sessions:0};
+ expect(recoverablePhysical(physical)).toBe(true);
+ for(const patch of [{qty_collected:1},{collected_scans:1},{session_items:1},{open_sessions:1},{issued_sessions:2}])expect(recoverablePhysical({...physical,...patch})).toBe(false);
+});
+
+test('R4 multi-SHA consolidation accepts only the three pinned successful archive identities for M01 KYJGM48',()=>{
+ const {archiveSpec}=require('../../scripts/recette/v44-r4-consolidate');
+ const sha='1df3fa28d3a581d1619a1e23e2f8f5a3aec09887',scope={source_run_id:'47665642481',checkpoint:{order_reference:'KYJGM48'}};
+ expect(archiveSpec('logistics','47679229397',sha,scope)).toMatchObject({head:'cbfcece28df791baa0ad0a16be9a4b6a535344ee',artifact:16000660844});
+ expect(archiveSpec('pickup','47686281602',sha,scope)).toMatchObject({head:'760bdb5198901561d7459d1b4de9be82b5a62e03',artifact:16002658393});
+ expect(archiveSpec('cash','47681972160',sha,scope)).toMatchObject({head:'f3c6063ca13be831e32ed1115b6d5e9069f7aa93',artifact:16001196745});
+ expect(()=>archiveSpec('pickup','47684706533',sha,scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(()=>archiveSpec('cash','47681972160','b'.repeat(40),scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(()=>archiveSpec('cash','47681972160',sha,{...scope,checkpoint:{order_reference:'KOTHER1'}})).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(archiveSpec('pickup','47686281602',sha,{source_run_id:'other'})).toBeNull();
+});
+
+ test('R4 restores only the authenticated missing staging envelope for K2O7M8Q',()=>{
+ const {normalizeNewHubArchive}=require('../../scripts/recette/v44-r4-import-fresh-hub');
+ const sha='9dfe8ef9fc12162592caa8dd19fdcbe334b62f74', run_id='47688294388', db_fingerprint='8acbf99fef010c23eac7d252', evidence_sha256='83402cef70b679d2d6a54302e3c70c24f42a4cd20a181d25f203d1447fb4abe5';
+ const fresh={...checkpoint,order_id:'0ba599e8-a28e-4b25-a314-7c474a443b59',po_id:'42195748-82a1-4d1f-a859-18ee926af13d',order_reference:'K2O7M8Q'};
+ const record={scenario_id:'M01',market:'KM',stage_id:'HUB_SHIPMENT',verdict:'PASS',production_permitted:false,attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',staging_sha:sha,source_run_id:run_id,db_fingerprint,evidence_sha256,order_id:fresh.order_id,order_reference:fresh.order_reference,r4_checkpoint:{...fresh,po_id:undefined}};
+ const original={sha,db_fingerprint,order_id:fresh.order_id,reference:fresh.order_reference,po_id:fresh.po_id,provenance:'SIMULATED / STAGING ONLY',external_supplier_calls:0,external_payment_executed:false,ui_generation:'v44-r0',verdict:'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER'};
+ const params={id:run_id,sha,artifact:{id:16003947557,digest:'sha256:77e881039a118128ba063fe8147d3d7dacfa6cebff33d22c7d726f19146ecf01'},departureHash:evidence_sha256};
+ expect(()=>checkpointFromFreshHub(record,{sha,run_id,db_fingerprint,evidence_sha256})).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+ const repaired=normalizeNewHubArchive(record,original,params);
+ expect(record.environment).toBeUndefined();
+ expect(checkpointFromFreshHub(repaired,{sha,run_id,db_fingerprint,evidence_sha256})).toEqual(fresh);
+ expect(record.r4_checkpoint.po_id).toBeUndefined();
+ expect(()=>normalizeNewHubArchive({...record,r4_checkpoint:{...record.r4_checkpoint,po_id:id(6)}},original,params)).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(()=>normalizeNewHubArchive({...record,environment:'production'},original,params)).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(()=>normalizeNewHubArchive(record,{...original,po_id:id(6)},params)).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(()=>normalizeNewHubArchive(record,original,{...params,artifact:{...params.artifact,digest:'sha256:'+'d'.repeat(64)}})).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(normalizeNewHubArchive(record,original,{...params,id:'99999'})).toBe(record);
+ });
+
+ test('cash reconciliation preserves previous movements and only closes the exact M01 amount',()=>{
+ const {reconcileMovements,verifyHolding}=require('../../scripts/recette/v44-r4-cash');
+ const collection={id:id(1),amount_kmf:'500.00',collected_by:id(5)},deposit={id:id(2)},receipts=[{id:id(3)},{id:id(4)}];
+ const history=[{source:'COLLECTION',ref_id:id(6),deposit_id:null,delta_kmf:'900.00'},{source:'FINAL_CLOSURE',ref_id:id(7),deposit_id:id(8),delta_kmf:'-300.00'}];
+ const own={source:'COLLECTION',ref_id:collection.id,deposit_id:null,delta_kmf:'500.00'},close={source:'FINAL_CLOSURE',ref_id:receipts[1].id,deposit_id:deposit.id,delta_kmf:'-500.00'};
+ const pre=reconcileMovements([...history,own],collection,null,[],0),post=reconcileMovements([...history,own,close],collection,deposit,receipts,3);
+ expect(pre).toMatchObject({baseline_kmf:600,balance_kmf:1100,history_count:2,own_balance_kmf:500});
+ expect(post).toMatchObject({baseline_kmf:600,balance_kmf:600,history_count:2,own_balance_kmf:0,history_sha256:pre.history_sha256});
+ expect(()=>reconcileMovements([...history,own,own],collection,null,[],0)).toThrow('DUPLICATE_MOVEMENT');
+ expect(()=>reconcileMovements([...history,own,{...close,delta_kmf:'-499.00'}],collection,deposit,receipts,3)).toThrow('OWN_CASH_MOVEMENT_DRIFT');
+ expect(()=>reconcileMovements([...history,own,close,{...close,ref_id:id(9)}],collection,deposit,receipts,3)).toThrow('OWN_CASH_MOVEMENT_DRIFT');
+ const workspace={scope:{relay_scoped:true},summary:{held_kmf:1100},custody:{holders:[{holder_id:collection.collected_by,balance_kmf:1100}]}};
+ expect(()=>verifyHolding(workspace,{collection,balance:1100})).not.toThrow();
+ expect(()=>verifyHolding(workspace,{collection,balance:500})).toThrow('HOLDING_API_PG_DRIFT');
+ });
+ test('K2O7M8Q consolidation pins only authenticated prior logistics and pickup runs',()=>{
+ const {archiveSpec}=require('../../scripts/recette/v44-r4-consolidate');
+ const sha='9dfe8ef9fc12162592caa8dd19fdcbe334b62f74',scope={source_run_id:'47688294388',checkpoint:{order_reference:'K2O7M8Q'}};
+ expect(archiveSpec('logistics','47694456014',sha,scope)).toMatchObject({artifact:16006865740});
+ expect(archiveSpec('pickup','47695837891',sha,scope)).toMatchObject({artifact:16007116243});
+ expect(()=>archiveSpec('pickup','47686281602',sha,scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ });

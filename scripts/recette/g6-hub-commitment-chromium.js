@@ -99,14 +99,14 @@ async function login(browser,prefix,{readOnly=false,allowedWrites=['authorize-co
  await startTraceAfterAuth(ctx);
  return {ctx,page,blocked};
 }
-async function nativePo(page){
+async function nativePo(page,{readOnly=false,payment=false}={}){
  const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_COMMITMENT_GENERATION');
  const market=page.locator('#market');
  if(await market.isVisible()&&await market.inputValue()!=='KM')await humanSelect(page,market,'KM');
  await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
  await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
- const boardResponse=await page.request.get('/api/hub/board');
+ const boardResponse=await page.request.get('/api/hub/board?view=po');
  check(boardResponse.ok(),'G6_V44_COMMITMENT_BOARD_READ_FAILED');
  const board=await boardResponse.json();
  const rows=(board.purchase_orders||[]).filter(po=>po.id===env.G6_CANONICAL_PO_ID&&po.market==='KM');
@@ -114,11 +114,26 @@ async function nativePo(page){
  const frame=page.frameLocator('iframe:visible');
  const id=JSON.stringify(rows[0].reference);
  const tile=frame.locator('#app .board .ticket[data-do="open"][data-id='+id+']');
- await tile.waitFor({state:'visible',timeout:25000});
- check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
- await humanClick(page,tile);
+ const tab=frame.locator('[data-do="hub-tab-focus"][data-id='+id+']');
+ await tab.or(tile).first().waitFor({state:'visible',timeout:25000});
+ if(await tab.isVisible()){
+  check(await tab.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
+  if(await tab.getAttribute('aria-current')!=='page')await humanClick(page,tab);
+ }else{
+  check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
+  await humanClick(page,tile);
+ }
  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
- const panel=frame.locator('[data-r1="purchase"]');
+ if(readOnly)await frame.locator('#app').getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
+ if(payment){
+  const purchase=frame.locator('#app [data-do="v14-purchase"][data-id='+id+']')
+   .and(frame.getByRole('button',{name:'Achat · règlement à autoriser',exact:true}));
+  await purchase.waitFor({state:'visible',timeout:20000});
+  check(await purchase.count()===1,'G6_V44_PAYMENT_NAVIGATION_AMBIGUOUS');
+  await humanClick(page,purchase);
+  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
+ }
+ const panel=frame.locator('#app [data-r1="purchase"]');
  await panel.waitFor({state:'visible',timeout:20000});
  report.ui_generation='v44-r0';
  return panel;
@@ -130,8 +145,8 @@ async function nativePoStatus(page,status){
  check(detail.purchase_order?.id===env.G6_CANONICAL_PO_ID&&detail.purchase_order.status===status&&
    detail.lines?.length===1&&detail.lines[0].order_id===env.G6_CANONICAL_ORDER_ID,'G6_V44_COMMITMENT_PO_READBACK_DRIFT');
 }
-async function openPo(page){
- if(V44)return nativePo(page);
+async function openPo(page,options){
+ if(V44)return nativePo(page,options);
  await humanGoto(page,'/admin/hub-live?view=execute&market='+MK.code+'',{waitUntil:'domcontentloaded'});
  const sel=page.locator('select').first();
  await sel.waitFor({timeout:20000});
@@ -193,7 +208,7 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const agent=await login(browser,'E2E_AGENT_HUB_',V44?{readOnly:true}:undefined);
   try{
-   const panel=await openPo(agent.page);
+   const panel=V44?await nativePo(agent.page,{readOnly:true}):await openPo(agent.page);
    check(V44?await panel.locator('[data-do="engage"]').count()===0:
     await agent.page.locator('[data-hlc-action="authorize-commitment"]').isDisabled(),
     'G6_COMMITMENT_ORDINARY_AGENT_UNEXPECTEDLY_ENABLED');

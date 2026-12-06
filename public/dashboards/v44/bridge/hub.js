@@ -461,7 +461,15 @@
           setDataDo(labels, 'data-c10', target.reference);
           if (writable() && isAgent()) void supplierReturns(labels, target);
         }
-        const work = app.querySelector('.v12work');
+        let work = app.querySelector('.v12work, [data-r1="purchase"]');
+        if (!work && !hubConsultation && writable() && S._hub.rights?.po === true) {
+          const card = app.querySelector('.v21po-right > .v21facet');
+          const heading = card?.querySelector(':scope > .v21facet-head');
+          if (heading?.querySelector('h2')?.textContent.trim() === 'Achats') {
+            work = document.createElement('div');
+            card.replaceChildren(heading, work);
+          }
+        }
         if (work && !work.dataset.r1 && !hubConsultation) {
           work.dataset.r1 = 'purchase';
           work.innerHTML = V.purchaseActions(S._hub, target.reference);

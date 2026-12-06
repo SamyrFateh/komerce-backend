@@ -31,3 +31,48 @@ test('only pristine same-order pending state permits cash continuation',()=>{
  const s=snapshot();s.parcels=[{}];
  expect(()=>assertPending(pg(),s)).toThrow('ORDER_NOT_PRISTINE_PENDING');
 });
+
+const {CASH,REPAIR,verifyPaidSource,assertPaid,bindCash}=require('../../scripts/recette/canonical/v44-fresh-buyer-resume');
+const line=()=>({id:REPAIR.line,purchase_order_id:null,product_sku_id:REPAIR.sku,supplier_id:REPAIR.supplier,supplier_unit_ref:REPAIR.vid,supplier_sku:REPAIR.supplierSku,quantity:1,provider:'cj'});
+test('paid continuation requires exact one cash, exact repaired line and zero downstream effects',()=>{
+ const p={...pg(),status:'ordered',payment_status:'paid',cash_count:1,control_count:1};
+ const s=snapshot();Object.assign(s.order,{status:'ordered',payment_status:'paid',cash_paid_at:'2026-12-06T11:17:37Z'});s.counts.purchase_lines=1;s.counts.cash_collections=1;
+ expect(()=>assertPaid(p,s,[line()])).not.toThrow();
+ for(const delta of [{cash_count:2},{control_count:0},{payment_status:'pending'}])expect(()=>assertPaid({...p,...delta},s,[line()])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...line(),id:'other'}])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...line(),purchase_order_id:'already-prepared'}])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ s.counts.hub_units=1;expect(()=>assertPaid(p,s,[line()])).toThrow('ORDER_NOT_REPAIRED_PAID');
+});
+test('cash artifact must be the exact original first attempt with matching archive',()=>{
+ const r={...run(),id:Number(CASH.run),path:CASH.workflow,head_sha:CASH.sha,conclusion:CASH.conclusion};
+ const a={artifacts:[{id:CASH.artifact,name:CASH.name,expired:false,workflow_run:{id:Number(CASH.run),head_sha:CASH.sha},digest:CASH.archive}]};
+ expect(()=>verifyPaidSource(CASH,r,a,'SamyrFateh')).not.toThrow();
+ expect(()=>verifyPaidSource(CASH,{...r,run_attempt:2},a,'SamyrFateh')).toThrow('PAID_RUN_DRIFT');
+ expect(()=>bindCash({},Buffer.from('{}'),{})).toThrow('CASH_CHECKPOINT_DRIFT');
+});
+
+const {DRAFT,assertDraftState,bindDraft}=require('../../scripts/recette/canonical/v44-fresh-buyer-resume');
+test('draft resume accepts only the existing exact PO and no new downstream effects',()=>{
+ const p={...pg(),status:'ordered',payment_status:'paid',cash_count:1,control_count:1};
+ const s=snapshot();Object.assign(s.order,{status:'ordered',payment_status:'paid',cash_paid_at:'2026-12-06T11:17:37Z'});s.counts.purchase_lines=1;s.counts.cash_collections=1;s.counts.purchase_orders=1;
+ const l={...line(),purchase_order_id:DRAFT.po};
+ expect(()=>assertPaid(p,s,[l],true)).not.toThrow();
+ expect(()=>assertPaid(p,s,[l])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...l,purchase_order_id:'wrong'}],true)).toThrow('ORDER_NOT_REPAIRED_PAID');
+ s.counts.hub_units=1;expect(()=>assertPaid(p,s,[l],true)).toThrow('ORDER_NOT_REPAIRED_PAID');
+ const state={id:DRAFT.po,status:'draft',trigger_mode:'manual',commitments:0,payments:0,executions:0,all_authorizations:0,peer_lines:0};
+ expect(()=>assertDraftState(state)).not.toThrow();
+ for(const delta of [{id:'wrong'},{status:'notified'},{trigger_mode:'auto'},{commitments:1},{payments:1},{executions:1},{all_authorizations:1},{peer_lines:1}])expect(()=>assertDraftState({...state,...delta})).toThrow('DRAFT_LIVE_STATE_DRIFT');
+ expect(()=>bindDraft({},Buffer.from('{}'),{},{})).toThrow('DRAFT_CHECKPOINT_DRIFT');
+});
+
+
+test('snapshot counts both legacy and grouped PO links without double counting',async()=>{
+ const {snapshot:readSnapshot}=require('../../scripts/recette/staging-local-stock-real-relay-cert');
+ const query=jest.fn(async(sql,params)=>({rows:sql.includes('AS purchase_orders')?[{purchase_orders:1}]:[]}));
+ const result=await readSnapshot({query},SOURCE.order);
+ const sql=query.mock.calls.find(([statement])=>statement.includes('AS purchase_orders'))[0];
+ expect(sql).toContain('FROM purchase_orders po WHERE po.order_id=$1 OR EXISTS');
+ expect(sql).toContain('oi.order_id=$1 AND pl.purchase_order_id=po.id');
+ expect(result.counts.purchase_orders).toBe(1);
+});

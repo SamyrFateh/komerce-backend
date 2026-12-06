@@ -63,6 +63,38 @@ test('evaluate prouve l unité CJ exacte avec stock et prix live', async () => {
   });
 });
 
+test.each([
+  '[CJdropshipping] détail produit PID-1 échoué (200): Your API access has been disabled.',
+  '[CJdropshipping] détail produit PID-1 échoué (429): Too many requests',
+  '[CJdropshipping] stock produit PID-1 échoué (503): Service unavailable',
+])('evaluate classe une erreur CJ ciblée remontée dans invalid comme indisponibilité (%s)', async (error) => {
+  connector.fetchProducts.mockResolvedValueOnce({
+    products: [],
+    invalid: [{ supplier_product_id: 'PID-1', error }],
+  });
+  const verdict = await adapter.evaluate({ row: { supplier_unit_ref: 'VID-1' }, identity, quantity: 1 });
+  expect(verdict).toMatchObject({
+    ready: false, status: 'SUPPLIER_UNAVAILABLE', reason: 'CJ_LIVE_READ_FAILED',
+    evidence: { auto_order_ready: false, place_order_invoked: false, payment_invoked: false, confirmation_invoked: false },
+  });
+  expect(JSON.stringify(verdict)).not.toContain(error);
+  expect(connector.fetchProducts).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  { products: [], invalid: [] },
+  { products: [], invalid: [{ supplier_product_id: 'OTHER-PID', error: 'unrelated error' }] },
+  { products: [], invalid: [{ product: { supplier_product_id: 'PID-1' }, errors: ['schema error'] }] },
+  { products: [{ sellable_units: [{ supplier_unit_ref: 'VID-1', supplier_sku: 'CHANGED-SKU', is_active: true }] }], invalid: [] },
+])('evaluate conserve la garde de variante exacte hors erreur API ciblée (%j)', async (response) => {
+  connector.fetchProducts.mockResolvedValueOnce(response);
+  const verdict = await adapter.evaluate({ row: { supplier_unit_ref: 'VID-1' }, identity, quantity: 1 });
+  expect(verdict).toMatchObject({
+    ready: false, status: 'PREFLIGHT_FAILED', reason: 'CJ_EXACT_UNIT_NOT_FOUND',
+    evidence: { auto_order_ready: false, place_order_invoked: false },
+  });
+});
+
 test('buildOrderPayload garde la SOI opaque et exige destination/logistique explicites', async () => {
   const payload = await adapter.buildOrderPayload({
     items: [{ identity, supplier_unit_ref: 'VID-1', quantity: 1 }],

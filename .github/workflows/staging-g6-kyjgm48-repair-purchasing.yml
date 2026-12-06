@@ -1,0 +1,121 @@
+# Owner-only repair through the existing canonical API, with read-only PostgreSQL evidence.
+name: G6 M01 KYJGM48 — targeted purchasing repair
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: komerce-g6-kyjgm48-repair-purchasing
+  cancel-in-progress: false
+jobs:
+  readback:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] g6-kyjgm48-repair-purchasing' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Pin deployed staging version and protected database
+        run: |
+          node scripts/recette/resolve-staging-deploy-pin.js
+          node scripts/recette/target-guard.js
+      - name: Dry-run exact UUID then repair via existing admin API (staging only)
+        env:
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        run: |
+          node <<'NODE'
+          const db=require('./db');
+          const fs=require('node:fs');
+          const { confirmTarget }=require('./scripts/recette/target-guard');
+          const BASE='https://komerce-backend-production.up.railway.app';
+          const id='d2fca501-eb2f-4a17-ad6c-41655923063b';
+          const ref='KYJGM48';
+          const sku='58fad274-8c09-4055-8a04-1e4eebd389ec';
+          const supplier='542b8514-95a9-426c-a200-e0f63faf0d0a';
+          const vid='0C97BC56-1C97-46F8-99DD-CD1B437187BA';
+          const supplierSku='CJNSSYLY03870-Green-XL';
+          const assert=(ok,code)=>{if(!ok)throw Error(code);};
+          const out={run_id:process.env.GITHUB_RUN_ID,reference:ref,order_id:id,read_only_db:true,verdict:'NOT_PROVEN',cash_replayed:false,buyer_replayed:false,supplier_order_placed:false};
+          async function state(){
+            const {rows:[o]}=await db.query("SELECT o.id,o.reference,o.status::text,o.payment_status::text,o.payment_mode::text,o.simulation_scope,m.code AS market,(SELECT count(*)::int FROM order_items i WHERE i.order_id=o.id) AS item_count,(SELECT count(*)::int FROM cash_collections c WHERE c.order_id=o.id) AS cash_count,(SELECT count(*)::int FROM cash_confirmation_controls c WHERE c.order_id=o.id AND c.state='CONFIRMED') AS cash_control_count FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND o.reference=$2",[id,ref]);
+            assert(o?.id===id && o.reference===ref && o.status==='ordered' && o.payment_status==='paid' && o.payment_mode==='cash_relais' && o.simulation_scope==='G6-BUYER' && o.market==='KM' && o.item_count===1 && o.cash_count===1 && o.cash_control_count===1,'PAID_ORDER_SCOPE_OR_CASH_MISMATCH');
+            const {rows:items}=await db.query("SELECT id,sku_id,quantity,fulfillment_source FROM order_items WHERE order_id=$1",[id]);
+            assert(items.length===1 && items[0].sku_id===sku && Number(items[0].quantity)===1 && items[0].fulfillment_source==='IMPORT','SOLD_SKU_MISMATCH');
+            const {rows:lines}=await db.query("SELECT l.id,l.purchase_order_id,l.product_sku_id,l.supplier_id,l.supplier_sku,l.supplier_unit_ref,l.quantity,l.supplier_order_identity->>'provider' AS provider FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE i.order_id=$1 AND l.cancelled_at IS NULL",[id]);
+            return {order:o,lines};
+          }
+          (async()=>{
+            try{
+              assert(process.env.GITHUB_EVENT_NAME==='issues' && process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER && process.env.GITHUB_RUN_ATTEMPT==='1' && process.env.KOMERCE_ENV==='staging' && process.env.STAGING_BASE_URL===BASE && process.env.PGOPTIONS==='-c default_transaction_read_only=on','OWNER_STAGING_GUARD');
+              const target=await confirmTarget({db});
+              assert(target.confirmed && target.fingerprint==='8acbf99fef010c23eac7d252','DB_PIN_MISMATCH');
+              out.db_fingerprint=target.fingerprint;out.served_sha=process.env.E2E_EXPECTED_DEPLOY_SHA;
+              const {rows:[guard]}=await db.query('SHOW transaction_read_only');
+              assert(guard.transaction_read_only==='on','READONLY_DB_REQUIRED');
+              out.before=await state();
+              assert(out.before.lines.length===0,'EXISTING_PURCHASE_LINE_STOP');
+              const login=await fetch(BASE+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json',origin:BASE},body:JSON.stringify({email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD}),redirect:'error'});
+              assert(login.ok,'ADMIN_LOGIN_FAILED');
+              const cookie=login.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
+              assert(cookie,'ADMIN_COOKIE_MISSING');
+              const headers={cookie,origin:BASE,'content-type':'application/json'};
+              const me=await fetch(BASE+'/api/auth/me',{headers,redirect:'error'});
+              const actor=await me.json().catch(()=>({}));
+              assert(me.ok && (actor.role||actor.user?.role)==='admin','ADMIN_ROLE_NOT_PROVEN');
+              async function repair(dry_run){
+                const response=await fetch(BASE+'/api/admin/purchasing/repair-ordered-without-pos',{method:'POST',headers,body:JSON.stringify({order_id:id,dry_run}),redirect:'error',signal:AbortSignal.timeout(240000)});
+                return {http:response.status,body:await response.json().catch(()=>({}))};
+              }
+              const dry=await repair(true);
+              out.dry_run={http:dry.http,count:dry.body.count,candidates:(dry.body.candidates||[]).map(x=>({id:x.id,reference:x.reference}))};
+              assert(dry.http===200 && dry.body.dry_run===true && dry.body.count===1 && dry.body.candidates?.length===1 && dry.body.candidates[0].id===id && dry.body.candidates[0].reference===ref,'DRY_RUN_EXACT_SCOPE_FAILED');
+              const pre=await state();
+              assert(pre.lines.length===0,'PURCHASE_STATE_CHANGED_BEFORE_REPAIR');
+              const real=await repair(false);
+              const entries=[...(Array.isArray(real.body.repaired)?real.body.repaired:[]),...(Array.isArray(real.body.failed)?real.body.failed:[])];
+              out.repair={http:real.http,scanned:real.body.scanned,repaired_count:real.body.repaired_count,failed_count:real.body.failed_count,entries:entries.map(x=>({id:x.order_id,reference:x.reference,statuses:(x.result?.purchase_orders||[]).map(y=>({status:y.status,purchase_line_id:y.purchase_line_id||null}))}))};
+              out.after=await state();
+              assert(real.http===200 && real.body.dry_run===false && real.body.scanned===1 && real.body.repaired_count===1 && real.body.failed_count===0 && entries.length===1 && entries[0].order_id===id && entries[0].reference===ref,'EXACT_REPAIR_API_FAILED');
+              assert(entries[0].result?.purchase_orders?.length===1 && entries[0].result.purchase_orders[0].status==='line_opened','RUNTIME_CJ_READINESS_OR_LINE_FAILED');
+              const lines=out.after.lines;
+              assert(lines.length===1 && lines[0].id===entries[0].result.purchase_orders[0].purchase_line_id && lines[0].purchase_order_id===null && lines[0].product_sku_id===sku && lines[0].supplier_id===supplier && lines[0].supplier_sku===supplierSku && lines[0].supplier_unit_ref===vid && lines[0].provider==='cj' && Number(lines[0].quantity)===1,'EXACT_OPEN_LINE_ORACLE_FAILED');
+              out.verdict='KYJGM48_EXACT_RUNTIME_PURCHASING_REPAIR_PASS_NOT_HUB_PO';
+            }catch(e){out.verdict='BLOCKED';out.error=/^[A-Z_]+$/.test(e.message)?e.message:'UNEXPECTED_REPAIR_ERROR';process.exitCode=2;}
+            finally{
+              fs.mkdirSync('test-results/g6-kyjgm48-repair',{recursive:true});
+              fs.writeFileSync('test-results/g6-kyjgm48-repair/report.json',JSON.stringify(out,null,2)+'\n');
+              console.log(JSON.stringify(out));await db.pool.end();
+            }
+          })();
+          NODE
+      - name: Preserve exact repair proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g6-kyjgm48-repair-${{ github.run_id }}
+          path: test-results/g6-kyjgm48-repair/report.json
+          if-no-files-found: warn
+          retention-days: 21

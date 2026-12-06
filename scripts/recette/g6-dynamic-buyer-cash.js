@@ -45,14 +45,28 @@ async function main({env=process.env}={}){
   if(!SCENARIO_STAGE_IDS[scenario].filter(x=>x!=='BUYER').includes(toStage))
    throw Error('G6_DYNAMIC_UNMIGRATED_TO_STAGE');
   let result;
+  if(env.G6_V44_RESUME_SENT_RUN&&!env.G6_V44_RESUME_DRAFT_RUN)throw Error('V44_SENT_RESUME_DRAFT_REQUIRED');
+  if(env.G6_V44_RESUME_DRAFT_RUN&&!env.G6_V44_RESUME_PAID_RUN)throw Error('V44_DRAFT_RESUME_CASH_REQUIRED');
+  if(env.G6_V44_RESUME_PAID_RUN&&env.G6_V44_RESUME_SOURCE_RUN!=='47635359144')throw Error('V44_PAID_RESUME_SOURCE_REQUIRED');
   if(env.G6_V44_RESUME_SOURCE_RUN==='47635359144'){
    if(scenario!=='M01'||toStage!=='HUB_SHIPMENT'||env.G6_V44_M01_NATIVE!=='1'||env.GITHUB_RUN_ATTEMPT!=='1')
     throw Error('V44_FRESH_RESUME_ENTRY_GUARD');
-   const {context,checkpoint}=await adapters.importV44FreshBuyer();
+   const {context,checkpoint,cashCheckpoint,draftCheckpoint,sentCheckpoints}=await adapters.importV44FreshBuyer();
    state.order_id=context.order_id;state.reference=context.order_reference;
    state.buyer_source={run_id:checkpoint.source_run_id,staging_sha:checkpoint.source_staging_sha,evidence_sha256:checkpoint.evidence_sha256};
    save();
-   result=await require('./canonical/dynamic-runner').executeBoundJourney({fromStage:'RELAY_CASH',toStage,context,checkpoints:[checkpoint],adapters});
+   if(env.G6_V44_RESUME_PAID_RUN){
+    if(!cashCheckpoint)throw Error('V44_PAID_RESUME_PROOF_REQUIRED');
+    state.cash_source={run_id:cashCheckpoint.source_run_id,staging_sha:cashCheckpoint.source_staging_sha,evidence_sha256:cashCheckpoint.evidence_sha256};
+    save();
+   }
+   if(env.G6_V44_RESUME_DRAFT_RUN){
+    if(!draftCheckpoint||!cashCheckpoint)throw Error('V44_DRAFT_RESUME_PROOF_REQUIRED');
+    state.draft_source={run_id:draftCheckpoint.source_run_id,staging_sha:draftCheckpoint.source_staging_sha,evidence_sha256:draftCheckpoint.evidence_sha256};save();
+   }
+   const checkpoints=[checkpoint,cashCheckpoint,draftCheckpoint,...sentCheckpoints].filter(Boolean);
+   const fromStage=sentCheckpoints.length?'HUB_VENDOR_SIMULATION':draftCheckpoint?'HUB_COMMITMENT':cashCheckpoint?'HUB_PO':'RELAY_CASH';
+   result=await require('./canonical/dynamic-runner').executeBoundJourney({fromStage,toStage,context,checkpoints,adapters});
   }else result=await bootstrapFreshScenario({scenario,toStage,adapters});
   state.order_id=result.order_id;state.reference=result.order_reference;
   state.stages=result.stages;state.chain_sha256=result.chain_sha256;
