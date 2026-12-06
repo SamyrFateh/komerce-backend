@@ -26,7 +26,7 @@ function plan(title){
  check(typeof title==='string'&&(title.startsWith(PREFIX)||title.startsWith(FRESH_PREFIX)),'TITLE_INVALID');
  const phase=title.slice(title.startsWith(FRESH_PREFIX)?FRESH_PREFIX.length:PREFIX.length);
  if(phase==='logistics')return LOGISTICS.slice();
- if(phase==='prequalify-cash')return [phase];
+ if(phase==='prequalify-cash'||phase==='pickup-reconcile')return [phase];
  if(phase==='cash')return ['prequalify-cash',...CASH];
  check(MODES.includes(phase),'MODE_INVALID');
  return [phase];
@@ -36,6 +36,7 @@ function proofFor(mode,env){
  'carrier-accept':env.G6_V44_R4_ACCEPTED_PROOF_REF}[mode];
 }
 function verdict(mode){
+ if(mode==='pickup-reconcile')return 'V44_R4_M01_PICKUP_RECONCILE_READ_ONLY';
  if(mode==='prequalify-cash')return 'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY';
  if(mode==='qualify')return 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY';
  if(mode==='scan-handover')return 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS';
@@ -172,6 +173,7 @@ function main(env=process.env){
   manifest.completed.push({mode,verdict:proof.verdict,file:mode+'.json'});
   delete manifest.in_progress;save();
   console.log(mode+' : '+proof.verdict);
+  if(mode==='pickup-reconcile')console.log('PICKUP_RECONCILE_STATE='+proof.state);
  }
  manifest.verdict='V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION';save();
 }

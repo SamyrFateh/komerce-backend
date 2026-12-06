@@ -4,7 +4,7 @@
  * @layer test
  * @owner backend-core
  * @purpose Qualify the exact R1 M01 checkpoint and attest Hub handover and maritime continuation through V44.
- * @db-read orders, order_items, markets, purchase_orders, purchase_lines, hub_purchase_allocations, hub_box_effective_placements, hub_physical_units, international_shipments, international_shipment_hub_units, parcels, parcel_items, parcel_events, international_shipment_events, hub_box_custody_scans, international_shipment_relay_receipts, hub_scan_labels, cash_collections, cash_confirmation_controls
+ * @db-read orders, order_items, markets, purchase_orders, purchase_lines, hub_purchase_allocations, hub_box_effective_placements, hub_physical_units, international_shipments, international_shipment_hub_units, parcels, parcel_items, parcel_events, international_shipment_events, hub_box_custody_scans, international_shipment_relay_receipts, hub_scan_labels, cash_collections, cash_confirmation_controls, e2e_test_accounts, scans, pickup_client_sessions, pickup_client_session_items
  * @db-write none
  * @impact-areas logistics, staging-only
  */
@@ -40,6 +40,36 @@ async function navigateNative(page,href,code){
  requireProof(page.url()===target.href,code+'_URL_DRIFT');
  requireProof(response?.status()===200&&response.headers()['x-admin-generation']==='v44-r0',code);
  return response;
+}
+// Reconcile the exact marked order without issuing a credential or modifying stock.
+async function reconcilePickup(db,c){
+ const rows=(await db.query(
+  "SELECT o.status::text AS order_status,p.status::text AS parcel_status,pi.qty_shipped,pi.qty_received,pi.qty_collected,"+
+  "(SELECT count(*)::int FROM scans sc WHERE sc.order_id=o.id AND sc.step='collected') AS collected_scans,"+
+  "(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.order_id=o.id) AS session_items,"+
+  "(SELECT count(*)::int FROM pickup_client_session_items i JOIN pickup_client_sessions ps ON ps.id=i.session_id WHERE i.order_id=o.id AND ps.status='CONSUMED') AS consumed_items,"+
+  "(SELECT count(*)::int FROM pickup_client_sessions ps WHERE ps.user_id=o.user_id AND ps.relais_id=o.relais_id AND ps.status='ISSUED') AS issued_sessions,"+
+  "(SELECT count(*)::int FROM pickup_client_sessions ps WHERE ps.user_id=o.user_id AND ps.relais_id=o.relais_id AND ps.status='OPEN') AS open_sessions "+
+  "FROM orders o JOIN markets m ON m.id=o.market_id JOIN e2e_test_accounts t ON t.user_id=o.user_id "+
+  "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
+  "JOIN hub_purchase_allocations a ON a.id=$3 AND a.order_id=o.id AND a.order_item_id=pi.order_item_id "+
+  "JOIN international_shipments sh ON sh.id=$4 AND sh.market_id=m.id AND sh.stage='relay_received' "+
+  "WHERE o.id=$1 AND o.reference=$5 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' AND m.code='KM'",
+  [c.order_id,c.parcel_id,c.allocation_id,c.shipment_id,c.order_reference])).rows;
+ requireProof(rows.length===1,'V44_R4_PICKUP_RECONCILE_SCOPE');
+ const row=rows[0];
+ requireProof(Number(row.qty_shipped)===1&&Number(row.qty_received)===1,'V44_R4_PICKUP_RECONCILE_STOCK');
+ const state=classifyPickupState(row);
+ return {state,physical:row};
+}
+function classifyPickupState(row){
+ const handed=Number(row.qty_collected);
+ if(row.order_status==='collected'&&row.parcel_status==='collected'&&handed===1&&row.collected_scans===1&&row.consumed_items===1)return 'COLLECTED_DO_NOT_REPLAY';
+ if(row.order_status==='available'&&row.parcel_status==='available'&&handed===0&&row.collected_scans===0&&row.consumed_items===0){
+  if(row.issued_sessions||row.open_sessions||row.session_items)return 'AVAILABLE_WITH_SESSION_RECONCILE';
+  return 'AVAILABLE_NO_SESSION';
+ }
+ return 'INCONSISTENT_DO_NOT_REPLAY';
 }
 function checkpointFromR1(report) {
   const checkpoint = report?.checkpoint;
@@ -582,9 +612,10 @@ async function main(env = process.env) {
   const customs = CUSTOMS_STEPS.find(s => s.key === mode);
   const relayReceipt = mode === 'relay-receipt';
   const pickup = mode === 'pickup';
+  const pickupReconcile = mode === 'pickup-reconcile';
   const cashStep = require('./v44-r4-cash').STEPS.find(s=>s.key===mode);
   const prequalCash = mode === 'prequalify-cash';
-  requireProof(mode === 'qualify' || prequalCash || ((transport || customs || relayReceipt || pickup || cashStep) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
+  requireProof(mode === 'qualify' || prequalCash || pickupReconcile || ((transport || customs || relayReceipt || pickup || cashStep) && env.GITHUB_EVENT_NAME === 'issues') || (['scan-handover', 'transition-handover', 'carrier-accept'].includes(mode) && env.GITHUB_EVENT_NAME === 'issues' &&
     REF.test(proofRef || '') && proofRef.length >= 3), 'V44_R4_MODE_OR_PROOF_INVALID');
   const forwarder = env.G6_V44_R4_FORWARDER?.trim() || '';
   const transportMode = env.G6_V44_R4_TRANSPORT_MODE;
@@ -633,6 +664,13 @@ async function main(env = process.env) {
       await navigateNative(actor.page,BASE+'/admin#cash','V44_R4_NATIVE_CASH_UNAVAILABLE');
       const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep,selectedActor});
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
+      return;
+    }
+    if (pickupReconcile) {
+      const result=await reconcilePickup(db,r1);
+      await runtime();
+      console.log(JSON.stringify({verdict:'V44_R4_M01_PICKUP_RECONCILE_READ_ONLY',step:mode,checkpoint:r1,
+        ...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1),db_write:false,business_write:false}));
       return;
     }
     if (pickup) {
@@ -757,4 +795,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { navigateNative, checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
+module.exports = { reconcilePickup, classifyPickupState, navigateNative, checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };

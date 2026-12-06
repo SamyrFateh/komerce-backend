@@ -431,3 +431,13 @@ test('R4 resume imports only the exact ten-step prefix before customs, never a p
  expect(()=>validateResume({...manifest,failure:{mode:'customs-create',code:'OTHER'}},proofs,env,scope)).toThrow('RESUME_MANIFEST_DRIFT');
  expect(()=>validateResume(manifest,{...proofs,arrived:{...proofs.arrived,order_reference:'OTHER'}},env,scope)).toThrow('PROOF_DRIFT');
 });
+
+test('pickup reconciliation distinguishes an untouched parcel, an active session and a consumed pickup',()=>{
+ const {classifyPickupState}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ const row={order_status:'available',parcel_status:'available',qty_collected:0,collected_scans:0,consumed_items:0,session_items:0,issued_sessions:0,open_sessions:0};
+ expect(classifyPickupState(row)).toBe('AVAILABLE_NO_SESSION');
+ expect(classifyPickupState({...row,issued_sessions:1})).toBe('AVAILABLE_WITH_SESSION_RECONCILE');
+ expect(classifyPickupState({...row,open_sessions:1,session_items:1})).toBe('AVAILABLE_WITH_SESSION_RECONCILE');
+ expect(classifyPickupState({...row,order_status:'collected',parcel_status:'collected',qty_collected:1,collected_scans:1,consumed_items:1})).toBe('COLLECTED_DO_NOT_REPLAY');
+ expect(classifyPickupState({...row,qty_collected:1})).toBe('INCONSISTENT_DO_NOT_REPLAY');
+});
