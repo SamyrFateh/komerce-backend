@@ -25,23 +25,41 @@ const STEPS=Object.freeze([
 ]);
 // The role label does not confer custody rights. Use only a configured, marked
 // recipe account already authorized by the canonical market delegation service.
-async function selectCashActor(db,step,env=process.env,authorize=require('../../services/market-delegation-service').resolveAuthorization){
- const prefixes={agent_relais:'E2E_AGENT_RELAIS_',admin:'E2E_ADMIN_'};
- if(step.authority!=='receive')return {prefix:prefixes[step.role],role:step.role};
- const candidates=[['E2E_FINANCE_','finance'],['E2E_MARKET_OPERATOR_KM_','market_operator'],['E2E_MARKET_OPERATOR_','market_operator']];
+async function selectCashActor(db,step,env=process.env,authorize=require('../../services/market-delegation-service').resolveAuthorization,excluded=[]){
+ if(step.authority==='declare')return {prefix:'E2E_AGENT_RELAIS_',role:'agent_relais'};
+ const review=step.authority==='review';
+ const operators=[['E2E_MARKET_OPERATOR_KM_','market_operator'],['E2E_MARKET_OPERATOR_','market_operator']];
+ const candidates=review?[['E2E_ADMIN_','admin'],...operators]:[['E2E_FINANCE_','finance'],...operators];
+ const requiredCapability=review?'finance.act':'cash.custody.receive';
  for(const [prefix,role] of candidates){
   if(!env[prefix+'EMAIL']||!env[prefix+'PASSWORD'])continue;
   const {rows}=await db.query('SELECT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE lower(u.email)=lower($1) AND u.role::text=$2',[env[prefix+'EMAIL'],role]);
   if(rows.length!==1||!UUID.test(rows[0].id||''))continue;
   const id=rows[0].id;
+  if(excluded.includes(id))continue;
   try{
-   await authorize(db,{userId:id,marketCode:'KM',requiredCapability:'cash.custody.receive'});
+   await authorize(db,{userId:id,marketCode:'KM',requiredCapability});
    return {prefix,role,id};
   }catch(error){
    if(!['MARKET_MEMBERSHIP_REQUIRED','MARKET_CAPABILITY_REQUIRED','MARKET_CAPABILITY_OUTSIDE_CEILING'].includes(error.code))throw error;
   }
  }
- throw Error('V44_R4_CASH_NO_AUTHORIZED_RECIPE_RECEIVER');
+ throw Error(review?'V44_R4_CASH_NO_AUTHORIZED_RECIPE_REVIEWER':'V44_R4_CASH_NO_AUTHORIZED_RECIPE_RECEIVER');
+}
+async function selectCashPair(db,env=process.env,authorize){
+ const excluded=[];
+ while(true){
+  let receiver;
+  try{receiver=await selectCashActor(db,STEPS[1],env,authorize,excluded)}
+  catch(e){if(excluded.length&&e.message==='V44_R4_CASH_NO_AUTHORIZED_RECIPE_RECEIVER')throw Error('V44_R4_CASH_NO_INDEPENDENT_AUTHORIZED_PAIR');throw e}
+  try{
+   const reviewer=await selectCashActor(db,STEPS[2],env,authorize,[receiver.id]);
+   return {receive:receiver,review:reviewer};
+  }catch(e){
+   if(e.message!=='V44_R4_CASH_NO_AUTHORIZED_RECIPE_REVIEWER')throw e;
+   excluded.push(receiver.id);
+  }
+ }
 }
 function payload(step,destination,amount,c){
  check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
@@ -184,9 +202,10 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
 async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,navigateNative}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
  const before=await cashSnapshot(db,checkpoint,destination,0),actors=[];
+ const pair=await selectCashPair(db);
  for(const step of STEPS){
   await runtime();
-  const selected=await selectCashActor(db,step);
+  const selected=pair[step.authority]||await selectCashActor(db,step);
   const {ctx,page,blocked}=await login(browser,selected.prefix,selected.role);
   try{
    const actor=await readJson(page,'/api/auth/me'),authority=await readJson(page,API+'/custody/actions');
@@ -212,4 +231,4 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,n
   collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
   isolated_cash:true,db_write:false,business_write:false};
 }
-module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor};
+module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor,selectCashPair};

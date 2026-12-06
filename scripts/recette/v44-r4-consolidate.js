@@ -48,7 +48,7 @@ function chain(logistics,pickup,cash){
  const a=cash['cash-declare'],b=cash['cash-receive'],c=cash['cash-control'];
  check(pre.isolated_cash===true&&pre.db_write===false&&pre.business_write===false&&
   pre.actors?.length===3&&new Set(pre.actors.map(x=>x.id)).size===3&&
-  pre.actors[0].role==='agent_relais'&&['finance','market_operator'].includes(pre.actors[1].role)&&pre.actors[2].role==='admin','PREQUAL_DRIFT');
+  pre.actors[0].role==='agent_relais'&&['finance','market_operator'].includes(pre.actors[1].role)&&['admin','market_operator'].includes(pre.actors[2].role),'PREQUAL_DRIFT');
  check(relay.stage==='relay_received'&&relay.receipt?.expected_qty===1&&Number(relay.receipt?.received_qty)===1&&
   relay.receipt.received_by===relay.actor_id&&relay.receipt.order_item_id===relay.order_item_id&&
   hand.actor_id===relay.actor_id&&hand.relay_id===relay.relay_id&&hand.order_status==='collected'&&hand.collected_units===1&&

@@ -659,7 +659,9 @@ async function main(env = process.env) {
       const destination=env.G6_V44_R4_CASH_TEST_DESTINATION_ID;
       requireProof(UUID.test(destination||''),'V44_R4_CASH_TEST_DESTINATION_REQUIRED');
       browser=await chromium.launch({headless:true});
-      const selectedActor=await require('./v44-r4-cash').selectCashActor(db,cashStep,env);
+      const cashPilot=require('./v44-r4-cash');
+      const selectedActor=cashStep.authority==='declare'?await cashPilot.selectCashActor(db,cashStep,env):
+        (await cashPilot.selectCashPair(db,env))[cashStep.authority];
       const actor=await require('./g6-canonical-forwarder-chromium').login(browser,selectedActor.prefix,selectedActor.role);
       await navigateNative(actor.page,BASE+'/admin#cash','V44_R4_NATIVE_CASH_UNAVAILABLE');
       const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep,selectedActor});
