@@ -45,6 +45,15 @@
 
     relayOrdersPanel = pickup;
     v43Rows = orders;
+    // Le rendu gelé filtre seulement « cash et non payé » ; ajouter l'oracle
+    // d'éligibilité opérationnelle sans modifier la maquette ni masquer les
+    // autres commandes dans le dossier client.
+    const nativeCash = v43Cash;
+    v43Cash = () => {
+      const previous = v43Rows;
+      try { v43Rows = () => orders().filter(order => order.cashPending === true); return nativeCash(); }
+      finally { v43Rows = previous; }
+    };
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
     v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
@@ -132,6 +141,7 @@
       const scope = app.querySelector('#v43SearchForm + .muted');
       if (scope) scope.textContent = state._relay.label;
       app.querySelectorAll('[data-do]').forEach(button => {
+        if (button.dataset.do === 'v43-cash-open' && !orders().some(order => order.ref === button.dataset.id && order.cashPending === true)) { button.remove(); return; }
         if (!readActions.has(button.dataset.do) && !window.V43HubGestures.has(button.dataset.do)) button.remove();
       });
     };
@@ -139,7 +149,7 @@
     action = (name, id, button) => {
       if (window.V43HubGestures.has(name)) {
         const order = orders().find(row => row.ref === id);
-        if (name === 'v43-confirm-cash' && (tab() !== 'cash' || id !== v43SelectedOrder || !order || order.paid ||
+        if (name === 'v43-confirm-cash' && (tab() !== 'cash' || id !== v43SelectedOrder || !order || order.cashPending !== true || order.paid ||
           order.rail !== 'cash' || order.market !== initialMarket)) return;
         if (name === 'pickup-open' && (tab() !== 'pickup' || !order?.paid || !(order.facts.ready > 0))) return;
         return window.V43HubGestures.run(name, id, button, { $, render, tell });

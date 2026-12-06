@@ -18,9 +18,13 @@ async function v44CashAction(page,{base,order,actor,resume=false}){
   check(caps.role==='agent_relais'&&caps.relay?.market_code==='KM'&&caps.relay?.relais_id===order.relais_id&&
     caps.destinations?.includes('relay'),'G6_V44_CASH_CAPABILITIES_MISMATCH');
   if(resume){
-    const response=await page.request.get(base+'/api/relay/orders?limit=50');
-    check(response.ok(),'V44_FRESH_RESUME_RELAY_READ_FAILED');
-    const matches=(await response.json()).orders?.filter(row=>row.id===order.id&&row.reference===order.reference);
+    const readback=await page.evaluate(async reference=>{
+      const response=await fetch('/api/relay/orders?view=counter&market=KM&reference='+encodeURIComponent(reference)+'&limit=100',
+        {credentials:'same-origin',cache:'no-store'});
+      return {ok:response.ok,data:response.ok?await response.json():null};
+    },order.reference);
+    check(readback.ok,'V44_FRESH_RESUME_RELAY_READ_FAILED');
+    const matches=readback.data?.orders?.filter(row=>row.id===order.id&&row.reference===order.reference);
     check(matches?.length===1&&matches[0].payment_status==='pending','V44_FRESH_RESUME_RELAY_NOT_PENDING');
   }
   const frame=page.frameLocator('#integrated-host iframe:visible');

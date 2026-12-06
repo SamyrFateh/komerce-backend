@@ -16,7 +16,7 @@
     const step = query?.get('recette');
     const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
-    const state = await window.V43RelayAdapter.load(fetchJson, recipe);
+    const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
     if (state.denied) { denied(); return; }
     if (recipe) {
       const { market, order } = recipe;
@@ -116,7 +116,7 @@
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe);
+      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }

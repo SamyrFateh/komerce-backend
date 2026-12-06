@@ -46,7 +46,8 @@ const log = require('../utils/logger').child({ module: 'relay-dashboard' });
 const { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents } = require('../services/relay-dashboard-queries');
 const relayReturns = require('../services/relay-return-request-service');
 const returnIntake = require('../services/relay-product-return-intake-service');
-const { wantsSimulation } = require('../services/simulation-visibility');
+const { wantsSimulation, isE2eTestAccount } = require('../services/simulation-visibility');
+const { v44Enabled } = require('../bootstrap/v44-front');
 const { applyLiveProjection } = require('../services/live-projection');
 
 // D5 Market Control Plane — admin reste central, agent_relais reste borné par
@@ -255,7 +256,12 @@ router.get('/orders', ...relayRead, async (req, res, next) => {
     const { status, search, market, reference, limit = 50, offset = 0 } = req.query;
     if (market != null && market !== '' && (typeof market !== 'string' || !/^[A-Z]{2}$/.test(market))) return res.status(400).json({ error: 'Marché invalide' });
     if (reference != null && (typeof reference !== 'string' || reference.length > 120)) return res.status(400).json({ error: 'Référence invalide' });
-    res.json(applyLiveProjection(req, await getOrders(req.user, { status, search, ...(market ? {market} : {}), ...(reference ? {reference} : {}), limit, offset }, { authorizedMarkets: req.authorizedMarkets, includeSimulation: wantsSimulation(req.user, req.query) })));
+    // Le comptoir opérationnel voit les commandes dès leur création. Le lecteur
+    // Live historique conserve son périmètre logistique et son filtre recette.
+    const counter = req.query.view === 'counter' && req.query.projection !== 'live' && req.user.role === 'agent_relais';
+    const includeSimulation = wantsSimulation(req.user, req.query) ||
+      (counter && v44Enabled() && await isE2eTestAccount(req.user.id));
+    res.json(applyLiveProjection(req, await getOrders(req.user, { status, search, ...(market ? {market} : {}), ...(reference ? {reference} : {}), limit, offset }, { authorizedMarkets: req.authorizedMarkets, includeSimulation, ...(counter ? { counter: true } : {}) })));
   } catch(err) { next(err); }
 });
 
