@@ -201,7 +201,7 @@ async function cashByUI(code,o,actor){
   try{
     const p=s.page;
     let action;
-    if(V44)action=await v44CashAction(p,{base:BASE,order:o,actor});
+    if(V44)action=await v44CashAction(p,{base:BASE,order:o,actor,resume:process.env.G6_V44_RESUME_SOURCE_RUN==='47635359144'});
     else{
       await humanGoto(p,BASE+'/admin/relais-live?view=execute&market='+code+'&focus=cash',{waitUntil:'domcontentloaded'});
       const workspace=p.locator('[data-workspace-mode="relay-execution"]');
