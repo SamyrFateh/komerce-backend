@@ -546,11 +546,19 @@
       if (name !== 'article-print' && name !== 'article-preview' && !G.has(name)) return report('Geste sans writer raccordé sur ce poste.', true);
       const target = po(id);
       if (target && !marketOK(target.market)) return report('PO hors du marché courant.', true);
-      const panel = button?.closest('section, .dispatch-head');
       const contract = { po, box, unit, $, tell: report, activeBox,
         select: box => { activeByActor[S.actor] = box.id; packFilter = box.group; render(); } };
       try {
-        if (name === 'receive-quality' || name === 'receive-legacy') contract.receipt = panel.r1Context();
+        if (name === 'engage' || name === 'v11-pay') {
+          const purchase = button?.closest('[data-r1="purchase"]');
+          if (!purchase?.isConnected || view !== id || !findPo(id)) throw new Error('Dossier d’achat modifié.');
+          contract.$ = selector => purchase.querySelector(selector);
+        }
+        if (name === 'receive-quality' || name === 'receive-legacy') {
+          const receipt = button?.closest('[data-r1="receipt"]');
+          if (!receipt?.isConnected || view !== id || !findPo(id)) throw new Error('Dossier de réception modifié.');
+          contract.receipt = receipt.r1Context();
+        }
         if (name.startsWith('shipment-')) {
           contract.departure = button.closest('.dispatch-head, .dispatch-panel').r1Departure(name);
         }
