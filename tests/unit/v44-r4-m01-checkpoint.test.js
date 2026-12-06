@@ -441,3 +441,18 @@ test('pickup reconciliation distinguishes an untouched parcel, an active session
  expect(classifyPickupState({...row,order_status:'collected',parcel_status:'collected',qty_collected:1,collected_scans:1,consumed_items:1})).toBe('COLLECTED_DO_NOT_REPLAY');
  expect(classifyPickupState({...row,qty_collected:1})).toBe('INCONSISTENT_DO_NOT_REPLAY');
 });
+
+test('R4 selects an independent authorized reviewer, even when the first receiver is the only reviewer',async()=>{
+ const {selectCashPair}=require('../../scripts/recette/v44-r4-cash');
+ const a=id(1),b=id(2);
+ const env={E2E_MARKET_OPERATOR_KM_EMAIL:'a@test.invalid',E2E_MARKET_OPERATOR_KM_PASSWORD:'test',E2E_MARKET_OPERATOR_EMAIL:'b@test.invalid',E2E_MARKET_OPERATOR_PASSWORD:'test'};
+ const db={query:jest.fn(async(_sql,[email])=>({rows:[{id:email==='a@test.invalid'?a:b}]}))};
+ const authorize=async(_db,{userId,marketCode,requiredCapability})=>{
+  expect(marketCode).toBe('KM');
+  if(requiredCapability==='finance.act'&&userId!==a)throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});
+ };
+ const pair=await selectCashPair(db,env,authorize);
+ expect(pair.receive.id).toBe(b);
+ expect(pair.review.id).toBe(a);
+ await expect(selectCashPair(db,{E2E_MARKET_OPERATOR_KM_EMAIL:'a@test.invalid',E2E_MARKET_OPERATOR_KM_PASSWORD:'test'},authorize)).rejects.toThrow('NO_INDEPENDENT_AUTHORIZED_PAIR');
+});
