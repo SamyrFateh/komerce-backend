@@ -65,3 +65,14 @@ test('draft resume accepts only the existing exact PO and no new downstream effe
  for(const delta of [{id:'wrong'},{status:'notified'},{trigger_mode:'auto'},{commitments:1},{payments:1},{executions:1},{all_authorizations:1},{peer_lines:1}])expect(()=>assertDraftState({...state,...delta})).toThrow('DRAFT_LIVE_STATE_DRIFT');
  expect(()=>bindDraft({},Buffer.from('{}'),{},{})).toThrow('DRAFT_CHECKPOINT_DRIFT');
 });
+
+
+test('snapshot counts both legacy and grouped PO links without double counting',async()=>{
+ const {snapshot:readSnapshot}=require('../../scripts/recette/staging-local-stock-real-relay-cert');
+ const query=jest.fn(async(sql,params)=>({rows:sql.includes('AS purchase_orders')?[{purchase_orders:1}]:[]}));
+ const result=await readSnapshot({query},SOURCE.order);
+ const sql=query.mock.calls.find(([statement])=>statement.includes('AS purchase_orders'))[0];
+ expect(sql).toContain('FROM purchase_orders po WHERE po.order_id=$1 OR EXISTS');
+ expect(sql).toContain('oi.order_id=$1 AND pl.purchase_order_id=po.id');
+ expect(result.counts.purchase_orders).toBe(1);
+});
