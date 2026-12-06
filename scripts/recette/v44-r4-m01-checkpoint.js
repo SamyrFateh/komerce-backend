@@ -29,6 +29,18 @@ function requireProof(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+// Playwright returns null for a same-document fragment navigation after login.
+// Reload only that document to obtain the real HTTP generation attestation.
+async function navigateNative(page,href,code){
+ const target=new URL(href);
+ requireProof(target.origin===BASE&&target.pathname==='/admin',code);
+ let response=await page.goto(target.href,{waitUntil:'domcontentloaded'});
+ requireProof(page.url()===target.href,code+'_URL_DRIFT');
+ if(response===null)response=await page.reload({waitUntil:'domcontentloaded'});
+ requireProof(page.url()===target.href,code+'_URL_DRIFT');
+ requireProof(response?.status()===200&&response.headers()['x-admin-generation']==='v44-r0',code);
+ return response;
+}
 function checkpointFromR1(report) {
   const checkpoint = report?.checkpoint;
   requireProof(report?.schema === 'komerce-v44-r1-proof/1' &&
@@ -600,7 +612,7 @@ async function main(env = process.env) {
       // Imported Hub identity and target guard remain pinned; cash has no shipment-stage gate.
       browser=await chromium.launch({headless:true});
       const result=await require('./v44-r4-cash').prequalifyCash({db,browser,checkpoint:r1,runtime,
-        destination:env.G6_V44_R4_CASH_TEST_DESTINATION_ID,login:require('./g6-canonical-forwarder-chromium').login});
+        destination:env.G6_V44_R4_CASH_TEST_DESTINATION_ID,login:require('./g6-canonical-forwarder-chromium').login,navigateNative});
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
@@ -613,8 +625,7 @@ async function main(env = process.env) {
       browser=await chromium.launch({headless:true});
       const selectedActor=await require('./v44-r4-cash').selectCashActor(db,cashStep,env);
       const actor=await require('./g6-canonical-forwarder-chromium').login(browser,selectedActor.prefix,selectedActor.role);
-      const navigation=await actor.page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
-      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_CASH_UNAVAILABLE');
+      await navigateNative(actor.page,BASE+'/admin#cash','V44_R4_NATIVE_CASH_UNAVAILABLE');
       const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep,selectedActor});
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
@@ -626,8 +637,7 @@ async function main(env = process.env) {
       const actor=await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_AGENT_RELAIS_','agent_relais');
       // Stop and discard tracing before the credential can enter the browser.
       await actor.ctx.tracing.stop().catch(()=>{});
-      const navigation=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
-      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_PICKUP_UNAVAILABLE');
+      await navigateNative(actor.page,BASE+'/admin','V44_R4_NATIVE_PICKUP_UNAVAILABLE');
       let result;
       try {
         result=await require('./v44-r4-pickup').pickup({...actor,db,checkpoint:r1,runtime,
@@ -649,8 +659,7 @@ async function main(env = process.env) {
       const admin=await loginStaff(browser,'E2E_ADMIN_','admin');
       const adminMe=await admin.page.request.get('/api/auth/me'), adminProfile=await adminMe.json();
       requireProof(adminMe.ok()&&adminProfile.role==='admin'&&UUID.test(adminProfile.id||''),'V44_R4_RELAY_ADMIN_READ_INVALID');
-      const navigation=await actor.page.goto(BASE+'/admin',{waitUntil:'domcontentloaded'});
-      requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_RELAY_UNAVAILABLE');
+      await navigateNative(actor.page,BASE+'/admin','V44_R4_NATIVE_RELAY_UNAVAILABLE');
       const url='/api/admin/workspaces/shipping-customs/market/KM/international/'+encodeURIComponent(r1.shipment_ref);
       const verifyPrior=async()=>{
         requireProof(admin.blocked.length===0,'V44_R4_RELAY_ADMIN_UNEXPECTED_WRITE');
@@ -666,8 +675,7 @@ async function main(env = process.env) {
       const actor = customs.role === 'admin' ? await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_ADMIN_','admin') : await login(browser,'E2E_AGENT_HUB_', {readOnly:true});
       const entry = new URL('/admin', BASE);
       if (customs.role === 'agent_hub') entry.hash = new URLSearchParams({shippingMarket:'KM',shipment:r1.shipment_ref}).toString();
-      const navigation = await actor.page.goto(entry.href,{waitUntil:'domcontentloaded'});
-      requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0','V44_R4_NATIVE_CUSTOMS_UNAVAILABLE');
+      await navigateNative(actor.page,entry.href,'V44_R4_NATIVE_CUSTOMS_UNAVAILABLE');
       const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(r1.shipment_ref);
       const result = await continueCustoms({env,...actor,db,checkpoint:r1,runtime,url});
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
@@ -677,8 +685,7 @@ async function main(env = process.env) {
       browser = await chromium.launch({ headless: true });
       const { page, blocked } = await require('./g6-canonical-forwarder-chromium').login(browser);
       const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(r1.shipment_ref);
-      const navigation = await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
-      requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0', 'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+      await navigateNative(page,BASE+'/admin','V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
       const result = await continueTransport({ env, page, blocked, db, checkpoint: r1, runtime, url });
       console.log(JSON.stringify({ ...result, sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: orderReference(r1) }));
       return;
@@ -695,9 +702,7 @@ async function main(env = process.env) {
     qualifyApi(await response.json(), checkpoint, previousScan);
     const entry = new URL('/admin', BASE);
     if (!carrier) entry.hash = new URLSearchParams({ shippingMarket: 'KM', shipment: checkpoint.shipment_ref }).toString();
-    const navigation = await page.goto(entry.href, { waitUntil: 'domcontentloaded' });
-    requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0',
-      'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+    await navigateNative(page,entry.href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
     if (carrier) {
       const me = await page.request.get('/api/auth/me', { maxRedirects: 0 });
       const actor = await me.json();
@@ -747,4 +752,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
+module.exports = { navigateNative, checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
