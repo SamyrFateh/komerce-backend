@@ -443,11 +443,12 @@ async function getOrderDetail(user, orderId, { authorizedMarkets = null } = {}) 
   let sms_log = [];
   try {
     const { rows } = await db.query(`
-      SELECT event, status, sent_at, message_preview
-      FROM sms_log WHERE order_id = $1 ORDER BY sent_at DESC
+      SELECT type AS event, status, sent_at, NULL::text AS message_preview
+      FROM sms_log WHERE order_id = $1
+      ORDER BY sent_at DESC NULLS LAST, created_at DESC, id DESC
     `, [order.id]);
     sms_log = rows;
-  } catch(e) {}
+  } catch(e) { log.warn({ err: e, order_id: order.id }, '[RELAY-DASH] SMS history read failed'); }
 
   let client_history = { total_orders: 0, total_spent_kmf: 0, problems: 0 };
   if (order.user_id) {

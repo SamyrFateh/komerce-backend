@@ -36,8 +36,9 @@ function makeClient(script = []) {
   return client;
 }
 
+const mockPurchaseLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 jest.mock('../../utils/logger', () => ({
-  child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
+  child: () => mockPurchaseLogger,
   forModule: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 
@@ -70,7 +71,7 @@ jest.mock('../../services/invoice-service', () => ({
 
 const { confirmCashByReference } = require('../../services/payment-cash-confirm');
 
-const triggerPurchasing = jest.fn().mockResolvedValue({ ok: true });
+const triggerPurchasing = jest.fn().mockResolvedValue({ purchase_orders: [{ status: 'line_opened' }] });
 
 const ORDER = {
   id: 'order-1',
@@ -101,6 +102,9 @@ beforeEach(() => {
   mockHandleOrderConfirmed.mockClear();
   mockHandleOrderConfirmed.mockResolvedValue({ skipped: true });
   triggerPurchasing.mockClear();
+  mockPurchaseLogger.info.mockClear();
+  mockPurchaseLogger.warn.mockClear();
+  mockPurchaseLogger.error.mockClear();
 });
 
 describe('confirmCashByReference', () => {
@@ -406,6 +410,27 @@ describe('confirmCashByReference — Lot A, branches manquantes', () => {
       expect(result.status).toBe(200);
       await new Promise((r) => setImmediate(r));
       expect(triggerPurchasing).toHaveBeenCalledWith('order-1');
+    });
+
+    test.each([
+      ['error', 'error', '[PURCHASING] Cash trigger item failure'],
+      ['no_supplier', 'warn', '[PURCHASING] Cash trigger sourcing required'],
+    ])('triggerPurchasing %s ne journalise pas un succès achat', async (status, level, message) => {
+      const client = makeClient([
+        { rows: [ORDER] }, { rows: [] }, { rows: [] },
+        { rows: [], rowCount: 1 }, { rows: [], rowCount: 1 },
+      ]);
+      mockConfirmPaymentCycle.mockResolvedValue({ success: true, noop: false, stockBlocked: false });
+      triggerPurchasing.mockResolvedValueOnce({ purchase_orders: [{ status }] });
+      const result = await confirmCashByReference({
+        cashRefCode: 'CASH-001', actor: { id: 1, role: 'admin' }, triggerPurchasing, db: makeDb(client),
+      });
+      expect(result.status).toBe(200);
+      await new Promise(r => setImmediate(r));
+      expect(mockPurchaseLogger[level]).toHaveBeenCalledWith(
+        expect.objectContaining({ order_reference: ORDER.reference }), message);
+      expect(mockPurchaseLogger.info).not.toHaveBeenCalledWith(
+        expect.objectContaining({ order_reference: ORDER.reference }), '[PURCHASING] Cash trigger OK');
     });
 
     test('triggerPurchasing throw de façon synchrone → catch [CASH-POSTCOMMIT] non-fatal', async () => {

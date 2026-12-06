@@ -304,6 +304,10 @@ describe('getOrderDetail — éléments complémentaires', () => {
     expect(res.incidents).toEqual([{ id: 1 }]);
     expect(res.comments).toEqual([{ id: 2 }]);
     expect(res.notifications_envoyees).toEqual([{ event: 'e' }]);
+    const smsRead = db.query.mock.calls.find(([sql]) => sql.includes('FROM sms_log'));
+    expect(smsRead[0]).toContain('type AS event');
+    expect(smsRead[0]).toContain('NULL::text AS message_preview');
+    expect(smsRead[1]).toEqual([ORDER.id]);
   });
 
   it('historique client : marché hors scope = tableau vide, client récurrent', async () => {

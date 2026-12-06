@@ -69,7 +69,7 @@ async function loadSupplierMapping(client, item, exactSku) {
 
 async function alertItemFailure(client, orderId, item, savepointIdx, itemErr) {
   await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}`).catch(() => {});
-  log.error(`[PURCHASING] Erreur création PO pour ${item.product_name}:`, itemErr.message);
+  log.error({ err: itemErr, order_id: orderId, product_id: item.product_id, sku_id: item.sku_id || null }, '[PURCHASING] Erreur création ligne achat');
   try {
     await client.query(`SAVEPOINT po_item_${savepointIdx}_alert`);
     await createAlert(client, {
