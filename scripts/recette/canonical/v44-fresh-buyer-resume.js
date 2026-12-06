@@ -95,7 +95,15 @@ function verifyRepair(r){
 }
 function assertPaid(pg,snapshot,lines,draft=false){
  const c=snapshot?.counts;
- check(pg?.id===SOURCE.order&&pg.reference===SOURCE.reference&&pg.market==='KM'&&pg.simulation_scope==='G6-BUYER'&&pg.payment_mode==='cash_relais'&&pg.status==='ordered'&&pg.payment_status==='paid'&&pg.cash_count===1&&pg.control_count===1&&snapshot?.order?.id===SOURCE.order&&snapshot.order.status==='ordered'&&snapshot.order.payment_status==='paid'&&snapshot.order.cash_paid_at&&!snapshot.order.stripe_payment_id&&Array.isArray(snapshot.parcels)&&snapshot.parcels.length===0&&c&&c.purchase_lines===1&&c.cash_collections===1&&c.purchase_orders===(draft?1:0)&&['hub_allocations','hub_units','shipment_receipts','relay_receipts','shipped_scans','shipped_scan_events','shipping_history','available_history','collected_history','consumed_allocations'].every(k=>c[k]===0)&&Array.isArray(lines)&&lines.length===1&&exactLine(lines[0],draft?DRAFT.po:null),'ORDER_NOT_REPAIRED_PAID');
+ check(pg?.id===SOURCE.order&&pg.reference===SOURCE.reference&&pg.market==='KM'&&pg.simulation_scope==='G6-BUYER'&&pg.payment_mode==='cash_relais','ORDER_NOT_REPAIRED_PAID_ORDER_IDENTITY');
+ check(pg.status==='ordered'&&pg.payment_status==='paid','ORDER_NOT_REPAIRED_PAID_ORDER_PAYMENT');
+ check(pg.cash_count===1&&pg.control_count===1,'ORDER_NOT_REPAIRED_PAID_CASH_COUNTS');
+ check(snapshot?.order?.id===SOURCE.order&&snapshot.order.status==='ordered'&&snapshot.order.payment_status==='paid'&&snapshot.order.cash_paid_at&&!snapshot.order.stripe_payment_id,'ORDER_NOT_REPAIRED_PAID_ORDER_SNAPSHOT');
+ check(Array.isArray(snapshot.parcels)&&snapshot.parcels.length===0,'ORDER_NOT_REPAIRED_PAID_PARCELS');
+ check(c&&c.purchase_lines===1&&c.cash_collections===1&&c.purchase_orders===(draft?1:0),'ORDER_NOT_REPAIRED_PAID_PURCHASE_COUNTS');
+ check(['hub_allocations','hub_units','shipment_receipts','relay_receipts','shipped_scans','shipped_scan_events','shipping_history','available_history','collected_history','consumed_allocations'].every(k=>c[k]===0),'ORDER_NOT_REPAIRED_PAID_PHYSICAL_MOVEMENTS');
+ check(Array.isArray(lines)&&lines.length===1,'ORDER_NOT_REPAIRED_PAID_ACTIVE_LINE_COUNT');
+ check(exactLine(lines[0],draft?DRAFT.po:null),'ORDER_NOT_REPAIRED_PAID_ACTIVE_LINE_IDENTITY');
 }
 function loadPaid({root,context,env}){
  check(env.G6_V44_RESUME_PAID_RUN===CASH.run&&env.G6_V44_RESUME_SOURCE_RUN===SOURCE.run&&env.GITHUB_RUN_ATTEMPT==='1','PAID_OWNER_GUARD');
