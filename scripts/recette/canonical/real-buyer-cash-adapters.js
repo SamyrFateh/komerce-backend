@@ -240,6 +240,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  let issuedBuyer=null;
  let importedFreshBuyer=null;
  let importedFreshCash=null;
+ let importedFreshDraft=null;
  let runtimePin=null;
  const stageProofs=new Map();
  async function health(){
@@ -436,6 +437,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    // M03 : preuves par PO / sac consolidé (m03-import-stages) ; l'oracle PG reste indépendant du script.
    await m03import.verify(stageId,context,data,digest);
   }else if(stageId==='HUB_PO'){
+   if(importedFreshDraft&&(!same(context,importedFreshDraft)||digest!==importedFreshDraft.evidence_sha256))throw Error('V44_FRESH_RESUME_DRAFT_BYTES_CHANGED');
    const cash=stageProofs.get('RELAY_CASH');
    if(!cash||cash.order_id!==context.order_id||cash.order_reference!==context.order_reference)
     throw Error('G6_DYNAMIC_HUB_CASH_CHECKPOINT_INVALID');
@@ -689,7 +691,14 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    if(env.G6_V44_RESUME_PAID_RUN){
     importedFreshCash=resume.loadPaid({root:ROOT,context,env});
     const {rows:lines}=await db.query("SELECT l.id,l.purchase_order_id,l.product_sku_id,l.supplier_id,l.supplier_sku,l.supplier_unit_ref,l.quantity,l.supplier_order_identity->>'provider' AS provider FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE i.order_id=$1 AND l.cancelled_at IS NULL",[context.order_id]);
-    resume.assertPaid(pg,snapshot,lines);
+    if(env.G6_V44_RESUME_DRAFT_RUN){
+     importedFreshDraft=resume.loadDraft({root:ROOT,context,env});
+     resume.assertPaid(pg,snapshot,lines,true);
+     const po=await poState(db,context,await uniquePoId(db,context.order_id));
+     const {rows:[extra]}=await db.query(`SELECT (SELECT count(*)::int FROM purchase_order_authorizations WHERE purchase_order_id=$1) AS all_authorizations,
+      (SELECT count(*)::int FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.purchase_order_id=$1 AND l.cancelled_at IS NULL AND i.order_id<>$2) AS peer_lines`,[po.id,context.order_id]);
+     resume.assertDraftState({...po,...extra});
+    }else resume.assertPaid(pg,snapshot,lines);
    }else resume.assertPending(pg,snapshot);
    importedFreshBuyer=checkpoint;
    const proof=await verifyStage('BUYER',context);
@@ -704,7 +713,13 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     stageProofs.set('RELAY_CASH',importedFreshCash);
     fs.writeFileSync(path.join(ROOT,'test-results/g6-dynamic-checkpoints/RELAY_CASH.json'),JSON.stringify(importedFreshCash,null,2)+'\n',{flag:'wx',mode:0o600});
    }
-   return {context,checkpoint,cashCheckpoint:importedFreshCash};
+   if(importedFreshDraft){
+    const proof=await verifyStage('HUB_PO',context);
+    if(proof.evidence_sha256!==importedFreshDraft.evidence_sha256)throw Error('V44_FRESH_RESUME_DRAFT_BYTES_CHANGED');
+    stageProofs.set('HUB_PO',importedFreshDraft);
+    fs.writeFileSync(path.join(ROOT,'test-results/g6-dynamic-checkpoints/HUB_PO.json'),JSON.stringify(importedFreshDraft,null,2)+'\n',{flag:'wx',mode:0o600});
+   }
+   return {context,checkpoint,cashCheckpoint:importedFreshCash,draftCheckpoint:importedFreshDraft};
   },
   // Import only the authenticated, immutable failed-run artifact for this R1 continuation.
   importV44R1Checkpoint:async({checkpoint,context})=>{
@@ -724,7 +739,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   },
   authenticateCheckpoint:async({checkpoint,context})=>{
    if(!['BUYER',...DOWNSTREAM_M01.slice(0,-1),...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(checkpoint.stage_id)||
-     (checkpoint.source_run_id!==String(env.GITHUB_RUN_ID)&&!(importedFreshBuyer&&checkpoint.stage_id==='BUYER'&&checkpoint.source_run_id===importedFreshBuyer.source_run_id&&checkpoint.source_staging_sha===importedFreshBuyer.source_staging_sha)&&!(importedFreshCash&&checkpoint.stage_id==='RELAY_CASH'&&checkpoint.source_run_id===importedFreshCash.source_run_id&&checkpoint.source_staging_sha===importedFreshCash.source_staging_sha)&&!(env.G6_V44_RESUME_SOURCE_RUN==='47515746093'&&((checkpoint.source_run_id==='47515746093'&&['BUYER','RELAY_CASH'].includes(checkpoint.stage_id))||(checkpoint.source_run_id==='47517625428'&&checkpoint.stage_id==='HUB_PO'))))||
+     (checkpoint.source_run_id!==String(env.GITHUB_RUN_ID)&&!(importedFreshBuyer&&checkpoint.stage_id==='BUYER'&&checkpoint.source_run_id===importedFreshBuyer.source_run_id&&checkpoint.source_staging_sha===importedFreshBuyer.source_staging_sha)&&!(importedFreshCash&&checkpoint.stage_id==='RELAY_CASH'&&checkpoint.source_run_id===importedFreshCash.source_run_id&&checkpoint.source_staging_sha===importedFreshCash.source_staging_sha)&&!(importedFreshDraft&&checkpoint.stage_id==='HUB_PO'&&checkpoint.source_run_id===importedFreshDraft.source_run_id&&checkpoint.source_staging_sha===importedFreshDraft.source_staging_sha)&&!(env.G6_V44_RESUME_SOURCE_RUN==='47515746093'&&((checkpoint.source_run_id==='47515746093'&&['BUYER','RELAY_CASH'].includes(checkpoint.stage_id))||(checkpoint.source_run_id==='47517625428'&&checkpoint.stage_id==='HUB_PO'))))||
      checkpoint.evidence_path!==REPORT_PATH[checkpoint.stage_id])
     throw Error('G6_DYNAMIC_CROSS_RUN_REQUIRES_AUTHENTICATED_GITHUB_ARTIFACT');
    const saved=stageProofs.get(checkpoint.stage_id);
@@ -881,6 +896,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     });
     return report(stageId).data;
    }
+   if(importedFreshDraft||env.G6_V44_RESUME_DRAFT_RUN)throw Error('V44_DRAFT_RESUME_PO_REPLAY_FORBIDDEN');
    if(!stageProofs.has('RELAY_CASH'))
     throw Error('G6_DYNAMIC_CASH_CHECKPOINT_MISSING');
    await verifyStage('RELAY_CASH',context);

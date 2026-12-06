@@ -106,7 +106,7 @@ async function nativePo(page){
  if(await market.isVisible()&&await market.inputValue()!=='KM')await humanSelect(page,market,'KM');
  await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
  await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
- const boardResponse=await page.request.get('/api/hub/board');
+ const boardResponse=await page.request.get('/api/hub/board?view=po');
  check(boardResponse.ok(),'G6_V44_COMMITMENT_BOARD_READ_FAILED');
  const board=await boardResponse.json();
  const rows=(board.purchase_orders||[]).filter(po=>po.id===env.G6_CANONICAL_PO_ID&&po.market==='KM');

@@ -78,8 +78,14 @@ function bindCash(original,bytes,context){
  check(context?.order_id===SOURCE.order&&context.order_reference===SOURCE.reference&&context.db_fingerprint===SOURCE.db&&context.market==='KM'&&context.scenario_id==='M01'&&context.production_permitted===false&&/^[a-f0-9]{40}$/.test(context.staging_sha||''),'PAID_RUNTIME_DRIFT');
  return Object.freeze({...original,...context,source_staging_sha:CASH.sha,source_artifact_id:CASH.artifact,source_archive_sha256:CASH.archive,resumed_without_cash_replay:true});
 }
-function exactLine(l){
- return l?.id===REPAIR.line&&l.purchase_order_id===null&&l.product_sku_id===REPAIR.sku&&l.supplier_id===REPAIR.supplier&&l.supplier_unit_ref===REPAIR.vid&&l.supplier_sku===REPAIR.supplierSku&&Number(l.quantity)===1&&l.provider==='cj';
+const DRAFT=Object.freeze({
+ run:'47656918574',artifact:15991165767,sha:'291ad089a757cceefe00e0b86f756b4f9675e9b9',
+ archive:'sha256:d3da9db0f4ed4d02459102b5b5325d6691a8f67a6b93e63b04f17b5cb18d1d74',
+ name:'g6-dynamic-fresh-buyer-cash-47656918574',workflow:SOURCE.workflow,conclusion:'failure',
+ po:'f6ba67e5-ada1-4152-816a-f6a615e21b32',report:'test-results/g6-p3-kuyiyuk/evidence.json'
+});
+function exactLine(l,po=null){
+ return l?.id===REPAIR.line&&l.purchase_order_id===po&&l.product_sku_id===REPAIR.sku&&l.supplier_id===REPAIR.supplier&&l.supplier_unit_ref===REPAIR.vid&&l.supplier_sku===REPAIR.supplierSku&&Number(l.quantity)===1&&l.provider==='cj';
 }
 function verifyRepair(r){
  const before=r?.before,after=r?.after;
@@ -87,9 +93,9 @@ function verifyRepair(r){
  const candidate=r?.dry_run?.candidates?.[0],entry=r?.repair?.entries?.[0];
  check(String(r?.run_id)===REPAIR.run&&r.verdict==='KYJGM48_EXACT_RUNTIME_PURCHASING_REPAIR_PASS_NOT_HUB_PO'&&r.reference===SOURCE.reference&&r.order_id===SOURCE.order&&r.db_fingerprint===SOURCE.db&&r.served_sha===REPAIR.sha&&r.cash_replayed===false&&r.buyer_replayed===false&&r.supplier_order_placed===false&&r.read_only_db===true&&order(before?.order)&&order(after?.order)&&before?.lines?.length===0&&after?.lines?.length===1&&exactLine(after.lines[0])&&r.dry_run.http===200&&r.dry_run.count===1&&r.dry_run.candidates.length===1&&candidate.id===SOURCE.order&&candidate.reference===SOURCE.reference&&r.repair.http===200&&r.repair.scanned===1&&r.repair.repaired_count===1&&r.repair.failed_count===0&&r.repair.entries.length===1&&entry.id===SOURCE.order&&entry.reference===SOURCE.reference&&entry.statuses?.length===1&&entry.statuses[0].status==='line_opened'&&entry.statuses[0].purchase_line_id===REPAIR.line,'REPAIR_PROOF_DRIFT');
 }
-function assertPaid(pg,snapshot,lines){
+function assertPaid(pg,snapshot,lines,draft=false){
  const c=snapshot?.counts;
- check(pg?.id===SOURCE.order&&pg.reference===SOURCE.reference&&pg.market==='KM'&&pg.simulation_scope==='G6-BUYER'&&pg.payment_mode==='cash_relais'&&pg.status==='ordered'&&pg.payment_status==='paid'&&pg.cash_count===1&&pg.control_count===1&&snapshot?.order?.id===SOURCE.order&&snapshot.order.status==='ordered'&&snapshot.order.payment_status==='paid'&&snapshot.order.cash_paid_at&&!snapshot.order.stripe_payment_id&&Array.isArray(snapshot.parcels)&&snapshot.parcels.length===0&&c&&c.purchase_lines===1&&c.cash_collections===1&&['purchase_orders','hub_allocations','hub_units','shipment_receipts','relay_receipts','shipped_scans','shipped_scan_events','shipping_history','available_history','collected_history','consumed_allocations'].every(k=>c[k]===0)&&Array.isArray(lines)&&lines.length===1&&exactLine(lines[0]),'ORDER_NOT_REPAIRED_PAID');
+ check(pg?.id===SOURCE.order&&pg.reference===SOURCE.reference&&pg.market==='KM'&&pg.simulation_scope==='G6-BUYER'&&pg.payment_mode==='cash_relais'&&pg.status==='ordered'&&pg.payment_status==='paid'&&pg.cash_count===1&&pg.control_count===1&&snapshot?.order?.id===SOURCE.order&&snapshot.order.status==='ordered'&&snapshot.order.payment_status==='paid'&&snapshot.order.cash_paid_at&&!snapshot.order.stripe_payment_id&&Array.isArray(snapshot.parcels)&&snapshot.parcels.length===0&&c&&c.purchase_lines===1&&c.cash_collections===1&&c.purchase_orders===(draft?1:0)&&['hub_allocations','hub_units','shipment_receipts','relay_receipts','shipped_scans','shipped_scan_events','shipping_history','available_history','collected_history','consumed_allocations'].every(k=>c[k]===0)&&Array.isArray(lines)&&lines.length===1&&exactLine(lines[0],draft?DRAFT.po:null),'ORDER_NOT_REPAIRED_PAID');
 }
 function loadPaid({root,context,env}){
  check(env.G6_V44_RESUME_PAID_RUN===CASH.run&&env.G6_V44_RESUME_SOURCE_RUN===SOURCE.run&&env.GITHUB_RUN_ATTEMPT==='1','PAID_OWNER_GUARD');
@@ -100,4 +106,23 @@ function loadPaid({root,context,env}){
  verifyRepair(json('repair-report.json'));
  return bindCash(json('cash-checkpoint.json'),fs.readFileSync(path.join(root,CASH.report)),context);
 }
-module.exports={SOURCE,CASH,REPAIR,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};
+function bindDraft(original,bytes,context,blocked){
+ check(original?.stage_id==='HUB_PO'&&original.verdict==='PASS'&&original.source_run_id===DRAFT.run&&original.staging_sha===DRAFT.sha&&original.db_fingerprint===SOURCE.db&&original.order_id===SOURCE.order&&original.order_reference===SOURCE.reference&&original.market==='KM'&&original.scenario_id==='M01'&&original.production_permitted===false&&original.attestation_origin==='INDEPENDENT_CHROMIUM_POSTGRESQL'&&original.evidence_path===DRAFT.report&&original.evidence_sha256===hash(bytes),'DRAFT_CHECKPOINT_DRIFT');
+ const data=JSON.parse(bytes.toString('utf8'));
+ const prepared=(data.gestures||[]).filter(g=>g.key==='prepare-draft-po'&&g.verdict==='PASS');
+ check(data.verdict==='G6_P3_MANUAL_LINE_AND_DRAFT_PO_CHROMIUM_PASS'&&data.ui_generation==='v44-r0'&&data.po_preparation_scope==='ORDER_ONLY'&&data.reference===SOURCE.reference&&data.db_fingerprint===SOURCE.db&&data.external_supplier_calls===0&&data.external_payment_executed===false&&data.final?.order_id===SOURCE.order&&data.final.payment_status==='paid'&&Number(data.final.line_count)===1&&Number(data.final.po_count)===1&&Number(data.final.cash_collection_count)===1&&Number(data.final.cash_control_confirmed_count)===1&&prepared.length===1&&prepared[0].http===201&&prepared[0].purchase_order_id===DRAFT.po,'DRAFT_PROOF_DRIFT');
+ check(blocked?.verdict==='BLOCKED'&&blocked.stage==='PREFLIGHT'&&blocked.po_id===DRAFT.po&&blocked.reference===SOURCE.reference&&blocked.sha===DRAFT.sha&&blocked.db_fingerprint===SOURCE.db&&blocked.external_supplier_calls===0&&blocked.external_payment_executed===false&&blocked.events?.length===0&&blocked.before?.po_status==='draft'&&blocked.before.payment_status==='paid'&&blocked.before.scope==='G6-BUYER'&&blocked.before.purchase_lines===1&&blocked.before.authorization_types?.length===0&&blocked.peer_lines?.other_lines===0&&blocked.peer_lines?.non_test_lines===0&&String(blocked.error).startsWith('Error: G6_V44_COMMITMENT_PO_SCOPE'),'DRAFT_STOP_DRIFT');
+ check(context?.order_id===SOURCE.order&&context.order_reference===SOURCE.reference&&context.db_fingerprint===SOURCE.db&&context.market==='KM'&&context.scenario_id==='M01'&&context.production_permitted===false&&/^[a-f0-9]{40}$/.test(context.staging_sha||'')&&context.staging_sha!==DRAFT.sha,'DRAFT_RUNTIME_DRIFT');
+ return Object.freeze({...original,...context,source_staging_sha:DRAFT.sha,source_artifact_id:DRAFT.artifact,source_archive_sha256:DRAFT.archive,resumed_without_po_replay:true});
+}
+function assertDraftState(state){
+ check(state?.id===DRAFT.po&&state.status==='draft'&&state.trigger_mode!=='auto'&&state.commitments===0&&state.payments===0&&state.executions===0&&state.all_authorizations===0&&state.peer_lines===0,'DRAFT_LIVE_STATE_DRIFT');
+}
+function loadDraft({root,context,env}){
+ check(env.G6_V44_RESUME_DRAFT_RUN===DRAFT.run&&env.G6_V44_RESUME_PAID_RUN===CASH.run&&env.GITHUB_RUN_ATTEMPT==='1','DRAFT_OWNER_GUARD');
+ const dir=path.join(root,'test-results/v44-fresh-buyer-import');
+ const json=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+ verifyPaidSource(DRAFT,json('draft-run.json'),json('draft-artifacts.json'),env.GITHUB_REPOSITORY_OWNER);
+ return bindDraft(json('draft-checkpoint.json'),fs.readFileSync(path.join(root,DRAFT.report)),context,json('draft-blocked.json'));
+}
+module.exports={SOURCE,CASH,REPAIR,DRAFT,bindDraft,assertDraftState,loadDraft,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};
