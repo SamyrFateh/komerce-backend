@@ -125,7 +125,7 @@ async function authorizeV44Payment(browser,confirmed){
  check(before.external_rows===0&&before.settlement_rows===0&&before.authorizations===null,'G6_V44_VENDOR_PAYMENT_NOT_FRESH');
  const director=await login(browser,'E2E_HUB_DIRECTOR_',{allowedWrites:['authorize-payment']});
  try{
-  const panel=await openPo(director.page);
+  const panel=await openPo(director.page,{payment:true});
   const grant=await director.page.request.get('/api/hub/administration');
   check(grant.ok()&&(await grant.json()).viewer_grants?.supplier_payment===true,'G6_V44_VENDOR_PAYMENT_GRANT');
   const me=await director.page.request.get('/api/auth/me');
