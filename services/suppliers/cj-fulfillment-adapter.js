@@ -81,6 +81,14 @@ async function evaluate({ row, identity, quantity, context = {} } = {}) {
   }
 
   const product = fetched?.products?.[0];
+  // The targeted connector preserves detail/inventory failures in invalid[]
+  // instead of throwing. Do not confuse an unavailable API with a missing SKU.
+  if (!product && Array.isArray(fetched?.invalid) && fetched.invalid.some(entry =>
+    String(entry?.supplier_product_id || '') === parsed.pid
+    && typeof entry?.error === 'string' && entry.error.trim().length > 0
+  )) {
+    return result(VERDICT.SUPPLIER_UNAVAILABLE, evidence, 'CJ_LIVE_READ_FAILED');
+  }
   const units = Array.isArray(product?.sellable_units) ? product.sellable_units : [];
   const unit = units.find((candidate) =>
     String(candidate?.supplier_unit_ref || '') === parsed.vid
