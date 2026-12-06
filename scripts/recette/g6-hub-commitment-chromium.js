@@ -126,7 +126,8 @@ async function nativePo(page,{readOnly=false,payment=false}={}){
  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
  if(readOnly)await frame.locator('#app').getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
  if(payment){
-  const purchase=frame.locator('#app [data-do="v14-purchase"][data-id='+id+']');
+  const purchase=frame.locator('#app [data-do="v14-purchase"][data-id='+id+']')
+   .and(frame.getByRole('button',{name:'Achat · règlement à autoriser',exact:true}));
   await purchase.waitFor({state:'visible',timeout:20000});
   check(await purchase.count()===1,'G6_V44_PAYMENT_NAVIGATION_AMBIGUOUS');
   await humanClick(page,purchase);
