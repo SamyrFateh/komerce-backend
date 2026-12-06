@@ -98,6 +98,7 @@ jobs:
               scripts/recette/v44-r4-import-fresh-hub.js) ;;
               scripts/recette/v44-r4-run-phase.js) ;;
               scripts/recette/v44-r4-m01-checkpoint.js) ;;
+              scripts/recette/v44-r4-cash.js) ;;
               scripts/recette/v44-r4-fresh-prequalification.js) ;;
               scripts/recette/v44-r4-consolidate.js) ;;
               scripts/recette/v44-r4-pickup-credential.js) ;;

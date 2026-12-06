@@ -173,7 +173,8 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login})
   try{
    const actor=await readJson(page,'/api/auth/me'),authority=await readJson(page,API+'/custody/actions');
    check(UUID.test(actor.id||'')&&actor.role===step.role&&authority.market==='KM'&&
-    authority.actor?.id===actor.id&&authority.actor.role===actor.role&&authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED');
+    authority.actor?.id===actor.id&&authority.actor.role===actor.role,'AUTHORITY_SCOPE_'+step.role.toUpperCase());
+   check(authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED_'+step.authority.toUpperCase());
    check(!actors.some(a=>a.id===actor.id)&&(step.role==='agent_relais'?actor.id===before.collection.collected_by:actor.id!==before.collection.collected_by),'INDEPENDENT_ACTOR_REQUIRED');
    const workspace=await readJson(page,API);
    check(workspace.scope?.code==='KM'&&Array.isArray(workspace.custody?.transfers),'WORKSPACE_SCOPE');
