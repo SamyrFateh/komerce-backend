@@ -129,6 +129,27 @@ const SENT=Object.freeze({
  run:'47662943899',sha:'c36ea39146b5b45b8d025f2558c25d0f569c46d2',artifact:15993208714,archive:'sha256:416b66a3cb1604834755bd05b80e9ef5d47b4aae82368d73c35f24beeaf15ef6',
  name:'g6-dynamic-fresh-buyer-cash-47662943899',workflow:SOURCE.workflow,conclusion:'failure'
 });
+const CONFIRMED=Object.freeze({
+ run:'47663994845',sha:'f4393fefa8824a6473b73142d6f492168725b869',artifact:15993896978,archive:'sha256:041633674066dd5291402cca9262eb2e6762de59aa614d93e2848833553c0152',
+ name:'g6-dynamic-fresh-buyer-cash-47663994845',workflow:SOURCE.workflow,conclusion:'failure'
+});
+function loadConfirmed({root,env}){
+ check(env.G6_V44_RESUME_CONFIRMED_RUN===CONFIRMED.run&&env.G6_V44_RESUME_SENT_RUN===SENT.run&&
+  env.GITHUB_RUN_ATTEMPT==='1','CONFIRMED_OWNER_GUARD');
+ const dir=path.join(root,'test-results/v44-fresh-buyer-import');
+ const json=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+ verifyPaidSource(CONFIRMED,json('confirmed-run.json'),json('confirmed-artifacts.json'),env.GITHUB_REPOSITORY_OWNER);
+ const r=json('confirmed-blocked.json');
+ check(r.verdict==='BLOCKED'&&r.sha===CONFIRMED.sha&&r.db_fingerprint===SOURCE.db&&r.ui_generation==='v44-r0'&&
+  r.reference===SOURCE.reference&&r.order_id===SOURCE.order&&r.po_id===DRAFT.po&&r.market==='KM'&&r.scenario_id==='M01'&&
+  r.simulation_reference_po===DRAFT.po&&r.po_foreign_lines===0&&r.provenance==='SIMULATED / STAGING ONLY'&&
+  r.external_supplier_calls===0&&r.external_payment_executed===false&&r.send?.source_run_id===SENT.run&&
+  r.send.http===200&&r.send.reference==='SIM-STAGING-'+DRAFT.po&&r.before?.po_status==='notified'&&r.before.sent_at&&
+  r.confirm_http?.http===200&&r.confirmation?.http===200&&r.confirmation.proof==='SIM-STAGING-ACHAT-'+DRAFT.po&&
+  r.confirmation.seller==='SIMULATED-STAGING-FOURNISSEUR-'+DRAFT.po&&!r.payment&&
+  String(r.error).startsWith('Error: G6_V44_VENDOR_PAYMENT_TOTAL'),'CONFIRMED_PROOF_DRIFT');
+ return r;
+}
 const sentStages=Object.freeze({
  HUB_COMMITMENT:'test-results/g6-hub-commitment/report.json',
  HUB_VENDOR_READINESS:'test-results/g6-hub-vendor-readiness/report.json'
@@ -158,4 +179,4 @@ function loadSent({root,context,env}){
   return Object.freeze({...cp,...context,source_staging_sha:SENT.sha,source_artifact_id:SENT.artifact});
  });
 }
-module.exports={SENT,loadSent,SOURCE,CASH,REPAIR,DRAFT,bindDraft,assertDraftState,loadDraft,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};
+module.exports={SENT,loadSent,loadConfirmed,SOURCE,CASH,REPAIR,DRAFT,bindDraft,assertDraftState,loadDraft,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};

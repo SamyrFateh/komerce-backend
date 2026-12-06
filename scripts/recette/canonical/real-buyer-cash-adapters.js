@@ -242,6 +242,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  let importedFreshCash=null;
  let importedFreshDraft=null;
  const importedSent=new Map();
+ const resumeConfirmed=Boolean(env.G6_V44_RESUME_CONFIRMED_RUN);
  let runtimePin=null;
  const stageProofs=new Map();
  async function health(){
@@ -483,7 +484,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      data.commitment?.http!==201||data.commitment?.pdf_generated!==true||
      data.after?.po_status!=='notified'||data.after?.commitment_count!==1||
      data.after?.payment_authorization_count!==0||
-     po.status!=='notified'||po.commitments!==1||po.payments!==0||po.executions!==0)
+     po.status!==(resumeConfirmed?'confirmed':'notified')||po.commitments!==1||po.payments!==0||po.executions!==(resumeConfirmed?1:0))
      throw Error('G6_DYNAMIC_HUB_COMMITMENT_PG_INVALID');
    }else if(stageId==='HUB_VENDOR_READINESS'){
     if(data.verdict!=='G6_VENDOR_SEND_UI_READY_BUT_EXTERNAL_EVENT_NOT_PROVEN'||
@@ -491,7 +492,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      data.supplier_confirmation_certified!==false||
      data.physical_receipt_certified!==false||
      data.screen?.external_send_form_not_submitted!==true||
-     po.status!=='notified'||po.commitments!==1||po.payments!==0||po.executions!==0)
+     po.status!==(resumeConfirmed?'confirmed':'notified')||po.commitments!==1||po.payments!==0||po.executions!==(resumeConfirmed?1:0))
      throw Error('G6_DYNAMIC_HUB_VENDOR_READINESS_INVALID');
    }else{
     if(data.verdict!=='G6_VENDOR_SIMULATED_SEND_AND_CONFIRM_CHROMIUM_PASS_NOT_RECEIPT_GO'||
@@ -701,8 +702,9 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       (SELECT count(*)::int FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.purchase_order_id=$1 AND l.cancelled_at IS NULL AND i.order_id<>$2) AS peer_lines`,[po.id,context.order_id]);
      if(env.G6_V44_RESUME_SENT_RUN){
       for(const cp of resume.loadSent({root:ROOT,context,env}))importedSent.set(cp.stage_id,cp);
-      if(po.id!==resume.DRAFT.po||po.status!=='notified'||po.commitments!==1||po.payments!==0||
-        po.executions!==0||extra.all_authorizations!==1||extra.peer_lines!==0)
+      if(resumeConfirmed)resume.loadConfirmed({root:ROOT,env});
+      if(po.id!==resume.DRAFT.po||po.status!==(resumeConfirmed?'confirmed':'notified')||po.commitments!==1||po.payments!==0||
+        po.executions!==(resumeConfirmed?1:0)||extra.all_authorizations!==1||extra.peer_lines!==0)
        throw Error('V44_SENT_LIVE_STATE_DRIFT');
      }else resume.assertDraftState({...po,...extra});
     }else resume.assertPaid(pg,snapshot,lines);
