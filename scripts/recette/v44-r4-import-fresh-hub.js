@@ -59,6 +59,18 @@ function main(env = process.env) {
     const departure = read('g6-hub-shipment/report.json');
     const original = JSON.parse(departure);
     const summary = JSON.parse(read('g6-dynamic-buyer-cash/report.json'));
+    // This first authenticated departure archive predates the two fields in
+    // the R4 envelope. Bind them from its verified staging report.
+    if (id === '47665642481' && sha === '1df3fa28d3a581d1619a1e23e2f8f5a3aec09887') {
+      check(hash(departure) === 'ae5f159582cc9d292cc360ff58cdddf826942c866f4a31a39232bb9e7a4afd46' &&
+        record.evidence_sha256 === hash(departure) && original.po_id === 'f6ba67e5-ada1-4152-816a-f6a615e21b32' &&
+        original.sha === sha && original.order_id === record.order_id && original.reference === record.order_reference &&
+        original.provenance === 'SIMULATED / STAGING ONLY' && original.external_supplier_calls === 0 &&
+        original.external_payment_executed === false && record.environment === undefined &&
+        record.r4_checkpoint?.po_id === undefined, 'ARCHIVED_HUB_ENVELOPE_DRIFT');
+      record.environment = 'staging';
+      record.r4_checkpoint.po_id = original.po_id;
+    }
     const checkpoint = checkpointFromFreshHub(record, {
       sha, run_id: id, db_fingerprint: original.db_fingerprint, evidence_sha256: hash(departure),
     });
