@@ -145,7 +145,10 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
   const projected=custody.transfers.filter(t=>t.deposit_ref===deposit.deposit_ref);
   check(projected.length===1&&projected[0].state===(completed===1?'AWAITING_PROOF':'TO_CONTROL')&&
    projected[0].remitter_id===collection.collected_by&&Number(projected[0].amount_kmf)===amount,'TRANSFER_PROJECTION_DRIFT');
-  const row=cashRoot.locator('tr').filter({has:cashRoot.getByText(deposit.deposit_ref,{exact:true})});
+  // The relative has locator must not contain the enclosing cashRoot.
+  // Wait for the asynchronous native workspace render before checking uniqueness.
+  const row=cashRoot.locator('tbody tr').filter({has:page.getByText(deposit.deposit_ref,{exact:true})});
+  await row.first().waitFor({state:'visible',timeout:25000});
   check(await row.count()===1,'DEPOSIT_ROW_AMBIGUOUS');
   control=row.locator('[data-workspace-action="'+step.action+'"]');
   answers=completed===1?[String(amount),receiptProof(checkpoint)]:[String(amount)];

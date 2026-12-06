@@ -70,15 +70,21 @@ function validateProof(p,mode,env,scope=null){
 }
 // Strictly bound to the authenticated ten-step archive, stopped before the first
 // customs POST. Copy proofs, never re-execute successful physical gestures.
+const RESUME_SPECS=Object.freeze({
+ '47678281582':{phase:'logistics',head:'637f7dbc959db7fd239453c53a60e09af538832f',artifact:15999598491,digest:'sha256:0dec5713010626aed3ea159e8c391c447a50bb2a2966b313c5f5a6e558df9dcd',requested:LOGISTICS,completed:10,failed:'customs-create',code:'V44_R4_CUSTOMS_NAV_AMBIGUOUS'},
+ '47680557564':{phase:'cash',head:'3be52ed3507e12d45bae0d8c94dedb3b3dbdcbde',artifact:16000014959,digest:'sha256:ac32776f82318d9a7436ff38e9eb1bed7548d3299f35877d64cafa1ae0e07a79',requested:['prequalify-cash',...CASH],completed:2,failed:'cash-receive',code:'V44_R4_CASH_DEPOSIT_ROW_AMBIGUOUS'}
+});
 function validateResume(manifest,proofs,env,scope){
- const modes=LOGISTICS.slice(0,10);
+ const spec=RESUME_SPECS[String(manifest?.run_id)];
+ check(!!spec,'RESUME_MANIFEST_DRIFT');
+ const modes=spec.requested.slice(0,spec.completed);
  check(manifest?.schema==='komerce-v44-r4-phase/1'&&manifest.scenario==='M01'&&manifest.market==='KM'&&
- String(manifest.run_id)==='47678281582'&&manifest.order_reference===scope.checkpoint.order_reference&&
+ manifest.order_reference===scope.checkpoint.order_reference&&
  manifest.sha===env.E2E_EXPECTED_DEPLOY_SHA&&manifest.db_fingerprint===scope.db_fingerprint&&
  manifest.source_run_id===scope.source_run_id&&manifest.evidence_sha256===scope.evidence_sha256&&
  manifest.production_permitted===false&&manifest.automatic_retry===false&&manifest.verdict==='BLOCKED'&&
- require('node:util').isDeepStrictEqual(manifest.requested,LOGISTICS)&&manifest.in_progress==='customs-create'&&
- manifest.failure?.mode==='customs-create'&&manifest.failure?.code==='V44_R4_CUSTOMS_NAV_AMBIGUOUS'&&
+ require('node:util').isDeepStrictEqual(manifest.requested,spec.requested)&&manifest.in_progress===spec.failed&&
+ manifest.failure?.mode===spec.failed&&manifest.failure?.code===spec.code&&
  manifest.completed?.length===modes.length&&Object.keys(proofs).length===modes.length,'RESUME_MANIFEST_DRIFT');
  for(const [i,mode] of modes.entries()){
   const entry=manifest.completed[i];validateProof(proofs[mode],mode,env,scope);
@@ -87,18 +93,19 @@ function validateResume(manifest,proofs,env,scope){
  return manifest.completed;
 }
 function importResume(env,scope,dir,manifest){
- check(env.G6_V44_R4_RESUME_RUN==='47678281582'&&env.R4_ISSUE_TITLE===FRESH_PREFIX+'logistics','RESUME_SCOPE');
+ const spec=RESUME_SPECS[env.G6_V44_R4_RESUME_RUN];
+ check(spec&&env.R4_ISSUE_TITLE===FRESH_PREFIX+spec.phase,'RESUME_SCOPE');
  const gh=(endpoint)=>require('node:child_process').execFileSync('gh',['api',endpoint],{maxBuffer:32*1024*1024});
  const root='/repos/SamyrFateh/komerce-backend/actions',id=env.G6_V44_R4_RESUME_RUN;
  const run=JSON.parse(gh(root+'/runs/'+id));
  check(String(run.id)===id&&run.path==='.github/workflows/staging-v44-r4-m01-proof.yml'&&
- run.head_sha==='637f7dbc959db7fd239453c53a60e09af538832f'&&run.event==='issues'&&run.status==='completed'&&
+ run.head_sha===spec.head&&run.event==='issues'&&run.status==='completed'&&
  run.conclusion==='failure'&&run.run_attempt===1&&run.actor?.login===env.GITHUB_REPOSITORY_OWNER&&
  run.repository?.full_name===env.GITHUB_REPOSITORY,'RESUME_RUN_DRIFT');
  const list=JSON.parse(gh(root+'/runs/'+id+'/artifacts'));
  const matches=list.artifacts?.filter(x=>x.name==='v44-r4-fresh-M01-KM-'+id)||[],art=matches[0];
- const digest='sha256:0dec5713010626aed3ea159e8c391c447a50bb2a2966b313c5f5a6e558df9dcd';
- check(matches.length===1&&art.id===15999598491&&art.expired===false&&art.digest===digest&&
+ const digest=spec.digest;
+ check(matches.length===1&&art.id===spec.artifact&&art.expired===false&&art.digest===digest&&
  String(art.workflow_run?.id)===id&&art.workflow_run.head_sha===run.head_sha,'RESUME_ARTIFACT_DRIFT');
  const zip=gh(root+'/artifacts/'+art.id+'/zip');
  check('sha256:'+require('node:crypto').createHash('sha256').update(zip).digest('hex')===digest,'RESUME_HASH_DRIFT');
@@ -106,7 +113,9 @@ function importResume(env,scope,dir,manifest){
  try{
   const file=path.join(temp,'proof.zip');fs.writeFileSync(file,zip);
   const read=name=>JSON.parse(require('node:child_process').execFileSync('unzip',['-p',file,name],{maxBuffer:4*1024*1024}).toString('utf8'));
-  const original=read('manifest.json'),proofs=Object.fromEntries(LOGISTICS.slice(0,10).map(m=>[m,read(m+'.json')]));
+  const original=read('manifest.json');
+  check(String(original.run_id)===id,'RESUME_RUN_DRIFT');
+  const proofs=Object.fromEntries(spec.requested.slice(0,spec.completed).map(m=>[m,read(m+'.json')]));
   manifest.completed=validateResume(original,proofs,env,scope);
   for(const [mode,proof] of Object.entries(proofs))fs.writeFileSync(path.join(dir,mode+'.json'),JSON.stringify(proof,null,2)+'\n');
   manifest.resumed_from={run_id:id,artifact_id:art.id,digest,completed:manifest.completed.map(x=>x.mode)};
