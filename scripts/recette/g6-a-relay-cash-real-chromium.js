@@ -22,10 +22,12 @@ const delegation=require('../../services/market-delegation-service');
 const {projectAssignment}=require('../../services/market-scope-projector');
 const BASE='https://komerce-backend-production.up.railway.app';
 const REFS=Object.freeze(require('./g6-canonical-journey-binding').resolveRelayCashRefs(process.env));
+const V44=process.env.G6_V44_M01_NATIVE==='1';
 const OUT=path.resolve('test-results/g6-a-relay-cash');
 const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {startTraceAfterAuth}=require('./canonical/observability');
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress}=require('./canonical/actors/human-gestures');
+const {v44CashAction}=require('./canonical/actors/v44-relay-cash');
 const report={run_id:process.env.GITHUB_RUN_ID||null,verdict:'NOT_PROVEN',
   staging_only:true,real_external_payment:false,orders:[],steps:[],business_transition_via:'Chromium_UI_only'};
 let browser=null;
@@ -62,6 +64,15 @@ async function prepare(){
     check(o.status==='pending' && o.payment_status==='pending','G6_A_ORDER_NO_LONGER_PENDING_'+code);
     check(o.relais_id && o.relay_active===true,'G6_A_RELAY_NOT_ACTIVE_'+code);
     check(o.cash_count===0 && o.control_count===0,'G6_A_CASH_ALREADY_RECORDED_'+code);
+    if(V44)check(o.id===process.env.G6_CANONICAL_ORDER_ID,'G6_V44_CASH_ORDER_ID_MISMATCH');
+  }
+  if(V44){
+    const email=process.env.E2E_AGENT_RELAIS_EMAIL,password=process.env.E2E_AGENT_RELAIS_PASSWORD;
+    check(email&&password,'G6_V44_CASH_RELAY_CREDENTIALS_REQUIRED');
+    const actors=(await db.query("SELECT id,relais_id FROM users WHERE lower(email)=lower($1) AND role::text='agent_relais'",[email])).rows;
+    check(actors.length===1&&actors[0].relais_id===byMarket.KM.relais_id,'G6_V44_CASH_RELAY_NOT_PREQUALIFIED');
+    step('PRECHECK_TARGET_CASH_ORDERS',{markets:['KM'],references:REFS,pending:true,marked:true});
+    return {byMarket,users:{KM:{id:actors[0].id,email,password}}};
   }
   const a=(await db.query(
     "SELECT id FROM users WHERE lower(email)=lower($1) AND role::text='admin'",
@@ -185,25 +196,41 @@ async function attachByUI(code,o,actor,operator){
 }
 async function cashByUI(code,o,actor){
   const cashPath='/api/admin/workspaces/operations/market/'+code+'/orders/'+o.reference+'/confirm-cash';
-  const s=await openUI(actor.email,actor.password,p=>p===cashPath);
+  let sends=0;
+  const s=await openUI(actor.email,actor.password,p=>p===cashPath&&(!V44||++sends===1));
   try{
     const p=s.page;
-    await humanGoto(p,BASE+'/admin/relais-live?view=execute&market='+code+'&focus=cash',{waitUntil:'domcontentloaded'});
-    const workspace=p.locator('[data-workspace-mode="relay-execution"]');
-    await workspace.waitFor({state:'visible',timeout:25000});
-    const jump=workspace.locator('[data-relay-execution-jump="cash"]');
-    await jump.waitFor({state:'visible',timeout:15000});await humanClick(null,jump);
-    const row=workspace.locator('tr',{hasText:o.reference});
-    await row.waitFor({state:'visible',timeout:25000});
-    const action=row.locator('[data-workspace-action="confirm-cash"]');
-    await action.waitFor({state:'visible',timeout:15000});
+    let action;
+    if(V44)action=await v44CashAction(p,{base:BASE,order:o,actor});
+    else{
+      await humanGoto(p,BASE+'/admin/relais-live?view=execute&market='+code+'&focus=cash',{waitUntil:'domcontentloaded'});
+      const workspace=p.locator('[data-workspace-mode="relay-execution"]');
+      await workspace.waitFor({state:'visible',timeout:25000});
+      const jump=workspace.locator('[data-relay-execution-jump="cash"]');
+      await jump.waitFor({state:'visible',timeout:15000});await humanClick(null,jump);
+      const row=workspace.locator('tr',{hasText:o.reference});
+      await row.waitFor({state:'visible',timeout:25000});
+      action=row.locator('[data-workspace-action="confirm-cash"]');
+      await action.waitFor({state:'visible',timeout:15000});
+    }
     const wait=p.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===cashPath,{timeout:25000});
-    await humanClick(null,action);
+    await humanClick(null,action,{mutation:{path:cashPath,statuses:[200]}});
     const response=await wait;
     check(response.status()===200,'G6_A_CASH_CONFIRM_HTTP_'+response.status()+'_'+code);
     const actual=(await orderRows()).find(x=>x.market===code);
     check(actual && actual.payment_status==='paid'&&actual.cash_count===1&&actual.control_count===1,
       'G6_A_CASH_CONFIRM_PG_MISMATCH_'+code);
+    if(V44){
+      check(sends===1,'G6_V44_CASH_WRITE_COUNT');
+      const readback=await p.request.get(BASE+'/api/relay/orders?limit=50');
+      check(readback.ok(),'G6_V44_CASH_ORDERS_READ_FAILED');
+      const rows=(await readback.json()).orders?.filter(row=>row.id===o.id&&row.reference===o.reference);
+      check(rows?.length===1&&rows[0].payment_status==='paid','G6_V44_CASH_API_READBACK_MISMATCH');
+      await p.frameLocator('#integrated-host iframe:visible').locator('#toast')
+        .filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({state:'visible',timeout:25000});
+      report.ui_generation='v44-r0';
+      report.api_readback={order_id:o.id,reference:o.reference,payment_status:'paid'};
+    }
     await action.screenshot({path:path.join(OUT,code+'-cash-button.png')}).catch(()=>{});
     step('CASH_UI_PAID',{market:code,reference:o.reference,http:200,
       payment_status:actual.payment_status,cash_collection_count:actual.cash_count,
@@ -221,8 +248,11 @@ async function cashByUI(code,o,actor){
     process.env.STAGING_BASE_URL===BASE&&
     !!process.env.E2E_ADMIN_EMAIL&&!!process.env.E2E_ADMIN_PASSWORD&&
     !!process.env.E2E_EXPECTED_DEPLOY_SHA,'G6_A_OWNER_STAGING_GUARD');
+  if(V44)check(process.env.GITHUB_RUN_ATTEMPT==='1'&&process.env.G6_CANONICAL_SCENARIO==='M01'&&
+    Object.keys(REFS).length===1&&REFS.KM===process.env.G6_CANONICAL_ORDER_REFERENCE&&REFS.KM!=='KZSJS56',
+    'G6_V44_CASH_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env:process.env});
-  check(target.confirmed,'G6_A_DB_TARGET_NOT_CONFIRMED');
+  check(target.confirmed&&(!V44||target.fingerprint===process.env.G6_CANONICAL_DB_FINGERPRINT),'G6_A_DB_TARGET_NOT_CONFIRMED');
   report.db_fingerprint=target.fingerprint;
   report.sha=await sha();
   const {byMarket,users,operator}=await prepare();
@@ -230,7 +260,7 @@ async function cashByUI(code,o,actor){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   for(const code of Object.keys(REFS)){
     await sha();
-    await attachByUI(code,byMarket[code],users[code],operator);
+    if(!V44)await attachByUI(code,byMarket[code],users[code],operator);
     await sha();
     await cashByUI(code,byMarket[code],users[code]);
     await sha();
