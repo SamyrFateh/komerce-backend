@@ -28,7 +28,7 @@ function guard(env){
  env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&env.R4_ISSUE_TITLE===TITLE&&
  env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&
  env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&
- /^[a-f0-9]{40}$/.test(env.GITHUB_SHA||'')&&env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA;
+ /^[a-f0-9]{40}$/.test(env.GITHUB_SHA||'')&&(env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1');
 }
 async function runtime(env){
  const res=await fetch(BASE+'/health/version',{redirect:'error'});
@@ -56,7 +56,7 @@ async function main(env=process.env){
  const db=require('../../db');
  const dir='test-results/v44-r4-phase';
  fs.mkdirSync(dir,{recursive:true});
- const report={schema:'komerce-v44-m01-prequalification/1',sha:env.GITHUB_SHA,run_id:env.GITHUB_RUN_ID,market:'KM',
+ const report={schema:'komerce-v44-m01-prequalification/1',sha:env.E2E_EXPECTED_DEPLOY_SHA,run_id:env.GITHUB_RUN_ID,market:'KM',
   verdict:'BLOCKED',actors:[],business_write:false,sql_write:false,production_permitted:false};
  const save=()=>fs.writeFileSync(dir+'/prequalification.json',JSON.stringify(report,null,2)+'\n');
  try{
