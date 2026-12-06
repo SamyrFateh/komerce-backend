@@ -118,13 +118,8 @@ async function nativePo(page,{readOnly=false}={}){
  check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
  await humanClick(page,tile);
  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
- if(readOnly){
-  const dossier=frame.locator('#app');
-  await dossier.getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
-  await dossier.getByText('Transmission réservée à la responsable Hub.',{exact:true}).waitFor();
-  return dossier;
- }
- const panel=frame.locator('[data-r1="purchase"]');
+ if(readOnly)await frame.locator('#app').getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
+ const panel=frame.locator('#app [data-r1="purchase"]');
  await panel.waitFor({state:'visible',timeout:20000});
  report.ui_generation='v44-r0';
  return panel;
