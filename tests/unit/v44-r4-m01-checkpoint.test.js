@@ -456,3 +456,11 @@ test('R4 selects an independent authorized reviewer, even when the first receive
  expect(pair.review.id).toBe(a);
  await expect(selectCashPair(db,{E2E_MARKET_OPERATOR_KM_EMAIL:'a@test.invalid',E2E_MARKET_OPERATOR_KM_PASSWORD:'test'},authorize)).rejects.toThrow('NO_INDEPENDENT_AUTHORIZED_PAIR');
 });
+
+test('pickup failure diagnostics never include raw credential or browser error',()=>{
+ const {safePickupError}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ expect(safePickupError('timeout with secret ABCD2345',false)).toBe('V44_R4_PICKUP_BEFORE_CREDENTIAL_RECONCILE');
+ expect(safePickupError('timeout with secret ABCD2345',true)).toBe('V44_R4_PICKUP_AFTER_CREDENTIAL_RECONCILE');
+ expect(safePickupError('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY',false)).toBe('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY');
+ expect(safePickupError('V44_R4_RELAY_ORDER_SCOPE_DRIFT',false)).toBe('V44_R4_PICKUP_RELAY_SNAPSHOT_ORDER_SCOPE_DRIFT');
+});
