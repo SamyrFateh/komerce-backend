@@ -22,6 +22,7 @@ const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {humanClick,humanFill,humanSelect,humanCheck,humanPress}=require('./canonical/actors/human-gestures');
 const V44=env.G6_V44_M01_NATIVE==='1';
 const REF=env.G6_CANONICAL_ORDER_REFERENCE||'';
+const RESUME_SENT=Boolean(env.G6_V44_RESUME_SENT_RUN);
 let simulationPoId=null; // référence simulée propre au PO (#4609), lue aussi après le bloc navigateur
 
 const PO=env.G6_CANONICAL_PO_ID||'';
@@ -164,6 +165,11 @@ async function main(){
     UUID.test(PO)&&UUID.test(ORDER)&&SHA.test(env.E2E_EXPECTED_DEPLOY_SHA||'')&&!!env.DATABASE_URL,
     'G6_VENDOR_SIMULATION_STAGING_OWNER_GUARD');
   if(V44)check(env.GITHUB_RUN_ATTEMPT==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&REF!=='KZSJS56','G6_V44_VENDOR_FIRST_ATTEMPT_REQUIRED');
+  if(RESUME_SENT){
+   const {SOURCE,DRAFT,SENT}=require('./canonical/v44-fresh-buyer-resume');
+   check(V44&&env.G6_V44_RESUME_SENT_RUN===SENT.run&&env.G6_V44_RESUME_DRAFT_RUN===DRAFT.run&&
+     ORDER===SOURCE.order&&REF===SOURCE.reference&&PO===DRAFT.po,'G6_SIM_SENT_RESUME_IDENTITY');
+  }
   const t=await confirmTarget({db,env});
   check(t.confirmed&&t.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_SIM_DB_TARGET_MISMATCH');
   report.sha=await checkedRuntimeSha();report.db_fingerprint=t.fingerprint;
@@ -173,45 +179,57 @@ async function main(){
   report.po_foreign_lines=Number(before.foreign_lines);
   check((!V44&&env.G6_CANONICAL_SCENARIO!=='M03')||report.po_foreign_lines===0,
     'G6_M03_PO_CROSS_ORDER_SCOPE_DRIFT');
-  check(before.po_status==='notified'&&!before.sent_at&&!before.sent_channel&&!before.sent_note&&
+  const assertSent=row=>check(row.po_status==='notified'&&!!row.sent_at&&row.sent_channel==='other'&&
+    row.sent_note?.startsWith('[SIMULATED / STAGING ONLY]')&&
+    row.supplier_order_id==='SIM-STAGING-'+PO&&row.confirmed_quantity===null&&Number(row.manual_executions)===0,
+    'G6_SIM_SEND_PG_ORACLE_FAILED');
+  if(RESUME_SENT){
+   check(before.line_id===require('./canonical/v44-fresh-buyer-resume').REPAIR.line,'G6_SIM_SENT_LINE_DRIFT');
+   assertSent(before);
+  }else check(before.po_status==='notified'&&!before.sent_at&&!before.sent_channel&&!before.sent_note&&
     !before.supplier_order_id&&before.confirmed_quantity===null&&Number(before.manual_executions)===0,
     'G6_SIM_EXPECT_PRIOR_READONLY_CHECKPOINT');
-  report.before={po_status:before.po_status,sent_at:null,confirmed_quantity:null,manual_executions:0};save();
+  report.before={po_status:before.po_status,sent_at:before.sent_at,confirmed_quantity:null,manual_executions:0};save();
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const actor=await login(browser,'E2E_AGENT_HUB_',{allowedWrites:['sent','confirm']});
+  const actor=await login(browser,'E2E_AGENT_HUB_',{allowedWrites:RESUME_SENT?['confirm']:['sent','confirm']});
   try{
    const panel=await openPo(actor.page);
    simulationPoId=before.po_id;
-   let sendButton;
-   if(V44){
-    sendButton=panel.locator('[data-v44-vendor-simulation="sent"]');
-    await sendButton.waitFor({state:'visible',timeout:20000});
+   if(RESUME_SENT){
     report.ui_generation='v44-r0';
+    report.simulation_reference_po=simulationPoId;
+    report.send={http:200,channel:'other',reference:'SIM-STAGING-'+simulationPoId,source_run_id:env.G6_V44_RESUME_SENT_RUN};
+    save();
    }else{
-    const form=await openByChromiumGesture(actor.page,'record-sent','sent');
-    check((await form.locator('select option').evaluateAll(x=>x.map(i=>i.value))).join(',')==='other',
-      'G6_SIM_EXTERNAL_CHANNEL_PRESENT');
-    check(await form.locator('[name="supplier_order_id"]').inputValue()==='SIM-STAGING-'+simulationPoId,'G6_SIM_REFERENCE_INCORRECT');
-    sendButton=form.locator('[data-hlc-action="submit-sent"]');
+    let sendButton;
+    if(V44){
+     sendButton=panel.locator('[data-v44-vendor-simulation="sent"]');
+     await sendButton.waitFor({state:'visible',timeout:20000});
+     report.ui_generation='v44-r0';
+    }else{
+     const form=await openByChromiumGesture(actor.page,'record-sent','sent');
+     check((await form.locator('select option').evaluateAll(x=>x.map(i=>i.value))).join(',')==='other',
+       'G6_SIM_EXTERNAL_CHANNEL_PRESENT');
+     check(await form.locator('[name="supplier_order_id"]').inputValue()==='SIM-STAGING-'+simulationPoId,'G6_SIM_REFERENCE_INCORRECT');
+     sendButton=form.locator('[data-hlc-action="submit-sent"]');
+    }
+    report.simulation_reference_po=simulationPoId;
+    const sentPath='/api/purchasing/po/'+PO+'/sent';
+    const sentResp=actor.page.waitForResponse(x=>new URL(x.url()).pathname===sentPath&&x.request().method()==='POST');
+    await humanClick(actor.page,sendButton,{mutation:{path:sentPath,statuses:[200]}});
+    const sent=await sentResp;
+    check(sent.status()===200,'G6_SIM_SEND_HTTP_'+sent.status());
+    const sentJson=await sent.json();
+    check(sentJson.simulated===true,'G6_SIM_SEND_RESPONSE_UNLABELLED');
+    report.send={http:sent.status(),channel:'other',reference:'SIM-STAGING-'+simulationPoId};
+    const afterSend=await state();verifyBase(afterSend);
+    assertSent(afterSend);
+    await actor.page.screenshot({path:path.join(OUT,'sent-simulated.png')});
    }
-   report.simulation_reference_po=simulationPoId;
-   const sentPath='/api/purchasing/po/'+PO+'/sent';
-   const sentResp=actor.page.waitForResponse(x=>new URL(x.url()).pathname===sentPath&&x.request().method()==='POST');
-   await humanClick(actor.page,sendButton,{mutation:{path:sentPath,statuses:[200]}});
-   const sent=await sentResp;
-   check(sent.status()===200,'G6_SIM_SEND_HTTP_'+sent.status());
-   const sentJson=await sent.json();
-   check(sentJson.simulated===true,'G6_SIM_SEND_RESPONSE_UNLABELLED');
-   report.send={http:sent.status(),channel:'other',reference:'SIM-STAGING-'+simulationPoId};
-   const afterSend=await state();verifyBase(afterSend);
-   check(afterSend.po_status==='notified'&&!!afterSend.sent_at&&afterSend.sent_channel==='other'&&
-     afterSend.sent_note?.startsWith('[SIMULATED / STAGING ONLY]')&&
-     afterSend.supplier_order_id==='SIM-STAGING-'+simulationPoId&&
-     afterSend.confirmed_quantity===null&&Number(afterSend.manual_executions)===0,
-     'G6_SIM_SEND_PG_ORACLE_FAILED');
-   await actor.page.screenshot({path:path.join(OUT,'sent-simulated.png')});
-   const nextPanel=await openPo(actor.page);
-   const cf=V44?nextPanel:await openByChromiumGesture(actor.page,'confirm-po','confirm');
+   // The V44 bridge rereads the dossier in the active tab after recording the send.
+   // The transmitted PO can leave the board lane while that tab remains open.
+   if(!V44)await openPo(actor.page);
+   const cf=V44?panel:await openByChromiumGesture(actor.page,'confirm-po','confirm');
    if(V44)await cf.locator('[data-v44-vendor-simulation="confirm"]').waitFor({state:'visible',timeout:20000});
    else check(await cf.locator('[name="supplier_order_id"]').inputValue()==='SIM-STAGING-'+simulationPoId&&
      await cf.locator('[name="purchase_proof_ref"]').inputValue()==='SIM-STAGING-ACHAT-'+simulationPoId&&

@@ -114,9 +114,15 @@ async function nativePo(page,{readOnly=false}={}){
  const frame=page.frameLocator('iframe:visible');
  const id=JSON.stringify(rows[0].reference);
  const tile=frame.locator('#app .board .ticket[data-do="open"][data-id='+id+']');
- await tile.waitFor({state:'visible',timeout:25000});
- check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
- await humanClick(page,tile);
+ const tab=frame.locator('[data-do="hub-tab-focus"][data-id='+id+']');
+ await tab.or(tile).first().waitFor({state:'visible',timeout:25000});
+ if(await tab.isVisible()){
+  check(await tab.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
+  if(await tab.getAttribute('aria-current')!=='page')await humanClick(page,tab);
+ }else{
+  check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
+  await humanClick(page,tile);
+ }
  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
  if(readOnly)await frame.locator('#app').getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
  const panel=frame.locator('#app [data-r1="purchase"]');

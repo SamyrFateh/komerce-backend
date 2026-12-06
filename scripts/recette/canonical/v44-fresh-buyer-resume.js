@@ -125,4 +125,37 @@ function loadDraft({root,context,env}){
  verifyPaidSource(DRAFT,json('draft-run.json'),json('draft-artifacts.json'),env.GITHUB_REPOSITORY_OWNER);
  return bindDraft(json('draft-checkpoint.json'),fs.readFileSync(path.join(root,DRAFT.report)),context,json('draft-blocked.json'));
 }
-module.exports={SOURCE,CASH,REPAIR,DRAFT,bindDraft,assertDraftState,loadDraft,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};
+const SENT=Object.freeze({
+ run:'47662943899',sha:'c36ea39146b5b45b8d025f2558c25d0f569c46d2',artifact:15993208714,archive:'sha256:416b66a3cb1604834755bd05b80e9ef5d47b4aae82368d73c35f24beeaf15ef6',
+ name:'g6-dynamic-fresh-buyer-cash-47662943899',workflow:SOURCE.workflow,conclusion:'failure'
+});
+const sentStages=Object.freeze({
+ HUB_COMMITMENT:'test-results/g6-hub-commitment/report.json',
+ HUB_VENDOR_READINESS:'test-results/g6-hub-vendor-readiness/report.json'
+});
+function loadSent({root,context,env}){
+ check(env.G6_V44_RESUME_SENT_RUN===SENT.run&&env.G6_V44_RESUME_DRAFT_RUN===DRAFT.run&&
+  env.GITHUB_RUN_ATTEMPT==='1','SENT_OWNER_GUARD');
+ const dir=path.join(root,'test-results/v44-fresh-buyer-import');
+ const json=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+ const run=json('sent-run.json');
+ verifyPaidSource(SENT,run,json('sent-artifacts.json'),env.GITHUB_REPOSITORY_OWNER);
+ const sent=json('sent-blocked.json');
+ check(sent.verdict==='BLOCKED'&&sent.reference===SOURCE.reference&&sent.order_id===SOURCE.order&&
+  sent.po_id===DRAFT.po&&sent.simulation_reference_po===DRAFT.po&&sent.sha===SENT.sha&&
+  sent.db_fingerprint===SOURCE.db&&sent.market==='KM'&&sent.scenario_id==='M01'&&sent.ui_generation==='v44-r0'&&
+  sent.external_supplier_calls===0&&sent.external_payment_executed===false&&
+  sent.before?.po_status==='notified'&&sent.before.sent_at===null&&sent.send?.http===200&&
+  sent.send.channel==='other'&&sent.send.reference==='SIM-STAGING-'+DRAFT.po&&!sent.confirm_http&&!sent.confirmation,
+  'SENT_PROOF_DRIFT');
+ return Object.entries(sentStages).map(([stage,report])=>{
+  const cp=json(stage+'.json');
+  check(cp.stage_id===stage&&cp.source_run_id===SENT.run&&cp.staging_sha===SENT.sha&&cp.evidence_path===report&&
+   cp.verdict==='PASS'&&cp.attestation_origin==='INDEPENDENT_CHROMIUM_POSTGRESQL'&&cp.production_permitted===false&&
+   cp.order_id===context.order_id&&cp.order_reference===context.order_reference&&cp.market===context.market&&
+   cp.scenario_id===context.scenario_id&&cp.db_fingerprint===context.db_fingerprint&&
+   cp.evidence_sha256===hash(fs.readFileSync(path.join(root,report))),'SENT_PREDECESSOR_DRIFT_'+stage);
+  return Object.freeze({...cp,...context,source_staging_sha:SENT.sha,source_artifact_id:SENT.artifact});
+ });
+}
+module.exports={SENT,loadSent,SOURCE,CASH,REPAIR,DRAFT,bindDraft,assertDraftState,loadDraft,verifySource,bind,assertPending,load,verifyPaidSource,bindCash,verifyRepair,assertPaid,loadPaid};
