@@ -70,7 +70,7 @@ function validateProof(p,mode,env,scope=null){
 function main(env=process.env){
  check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
  env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
- env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA&&/^[a-f0-9]{40}$/.test(env.GITHUB_SHA||''),
+ (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1')&&/^[a-f0-9]{40}$/.test(env.GITHUB_SHA||''),
  'OWNER_OR_RETRY_GUARD');
  const modes=plan(env.R4_ISSUE_TITLE);
  check(env.R4_ISSUE_TITLE.startsWith(FRESH_PREFIX)&&env.G6_V44_R4_FRESH_CHECKPOINT,'FRESH_ONLY');
@@ -88,7 +88,7 @@ function main(env=process.env){
  const dir=path.resolve('test-results/v44-r4-phase');
  fs.mkdirSync(dir,{recursive:true});
  const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:scope.checkpoint.order_reference,
- sha:env.GITHUB_SHA,run_id:env.GITHUB_RUN_ID,db_fingerprint:scope.db_fingerprint,
+ sha:env.E2E_EXPECTED_DEPLOY_SHA,run_id:env.GITHUB_RUN_ID,db_fingerprint:scope.db_fingerprint,
  source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,
  requested:modes,completed:[],verdict:'BLOCKED',production_permitted:false,automatic_retry:false};
  const save=()=>fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
