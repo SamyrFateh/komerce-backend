@@ -31,3 +31,22 @@ test('only pristine same-order pending state permits cash continuation',()=>{
  const s=snapshot();s.parcels=[{}];
  expect(()=>assertPending(pg(),s)).toThrow('ORDER_NOT_PRISTINE_PENDING');
 });
+
+const {CASH,REPAIR,verifyPaidSource,assertPaid,bindCash}=require('../../scripts/recette/canonical/v44-fresh-buyer-resume');
+const line=()=>({id:REPAIR.line,purchase_order_id:null,product_sku_id:REPAIR.sku,supplier_id:REPAIR.supplier,supplier_unit_ref:REPAIR.vid,supplier_sku:REPAIR.supplierSku,quantity:1,provider:'cj'});
+test('paid continuation requires exact one cash, exact repaired line and zero downstream effects',()=>{
+ const p={...pg(),status:'ordered',payment_status:'paid',cash_count:1,control_count:1};
+ const s=snapshot();Object.assign(s.order,{status:'ordered',payment_status:'paid',cash_paid_at:'2026-12-06T11:17:37Z'});s.counts.purchase_lines=1;s.counts.cash_collections=1;
+ expect(()=>assertPaid(p,s,[line()])).not.toThrow();
+ for(const delta of [{cash_count:2},{control_count:0},{payment_status:'pending'}])expect(()=>assertPaid({...p,...delta},s,[line()])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...line(),id:'other'}])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ expect(()=>assertPaid(p,s,[{...line(),purchase_order_id:'already-prepared'}])).toThrow('ORDER_NOT_REPAIRED_PAID');
+ s.counts.hub_units=1;expect(()=>assertPaid(p,s,[line()])).toThrow('ORDER_NOT_REPAIRED_PAID');
+});
+test('cash artifact must be the exact original first attempt with matching archive',()=>{
+ const r={...run(),id:Number(CASH.run),path:CASH.workflow,head_sha:CASH.sha,conclusion:CASH.conclusion};
+ const a={artifacts:[{id:CASH.artifact,name:CASH.name,expired:false,workflow_run:{id:Number(CASH.run),head_sha:CASH.sha},digest:CASH.archive}]};
+ expect(()=>verifyPaidSource(CASH,r,a,'SamyrFateh')).not.toThrow();
+ expect(()=>verifyPaidSource(CASH,{...r,run_attempt:2},a,'SamyrFateh')).toThrow('PAID_RUN_DRIFT');
+ expect(()=>bindCash({},Buffer.from('{}'),{})).toThrow('CASH_CHECKPOINT_DRIFT');
+});
