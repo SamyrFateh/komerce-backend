@@ -201,7 +201,19 @@ async function confirmCashByReference({ cashRefCode, actor, triggerPurchasing, d
       require('./invoice-service').issueInvoice(order.id)
         .catch(e => log.error({ err: e }, '[CASH-INVOICE] private PDF generation failed'));
       triggerPurchasing(order.id)
-        .then(() => log.info({ order_reference: order.reference }, '[PURCHASING] Cash trigger OK'))
+        .then(result => {
+          const items = result?.purchase_orders;
+          const context = { order_reference: order.reference };
+          if (!Array.isArray(items)) {
+            log.error(context, '[PURCHASING] Cash trigger result missing');
+          } else if (items.some(item => item.status === 'error')) {
+            log.error({ ...context, failed_count: items.filter(item => item.status === 'error').length }, '[PURCHASING] Cash trigger item failure');
+          } else if (items.some(item => item.status === 'no_supplier')) {
+            log.warn(context, '[PURCHASING] Cash trigger sourcing required');
+          } else {
+            log.info(context, '[PURCHASING] Cash trigger OK');
+          }
+        })
         .catch(e => log.error({ err: e, order_reference: order.reference }, '[PURCHASING] Cash trigger error'));
     } catch (e) {
       log.error({ err: e }, '[CASH-POSTCOMMIT] Non-fatal notification error');
