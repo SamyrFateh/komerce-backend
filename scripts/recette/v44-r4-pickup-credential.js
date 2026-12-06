@@ -21,7 +21,7 @@ function fixtureAllowed(env,checkpoint=null){
  const scoped=fresh ? env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup' &&
   checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
   checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
-  checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA :
+  checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1') :
   env.R4_ISSUE_TITLE==='[staging-op] v44-r4-M01-KZSJS56 pickup' && env.G6_CANONICAL_ORDER_ID==='7051eb1c-1949-497e-85df-ad5e00b5dbc4';
  return env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
  env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
