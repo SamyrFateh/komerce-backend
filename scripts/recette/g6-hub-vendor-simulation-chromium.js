@@ -210,8 +210,10 @@ async function main(){
      afterSend.confirmed_quantity===null&&Number(afterSend.manual_executions)===0,
      'G6_SIM_SEND_PG_ORACLE_FAILED');
    await actor.page.screenshot({path:path.join(OUT,'sent-simulated.png')});
-   const nextPanel=await openPo(actor.page);
-   const cf=V44?nextPanel:await openByChromiumGesture(actor.page,'confirm-po','confirm');
+   // The V44 bridge rereads the dossier in the active tab after recording the send.
+   // The transmitted PO can leave the board lane while that tab remains open.
+   if(!V44)await openPo(actor.page);
+   const cf=V44?panel:await openByChromiumGesture(actor.page,'confirm-po','confirm');
    if(V44)await cf.locator('[data-v44-vendor-simulation="confirm"]').waitFor({state:'visible',timeout:20000});
    else check(await cf.locator('[name="supplier_order_id"]').inputValue()==='SIM-STAGING-'+simulationPoId&&
      await cf.locator('[name="purchase_proof_ref"]').inputValue()==='SIM-STAGING-ACHAT-'+simulationPoId&&
