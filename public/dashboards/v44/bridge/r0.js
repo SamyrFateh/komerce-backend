@@ -198,9 +198,16 @@
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
+    const workspaces = {
+      orders: { directory: 'orders', context: 'records' },
+      clients: { directory: 'clients', context: 'records' },
+      action: { directory: 'action', context: 'compact', localScope: true },
+    };
+    const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
+      ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
     routeIntegrated = () => {
-      if (page === 'shipping') return null;
+      if (page === 'shipping' || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
       }
@@ -274,6 +281,14 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       root.append(status);
+      if (['overview', 'passages'].includes(sl.tab) && !sl.view) {
+        const frame = document.createElement('iframe');
+        frame.title = sl.tab === 'overview' ? 'Suivi du sourcing' : 'Passages du sourcing';
+        frame.className = 'integrated-frame';
+        frame.src = '/dashboards/v43/sourcing/index.html?v44_tab=' + sl.tab;
+        root.replaceChildren(frame);
+        return;
+      }
       if (sl.tab !== 'sources' || sl.view) {
         status.textContent = pending;
         return;
@@ -321,7 +336,97 @@
       });
     }
 
+    const workspacesByPage = new Map();
+    const workspaceFrame = () => workspacesByPage.get(page)?.frame;
+    let orderContext;
+    let communicationsContext;
+
+    function sendWorkspaceContext() {
+      const module = activeWorkspace();
+      const receiver = workspaceFrame()?.contentWindow;
+      if (!module || !receiver) return;
+      const selectOptions = id => {
+        const select = document.getElementById(id);
+        return { value: select.value, options: [...select.options].map(({ value, text }) => ({ value, text })) };
+      };
+      if (module.context === 'compact') {
+        receiver.postMessage({
+          type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
+          period: module.period ? selectOptions('period') : null, back: '',
+        }, location.origin);
+      } else if (module.context) {
+        const context = page === 'orders' ? orderContext : page === 'communications' ? communicationsContext : undefined;
+        receiver.postMessage({ type: 'km-v43-' + module.context + '-market', market, ...context }, location.origin);
+      }
+    }
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      if (event.origin !== location.origin || !message || !activeWorkspace() ||
+          event.source !== workspaceFrame()?.contentWindow || !workspaceFrame()?.isConnected) return;
+      const ready = ['compact', 'records', 'stock', 'catalog', 'b5']
+        .some(context => message.type === 'km-v43-' + context + '-ready');
+      if (ready) { sendWorkspaceContext(); return; }
+
+      if (message.type === 'km-v43-compact-action' && ['market', 'period'].includes(message.action)) {
+        const select = document.getElementById(message.action);
+        if (select.hidden || ![...select.options].some(option => option.value === message.value && !option.disabled)) return;
+        select.value = message.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (message.type === 'km-v43-navigate' && destinations.includes(message.page)) changePage(message.page);
+      if (page === 'action' && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
+          typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
+          codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
+            entry.market_code === message.orderMarket && entry.capabilities?.includes('operations.read')))) {
+        orderContext = { reference: message.reference, orderMarket: message.orderMarket };
+        market = message.orderMarket;
+        changePage('orders');
+      }
+      if (message.type === 'km-v43-record-communications' && destinations.includes('communications')) {
+        const { orderReference, clientId } = message;
+        if (page === 'orders' && typeof orderReference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(orderReference)) {
+          communicationsContext = { orderReference };
+        } else if (page === 'clients' && typeof clientId === 'string' &&
+                   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(clientId)) {
+          communicationsContext = { clientId };
+        } else return;
+        changePage('communications');
+      }
+    });
+
+    function projectWorkspace(config) {
+      if (main.querySelector('[data-v44-workspace]')) return;
+      const heading = main.querySelector('.heading');
+      const previous = workspacesByPage.get(page);
+      const host = document.createElement('section');
+      host.dataset.v44Workspace = page;
+      const frame = previous?.frame || document.createElement('iframe');
+      if (!previous) {
+        frame.title = kmNavLabel(page);
+        frame.className = 'integrated-frame';
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : '');
+        frame.addEventListener('load', sendWorkspaceContext);
+        workspacesByPage.set(page, { frame });
+      }
+      // Move only the verified workspace into the shell. Remove the frozen
+      // demonstration payload and retain the V44 heading and role navigation.
+      host.append(frame);
+      main.replaceChildren(...(heading ? [heading] : []), host);
+      suppressProfilePreview();
+      document.getElementById('market').hidden = config.localScope === true;
+      document.getElementById('period').hidden = !config.period;
+      if (page !== 'orders') orderContext = undefined;
+      if (page !== 'communications') communicationsContext = undefined;
+      sendWorkspaceContext();
+    }
+
     function projectSessionData() {
+      const workspace = activeWorkspace();
+      if (workspace) {
+        projectWorkspace(workspace);
+        return;
+      }
       if (page === 'sourcing' && !record && destinations.includes('sourcing') && ['admin', 'sourcing'].includes(caps.role)) {
         projectSourcing();
         return;

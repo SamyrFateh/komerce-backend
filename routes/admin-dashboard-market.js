@@ -257,7 +257,9 @@ router.get(
   async (req, res, next) => {
     try {
       res.set('Cache-Control', 'private, no-store');
-      const payload = await projectMarketPayload(await orders.buildOrders({ market: req.dashboardMarket }), req.dashboardMarket);
+      const payload = req.query.view === 'records'
+        ? await orders.listOrderRecords(req.query, req.dashboardMarket)
+        : await projectMarketPayload(await orders.buildOrders({ market: req.dashboardMarket }), req.dashboardMarket);
       res.json(payload);
     } catch (err) {
       log.error({ err, market: req.dashboardMarket && req.dashboardMarket.code }, '[admin-dashboard-market] orders market error');
@@ -379,7 +381,9 @@ router.get(
   async (req, res, next) => {
     try {
       res.set('Cache-Control', 'private, no-store');
-      const payload = await orders.buildOrders();
+      const payload = req.query.view === 'records'
+        ? await orders.listOrderRecords(req.query)
+        : await orders.buildOrders();
       res.json(payload);
     } catch (err) {
       log.error({ err }, '[admin-dashboard-market] orders global error');
