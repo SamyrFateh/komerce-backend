@@ -16,7 +16,7 @@ test.each([true,false])('le suivi ne remonte pas les entrées historiques même 
    .mockResolvedValueOnce(Response.json({source_controls:[],lots:[]}));
  const document={getElementById:()=>main,addEventListener:jest.fn()};
  const window={V43SourcingReference:()=>({button:()=>'<button disabled>Import manuel</button>'})};
- vm.runInNewContext(source,{window,document,fetch});
+ vm.runInNewContext(source,{window,document,fetch,URLSearchParams,location:{search:''}});
  await new Promise(setImmediate);
  expect(main.innerHTML.includes('href="./tools.html?view=sources"')).toBe(false);
  expect(main.innerHTML.includes('<button disabled>Import manuel')).toBe(false);
@@ -29,7 +29,7 @@ test('Sources affiche un registre serveur vide sans extrapoler une connexion',as
    ? {role:'sourcing',destinations:['sourcing']} : {source_controls:[],lots:[]}));
  const document={getElementById:()=>main,addEventListener:(key,handler)=>{listeners[key]=handler;}};
  const window={V43SourcingReference:()=>({button:()=>'',panel:(_,body)=>body})};
- vm.runInNewContext(source,{window,document,fetch});
+ vm.runInNewContext(source,{window,document,fetch,URLSearchParams,location:{search:''}});
  await new Promise(setImmediate);
  listeners.click({target:{closest:()=>({dataset:{sl:'tab',ref:'sources'}})}});
  await new Promise(setImmediate);
