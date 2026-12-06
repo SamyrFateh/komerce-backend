@@ -34,7 +34,7 @@ function verifySource(run, artifactList, { id, sha, owner }) {
 }
 
 // The authenticated K2O7M8Q archive was generated before environment was persisted.
- // Repair only the missing envelope field; never replace an explicit environment or other identity.
+ // Repair only the two missing envelope fields; never replace an explicit conflicting identity.
 function normalizeNewHubArchive(record, original, {id, sha, artifact, departureHash}) {
   if (id !== '47688294388') return record;
   check(sha === '9dfe8ef9fc12162592caa8dd19fdcbe334b62f74' &&
@@ -47,13 +47,14 @@ function normalizeNewHubArchive(record, original, {id, sha, artifact, departureH
     original?.sha === sha && original.db_fingerprint === record.db_fingerprint &&
     original.order_id === record.order_id && original.reference === record.order_reference &&
     original.po_id === '42195748-82a1-4d1f-a859-18ee926af13d' &&
-    record.r4_checkpoint?.po_id === original.po_id &&
+    record.r4_checkpoint && (record.r4_checkpoint.po_id === undefined || record.r4_checkpoint.po_id === original.po_id) &&
+    departureHash === '83402cef70b679d2d6a54302e3c70c24f42a4cd20a181d25f203d1447fb4abe5' &&
     original.provenance === 'SIMULATED / STAGING ONLY' &&
     original.external_supplier_calls === 0 && original.external_payment_executed === false &&
     original.ui_generation === 'v44-r0' &&
     original.verdict === 'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER' &&
     (record.environment === undefined || record.environment === 'staging'), 'NEW_HUB_ENVELOPE_DRIFT');
-  return {...record, environment:'staging'};
+  return {...record, environment:'staging', r4_checkpoint:{...record.r4_checkpoint, po_id:original.po_id}};
 }
 
 const gh = (...args) => execFileSync('gh', ['api', ...args], { maxBuffer: 64 * 1024 * 1024 });
