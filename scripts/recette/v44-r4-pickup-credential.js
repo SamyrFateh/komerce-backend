@@ -30,6 +30,17 @@ function fixtureAllowed(env,checkpoint=null){
  env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&
  env.G6_V44_R4_MODE==='pickup';
 }
+// Keep the authenticated boutique context: use the real desktop navigation
+// rather than reloading a deep link while identity restoration is in flight.
+async function openWithdrawalScreen(page,relaisId,click=humanClick){
+ const nav=page.locator('.k-header-actions .k-header-nav-btn[data-tab="track"]');
+ check(await nav.count()===1,'WITHDRAWAL_NAV_AMBIGUOUS');
+ await nav.waitFor({state:'visible',timeout:20000});
+ await click(null,nav);
+ const card=page.locator('#k-track-view [data-withdrawal-relay="'+relaisId+'"]');
+ await card.waitFor({state:'visible',timeout:25000});
+ check(await card.count()===1,'WITHDRAWAL_CARD_AMBIGUOUS');
+}
 async function issue({env,db,browser,row,checkpoint,runtime}){
  let stage='MARKED_BUYER';
  try{
@@ -107,6 +118,8 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   const relays=await page.request.get('/api/pickup/client-session/relays'),data=await relays.json();
   const scope=data.relays?.filter(r=>r.relais_id===row.relais_id)||[];
   check(relays.ok()&&scope.length===1&&scope[0].available===1&&scope[0].orders===1&&(await live(db)).length===0,'CLIENT_WITHDRAWAL_SCOPE');
+  stage='WITHDRAWAL_NAVIGATION';
+  await openWithdrawalScreen(page,row.relais_id);
   stage='WITHDRAWAL_SCREEN';
   const pending=page.waitForResponse(r=>r.url()===BASE+'/api/pickup/client-session/credential'&&r.request().method()==='POST',{timeout:30000});
   const [response,code]=await Promise.all([pending,credentialFor(page,row.relais_id,null,'KM')]);
@@ -126,4 +139,4 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   throw Error('V44_R4_PICKUP_CREDENTIAL_STAGE_'+stage);
  }
 }
-module.exports={issue,fixtureAllowed};
+module.exports={issue,fixtureAllowed,openWithdrawalScreen};

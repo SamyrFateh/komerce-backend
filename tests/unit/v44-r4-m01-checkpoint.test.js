@@ -475,3 +475,22 @@ test('pickup failure diagnostics never include raw credential or browser error',
  expect(safePickupError('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY',false)).toBe('V44_R4_PICKUP_CREDENTIAL_STAGE_OTP_VERIFY');
  expect(safePickupError('V44_R4_RELAY_ORDER_SCOPE_DRIFT',false)).toBe('V44_R4_PICKUP_RELAY_SNAPSHOT_ORDER_SCOPE_DRIFT');
 });
+
+test('R4 buyer reaches the exact withdrawal card through the real desktop navigation without reload',async()=>{
+ const {openWithdrawalScreen}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const nav={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined)};
+ const card={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined)};
+ const page={locator:jest.fn().mockReturnValueOnce(nav).mockReturnValueOnce(card),goto:jest.fn()};
+ const click=jest.fn().mockResolvedValue(undefined);
+ await openWithdrawalScreen(page,id(1),click);
+ expect(page.locator.mock.calls).toEqual([
+  ['.k-header-actions .k-header-nav-btn[data-tab="track"]'],
+  ['#k-track-view [data-withdrawal-relay="'+id(1)+'"]']
+ ]);
+ expect(click).toHaveBeenCalledWith(null,nav);
+ expect(card.waitFor).toHaveBeenCalledWith({state:'visible',timeout:25000});
+ expect(page.goto).not.toHaveBeenCalled();
+ nav.count.mockResolvedValue(2);page.locator.mockReturnValueOnce(nav);
+ await expect(openWithdrawalScreen(page,id(1),click)).rejects.toThrow('WITHDRAWAL_NAV_AMBIGUOUS');
+ expect(click).toHaveBeenCalledTimes(1);
+});
