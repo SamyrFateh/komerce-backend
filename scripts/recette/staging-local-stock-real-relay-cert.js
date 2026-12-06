@@ -94,7 +94,7 @@ async function snapshot(db, orderId) {
   const [counts] = await q(
     'SELECT ' +
     '(SELECT count(*)::int FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1) AS purchase_lines, ' +
-    '(SELECT count(*)::int FROM purchase_orders WHERE order_id=$1) AS purchase_orders, ' +
+    '(SELECT count(*)::int FROM purchase_orders po WHERE po.order_id=$1 OR EXISTS (SELECT 1 FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE oi.order_id=$1 AND pl.purchase_order_id=po.id)) AS purchase_orders, ' +
     '(SELECT count(*)::int FROM hub_purchase_allocations WHERE order_id=$1) AS hub_allocations, ' +
     '(SELECT count(*)::int FROM hub_physical_units WHERE order_id=$1) AS hub_units, ' +
     '(SELECT count(*)::int FROM international_shipment_relay_receipts r JOIN order_items oi ON oi.id=r.order_item_id WHERE oi.order_id=$1) AS shipment_receipts, ' +
