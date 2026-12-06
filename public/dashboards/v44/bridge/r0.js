@@ -202,8 +202,14 @@
       orders: { directory: 'orders', context: 'records' },
       clients: { directory: 'clients', context: 'records' },
       action: { directory: 'action', context: 'compact', localScope: true },
+      ops: { directory: 'ops', context: 'compact', localScope: true },
+      purchase: { directory: 'purchase', localScope: true },
+      catalog: { directory: 'catalog', context: 'catalog' },
+      stock: { directory: 'stock', context: 'stock' },
+      relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
     };
     const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
+      && (workspaces[page].available?.() ?? true)
       ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
     routeIntegrated = () => {
