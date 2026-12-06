@@ -273,6 +273,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  async function verifyStage(stageId,context){
   await attestedRuntime(context);
   const {data,digest}=report(stageId);
+  let r4Checkpoint;
   if(env.G6_V44_M01_NATIVE==='1'){
    if(stageId==='BUYER'&&(data.ui_generation!=='boutique'||data.order?.payment_mode!=='cash_relais'))
     throw Error('G6_V44_BUYER_PROOF_REQUIRED');
@@ -571,6 +572,9 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
        proof?.shipment_ref!==ids.shipment_ref||proof?.stage!=='hub_ready'||proof?.state!=='DISPATCHED'||
        data.after?.box?.length!==1||data.after.box[0].state!=='DISPATCHED')
      throw Error('G6_V44_HUB_DEPARTURE_EVIDENCE_INVALID');
+    r4Checkpoint={order_id:context.order_id,order_reference:context.order_reference,po_id:ids.po_id,
+     parcel_id:ids.parcel_id,allocation_id:ids.allocation_id,box_id:ids.box_id,box_ref:ids.box_ref,
+     shipment_id:ids.shipment_id,shipment_ref:ids.shipment_ref,stage:'hub_ready',box_state:'DISPATCHED'};
    }
    if(stageId==='CLIENT_PICKUP'){
     const pg=await orderPg(db,context);
@@ -585,7 +589,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   }else throw Error('G6_REAL_BUYER_CASH_STAGE_NOT_IMPLEMENTED_'+stageId);
   return {...context,stage_id:stageId,
    attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
-   evidence_sha256:digest,external_supplier_calls:0,external_payment_executed:false};
+   evidence_sha256:digest,external_supplier_calls:0,external_payment_executed:false,
+   ...(r4Checkpoint?{r4_checkpoint:r4Checkpoint}:{})};
  }
  async function persistEvidence({stageId,attestation,context}){
   const {rel,digest}=report(stageId);
@@ -596,7 +601,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   fs.mkdirSync(path.dirname(dest),{recursive:true});
   const record={...context,stage_id:stageId,source_run_id:String(env.GITHUB_RUN_ID),
    evidence_path:rel,verdict:'PASS',evidence_sha256:digest,
-   attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL'};
+   attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
+   ...(attestation.r4_checkpoint?{r4_checkpoint:attestation.r4_checkpoint}:{})};
   const temp=dest+'.'+process.pid+'.tmp';
   fs.writeFileSync(temp,JSON.stringify(record,null,2)+'\n',{flag:'wx',mode:0o600});
   fs.renameSync(temp,dest);

@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
+const { checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody } = require('../../scripts/recette/v44-r4-m01-checkpoint');
 const id = suffix => '00000000-0000-4000-8000-00000000000' + suffix;
 const checkpoint = {
   order_id: '7051eb1c-1949-497e-85df-ad5e00b5dbc4',
@@ -23,6 +23,23 @@ test('le checkpoint exige la certification R1 de la commande et de la PO exactes
   expect(checkpointFromR1(report)).toBe(checkpoint);
   expect(() => checkpointFromR1({ ...report, verdict: 'BLOCKED' })).toThrow('R1_CHECKPOINT_INVALID');
   expect(() => checkpointFromR1({ ...report, checkpoint: { ...checkpoint, order_id: id(5) } })).toThrow('R1_CHECKPOINT_INVALID');
+});
+
+test('le checkpoint frais exige le run, le SHA, la base et la preuve du départ exacts', () => {
+  const fresh = { ...checkpoint, order_id: id(5), po_id: id(6), order_reference: 'KTEST22' };
+  const expected = { sha: 'a'.repeat(40), db_fingerprint: 'b'.repeat(24), run_id: '12345', evidence_sha256: 'c'.repeat(64) };
+  const record = {
+    scenario_id: 'M01', market: 'KM', environment: 'staging', stage_id: 'HUB_SHIPMENT', verdict: 'PASS',
+    production_permitted: false, attestation_origin: 'INDEPENDENT_CHROMIUM_POSTGRESQL',
+    staging_sha: expected.sha, db_fingerprint: expected.db_fingerprint, source_run_id: expected.run_id,
+    evidence_sha256: expected.evidence_sha256, order_id: fresh.order_id, order_reference: fresh.order_reference,
+    r4_checkpoint: fresh,
+  };
+  expect(checkpointFromFreshHub(record, expected)).toBe(fresh);
+  expect(() => checkpointFromFreshHub(record, { ...expected, run_id: '54321' })).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+  expect(() => checkpointFromFreshHub({ ...record, order_reference: 'KZSJS56',
+    r4_checkpoint: { ...fresh, order_reference: 'KZSJS56' } }, expected)).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+  expect(() => checkpointFromFreshHub(record, { ...expected, evidence_sha256: 'd'.repeat(64) })).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
 });
 
 test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation absente ou ambiguë', async () => {

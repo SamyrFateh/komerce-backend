@@ -12,6 +12,7 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const { readFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
 const { confirmTarget } = require('./target-guard');
 const { attestHealthVersion } = require('./canonical/health-read-only-retry');
 const { resolveOrderItemTransportRail } = require('../../services/transport-pricing');
@@ -38,6 +39,25 @@ function checkpointFromR1(report) {
     ['box_id', 'parcel_id', 'allocation_id', 'shipment_id'].every(key => UUID.test(checkpoint[key] || '')) &&
     REF.test(checkpoint.box_ref || '') && REF.test(checkpoint.shipment_ref || '') &&
     checkpoint.stage === 'hub_ready' && checkpoint.box_state === 'DISPATCHED', 'V44_R4_R1_CHECKPOINT_INVALID');
+  return checkpoint;
+}
+
+function checkpointFromFreshHub(record, expected) {
+  const checkpoint = record?.r4_checkpoint;
+  requireProof(record?.scenario_id === 'M01' && record.market === 'KM' && record.environment === 'staging' &&
+    record.stage_id === 'HUB_SHIPMENT' && record.verdict === 'PASS' && record.production_permitted === false &&
+    record.attestation_origin === 'INDEPENDENT_CHROMIUM_POSTGRESQL' &&
+    SHA.test(record.staging_sha || '') && record.staging_sha === expected?.sha &&
+    /^[a-f0-9]{24}$/i.test(record.db_fingerprint || '') && record.db_fingerprint === expected.db_fingerprint &&
+    /^[0-9]+$/.test(record.source_run_id || '') && record.source_run_id === expected.run_id &&
+    /^[a-f0-9]{64}$/.test(record.evidence_sha256 || '') && record.evidence_sha256 === expected.evidence_sha256 &&
+    checkpoint?.order_id === record.order_id && checkpoint.order_reference === record.order_reference &&
+    REF.test(checkpoint.order_reference || '') && checkpoint.order_reference !== REFERENCE &&
+    checkpoint.order_id !== ORDER && checkpoint.po_id !== PO &&
+    ['order_id', 'po_id', 'box_id', 'parcel_id', 'allocation_id', 'shipment_id'].every(key => UUID.test(checkpoint[key] || '')) &&
+    REF.test(checkpoint.box_ref || '') && REF.test(checkpoint.shipment_ref || '') &&
+    checkpoint.stage === 'hub_ready' && checkpoint.box_state === 'DISPATCHED',
+  'V44_R4_FRESH_HUB_CHECKPOINT_INVALID');
   return checkpoint;
 }
 
@@ -76,7 +96,7 @@ async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null
         ))
         AND NOT EXISTS (SELECT 1 FROM international_shipment_relay_receipts r WHERE r.shipment_id = s.id)`,
     [checkpoint.order_id, checkpoint.po_id, checkpoint.box_id, checkpoint.shipment_id, checkpoint.allocation_id,
-      checkpoint.parcel_id, REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0, custodyCount],
+      checkpoint.parcel_id, checkpoint.order_reference || REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0, custodyCount],
   );
   requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
   if (transportMode) requireProof(({ SEA_STANDARD: 'sea', AIR_EXPRESS: 'air' })[resolveOrderItemTransportRail(rows[0].requested_transport_rail || null)] === transportMode, 'V44_R4_EFFECTIVE_RAIL_DRIFT');
@@ -91,7 +111,7 @@ function qualifyApi(result, checkpoint, scan, accepted) {
     shipment.stage === checkpoint.stage && Array.isArray(units) && units.length === 1 &&
     units[0].unit_id === checkpoint.box_id && units[0].reference === checkpoint.box_ref &&
     units[0].state === checkpoint.box_state && Array.isArray(contents) && contents.length === 1 &&
-    contents[0].order_ref === REFERENCE && contents[0].purchase_order_id === checkpoint.po_id &&
+    contents[0].order_ref === (checkpoint.order_reference || REFERENCE) && contents[0].purchase_order_id === checkpoint.po_id &&
     contents[0].quantity === 1 && Array.isArray(boxes) && boxes.length === 1 &&
     boxes[0].unit_id === checkpoint.box_id && boxes[0].reference === checkpoint.box_ref &&
     boxes[0].status?.key === (accepted ? 'carrier_accepted' : scan ? 'hub_handed_over' : 'not_started') && Array.isArray(boxes[0].proofs) &&
@@ -525,12 +545,15 @@ async function continueCustoms({ env, page, blocked, db, checkpoint, runtime, ur
 }
 
 async function main(env = process.env) {
+  const fresh = env.G6_V44_R4_FRESH_CHECKPOINT;
+  const mode = env.G6_V44_R4_MODE || 'qualify';
   requireProof(env.GITHUB_REPOSITORY === 'SamyrFateh/komerce-backend' && env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER &&
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
     env.EXPECTED_RAILWAY_ENVIRONMENT === 'staging' && env.STAGING_BASE_URL === BASE &&
     env.G6_CANONICAL_SCENARIO === 'M01' && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
-    env.G6_CANONICAL_ORDER_ID === ORDER && env.G6_CANONICAL_PO_ID === PO, 'V44_R4_OWNER_STAGING_GUARD');
-  const mode = env.G6_V44_R4_MODE || 'qualify';
+    (fresh ? mode === 'qualify' && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
+      env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA : env.G6_CANONICAL_ORDER_ID === ORDER && env.G6_CANONICAL_PO_ID === PO),
+    'V44_R4_OWNER_STAGING_GUARD');
   const proofRef = env.G6_V44_R4_PROOF_REF;
   const transfer = mode === 'transition-handover';
   const carrier = mode === 'carrier-accept';
@@ -549,8 +572,12 @@ async function main(env = process.env) {
     ['sea', 'air'].includes(transportMode) && REF.test(scanProof || '') && scanProof.length >= 3),
   'V44_R4_TRANSITION_INPUT_INVALID');
   requireProof(!carrier || (REF.test(scanProof || '') && scanProof.length >= 3), 'V44_R4_CARRIER_INPUT_INVALID');
-  const report = JSON.parse(readFileSync(env.G6_V44_R1_REPORT, 'utf8'));
-  const r1 = checkpointFromR1(report);
+  const report = JSON.parse(readFileSync(fresh || env.G6_V44_R1_REPORT, 'utf8'));
+  const r1 = fresh ? checkpointFromFreshHub(report, {
+    sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: env.G6_CANONICAL_DB_FINGERPRINT,
+    run_id: env.G6_V44_R4_FRESH_SOURCE_RUN,
+    evidence_sha256: createHash('sha256').update(readFileSync(env.G6_V44_R4_FRESH_DEPARTURE_REPORT)).digest('hex'),
+  }) : checkpointFromR1(report);
   const checkpoint = carrier ? { ...r1, stage: 'handed_over' } : r1;
   const db = require('../../db');
   const { chromium } = require('playwright');
@@ -700,7 +727,7 @@ async function main(env = process.env) {
       verdict: handoff ? 'V44_R4_M01_HUB_HANDOVER_API_PG_PASS'
         : scan ? 'V44_R4_M01_HUB_HANDOVER_SCAN_API_PG_PASS' : 'V44_R4_M01_CHECKPOINT_API_PG_READ_ONLY',
       scan, handoff, sha: env.E2E_EXPECTED_DEPLOY_SHA,
-      db_fingerprint: target.fingerprint, order_reference: REFERENCE, checkpoint,
+      db_fingerprint: target.fingerprint, order_reference: checkpoint.order_reference || REFERENCE, checkpoint,
     }));
   } finally {
     try { await browser?.close(); } finally { await db.pool.end(); }
@@ -714,4 +741,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkpointFromR1, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
+module.exports = { checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
