@@ -206,6 +206,9 @@
       purchase: { directory: 'purchase', localScope: true },
       catalog: { directory: 'catalog', context: 'catalog' },
       stock: { directory: 'stock', context: 'stock' },
+      cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
+      eco: { directory: 'eco', localScope: true },
+
       relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
     };
     const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
