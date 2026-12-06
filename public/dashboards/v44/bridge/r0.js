@@ -208,6 +208,15 @@
       stock: { directory: 'stock', context: 'stock' },
       cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
       eco: { directory: 'eco', localScope: true },
+      pilot: { directory: 'pilot', context: 'compact', period: true },
+      commerce: { directory: 'commerce', context: 'compact', period: true },
+      markets: { directory: 'markets', context: 'b5' },
+      users: { directory: 'users', context: 'b5' },
+      providers: { directory: 'providers', context: 'b5' },
+      settings: { directory: 'settings', context: 'b5' },
+      docs: { directory: 'docs', context: 'b5' },
+      communications: { directory: 'communications', context: 'b5' },
+
 
       relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
     };
