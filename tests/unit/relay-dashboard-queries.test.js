@@ -304,6 +304,10 @@ describe('getOrderDetail — éléments complémentaires', () => {
     expect(res.incidents).toEqual([{ id: 1 }]);
     expect(res.comments).toEqual([{ id: 2 }]);
     expect(res.notifications_envoyees).toEqual([{ event: 'e' }]);
+    const smsRead = db.query.mock.calls.find(([sql]) => sql.includes('FROM sms_log'));
+    expect(smsRead[0]).toContain('type AS event');
+    expect(smsRead[0]).toContain('NULL::text AS message_preview');
+    expect(smsRead[1]).toEqual([ORDER.id]);
   });
 
   it('historique client : marché hors scope = tableau vide, client récurrent', async () => {
@@ -458,4 +462,22 @@ test('V4 : marché et référence littérale filtrent avant pagination sans éla
  expect(sql).toContain('m.code = $3');
  expect(sql).toContain('strpos(upper(o.reference), upper($4)) > 0');
  expect(params).toEqual([7,['available'],'KM','K_123%',100,0]);
+});
+
+test('comptoir agent : tous statuts, périmètre relais maintenu, pagination stable',async()=>{
+  await relayQueries.getOrders(RELAY_USER,{limit:100,offset:100},{counter:true});
+  const [sql,params]=db.query.mock.calls[0];
+  expect(sql).toContain('o.relais_id = $1');
+  expect(sql).toContain('WHERE o.simulation_scope IS NULL');
+  expect(sql).not.toContain("o.status IN ('shipped','in_transit','available','collected')");
+  expect(sql).toContain('o.created_at DESC, o.id DESC');
+  expect(params).toEqual([7,100,100]);
+});
+test('comptoir ne remplace jamais le filtre explicite ou la portée autorisée',async()=>{
+  await relayQueries.getOrders(RELAY_USER,{status:'pending',market:'KM'},{counter:true,includeSimulation:true});
+  const [sql,params]=db.query.mock.calls[0];
+  expect(sql).toContain('o.relais_id = $1');expect(sql).toContain('o.status::text = ANY($2::text[])');
+  expect(params).toEqual([7,['pending'],'KM',50,0]);
+  await relayQueries.getOrders(MARKET_OPERATOR,{}, {counter:true,authorizedMarkets:MARKETS_KM});
+  expect(db.query.mock.calls[1][0]).toContain("o.status IN ('shipped','in_transit','available','collected')");
 });

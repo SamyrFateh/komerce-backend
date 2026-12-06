@@ -5864,6 +5864,27 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/customs.js",
+        "resolvedPath": "public/dashboards/v44/bridge/customs.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/transport.js",
+        "resolvedPath": "public/dashboards/v44/bridge/transport.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v44/bridge/relay.js",
+        "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/hub.js",
         "resolvedPath": "public/dashboards/v44/bridge/hub.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -40762,6 +40783,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "routes/relay-dashboard.js",
+                "targetFile": "bootstrap/v44-front.js"
+              },
+              {
                 "sourceFileId": "tests/integration/dashboard-admin-context-isolation.test.js",
                 "targetFile": "db.js"
               },
@@ -55115,7 +55140,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2665
+        "filesObserved": 2668
       },
       "boutique": {
         "filesObserved": 221,

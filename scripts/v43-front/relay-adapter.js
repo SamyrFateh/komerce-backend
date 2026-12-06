@@ -39,7 +39,7 @@
       const lines = $d ? ($d.items || []).map($i => ({ sku: key($i.produit), qty: $i.quantity })) : [];
       const collect = $o.a_encaisser && $o.a_encaisser.available ? $o.a_encaisser : null;
       if (collect) currencies.add(collect.currency);
-      rows.push({ ref: $o.reference, client, rail: $o.payment_mode === 'cash_relais' ? 'cash' : 'online', paid: $o.payment_status === 'paid', state: $o.status,
+      rows.push({ ref: $o.reference, client, rail: $o.payment_mode === 'cash_relais' ? 'cash' : 'online', paid: $o.payment_status === 'paid', state: $o.status, cashPending: $o.status === 'pending' && $o.payment_mode === 'cash_relais' && $o.payment_status === 'pending' && !!collect,
         market: $o.market_code, amount: money(collect && collect.amount, collect && collect.currency), lines,
         facts: { total: $d ? lines.reduce((n, l) => n + l.qty, 0) : null, ready: $o.relay_ready_units, handed: $o.relay_handed_units, anomalies: $o.incidents_ouverts } });
     }
@@ -85,16 +85,32 @@
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
-  async function load(fetchJson, context) {
+  async function load(fetchJson, context, { operational = false } = {}) {
     const caps = await fetchJson('/api/market-delegation/session/capabilities');
     if (!ROLES.includes(caps.role) || !Array.isArray(caps.destinations) || !caps.destinations.includes('relay') || (caps.role === 'agent_relais' && !caps.relay)) return build({ caps });
-    let orders = await fetchJson('/api/relay/orders?limit=50');
+    const counter = operational && caps.role === 'agent_relais';
+    let orders;
+    if (counter) {
+      // Ne pas confondre la première page avec la totalité des commandes du relais.
+      const all = [], seen = new Set();
+      for (let offset = 0; ; offset += 100) {
+        const page = await fetchJson('/api/relay/orders?view=counter&limit=100&offset=' + offset);
+        if (!Array.isArray(page.orders) || page.orders.length > 100) throw new Error('Lecture commandes du comptoir invalide.');
+        for (const row of page.orders) {
+          if (!row.id || seen.has(row.id)) throw new Error('Pagination commandes du comptoir incohérente.');
+          seen.add(row.id);
+          all.push(row);
+        }
+        if (page.orders.length < 100) break;
+      }
+      orders = { orders: all, total: all.length };
+    } else orders = await fetchJson('/api/relay/orders?limit=50');
     const optional = async url => { try { return await fetchJson(url); } catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) return null; throw e; } };
     if (context) {
       const { market, order } = context;
       if (!marketCodes(caps).includes(market) || !order || order.length > 120) return { denied: true };
       const result = await optional('/api/relay/orders?market=' + encodeURIComponent(market)
-        + '&reference=' + encodeURIComponent(order) + '&limit=100');
+        + '&reference=' + encodeURIComponent(order) + '&limit=100' + (counter ? '&view=counter' : ''));
       const exact = (result?.orders || []).find($o => $o.market_code === market && $o.reference === order && inScope(caps, $o));
       if (!exact) return { denied: true };
       const others = (orders.orders || []).filter($o => $o.market_code !== market || $o.reference !== order);

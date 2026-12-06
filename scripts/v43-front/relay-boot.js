@@ -2,6 +2,9 @@
 (async function () {
   'use strict';
   const app = document.getElementById('app');
+  const embedded = document.currentScript?.dataset.v44Embedded === 'true';
+  const nativeMount = window.KomerceV44Relay;
+  let native;
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
@@ -13,7 +16,7 @@
     const step = query?.get('recette');
     const recipe = query?.has('recette') ? { market: query.get('market'), order: query.get('order') } : null;
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
-    const state = await window.V43RelayAdapter.load(fetchJson, recipe);
+    const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
     if (state.denied) { denied(); return; }
     if (recipe) {
       const { market, order } = recipe;
@@ -31,6 +34,7 @@
     }
     // Consultation d'un scan (lecture pure) : capturée avant le moteur de la maquette, aucune écriture, résultat affiché sans être conservé.
     document.addEventListener('click', async ev => {
+      if (nativeMount) return;
       const b = ev.target.closest && ev.target.closest('[data-do="v43-lookup"]');
       if (!b) return;
       ev.stopImmediatePropagation(); ev.preventDefault();
@@ -44,6 +48,7 @@
     const other = document.getElementById('other-actions');
     let actionsTab;
     const sync = () => {
+      if (nativeMount) return;
       const active = app.querySelector('.v43-nav .tab.active button');
       const tab = active?.dataset.id;
       const operational = tab === 'tri' || tab === 'pickup';
@@ -60,6 +65,15 @@
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
       other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      if (embedded && tab === 'funds' && state._relay.canScan) {
+        const link = document.createElement('a');
+        link.className = 'btn';
+        link.href = '/admin#cash';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'Ouvrir la garde cash';
+        other.append(link);
+      }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
     };
@@ -102,7 +116,7 @@
     const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
-      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe);
+      const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
       if (fresh.denied || (state._relay?.canScan && (!fresh._relay?.canScan || fresh._relay.relaisId !== state._relay.relaisId))) {
         throw new Error('Périmètre du comptoir non relu.');
       }
@@ -116,7 +130,8 @@
       if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, fresh);
-      window.V43HubApi.refresh();
+      if (native) native.refresh();
+      else window.V43HubApi.refresh();
       sync();
     };
     const invalidate = (unknown = false) => {
@@ -279,13 +294,16 @@
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });
-    window.V43HubRender(state);
+    if (nativeMount) native = nativeMount(state);
+    else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
-    window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
+    if (!embedded) window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
     app.innerHTML = '<section class="card"><h2>Lecture impossible</h2><p class="muted">Les données du Comptoir Relais ne sont pas disponibles pour le moment.</p></section>';
     console.error('v43-relay', err);
+  } finally {
+    if (nativeMount) document.documentElement.style.visibility = '';
   }
 })();

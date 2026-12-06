@@ -4,6 +4,8 @@
  */
 'use strict';
 const path = require('path');
+const { readFileSync } = require('fs');
+const { injectV44Bridge, v44Policy } = require('../../../bootstrap/v44-front');
 const { capsResponse } = require('../v43-capabilities-fixture');
 const V43 = path.join(__dirname, '..', '..', '..', 'public', 'dashboards', 'v43');
 const ORIGIN = 'http://komerce.test';
@@ -36,14 +38,20 @@ function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [], 
   return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
 
-async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null }) {
+async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null, v44 = false }) {
   const delegated = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null);
   await page.route(ORIGIN + '/**', async r => {
     const u = new URL(r.request().url());
     if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); const reply = await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length); return reply === null ? r.abort('connectionreset') : r.fulfill(reply); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
+    if (v44 && u.pathname === '/admin') {
+      const frozen = readFileSync(path.join(__dirname, '../../../docs/recette/v44/Komerce_V44_maquette.html'));
+      return r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': v44Policy(frozen), 'x-admin-generation': 'v44-r0' }, body: injectV44Bridge(frozen) });
+    }
+    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
+    if (v44 && u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'relay-actor', role } });
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: delegated }); return r.fulfill({ status: c.status, json: c.json }); }
     if (u.pathname === '/api/relay/orders') return r.fulfill({ json: api.orders });
     if (u.pathname.startsWith('/api/relay/orders/')) { const d = api.details[decodeURIComponent(u.pathname.split('/').pop())]; return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, body: '' }); }
@@ -63,6 +71,6 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     if (/\/cash-custody$/.test(u.pathname)) return custody ? r.fulfill({ json: custody }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
-  await page.goto(ORIGIN + '/dashboards/v43/relay/index.html', { waitUntil: 'domcontentloaded' });
+  await page.goto(ORIGIN + (v44 ? '/admin' : '/dashboards/v43/relay/index.html'), { waitUntil: 'domcontentloaded' });
 }
 module.exports = { mountRelay, relayRowsFromMaquette, apiFromRows, RELAY, ORIGIN };

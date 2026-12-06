@@ -70,7 +70,7 @@ function base(s,allowedStatuses=['confirmed']){
    s.simulation_scope==='G6-BUYER'&&s.payment_status==='paid'&&
    allowedStatuses.includes(s.po_status)&&Number(s.confirmed_quantity)===Number(s.quantity)&&
    Number(s.quantity)===1&&Number(s.manual_executions)===1&&
-   Number(s.payment_authorizations)===0&&!!s.product_sku_id,
+   Number(s.payment_authorizations)===(env.G6_V44_M01_NATIVE==='1'?1:0)&&!!s.product_sku_id,
    'G6_RECEIPT_SIMULATED_VENDOR_PROVENANCE_INVALID');
 }
 async function physical(reference){

@@ -251,3 +251,20 @@ test('le module extrait du rendu est chargeable et n’expose que la fabrique de
   expect(typeof globalThis.V43RelayReference).toBe('function');
   expect(typeof relayReader.make).toBe('function');
 });
+
+test('comptoir opérationnel : pagination complète et encaissement uniquement pending cash', async()=>{
+  const make=(i,status='pending',mode='cash_relais',payment='pending')=>({id:'id-'+i,reference:'K'+i,status,market_code:'KM',relais_nom:'Relais A',payment_mode:mode,payment_status:payment,a_encaisser:{available:true,amount:100,currency:'KMF'}});
+  const rows=Array.from({length:101},(_,i)=>make(i));
+  rows[1]=make(1,'cancelled');rows[2]=make(2,'pending','card');rows[3]=make(3,'confirmed','cash_relais','paid');
+  const calls=[];
+  const fetchJson=async url=>{
+    calls.push(url);
+    if(url.includes('session/capabilities'))return {role:'agent_relais',destinations:['relay'],relay:{relais_id:'r1',name:'Relais A',market_code:'KM'},markets:[]};
+    if(url.includes('view=counter'))return {orders:url.endsWith('offset=0')?rows.slice(0,100):rows.slice(100)};
+    return {};
+  };
+  const state=await adapter.load(fetchJson,null,{operational:true});
+  expect(state._relay.orders).toHaveLength(101);
+  expect(state._relay.orders.slice(0,4).map(row=>row.cashPending)).toEqual([true,false,false,false]);
+  expect(calls).toContain('/api/relay/orders?view=counter&limit=100&offset=100');
+});

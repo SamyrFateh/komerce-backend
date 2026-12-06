@@ -44,7 +44,16 @@ async function main({env=process.env}={}){
   const toStage=env.G6_DYNAMIC_TO_STAGE||'RELAY_CASH';
   if(!SCENARIO_STAGE_IDS[scenario].filter(x=>x!=='BUYER').includes(toStage))
    throw Error('G6_DYNAMIC_UNMIGRATED_TO_STAGE');
-  const result=await bootstrapFreshScenario({scenario,toStage,adapters});
+  let result;
+  if(env.G6_V44_RESUME_SOURCE_RUN==='47635359144'){
+   if(scenario!=='M01'||toStage!=='HUB_SHIPMENT'||env.G6_V44_M01_NATIVE!=='1'||env.GITHUB_RUN_ATTEMPT!=='1')
+    throw Error('V44_FRESH_RESUME_ENTRY_GUARD');
+   const {context,checkpoint}=await adapters.importV44FreshBuyer();
+   state.order_id=context.order_id;state.reference=context.order_reference;
+   state.buyer_source={run_id:checkpoint.source_run_id,staging_sha:checkpoint.source_staging_sha,evidence_sha256:checkpoint.evidence_sha256};
+   save();
+   result=await require('./canonical/dynamic-runner').executeBoundJourney({fromStage:'RELAY_CASH',toStage,context,checkpoints:[checkpoint],adapters});
+  }else result=await bootstrapFreshScenario({scenario,toStage,adapters});
   state.order_id=result.order_id;state.reference=result.order_reference;
   state.stages=result.stages;state.chain_sha256=result.chain_sha256;
   const ids=SCENARIO_STAGE_IDS[scenario];

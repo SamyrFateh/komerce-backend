@@ -6962,7 +6962,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 334,
+            "count": 337,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8570,6 +8570,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/customs.js",
+                "resolvedPath": "public/dashboards/v44/bridge/customs.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/hub.js",
                 "resolvedPath": "public/dashboards/v44/bridge/hub.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8577,6 +8582,16 @@
               {
                 "declared": "dashboards/v44/bridge/r0.js",
                 "resolvedPath": "public/dashboards/v44/bridge/r0.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/relay.js",
+                "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/transport.js",
+                "resolvedPath": "public/dashboards/v44/bridge/transport.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10537,7 +10552,7 @@
             ]
           }
         },
-        "totalFiles": 709,
+        "totalFiles": 712,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

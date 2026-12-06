@@ -1,0 +1,97 @@
+# Owner-only read-only PostgreSQL proof for the already-created G6 order.
+name: G6 M01 KYJGM48 — purchasing incident (READ ONLY)
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: komerce-g6-kyjgm48-purchasing-readback
+  cancel-in-progress: false
+jobs:
+  readback:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] g6-kyjgm48-purchasing-readback'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Pin deployed staging version and protected database
+        run: |
+          node scripts/recette/resolve-staging-deploy-pin.js
+          node scripts/recette/target-guard.js
+      - name: Read exact paid order and purchasing alert (no mutations)
+        run: |
+          node <<'NODE'
+          const db = require('./db');
+          const fs = require('node:fs');
+          const { confirmTarget } = require('./scripts/recette/target-guard');
+          const { resolveSupplierSource } = require('./services/supplier-source-resolution');
+          const id = 'd2fca501-eb2f-4a17-ad6c-41655923063b';
+          const assert = (ok, msg) => { if (!ok) throw Error(msg); };
+          const out = { run_id: process.env.GITHUB_RUN_ID, reference: 'KYJGM48', read_only: true, verdict: 'NOT_PROVEN' };
+          const scrub = value => String(value || '').replace(/https?:\/\/[^\s]+/gi, '[URL]').replace(/(?:password|token|secret|api[_-]?key)\s*[:=]\s*\S+/gi, '[REDACTED]').slice(0, 1000);
+          (async () => {
+            let client;
+            try {
+              assert(process.env.GITHUB_EVENT_NAME === 'issues' && process.env.GITHUB_ACTOR === process.env.GITHUB_REPOSITORY_OWNER && process.env.KOMERCE_ENV === 'staging' && process.env.STAGING_BASE_URL === 'https://komerce-backend-production.up.railway.app' && process.env.PGOPTIONS === '-c default_transaction_read_only=on', 'OWNER_STAGING_READONLY_GUARD');
+              const target = await confirmTarget({db});
+              assert(target.confirmed && target.fingerprint === '8acbf99fef010c23eac7d252', 'STAGING_DB_PIN_MISMATCH');
+              out.db_fingerprint = target.fingerprint;
+              out.served_sha = process.env.E2E_EXPECTED_DEPLOY_SHA;
+              client = await db.pool.connect();
+              await client.query('BEGIN READ ONLY');
+              const {rows:[guard]} = await client.query('SHOW transaction_read_only');
+              assert(guard.transaction_read_only === 'on', 'READONLY_REQUIRED');
+              const {rows} = await client.query(`SELECT o.id,o.reference,o.status::text,o.payment_status::text,o.simulation_scope,m.code AS market
+                FROM orders o JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND o.reference=$2`, [id,out.reference]);
+              assert(rows.length === 1 && rows[0].simulation_scope === 'G6-BUYER' && rows[0].market === 'KM' && rows[0].payment_status === 'paid', 'ORDER_SCOPE_OR_PAID_MISMATCH');
+              out.order = rows[0];
+              const {rows:alerts} = await client.query(`SELECT created_at,description FROM alerts WHERE entity_type='order' AND entity_id=$1 AND type='purchasing_po_creation_failed' ORDER BY created_at DESC LIMIT 10`,[id]);
+              out.alerts = alerts.map(a=>({created_at:a.created_at,description:scrub(a.description)}));
+              const {rows:items} = await client.query(`SELECT i.id,i.product_id,i.sku_id,i.quantity,i.fulfillment_source,p.product_ref,p.procurement_supplier_id,k.source AS sku_source,k.supplier_order_identity->>'provider' AS provider,(SELECT count(*)::int FROM purchase_lines l WHERE l.order_item_id=i.id AND l.cancelled_at IS NULL) AS active_purchase_lines FROM order_items i JOIN products p ON p.id=i.product_id LEFT JOIN product_skus k ON k.id=i.sku_id WHERE i.order_id=$1`,[id]);
+              out.items=[];
+              for (const i of items) {
+                const source=await resolveSupplierSource(client,{productId:i.product_id,provider:i.provider,assignedSupplierId:i.procurement_supplier_id});
+                out.items.push({...i,source_status:source.status,eligible_candidates:source.candidates.map(c=>({supplier_id:c.supplier_id,platform:c.platform,priority:c.priority,auto_order:c.auto_order})),resolved_supplier_id:source.mapping?.supplier_id||null});
+              }
+              out.verdict = alerts.length ? 'PURCHASING_ALERT_READ_PASS' : 'PURCHASING_ALERT_NOT_FOUND';
+              await client.query('ROLLBACK');
+              if (!alerts.length) process.exitCode=2;
+            } catch(e) { out.verdict='BLOCKED';out.error=scrub(e.message);process.exitCode=2; }
+            finally {
+              if(client){await client.query('ROLLBACK').catch(()=>{});client.release();}
+              fs.mkdirSync('test-results/g6-kyjgm48-purchasing',{recursive:true});
+              fs.writeFileSync('test-results/g6-kyjgm48-purchasing/report.json',JSON.stringify(out,null,2)+'\n');
+              console.log(JSON.stringify(out)); await db.pool.end();
+            }
+          })();
+          NODE
+      - name: Preserve read-only proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g6-kyjgm48-purchasing-${{ github.run_id }}
+          path: test-results/g6-kyjgm48-purchasing/
+          if-no-files-found: warn
+          retention-days: 21

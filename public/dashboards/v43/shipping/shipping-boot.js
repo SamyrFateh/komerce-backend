@@ -1,7 +1,7 @@
+'use strict';
 /** Démarrage d'Expéditions & douane V43 : capacités serveur, lecture du marché (GET) ; gestes de transit (lot C) par V43ShippingWriter puis RELECTURE. Refus : message neutre, rien de simulé. */
-(async function () {
-  'use strict';
-  const main = document.getElementById('main');
+async function mountShipping({ main = document.getElementById('main'), market, embedded = false, reference, renderEmbedded } = {}) {
+
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (!r.ok) {
@@ -13,15 +13,15 @@
     }
     return r.json();
   };
-  const clearActions = () => { const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
+  const clearActions = () => { if (embedded) return; const slot = document.getElementById('other-actions'); if (slot && slot !== main) slot.innerHTML = ''; };
   const denied = () => { state = null; clearActions(); main.innerHTML = '<section class="panel" data-v43-denied><h2>Expéditions & douane non disponibles</h2><p class="muted">Ce rôle ou ce marché n’a pas accès aux expéditions et à la douane.</p></section>'; };
   let state = null, tab = '', busy = false;
   const A = window.V43ShippingAdapter;
   const entry = new URLSearchParams(location.search);
-  const fromHub = entry.get('from') === 'hub';
-  const fromRecipe = entry.has('recette');
-  const initialMarket = fromHub || fromRecipe ? entry.get('market') : undefined;
-  const initialJourney = fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
+  const fromHub = embedded ? Boolean(reference) : entry.get('from') === 'hub';
+  const fromRecipe = !embedded && entry.has('recette');
+  const initialMarket = embedded ? market : fromHub || fromRecipe ? entry.get('market') : undefined;
+  const initialJourney = embedded ? reference : fromRecipe ? entry.get('shipment') : fromHub ? entry.get('reference') : null;
   async function load(market) {
     const next = await A.load(fetchJson, { market, fromHub });
     if (next.transit && ['admin', 'agent_hub', 'agent_transitaire'].includes(next.role)) {
@@ -31,6 +31,11 @@
     return next;
   }
   const draw = () => {
+    if (embedded) {
+      main.innerHTML = (renderEmbedded ? renderEmbedded(state) : window.V43ShippingViews.gestures(state, { reference })) ||
+        '<p role="status">Lecture des expéditions indisponible.</p>';
+      return;
+    }
     main.dataset.compactMarket = state.market;
     const wasOpen = document.querySelector?.('[data-shipping-actions]')?.open;
     window.V43ShippingViews.render(main, state, tab);
@@ -70,14 +75,15 @@
         && unit.contents?.some(line => line.order_ref === entry.get('order'))))) { denied(); return; }
     draw();
     if (fromRecipe) [...main.querySelectorAll('[data-carrier-box]')].find(row => row.dataset.carrierBox === entry.get('box'))?.scrollIntoView?.();
-    document.addEventListener('click', ev => {
+    if (!embedded) document.addEventListener('click', ev => {
       const nav = ev.target.closest && ev.target.closest('[data-km-nav]');
       if (nav) { window.parent.postMessage({ type: 'km-v43-navigate', page: nav.getAttribute('data-km-nav') }, location.origin); return; }
       const t = ev.target.closest && ev.target.closest('[data-tab]');
       if (t && !busy && state && main.contains(t)) { tab = t.getAttribute('data-tab'); draw(); }
     });
     // Gestes de transit : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture après 2xx (aucune mise à jour locale).
-    document.addEventListener('click', async ev => {
+    const events = embedded ? main : document;
+    events.addEventListener('click', async ev => {
       const b = ev.target.closest && ev.target.closest('[data-w]');
       if (!b || b.disabled || !state || state.denied || !state.transit) return;
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), W = window.V43ShippingWriter, out = form.querySelector('[data-w-out]');
@@ -85,11 +91,25 @@
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
       if (!['admin', 'agent_hub', 'agent_transitaire'].includes(state.role)) { out.textContent = 'Poste en consultation.'; return; }
       const market = state.market;
-      f.reference = f.reference.trim();
-      if (!f.reference) { out.textContent = 'Saisissez une référence.'; return; }
+      const customsAction = ['createCustoms', 'linkCustoms', 'customsAmount'].includes(kind);
+      const release = kind === 'transition' && f.to_stage === 'customs_released';
+      if (customsAction && (!embedded || reference || state.role !== 'admin')) return;
+      if (release && embedded && (!renderEmbedded || state.role !== 'admin' || f.reference !== state.journey?.shipment.reference ||
+        state.journey.shipment.stage !== 'arrived' || !state.journey.shipment.customs_reference ||
+        state.journey.shipment.customs_paid_kmf == null)) return;
+      if ((customsAction || renderEmbedded) && [...form.querySelectorAll('input[required]')].some(input => !input.reportValidity())) return;
+      f.reference = (f.reference || '').trim();
+      if (reference && (f.reference !== reference || kind === 'confirmTransit')) return;
+      if (customsAction && kind !== 'createCustoms' && f.reference !== state.journey?.shipment.reference) return;
+      if (!f.reference && kind !== 'createCustoms') { out.textContent = 'Saisissez une référence.'; return; }
       const factories = { boxScan: () => W.boxScan(market, f.reference, f), transition: () => W.transition(market, f.reference, f), tracking: () => W.tracking(market, f.reference, f), confirmTransit: () => W.confirmTransit(market, f.reference, f) };
+      if (customsAction) {
+        factories.createCustoms = () => W.createCustoms(market, f);
+        factories.linkCustoms = () => W.linkCustoms(market, f.reference, f);
+        factories.customsAmount = () => W.customsAmount(market, f.reference, f);
+      }
       if (kind !== 'readJourney' && !Object.hasOwn(factories, kind)) return;
-      const selector = document.getElementById('market');
+      const selector = embedded ? null : document.getElementById('market');
       busy = true; b.disabled = true; if (selector) selector.disabled = true;
       out.textContent = 'Envoi en cours…';
       try {
@@ -102,7 +122,7 @@
         }
         const r = await W.run(fetch, factories[kind]());
         const msg = (r.code ? r.code + ' · ' : '') + (r.message || '');
-        const journeyRef = kind === 'confirmTransit' ? state.journey?.shipment.reference : f.reference;
+        const journeyRef = ['confirmTransit', 'createCustoms'].includes(kind) ? state.journey?.shipment.reference : f.reference;
         if (!r.ok) {
           if (r.status === 0 || r.status >= 500) recover(market, journeyRef, 'Résultat non confirmé. Relisez le dossier avant toute autre opération.');
           else out.textContent = msg;
@@ -110,22 +130,22 @@
         }
         try {
           await reread(market, journeyRef);
-          const again = document.querySelector('[data-wform="' + kind + '"] [data-w-out]');
+          const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
           if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }
       } finally { busy = false; if (b.isConnected) b.disabled = false; if (selector && selector.isConnected) selector.disabled = false; }
     });
-    document.addEventListener('change', async ev => {
+    events.addEventListener('change', async ev => {
       if (['to_stage', 'event_type'].includes(ev.target?.name)) {
-        ev.target.closest('[data-wform]').querySelectorAll('[data-transition-fields]').forEach(fields => {
+        ev.target.closest('[data-wform]')?.querySelectorAll('[data-transition-fields]').forEach(fields => {
           fields.hidden = fields.dataset.transitionFields !== ev.target.value;
           const seal = fields.querySelector('[name="container_sealed"]');
           if (seal) seal.checked = false;
         });
       }
-      if (!ev.target || ev.target.id !== 'market' || !state) return;
+      if (embedded || !ev.target || ev.target.id !== 'market' || !state) return;
       if (busy) { ev.target.value = state.market; return; }
       busy = true;
       try {
@@ -137,10 +157,13 @@
         state = fresh; draw();
       } catch (e) { denied(); } finally { busy = false; }
     });
-    window.parent.postMessage({ type: 'km-v43-shipping-ready' }, location.origin);
+    if (!embedded) window.parent.postMessage({ type: 'km-v43-shipping-ready' }, location.origin);
   } catch (err) {
     if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
     main.innerHTML = '<section class="panel"><h2>Lecture impossible</h2><p class="muted">Les lectures des expéditions ne sont pas disponibles pour le moment. Aucune valeur n’est affichée.</p></section>';
     console.error('v43-shipping', err);
   }
-})();
+}
+
+window.V43ShippingBoot = { mount: mountShipping };
+if (!document.currentScript?.dataset.embedded) mountShipping();

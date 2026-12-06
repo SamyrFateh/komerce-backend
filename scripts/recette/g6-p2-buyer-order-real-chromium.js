@@ -19,6 +19,7 @@ const {markE2eTestAccount}=require('./staging-e2e-provision');
 const {preseedG6BuyerOtp}=require('../../services/g6-staging-buyer-identity-guard');
 const {isCentralHubOnOrderSku}=require('../../services/central-hub-on-order');
 const ORIGIN='https://komerce-backend-production.up.railway.app';
+const V44=process.env.G6_V44_M01_NATIVE==='1';
 const MARKET=String(process.env.G6_TARGET_MARKET||'KM').toUpperCase();
 // M01 : produit et prix historiques ; M02 : produit LOCAL_STOCK résolu en lecture seule par l'orchestrateur.
 const PARAMS=require('./canonical/scenario-profile').buyerParams(process.env);
@@ -543,8 +544,10 @@ for(const ev of ['unhandledRejection','uncaughtException'])process.on(ev,e=>{rep
    process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&
    process.env.STAGING_BASE_URL===ORIGIN&&/^\d{5,20}$/.test(String(process.env.GITHUB_RUN_ID||'')),
    'OWNER_ONLY_STAGING_GUARD');
+  if(V44)check(MARKET==='KM'&&process.env.G6_CANONICAL_SCENARIO==='M01'&&
+   process.env.GITHUB_RUN_ATTEMPT==='1','G6_V44_BUYER_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env:process.env});
-  check(target.confirmed,'STAGING_DB_IDENTITY_MISMATCH');
+  check(target.confirmed&&(!V44||target.fingerprint===process.env.G6_CANONICAL_DB_FINGERPRINT),'STAGING_DB_IDENTITY_MISMATCH');
   check(Object.hasOwn(COUNTRY_PREFIX,MARKET)&&Number.isInteger(EXPECTED_PRICE),'G6_UNSUPPORTED_MARKET');
   report.db_fingerprint=target.fingerprint;await runtime();
   await resolveCurrentSaleableProduct();
@@ -618,6 +621,11 @@ for(const ev of ['unhandledRejection','uncaughtException'])process.on(ev,e=>{rep
     scope:o.simulation_scope,total_kmf:Number(o.total_kmf),
     display_total_amount:Number(o.display_total_amount),display_currency:o.display_currency,
     checkout_display_total:report.checkout_display_total,market:o.market,lines:o.lines,quantity:o.qty,products:o.products};
+  if(V44){
+   check(o.reference!=='KZSJS56','G6_V44_BUYER_ORDER_MUST_BE_FRESH');
+   report.ui_generation='boutique';
+   report.order.payment_mode=o.payment_mode;
+  }
   record('INDEPENDENT_POSTGRES_READBACK',report.order);await runtime();
   report.verdict='G6_P2_REAL_OTP_CHROMIUM_ORDER_CREATED_NO_EXTERNAL_EFFECTS';
  }catch(e){report.verdict='BLOCKED';report.error=fullError(e);process.exitCode=2}

@@ -234,7 +234,8 @@ async function getDashboardKPIs(user, { authorizedMarkets = null } = {}) {
   };
 }
 
-async function getOrders(user, { status, search, market, reference, limit = 50, offset = 0 }, { authorizedMarkets = null, includeSimulation = false } = {}) {
+async function getOrders(user, { status, search, market, reference, limit = 50, offset = 0 }, { authorizedMarkets = null, includeSimulation = false, counter = false } = {}) {
+  counter = counter === true && user.role === 'agent_relais';
   let where = `WHERE ${simulationClause('o', includeSimulation)}`;
   const params = [];
   let pi = 1;
@@ -254,7 +255,7 @@ async function getOrders(user, { status, search, market, reference, limit = 50, 
     where += ` AND o.status::text = ANY($${pi}::text[])`;
     params.push(statuses);
     pi++;
-  } else {
+  } else if (!counter) {
     // « Tous les colis » inclut ceux en transit, comme la tuile du tableau de bord (LIVE-04).
     where += ` AND o.status IN ('shipped','in_transit','available','collected')`;
   }
@@ -327,7 +328,7 @@ async function getOrders(user, { status, search, market, reference, limit = 50, 
         ELSE 4
       END,
       o.available_at ASC NULLS LAST,
-      o.created_at DESC
+      o.created_at DESC, o.id DESC
     LIMIT $${pi} OFFSET $${pi + 1}
   `, params);
 
@@ -442,11 +443,12 @@ async function getOrderDetail(user, orderId, { authorizedMarkets = null } = {}) 
   let sms_log = [];
   try {
     const { rows } = await db.query(`
-      SELECT event, status, sent_at, message_preview
-      FROM sms_log WHERE order_id = $1 ORDER BY sent_at DESC
+      SELECT type AS event, status, sent_at, NULL::text AS message_preview
+      FROM sms_log WHERE order_id = $1
+      ORDER BY sent_at DESC NULLS LAST, created_at DESC, id DESC
     `, [order.id]);
     sms_log = rows;
-  } catch(e) {}
+  } catch(e) { log.warn({ err: e, order_id: order.id }, '[RELAY-DASH] SMS history read failed'); }
 
   let client_history = { total_orders: 0, total_spent_kmf: 0, problems: 0 };
   if (order.user_id) {
