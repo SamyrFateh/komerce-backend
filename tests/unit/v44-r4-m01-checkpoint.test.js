@@ -330,3 +330,25 @@ test('l’import frais exige le workflow, le propriétaire, le SHA et la tentati
   expect(() => verifySource(run, { artifacts: [art, art] }, expected)).toThrow('ARTIFACT_DRIFT');
   expect(() => verifySource(run, { artifacts: [{ ...art, workflow_run: { id: 12344, head_sha: sha } }] }, expected)).toThrow('ARTIFACT_DRIFT');
 });
+
+test('le runner frais interdit la substitution d’un checkpoint ou d’une base',()=>{
+ const {plan,validateProof,verdict,FRESH_PREFIX}=require('../../scripts/recette/v44-r4-run-phase');
+ const c={...checkpoint,order_id:id(9),order_reference:'KNEWM01'};
+ const scope={checkpoint:c,db_fingerprint:'b'.repeat(24)};
+ const env={E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
+ const p={verdict:verdict('tracking'),sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:scope.db_fingerprint,order_reference:c.order_reference,step:'tracking',checkpoint:c};
+ expect(plan(FRESH_PREFIX+'pickup')).toEqual(['pickup']);
+ expect(plan(FRESH_PREFIX+'logistics')).toContain('relay-receipt');
+ expect(()=>validateProof(p,'tracking',env,scope)).not.toThrow();
+ for(const wrong of [{order_reference:'KZSJS56'},{db_fingerprint:'8acbf99fef010c23eac7d252'},{checkpoint:{...c,box_id:id(8)}}])
+  expect(()=>validateProof({...p,...wrong},'tracking',env,scope)).toThrow('PROOF_DRIFT');
+});
+test('la garde OTP fraîche exige l’identité importée exacte',()=>{
+ const {fixtureAllowed}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const c={...checkpoint,order_id:id(9),po_id:id(8),order_reference:'KNEWM01'};
+ const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM pickup',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',G6_CANONICAL_ORDER_ID:c.order_id,G6_CANONICAL_PO_ID:c.po_id,G6_CANONICAL_ORDER_REFERENCE:c.order_reference,G6_V44_R4_MODE:'pickup',G6_V44_R4_FRESH_CHECKPOINT:'import.json',GITHUB_SHA:'a'.repeat(40),E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
+ expect(fixtureAllowed(env,c)).toBe(true);
+ expect(fixtureAllowed(env,{...c,order_reference:'KZSJS56'})).toBe(false);
+ expect(fixtureAllowed({...env,G6_CANONICAL_ORDER_ID:id(1)},c)).toBe(false);
+ expect(fixtureAllowed({...env,GITHUB_RUN_ATTEMPT:'2'},c)).toBe(false);
+});

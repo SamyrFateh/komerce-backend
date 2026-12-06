@@ -17,7 +17,7 @@ const { checkpointFromFreshHub } = require('./v44-r4-m01-checkpoint');
 
 const REPO = 'SamyrFateh/komerce-backend';
 const WORKFLOW = '.github/workflows/staging-g6-dynamic-fresh-buyer-cash.yml';
-const TITLE = '[staging-op] v44-r4-fresh-M01-KM qualify';
+const PREFIX = '[staging-op] v44-r4-fresh-M01-KM ';
 const hash = data => createHash('sha256').update(data).digest('hex');
 const check = (condition, code) => { if (!condition) throw Error('V44_R4_FRESH_IMPORT_' + code); };
 
@@ -37,8 +37,9 @@ const gh = (...args) => execFileSync('gh', ['api', ...args], { maxBuffer: 64 * 1
 function main(env = process.env) {
   check(env.GITHUB_REPOSITORY === REPO && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_REPOSITORY_OWNER &&
     env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER && env.GITHUB_RUN_ATTEMPT === '1' &&
-    env.R4_ISSUE_TITLE === TITLE && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || ''), 'OWNER_GUARD');
-  const match = /^hub_run: ([1-9][0-9]{4,19})$/.exec((env.R4_ISSUE_BODY || '').trim());
+    env.R4_ISSUE_TITLE?.startsWith(PREFIX) && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || ''), 'OWNER_GUARD');
+  const body=(env.R4_ISSUE_BODY||'').trim();
+  const match=env.R4_ISSUE_TITLE===PREFIX+'consolidate' ? /^hub_run: ([1-9][0-9]{4,19})\r?\nlogistics: [1-9][0-9]{0,14}\r?\npickup: [1-9][0-9]{0,14}\r?\ncash: [1-9][0-9]{0,14}$/.exec(body) : /^hub_run: ([1-9][0-9]{4,19})$/.exec(body);
   check(match, 'RUN_ID_REQUIRED');
   const id = match[1], sha = env.GITHUB_SHA;
   const base = '/repos/' + REPO + '/actions';

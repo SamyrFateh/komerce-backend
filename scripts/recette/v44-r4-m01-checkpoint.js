@@ -554,8 +554,9 @@ async function main(env = process.env) {
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
     env.EXPECTED_RAILWAY_ENVIRONMENT === 'staging' && env.STAGING_BASE_URL === BASE &&
     env.G6_CANONICAL_SCENARIO === 'M01' && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
-    (fresh ? mode === 'qualify' && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
-      env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA : env.G6_CANONICAL_ORDER_ID === ORDER && env.G6_CANONICAL_PO_ID === PO),
+    (fresh && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
+      env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-M01-KM ') &&
+      require('./v44-r4-run-phase').plan(env.R4_ISSUE_TITLE).includes(mode)),
     'V44_R4_OWNER_STAGING_GUARD');
   const proofRef = env.G6_V44_R4_PROOF_REF;
   const transfer = mode === 'transition-handover';
@@ -581,6 +582,8 @@ async function main(env = process.env) {
     run_id: env.G6_V44_R4_FRESH_SOURCE_RUN,
     evidence_sha256: createHash('sha256').update(readFileSync(env.G6_V44_R4_FRESH_DEPARTURE_REPORT)).digest('hex'),
   }) : checkpointFromR1(report);
+  requireProof(r1.order_id === env.G6_CANONICAL_ORDER_ID && r1.po_id === env.G6_CANONICAL_PO_ID &&
+    r1.order_reference === env.G6_CANONICAL_ORDER_REFERENCE, 'V44_R4_FRESH_SCOPE_DRIFT');
   const checkpoint = carrier ? { ...r1, stage: 'handed_over' } : r1;
   const db = require('../../db');
   const { chromium } = require('playwright');
@@ -598,7 +601,7 @@ async function main(env = process.env) {
       browser=await chromium.launch({headless:true});
       const result=await require('./v44-r4-cash').prequalifyCash({db,browser,checkpoint:r1,runtime,
         destination:env.G6_V44_R4_CASH_TEST_DESTINATION_ID,login:require('./g6-canonical-forwarder-chromium').login});
-      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
     if (cashStep) {
@@ -613,12 +616,12 @@ async function main(env = process.env) {
       const navigation=await actor.page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
       requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_CASH_UNAVAILABLE');
       const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep});
-      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
     if (pickup) {
       // Generate the test customer's credential in-memory via the real boutique.
-      requireProof(require('./v44-r4-pickup-credential').fixtureAllowed(env),'V44_R4_PICKUP_OTP_FIXTURE_GUARD');
+      requireProof(require('./v44-r4-pickup-credential').fixtureAllowed(env,r1),'V44_R4_PICKUP_OTP_FIXTURE_GUARD');
       browser=await chromium.launch({headless:true});
       const actor=await require('./g6-canonical-forwarder-chromium').login(browser,'E2E_AGENT_RELAIS_','agent_relais');
       // Stop and discard tracing before the credential can enter the browser.
@@ -633,7 +636,7 @@ async function main(env = process.env) {
         const message=String(error?.message||'');
         throw Error(/^V44_R4_PICKUP_[A-Z_]+$/.test(message)?message:'V44_R4_PICKUP_STOP_RECONCILE_NO_REPLAY');
       }
-      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
     if (relayReceipt) {
@@ -655,7 +658,7 @@ async function main(env = process.env) {
       };
       const result=await require('./v44-r4-relay-receipt').receipt({...actor,db,checkpoint:r1,runtime,verifyPrior,exactPost:exactHandoverPost});
       requireProof(admin.blocked.length===0,'V44_R4_RELAY_ADMIN_UNEXPECTED_WRITE');
-      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
     if (customs) {
@@ -667,7 +670,7 @@ async function main(env = process.env) {
       requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0','V44_R4_NATIVE_CUSTOMS_UNAVAILABLE');
       const url = '/api/admin/workspaces/shipping-customs/market/KM/international/' + encodeURIComponent(r1.shipment_ref);
       const result = await continueCustoms({env,...actor,db,checkpoint:r1,runtime,url});
-      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:REFERENCE}));
+      console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
     if (transport) {
@@ -677,7 +680,7 @@ async function main(env = process.env) {
       const navigation = await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
       requireProof(navigation?.status() === 200 && navigation.headers()['x-admin-generation'] === 'v44-r0', 'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
       const result = await continueTransport({ env, page, blocked, db, checkpoint: r1, runtime, url });
-      console.log(JSON.stringify({ ...result, sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: REFERENCE }));
+      console.log(JSON.stringify({ ...result, sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: orderReference(r1) }));
       return;
     }
     const previousScan = transfer || carrier ? await priorScan(db, checkpoint, scanProof) : null;
@@ -706,7 +709,7 @@ async function main(env = process.env) {
       });
       await runtime();
       console.log(JSON.stringify({ verdict: 'V44_R4_M01_CARRIER_ACCEPTED_API_PG_PASS', accepted,
-        sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: REFERENCE, checkpoint }));
+        sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: target.fingerprint, order_reference: orderReference(r1), checkpoint }));
       return;
     }
     await openProofPanel(page);
