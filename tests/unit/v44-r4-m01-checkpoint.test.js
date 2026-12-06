@@ -417,3 +417,17 @@ test('R4 attests the actual native document after same-document hash navigation'
  page.url=()=>href.replace('/admin','/login.html');
  await expect(navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).rejects.toThrow('URL_DRIFT');
 });
+
+test('R4 resume imports only the exact ten-step prefix before customs, never a partial or foreign archive',()=>{
+ const {validateResume,MODES,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const fresh={...checkpoint,order_reference:'KNEWM01'},scope={checkpoint:fresh,db_fingerprint,source_run_id:'47665642481',evidence_sha256:'b'.repeat(64)};
+ const modes=MODES.slice(0,10);
+ const proofs=Object.fromEntries(modes.map(mode=>[mode,{verdict:verdict(mode),sha,db_fingerprint,order_reference:fresh.order_reference,checkpoint:fresh}]));
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:fresh.order_reference,sha,db_fingerprint,source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,run_id:'47678281582',verdict:'BLOCKED',production_permitted:false,automatic_retry:false,requested:MODES.slice(0,16),in_progress:'customs-create',failure:{mode:'customs-create',code:'V44_R4_CUSTOMS_NAV_AMBIGUOUS'},completed:modes.map(mode=>({mode,verdict:verdict(mode),file:mode+'.json'}))};
+ const env={E2E_EXPECTED_DEPLOY_SHA:sha};
+ expect(validateResume(manifest,proofs,env,scope)).toHaveLength(10);
+ expect(()=>validateResume({...manifest,completed:manifest.completed.slice(0,9)},proofs,env,scope)).toThrow('RESUME_MANIFEST_DRIFT');
+ expect(()=>validateResume({...manifest,failure:{mode:'customs-create',code:'OTHER'}},proofs,env,scope)).toThrow('RESUME_MANIFEST_DRIFT');
+ expect(()=>validateResume(manifest,{...proofs,arrived:{...proofs.arrived,order_reference:'OTHER'}},env,scope)).toThrow('PROOF_DRIFT');
+});

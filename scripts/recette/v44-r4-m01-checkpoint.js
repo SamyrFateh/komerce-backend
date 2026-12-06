@@ -519,9 +519,14 @@ async function continueCustoms({ env, page, blocked, db, checkpoint, runtime, ur
     const market = page.locator('#market');
     await market.locator('option[value="KM"]').waitFor({ state: 'attached' });
     if (await market.inputValue() !== 'KM') await humanSelect(page,market,'KM');
-    const nav = page.locator('#nav').getByRole('button',{name:/Expéditions/});
-    requireProof(await nav.count() === 1,'V44_R4_CUSTOMS_NAV_AMBIGUOUS');
-    await humanClick(page,nav);
+    const domain=page.getByRole('navigation',{name:'Domaines',exact:true}).getByRole('button',{name:'Opérations',exact:true});
+    await domain.waitFor({state:'visible',timeout:25000});
+    requireProof(await domain.count()===1,'V44_R4_CUSTOMS_DOMAIN_AMBIGUOUS');
+    if(await domain.getAttribute('aria-current')!=='true')await humanClick(page,domain);
+    const nav=page.getByRole('navigation',{name:'Rubriques du domaine',exact:true}).getByRole('button',{name:'Expéditions & douane',exact:true});
+    await nav.waitFor({state:'visible',timeout:25000});
+    requireProof(await nav.count()===1,'V44_R4_CUSTOMS_NAV_AMBIGUOUS');
+    if(await nav.getAttribute('aria-current')!=='page')await humanClick(page,nav);
     await humanClick(page,page.getByRole('button',{name:'En douane',exact:true}));
     await page.getByRole('heading',{name:'En douane',exact:true}).waitFor();
     const reader = page.locator('[data-wform="readJourney"]');
