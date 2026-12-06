@@ -26,6 +26,7 @@ function plan(title){
  check(typeof title==='string'&&(title.startsWith(PREFIX)||title.startsWith(FRESH_PREFIX)),'TITLE_INVALID');
  const phase=title.slice(title.startsWith(FRESH_PREFIX)?FRESH_PREFIX.length:PREFIX.length);
  if(phase==='logistics')return LOGISTICS.slice();
+ if(phase==='pickup-recover'&&title.startsWith(FRESH_PREFIX))return ['pickup'];
  if(phase==='prequalify-cash'||phase==='pickup-reconcile')return [phase];
  if(phase==='cash')return ['prequalify-cash',...CASH];
  check(MODES.includes(phase),'MODE_INVALID');

@@ -517,3 +517,20 @@ test('R4 first withdrawal does not wait for a nonexistent old code and clicks ex
  await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_REJECTED_RECONCILE');
  expect(button.click).toHaveBeenCalledTimes(3);
 });
+
+test('R4 recovery is owner-selected, pinned to the failed M01 and refuses any opened or scanned session',()=>{
+ const {recoveryAllowed,recoverableSession,recoverablePhysical}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const env={R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM pickup-recover',G6_V44_R4_FRESH_SOURCE_RUN:'47665642481'};
+ expect(recoveryAllowed(env,{order_reference:'KYJGM48'})).toBe(true);
+ expect(recoveryAllowed(env,{order_reference:'KOTHER1'})).toBe(false);
+ expect(recoveryAllowed({...env,G6_V44_R4_FRESH_SOURCE_RUN:'12345'},{order_reference:'KYJGM48'})).toBe(false);
+ expect(require('../../scripts/recette/v44-r4-run-phase').plan(env.R4_ISSUE_TITLE)).toEqual(['pickup']);
+ const session={status:'ISSUED',never_opened:true,never_closed:true,attempts:0,items:0,from_failed_run:true};
+ expect(recoverableSession([session])).toBe(true);
+ for(const patch of [{status:'OPEN'},{never_opened:false},{never_closed:false},{attempts:1},{items:1},{from_failed_run:false}])expect(recoverableSession([{...session,...patch}])).toBe(false);
+ expect(recoverableSession([])).toBe(false);
+ expect(recoverableSession([session,session])).toBe(false);
+ const physical={order_status:'available',parcel_status:'available',qty_collected:0,collected_scans:0,consumed_items:0,session_items:0,issued_sessions:1,open_sessions:0};
+ expect(recoverablePhysical(physical)).toBe(true);
+ for(const patch of [{qty_collected:1},{collected_scans:1},{session_items:1},{open_sessions:1},{issued_sessions:2}])expect(recoverablePhysical({...physical,...patch})).toBe(false);
+});

@@ -682,7 +682,8 @@ async function main(env = process.env) {
     }
     if (pickup) {
       const reconciled=await reconcilePickup(db,r1);
-      requireProof(reconciled.state==='AVAILABLE_NO_SESSION','V44_R4_PICKUP_RECONCILE_REQUIRED');
+      const recovery=require('./v44-r4-pickup-credential').recoveryAllowed(env,r1);
+      requireProof(recovery?require('./v44-r4-pickup-credential').recoverablePhysical(reconciled.physical):reconciled.state==='AVAILABLE_NO_SESSION','V44_R4_PICKUP_RECONCILE_REQUIRED');
       // Generate the test customer's credential in-memory via the real boutique.
       requireProof(require('./v44-r4-pickup-credential').fixtureAllowed(env,r1),'V44_R4_PICKUP_OTP_FIXTURE_GUARD');
       browser=await chromium.launch({headless:true});
