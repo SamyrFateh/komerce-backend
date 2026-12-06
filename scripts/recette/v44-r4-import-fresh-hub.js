@@ -41,7 +41,8 @@ function main(env = process.env) {
   const body=(env.R4_ISSUE_BODY||'').trim();
   const match=env.R4_ISSUE_TITLE===PREFIX+'consolidate' ? /^hub_run: ([1-9][0-9]{4,19})\r?\nlogistics: [1-9][0-9]{0,14}\r?\npickup: [1-9][0-9]{0,14}\r?\ncash: [1-9][0-9]{0,14}$/.exec(body) : /^hub_run: ([1-9][0-9]{4,19})$/.exec(body);
   check(match, 'RUN_ID_REQUIRED');
-  const id = match[1], sha = env.GITHUB_SHA;
+  const id = match[1], sha = env.E2E_EXPECTED_DEPLOY_SHA;
+  check(/^[a-f0-9]{40}$/.test(sha || '') && (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1'), 'RUNTIME_SHA_GUARD');
   const base = '/repos/' + REPO + '/actions';
   const run = JSON.parse(gh(base + '/runs/' + id));
   const artifacts = JSON.parse(gh(base + '/runs/' + id + '/artifacts?per_page=100'));
