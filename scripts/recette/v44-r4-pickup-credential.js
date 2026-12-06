@@ -15,9 +15,29 @@ const {verifyMarkedG6Buyer,preseedG6BuyerOtp}=require('../../services/g6-staging
 const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PICKUP_'+code)};
+// Recovery is deliberately a separate owner-selected staging operation, pinned
+// to the one failed run which created a credential but did not hand over stock.
+function recoveryAllowed(env,checkpoint){
+ return env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup-recover'&&
+  env.G6_V44_R4_FRESH_SOURCE_RUN==='47665642481'&&checkpoint?.order_reference==='KYJGM48';
+}
+function recoverablePhysical(row){
+ return row.order_status==='available'&&row.parcel_status==='available'&&Number(row.qty_collected)===0&&
+  row.collected_scans===0&&row.consumed_items===0&&row.session_items===0&&row.issued_sessions===1&&row.open_sessions===0;
+}
+function recoverableSession(rows){
+ return rows.length===1&&rows[0].status==='ISSUED'&&rows[0].never_opened===true&&
+  rows[0].never_closed===true&&rows[0].attempts===0&&rows[0].items===0&&rows[0].from_failed_run===true;
+}
+async function liveSessions(db,buyerId,relaisId){
+ return (await db.query("SELECT s.id,s.status,s.opened_at IS NULL AND s.opened_by IS NULL AS never_opened,s.closed_at IS NULL AS never_closed,s.attempts,"+
+  "(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) AS items,"+
+  "s.created_at BETWEEN '2026-12-06T18:21:05Z'::timestamptz AND '2026-12-06T18:22:30Z'::timestamptz AS from_failed_run "+
+  "FROM pickup_client_sessions s WHERE s.user_id=$1 AND s.relais_id=$2 AND s.status IN ('ISSUED','OPEN')",[buyerId,relaisId])).rows;
+}
 function fixtureAllowed(env,checkpoint=null){
  const fresh=!!env.G6_V44_R4_FRESH_CHECKPOINT;
- const scoped=fresh ? env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup' &&
+ const scoped=fresh ? (env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup'||recoveryAllowed(env,checkpoint)) &&
   checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
   checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
   checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1') :
@@ -72,8 +92,15 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   [checkpoint.order_id,row.relais_id,row.user_id,checkpoint.order_reference])).rows;
  const buyer=buyers[0];
  check(buyers.length===1&&/^\+269\d{7}$/.test(buyer.phone||'')&&await verifyMarkedG6Buyer(db,buyer,env),'MARKED_BUYER_REQUIRED');
- const live=async executor=>(await executor.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')",[buyer.id,row.relais_id])).rows;
- check((await live(db)).length===0,'EXISTING_SESSION_RECONCILE');
+ const recovery=recoveryAllowed(env,checkpoint);
+ const live=executor=>liveSessions(executor,buyer.id,row.relais_id);
+ const previous=await live(db);
+ check(recovery?recoverableSession(previous):previous.length===0,'EXISTING_SESSION_RECONCILE');
+ const oldId=recovery?previous[0].id:null;
+ const guard=async executor=>{
+  const current=await live(executor);
+  return recovery?recoverableSession(current)&&current[0].id===oldId:current.length===0;
+ };
  await runtime();
  const otp=String(randomInt(100000,1000000));
  // The only SQL write exception is the already-established, guarded OTP test fixture.
@@ -85,7 +112,7 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   check(defaults.rows[0]?.default_transaction_read_only==='on','OTP_DEFAULT_READ_ONLY_REQUIRED');
   await connection.query('BEGIN READ WRITE');
   try{
-   check((await live(connection)).length===0,'EXISTING_SESSION_RECONCILE');
+   check(await guard(connection),'EXISTING_SESSION_RECONCILE');
    await preseedG6BuyerOtp(connection,{buyer,phone:buyer.phone,code:otp,env});
    await connection.query('COMMIT');
   }catch(error){await connection.query('ROLLBACK').catch(()=>{});throw error}
@@ -137,17 +164,25 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   stage='WITHDRAWAL_SCOPE';
   const relays=await page.request.get('/api/pickup/client-session/relays'),data=await relays.json();
   const scope=data.relays?.filter(r=>r.relais_id===row.relais_id)||[];
-  check(relays.ok()&&scope.length===1&&scope[0].available===1&&scope[0].orders===1&&(await live(db)).length===0,'CLIENT_WITHDRAWAL_SCOPE');
+  check(relays.ok()&&scope.length===1&&scope[0].available===1&&scope[0].orders===1&&await guard(db),'CLIENT_WITHDRAWAL_SCOPE');
   stage='WITHDRAWAL_NAVIGATION';
   await openWithdrawalScreen(page,row.relais_id);
   stage='WITHDRAWAL_SCREEN';
+  await runtime();
+  check(await guard(db),'EXISTING_SESSION_RECONCILE');
+  if(recovery){const state=await require('./v44-r4-m01-checkpoint').reconcilePickup(db,checkpoint);check(recoverablePhysical(state.physical),'RECOVERY_PHYSICAL_DRIFT');}
   const {response,code}=await firstWithdrawalCredential(page,row.relais_id);
   const issued=await response.json();
   check(response.status()===201&&issued.code===code&&/^[A-HJ-NP-Z2-9]{8}$/.test(code)&&sent.size===3&&blocked.length===0,'CREDENTIAL_ISSUE_DRIFT');
   stage='CREDENTIAL_READBACK';
   const rows=(await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",
    [buyer.id,row.relais_id,createHash('sha256').update(code).digest('hex')])).rows;
-  check(rows.length===1&&isDeepStrictEqual(await live(db),rows),'CREDENTIAL_PG_SCOPE');
+  const current=await live(db);
+  check(rows.length===1&&current.length===1&&current[0].id===rows[0].id&&current[0].status==='ISSUED','CREDENTIAL_PG_SCOPE');
+  if(recovery){
+   const old=(await db.query("SELECT status,opened_at IS NULL AND opened_by IS NULL AS never_opened,closed_at IS NOT NULL AS closed,(SELECT count(*)::int FROM pickup_client_session_items i WHERE i.session_id=s.id) AS items FROM pickup_client_sessions s WHERE id=$1 AND user_id=$2 AND relais_id=$3",[oldId,buyer.id,row.relais_id])).rows;
+   check(rows[0].id!==oldId&&old.length===1&&old[0].status==='REVOKED'&&old[0].never_opened===true&&old[0].closed===true&&old[0].items===0,'RECOVERY_REVOCATION_NOT_PROVEN');
+  }
   await runtime();
   return code;
  }finally{await ctx.close()}
@@ -158,4 +193,4 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   throw Error('V44_R4_PICKUP_CREDENTIAL_STAGE_'+stage);
  }
 }
-module.exports={issue,fixtureAllowed,openWithdrawalScreen,firstWithdrawalCredential};
+module.exports={issue,fixtureAllowed,openWithdrawalScreen,firstWithdrawalCredential,recoveryAllowed,recoverablePhysical,recoverableSession};
