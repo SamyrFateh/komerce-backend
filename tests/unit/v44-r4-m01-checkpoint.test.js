@@ -494,3 +494,23 @@ test('R4 buyer reaches the exact withdrawal card through the real desktop naviga
  await expect(openWithdrawalScreen(page,id(1),click)).rejects.toThrow('WITHDRAWAL_NAV_AMBIGUOUS');
  expect(click).toHaveBeenCalledTimes(1);
 });
+
+test('R4 first withdrawal does not wait for a nonexistent old code and clicks exactly once',async()=>{
+ const {firstWithdrawalCredential}=require('../../scripts/recette/v44-r4-pickup-credential');
+ const response={status:()=>200};
+ const codeEl={count:jest.fn().mockResolvedValue(0),waitFor:jest.fn().mockResolvedValue(undefined),getAttribute:jest.fn().mockResolvedValue('ABCDEFGH')};
+ const button={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined),isEnabled:jest.fn().mockResolvedValue(true),click:jest.fn().mockResolvedValue(undefined)};
+ const qr={waitFor:jest.fn().mockResolvedValue(undefined)};
+ const card={count:jest.fn().mockResolvedValue(1),locator:jest.fn(s=>({'[data-withdrawal-code]':codeEl,'button.k-withdrawal-action':button,'img.k-withdrawal-qr':qr})[s])};
+ const page={locator:jest.fn().mockReturnValue(card),waitForResponse:jest.fn().mockResolvedValue(response)};
+ await expect(firstWithdrawalCredential(page,id(1))).resolves.toEqual({response,code:'ABCDEFGH'});
+ expect(button.click).toHaveBeenCalledTimes(1);
+ expect(codeEl.getAttribute).toHaveBeenCalledTimes(1);
+ expect(button.click.mock.invocationCallOrder[0]).toBeLessThan(codeEl.getAttribute.mock.invocationCallOrder[0]);
+ codeEl.count.mockResolvedValue(1);
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_FIRST_ISSUE_REQUIRED');
+ expect(button.click).toHaveBeenCalledTimes(1);
+ codeEl.count.mockResolvedValue(0);page.waitForResponse.mockRejectedValueOnce(Error('timeout'));
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_NOT_OBSERVED_RECONCILE');
+ expect(button.click).toHaveBeenCalledTimes(2);
+});

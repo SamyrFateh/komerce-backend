@@ -13,7 +13,6 @@ const {randomInt,createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const {verifyMarkedG6Buyer,preseedG6BuyerOtp}=require('../../services/g6-staging-buyer-identity-guard');
 const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
-const {credentialFor}=require('./canonical/v35-pickup-session');
 const BASE='https://komerce-backend-production.up.railway.app';
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PICKUP_'+code)};
 function fixtureAllowed(env,checkpoint=null){
@@ -40,6 +39,26 @@ async function openWithdrawalScreen(page,relaisId,click=humanClick){
  const card=page.locator('#k-track-view [data-withdrawal-relay="'+relaisId+'"]');
  await card.waitFor({state:'visible',timeout:25000});
  check(await card.count()===1,'WITHDRAWAL_CARD_AMBIGUOUS');
+}
+// First issue only: a missing prior code is expected, not a locator to wait on.
+async function firstWithdrawalCredential(page,relaisId){
+ const card=page.locator('#k-track-view [data-withdrawal-relay="'+relaisId+'"]');
+ const codeEl=card.locator('[data-withdrawal-code]');
+ const button=card.locator('button.k-withdrawal-action');
+ check(await card.count()===1&&await codeEl.count()===0&&await button.count()===1,'WITHDRAWAL_FIRST_ISSUE_REQUIRED');
+ await button.waitFor({state:'visible',timeout:15000});
+ check(await button.isEnabled(),'WITHDRAWAL_BUTTON_DISABLED');
+ const pending=page.waitForResponse(r=>r.url()===BASE+'/api/pickup/client-session/credential'&&r.request().method()==='POST',{timeout:30000}).catch(()=>null);
+ // One native click only; never retry the issuance after an uncertain result.
+ try{await button.click({timeout:15000});}catch(_){throw Error('V44_R4_PICKUP_WITHDRAWAL_CLICK_RECONCILE');}
+ const response=await pending;
+ check(!!response,'WITHDRAWAL_POST_NOT_OBSERVED_RECONCILE');
+ check(response.status()===200,'WITHDRAWAL_POST_REJECTED_RECONCILE');
+ await codeEl.waitFor({state:'visible',timeout:20000}).catch(()=>{throw Error('V44_R4_PICKUP_WITHDRAWAL_CODE_NOT_VISIBLE_RECONCILE');});
+ const code=await codeEl.getAttribute('data-withdrawal-code',{timeout:2000});
+ const qr=card.locator('img.k-withdrawal-qr');
+ await qr.waitFor({state:'visible',timeout:10000}).catch(()=>{throw Error('V44_R4_PICKUP_WITHDRAWAL_QR_NOT_VISIBLE_RECONCILE');});
+ return {response,code};
 }
 async function issue({env,db,browser,row,checkpoint,runtime}){
  let stage='MARKED_BUYER';
@@ -121,8 +140,7 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   stage='WITHDRAWAL_NAVIGATION';
   await openWithdrawalScreen(page,row.relais_id);
   stage='WITHDRAWAL_SCREEN';
-  const pending=page.waitForResponse(r=>r.url()===BASE+'/api/pickup/client-session/credential'&&r.request().method()==='POST',{timeout:30000});
-  const [response,code]=await Promise.all([pending,credentialFor(page,row.relais_id,null,'KM')]);
+  const {response,code}=await firstWithdrawalCredential(page,row.relais_id);
   const issued=await response.json();
   check(response.status()===200&&issued.code===code&&/^[A-HJ-NP-Z2-9]{8}$/.test(code)&&sent.size===3&&blocked.length===0,'CREDENTIAL_ISSUE_DRIFT');
   stage='CREDENTIAL_READBACK';
@@ -139,4 +157,4 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   throw Error('V44_R4_PICKUP_CREDENTIAL_STAGE_'+stage);
  }
 }
-module.exports={issue,fixtureAllowed,openWithdrawalScreen};
+module.exports={issue,fixtureAllowed,openWithdrawalScreen,firstWithdrawalCredential};
