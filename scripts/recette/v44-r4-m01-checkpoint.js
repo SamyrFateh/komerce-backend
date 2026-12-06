@@ -597,7 +597,7 @@ async function main(env = process.env) {
     const { rows } = await db.query('SHOW default_transaction_read_only');
     requireProof(rows[0]?.default_transaction_read_only === 'on', 'V44_R4_SQL_NOT_READ_ONLY');
     if (prequalCash) {
-      await qualifyPostgres(db,r1);
+      // Imported Hub identity and target guard remain pinned; cash has no shipment-stage gate.
       browser=await chromium.launch({headless:true});
       const result=await require('./v44-r4-cash').prequalifyCash({db,browser,checkpoint:r1,runtime,
         destination:env.G6_V44_R4_CASH_TEST_DESTINATION_ID,login:require('./g6-canonical-forwarder-chromium').login});

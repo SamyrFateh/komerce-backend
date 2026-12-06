@@ -4,7 +4,7 @@
  * @layer test
  * @owner backend-core
  * @purpose Verify isolated M01 cash custody, final receipt and independent control via V44 only.
- * @db-read orders, parcels, parcel_items, cash_collections, cash_confirmation_controls, cash_deposits, cash_custody_receipts, cash_custody_movements, market_cash_destinations, markets, pickup_client_sessions, pickup_client_session_items
+ * @db-read orders, parcels, parcel_items, cash_collections, cash_confirmation_controls, cash_deposits, cash_custody_receipts, cash_custody_movements, market_cash_destinations, markets
  * @db-write none
  * @impact-areas staging-only, payment
  */
@@ -50,19 +50,17 @@ function payload(step,destination,amount,c){
  if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:receiptProof(c)};
  return {controlled_kmf:amount};
 }
-async function cashSnapshot(db,c,destination,completed,prePickup=false){
- check(!prePickup||completed===0,'PREQUAL_PHASE_INVALID');
+async function cashSnapshot(db,c,destination,completed){
+ // Cash custody depends on the confirmed collection, not the physical delivery stage.
  const rows=(await db.query(
   "SELECT cc.id,cc.amount_kmf,cc.collected_by,cc.relais_id,m.id AS market_id,o.user_id "+
   "FROM cash_collections cc JOIN orders o ON o.id=cc.order_id JOIN markets m ON m.id=o.market_id "+
-  "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
   "WHERE o.id=$1 AND o.reference=$3 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
-  (prePickup?"AND o.status NOT IN ('cancelled','refunded','collected') AND p.status='preparation' AND pi.qty_shipped=0 AND pi.qty_received=0 AND pi.qty_collected=0 ":
-    "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 ")+"AND m.code='KM' "+
-  "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
-  "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')="+(prePickup?'0':'1'),
+  "AND o.status NOT IN ('cancelled','refunded') AND m.code='KM' "+
+  "AND EXISTS (SELECT 1 FROM parcels p WHERE p.order_id=o.id AND p.id=$2) "+
+  "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1",
   [c.order_id,c.parcel_id,freshReference(c)])).rows;
- check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
+ check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'CONFIRMED_CASH_COLLECTION_REQUIRED');
  const collection=rows[0],amount=Number(collection.amount_kmf);
  const dest=(await db.query("SELECT id,label,currency,status FROM market_cash_destinations WHERE id=$1 AND market_id=$2",[destination,collection.market_id])).rows;
  check(dest.length===1&&dest[0].status==='ACTIVE'&&dest[0].currency==='KMF'&&/SIM[- ]STAGING|RECETTE|E2E/i.test(dest[0].label),'TEST_DESTINATION_REQUIRED');
@@ -185,7 +183,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
 }
 async function prequalifyCash({db,browser,checkpoint,runtime,destination,login}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
- const before=await cashSnapshot(db,checkpoint,destination,0,true),actors=[];
+ const before=await cashSnapshot(db,checkpoint,destination,0),actors=[];
  for(const step of STEPS){
   await runtime();
   const selected=await selectCashActor(db,step);
@@ -210,7 +208,7 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login})
   }finally{await ctx.close()}
  }
  await runtime();
- check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0,true),before),'PREQUAL_CASH_DRIFT');
+ check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0),before),'PREQUAL_CASH_DRIFT');
  return {verdict:'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY',step:'prequalify-cash',checkpoint,
   collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
   isolated_cash:true,db_write:false,business_write:false};

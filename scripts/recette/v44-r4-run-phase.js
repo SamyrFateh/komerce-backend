@@ -25,9 +25,9 @@ const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PHASE_'+code)};
 function plan(title){
  check(typeof title==='string'&&(title.startsWith(PREFIX)||title.startsWith(FRESH_PREFIX)),'TITLE_INVALID');
  const phase=title.slice(title.startsWith(FRESH_PREFIX)?FRESH_PREFIX.length:PREFIX.length);
- if(phase==='logistics')return ['prequalify-cash',...LOGISTICS];
+ if(phase==='logistics')return LOGISTICS.slice();
  if(phase==='prequalify-cash')return [phase];
- if(phase==='cash')return CASH.slice();
+ if(phase==='cash')return ['prequalify-cash',...CASH];
  check(MODES.includes(phase),'MODE_INVALID');
  return [phase];
 }
@@ -78,7 +78,7 @@ function main(env=process.env){
  env=scope.env;
  // Reject missing campaign inputs before any logistics write. The date is a
  // declared simulation fixture, not a real customs arrival timestamp.
- if(modes.some(m=>m==='prequalify-cash'||m.startsWith('customs-')||m==='relay-receipt')){
+ if(modes.some(m=>m.startsWith('customs-')||m==='relay-receipt')){
   check(/^\d{4}-\d{2}-\d{2}$/.test(env.G6_V44_R4_CUSTOMS_DATE||'')&&
    Number.isFinite(Date.parse(env.G6_V44_R4_CUSTOMS_DATE))&&
    new Date(env.G6_V44_R4_CUSTOMS_DATE).toISOString().slice(0,10)===env.G6_V44_R4_CUSTOMS_DATE,'CUSTOMS_DATE_REQUIRED');

@@ -44,7 +44,7 @@ function manifestProofs({manifest,proofs,phase,runId,sha,checkpoint,scope=null})
  return proofs;
 }
 function chain(logistics,pickup,cash){
- const pre=logistics['prequalify-cash'],relay=logistics['relay-receipt'],hand=pickup.pickup;
+ const pre=cash['prequalify-cash'],relay=logistics['relay-receipt'],hand=pickup.pickup;
  const a=cash['cash-declare'],b=cash['cash-receive'],c=cash['cash-control'];
  check(pre.isolated_cash===true&&pre.db_write===false&&pre.business_write===false&&
   pre.actors?.length===3&&new Set(pre.actors.map(x=>x.id)).size===3&&
@@ -82,6 +82,12 @@ function importPhase(phase,id,sha,dir,owner,scope,workflowSha=sha){
  const manifest=read('manifest.json'),proofs=Object.fromEntries(plan(FRESH_PREFIX+phase).map(mode=>[mode,read(mode+'.json')]));
  return {manifest,proofs,runId:id,sha,phase,artifact_id:art.id,digest:art.digest,created_at:run.created_at,updated_at:run.updated_at};
 }
+// Cash may run before logistics, between logistics and pickup, or after pickup.
+function checkPhaseOrder(parts){
+ check(parts.length===3&&parts.every(p=>Number.isFinite(Date.parse(p.created_at))&&Number.isFinite(Date.parse(p.updated_at))&&
+  Date.parse(p.created_at)<=Date.parse(p.updated_at))&&
+  Date.parse(parts[0].updated_at)<=Date.parse(parts[1].created_at),'RUN_ORDER_DRIFT');
+}
 function main(env=process.env){
  check(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&
  env.GITHUB_RUN_ATTEMPT==='1'&&env.R4_ISSUE_TITLE===FRESH_PREFIX+'consolidate'&&(env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1')&&
@@ -95,8 +101,7 @@ function main(env=process.env){
  const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'v44-r4-import-'));
  try{
   const parts=PHASES.map(phase=>importPhase(phase,runs[phase],sha,temp,env.GITHUB_REPOSITORY_OWNER,scope,env.GITHUB_SHA));
-  check(parts.every((p,i)=>Number.isFinite(Date.parse(p.created_at))&&Number.isFinite(Date.parse(p.updated_at))&&
-   (!i||Date.parse(parts[i-1].updated_at)<=Date.parse(p.created_at))),'RUN_ORDER_DRIFT');
+  checkPhaseOrder(parts);
   const [logistics,pickup,cash]=parts.map(p=>manifestProofs({...p,checkpoint,scope}));
   const result=chain(logistics,pickup,cash);
   const out={schema:'komerce-v44-r4-consolidation/1',verdict:'V44_R4_M01_EVIDENCE_CONSOLIDATED_REVIEW_REQUIRED',
@@ -112,4 +117,4 @@ function main(env=process.env){
 if(require.main===module){
  try{main()}catch(e){console.error(/^V44_R4_[A-Z0-9_]+$/.test(e.message)?e.message:'V44_R4_CONSOLIDATE_IMPORT_FAILED');process.exitCode=1}
 }
-module.exports={parseRuns,manifestProofs,chain};
+module.exports={parseRuns,manifestProofs,chain,checkPhaseOrder};
