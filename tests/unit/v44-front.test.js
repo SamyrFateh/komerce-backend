@@ -68,6 +68,7 @@ describe('V44 staging entry', () => {
     }
     expect(policy).toContain(scriptHash("kmOpenDomain('operations')"));
     expect(policy).toContain(scriptHash("changePage('hub')"));
+    expect(policy).toContain(scriptHash("slTab('sources')"));
     expect(result.headers['cache-control']).toBe('private, no-store');
     let recovered = Buffer.from(result.text);
     for (const insertion of injections) {

@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
+      NODE_ENV: test
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}

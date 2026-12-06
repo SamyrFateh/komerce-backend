@@ -59,6 +59,7 @@ function v44Policy(frozen, previous = '') {
   // These are the concrete handler values emitted by the frozen navigation templates.
   handlers.push(...DOMAINS.map(id => "kmOpenDomain('" + id + "')"),
     ...DESTINATIONS.map(id => "changePage('" + id + "')"),
+    ...['overview', 'sources', 'passages', 'candidates', 'portfolio'].map(id => "slTab('" + id + "')"),
     ...['En transit', 'En douane', 'Manifestes & preuves', 'Coûts documentés']
       .map(label => "chooseTab('" + label + "')"));
   const directives = String(previous || "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors 'none'")
