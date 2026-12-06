@@ -298,6 +298,29 @@
         root.replaceChildren(frame);
         return;
       }
+      if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
+        const candidates = sl.tab === 'candidates';
+        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        status.textContent = 'Chargement…';
+        fetch('/api/admin/workspaces/sourcing', {
+          credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+        }).then(response => {
+          if (!response.ok) throw new Error('Lecture Sourcing indisponible.');
+          return response.json();
+        }).then(payload => {
+          if (!root.isConnected) return;
+          const rows = candidates ? payload?.candidates : payload?.suppliers;
+          if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
+          const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
+          const values = rows.map(row => candidates
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
+          root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+        }).catch(() => {
+          if (root.isConnected) status.textContent = 'Lecture Sourcing indisponible ou accès refusé.';
+        });
+        return;
+      }
       if (sl.tab !== 'sources' || sl.view) {
         status.textContent = pending;
         return;
