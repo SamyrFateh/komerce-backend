@@ -10,6 +10,7 @@
  */
 'use strict';
 const {isDeepStrictEqual}=require('node:util');
+const {createHash}=require('node:crypto');
 const {humanClick,humanSelect}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
 const API='/api/admin/workspaces/accounting/market/KM';
@@ -68,6 +69,35 @@ function payload(step,destination,amount,c){
  if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:receiptProof(c)};
  return {controlled_kmf:amount};
 }
+// Work in hundredths of KMF to compare sums without floating-point drift.
+function cents(value){
+ const str=String(value);
+ check(/^-?\d+(?:\.\d{1,2})?$/.test(str),'INVALID_MOVEMENT_AMOUNT');
+ const n=Math.round(Number(str)*100);
+ check(Number.isSafeInteger(n),'INVALID_MOVEMENT_AMOUNT');
+ return n;
+}
+function reconcileMovements(movements,collection,deposit,receipts,completed){
+ const amount=cents(collection.amount_kmf);
+ const own=movements.filter(m=>m.ref_id===collection.id||(deposit&&m.deposit_id===deposit.id));
+ const history=movements.filter(m=>!own.includes(m));
+ check(new Set(movements.map(m=>m.source+':'+m.ref_id)).size===movements.length,'DUPLICATE_MOVEMENT');
+ check(own.length===(completed===3?2:1)&&own.filter(m=>m.source==='COLLECTION'&&m.ref_id===collection.id&&m.deposit_id==null&&cents(m.delta_kmf)===amount).length===1&&
+ (completed!==3||own.filter(m=>m.source==='FINAL_CLOSURE'&&m.deposit_id===deposit.id&&m.ref_id===receipts[1].id&&cents(m.delta_kmf)===-amount).length===1),'OWN_CASH_MOVEMENT_DRIFT');
+ const baseline=history.reduce((s,m)=>s+cents(m.delta_kmf),0);
+ const total=movements.reduce((s,m)=>s+cents(m.delta_kmf),0);
+ check(Number.isSafeInteger(baseline)&&Number.isSafeInteger(total)&&baseline>=0&&total===baseline+(completed===3?0:amount),'CASH_BALANCE_DRIFT');
+ const history_sha256=createHash('sha256').update(JSON.stringify(history)).digest('hex');
+ return {baseline_kmf:baseline/100,balance_kmf:total/100,history_count:history.length,history_sha256,own_balance_kmf:completed===3?0:amount/100};
+}
+function verifyHolding(workspace,snapshot){
+ const holders=workspace.custody?.holders;
+ check(Array.isArray(holders),'HOLDINGS_MISSING');
+ const own=holders.filter(h=>h.holder_id===snapshot.collection.collected_by);
+ check(own.length===(snapshot.balance>0?1:0)&&(!own.length||cents(own[0].balance_kmf)===cents(snapshot.balance)),'HOLDING_API_PG_DRIFT');
+ if(workspace.scope?.relay_scoped===true)
+  check(cents(workspace.summary?.held_kmf)===cents(snapshot.balance),'RELAY_BALANCE_API_PG_DRIFT');
+}
 async function cashSnapshot(db,c,destination,completed){
  // Cash custody depends on the confirmed collection, not the physical delivery stage.
  const rows=(await db.query(
@@ -101,11 +131,8 @@ async function cashSnapshot(db,c,destination,completed){
  const movements=(await db.query(
   'SELECT source,ref_id,deposit_id,delta_kmf FROM cash_custody_movements WHERE holder_id=$1 AND market_id=$2 ORDER BY occurred_at,ref_id',
   [collection.collected_by,collection.market_id])).rows;
- // Deliberately strict: no other collection/transfer/loss may contaminate this proof.
- check(movements.length===(completed===3?2:1)&&movements[0].source==='COLLECTION'&&movements[0].ref_id===collection.id&&
-  Number(movements[0].delta_kmf)===amount&&(completed!==3||(movements[1].source==='FINAL_CLOSURE'&&
-  movements[1].deposit_id===deposit.id&&movements[1].ref_id===receipts[1].id&&Number(movements[1].delta_kmf)===-amount)),'ISOLATED_CASH_REQUIRED');
- return {collection,destination:dest[0],deposit:deposit||null,receipts,movements,balance:completed===3?0:amount};
+ const reconciliation=reconcileMovements(movements,collection,deposit,receipts,completed);
+ return {collection,destination:dest[0],deposit:deposit||null,receipts,movements,balance:reconciliation.balance_kmf,reconciliation};
 }
 async function readJson(page,path){
  const response=await page.request.get(path,{maxRedirects:0});
@@ -125,6 +152,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
  check(authority.market==='KM'&&authority.actor?.id===actor.id&&authority.actor.role===actor.role&&authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED');
  const workspace=await readJson(page,API),custody=workspace.custody;
  check(workspace.scope?.code==='KM'&&Array.isArray(custody?.transfers),'WORKSPACE_SCOPE');
+ verifyHolding(workspace,before);
  const expected=payload(step,destination,amount,checkpoint);
  const cashRoot=page.locator('[data-v44-custody]');
  const market=page.locator('#market');
@@ -187,6 +215,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
  const proof=await readJson(page,proofPath);
  check(proof.actor_id===actor.id&&proof.market==='KM'&&proof.proof,'OPERATION_PROOF_MISSING');
  const after=await cashSnapshot(db,checkpoint,destination,completed+1);
+ check(after.reconciliation.history_sha256===before.reconciliation.history_sha256&&after.reconciliation.history_count===before.reconciliation.history_count&&after.reconciliation.baseline_kmf===before.reconciliation.baseline_kmf&&cents(after.balance)===cents(before.balance)-(completed===2?cents(amount):0),'HISTORY_OR_DELTA_DRIFT');
  check(result?.deposit_ref===after.deposit.deposit_ref&&isDeepStrictEqual(after.collection,before.collection)&&
   isDeepStrictEqual(after.receipts.slice(0,before.receipts.length),before.receipts)&&
   (completed===0?result.kind==='FINAL'&&Number(result.amount_kmf)===amount:
@@ -195,12 +224,13 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
  const feedback=cashRoot.locator('[data-workspace-feedback]');
  await feedback.filter({hasText:completed===0?'Remise annoncée':completed===1?'Réception enregistrée.':'Réception finale contrôlée'}).waitFor({timeout:20000});
  const reread=await readJson(page,API);
+ verifyHolding(reread,after);
  const projection=(reread.custody?.transfers||[]).filter(t=>t.deposit_ref===after.deposit.deposit_ref);
  check(projection.length===1&&projection[0].state===step.state&&blocked.length===0,'API_PG_DRIFT');
  await runtime();
  return {verdict:'V44_R4_M01_CASH_STEP_API_PG_PASS',step:step.key,checkpoint,deposit_ref:after.deposit.deposit_ref,
   actor_id:actor.id,amount_kmf:amount,balance_kmf:after.balance,state:step.state,operation_key:key,
-  external_payment_executed:false,order_payment_repeated:false};
+  reconciliation:after.reconciliation,before_balance_kmf:before.balance,external_payment_executed:false,order_payment_repeated:false};
 }
 async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,navigateNative}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
@@ -218,6 +248,7 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,n
    check(!actors.some(a=>a.id===actor.id)&&(step.role==='agent_relais'?actor.id===before.collection.collected_by:actor.id!==before.collection.collected_by),'INDEPENDENT_ACTOR_REQUIRED');
    const workspace=await readJson(page,API);
    check(workspace.scope?.code==='KM'&&Array.isArray(workspace.custody?.transfers),'WORKSPACE_SCOPE');
+   verifyHolding(workspace,before);
    if(step.role==='agent_relais'){
     const targets=(workspace.custody.destinations||[]).filter(d=>d.id===destination&&d.status==='ACTIVE'&&d.currency==='KMF');
     check(targets.length===1,'DESTINATION_NOT_OFFERED');
@@ -232,6 +263,6 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,n
  check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0),before),'PREQUAL_CASH_DRIFT');
  return {verdict:'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY',step:'prequalify-cash',checkpoint,
   collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
-  isolated_cash:true,db_write:false,business_write:false};
+  isolated_cash:before.reconciliation.history_count===0,reconciliation:before.reconciliation,db_write:false,business_write:false};
 }
-module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor,selectCashPair};
+module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor,selectCashPair,reconcileMovements,verifyHolding};

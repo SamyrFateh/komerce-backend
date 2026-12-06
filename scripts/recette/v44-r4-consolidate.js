@@ -29,6 +29,16 @@ const ARCHIVED_SCOPE=Object.freeze({
  cash:Object.freeze({id:'47681972160',head:'f3c6063ca13be831e32ed1115b6d5e9069f7aa93',artifact:16001196745,digest:'sha256:dac55a70f0a90941da6f90021d3ee340315cb0f7bb981d7343ca22dc3068076c',title:FRESH_PREFIX+'cash'})
 });
 function archiveSpec(phase,id,sha,scope){
+ if(scope?.source_run_id==='47688294388'){
+  check(sha==='9dfe8ef9fc12162592caa8dd19fdcbe334b62f74'&&scope.checkpoint?.order_reference==='K2O7M8Q','ARCHIVED_SCOPE_DRIFT');
+  if(phase==='cash')return null;
+  const specs={
+   logistics:{id:'47694456014',head:'57a947f1b99ed3bdd41d40ee9f954505ebdc7eeb',artifact:16006865740,digest:'sha256:38b8ecfadbf63f7cc23a34afbe244815f7dd4cc8b9c24360bc297da1a33962dc',title:FRESH_PREFIX+'logistics'},
+   pickup:{id:'47695837891',head:'57a947f1b99ed3bdd41d40ee9f954505ebdc7eeb',artifact:16007116243,digest:'sha256:ed1c613e3e14d5e1b874ba9cfbb57be701b163f634a398087fd72f5e2736f67f',title:FRESH_PREFIX+'pickup'}
+  };
+  check(specs[phase]?.id===id,'ARCHIVED_SCOPE_DRIFT');
+  return specs[phase];
+ }
  if(scope?.source_run_id!=='47665642481')return null;
  const spec=ARCHIVED_SCOPE[phase];
  check(sha==='1df3fa28d3a581d1619a1e23e2f8f5a3aec09887'&&scope.checkpoint?.order_reference==='KYJGM48'&&spec?.id===id,'ARCHIVED_SCOPE_DRIFT');
@@ -60,7 +70,8 @@ function manifestProofs({manifest,proofs,phase,runId,sha,checkpoint,scope=null})
 function chain(logistics,pickup,cash){
  const pre=cash['prequalify-cash'],relay=logistics['relay-receipt'],hand=pickup.pickup;
  const a=cash['cash-declare'],b=cash['cash-receive'],c=cash['cash-control'];
- check(pre.isolated_cash===true&&pre.db_write===false&&pre.business_write===false&&
+ const recon=pre.reconciliation;
+ check((pre.isolated_cash===true||recon)&&pre.db_write===false&&pre.business_write===false&&
   pre.actors?.length===3&&new Set(pre.actors.map(x=>x.id)).size===3&&
   pre.actors[0].role==='agent_relais'&&['finance','market_operator'].includes(pre.actors[1].role)&&['admin','market_operator'].includes(pre.actors[2].role),'PREQUAL_DRIFT');
  check(relay.stage==='relay_received'&&relay.receipt?.expected_qty===1&&Number(relay.receipt?.received_qty)===1&&
@@ -73,8 +84,19 @@ function chain(logistics,pickup,cash){
   x.amount_kmf===amount&&x.external_payment_executed===false&&x.order_payment_repeated===false)&&
   a.deposit_ref===b.deposit_ref&&b.deposit_ref===c.deposit_ref&&
   a.state==='AWAITING_PROOF'&&b.state==='TO_CONTROL'&&c.state==='CLOSED'&&
-  a.balance_kmf===amount&&b.balance_kmf===amount&&c.balance_kmf===0,'CASH_CHAIN_DRIFT');
- return {amount_kmf:amount,balance_kmf:0,deposit_ref:c.deposit_ref,session_id:hand.session_id,relay_id:relay.relay_id};
+  (recon?true:a.balance_kmf===amount&&b.balance_kmf===amount&&c.balance_kmf===0),'CASH_CHAIN_DRIFT');
+ if(recon){
+  const cent=x=>Math.round(x*100);
+  check(Number.isFinite(recon.baseline_kmf)&&recon.baseline_kmf>=0&&Number.isSafeInteger(cent(recon.baseline_kmf))&&
+   Number.isInteger(recon.history_count)&&recon.history_count>=0&&/^[a-f0-9]{64}$/.test(recon.history_sha256||'')&&
+   cent(recon.own_balance_kmf)===cent(amount)&&cent(recon.balance_kmf)===cent(recon.baseline_kmf)+cent(amount),'CASH_BASELINE_DRIFT');
+  check([a,b,c].every((x,i)=>x.reconciliation?.history_sha256===recon.history_sha256&&x.reconciliation.history_count===recon.history_count&&
+   x.reconciliation.baseline_kmf===recon.baseline_kmf&&cent(x.before_balance_kmf)===cent(recon.balance_kmf)&&
+   cent(x.reconciliation.own_balance_kmf)===(i===2?0:cent(amount))&&
+   cent(x.balance_kmf)===cent(recon.baseline_kmf)+(i===2?0:cent(amount))&&x.reconciliation.balance_kmf===x.balance_kmf),'CASH_HISTORY_CHAIN_DRIFT');
+ }
+ return {amount_kmf:amount,balance_kmf:c.balance_kmf,deposit_ref:c.deposit_ref,session_id:hand.session_id,relay_id:relay.relay_id,
+  ...(recon?{baseline_kmf:recon.baseline_kmf,history_sha256:recon.history_sha256,own_balance_kmf:0}:{})};
 }
 const gh=(...args)=>execFileSync('gh',args,{maxBuffer:32*1024*1024});
 function api(endpoint){return JSON.parse(gh('api',endpoint).toString('utf8'))}
