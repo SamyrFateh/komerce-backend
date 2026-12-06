@@ -281,6 +281,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     throw Error('G6_V44_CASH_PROOF_REQUIRED');
    if(stageId==='HUB_PO'&&(data.ui_generation!=='v44-r0'||data.po_preparation_scope!=='ORDER_ONLY'))
     throw Error('G6_V44_HUB_PO_PROOF_REQUIRED');
+   if(stageId==='HUB_COMMITMENT'&&data.ui_generation!=='v44-r0')
+    throw Error('G6_V44_HUB_COMMITMENT_PROOF_REQUIRED');
   }
   if(stageId==='BUYER'){
    if(data.verdict!=='G6_P2_REAL_OTP_CHROMIUM_ORDER_CREATED_NO_EXTERNAL_EFFECTS'||
@@ -682,7 +684,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeStage:async({stageId,context})=>{
    if(![...DOWNSTREAM_M01,...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(stageId))
     throw Error('G6_DYNAMIC_DOWNSTREAM_STAGE_NOT_MIGRATED_'+stageId);
-   if(env.G6_V44_M01_NATIVE==='1'&&!['RELAY_CASH','HUB_PO'].includes(stageId))
+   if(env.G6_V44_M01_NATIVE==='1'&&!['RELAY_CASH','HUB_PO','HUB_COMMITMENT'].includes(stageId))
     throw Error('G6_V44_STAGE_NOT_YET_NATIVE_'+stageId);
    if(!stageProofs.has('BUYER'))throw Error('G6_DYNAMIC_BUYER_CHECKPOINT_MISSING');
    await attestedRuntime(context);

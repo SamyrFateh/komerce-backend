@@ -19,6 +19,7 @@ const {observe,fullError}=require("./canonical/observability");let OBS=null;
 const {startTraceAfterAuth}=require('./canonical/observability');
 const {humanGoto,humanClick,humanFill,humanSelect,humanCheck,humanPress}=require('./canonical/actors/human-gestures');
 const env=process.env;
+const V44=env.G6_V44_M01_NATIVE==='1';
 const {loadIndicativeBudget}=require('./canonical/g6-manual-hub-staging-budget');
 const {loadManifest}=require('./canonical/manifest-loader');
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -70,6 +71,7 @@ async function login(browser,prefix,{readOnly=false,allowedWrites=['authorize-co
  check(email&&password,'G6_COMMITMENT_IDENTITY_MISSING_'+prefix);
  const ctx=await browser.newContext({viewport:{width:1440,height:900},baseURL:ORIGIN});
  const page=await ctx.newPage(),blocked=[];
+ const sent=new Set();
  page.on('dialog',dialog=>dialog.accept());
  await page.route('**/*',route=>{
   const req=route.request(),url=new URL(req.url());
@@ -77,11 +79,14 @@ async function login(browser,prefix,{readOnly=false,allowedWrites=['authorize-co
   const allowed=url.origin===ORIGIN&&req.method()==='POST'&&(
    url.pathname==='/api/auth/login'||
    (!readOnly&&allowedWrites.some(action=>url.pathname==='/api/purchasing/po/'+env.G6_CANONICAL_PO_ID+'/'+action)));
-  if(allowed)return route.continue();
+  if(allowed&&(!V44||!sent.has(url.pathname))){
+   sent.add(url.pathname);
+   return route.continue();
+  }
   blocked.push({method:req.method(),path:url.pathname});
   return route.abort('blockedbyclient');
  });
- await humanGoto(page,'/login.html?next='+encodeURIComponent('/admin/hub-live?view=execute&market='+MK.code+''));
+ await humanGoto(page,'/login.html?next='+encodeURIComponent(V44?'/admin':'/admin/hub-live?view=execute&market='+MK.code));
  await humanFill(null,page.locator('#email'),email);
  await humanFill(null,page.locator('#password'),password);
  const promise=page.waitForResponse(x=>new URL(x.url()).pathname==='/api/auth/login'&&x.request().method()==='POST');
@@ -94,7 +99,39 @@ async function login(browser,prefix,{readOnly=false,allowedWrites=['authorize-co
  await startTraceAfterAuth(ctx);
  return {ctx,page,blocked};
 }
+async function nativePo(page){
+ const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
+ check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_COMMITMENT_GENERATION');
+ const market=page.locator('#market');
+ if(await market.isVisible()&&await market.inputValue()!=='KM')await humanSelect(page,market,'KM');
+ await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
+ await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+ const boardResponse=await page.request.get('/api/hub/board');
+ check(boardResponse.ok(),'G6_V44_COMMITMENT_BOARD_READ_FAILED');
+ const board=await boardResponse.json();
+ const rows=(board.purchase_orders||[]).filter(po=>po.id===env.G6_CANONICAL_PO_ID&&po.market==='KM');
+ check(rows.length===1&&/^[A-Za-z0-9_.:-]+$/.test(rows[0].reference),'G6_V44_COMMITMENT_PO_SCOPE');
+ const frame=page.frameLocator('iframe:visible');
+ const id=JSON.stringify(rows[0].reference);
+ const tile=frame.locator('#app .board .ticket[data-do="open"][data-id='+id+']');
+ await tile.waitFor({state:'visible',timeout:25000});
+ check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
+ await humanClick(page,tile);
+ await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
+ const panel=frame.locator('[data-r1="purchase"]');
+ await panel.waitFor({state:'visible',timeout:20000});
+ report.ui_generation='v44-r0';
+ return panel;
+}
+async function nativePoStatus(page,status){
+ const response=await page.request.get('/api/purchasing/po/'+env.G6_CANONICAL_PO_ID);
+ check(response.ok(),'G6_V44_COMMITMENT_PO_RELOAD_FAILED');
+ const detail=await response.json();
+ check(detail.purchase_order?.id===env.G6_CANONICAL_PO_ID&&detail.purchase_order.status===status&&
+   detail.lines?.length===1&&detail.lines[0].order_id===env.G6_CANONICAL_ORDER_ID,'G6_V44_COMMITMENT_PO_READBACK_DRIFT');
+}
 async function openPo(page){
+ if(V44)return nativePo(page);
  await humanGoto(page,'/admin/hub-live?view=execute&market='+MK.code+'',{waitUntil:'domcontentloaded'});
  const sel=page.locator('select').first();
  await sel.waitFor({timeout:20000});
@@ -134,6 +171,8 @@ async function main(){
    UUID.test(env.G6_CANONICAL_PO_ID||'')&&UUID.test(env.G6_CANONICAL_ORDER_ID||'')&&
    /^[A-Z0-9-]{6,64}$/.test(env.G6_CANONICAL_ORDER_REFERENCE||'')&&
    !!env.DATABASE_URL,'G6_COMMITMENT_OWNER_STAGING_GUARD');
+  if(V44)check(env.GITHUB_RUN_ATTEMPT==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&
+   env.G6_CANONICAL_ORDER_REFERENCE!=='KZSJS56','G6_V44_COMMITMENT_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,
    'G6_COMMITMENT_DATABASE_NOT_SAME_AS_PO');
@@ -141,7 +180,7 @@ async function main(){
   const before=await getState();
 
   report.peer_lines=before.peers;
-  check(Number(before.peers.non_test_lines)===0,'G6_COMMITMENT_PO_GROUPS_NON_TEST_ORDER');
+  check(Number(before.peers.non_test_lines)===0&&(!V44||Number(before.peers.other_lines)===0),'G6_COMMITMENT_PO_GROUPS_NON_TEST_ORDER');
   report.before={po_status:before.order?.po_status,order_reference:before.order?.order_reference,
    payment_status:before.order?.payment_status,scope:before.order?.simulation_scope,
    purchase_lines:before.order?.purchase_lines,authorization_types:before.decisions.map(x=>x.authorization_type)};
@@ -152,45 +191,52 @@ async function main(){
    'G6_COMMITMENT_EXISTING_DRAFT_PRECONDITION_FAILED');
   check(before.order.trigger_mode!=='auto','G6_COMMITMENT_AUTO_PROVIDER_FORBIDDEN');
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const agent=await login(browser,'E2E_AGENT_HUB_');
+  const agent=await login(browser,'E2E_AGENT_HUB_',V44?{readOnly:true}:undefined);
   try{
-   await openPo(agent.page);
-   check(await agent.page.locator('[data-hlc-action="authorize-commitment"]').isDisabled(),
+   const panel=await openPo(agent.page);
+   check(V44?await panel.locator('[data-do="engage"]').count()===0:
+    await agent.page.locator('[data-hlc-action="authorize-commitment"]').isDisabled(),
     'G6_COMMITMENT_ORDINARY_AGENT_UNEXPECTEDLY_ENABLED');
    check(agent.blocked.length===0,'G6_COMMITMENT_UNEXPECTED_ORDINARY_BROWSER_WRITE');
    report.events.push({name:'ORDINARY_AGENT_COMMITMENT_DISABLED',verdict:'PASS'});
   }finally{await agent.ctx.close();}
   report.stage='DIRECTOR';save();
-  const director=await login(browser,'E2E_HUB_DIRECTOR_');
+  const director=await login(browser,'E2E_HUB_DIRECTOR_',V44?{allowedWrites:['authorize-commitment']}:undefined);
   try{
    const grants=await director.page.request.get('/api/hub/administration');
    check(grants.status()===200,'G6_COMMITMENT_DIRECTOR_RIGHTS_HTTP_'+grants.status());
    const data=await grants.json();
    check(data.viewer_grants?.purchase_commitment===true,'G6_COMMITMENT_DIRECTOR_GRANT_MISSING');
-   await openPo(director.page);
-   const button=director.page.locator('[data-hlc-action="authorize-commitment"]');
-   // Avant toute mutation : si un rendu tardif a perdu la sélection, la refaire une fois (geste humain).
-   if(!await button.count()){await openPo(director.page);}
-   check(await button.isEnabled(),'G6_COMMITMENT_DIRECTOR_ACTION_DISABLED');
-   await humanClick(null,button);
-   // La première action ouvre la surface Direction, sans mutation financière.
-   // Canonical Hub now redirects the old direction URL to the operations PO dossier.
-   await director.page.waitForURL(u=>u.pathname==='/admin/hub'&&
-    u.searchParams.get('branch')==='operations'&&u.searchParams.get('sel')==='po:'+env.G6_CANONICAL_PO_ID&&
-    u.searchParams.get('decision')==='review'&&u.searchParams.get('market')===MK.code,{timeout:20000});
-   await director.page.locator('[data-hub-po-v8]').waitFor({state:'visible',timeout:20000});
-   await director.page.locator('[data-hlc-purchase-only]').waitFor({state:'visible',timeout:20000});
-   check(await director.page.locator('[data-hlc-form="commitment"]').count()===0&&
-    await director.page.locator('[data-hlc-action="detach-line"]').count()===0,
-    'G6_COMMITMENT_DIRECTION_SURFACE_SCOPE');
-   const decisionBefore=await getState();
-   check(decisionBefore.order?.po_id===env.G6_CANONICAL_PO_ID&&decisionBefore.order?.po_status==='draft'&&
-    decisionBefore.decisions.length===0,'G6_COMMITMENT_OPEN_IS_READ_ONLY');
-   await button.waitFor({state:'visible',timeout:20000});
-   check(await button.isEnabled(),'G6_COMMITMENT_DIRECTION_ACTION_DISABLED');
-   await humanClick(null,button);
-   const form=director.page.locator('form[data-hlc-form="commitment"]');
-   await form.waitFor({state:'visible',timeout:14000});
+   let form;
+   if(V44){
+    form=await openPo(director.page);
+    await nativePoStatus(director.page,'draft');
+   }else{
+    await openPo(director.page);
+    const button=director.page.locator('[data-hlc-action="authorize-commitment"]');
+    // Avant toute mutation : si un rendu tardif a perdu la sélection, la refaire une fois (geste humain).
+    if(!await button.count()){await openPo(director.page);}
+    check(await button.isEnabled(),'G6_COMMITMENT_DIRECTOR_ACTION_DISABLED');
+    await humanClick(null,button);
+    // La première action ouvre la surface Direction, sans mutation financière.
+    // Canonical Hub now redirects the old direction URL to the operations PO dossier.
+    await director.page.waitForURL(u=>u.pathname==='/admin/hub'&&
+     u.searchParams.get('branch')==='operations'&&u.searchParams.get('sel')==='po:'+env.G6_CANONICAL_PO_ID&&
+     u.searchParams.get('decision')==='review'&&u.searchParams.get('market')===MK.code,{timeout:20000});
+    await director.page.locator('[data-hub-po-v8]').waitFor({state:'visible',timeout:20000});
+    await director.page.locator('[data-hlc-purchase-only]').waitFor({state:'visible',timeout:20000});
+    check(await director.page.locator('[data-hlc-form="commitment"]').count()===0&&
+     await director.page.locator('[data-hlc-action="detach-line"]').count()===0,
+     'G6_COMMITMENT_DIRECTION_SURFACE_SCOPE');
+    const decisionBefore=await getState();
+    check(decisionBefore.order?.po_id===env.G6_CANONICAL_PO_ID&&decisionBefore.order?.po_status==='draft'&&
+     decisionBefore.decisions.length===0,'G6_COMMITMENT_OPEN_IS_READ_ONLY');
+    await button.waitFor({state:'visible',timeout:20000});
+    check(await button.isEnabled(),'G6_COMMITMENT_DIRECTION_ACTION_DISABLED');
+    await humanClick(null,button);
+    form=director.page.locator('form[data-hlc-form="commitment"]');
+    await form.waitFor({state:'visible',timeout:14000});
+   }
    // Un produit MANUAL du Hub n'a pas de prix fournisseur confirmé : le
    // montant demandé par l'écran est un BUDGET indicatif de recette. Sa source
    // doit exister sur le candidat Sourcing EXACT, liée à cette PO et commande.
@@ -227,7 +273,7 @@ async function main(){
     ? 'SIMULATED-STAGING-BUDGET-'+indicativeBudget.candidate_ref+'-'+env.G6_CANONICAL_ORDER_REFERENCE
     : 'E2E-STAGING-ENGAGEMENT-'+env.G6_CANONICAL_ORDER_REFERENCE;
    check(proof.length<=240,'G6_COMMITMENT_INDICATIVE_BUDGET_PROOF_TOO_LONG');
-   const proofField=form.locator('input[name="proof_ref"]');
+   const proofField=form.locator(V44?'#proof':'input[name="proof_ref"]');
    check(await proofField.isVisible()&&await proofField.isEnabled()&&
      await proofField.isEditable(),'G6_COMMITMENT_PROOF_FIELD_NOT_EDITABLE');
    let inputGesture='playwright-fill';
@@ -261,10 +307,11 @@ async function main(){
    const response=director.page.waitForResponse(x=>new URL(x.url()).pathname===
     '/api/purchasing/po/'+env.G6_CANONICAL_PO_ID+'/authorize-commitment'&&
     x.request().method()==='POST',{timeout:30000});
-   await humanClick(null,form.locator('[data-hlc-action="submit-commitment"]'));
+   await humanClick(null,form.locator(V44?'[data-do="engage"]':'[data-hlc-action="submit-commitment"]'));
    const actual=await response;
    report.events.push({name:'DIRECTOR_COMMITMENT_UI',http:actual.status()});
    check(actual.status()===201,'G6_COMMITMENT_DIRECTOR_HTTP_'+actual.status());
+   if(V44)await nativePoStatus(director.page,'draft');
    const after=await getState();
    const entry=after.decisions.find(x=>x.authorization_type==='purchase_commitment');
    const me=await director.page.request.get('/api/auth/me'),identity=await me.json();
@@ -287,10 +334,10 @@ async function main(){
    check(director.blocked.length===0,'G6_COMMITMENT_UNEXPECTED_DIRECTOR_BROWSER_WRITE');
   }finally{await director.ctx.close();}
   report.stage='SUBMIT';save();
-  const hub=await login(browser,'E2E_AGENT_HUB_');
+  const hub=await login(browser,'E2E_AGENT_HUB_',V44?{allowedWrites:['submit']}:undefined);
   try{
-   await openPo(hub.page);
-   const button=hub.page.locator('[data-hlc-action="submit-po"]');
+   const panel=await openPo(hub.page);
+   const button=V44?panel.locator('[data-do="v4-launch"]'):hub.page.locator('[data-hlc-action="submit-po"]');
    check(await button.isEnabled(),'G6_COMMITMENT_SUBMIT_BUTTON_DISABLED');
    const response=hub.page.waitForResponse(x=>new URL(x.url()).pathname===
     '/api/purchasing/po/'+env.G6_CANONICAL_PO_ID+'/submit'&&
@@ -299,6 +346,7 @@ async function main(){
    const actual=await response;
    report.events.push({name:'HUB_SUBMIT_UI',http:actual.status()});
    check(actual.status()===200,'G6_COMMITMENT_SUBMIT_HTTP_'+actual.status());
+   if(V44)await nativePoStatus(hub.page,'notified');
    check(hub.blocked.length===0,'G6_COMMITMENT_UNEXPECTED_SUBMIT_BROWSER_WRITE');
   }finally{await hub.ctx.close();}
   const final=await getState();
