@@ -546,3 +546,20 @@ test('R4 multi-SHA consolidation accepts only the three pinned successful archiv
  expect(()=>archiveSpec('cash','47681972160',sha,{...scope,checkpoint:{order_reference:'KOTHER1'}})).toThrow('ARCHIVED_SCOPE_DRIFT');
  expect(archiveSpec('pickup','47686281602',sha,{source_run_id:'other'})).toBeNull();
 });
+
+ test('R4 restores only the authenticated missing staging envelope for K2O7M8Q',()=>{
+ const {normalizeNewHubArchive}=require('../../scripts/recette/v44-r4-import-fresh-hub');
+ const sha='9dfe8ef9fc12162592caa8dd19fdcbe334b62f74', run_id='47688294388', db_fingerprint='8acbf99fef010c23eac7d252', evidence_sha256='c'.repeat(64);
+ const fresh={...checkpoint,order_id:'0ba599e8-a28e-4b25-a314-7c474a443b59',po_id:'42195748-82a1-4d1f-a859-18ee926af13d',order_reference:'K2O7M8Q'};
+ const record={scenario_id:'M01',market:'KM',stage_id:'HUB_SHIPMENT',verdict:'PASS',production_permitted:false,attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',staging_sha:sha,source_run_id:run_id,db_fingerprint,evidence_sha256,order_id:fresh.order_id,order_reference:fresh.order_reference,r4_checkpoint:fresh};
+ const original={sha,db_fingerprint,order_id:fresh.order_id,reference:fresh.order_reference,po_id:fresh.po_id,provenance:'SIMULATED / STAGING ONLY',external_supplier_calls:0,external_payment_executed:false,ui_generation:'v44-r0',verdict:'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER'};
+ const params={id:run_id,sha,artifact:{id:16003947557,digest:'sha256:77e881039a118128ba063fe8147d3d7dacfa6cebff33d22c7d726f19146ecf01'},departureHash:evidence_sha256};
+ expect(()=>checkpointFromFreshHub(record,{sha,run_id,db_fingerprint,evidence_sha256})).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+ const repaired=normalizeNewHubArchive(record,original,params);
+ expect(record.environment).toBeUndefined();
+ expect(checkpointFromFreshHub(repaired,{sha,run_id,db_fingerprint,evidence_sha256})).toBe(fresh);
+ expect(()=>normalizeNewHubArchive({...record,environment:'production'},original,params)).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(()=>normalizeNewHubArchive(record,{...original,po_id:id(6)},params)).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(()=>normalizeNewHubArchive(record,original,{...params,artifact:{...params.artifact,digest:'sha256:'+'d'.repeat(64)}})).toThrow('NEW_HUB_ENVELOPE_DRIFT');
+ expect(normalizeNewHubArchive(record,original,{...params,id:'99999'})).toBe(record);
+ });

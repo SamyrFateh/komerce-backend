@@ -33,6 +33,29 @@ function verifySource(run, artifactList, { id, sha, owner }) {
   return artifact;
 }
 
+// The authenticated K2O7M8Q archive was generated before environment was persisted.
+ // Repair only the missing envelope field; never replace an explicit environment or other identity.
+function normalizeNewHubArchive(record, original, {id, sha, artifact, departureHash}) {
+  if (id !== '47688294388') return record;
+  check(sha === '9dfe8ef9fc12162592caa8dd19fdcbe334b62f74' &&
+    artifact?.id === 16003947557 &&
+    artifact.digest === 'sha256:77e881039a118128ba063fe8147d3d7dacfa6cebff33d22c7d726f19146ecf01' &&
+    record?.source_run_id === id && record.staging_sha === sha &&
+    record.order_id === '0ba599e8-a28e-4b25-a314-7c474a443b59' &&
+    record.order_reference === 'K2O7M8Q' &&
+    record.evidence_sha256 === departureHash &&
+    original?.sha === sha && original.db_fingerprint === record.db_fingerprint &&
+    original.order_id === record.order_id && original.reference === record.order_reference &&
+    original.po_id === '42195748-82a1-4d1f-a859-18ee926af13d' &&
+    record.r4_checkpoint?.po_id === original.po_id &&
+    original.provenance === 'SIMULATED / STAGING ONLY' &&
+    original.external_supplier_calls === 0 && original.external_payment_executed === false &&
+    original.ui_generation === 'v44-r0' &&
+    original.verdict === 'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER' &&
+    (record.environment === undefined || record.environment === 'staging'), 'NEW_HUB_ENVELOPE_DRIFT');
+  return {...record, environment:'staging'};
+}
+
 const gh = (...args) => execFileSync('gh', ['api', ...args], { maxBuffer: 64 * 1024 * 1024 });
 function main(env = process.env) {
   check(env.GITHUB_REPOSITORY === REPO && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_REPOSITORY_OWNER &&
@@ -57,7 +80,7 @@ function main(env = process.env) {
     const file = path.join(temp, 'proof.zip');
     fs.writeFileSync(file, zip, { mode: 0o600 });
     const read = name => execFileSync('unzip', ['-p', file, name], { maxBuffer: 8 * 1024 * 1024 });
-    const record = JSON.parse(read('g6-dynamic-checkpoints/HUB_SHIPMENT.json'));
+    let record = JSON.parse(read('g6-dynamic-checkpoints/HUB_SHIPMENT.json'));
     const departure = read('g6-hub-shipment/report.json');
     const original = JSON.parse(departure);
     const summary = JSON.parse(read('g6-dynamic-buyer-cash/report.json'));
@@ -73,6 +96,7 @@ function main(env = process.env) {
       record.environment = 'staging';
       record.r4_checkpoint.po_id = original.po_id;
     }
+    record = normalizeNewHubArchive(record, original, {id, sha, artifact, departureHash:hash(departure)});
     const checkpoint = checkpointFromFreshHub(record, {
       sha, run_id: id, db_fingerprint: original.db_fingerprint, evidence_sha256: hash(departure),
     });
@@ -104,4 +128,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { verifySource };
+module.exports = { verifySource, normalizeNewHubArchive };
