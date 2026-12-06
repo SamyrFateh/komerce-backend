@@ -150,7 +150,7 @@
       rows.length = 0;
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
-    slContent = () => panel(pending, '');
+    slContent = () => '<div data-v44-sourcing></div>';
     const nativeFinance = financeV4;
     financeV4 = () => {
       if (!tab) tab = 'Garde cash';
@@ -263,7 +263,69 @@
       }).catch(() => { if (root.isConnected) root.textContent = 'Garde indisponible ou accès refusé.'; });
     }
 
+    let sourcingReference;
+    function projectSourcing() {
+      const root = main.querySelector('[data-v44-sourcing]');
+      if (!root || root.dataset.mounted) return;
+      root.dataset.mounted = 'true';
+      main.querySelectorAll('.sl-root > p.muted, .sl-root > .heading button[onclick^="v44Open"], [data-v44]').forEach(element => element.remove());
+      suppressProfilePreview();
+
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      root.append(status);
+      if (sl.tab !== 'sources' || sl.view) {
+        status.textContent = pending;
+        return;
+      }
+
+      status.textContent = 'Chargement des sources…';
+      sourcingReference ||= loadScript('/dashboards/v43/sourcing/sourcing-reference.js')
+        .catch(error => { sourcingReference = null; throw error; });
+      const cockpit = fetch('/api/admin/workspaces/sourcing/import-cockpit', {
+        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+      }).then(response => {
+        if (!response.ok) throw new Error('Lecture des sources indisponible.');
+        return response.json();
+      });
+      Promise.all([sourcingReference, cockpit]).then(([, payload]) => {
+        if (!root.isConnected) return;
+        const sources = payload?.source_controls;
+        if (!Array.isArray(sources) || sources.some(source => !/^[A-Za-z0-9_-]{1,120}$/.test(source?.source_ref || ''))) {
+          throw new Error('Projection des sources invalide.');
+        }
+        if (!sources.length) {
+          status.textContent = 'Aucune source configurée.';
+          return;
+        }
+        const view = window.V43SourcingReference({
+          esc, NP: 'Non projeté', sl: { requests: [] }, attrs: () => 'disabled',
+          slSources: sources.map(source => ({
+            ref: source.source_ref, name: source.label || source.source_ref, state: source.state,
+            on: source.autopilot_enabled, ready: source.autopilot_ready === true,
+            verified: source.connection?.verified, auth: source.auth?.mode,
+          })),
+        });
+        root.innerHTML = view.sources();
+        root.querySelectorAll('button').forEach(button => {
+          if (button.closest('.sl-source-switch')) {
+            const state = document.createElement('span');
+            state.textContent = button.textContent.split(' · ')[0];
+            button.replaceWith(state);
+          } else {
+            button.remove();
+          }
+        });
+      }).catch(() => {
+        if (root.isConnected) status.textContent = 'Sources indisponibles ou accès refusé.';
+      });
+    }
+
     function projectSessionData() {
+      if (page === 'sourcing' && !record && destinations.includes('sourcing') && ['admin', 'sourcing'].includes(caps.role)) {
+        projectSourcing();
+        return;
+      }
       if (page === 'relay') stage.querySelector('[data-v44="A5"]')?.remove();
       if (page === 'cash' && tab === 'Garde cash' && !record && destinations.includes('cash')) {
         projectCustody();
