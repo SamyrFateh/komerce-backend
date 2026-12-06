@@ -173,3 +173,84 @@ test.each([
     expect(submit.disabled).toBe(true);
   }
 });
+
+test('the Hub handover link carries the displayed market and shipment to V44', () => {
+  expect(source).toContain('new URLSearchParams({ shippingMarket: market, shipment: selected })');
+});
+
+test('Hub preparation uses only the selected order, rechecks scope and opens the relit draft', async () => {
+  const order = '030d87e1-ff8d-499d-9242-1def598a659c';
+  const foreign = '030d87e2-ff8d-499d-9242-1def598a659c';
+  const line = '030d87e3-ff8d-499d-9242-1def598a659c';
+  const foreignLine = '030d87e4-ff8d-499d-9242-1def598a659c';
+  const poId = '030d87e5-ff8d-499d-9242-1def598a659c';
+  const supplier = '030d87e6-ff8d-499d-9242-1def598a659c';
+  const candidate = (id, orderId) => ({
+    line_id: id, order_id: orderId, order_reference: orderId, purchase_order_id: null,
+    market_code: 'KM', groupable: true, cancelled: false,
+  });
+  const selected = candidate(line, order);
+  const group = { supplier_id: supplier, procurement_hub_ref: 'ANJOUAN', market_code: 'KM',
+    lines: [selected, candidate(foreignLine, foreign)] };
+  const draft = { id: poId, status: 'draft', supplier_id: supplier, procurement_hub_ref: 'ANJOUAN' };
+  const mockFetch = jest.fn(async url => ({
+    ok: true, json: async () => url.endsWith('/open-lines')
+      ? { groups: [group, { ...group, market_code: 'CM' }] }
+      : { purchase_order: draft, lines: [selected] },
+  }));
+  function node() {
+    return { dataset: {}, isConnected: true, children: [], events: {},
+      append(...children) { this.children.push(...children); },
+      replaceChildren() { this.children = []; },
+      setAttribute() {},
+      addEventListener(name, callback) { this.events[name] = callback; },
+    };
+  }
+  let panel;
+  const app = {
+    addEventListener() {},
+    prepend(element) { panel = element; },
+    querySelector(selector) {
+      if (selector === '[data-v44-purchase-preparation]') return panel;
+      if (selector === '[data-r1-aux]') return {};
+      return null;
+    },
+  };
+  const writer = { preparePo: jest.fn(body => body), run: jest.fn(async () => ({ ok: true, data: { purchase_order: draft } })) };
+  const adapter = { load: jest.fn(async () => ({
+    actor: 'amina', _session: {}, _context: { consultation: false, market: 'KM' },
+    _hub: { canWrite: true, rights: { po: true }, markets: ['KM'],
+      pos: [{ id: poId, reference: 'PO-1', market: 'KM' }] },
+    _product: {}, _upstream: { orders: [], details: {} },
+  })) };
+  const open = jest.fn();
+  const context = {
+    window: { V43HubGestures: { configure: jest.fn(), isBusy: () => false }, V43HubWriter: writer,
+      V43HubViews: {}, V43HubAdapter: adapter, frameElement: { dataset: { hubMarket: 'KM' } }, addEventListener() {} },
+    MutationObserver: function () { this.observe = jest.fn(); },
+    Option: function () {}, fetch: mockFetch, document: { createElement: node, querySelectorAll: () => [] },
+    app, product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board',
+    hubConsultation: false, filter: 'ALL', integratedHubScope: '', hubTabRestore() {}, hubTabAllowed: () => true,
+    render() {}, $: () => node(), dirSeed() {}, save() {}, action() {}, open, tell: jest.fn(),
+    processPhoneScan() {}, marketOK: market => market === 'KM', activeByActor: {}, packFilter: 'ALL',
+  };
+  vm.runInNewContext(source, context);
+  await context.window.KomerceV44Hub();
+  panel.open = true;
+  await panel.events.toggle();
+  const rows = panel.children[1].children;
+  expect(rows).toHaveLength(2);
+  const button = rows[0].children[1];
+  expect(button.dataset.v44PrepareOrder).toBe(order);
+  button.events.click();
+  button.events.click();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(writer.preparePo.mock.calls).toEqual([[{
+    supplier_id: supplier, procurement_hub_ref: 'ANJOUAN', line_ids: [line],
+  }]]);
+  expect(writer.run).toHaveBeenCalledTimes(1);
+  expect(mockFetch.mock.calls.map(call => call[0])).toEqual([
+    '/api/purchasing/open-lines', '/api/purchasing/open-lines', '/api/purchasing/po/' + poId,
+  ]);
+  expect(open).toHaveBeenCalledWith('PO-1');
+});

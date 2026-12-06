@@ -81,3 +81,12 @@ describe('formulaires', () => {
     expect(g).toContain('data-w="boxScan"'); expect(r).toContain('value="KM|EXP-1"'); expect(RV.gestures('tri', { canScan: false })).toBe('');
   });
 });
+
+test('la création, le lien et le constat à zéro utilisent les autorités douane distinctes', () => {
+  expect(S.createCustoms('KM', { customs_reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: '500' }))
+    .toEqual({ method: 'POST', url: SH + '/customs/shipments', body: { reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] } });
+  expect(S.linkCustoms('KM', 'INT-77', { customs_reference: 'D-77', proof_ref: 'P1' }))
+    .toEqual({ method: 'POST', url: SH + '/international/INT-77/link-customs', body: { customs_reference: 'D-77', proof_ref: 'P1' } });
+  expect(S.customsAmount('KM', 'INT-77', { amount_kmf: '0', proof_ref: 'P2' }))
+    .toEqual({ method: 'POST', url: SH + '/international/INT-77/customs-amount', body: { amount_kmf: '0', proof_ref: 'P2' } });
+});

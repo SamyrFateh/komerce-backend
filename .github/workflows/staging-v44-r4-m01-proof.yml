@@ -1,0 +1,147 @@
+name: V44 R4 — M01 integrated proof (staging only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/staging-v44-r4-m01-proof.yml'
+      - 'scripts/recette/v44-r4-*.js'
+      - 'tests/unit/v44-r4-m01-checkpoint.test.js'
+      - 'tests/e2e/v44-r4-*.spec.js'
+      - 'public/dashboards/v44/**'
+      - 'public/dashboards/v43/relay/**'
+      - 'public/dashboards/v43/shipping/**'
+      - 'public/dashboards/canonical/js/finance-accounting-workspace.js'
+      - 'services/international-shipment-journey.js'
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      (github.event_name == 'pull_request' ||
+      (github.event_name == 'issues' && github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.run_attempt == 1 &&
+      startsWith(github.event.issue.title, '[staging-op] v44-r4-fresh-M01-KM ')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Syntax and targeted unit contracts (no DB or staging credentials)
+        run: |
+          set -euo pipefail
+          for script in scripts/recette/v44-r4-*.js; do node --check "$script"; done
+          npx jest --config jest.unit.config.js --runInBand --forceExit \
+            tests/unit/v44-r4-m01-checkpoint.test.js \
+            tests/unit/international-shipment-journey.test.js
+      - run: npx playwright install chromium --only-shell
+      - name: Isolated V44 Chromium (all R4 surfaces)
+        run: npx playwright test tests/e2e/v44-r4-shipping.spec.js tests/e2e/v44-r4-relay.spec.js tests/e2e/v44-r4-cash.spec.js --workers=1
+  proof:
+    needs: preflight
+    if: >-
+      github.event_name == 'issues' &&
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.run_attempt == 1 &&
+      startsWith(github.event.issue.title, '[staging-op] v44-r4-fresh-M01-KM ')
+    concurrency:
+      group: komerce-g6-canonical-real-transaction
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_EXPECTED_DEPLOY_SHA: ${{ github.sha }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      G6_CANONICAL_SCENARIO: M01
+      G6_TARGET_MARKET: KM
+      G6_V44_M01_NATIVE: '1'
+      G6_V44_R4_FORWARDER: SIM-STAGING-M01
+      G6_V44_R4_TRANSPORT_MODE: sea
+      G6_V44_R4_CUSTOMS_DATE: ${{ vars.G6_V44_R4_CUSTOMS_DATE }}
+      G6_V44_R4_CASH_TEST_DESTINATION_ID: ${{ vars.G6_V44_R4_CASH_TEST_DESTINATION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium --only-shell
+      - name: Authenticate and import the exact fresh Hub departure
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          R4_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/recette/v44-r4-import-fresh-hub.js
+      - name: Prequalify staging before creating a fresh M01 (read only)
+        if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM prequalify'
+        env:
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+          E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+          E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+          E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+          E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+          E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+          E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+          E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+          E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+          E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+        run: node scripts/recette/v44-r4-fresh-prequalification.js
+      - name: Execute only the owner-selected phase, stopping at first failure
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM consolidate' && github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
+        env:
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+          E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+          E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+          E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+          E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+          E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+          E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+          E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+        run: node scripts/recette/v44-r4-run-phase.js
+      - name: Consolidate authenticated phase artifacts (no DB or staging credentials)
+        if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM consolidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          R4_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/recette/v44-r4-consolidate.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-r4-fresh-M01-KM-${{ github.run_id }}
+          path: test-results/v44-r4-phase/
+          if-no-files-found: warn
+          retention-days: 30
+

@@ -25,6 +25,16 @@ describe('W Hub : requêtes exactes', () => {
     expect(W.authorize('P', 'payment', { proof_ref: 'R', amount: 'abc', currency: 'EUR' })).toEqual(post('/api/purchasing/po/P/authorize-payment', { proof_ref: 'R', amount: 'abc', currency: 'EUR' }));
     expect(W.confirmPo('P', { supplier_order_id: 'S', tracking_number: '', notes: 'x' })).toEqual(post('/api/purchasing/po/P/confirm', { supplier_order_id: 'S', notes: 'x' }));
   });
+  test('le fournisseur simulé reste interne et confirme les lignes explicites', () => {
+    expect(W.simulateVendor('P')).toEqual(post('/api/purchasing/po/P/sent', {
+      simulated: true, channel: 'other', supplier_order_id: 'SIM-STAGING-P',
+    }));
+    const lines = [{ purchase_line_id: 'L1', confirmed_quantity: 1 }];
+    expect(W.simulateVendor('P', lines)).toEqual(post('/api/purchasing/po/P/confirm', {
+      simulated: true, supplier_order_id: 'SIM-STAGING-P', purchase_proof_ref: 'SIM-STAGING-ACHAT-P',
+      seller_label: 'SIMULATED-STAGING-FOURNISSEUR-P', lines,
+    }));
+  });
   test('réception 6-7, codes physiques 9', () => {
     expect(W.receivePackage({ reference: ' R ', tracking_ref: '', komerce_inbound_tag: 'T' })).toEqual(post('/api/scans/hub/receive', { reference: 'R', komerce_inbound_tag: 'T' }));
     const contents = [{ purchase_order_id: 'P', product_sku_id: 'SKU', quantity: 1, evidence_method: 'MANUAL', evidence_ref: 'PREUVE' }];

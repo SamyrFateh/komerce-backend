@@ -1,0 +1,113 @@
+/** @komerce-arch-lite
+ * @role v44-r4-pickup-credential
+ * @domain auth-identity
+ * @layer test
+ * @owner backend-core
+ * @purpose Issue the real V35 credential in-memory for the exact marked M01 buyer.
+ * @db-read orders, users, e2e_test_accounts, otp_codes, pickup_client_sessions, parcels, parcel_items
+ * @db-write-via:g6-staging-buyer-identity-guard otp_codes
+ * @impact-areas staging-only, pickup, auth
+ */
+'use strict';
+const {randomInt,createHash}=require('node:crypto');
+const {isDeepStrictEqual}=require('node:util');
+const {verifyMarkedG6Buyer,preseedG6BuyerOtp}=require('../../services/g6-staging-buyer-identity-guard');
+const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
+const {credentialFor}=require('./canonical/v35-pickup-session');
+const BASE='https://komerce-backend-production.up.railway.app';
+const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PICKUP_'+code)};
+function fixtureAllowed(env,checkpoint=null){
+ const fresh=!!env.G6_V44_R4_FRESH_CHECKPOINT;
+ const scoped=fresh ? env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup' &&
+  checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
+  checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
+  checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA :
+  env.R4_ISSUE_TITLE==='[staging-op] v44-r4-M01-KZSJS56 pickup' && env.G6_CANONICAL_ORDER_ID==='7051eb1c-1949-497e-85df-ad5e00b5dbc4';
+ return env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
+ env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
+ scoped&&
+ env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&
+ env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&
+ env.G6_V44_R4_MODE==='pickup';
+}
+async function issue({env,db,browser,row,checkpoint,runtime}){
+ check(!!env.G6_V44_R4_FRESH_CHECKPOINT&&fixtureAllowed(env,checkpoint)&&checkpoint.order_id===env.G6_CANONICAL_ORDER_ID,'OTP_FIXTURE_GUARD');
+ const buyers=(await db.query(
+  "SELECT u.id,u.email,u.phone,u.role::text AS role FROM orders o JOIN users u ON u.id=o.user_id JOIN e2e_test_accounts e ON e.user_id=u.id "+
+  "WHERE o.id=$1 AND o.reference=$4 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
+  "AND o.status='available' AND o.relais_id=$2 AND u.id=$3 AND u.role='client'",
+  [checkpoint.order_id,row.relais_id,row.user_id,checkpoint.order_reference])).rows;
+ const buyer=buyers[0];
+ check(buyers.length===1&&/^\+269\d{7}$/.test(buyer.phone||'')&&await verifyMarkedG6Buyer(db,buyer,env),'MARKED_BUYER_REQUIRED');
+ const live=async executor=>(await executor.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')",[buyer.id,row.relais_id])).rows;
+ check((await live(db)).length===0,'EXISTING_SESSION_RECONCILE');
+ await runtime();
+ const otp=String(randomInt(100000,1000000));
+ // The only SQL write exception is the already-established, guarded OTP test fixture.
+ // It is local to this one transaction; the connection defaults remain read only.
+ const connection=await db.getClient();
+ try{
+  const defaults=await connection.query('SHOW default_transaction_read_only');
+  check(defaults.rows[0]?.default_transaction_read_only==='on','OTP_DEFAULT_READ_ONLY_REQUIRED');
+  await connection.query('BEGIN READ WRITE');
+  try{
+   check((await live(connection)).length===0,'EXISTING_SESSION_RECONCILE');
+   await preseedG6BuyerOtp(connection,{buyer,phone:buyer.phone,code:otp,env});
+   await connection.query('COMMIT');
+  }catch(error){await connection.query('ROLLBACK').catch(()=>{});throw error}
+  const after=await connection.query('SHOW transaction_read_only');
+  check(after.rows[0]?.transaction_read_only==='on','OTP_READ_ONLY_RESTORE_FAILED');
+ }finally{connection.release()}
+ const ctx=await browser.newContext({baseURL:BASE,viewport:{width:1440,height:900},locale:'fr-FR'});
+ const page=await ctx.newPage(),blocked=[],sent=new Set();
+ const payloads=new Map([
+  ['/api/auth/otp/request',{phone:buyer.phone}],
+  ['/api/auth/otp/verify',{phone:buyer.phone,code:otp,name:'G6 E2E'}],
+  ['/api/pickup/client-session/credential',{relais_id:row.relais_id}],
+ ]);
+ // No trace, video, screenshot or external request in this browser context.
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(url.origin===BASE&&['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+  let body;try{body=req.postDataJSON()}catch(_){}
+  if(url.origin===BASE&&req.method()==='POST'&&payloads.has(url.pathname)&&
+     !sent.has(url.pathname)&&isDeepStrictEqual(body,payloads.get(url.pathname))){
+   sent.add(url.pathname);return route.continue();
+  }
+  if(!['GET','HEAD','OPTIONS'].includes(req.method()))blocked.push({method:req.method(),path:url.pathname});
+  return route.abort('blockedbyclient');
+ });
+ try{
+  await humanGoto(page,'/boutique/?market=KM',{waitUntil:'domcontentloaded'});
+  await humanClick(null,page.locator('.k-header-nav-btn[data-tab="komerce"]').first());
+  await humanClick(null,page.locator('#k-kmc-identify'));
+  await page.locator('#k-id-step-phone').waitFor({state:'visible',timeout:20000});
+  await humanFill(null,page.locator('#k-id-name'),'G6');
+  await humanFill(null,page.locator('#k-id-lastname'),'E2E');
+  await humanSelect(null,page.locator('#k-id-phone-country'),'+269');
+  await humanFill(null,page.locator('#k-id-phone'),buyer.phone.slice(4));
+  const pendingRequest=page.waitForResponse(r=>r.url()===BASE+'/api/auth/otp/request'&&r.request().method()==='POST',{timeout:20000});
+  await humanClick(null,page.locator('#k-id-phone-cta'));
+  const request=await pendingRequest,requestBody=await request.json();
+  check(request.status()===200&&requestBody.success===true&&requestBody.message==='Code de recette préparé (aucun envoi externe)','OTP_REQUEST_NOT_FIXTURE');
+  await page.locator('#k-id-step-otp').waitFor({state:'visible',timeout:15000});
+  const verifying=page.waitForResponse(r=>r.url()===BASE+'/api/auth/otp/verify'&&r.request().method()==='POST',{timeout:20000});
+  for(let i=0;i<6;i++)await humanFill(null,page.locator('.k-id-otp-box').nth(i),otp[i]);
+  const verified=await verifying,session=await verified.json();
+  check(verified.status()===200&&session?.user?.id===buyer.id&&(await ctx.cookies()).some(x=>x.name.endsWith('kmrc_jwt')&&x.httpOnly),'OTP_SESSION_SCOPE');
+  await runtime();
+  const relays=await page.request.get('/api/pickup/client-session/relays'),data=await relays.json();
+  const scope=data.relays?.filter(r=>r.relais_id===row.relais_id)||[];
+  check(relays.ok()&&scope.length===1&&scope[0].available===1&&scope[0].orders===1&&(await live(db)).length===0,'CLIENT_WITHDRAWAL_SCOPE');
+  const pending=page.waitForResponse(r=>r.url()===BASE+'/api/pickup/client-session/credential'&&r.request().method()==='POST',{timeout:30000});
+  const [response,code]=await Promise.all([pending,credentialFor(page,row.relais_id,null,'KM')]);
+  const issued=await response.json();
+  check(response.status()===200&&issued.code===code&&/^[A-HJ-NP-Z2-9]{8}$/.test(code)&&sent.size===3&&blocked.length===0,'CREDENTIAL_ISSUE_DRIFT');
+  const rows=(await db.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND code_hash=$3 AND status='ISSUED' AND expires_at>now()",
+   [buyer.id,row.relais_id,createHash('sha256').update(code).digest('hex')])).rows;
+  check(rows.length===1&&isDeepStrictEqual(await live(db),rows),'CREDENTIAL_PG_SCOPE');
+  await runtime();
+  return code;
+ }finally{await ctx.close()}
+}
+module.exports={issue,fixtureAllowed};

@@ -20,6 +20,7 @@ const {observe,startTraceAfterAuth}=require("../../scripts/recette/canonical/obs
 const ANY_STATUS=Array.from({length:400},(_,i)=>i+200);
 // page.reload reste un geste humain (F5) : il n'émet aucune mutation, d'où l'absence de helper.
 const CANONICAL=process.env.G6_CANONICAL_HUB_STAGE==='1';
+const V44=process.env.G6_V44_M01_NATIVE==='1';
 // M03 (multi-PO) : une itération = un PO (le suivant à constituer) ; M01 : MULTI=false, comportement strictement historique.
 const MULTI=CANONICAL&&process.env.G6_CANONICAL_PO_ITERATION!==undefined&&process.env.G6_CANONICAL_PO_ITERATION!=='';
 const M06=CANONICAL&&process.env.G6_CANONICAL_SCENARIO==='M06';
@@ -91,8 +92,11 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
       expect(buyer).toMatch(/^[a-f0-9-]{36}$/);
       expect(orderId).toMatch(/^[a-f0-9-]{36}$/);
     }
+    if(V44)expect(CANONICAL&&!MULTI&&!M06&&MK.code==='KM'&&env.G6_CANONICAL_SCENARIO==='M01'&&
+      env.GITHUB_RUN_ATTEMPT==='1'&&REF!=='KZSJS56','G6_V44_HUB_FIRST_ATTEMPT_M01_KM_REQUIRED').toBe(true);
     const target=await require('../../scripts/recette/target-guard').confirmTarget({db,env});
     expect(target.confirmed).toBe(true);
+    if(V44)expect(target.fingerprint).toBe(env.G6_CANONICAL_DB_FINGERPRINT);
     evidence.db_fingerprint=target.fingerprint;
     const o=await orderState();
     expect(o,'same canonical G6 order exists').toBeTruthy();
@@ -124,7 +128,7 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
       const o=await orderState();
       if(o)evidence.final={order_id:o.id,status:o.status,payment_status:o.payment_status,line_count:Number(o.line_count),po_count:Number(o.po_count),cash_collection_count:Number(o.cash_collection_count),cash_control_confirmed_count:Number(o.cash_control_confirmed_count)};
     }catch(e){evidence.readback_error=String(e.message||e).slice(0,250);}
-    if(evidence.final&&STATUS_OK(evidence.final.status)&&evidence.final.payment_status==='paid'&&evidence.final.cash_collection_count===1&&evidence.final.cash_control_confirmed_count===1&&evidence.final.line_count===EXPECT_LINES&&evidence.final.po_count===EXPECT_PO){
+    if((!V44||(evidence.ui_generation==='v44-r0'&&evidence.hub_po_oracle))&&evidence.final&&STATUS_OK(evidence.final.status)&&evidence.final.payment_status==='paid'&&evidence.final.cash_collection_count===1&&evidence.final.cash_control_confirmed_count===1&&evidence.final.line_count===EXPECT_LINES&&evidence.final.po_count===EXPECT_PO){
       evidence.verdict='G6_P3_MANUAL_LINE_AND_DRAFT_PO_CHROMIUM_PASS';
     }else if(evidence.error){
       evidence.verdict='G6_P3_BLOCKED_NOT_PROVEN';
@@ -134,6 +138,7 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
   });
   test('Créer la ligne manuelle puis préparer le PO depuis le cockpit canonique',async({browser,baseURL})=>{
     let before=await orderState();
+    if(V44)expect(before.payment_status==='paid'&&Number(before.po_count)===0,'G6_V44_HUB_FRESH_PAID_ORDER_REQUIRED').toBe(true);
     if(MULTI?Number(before.po_count)>=EXPECT_PO:(Number(before.line_count)===1&&Number(before.po_count)===1)){
       evidence.gestures.push({key:'resume-existing-draft',verdict:'ALREADY_PRESENT_NO_REPLAY'});
       await test.skip();
@@ -188,104 +193,141 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
     expect(Number(before.cash_control_confirmed_count)).toBe(1);
     const {ctx,page}=await login(browser,baseURL);
     try{
-      await humanGoto(page,'/admin/hub-live?view=execute',{waitUntil:'domcontentloaded'});
-      await page.locator('select').first().waitFor({timeout:20000});
-      await humanSelect(null,page.locator('select').first(),await marketOption(MK,page.locator('select').first()));
-      await page.waitForLoadState('networkidle').catch(()=>{});
-      const dossiers=page.getByRole('tab',{name:'Dossiers'});
-      if(await dossiers.count())await humanClick(null,dossiers);
-      const orderCard=page.locator('[data-hlc-order]').filter({hasText:REF});
-      await orderCard.first().waitFor({timeout:25000});
-      await capture(page,'01-order-visible');
-      // Le déclencheur d'achat automatique (post-encaissement cash) est asynchrone côté serveur :
-      // on lui laisse le temps de créer la ligne (lecture PG seule) avant tout sourcing manuel.
-      let afterCash=await orderState();
-      for(let i=0;i<24&&Number(afterCash.line_count)<(MULTI?N_IMPORT:1)&&(MULTI||Number(afterCash.line_count)===0);i++){
-        await page.waitForTimeout(5000);
-        afterCash=await orderState();
-      }
-      evidence.auto_line_after_cash=Number(afterCash.line_count)===EXPECT_LINES;
-      // Si la ligne est arrivée pendant l'attente, l'écran affiché est périmé (« Sourcing requis ») :
-      // un humain rechargerait la page avant d'agir.
-      if(evidence.auto_line_after_cash){
-        await page.reload({waitUntil:'domcontentloaded'});
-        await page.waitForLoadState('networkidle').catch(()=>{});
-        await page.locator('[data-hlc-need]').filter({hasText:REF}).first().waitFor({timeout:25000});
-      }
-      // Multi-PO : aucune création manuelle de ligne par l'écran de sourcing n'est jouée (il traite une commande, pas une ligne) ;
-      // des lignes d'achat manquantes sont un manque produit déclaré, jamais contourné.
-      if(MULTI&&Number(afterCash.line_count)!==N_IMPORT){
-        evidence.error='G6_HUB_PO_PRODUCT_GAP_AUTO_PURCHASE_LINES_'+Number(afterCash.line_count)+'_OF_'+N_IMPORT;
-        throw new Error(evidence.error);
-      }
-      if(!MULTI&&Number(afterCash.line_count)===0){
-        const need=page.locator('[data-hlc-need]').filter({hasText:REF});
-        await need.first().waitFor({timeout:20000});
-        await humanClick(null,need.first());
-        const resolve=page.locator('[data-hlc-action="resolve-sourcing"]');
-        await resolve.waitFor({timeout:15000});
-        await humanClick(null,resolve);
-        const form=page.locator('form[data-hub-sourcing-form="'+REF+'"]');
-        await form.waitFor({timeout:15000});
-        const supplier=form.locator('[data-sourcing-supplier]');
-        await expect.poll(async()=>supplier.locator('option').count(),{timeout:20000}).toBeGreaterThan(1);
-        const opts=await supplier.locator('option').evaluateAll(es=>es.map((e,i)=>({i,value:e.value,label:e.textContent||''})));
-        const match=opts.find(x=>x.value&&/déjà associé/i.test(x.label));
-        expect(match,'an existing supplier-to-product mapping is visible').toBeTruthy();
-        await humanSelect(null,supplier,match.value);
-        const actualPrice=form.getByLabel('Prix unitaire réel',{exact:true});
-        const actualCurrency=form.getByLabel('Devise du prix réel (code à 3 lettres)',{exact:true});
-        if(await actualPrice.isVisible()){
-          // Explicit fixture quote only: never invent a vendor fact or change a catalogue mapping.
-          expect(process.env.G6_V44_RESUME_SOURCE_RUN).toBe('47515746093');
-          expect(CANONICAL&&!MULTI&&!M06&&MK.code==='KM'&&REF==='KZSJS56'&&orderId==='7051eb1c-1949-497e-85df-ad5e00b5dbc4').toBe(true);
-          expect(await actualPrice.isEditable()&&await actualCurrency.isEditable()).toBe(true);
-          expect(await actualPrice.inputValue()).toBe('');
-          expect(await actualCurrency.inputValue()).toBe('');
-          await humanFill(page,actualPrice,'10.00');
-          await humanFill(page,actualCurrency,'AED');
-          evidence.simulated_quote={unit_price:10,currency:'AED',supplier_id:match.value,source_run_id:'47515746093',order_id:orderId,provenance:'SIMULATED / STAGING ONLY — explicit test fixture, not supplier quotation',external_supplier_calls:0};
-          save();
-          expect(Number(await actualPrice.inputValue())).toBe(10);
-          expect(await actualCurrency.inputValue()).toBe('AED');
-        }
-        await capture(page,'02-supplier-mapping-selected');
-        const lineResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/purchasing/lines'&&r.request().method()==='POST',{timeout:30000});
-        await humanClick(null,form.getByRole('button',{name:'Créer la ligne d’achat'}),{mutation:{path:'/api/purchasing/lines',statuses:ANY_STATUS}});
-        const lr=await lineResponse;
-        const lbody=await lr.json().catch(()=>({}));
-        evidence.gestures.push({key:'create-manual-purchase-line',http:lr.status(),line_id:lbody?.line?.line_id||null,verdict:lr.status()===201?'PASS':'FAIL'});
+      let prepare;
+      if(V44){
+        await expect.poll(async()=>Number((await orderState()).line_count),{timeout:120000}).toBe(1);
+        evidence.auto_line_after_cash=true;
+        const [line]=await q(`SELECT pl.id,pl.supplier_id,pl.procurement_hub_ref
+          FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id
+          WHERE oi.order_id=$1 AND pl.purchase_order_id IS NULL AND pl.cancelled_at IS NULL`,[orderId]);
+        expect(line,'G6_V44_HUB_OPEN_LINE_REQUIRED').toBeTruthy();
+        let requests=0;
+        await page.route('**/*',route=>{
+          const request=route.request(),url=new URL(request.url());
+          if(['GET','HEAD','OPTIONS'].includes(request.method()))return route.continue();
+          if(request.method()==='POST'&&url.origin===base&&url.pathname==='/api/purchasing/po/prepare'){
+            const body=request.postDataJSON();
+            if(++requests===1&&body.supplier_id===line.supplier_id&&body.procurement_hub_ref===line.procurement_hub_ref&&
+              Array.isArray(body.line_ids)&&body.line_ids.length===1&&body.line_ids[0]===line.id&&!body.execution_mode)
+              return route.continue();
+          }
+          return route.abort('blockedbyclient');
+        });
+        const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
+        expect(response?.headers()['x-admin-generation']).toBe('v44-r0');
+        const market=page.locator('#market');
+        if(await market.isVisible()&&await market.inputValue()!=='KM')await humanSelect(page,market,'KM');
+        await humanClick(page,page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}));
+        await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
+        const frame=page.frameLocator('iframe:visible');
+        const purchases=frame.locator('[data-v44-purchase-preparation]');
+        await purchases.locator('summary').waitFor({state:'visible',timeout:25000});
+        await humanClick(page,purchases.locator('summary'));
+        prepare=purchases.locator('[data-v44-prepare-order='+JSON.stringify(orderId)+']');
+        await expect(prepare).toHaveCount(1);
+        evidence.ui_generation='v44-r0';
+        evidence.po_preparation_scope='ORDER_ONLY';
         save();
-        if(lr.status()!==201){
-          evidence.error=String(lbody.code||lbody.error||'PURCHASE_LINE_REJECTED').slice(0,250);
+      }else{
+        await humanGoto(page,'/admin/hub-live?view=execute',{waitUntil:'domcontentloaded'});
+        await page.locator('select').first().waitFor({timeout:20000});
+        await humanSelect(null,page.locator('select').first(),await marketOption(MK,page.locator('select').first()));
+        await page.waitForLoadState('networkidle').catch(()=>{});
+        const dossiers=page.getByRole('tab',{name:'Dossiers'});
+        if(await dossiers.count())await humanClick(null,dossiers);
+        const orderCard=page.locator('[data-hlc-order]').filter({hasText:REF});
+        await orderCard.first().waitFor({timeout:25000});
+        await capture(page,'01-order-visible');
+        // Le déclencheur d'achat automatique (post-encaissement cash) est asynchrone côté serveur :
+        // on lui laisse le temps de créer la ligne (lecture PG seule) avant tout sourcing manuel.
+        let afterCash=await orderState();
+        for(let i=0;i<24&&Number(afterCash.line_count)<(MULTI?N_IMPORT:1)&&(MULTI||Number(afterCash.line_count)===0);i++){
+          await page.waitForTimeout(5000);
+          afterCash=await orderState();
+        }
+        evidence.auto_line_after_cash=Number(afterCash.line_count)===EXPECT_LINES;
+        // Si la ligne est arrivée pendant l'attente, l'écran affiché est périmé (« Sourcing requis ») :
+        // un humain rechargerait la page avant d'agir.
+        if(evidence.auto_line_after_cash){
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.waitForLoadState('networkidle').catch(()=>{});
+          await page.locator('[data-hlc-need]').filter({hasText:REF}).first().waitFor({timeout:25000});
+        }
+        // Multi-PO : aucune création manuelle de ligne par l'écran de sourcing n'est jouée (il traite une commande, pas une ligne) ;
+        // des lignes d'achat manquantes sont un manque produit déclaré, jamais contourné.
+        if(MULTI&&Number(afterCash.line_count)!==N_IMPORT){
+          evidence.error='G6_HUB_PO_PRODUCT_GAP_AUTO_PURCHASE_LINES_'+Number(afterCash.line_count)+'_OF_'+N_IMPORT;
           throw new Error(evidence.error);
         }
-        await page.waitForTimeout(1200);
+        if(!MULTI&&Number(afterCash.line_count)===0){
+          const need=page.locator('[data-hlc-need]').filter({hasText:REF});
+          await need.first().waitFor({timeout:20000});
+          await humanClick(null,need.first());
+          const resolve=page.locator('[data-hlc-action="resolve-sourcing"]');
+          await resolve.waitFor({timeout:15000});
+          await humanClick(null,resolve);
+          const form=page.locator('form[data-hub-sourcing-form="'+REF+'"]');
+          await form.waitFor({timeout:15000});
+          const supplier=form.locator('[data-sourcing-supplier]');
+          await expect.poll(async()=>supplier.locator('option').count(),{timeout:20000}).toBeGreaterThan(1);
+          const opts=await supplier.locator('option').evaluateAll(es=>es.map((e,i)=>({i,value:e.value,label:e.textContent||''})));
+          const match=opts.find(x=>x.value&&/déjà associé/i.test(x.label));
+          expect(match,'an existing supplier-to-product mapping is visible').toBeTruthy();
+          await humanSelect(null,supplier,match.value);
+          const actualPrice=form.getByLabel('Prix unitaire réel',{exact:true});
+          const actualCurrency=form.getByLabel('Devise du prix réel (code à 3 lettres)',{exact:true});
+          if(await actualPrice.isVisible()){
+            // Explicit fixture quote only: never invent a vendor fact or change a catalogue mapping.
+            expect(process.env.G6_V44_RESUME_SOURCE_RUN).toBe('47515746093');
+            expect(CANONICAL&&!MULTI&&!M06&&MK.code==='KM'&&REF==='KZSJS56'&&orderId==='7051eb1c-1949-497e-85df-ad5e00b5dbc4').toBe(true);
+            expect(await actualPrice.isEditable()&&await actualCurrency.isEditable()).toBe(true);
+            expect(await actualPrice.inputValue()).toBe('');
+            expect(await actualCurrency.inputValue()).toBe('');
+            await humanFill(page,actualPrice,'10.00');
+            await humanFill(page,actualCurrency,'AED');
+            evidence.simulated_quote={unit_price:10,currency:'AED',supplier_id:match.value,source_run_id:'47515746093',order_id:orderId,provenance:'SIMULATED / STAGING ONLY — explicit test fixture, not supplier quotation',external_supplier_calls:0};
+            save();
+            expect(Number(await actualPrice.inputValue())).toBe(10);
+            expect(await actualCurrency.inputValue()).toBe('AED');
+          }
+          await capture(page,'02-supplier-mapping-selected');
+          const lineResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/purchasing/lines'&&r.request().method()==='POST',{timeout:30000});
+          await humanClick(null,form.getByRole('button',{name:'Créer la ligne d’achat'}),{mutation:{path:'/api/purchasing/lines',statuses:ANY_STATUS}});
+          const lr=await lineResponse;
+          const lbody=await lr.json().catch(()=>({}));
+          evidence.gestures.push({key:'create-manual-purchase-line',http:lr.status(),line_id:lbody?.line?.line_id||null,verdict:lr.status()===201?'PASS':'FAIL'});
+          save();
+          if(lr.status()!==201){
+            evidence.error=String(lbody.code||lbody.error||'PURCHASE_LINE_REJECTED').slice(0,250);
+            throw new Error(evidence.error);
+          }
+          await page.waitForTimeout(1200);
+        }
+        const current=await orderState();
+        expect(Number(current.line_count)).toBe(EXPECT_LINES);
+        expect(Number(current.po_count)).toBe(MULTI?ITER:0);
+        const need=page.locator('[data-hlc-need]').filter({hasText:REF});
+        if(!(await need.count())){
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.waitForLoadState('networkidle').catch(()=>{});
+        }
+        const needs=page.locator('[data-hlc-need]').filter({hasText:REF});
+        const activeNeed=MULTI?needs.first():needs.last();
+        await activeNeed.waitFor({timeout:25000});
+        await humanClick(null,activeNeed);
+        // Toute recette fraîche : si le groupe fournisseur/SKU agrège un reliquat d'une autre
+        // commande, choisir explicitement le bouton limité à NOTRE commande.
+        // Le clic global pourrait autrement lier une ligne étrangère à la PO.
+        const orderScoped=page.locator('[data-hlc-action="prepare-po-order-'+orderId+'"]');
+        // The UI exposes the order-scoped action for groups with multiple orders.
+        // A single-order group uses the normal button; the PG oracle below still
+        // rejects a PO containing any other order (without replaying the mutation).
+        prepare=await orderScoped.count()===1
+          ? orderScoped : page.locator('[data-hlc-action="prepare-po"]');
+        await prepare.waitFor({timeout:15000});
+        evidence.po_preparation_scope=prepare===orderScoped?'ORDER_ONLY':'SINGLE_GROUP';
+        save();
       }
-      const current=await orderState();
-      expect(Number(current.line_count)).toBe(EXPECT_LINES);
-      expect(Number(current.po_count)).toBe(MULTI?ITER:0);
-      const need=page.locator('[data-hlc-need]').filter({hasText:REF});
-      if(!(await need.count())){
-        await page.reload({waitUntil:'domcontentloaded'});
-        await page.waitForLoadState('networkidle').catch(()=>{});
-      }
-      const needs=page.locator('[data-hlc-need]').filter({hasText:REF});
-      const activeNeed=MULTI?needs.first():needs.last();
-      await activeNeed.waitFor({timeout:25000});
-      await humanClick(null,activeNeed);
-      // Toute recette fraîche : si le groupe fournisseur/SKU agrège un reliquat d'une autre
-      // commande, choisir explicitement le bouton limité à NOTRE commande.
-      // Le clic global pourrait autrement lier une ligne étrangère à la PO.
-      const orderScoped=page.locator('[data-hlc-action="prepare-po-order-'+orderId+'"]');
-      // The UI exposes the order-scoped action for groups with multiple orders.
-      // A single-order group uses the normal button; the PG oracle below still
-      // rejects a PO containing any other order (without replaying the mutation).
-      const prepare=await orderScoped.count()===1
-        ? orderScoped : page.locator('[data-hlc-action="prepare-po"]');
-      await prepare.waitFor({timeout:15000});
-      evidence.po_preparation_scope=prepare===orderScoped?'ORDER_ONLY':'SINGLE_GROUP';
-      save();
       const poResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/purchasing/po/prepare'&&r.request().method()==='POST',{timeout:30000});
       await humanClick(null,prepare,{mutation:{path:'/api/purchasing/po/prepare',statuses:ANY_STATUS}});
       const pr=await poResponse;

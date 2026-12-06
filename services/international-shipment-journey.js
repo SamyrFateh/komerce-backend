@@ -410,7 +410,14 @@ async function detail(market,reference,database=db){
     if(r.order_ref)boxes.get(r.unit_id).contents.push({order_ref:r.order_ref,purchase_order_id:r.purchase_order_id,purchase_line_id:r.purchase_line_id,product_sku_id:r.product_sku_id,quantity:Number(r.quantity)});
   }
   const box_journey=await loadBoxJourney(database,s);
-  return {shipment:{...s,...(snapshot.rows[0]||{})},hub_units:[...boxes.values()],box_journey,events:events.rows,charges:charges.rows};
+  // Project the same scoped customs facts as the international list. Null is
+  // distinct from a confirmed zero; no amount is synthesized by the reader.
+  const customs = s.customs_shipment_id ? (await database.query(
+    'SELECT reference AS customs_reference, customs_paid_kmf, status AS customs_status FROM customs_shipments WHERE id=$1 AND market_id=$2',
+    [s.customs_shipment_id,market.id])).rows[0] : null;
+  return {shipment:{...s,...(snapshot.rows[0]||{}),
+    customs_reference:customs?.customs_reference??null,customs_paid_kmf:customs?.customs_paid_kmf??null,
+    customs_status:customs?.customs_status??null},hub_units:[...boxes.values()],box_journey,events:events.rows,charges:charges.rows};
 }
 module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
   _internals:{ref,date,number,actorOk}};

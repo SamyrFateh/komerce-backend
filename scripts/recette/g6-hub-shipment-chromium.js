@@ -104,7 +104,7 @@ function checkBase(s){
  check(s.order.length===SC.pos.length&&s.order.every(o=>o.id===ORDER&&o.reference===REF&&
   o.simulation_scope==='G6-BUYER'&&o.payment_status==='paid'&&
   o.po_status==='hub_received'&&o.sent_note?.startsWith('[SIMULATED / STAGING ONLY]')&&
-  Number(o.payment_authorizations)===0),'G6_BOX_ORDER_SCOPE_INVALID');
+  Number(o.payment_authorizations)===(env.G6_V44_M01_NATIVE==='1'?1:0)),'G6_BOX_ORDER_SCOPE_INVALID');
  if(DIRECT){
   // Aucun sac : chaque placement actif de la commande est un REPACK par SCAN d'une unité dans la KOMBOX.
   check(s.bag.length===0&&s.parcels.length===1&&s.parcels[0].id===PARCEL&&s.placement.length>=SC.items&&

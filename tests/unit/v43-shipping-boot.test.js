@@ -121,3 +121,20 @@ test('un raccourci de recette Transitaire invalide ne charge aucun dossier',asyn
  expect(main.innerHTML).toContain('data-v43-denied');
  expect(adapter.load).not.toHaveBeenCalled();
 });
+
+test('le poste embarqué utilise le marché demandé et garde ses événements dans le panneau', async () => {
+  const transit = { ready: [], inTransit: [] };
+  const load = jest.fn(async (_, { market }) => ({ denied: false, market, role: 'agent_transitaire', transit }));
+  const views = { render: jest.fn(), gestures: jest.fn(() => 'Gestes du poste') };
+  const h = await boot(file, shippingCfg(load, views));
+  h.window.V43ShippingAdapter.loadJourneys = async () => ({ shipments: [] });
+  const panel = { innerHTML: '', addEventListener: jest.fn() };
+
+  await h.window.V43ShippingBoot.mount({ main: panel, market: 'KM', embedded: true });
+
+  expect(load).toHaveBeenLastCalledWith(expect.any(Function), { market: 'KM', fromHub: false });
+  expect(panel.innerHTML).toBe('Gestes du poste');
+  expect(panel.addEventListener.mock.calls.map(([type]) => type)).toEqual(['click', 'change']);
+  expect(views.render).toHaveBeenCalledTimes(1);
+  expect(h.parent.postMessage).toHaveBeenCalledTimes(1);
+});
