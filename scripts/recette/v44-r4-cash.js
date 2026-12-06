@@ -181,7 +181,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step,selecte
   actor_id:actor.id,amount_kmf:amount,balance_kmf:after.balance,state:step.state,operation_key:key,
   external_payment_executed:false,order_payment_repeated:false};
 }
-async function prequalifyCash({db,browser,checkpoint,runtime,destination,login}){
+async function prequalifyCash({db,browser,checkpoint,runtime,destination,login,navigateNative}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
  const before=await cashSnapshot(db,checkpoint,destination,0),actors=[];
  for(const step of STEPS){
@@ -200,8 +200,7 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login})
     const targets=(workspace.custody.destinations||[]).filter(d=>d.id===destination&&d.status==='ACTIVE'&&d.currency==='KMF');
     check(targets.length===1,'DESTINATION_NOT_OFFERED');
    }
-   const navigation=await page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
-   check(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','NATIVE_CASH_UNAVAILABLE');
+   await navigateNative(page,BASE+'/admin#cash','V44_R4_NATIVE_CASH_UNAVAILABLE');
    await page.locator('[data-v44-custody]').waitFor({state:'visible',timeout:25000});
    check(blocked.length===0,'UNEXPECTED_UI_WRITE');
    actors.push({id:actor.id,role:actor.role,authority:step.authority});

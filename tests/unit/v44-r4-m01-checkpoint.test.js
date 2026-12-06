@@ -401,3 +401,19 @@ test('R4 consolidation accepts cash before or after pickup but never pickup befo
   expect(()=>checkPhaseOrder([logistics,pickup,cash])).not.toThrow();
  expect(()=>checkPhaseOrder([pickup,logistics,span('11:00','11:05')])).toThrow('RUN_ORDER_DRIFT');
 });
+
+test('R4 attests the actual native document after same-document hash navigation',async()=>{
+ const {navigateNative}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ const href='https://komerce-backend-production.up.railway.app/admin#shippingMarket=KM&shipment=SIM-STAGING-EXP-KNEWM01';
+ const response={status:()=>200,headers:()=>({'x-admin-generation':'v44-r0'})};
+ const page={url:()=>href,goto:jest.fn().mockResolvedValue(null),reload:jest.fn().mockResolvedValue(response)};
+ expect(await navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).toBe(response);
+ expect(page.reload).toHaveBeenCalledTimes(1);
+ page.goto.mockResolvedValue(response);
+ await navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+ expect(page.reload).toHaveBeenCalledTimes(1);
+ page.goto.mockResolvedValue({status:()=>200,headers:()=>({'x-admin-generation':'v43'})});
+ await expect(navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).rejects.toThrow('V44_R4_NATIVE_TRANSPORT_UNAVAILABLE');
+ page.url=()=>href.replace('/admin','/login.html');
+ await expect(navigateNative(page,href,'V44_R4_NATIVE_TRANSPORT_UNAVAILABLE')).rejects.toThrow('URL_DRIFT');
+});
