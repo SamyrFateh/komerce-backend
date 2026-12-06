@@ -16,22 +16,27 @@ const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/h
 const {credentialFor}=require('./canonical/v35-pickup-session');
 const BASE='https://komerce-backend-production.up.railway.app';
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PICKUP_'+code)};
-function fixtureAllowed(env){
+function fixtureAllowed(env,checkpoint=null){
+ const fresh=!!env.G6_V44_R4_FRESH_CHECKPOINT;
+ const scoped=fresh ? env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup' &&
+  checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
+  checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
+  checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA :
+  env.R4_ISSUE_TITLE==='[staging-op] v44-r4-M01-KZSJS56 pickup' && env.G6_CANONICAL_ORDER_ID==='7051eb1c-1949-497e-85df-ad5e00b5dbc4';
  return env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
  env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
- env.R4_ISSUE_TITLE==='[staging-op] v44-r4-M01-KZSJS56 pickup'&&
+ scoped&&
  env.NODE_ENV==='test'&&env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&
  env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&env.STAGING_BASE_URL===BASE&&
- env.G6_CANONICAL_ORDER_ID==='7051eb1c-1949-497e-85df-ad5e00b5dbc4'&&
  env.G6_V44_R4_MODE==='pickup';
 }
 async function issue({env,db,browser,row,checkpoint,runtime}){
- check(fixtureAllowed(env)&&checkpoint.order_id===env.G6_CANONICAL_ORDER_ID,'OTP_FIXTURE_GUARD');
+ check(!!env.G6_V44_R4_FRESH_CHECKPOINT&&fixtureAllowed(env,checkpoint)&&checkpoint.order_id===env.G6_CANONICAL_ORDER_ID,'OTP_FIXTURE_GUARD');
  const buyers=(await db.query(
   "SELECT u.id,u.email,u.phone,u.role::text AS role FROM orders o JOIN users u ON u.id=o.user_id JOIN e2e_test_accounts e ON e.user_id=u.id "+
-  "WHERE o.id=$1 AND o.reference='KZSJS56' AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
+  "WHERE o.id=$1 AND o.reference=$4 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
   "AND o.status='available' AND o.relais_id=$2 AND u.id=$3 AND u.role='client'",
-  [checkpoint.order_id,row.relais_id,row.user_id])).rows;
+  [checkpoint.order_id,row.relais_id,row.user_id,checkpoint.order_reference])).rows;
  const buyer=buyers[0];
  check(buyers.length===1&&/^\+269\d{7}$/.test(buyer.phone||'')&&await verifyMarkedG6Buyer(db,buyer,env),'MARKED_BUYER_REQUIRED');
  const live=async executor=>(await executor.query("SELECT id FROM pickup_client_sessions WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')",[buyer.id,row.relais_id])).rows;

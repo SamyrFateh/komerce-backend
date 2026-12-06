@@ -6,6 +6,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
+const { v44CashAction } = require('../../scripts/recette/canonical/actors/v44-relay-cash');
 const { mountRelay, apiFromRows, RELAY } = require('./pixel-v43/app-relay');
 
 test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ page }) => {
@@ -14,14 +15,14 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   const api = apiFromRows([{
     ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: false, amount: 500,
     facts: { ready: 0, handed: 0, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
-  }], { kombox: true, relayName: 'Relais B', market: 'CM' });
+  }], { kombox: true, relayName: 'Relais B', market: 'KM' });
   const item = api.shipments.shipments[0].boxes[0].orders[0].items[0];
   const orders = [{ id: api.orders.orders[0].id, reference: ref, available: 1, scanned: 0 }];
   const writes = [], reads = [];
   let sessionReads = 0;
   let received = false;
   await mountRelay(page, {
-    api, relay: { ...RELAY, name: 'Relais B', market_code: 'CM' }, writes, reads, v44: true,
+    api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, reads, v44: true,
     onWrite: async (_, path) => {
       if (path.endsWith('/confirm-cash')) {
         api.orders.orders[0].payment_status = 'paid';
@@ -70,12 +71,14 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     await frame.locator('#phoneScan').fill(code);
     await frame.locator('#phoneScan').press('Enter');
   }
-  await expect(app).toContainText('CM · Relais B');
+  await expect(app).toContainText('KM · Relais B');
   await expect(frame.locator('script[src$="hub-render.js"], script[src$="relay-reference.js"], script[src$="relay-views.js"]')).toHaveCount(0);
-  await tab('Encaissements');
-  await button('v43-cash-open').click();
-  await frame.locator('#v43CashConfirmed').check();
-  await button('v43-confirm-cash').click();
+  const cash = await v44CashAction(page, {
+    base: new URL(page.url()).origin,
+    order: { reference: ref, relais_id: RELAY.relais_id },
+    actor: { id: 'relay-actor' },
+  });
+  await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await tab('Réception & tri');
   await button('phone-toggle').click();
@@ -104,10 +107,10 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await tab('Caisse');
   await expect(frame.getByRole('link', { name: 'Ouvrir la garde cash' })).toHaveAttribute('href', '/admin#cash');
   expect(sessionReads).toBe(2);
-  expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/CM'))).toBe(true);
+  expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/KM'))).toBe(true);
   expect(writes.map(write => write.path)).toEqual([
-    '/api/admin/workspaces/operations/market/CM/orders/' + ref + '/confirm-cash',
-    '/api/admin/workspaces/operations/market/CM/relay-shipments/EXP-TEST-1/receive',
+    '/api/admin/workspaces/operations/market/KM/orders/' + ref + '/confirm-cash',
+    '/api/admin/workspaces/operations/market/KM/relay-shipments/EXP-TEST-1/receive',
     '/api/pickup/client-session/open',
     '/api/pickup/client-session/' + sid + '/scan',
     '/api/pickup/client-session/' + sid + '/confirm',

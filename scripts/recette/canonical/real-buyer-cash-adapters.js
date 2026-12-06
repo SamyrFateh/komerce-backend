@@ -273,6 +273,18 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  async function verifyStage(stageId,context){
   await attestedRuntime(context);
   const {data,digest}=report(stageId);
+  let r4Checkpoint;
+  if(env.G6_V44_M01_NATIVE==='1'){
+   if(stageId==='BUYER'&&(data.ui_generation!=='boutique'||data.order?.payment_mode!=='cash_relais'))
+    throw Error('G6_V44_BUYER_PROOF_REQUIRED');
+   if(stageId==='RELAY_CASH'&&(data.ui_generation!=='v44-r0'||data.api_readback?.order_id!==context.order_id||
+    data.api_readback?.reference!==context.order_reference||data.api_readback?.payment_status!=='paid'))
+    throw Error('G6_V44_CASH_PROOF_REQUIRED');
+   if(stageId==='HUB_PO'&&(data.ui_generation!=='v44-r0'||data.po_preparation_scope!=='ORDER_ONLY'))
+    throw Error('G6_V44_HUB_PO_PROOF_REQUIRED');
+   if(['HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION'].includes(stageId)&&data.ui_generation!=='v44-r0')
+    throw Error('G6_V44_HUB_COMMITMENT_PROOF_REQUIRED');
+  }
   if(stageId==='BUYER'){
    if(data.verdict!=='G6_P2_REAL_OTP_CHROMIUM_ORDER_CREATED_NO_EXTERNAL_EFFECTS'||
     data.runtime_sha!==context.staging_sha||data.db_fingerprint!==context.db_fingerprint||
@@ -476,8 +488,9 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     if(data.verdict!=='G6_VENDOR_SIMULATED_SEND_AND_CONFIRM_CHROMIUM_PASS_NOT_RECEIPT_GO'||
      data.provenance!=='SIMULATED / STAGING ONLY'||
      data.after?.po_status!=='confirmed'||data.after?.simulation_marker!==true||
-     data.after?.manual_executions!==1||data.after?.payment_authorizations!==0||
-     po.status!=='confirmed'||po.commitments!==1||po.payments!==0||po.executions!==1)
+     data.after?.manual_executions!==1||Number(data.after?.payment_authorizations)!==(env.G6_V44_M01_NATIVE==='1'?1:0)||
+     (env.G6_V44_M01_NATIVE==='1'&&(data.payment?.http!==201||data.payment?.external_rows!==0||data.payment?.settlement_rows!==0))||
+     po.status!=='confirmed'||po.commitments!==1||po.payments!==(env.G6_V44_M01_NATIVE==='1'?1:0)||po.executions!==1)
      throw Error('G6_DYNAMIC_HUB_VENDOR_SIMULATION_INVALID');
    }
   }else if(['HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT'].includes(stageId)){
@@ -489,8 +502,11 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       data.external_supplier_calls!==0||data.external_payment_executed!==false||
       (data.sha&&data.sha!==context.staging_sha)||
       !/^SUPPLIER_PACKAGE-[A-Z0-9-]{8,}$/i.test(String(source||''))||
-      po.payments!==0||po.executions!==1)
+      po.payments!==(env.G6_V44_M01_NATIVE==='1'?1:0)||po.executions!==1)
     throw Error('G6_DYNAMIC_PHYSICAL_PROVENANCE_INVALID_'+stageId);
+   if(env.G6_V44_M01_NATIVE==='1'&&(receipt.ui_generation!=='v44-r0'||
+    (stageId==='HUB_KOMBOX_DIRECT'&&data.ui_generation!=='v44-r0')))
+    throw Error('G6_V44_PHYSICAL_UI_PROOF_REQUIRED_'+stageId);
    const receiptState=await db.query(
     'SELECT COUNT(*)::int AS n FROM hub_physical_units WHERE reference=$1 AND unit_type=$2',
     [source,'SUPPLIER_PACKAGE']);
@@ -500,7 +516,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     if(data.verdict!=='G6_HUB_RECEIPT_SIMULATED_CHROMIUM_PASS_NOT_KOM_BOX_GO'||
        data.physical_receipt_certified!==true||
        data.receipt?.gesture!=='Chromium button click'||data.after?.remaining!==0||
-       data.after?.physical_units!==1||data.after?.external_payment_authorizations!==0)
+       data.after?.physical_units!==1||Number(data.after?.external_payment_authorizations)!==(env.G6_V44_M01_NATIVE==='1'?1:0))
       throw Error('G6_DYNAMIC_RECEIVING_UI_PG_INVALID');
    }else if(stageId==='HUB_RECEIVING_READBACK'){
     if(data.verdict!=='G6_HUB_RECEIPT_SIMULATED_CHROMIUM_HISTORICAL_UI_PG_READBACK_PASS'||
@@ -531,7 +547,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       data.order_id!==context.order_id)
     throw Error('G6_DYNAMIC_FINAL_MILE_PROVENANCE_INVALID_'+stageId);
    const expected={
-    HUB_SHIPMENT:'G6_HUB_SHIPMENT_SIMULATED_CHROMIUM_PG_PASS_HANDED_OVER',
+    HUB_SHIPMENT:env.G6_V44_M01_NATIVE==='1'?'G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER':
+      'G6_HUB_SHIPMENT_SIMULATED_CHROMIUM_PG_PASS_HANDED_OVER',
     FORWARDER:'G6_FORWARDER_SIMULATED_CHROMIUM_PG_PASS_ARRIVED',
     M06_CUSTOMS:'G6_CUSTOMS_LOCAL_SIMULATED_CHROMIUM_PG_PASS',
     M06_RELAY_RECEIPT:'G6_RELAY_RECEIPT_SIMULATED_CHROMIUM_PG_PASS_AVAILABLE',
@@ -542,13 +559,23 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       (data.parcel_id&&data.parcel_id!==ids.parcel_id))
     throw Error('G6_DYNAMIC_FINAL_MILE_UI_MISMATCH_'+stageId);
    const expectedStage={
-    HUB_SHIPMENT:'handed_over',FORWARDER:'arrived',CUSTOMS:'local_delivery',
+    HUB_SHIPMENT:env.G6_V44_M01_NATIVE==='1'?'hub_ready':'handed_over',FORWARDER:'arrived',CUSTOMS:'local_delivery',
     RELAY_RECEIPT:'relay_received',CLIENT_PICKUP:'relay_received'
    }[stageId];
    const {rows}=await db.query(
     'SELECT stage::text stage FROM international_shipments WHERE id=$1',[ids.shipment_id]);
    if(rows.length!==1||rows[0].stage!==expectedStage)
     throw Error('G6_DYNAMIC_FINAL_MILE_PG_STAGE_INVALID_'+stageId);
+   if(stageId==='HUB_SHIPMENT'&&env.G6_V44_M01_NATIVE==='1'){
+    const proof=data.api_readback;
+    if(data.ui_generation!=='v44-r0'||proof?.box_id!==ids.box_id||proof?.shipment_id!==ids.shipment_id||
+       proof?.shipment_ref!==ids.shipment_ref||proof?.stage!=='hub_ready'||proof?.state!=='DISPATCHED'||
+       data.after?.box?.length!==1||data.after.box[0].state!=='DISPATCHED')
+     throw Error('G6_V44_HUB_DEPARTURE_EVIDENCE_INVALID');
+    r4Checkpoint={order_id:context.order_id,order_reference:context.order_reference,po_id:ids.po_id,
+     parcel_id:ids.parcel_id,allocation_id:ids.allocation_id,box_id:ids.box_id,box_ref:ids.box_ref,
+     shipment_id:ids.shipment_id,shipment_ref:ids.shipment_ref,stage:'hub_ready',box_state:'DISPATCHED'};
+   }
    if(stageId==='CLIENT_PICKUP'){
     const pg=await orderPg(db,context);
     const checks=await db.query(
@@ -562,7 +589,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   }else throw Error('G6_REAL_BUYER_CASH_STAGE_NOT_IMPLEMENTED_'+stageId);
   return {...context,stage_id:stageId,
    attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
-   evidence_sha256:digest,external_supplier_calls:0,external_payment_executed:false};
+   evidence_sha256:digest,external_supplier_calls:0,external_payment_executed:false,
+   ...(r4Checkpoint?{r4_checkpoint:r4Checkpoint}:{})};
  }
  async function persistEvidence({stageId,attestation,context}){
   const {rel,digest}=report(stageId);
@@ -573,7 +601,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   fs.mkdirSync(path.dirname(dest),{recursive:true});
   const record={...context,stage_id:stageId,source_run_id:String(env.GITHUB_RUN_ID),
    evidence_path:rel,verdict:'PASS',evidence_sha256:digest,
-   attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL'};
+   attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
+   ...(attestation.r4_checkpoint?{r4_checkpoint:attestation.r4_checkpoint}:{})};
   const temp=dest+'.'+process.pid+'.tmp';
   fs.writeFileSync(temp,JSON.stringify(record,null,2)+'\n',{flag:'wx',mode:0o600});
   fs.renameSync(temp,dest);
@@ -633,8 +662,9 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeBuyerChromium:async({product,basket,variants}={})=>{
    if(!runtimePin)throw Error('G6_DYNAMIC_RUNTIME_ATTESTATION_REQUIRED');
    fs.rmSync(path.join(ROOT,REPORT_PATH.BUYER),{force:true});
-   execute(SCRIPTS.BUYER,basket?{...env,G6_M03_BASKET:JSON.stringify(basket)}:variants?{...env,G6_N33_VARIANTS:JSON.stringify({product_ref:variants.product_ref,price:variants.price,skus:variants.skus})}:product?{...env,G6_BUYER_PRODUCT_REF:product.product_ref,
-    G6_BUYER_EXPECTED_PRICE:String(product.price)}:env);
+   const buyerEnv={...env,G6_CANONICAL_DB_FINGERPRINT:runtimePin.db_fingerprint};
+   execute(SCRIPTS.BUYER,basket?{...buyerEnv,G6_M03_BASKET:JSON.stringify(basket)}:variants?{...buyerEnv,G6_N33_VARIANTS:JSON.stringify({product_ref:variants.product_ref,price:variants.price,skus:variants.skus})}:product?{...buyerEnv,G6_BUYER_PRODUCT_REF:product.product_ref,
+    G6_BUYER_EXPECTED_PRICE:String(product.price)}:buyerEnv);
    issuedBuyer=report('BUYER').data;
    return issuedBuyer;
   },
@@ -672,6 +702,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeStage:async({stageId,context})=>{
    if(![...DOWNSTREAM_M01,...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(stageId))
     throw Error('G6_DYNAMIC_DOWNSTREAM_STAGE_NOT_MIGRATED_'+stageId);
+   if(env.G6_V44_M01_NATIVE==='1'&&!['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT'].includes(stageId))
+    throw Error('G6_V44_STAGE_NOT_YET_NATIVE_'+stageId);
    if(!stageProofs.has('BUYER'))throw Error('G6_DYNAMIC_BUYER_CHECKPOINT_MISSING');
    await attestedRuntime(context);
    if(SCENARIO==='M03'&&M03_IMPORT_STAGES.includes(stageId))
@@ -681,7 +713,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     fs.rmSync(path.join(ROOT,REPORT_PATH.RELAY_CASH),{force:true});
     execute(SCRIPTS.RELAY_CASH,{
      ...env,G6_CANONICAL_MARKET:marketProfile(env).code,G6_DYNAMIC_FRESH_BUYER:'1',
-     G6_CANONICAL_ORDER_REFERENCE:context.order_reference
+     G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
+     G6_CANONICAL_ORDER_ID:context.order_id,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint
     });
     return report('RELAY_CASH').data;
    }
@@ -804,6 +837,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     fs.rmSync(path.join(ROOT,REPORT_PATH[stageId]),{force:true});
     execute(SCRIPTS[stageId],{
      ...env,G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:stageId,
+     ...(env.G6_V44_M01_NATIVE==='1'?{G6_V44_R1_ONLY:'1'}:{}),
      G6_CANONICAL_ORDER_ID:context.order_id,
      G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
      G6_CANONICAL_PO_ID:poId,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,
@@ -829,7 +863,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     E2E_CLICKS_BASE_URL:BASE,G6_CANONICAL_HUB_STAGE:'1',
     G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
     G6_CANONICAL_ORDER_ID:context.order_id,
-    G6_CANONICAL_BUYER_ID:buyer.buyer_id
+    G6_CANONICAL_BUYER_ID:buyer.buyer_id,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint
    },stdio:'inherit',timeout:16*60*1000});
    if(runner.error||runner.status!==0)
     throw Error('G6_DYNAMIC_HUB_CHROMIUM_FAILED');

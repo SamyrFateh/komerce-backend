@@ -23,7 +23,8 @@ jobs:
       (github.event_name == 'pull_request' ||
       (github.event_name == 'issues' && github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      startsWith(github.event.issue.title, '[staging-op] v44-r4-M01-KZSJS56 ')))
+      github.run_attempt == 1 &&
+      startsWith(github.event.issue.title, '[staging-op] v44-r4-fresh-M01-KM ')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -53,7 +54,8 @@ jobs:
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      startsWith(github.event.issue.title, '[staging-op] v44-r4-M01-KZSJS56 ')
+      github.run_attempt == 1 &&
+      startsWith(github.event.issue.title, '[staging-op] v44-r4-fresh-M01-KM ')
     concurrency:
       group: komerce-g6-canonical-real-transaction
       cancel-in-progress: false
@@ -71,15 +73,10 @@ jobs:
       KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
       G6_CANONICAL_SCENARIO: M01
       G6_TARGET_MARKET: KM
-      G6_CANONICAL_ORDER_ID: 7051eb1c-1949-497e-85df-ad5e00b5dbc4
-      G6_CANONICAL_PO_ID: 030d87e1-ff8d-499d-9242-1def598a659c
-      G6_V44_R1_REPORT: test-results/v44-r4-import/v44-r1-proof/report.json
-      G6_V44_R4_SCAN_PROOF_REF: SIM-STAGING-R4-KZSJS56-HUB-HANDOVER
-      G6_V44_R4_HANDOFF_PROOF_REF: SIM-STAGING-R4-KZSJS56-HANDOFF
-      G6_V44_R4_ACCEPTED_PROOF_REF: SIM-STAGING-R4-KZSJS56-CARRIER-ACCEPTED
+      G6_V44_M01_NATIVE: '1'
       G6_V44_R4_FORWARDER: SIM-STAGING-M01
       G6_V44_R4_TRANSPORT_MODE: sea
-      G6_V44_R4_CUSTOMS_DATE: '2026-12-05'
+      G6_V44_R4_CUSTOMS_DATE: ${{ vars.G6_V44_R4_CUSTOMS_DATE }}
       G6_V44_R4_CASH_TEST_DESTINATION_ID: ${{ vars.G6_V44_R4_CASH_TEST_DESTINATION_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -92,20 +89,33 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --only-shell
-      - name: Import exactly the attested R1 report (no replay)
+      - name: Authenticate and import the exact fresh Hub departure
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15951105226" > "$RUNNER_TEMP/r4-r1-artifact.json"
-          jq -e '.id==15951105226 and .workflow_run.id==47561881262 and .workflow_run.head_sha=="1ce1ea53ccab4196f4835ee662cba3bccc17a48b" and .expired==false and .digest=="sha256:26f54a0d4f8042ce8cdad80a550d80e3b823aed3b1db1eb81c9c4367ea8407eb"' "$RUNNER_TEMP/r4-r1-artifact.json" >/dev/null
-          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/15951105226/zip" > "$RUNNER_TEMP/r4-r1-proof.zip"
-          echo "26f54a0d4f8042ce8cdad80a550d80e3b823aed3b1db1eb81c9c4367ea8407eb  $RUNNER_TEMP/r4-r1-proof.zip" | sha256sum -c -
-          mkdir -p test-results/v44-r4-import
-          unzip -q "$RUNNER_TEMP/r4-r1-proof.zip" v44-r1-proof/report.json -d test-results/v44-r4-import
-          jq -e '.schema=="komerce-v44-r1-proof/1" and .verdict=="V44_R1_M01_HUB_CHROMIUM_API_PG_PASS_NOT_R4" and .sha=="c990826fcfc0036d94cc56f92a68c823e5ac903b" and .db_fingerprint=="8acbf99fef010c23eac7d252" and .checkpoint.order_id=="7051eb1c-1949-497e-85df-ad5e00b5dbc4" and .checkpoint.po_id=="030d87e1-ff8d-499d-9242-1def598a659c" and .checkpoint.box_id=="9056224a-b533-4246-8cb6-20cf9a5274b2" and .checkpoint.parcel_id=="6fcc6121-5f36-4604-afcb-26c31264e372" and .checkpoint.shipment_id=="acd8eceb-ad6e-4401-a959-6736ffcdd4f0"' "$G6_V44_R1_REPORT" >/dev/null
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          R4_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/recette/v44-r4-import-fresh-hub.js
+      - name: Prequalify staging before creating a fresh M01 (read only)
+        if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM prequalify'
+        env:
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+          E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+          E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+          E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+          E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+          E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+          E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+          E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+          E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+          E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+        run: node scripts/recette/v44-r4-fresh-prequalification.js
       - name: Execute only the owner-selected phase, stopping at first failure
-        if: github.event.issue.title != '[staging-op] v44-r4-M01-KZSJS56 consolidate'
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM consolidate' && github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
         env:
           R4_ISSUE_TITLE: ${{ github.event.issue.title }}
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
@@ -121,7 +131,7 @@ jobs:
           E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
         run: node scripts/recette/v44-r4-run-phase.js
       - name: Consolidate authenticated phase artifacts (no DB or staging credentials)
-        if: github.event.issue.title == '[staging-op] v44-r4-M01-KZSJS56 consolidate'
+        if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM consolidate'
         env:
           GH_TOKEN: ${{ github.token }}
           R4_ISSUE_TITLE: ${{ github.event.issue.title }}
@@ -130,7 +140,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v44-r4-M01-KZSJS56-${{ github.run_id }}
+          name: v44-r4-fresh-M01-KM-${{ github.run_id }}
           path: test-results/v44-r4-phase/
           if-no-files-found: warn
           retention-days: 30
+

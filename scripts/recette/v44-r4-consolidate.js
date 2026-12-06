@@ -12,7 +12,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
-const {plan,validateProof}=require('./v44-r4-run-phase');
+const {plan,validateProof,FRESH_PREFIX,freshScope}=require('./v44-r4-run-phase');
 const PREFIX='[staging-op] v44-r4-M01-KZSJS56 ';
 const REPO='SamyrFateh/komerce-backend';
 const DB='8acbf99fef010c23eac7d252';
@@ -25,16 +25,19 @@ function parseRuns(body){
  check(m&&new Set(m.slice(1)).size===3,'RUN_IDS_INVALID');
  return Object.fromEntries(PHASES.map((p,i)=>[p,m[i+1]]));
 }
-function manifestProofs({manifest,proofs,phase,runId,sha,checkpoint}){
- const modes=plan(PREFIX+phase);
+function manifestProofs({manifest,proofs,phase,runId,sha,checkpoint,scope=null}){
+ const reference=scope?.checkpoint?.order_reference;
+ check(typeof reference==='string' && /^K[A-Za-z0-9]{6}$/.test(reference) && reference!=='KZSJS56' && reference===checkpoint?.order_reference,'FRESH_REFERENCE_REQUIRED');
+ const modes=plan(FRESH_PREFIX+phase);
  check(manifest?.schema==='komerce-v44-r4-phase/1'&&manifest.scenario==='M01'&&manifest.market==='KM'&&
- manifest.order_reference==='KZSJS56'&&manifest.sha===sha&&manifest.db_fingerprint===DB&&String(manifest.run_id)===String(runId)&&
+ manifest.order_reference===reference&&manifest.sha===sha&&manifest.db_fingerprint===(scope?.db_fingerprint||DB)&&String(manifest.run_id)===String(runId)&&
+ (!scope||(manifest.source_run_id===scope.source_run_id&&manifest.evidence_sha256===scope.evidence_sha256))&&
  manifest.verdict==='V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION'&&manifest.production_permitted===false&&
  manifest.automatic_retry===false&&!manifest.failure&&!manifest.in_progress&&isDeepStrictEqual(manifest.requested,modes)&&
  manifest.completed?.length===modes.length&&Object.keys(proofs).length===modes.length,'MANIFEST_DRIFT');
  for(const [i,mode] of modes.entries()){
   const entry=manifest.completed[i],p=proofs[mode];
-  validateProof(p,mode,{E2E_EXPECTED_DEPLOY_SHA:sha});
+  validateProof(p,mode,{E2E_EXPECTED_DEPLOY_SHA:sha},scope);
   check(entry.mode===mode&&entry.verdict===p.verdict&&entry.file===mode+'.json'&&
    KEYS.every(k=>typeof checkpoint[k]==='string'&&p.checkpoint?.[k]===checkpoint[k]),'CHECKPOINT_DRIFT');
  }
@@ -61,14 +64,14 @@ function chain(logistics,pickup,cash){
 }
 const gh=(...args)=>execFileSync('gh',args,{maxBuffer:32*1024*1024});
 function api(endpoint){return JSON.parse(gh('api',endpoint).toString('utf8'))}
-function importPhase(phase,id,sha,dir,owner){
+function importPhase(phase,id,sha,dir,owner,scope){
  const base='/repos/'+REPO+'/actions';
  const run=api(base+'/runs/'+id);
  check(String(run.id)===id&&run.path===WORKFLOW&&run.head_sha===sha&&run.event==='issues'&&
   run.status==='completed'&&run.conclusion==='success'&&run.run_attempt===1&&run.actor?.login===owner&&
   run.repository?.full_name===REPO,'RUN_METADATA_DRIFT');
  const artifacts=api(base+'/runs/'+id+'/artifacts');
- const matches=artifacts.artifacts?.filter(x=>x.name==='v44-r4-M01-KZSJS56-'+id)||[];
+ const matches=artifacts.artifacts?.filter(x=>x.name==='v44-r4-fresh-M01-KM-'+id)||[];
  const art=matches[0];
  check(matches.length===1&&art.expired===false&&art.workflow_run?.head_sha===sha&&String(art.workflow_run.id)===id&&
   /^sha256:[a-f0-9]{64}$/.test(art.digest||''),'ARTIFACT_METADATA_DRIFT');
@@ -76,25 +79,29 @@ function importPhase(phase,id,sha,dir,owner){
  check('sha256:'+createHash('sha256').update(zip).digest('hex')===art.digest,'ARTIFACT_HASH_DRIFT');
  const file=path.join(dir,phase+'.zip');fs.writeFileSync(file,zip);
  const read=name=>JSON.parse(execFileSync('unzip',['-p',file,name],{maxBuffer:4*1024*1024}).toString('utf8'));
- const manifest=read('manifest.json'),proofs=Object.fromEntries(plan(PREFIX+phase).map(mode=>[mode,read(mode+'.json')]));
+ const manifest=read('manifest.json'),proofs=Object.fromEntries(plan(FRESH_PREFIX+phase).map(mode=>[mode,read(mode+'.json')]));
  return {manifest,proofs,runId:id,sha,phase,artifact_id:art.id,digest:art.digest,created_at:run.created_at,updated_at:run.updated_at};
 }
 function main(env=process.env){
  check(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&
- env.GITHUB_RUN_ATTEMPT==='1'&&env.R4_ISSUE_TITLE===PREFIX+'consolidate'&&env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA&&
+ env.GITHUB_RUN_ATTEMPT==='1'&&env.R4_ISSUE_TITLE===FRESH_PREFIX+'consolidate'&&env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA&&
  /^[a-f0-9]{40}$/.test(env.GITHUB_SHA||''),'OWNER_GUARD');
- const runs=parseRuns(env.R4_ISSUE_BODY),sha=env.GITHUB_SHA;
- const r1=JSON.parse(fs.readFileSync(env.G6_V44_R1_REPORT,'utf8'));
- const checkpoint=require('./v44-r4-m01-checkpoint').checkpointFromR1(r1);
+ const scope=freshScope(env),checkpoint=scope.checkpoint;
+ const body=(env.R4_ISSUE_BODY||'').trim();
+ const match=/^hub_run: ([1-9]\d{4,19})\r?\n([\s\S]+)$/.exec(body);
+ check(match&&match[1]===scope.source_run_id,'HUB_RUN_DRIFT');
+ const runs=parseRuns(match[2]),sha=env.GITHUB_SHA;
+ check(!Object.values(runs).includes(scope.source_run_id),'HUB_RUN_REUSED');
  const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'v44-r4-import-'));
  try{
-  const parts=PHASES.map(phase=>importPhase(phase,runs[phase],sha,temp,env.GITHUB_REPOSITORY_OWNER));
+  const parts=PHASES.map(phase=>importPhase(phase,runs[phase],sha,temp,env.GITHUB_REPOSITORY_OWNER,scope));
   check(parts.every((p,i)=>Number.isFinite(Date.parse(p.created_at))&&Number.isFinite(Date.parse(p.updated_at))&&
    (!i||Date.parse(parts[i-1].updated_at)<=Date.parse(p.created_at))),'RUN_ORDER_DRIFT');
-  const [logistics,pickup,cash]=parts.map(p=>manifestProofs({...p,checkpoint}));
+  const [logistics,pickup,cash]=parts.map(p=>manifestProofs({...p,checkpoint,scope}));
   const result=chain(logistics,pickup,cash);
   const out={schema:'komerce-v44-r4-consolidation/1',verdict:'V44_R4_M01_EVIDENCE_CONSOLIDATED_REVIEW_REQUIRED',
-   sha,db_fingerprint:DB,order_reference:'KZSJS56',checkpoint,result,
+   sha,db_fingerprint:scope.db_fingerprint,order_reference:checkpoint.order_reference,checkpoint,result,
+   source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,
    phases:parts.map(p=>({phase:p.phase,run_id:p.runId,artifact_id:p.artifact_id,digest:p.digest,
     modes:p.manifest.completed.map(x=>x.mode)})),production_permitted:false,opus_review_required:true};
   const dir='test-results/v44-r4-phase';fs.mkdirSync(dir,{recursive:true});

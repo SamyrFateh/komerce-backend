@@ -13,8 +13,9 @@ const {isDeepStrictEqual}=require('node:util');
 const {humanClick,humanSelect}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
 const API='/api/admin/workspaces/accounting/market/KM';
-const REF='SIM-STAGING-R4-KZSJS56-CASH';
-const PROOF=REF+'-RECEIPT';
+const freshReference = c => { const ref=c?.order_reference; check(typeof ref==='string' && /^K[A-Za-z0-9]{6}$/.test(ref) && ref!=='KZSJS56','FRESH_REFERENCE_REQUIRED'); return ref; };
+const cashReference = c => 'SIM-STAGING-R4-' + freshReference(c) + '-CASH';
+const receiptProof = c => cashReference(c) + '-RECEIPT';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_CASH_'+code)};
 const STEPS=Object.freeze([
@@ -22,10 +23,11 @@ const STEPS=Object.freeze([
  {key:'cash-receive',role:'finance',authority:'receive',action:'record-custody-receipt',state:'TO_CONTROL'},
  {key:'cash-control',role:'admin',authority:'review',action:'control-final-reception',state:'CLOSED'},
 ]);
-function payload(step,destination,amount){
+function payload(step,destination,amount,c){
  check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
- if(step.key==='cash-declare')return {destination_id:destination,declared_currency:'KMF',declared_amount:amount,reference:REF};
- if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:PROOF};
+ freshReference(c);
+ if(step.key==='cash-declare')return {destination_id:destination,declared_currency:'KMF',declared_amount:amount,reference:cashReference(c)};
+ if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:receiptProof(c)};
  return {controlled_kmf:amount};
 }
 async function cashSnapshot(db,c,destination,completed,prePickup=false){
@@ -34,12 +36,12 @@ async function cashSnapshot(db,c,destination,completed,prePickup=false){
   "SELECT cc.id,cc.amount_kmf,cc.collected_by,cc.relais_id,m.id AS market_id,o.user_id "+
   "FROM cash_collections cc JOIN orders o ON o.id=cc.order_id JOIN markets m ON m.id=o.market_id "+
   "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
-  "WHERE o.id=$1 AND o.reference='KZSJS56' AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
+  "WHERE o.id=$1 AND o.reference=$3 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
   (prePickup?"AND o.status NOT IN ('cancelled','refunded','collected') AND p.status='preparation' AND pi.qty_shipped=0 AND pi.qty_received=0 AND pi.qty_collected=0 ":
     "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 ")+"AND m.code='KM' "+
   "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
   "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')="+(prePickup?'0':'1'),
-  [c.order_id,c.parcel_id])).rows;
+  [c.order_id,c.parcel_id,freshReference(c)])).rows;
  check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
  const collection=rows[0],amount=Number(collection.amount_kmf);
  const dest=(await db.query("SELECT id,label,currency,status FROM market_cash_destinations WHERE id=$1 AND market_id=$2",[destination,collection.market_id])).rows;
@@ -47,17 +49,17 @@ async function cashSnapshot(db,c,destination,completed,prePickup=false){
  const deposits=(await db.query(
   "SELECT id,deposit_ref,agent_id,market_id,movement_kind,destination_id,amount_kmf,declared_amount,declared_currency,status,reference "+
   "FROM cash_deposits WHERE market_id=$1 AND agent_id=$2 AND (status='pending' OR reference=$3) ORDER BY id",
-  [collection.market_id,collection.collected_by,REF])).rows;
+  [collection.market_id,collection.collected_by,cashReference(c)])).rows;
  check(deposits.length===(completed?1:0),'OTHER_PENDING_DEPOSIT_OR_REPLAY');
  const deposit=deposits[0];
- if(deposit)check(deposit.reference===REF&&deposit.destination_id===destination&&deposit.movement_kind==='FINAL'&&
+ if(deposit)check(deposit.reference===cashReference(c)&&deposit.destination_id===destination&&deposit.movement_kind==='FINAL'&&
   deposit.declared_currency==='KMF'&&Number(deposit.amount_kmf)===amount&&Number(deposit.declared_amount)===amount&&
   deposit.status===(completed===3?'verified':'pending'),'DEPOSIT_DRIFT');
  const receipts=deposit?(await db.query(
   "SELECT id,kind,actor_id,amount_kmf,received_amount,received_currency,proof_ref,reverses_id FROM cash_custody_receipts WHERE deposit_id=$1 ORDER BY created_at,id",[deposit.id])).rows:[];
  check(receipts.length===Math.max(0,completed-1)&&(!receipts.length||(receipts[0].kind==='RECEIVED'&&
   receipts[0].actor_id!==collection.collected_by&&Number(receipts[0].amount_kmf)===amount&&Number(receipts[0].received_amount)===amount&&
-  receipts[0].received_currency==='KMF'&&receipts[0].proof_ref===PROOF&&receipts[0].reverses_id==null))&&
+  receipts[0].received_currency==='KMF'&&receipts[0].proof_ref===receiptProof(c)&&receipts[0].reverses_id==null))&&
   (completed!==3||(receipts[1].kind==='CONTROL'&&receipts[1].actor_id!==collection.collected_by&&
   receipts[1].actor_id!==receipts[0].actor_id&&Number(receipts[1].amount_kmf)===amount&&receipts[1].reverses_id==null)),'RECEIPT_CONTROL_DRIFT');
  const movements=(await db.query(
@@ -87,7 +89,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
  check(authority.market==='KM'&&authority.actor?.id===actor.id&&authority.actor.role===actor.role&&authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED');
  const workspace=await readJson(page,API),custody=workspace.custody;
  check(workspace.scope?.code==='KM'&&Array.isArray(custody?.transfers),'WORKSPACE_SCOPE');
- const expected=payload(step,destination,amount);
+ const expected=payload(step,destination,amount,checkpoint);
  const cashRoot=page.locator('[data-v44-custody]');
  const market=page.locator('#market');
  if(await market.count()===1&&await market.inputValue()!=='KM'){
@@ -101,7 +103,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
   const index=targets.findIndex(t=>t.id===destination);
   check(index>=0&&targets.filter(t=>t.id===destination).length===1,'DESTINATION_NOT_OFFERED');
   control=cashRoot.locator('[data-workspace-action="create-cash-deposit"]');
-  answers=[String(index+1),'KMF',String(amount),REF,''];
+  answers=[String(index+1),'KMF',String(amount),cashReference(checkpoint),''];
   confirmPattern=/Annoncer/;
  }else{
   const projected=custody.transfers.filter(t=>t.deposit_ref===deposit.deposit_ref);
@@ -110,7 +112,7 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
   const row=cashRoot.locator('tr').filter({has:cashRoot.getByText(deposit.deposit_ref,{exact:true})});
   check(await row.count()===1,'DEPOSIT_ROW_AMBIGUOUS');
   control=row.locator('[data-workspace-action="'+step.action+'"]');
-  answers=completed===1?[String(amount),PROOF]:[String(amount)];
+  answers=completed===1?[String(amount),receiptProof(checkpoint)]:[String(amount)];
   confirmPattern=completed===1?/réception|reçu/i:/contrôl|clôtur/i;
  }
  check(await control.count()===1&&await control.isEnabled(),'ACTION_UNAVAILABLE');
