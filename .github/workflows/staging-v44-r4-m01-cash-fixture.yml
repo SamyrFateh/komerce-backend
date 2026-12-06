@@ -1,0 +1,114 @@
+name: V44 M01 cash destination fixture (staging only)
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  provision:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.run_attempt == 1 &&
+      github.event.issue.title == '[staging-op] v44-r4-M01-KM cash-test-destination'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: komerce-g6-canonical-real-transaction
+      cancel-in-progress: false
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_TARGET_ENV: staging
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      E2E_EXPECTED_DEPLOY_SHA: 1df3fa28d3a581d1619a1e23e2f8f5a3aec09887
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.E2E_EXPECTED_DEPLOY_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - name: Propose and activate one fictitious KMF destination with distinct authorized recipe actors
+        env:
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+          MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+        run: |
+          node <<'NODE'
+          const db = require('./db');
+          const {confirmTarget} = require('./scripts/recette/target-guard');
+          const {resolveAuthorization} = require('./services/market-delegation-service');
+          const custody = require('./services/cash-custody-service');
+          const marketCode = 'KM';
+          const label = 'SIM-STAGING RECETTE M01 KM KMF';
+          const accountRef = 'SIM-STAGING-M01-KM-NO-BANK-ACCOUNT';
+          const capability = 'cash_control.policy.manage';
+
+          async function main() {
+            const runtime = await fetch(process.env.STAGING_BASE_URL + '/health/version', {redirect:'error'});
+            if (!runtime.ok || (await runtime.json()).commit !== process.env.E2E_EXPECTED_DEPLOY_SHA)
+              throw Error('M01_FIXTURE_RUNTIME_DRIFT');
+            const target = await confirmTarget({db,env:process.env});
+            if (!target.confirmed || target.fingerprint !== '8acbf99fef010c23eac7d252')
+              throw Error('M01_FIXTURE_DB_DRIFT');
+            const client = await db.pool.connect();
+            try {
+              await client.query('BEGIN');
+              await client.query("SELECT pg_advisory_xact_lock(hashtext('M01-R4-KM-CASH-RECIPE'))");
+              const emails = [process.env.ADMIN_EMAIL,process.env.FINANCE_EMAIL,process.env.MARKET_OPERATOR_EMAIL]
+                .filter(Boolean).map(email => email.toLowerCase());
+              const {rows: candidates} = await client.query(
+                'SELECT DISTINCT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE lower(u.email)=ANY($1::text[]) ORDER BY u.id',
+                [emails]);
+              const actors = [];
+              for (const {id} of candidates) {
+                try {
+                  const scope = await resolveAuthorization(client,{userId:id,marketCode,requiredCapability:capability});
+                  actors.push({id,marketId:scope.market_id});
+                } catch (error) {
+                  if (!['MARKET_MEMBERSHIP_REQUIRED','MARKET_CAPABILITY_REQUIRED','MARKET_CAPABILITY_OUTSIDE_CEILING'].includes(error.code))
+                    throw error;
+                }
+              }
+              if (actors.length < 2 || new Set(actors.map(a=>a.marketId)).size !== 1)
+                throw Error('M01_FIXTURE_TWO_AUTHORIZED_RECIPE_ACTORS_REQUIRED_' + actors.length);
+              const [proposer,activator] = actors;
+              const {rows} = await client.query(
+                'SELECT id,label,kind,currency,status,payment_account_id,proposed_by,activated_by FROM market_cash_destinations WHERE market_id=$1 AND account_ref=$2',
+                [proposer.marketId,accountRef]);
+              if (rows.length > 1 || rows.some(row=>row.label!==label || row.kind!=='BANK' ||
+                row.currency!=='KMF' || row.status!=='ACTIVE' || row.payment_account_id!==null ||
+                !actors.some(actor=>actor.id===row.proposed_by) || !actors.some(actor=>actor.id===row.activated_by) ||
+                row.proposed_by===row.activated_by))
+                throw Error('M01_FIXTURE_EXISTING_DESTINATION_DRIFT');
+              let destination = rows[0];
+              if (!destination) {
+                const proposed = await custody.proposeDestination(client,{userId:proposer.id,marketCode,
+                  payload:{kind:'BANK',currency:'KMF',label,account_ref:accountRef}});
+                destination = await custody.transitionDestination(client,{userId:activator.id,marketCode,
+                  destinationId:proposed.id,verb:'activate'});
+              }
+              if (!destination?.id || destination.status!=='ACTIVE' || destination.currency!=='KMF')
+                throw Error('M01_FIXTURE_DESTINATION_READBACK');
+              await client.query('COMMIT');
+              console.log(JSON.stringify({verdict:'M01_KM_STAGING_FIXTURE_ACTIVE',destination_id:destination.id,
+                label,currency:'KMF',customs_fixture_date:'2026-12-06',external_bank_account:false}));
+            } catch (error) {
+              await client.query('ROLLBACK');
+              throw error;
+            } finally { client.release(); }
+          }
+          main().catch(error=>{
+            console.error(/^M01_FIXTURE_[A-Z0-9_]+$/.test(error.message) ? error.message :
+              'M01_FIXTURE_FAILED_' + (/^[A-Z0-9_]+$/.test(error.code||'') ? error.code : 'UNKNOWN'));
+            process.exitCode=1;
+          }).finally(()=>db.pool.end());
+          NODE
