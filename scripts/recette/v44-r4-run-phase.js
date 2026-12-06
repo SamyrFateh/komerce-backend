@@ -67,6 +67,50 @@ function validateProof(p,mode,env,scope=null){
  (!scope||['order_id','po_id','box_id','parcel_id','allocation_id','shipment_id','box_ref','shipment_ref','order_reference'].every(k=>p.checkpoint?.[k]===scope.checkpoint[k]))&&
  (p.step===undefined||p.step===mode),'PROOF_DRIFT');
 }
+// Strictly bound to the authenticated ten-step archive, stopped before the first
+// customs POST. Copy proofs, never re-execute successful physical gestures.
+function validateResume(manifest,proofs,env,scope){
+ const modes=LOGISTICS.slice(0,10);
+ check(manifest?.schema==='komerce-v44-r4-phase/1'&&manifest.scenario==='M01'&&manifest.market==='KM'&&
+ String(manifest.run_id)==='47678281582'&&manifest.order_reference===scope.checkpoint.order_reference&&
+ manifest.sha===env.E2E_EXPECTED_DEPLOY_SHA&&manifest.db_fingerprint===scope.db_fingerprint&&
+ manifest.source_run_id===scope.source_run_id&&manifest.evidence_sha256===scope.evidence_sha256&&
+ manifest.production_permitted===false&&manifest.automatic_retry===false&&manifest.verdict==='BLOCKED'&&
+ require('node:util').isDeepStrictEqual(manifest.requested,LOGISTICS)&&manifest.in_progress==='customs-create'&&
+ manifest.failure?.mode==='customs-create'&&manifest.failure?.code==='V44_R4_CUSTOMS_NAV_AMBIGUOUS'&&
+ manifest.completed?.length===modes.length&&Object.keys(proofs).length===modes.length,'RESUME_MANIFEST_DRIFT');
+ for(const [i,mode] of modes.entries()){
+  const entry=manifest.completed[i];validateProof(proofs[mode],mode,env,scope);
+  check(entry.mode===mode&&entry.verdict===verdict(mode)&&entry.file===mode+'.json','RESUME_ENTRY_DRIFT');
+ }
+ return manifest.completed;
+}
+function importResume(env,scope,dir,manifest){
+ check(env.G6_V44_R4_RESUME_RUN==='47678281582'&&env.R4_ISSUE_TITLE===FRESH_PREFIX+'logistics','RESUME_SCOPE');
+ const gh=(endpoint)=>require('node:child_process').execFileSync('gh',['api',endpoint],{maxBuffer:32*1024*1024});
+ const root='/repos/SamyrFateh/komerce-backend/actions',id=env.G6_V44_R4_RESUME_RUN;
+ const run=JSON.parse(gh(root+'/runs/'+id));
+ check(String(run.id)===id&&run.path==='.github/workflows/staging-v44-r4-m01-proof.yml'&&
+ run.head_sha==='637f7dbc959db7fd239453c53a60e09af538832f'&&run.event==='issues'&&run.status==='completed'&&
+ run.conclusion==='failure'&&run.run_attempt===1&&run.actor?.login===env.GITHUB_REPOSITORY_OWNER&&
+ run.repository?.full_name===env.GITHUB_REPOSITORY,'RESUME_RUN_DRIFT');
+ const list=JSON.parse(gh(root+'/runs/'+id+'/artifacts'));
+ const matches=list.artifacts?.filter(x=>x.name==='v44-r4-fresh-M01-KM-'+id)||[],art=matches[0];
+ const digest='sha256:0dec5713010626aed3ea159e8c391c447a50bb2a2966b313c5f5a6e558df9dcd';
+ check(matches.length===1&&art.id===15999598491&&art.expired===false&&art.digest===digest&&
+ String(art.workflow_run?.id)===id&&art.workflow_run.head_sha===run.head_sha,'RESUME_ARTIFACT_DRIFT');
+ const zip=gh(root+'/artifacts/'+art.id+'/zip');
+ check('sha256:'+require('node:crypto').createHash('sha256').update(zip).digest('hex')===digest,'RESUME_HASH_DRIFT');
+ const temp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'v44-r4-resume-'));
+ try{
+  const file=path.join(temp,'proof.zip');fs.writeFileSync(file,zip);
+  const read=name=>JSON.parse(require('node:child_process').execFileSync('unzip',['-p',file,name],{maxBuffer:4*1024*1024}).toString('utf8'));
+  const original=read('manifest.json'),proofs=Object.fromEntries(LOGISTICS.slice(0,10).map(m=>[m,read(m+'.json')]));
+  manifest.completed=validateResume(original,proofs,env,scope);
+  for(const [mode,proof] of Object.entries(proofs))fs.writeFileSync(path.join(dir,mode+'.json'),JSON.stringify(proof,null,2)+'\n');
+  manifest.resumed_from={run_id:id,artifact_id:art.id,digest,completed:manifest.completed.map(x=>x.mode)};
+ }finally{fs.rmSync(temp,{recursive:true,force:true})}
+}
 function main(env=process.env){
  check(env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.GITHUB_EVENT_NAME==='issues'&&
  env.GITHUB_ACTOR===env.GITHUB_REPOSITORY_OWNER&&env.GITHUB_RUN_ATTEMPT==='1'&&
@@ -92,8 +136,9 @@ function main(env=process.env){
  source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,
  requested:modes,completed:[],verdict:'BLOCKED',production_permitted:false,automatic_retry:false};
  const save=()=>fs.writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
+ if(env.G6_V44_R4_RESUME_RUN)importResume(env,scope,dir,manifest);
  save();
- for(const mode of modes){
+ for(const mode of modes.slice(manifest.completed.length)){
   manifest.in_progress=mode;save();
   const childEnv={...env,G6_V44_R4_MODE:mode,G6_V44_R4_PROOF_REF:proofFor(mode,env)||''};
   delete childEnv.G6_V44_R4_PICKUP_CREDENTIAL;
@@ -133,4 +178,4 @@ function main(env=process.env){
 if(require.main===module){
  try{main()}catch(e){console.error(/^V44_R4_[A-Z0-9_]+$/.test(e.message)?e.message:'V44_R4_PHASE_STOP_RECONCILE');process.exitCode=1}
 }
-module.exports={plan,verdict,validateProof,MODES,FRESH_PREFIX,freshScope};
+module.exports={plan,verdict,validateProof,MODES,FRESH_PREFIX,freshScope,validateResume};
