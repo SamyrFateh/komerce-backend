@@ -99,7 +99,7 @@ async function login(browser,prefix,{readOnly=false,allowedWrites=['authorize-co
  await startTraceAfterAuth(ctx);
  return {ctx,page,blocked};
 }
-async function nativePo(page){
+async function nativePo(page,{readOnly=false}={}){
  const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_COMMITMENT_GENERATION');
  const market=page.locator('#market');
@@ -118,6 +118,12 @@ async function nativePo(page){
  check(await tile.count()===1,'G6_V44_COMMITMENT_PO_AMBIGUOUS');
  await humanClick(page,tile);
  await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+id+']').waitFor();
+ if(readOnly){
+  const dossier=frame.locator('#app');
+  await dossier.getByRole('heading',{name:rows[0].reference+' · Dossier PO',exact:true}).waitFor();
+  await dossier.getByText('Transmission réservée à la responsable Hub.',{exact:true}).waitFor();
+  return dossier;
+ }
  const panel=frame.locator('[data-r1="purchase"]');
  await panel.waitFor({state:'visible',timeout:20000});
  report.ui_generation='v44-r0';
@@ -193,7 +199,7 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const agent=await login(browser,'E2E_AGENT_HUB_',V44?{readOnly:true}:undefined);
   try{
-   const panel=await openPo(agent.page);
+   const panel=V44?await nativePo(agent.page,{readOnly:true}):await openPo(agent.page);
    check(V44?await panel.locator('[data-do="engage"]').count()===0:
     await agent.page.locator('[data-hlc-action="authorize-commitment"]').isDisabled(),
     'G6_COMMITMENT_ORDINARY_AGENT_UNEXPECTEDLY_ENABLED');
