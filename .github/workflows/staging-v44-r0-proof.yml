@@ -19,7 +19,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
-      STAGING_ORIGIN: https://komerce-backend-production.up.railway.app
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
       E2E_SOURCING_EMAIL: ${{ secrets.E2E_SOURCING_EMAIL }}
@@ -37,9 +40,53 @@ jobs:
           const assert = require('node:assert/strict');
           const { setTimeout: delay } = require('node:timers/promises');
           const { chromium } = require('playwright');
+          const { writeFileSync } = require('node:fs');
+          const db = require('./db');
+          const { confirmTarget } = require('./scripts/recette/target-guard');
+
+          async function certifySources(page, role, rows, sha) {
+            const domains = page.getByRole('navigation', { name: 'Domaines' });
+            await domains.getByRole('button', { name: 'Offre' }).click();
+            const sections = page.getByRole('navigation', { name: 'Rubriques du domaine' });
+            await sections.getByRole('button', { name: 'Sourcing & import', exact: true }).click();
+            await page.getByRole('button', { name: 'Sources', exact: true }).click();
+            const root = page.locator('[data-v44-sourcing]');
+            const cards = root.locator('.sl-source');
+            await cards.first().waitFor();
+            const expected = rows.map(row => row.source_id).sort();
+            const expectedConfigured = rows.filter(row => row.status === 'active').length;
+            const expectedEnabled = rows.filter(row => row.autopilot_enabled).length;
+            const response = await page.request.get('/api/admin/workspaces/sourcing/import-cockpit');
+            assert.equal(response.status(), 200, 'Sources API unavailable');
+            const sources = (await response.json()).source_controls;
+            assert.ok(Array.isArray(sources), 'Source list missing from API');
+            const api = sources.map(source => source.source_ref).sort();
+            const ui = (await cards.locator(':scope > .muted').allTextContents())
+              .map(text => text.split(' · ')[0].trim()).sort();
+            const apiConfigured = sources.filter(source => !source.archived).length;
+            const apiEnabled = sources.filter(source => source.autopilot_enabled).length;
+            const uiSummary = await root.locator(':scope > .sl-row > .muted').innerText();
+            const summary = /^([0-9]+) sources configurées · ([0-9]+) actives$/.exec(uiSummary.trim());
+            assert.ok(summary, 'V44 source counters missing');
+            const uiConfigured = Number(summary[1]);
+            const uiEnabled = Number(summary[2]);
+            const pass = JSON.stringify(expected) === JSON.stringify(api) &&
+              JSON.stringify(expected) === JSON.stringify(ui) &&
+              expectedConfigured === apiConfigured && expectedConfigured === uiConfigured &&
+              expectedEnabled === apiEnabled && expectedEnabled === uiEnabled;
+            writeFileSync('v44-r0-sources-' + role + '.json', JSON.stringify({
+              run_id: process.env.GITHUB_RUN_ID, staging_sha: sha, role,
+              postgresql: { references: expected.length, configured: expectedConfigured, enabled: expectedEnabled },
+              api: { references: api.length, configured: apiConfigured, enabled: apiEnabled },
+              v44: { references: ui.length, configured: uiConfigured, enabled: uiEnabled },
+              verdict: pass ? 'PASS' : 'FAIL',
+            }, null, 2));
+            assert.ok(pass, 'PostgreSQL, API and V44 source references or counters differ for ' + role);
+            await page.screenshot({ path: 'v44-r0-staging-sources-' + role + '.png' });
+          }
 
           (async () => {
-            const origin = process.env.STAGING_ORIGIN;
+            const origin = process.env.STAGING_BASE_URL;
             const expected = process.env.GITHUB_SHA;
             const email = process.env.E2E_SOURCING_EMAIL;
             const password = process.env.E2E_SOURCING_PASSWORD;
@@ -56,6 +103,15 @@ jobs:
               if (!ready) await delay(10000);
             }
             assert.ok(ready, 'Staging is not serving V44 on the merge SHA');
+
+            const identity = await confirmTarget({ db });
+            assert.ok(identity.confirmed, 'Staging PostgreSQL identity differs');
+            const mode = await db.query('SHOW default_transaction_read_only');
+            assert.equal(mode.rows[0]?.default_transaction_read_only, 'on');
+            const sourceRows = (await db.query(
+              "SELECT source_id, status, autopilot_enabled FROM sourcing_sources WHERE acquisition = 'pull' AND continuity = 'recurring'"
+            )).rows;
+            assert.ok(sourceRows.length, 'No staging source rows for certification');
 
             const browser = await chromium.launch();
             try {
@@ -79,6 +135,7 @@ jobs:
               const version = await context.request.get('/health/version');
               assert.equal((await version.json()).commit, expected, 'Staging SHA changed during the capture');
               await page.screenshot({ path: 'v44-r0-staging-sourcing.png' });
+              await certifySources(page, 'sourcing', sourceRows, expected);
               assert.ok(process.env.E2E_ADMIN_EMAIL && process.env.E2E_ADMIN_PASSWORD, 'Staging admin credentials are absent');
               const admin = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 900 } });
               const adminLogin = await admin.request.post('/api/auth/login', {
@@ -89,6 +146,7 @@ jobs:
               const hub = await admin.newPage();
               const hubResponse = await hub.goto('/admin');
               assert.equal(hubResponse.headers()['x-admin-generation'], 'v44-r0');
+              await certifySources(hub, 'admin', sourceRows, expected);
               const domains = hub.getByRole('navigation', { name: 'Domaines' });
               await domains.getByRole('button', { name: 'Opérations' }).click();
               await hub.getByRole('navigation', { name: 'Rubriques du domaine' }).getByRole('button', { name: 'Hub', exact: true }).click();
@@ -122,11 +180,14 @@ jobs:
             } finally {
               await browser.close();
             }
-          })().catch(error => { console.error(error.message); process.exitCode = 1; });
+          })().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => db.pool.end());
           JS
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: v44-r0-staging-${{ github.sha }}
-          path: v44-r0-staging-*.png
+          path: |
+            v44-r0-staging-*.png
+            v44-r0-sources-*.json
           if-no-files-found: error
           retention-days: 30
