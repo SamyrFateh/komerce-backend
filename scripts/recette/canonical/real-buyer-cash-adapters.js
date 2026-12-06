@@ -609,7 +609,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    throw Error('G6_DYNAMIC_EVIDENCE_CHANGED_BEFORE_PERSIST');
   const dest=path.join(ROOT,'test-results/g6-dynamic-checkpoints',stageId+'.json');
   fs.mkdirSync(path.dirname(dest),{recursive:true});
-  const record={...context,stage_id:stageId,source_run_id:String(env.GITHUB_RUN_ID),
+  const record={...context,environment:'staging',stage_id:stageId,source_run_id:String(env.GITHUB_RUN_ID),
    evidence_path:rel,verdict:'PASS',evidence_sha256:digest,
    attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
    ...(attestation.r4_checkpoint?{r4_checkpoint:attestation.r4_checkpoint}:{})};

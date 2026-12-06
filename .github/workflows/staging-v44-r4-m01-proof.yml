@@ -69,7 +69,7 @@ jobs:
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       E2E_EXPECTED_DEPLOY_SHA: >-
-        ${{ startsWith(github.event.issue.body, 'hub_run: 47665642481') && '1df3fa28d3a581d1619a1e23e2f8f5a3aec09887' || github.sha }}
+        ${{ startsWith(github.event.issue.body, 'hub_run: 47665642481') && '1df3fa28d3a581d1619a1e23e2f8f5a3aec09887' || startsWith(github.event.issue.body, 'hub_run: 47688294388') && '9dfe8ef9fc12162592caa8dd19fdcbe334b62f74' || github.sha }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
       G6_CANONICAL_SCENARIO: M01
@@ -96,6 +96,7 @@ jobs:
             case "$changed" in
               .github/workflows/staging-v44-r4-m01-proof.yml) ;;
               scripts/recette/v44-r4-import-fresh-hub.js) ;;
+              scripts/recette/canonical/real-buyer-cash-adapters.js) ;;
               scripts/recette/v44-r4-run-phase.js) ;;
               scripts/recette/v44-r4-m01-checkpoint.js) ;;
               scripts/recette/v44-r4-cash.js) ;;
