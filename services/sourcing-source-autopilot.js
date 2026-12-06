@@ -87,7 +87,10 @@ async function refreshRegisteredPullSources(q = db) {
 }
 
 async function listSources(q = db) {
-  await refreshRegisteredPullSources(q);
+  // Reads expose the connector contract without persisting it. Explicit
+  // synchronization paths still use refreshRegisteredPullSources.
+  const descriptors = new Map(importDispatch.sourceAutomationCatalog()
+    .map(descriptor => [descriptorSourceRef(descriptor), descriptor]));
   const { rows } = await q.query(
     `SELECT s.source_id AS source_ref,
             s.adapter_type,
@@ -115,14 +118,18 @@ async function listSources(q = db) {
           ORDER BY c.started_at DESC
           LIMIT 1
        ) last_capture ON TRUE
-      WHERE s.acquisition = 'pull'
-        AND s.continuity = 'recurring'
-      ORDER BY s.source_id`
+      WHERE (s.acquisition = 'pull' AND s.continuity = 'recurring')
+         OR s.source_id = ANY($1::text[])
+      ORDER BY s.source_id`,
+    [[...descriptors.keys()]]
   );
 
   const connectorFacts = new Map(importDispatch.sourceConnectorFacts().map((fact) => [fact.adapter, fact]));
-  return Promise.all(rows.map(async (row) => {
-    const automation = automationBySourceRef(row.source_ref);
+  return Promise.all(rows.map(async (stored) => {
+    const automation = descriptors.get(stored.source_ref);
+    const row = automation
+      ? { ...stored, adapter_type: automation.adapter, acquisition: 'pull', continuity: 'recurring' }
+      : stored;
     const connectorFact = connectorFacts.get(row.adapter_type) || null;
     const { credential_last_test_status: vaultTest, credential_in_vault: inVault, ...sourceRow } = row;
     const contract = importDispatch.authContract(row.adapter_type);

@@ -291,7 +291,7 @@
       Promise.all([sourcingReference, cockpit]).then(([, payload]) => {
         if (!root.isConnected) return;
         const sources = payload?.source_controls;
-        if (!Array.isArray(sources) || sources.some(source => !/^[A-Za-z0-9_-]{1,120}$/.test(source?.source_ref || ''))) {
+        if (!Array.isArray(sources) || sources.some(source => typeof source?.source_ref !== 'string' || !source.source_ref.trim())) {
           throw new Error('Projection des sources invalide.');
         }
         if (!sources.length) {
