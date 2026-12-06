@@ -39,7 +39,8 @@ function main(env = process.env) {
     env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER && env.GITHUB_RUN_ATTEMPT === '1' &&
     env.R4_ISSUE_TITLE?.startsWith(PREFIX) && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA || ''), 'OWNER_GUARD');
   const body=(env.R4_ISSUE_BODY||'').trim();
-  const resume=env.R4_ISSUE_TITLE===PREFIX+'logistics'&&/^hub_run: 47665642481\r?\nresume_run: 47678281582$/.exec(body);
+  const resume=(env.R4_ISSUE_TITLE===PREFIX+'logistics'&&/^hub_run: 47665642481\r?\nresume_run: (47678281582)$/.exec(body))||
+    (env.R4_ISSUE_TITLE===PREFIX+'cash'&&/^hub_run: 47665642481\r?\nresume_run: (47680557564)$/.exec(body));
   const match=resume?['','47665642481']:env.R4_ISSUE_TITLE===PREFIX+'consolidate' ? /^hub_run: ([1-9][0-9]{4,19})\r?\nlogistics: [1-9][0-9]{0,14}\r?\npickup: [1-9][0-9]{0,14}\r?\ncash: [1-9][0-9]{0,14}$/.exec(body) : /^hub_run: ([1-9][0-9]{4,19})$/.exec(body);
   check(match, 'RUN_ID_REQUIRED');
   const id = match[1], sha = env.E2E_EXPECTED_DEPLOY_SHA;
@@ -91,7 +92,7 @@ function main(env = process.env) {
       'G6_V44_R4_FRESH_DEPARTURE_REPORT=' + dir + '/hub-departure.json',
       'G6_V44_R4_FRESH_SOURCE_RUN=' + id,
       'G6_CANONICAL_DB_FINGERPRINT=' + record.db_fingerprint,
-      ...(resume?['G6_V44_R4_RESUME_RUN=47678281582']:[]),
+      ...(resume?['G6_V44_R4_RESUME_RUN='+resume[1]]:[]),
       '',
     ].join('\n'));
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }

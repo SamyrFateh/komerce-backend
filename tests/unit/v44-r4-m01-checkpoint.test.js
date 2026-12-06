@@ -432,6 +432,17 @@ test('R4 resume imports only the exact ten-step prefix before customs, never a p
  expect(()=>validateResume(manifest,{...proofs,arrived:{...proofs.arrived,order_reference:'OTHER'}},env,scope)).toThrow('PROOF_DRIFT');
 });
 
+test('R4 cash resume preserves the declaration and only resumes receipt and control',()=>{
+ const {validateResume,verdict}=require('../../scripts/recette/v44-r4-run-phase');
+ const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
+ const fresh={...checkpoint,order_reference:'KNEWM01'},scope={checkpoint:fresh,db_fingerprint,source_run_id:'47665642481',evidence_sha256:'b'.repeat(64)};
+ const modes=['prequalify-cash','cash-declare'];
+ const proofs=Object.fromEntries(modes.map(mode=>[mode,{verdict:verdict(mode),sha,db_fingerprint,order_reference:fresh.order_reference,checkpoint:fresh}]));
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:fresh.order_reference,sha,db_fingerprint,source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,run_id:'47680557564',verdict:'BLOCKED',production_permitted:false,automatic_retry:false,requested:[...modes,'cash-receive','cash-control'],in_progress:'cash-receive',failure:{mode:'cash-receive',code:'V44_R4_CASH_DEPOSIT_ROW_AMBIGUOUS'},completed:modes.map(mode=>({mode,verdict:verdict(mode),file:mode+'.json'}))};
+ expect(validateResume(manifest,proofs,{E2E_EXPECTED_DEPLOY_SHA:sha},scope)).toHaveLength(2);
+ expect(()=>validateResume({...manifest,run_id:'47678281582'},proofs,{E2E_EXPECTED_DEPLOY_SHA:sha},scope)).toThrow('RESUME_MANIFEST_DRIFT');
+});
+
 test('pickup reconciliation distinguishes an untouched parcel, an active session and a consumed pickup',()=>{
  const {classifyPickupState}=require('../../scripts/recette/v44-r4-m01-checkpoint');
  const row={order_status:'available',parcel_status:'available',qty_collected:0,collected_scans:0,consumed_items:0,session_items:0,issued_sessions:0,open_sessions:0};
