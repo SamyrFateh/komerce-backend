@@ -4,7 +4,7 @@
  * @layer test
  * @owner backend-core
  * @purpose Verify isolated M01 cash custody, final receipt and independent control via V44 only.
- * @db-read orders, parcels, parcel_items, cash_collections, cash_confirmation_controls, cash_deposits, cash_custody_receipts, cash_custody_movements, market_cash_destinations, markets, pickup_client_sessions, pickup_client_session_items
+ * @db-read orders, parcels, parcel_items, cash_collections, cash_confirmation_controls, cash_deposits, cash_custody_receipts, cash_custody_movements, market_cash_destinations, markets
  * @db-write none
  * @impact-areas staging-only, payment
  */
@@ -23,6 +23,26 @@ const STEPS=Object.freeze([
  {key:'cash-receive',role:'finance',authority:'receive',action:'record-custody-receipt',state:'TO_CONTROL'},
  {key:'cash-control',role:'admin',authority:'review',action:'control-final-reception',state:'CLOSED'},
 ]);
+// The role label does not confer custody rights. Use only a configured, marked
+// recipe account already authorized by the canonical market delegation service.
+async function selectCashActor(db,step,env=process.env,authorize=require('../../services/market-delegation-service').resolveAuthorization){
+ const prefixes={agent_relais:'E2E_AGENT_RELAIS_',admin:'E2E_ADMIN_'};
+ if(step.authority!=='receive')return {prefix:prefixes[step.role],role:step.role};
+ const candidates=[['E2E_FINANCE_','finance'],['E2E_MARKET_OPERATOR_KM_','market_operator'],['E2E_MARKET_OPERATOR_','market_operator']];
+ for(const [prefix,role] of candidates){
+  if(!env[prefix+'EMAIL']||!env[prefix+'PASSWORD'])continue;
+  const {rows}=await db.query('SELECT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE lower(u.email)=lower($1) AND u.role::text=$2',[env[prefix+'EMAIL'],role]);
+  if(rows.length!==1||!UUID.test(rows[0].id||''))continue;
+  const id=rows[0].id;
+  try{
+   await authorize(db,{userId:id,marketCode:'KM',requiredCapability:'cash.custody.receive'});
+   return {prefix,role,id};
+  }catch(error){
+   if(!['MARKET_MEMBERSHIP_REQUIRED','MARKET_CAPABILITY_REQUIRED','MARKET_CAPABILITY_OUTSIDE_CEILING'].includes(error.code))throw error;
+  }
+ }
+ throw Error('V44_R4_CASH_NO_AUTHORIZED_RECIPE_RECEIVER');
+}
 function payload(step,destination,amount,c){
  check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
  freshReference(c);
@@ -30,19 +50,17 @@ function payload(step,destination,amount,c){
  if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:receiptProof(c)};
  return {controlled_kmf:amount};
 }
-async function cashSnapshot(db,c,destination,completed,prePickup=false){
- check(!prePickup||completed===0,'PREQUAL_PHASE_INVALID');
+async function cashSnapshot(db,c,destination,completed){
+ // Cash custody depends on the confirmed collection, not the physical delivery stage.
  const rows=(await db.query(
   "SELECT cc.id,cc.amount_kmf,cc.collected_by,cc.relais_id,m.id AS market_id,o.user_id "+
   "FROM cash_collections cc JOIN orders o ON o.id=cc.order_id JOIN markets m ON m.id=o.market_id "+
-  "JOIN parcels p ON p.order_id=o.id AND p.id=$2 JOIN parcel_items pi ON pi.parcel_id=p.id "+
   "WHERE o.id=$1 AND o.reference=$3 AND o.simulation_scope='G6-BUYER' AND o.payment_status='paid' "+
-  (prePickup?"AND o.status NOT IN ('cancelled','refunded','collected') AND p.status='preparation' AND pi.qty_shipped=0 AND pi.qty_received=0 AND pi.qty_collected=0 ":
-    "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 ")+"AND m.code='KM' "+
-  "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
-  "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')="+(prePickup?'0':'1'),
+  "AND o.status NOT IN ('cancelled','refunded') AND m.code='KM' "+
+  "AND EXISTS (SELECT 1 FROM parcels p WHERE p.order_id=o.id AND p.id=$2) "+
+  "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1",
   [c.order_id,c.parcel_id,freshReference(c)])).rows;
- check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
+ check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'CONFIRMED_CASH_COLLECTION_REQUIRED');
  const collection=rows[0],amount=Number(collection.amount_kmf);
  const dest=(await db.query("SELECT id,label,currency,status FROM market_cash_destinations WHERE id=$1 AND market_id=$2",[destination,collection.market_id])).rows;
  check(dest.length===1&&dest[0].status==='ACTIVE'&&dest[0].currency==='KMF'&&/SIM[- ]STAGING|RECETTE|E2E/i.test(dest[0].label),'TEST_DESTINATION_REQUIRED');
@@ -76,11 +94,11 @@ async function readJson(page,path){
  check(response.ok(),'READ_REFUSED');
  return response.json();
 }
-async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
+async function cash({db,page,blocked,checkpoint,runtime,destination,step,selectedActor}){
  const completed=STEPS.indexOf(step);
  check(completed>=0&&UUID.test(destination||''),'MODE_DESTINATION_INVALID');
  const actor=await readJson(page,'/api/auth/me');
- check(actor.role===step.role&&UUID.test(actor.id||''),'ACTOR_INVALID');
+ check(actor.role===(selectedActor?.role||step.role)&&UUID.test(actor.id||'')&&(!selectedActor?.id||actor.id===selectedActor.id),'ACTOR_INVALID');
  const before=await cashSnapshot(db,checkpoint,destination,completed);
  const {collection,deposit,receipts}=before,amount=Number(collection.amount_kmf);
  check(completed===0?actor.id===collection.collected_by:actor.id!==collection.collected_by&&
@@ -165,14 +183,14 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
 }
 async function prequalifyCash({db,browser,checkpoint,runtime,destination,login}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
- const before=await cashSnapshot(db,checkpoint,destination,0,true),actors=[];
- const prefixes={agent_relais:'E2E_AGENT_RELAIS_',finance:'E2E_FINANCE_',admin:'E2E_ADMIN_'};
+ const before=await cashSnapshot(db,checkpoint,destination,0),actors=[];
  for(const step of STEPS){
   await runtime();
-  const {ctx,page,blocked}=await login(browser,prefixes[step.role],step.role);
+  const selected=await selectCashActor(db,step);
+  const {ctx,page,blocked}=await login(browser,selected.prefix,selected.role);
   try{
    const actor=await readJson(page,'/api/auth/me'),authority=await readJson(page,API+'/custody/actions');
-   check(UUID.test(actor.id||'')&&actor.role===step.role&&authority.market==='KM'&&
+   check(UUID.test(actor.id||'')&&actor.role===selected.role&&(!selected.id||actor.id===selected.id)&&authority.market==='KM'&&
     authority.actor?.id===actor.id&&authority.actor.role===actor.role,'AUTHORITY_SCOPE_'+step.role.toUpperCase());
    check(authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED_'+step.authority.toUpperCase());
    check(!actors.some(a=>a.id===actor.id)&&(step.role==='agent_relais'?actor.id===before.collection.collected_by:actor.id!==before.collection.collected_by),'INDEPENDENT_ACTOR_REQUIRED');
@@ -190,9 +208,9 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login})
   }finally{await ctx.close()}
  }
  await runtime();
- check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0,true),before),'PREQUAL_CASH_DRIFT');
+ check(isDeepStrictEqual(await cashSnapshot(db,checkpoint,destination,0),before),'PREQUAL_CASH_DRIFT');
  return {verdict:'V44_R4_M01_CASH_PREQUAL_API_PG_READ_ONLY',step:'prequalify-cash',checkpoint,
   collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
   isolated_cash:true,db_write:false,business_write:false};
 }
-module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS};
+module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor};

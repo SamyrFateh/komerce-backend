@@ -102,6 +102,8 @@ jobs:
               scripts/recette/v44-r4-fresh-prequalification.js) ;;
               scripts/recette/v44-r4-consolidate.js) ;;
               scripts/recette/v44-r4-pickup-credential.js) ;;
+              tests/unit/v44-r4-m01-checkpoint.test.js) ;;
+              tests/e2e/v44-r4-cash.spec.js) ;;
               .github/workflows/staging-v44-r4-m01-cash-fixture.yml) ;;
               *) echo "Unexpected runtime diff: $changed" >&2; exit 1 ;;
             esac
@@ -135,6 +137,10 @@ jobs:
           E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
           E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
           E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+          E2E_MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_EMAIL }}
+          E2E_MARKET_OPERATOR_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_PASSWORD }}
+          E2E_MARKET_OPERATOR_KM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+          E2E_MARKET_OPERATOR_KM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_KM_PASSWORD }}
           E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
           E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
         run: node scripts/recette/v44-r4-fresh-prequalification.js
@@ -153,6 +159,10 @@ jobs:
           E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
           E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
           E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+          E2E_MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_EMAIL }}
+          E2E_MARKET_OPERATOR_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_PASSWORD }}
+          E2E_MARKET_OPERATOR_KM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+          E2E_MARKET_OPERATOR_KM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_KM_PASSWORD }}
         run: node scripts/recette/v44-r4-run-phase.js
       - name: Consolidate authenticated phase artifacts (no DB or staging credentials)
         if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM consolidate'

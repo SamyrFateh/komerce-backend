@@ -227,20 +227,20 @@ test('R4 cash does not confirm the customer payment again: final declaration, re
  expect(()=>payload(STEPS[0],destination,12.345)).toThrow('PAYLOAD_INVALID');
  expect(()=>payload(STEPS[0],'wrong',500)).toThrow('PAYLOAD_INVALID');
 });
-test('R4 cash refuses missing paid-and-collected M01 before custody reads',async()=>{
+test('R4 cash refuses a missing confirmed collection before custody reads',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('CONFIRMED_CASH_COLLECTION_REQUIRED');
  expect(db.query).toHaveBeenCalledTimes(1);
 });
 
-test('R4 workflow runs the full logistics block, then pickup and cash, never an R1 step',()=>{
+test('R4 logistics and cash are independent, pickup remains a separate physical phase',()=>{
  const {plan,MODES}=require('../../scripts/recette/v44-r4-run-phase');
  const prefix='[staging-op] v44-r4-M01-KZSJS56 ';
- expect(plan(prefix+'logistics')).toEqual(['prequalify-cash',...MODES.slice(0,16)]);
+ expect(plan(prefix+'logistics')).toEqual(MODES.slice(0,16));
  expect(plan(prefix+'prequalify-cash')).toEqual(['prequalify-cash']);
  expect(plan(prefix+'pickup')).toEqual(['pickup']);
- expect(plan(prefix+'cash')).toEqual(['cash-declare','cash-receive','cash-control']);
+ expect(plan(prefix+'cash')).toEqual(['prequalify-cash','cash-declare','cash-receive','cash-control']);
  expect(plan(prefix+'carrier-departed')).toEqual(['carrier-departed']);
  for(const bad of ['','full','logistics;echo x','pickup\n','scan-handover ','R1','../qualify'])expect(()=>plan(prefix+bad)).toThrow('MODE_INVALID');
  expect(()=>plan('[staging-op] v44-r4-M01-other qualify')).toThrow('TITLE_INVALID');
@@ -261,12 +261,13 @@ test('OTP fixture requires explicit owner pickup phase on pinned staging order',
  for(const patch of [{KOMERCE_ENV:'production'},{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{R4_ISSUE_TITLE:'[staging-op] v44-r4-M01-KZSJS56 logistics'},{G6_CANONICAL_ORDER_ID:'other'},{G6_V44_R4_MODE:'qualify'}])expect(fixtureAllowed({...env,...patch})).toBe(false);
 });
 
-test('R4 prequalification cash stops if the original paid shipment is absent',async()=>{
+test('R4 cash qualification has no physical stage or pickup gate',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
- expect(db.query.mock.calls[0][0]).toContain("p.status='preparation'");
- expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('CONFIRMED_CASH_COLLECTION_REQUIRED');
+ expect(db.query.mock.calls[0][0]).toContain("o.payment_status='paid'");
+ expect(db.query.mock.calls[0][0]).toContain("q.state='CONFIRMED'");
+ expect(db.query.mock.calls[0][0]).not.toMatch(/qty_collected|p\.status|pickup_client_session/);
  expect(db.query).toHaveBeenCalledTimes(1);
 });
 
@@ -291,9 +292,9 @@ test('consolidation refuses partial or foreign manifests and mismatched pickup/c
  const relay={stage:'relay_received',actor_id:id(6),relay_id:id(5),order_item_id:id(4),receipt:{expected_qty:1,received_qty:1,received_by:id(6),order_item_id:id(4)}};
  const hand={actor_id:id(6),relay_id:id(5),order_status:'collected',collected_units:1,credential_recorded:false,session_id:id(9),session:{status:'CONSUMED',items:[{order_item_id:id(4)}]}};
  const cash=Object.fromEntries(['cash-declare','cash-receive','cash-control'].map((k,i)=>[k,{actor_id:actors[i].id,amount_kmf:500,external_payment_executed:false,order_payment_repeated:false,deposit_ref:'KDP-77',state:['AWAITING_PROOF','TO_CONTROL','CLOSED'][i],balance_kmf:i===2?0:500}]));
- expect(chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},cash).balance_kmf).toBe(0);
- expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},cash)).toThrow('RELAY_PICKUP_DRIFT');
- expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},{...cash,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
+ expect(chain({'relay-receipt':relay},{pickup:hand},{...cash,'prequalify-cash':pre}).balance_kmf).toBe(0);
+ expect(()=>chain({'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},{...cash,'prequalify-cash':pre})).toThrow('RELAY_PICKUP_DRIFT');
+ expect(()=>chain({'relay-receipt':relay},{pickup:hand},{...cash,'prequalify-cash':pre,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
 });
 
 test('les preuves R4 utilisent la commande fraîche dans chaque contrat', () => {
@@ -371,4 +372,32 @@ test('la préqualification avant commande est propriétaire, staging, tentative 
  const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM prequalify',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',GITHUB_SHA:'a'.repeat(40),E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
  expect(guard(env)).toBe(true);
  for(const patch of [{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{KOMERCE_ENV:'production'},{E2E_EXPECTED_DEPLOY_SHA:'b'.repeat(40)},{R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM logistics'}])expect(guard({...env,...patch})).toBe(false);
+});
+
+test('R4 selects only an already authorized marked receipt actor and never grants rights', async ()=>{
+ const {selectCashActor,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const finance='00000000-0000-4000-8000-000000000001',operator='00000000-0000-4000-8000-000000000002';
+ const env={E2E_FINANCE_EMAIL:'finance@test.invalid',E2E_FINANCE_PASSWORD:'test',
+  E2E_MARKET_OPERATOR_EMAIL:'operator@test.invalid',E2E_MARKET_OPERATOR_PASSWORD:'test'};
+ const db={query:jest.fn(async(sql,[email])=>{
+  expect(sql).toMatch(/JOIN e2e_test_accounts/);
+  return {rows:[{id:email===env.E2E_FINANCE_EMAIL?finance:operator}]};
+ })};
+ const authorize=jest.fn(async(_db,{userId,marketCode,requiredCapability})=>{
+  expect(marketCode).toBe('KM');expect(requiredCapability).toBe('cash.custody.receive');
+  if(userId===finance)throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});
+  return {market_id:'KM'};
+ });
+ expect(await selectCashActor(db,STEPS[1],env,authorize)).toEqual({prefix:'E2E_MARKET_OPERATOR_',role:'market_operator',id:operator});
+ expect(authorize).toHaveBeenCalledTimes(2);
+ await expect(selectCashActor(db,STEPS[1],env,async()=>{throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});})).rejects.toThrow('NO_AUTHORIZED_RECIPE_RECEIVER');
+});
+
+test('R4 consolidation accepts cash before or after pickup but never pickup before logistics',()=>{
+ const {checkPhaseOrder}=require('../../scripts/recette/v44-r4-consolidate');
+ const span=(start,end)=>({created_at:'2026-12-06T'+start+':00Z',updated_at:'2026-12-06T'+end+':00Z'});
+ const logistics=span('10:00','10:10'),pickup=span('10:20','10:25');
+ for(const cash of [span('09:00','09:05'),span('10:11','10:19'),span('11:00','11:05')])
+  expect(()=>checkPhaseOrder([logistics,pickup,cash])).not.toThrow();
+ expect(()=>checkPhaseOrder([pickup,logistics,span('11:00','11:05')])).toThrow('RUN_ORDER_DRIFT');
 });
