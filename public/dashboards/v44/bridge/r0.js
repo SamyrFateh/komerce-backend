@@ -10,6 +10,7 @@
   document.documentElement.style.setProperty('font-family', 'Inter, system-ui, sans-serif');
   if (window.parent !== window) {
     const liveHub = document.currentScript.dataset.liveHub === 'true';
+    const liveRelay = document.currentScript.dataset.liveRelay === 'true';
     document.documentElement.style.visibility = 'hidden';
     if (liveHub) {
       try { window.localStorage.removeItem('komerce-hub-v43-comptoir-local'); } catch { /* Storage may be disabled. */ }
@@ -25,6 +26,7 @@
       event.stopImmediatePropagation();
     }, true);
     document.addEventListener('DOMContentLoaded', async () => {
+      if (liveRelay) return;
       let message = pending;
       if (liveHub) {
         try {
@@ -180,17 +182,13 @@
     };
     decoded = source => {
       if (source === integratedHubHtml && hubMode === 'relay') {
-        // Keep the embedded workstation's original markup and styles. Its V43
-        // controller supplies the server state before any relay controls render.
-        const dependencies = ['relay-views', 'relay-reader', 'relay-writer', 'relay-session', 'relay-reference', 'relay-adapter']
+        const dependencies = ['relay-writer', 'relay-session', 'relay-adapter']
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
-          .replace('</head>', '<link rel="stylesheet" href="/dashboards/v43/v43-compact.css">' +
-            '<style>#scannerState { min-inline-size: 15em; white-space: nowrap; }</style></head>')
-          .replace(/<script>[\s\S]*?<\/script>/,
-          '<div id="other-actions"></div>' + dependencies +
-          '<script src="/dashboards/v43/hub/hub-render.js"></script>' +
-          '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script>');
+          .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
+          .replace('</body>', '<div id="other-actions"></div>' + dependencies +
+            '<script src="/dashboards/v44/bridge/relay.js"></script>' +
+            '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
       const live = source === integratedHubHtml && hubMode === 'hub';
       const dependencies = live

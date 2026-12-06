@@ -48,7 +48,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
       const frozen = readFileSync(path.join(__dirname, '../../../docs/recette/v44/Komerce_V44_maquette.html'));
       return r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': v44Policy(frozen) }, body: injectV44Bridge(frozen) });
     }
-    if (v44 && u.pathname === '/dashboards/v44/bridge/r0.js') return r.fulfill({ path: path.join(V43, '..', 'v44/bridge/r0.js') });
+    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: delegated }); return r.fulfill({ status: c.status, json: c.json }); }

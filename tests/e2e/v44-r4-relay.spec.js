@@ -12,7 +12,7 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   const ref = 'KTEST01';
   const sid = '3f2b8c1e-0000-4000-8000-000000000001';
   const api = apiFromRows([{
-    ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500,
+    ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: false, amount: 500,
     facts: { ready: 0, handed: 0, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
   }], { kombox: true, relayName: 'Relais B', market: 'CM' });
   const item = api.shipments.shipments[0].boxes[0].orders[0].items[0];
@@ -23,6 +23,10 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await mountRelay(page, {
     api, relay: { ...RELAY, name: 'Relais B', market_code: 'CM' }, writes, reads, v44: true,
     onWrite: async (_, path) => {
+      if (path.endsWith('/confirm-cash')) {
+        api.orders.orders[0].payment_status = 'paid';
+        return { json: {} };
+      }
       if (path.endsWith('/receive')) {
         item.received = 1;
         item.received_gap = 0;
@@ -67,6 +71,12 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     await frame.locator('#phoneScan').press('Enter');
   }
   await expect(app).toContainText('CM · Relais B');
+  await expect(frame.locator('script[src$="hub-render.js"], script[src$="relay-reference.js"], script[src$="relay-views.js"]')).toHaveCount(0);
+  await tab('Encaissements');
+  await button('v43-cash-open').click();
+  await frame.locator('#v43CashConfirmed').check();
+  await button('v43-confirm-cash').click();
+  await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await tab('Réception & tri');
   await button('phone-toggle').click();
   await scan('KB-TEST-1');
@@ -96,6 +106,7 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   expect(sessionReads).toBe(2);
   expect(reads.filter(read => read.includes('/market/')).every(read => read.includes('/market/CM'))).toBe(true);
   expect(writes.map(write => write.path)).toEqual([
+    '/api/admin/workspaces/operations/market/CM/orders/' + ref + '/confirm-cash',
     '/api/admin/workspaces/operations/market/CM/relay-shipments/EXP-TEST-1/receive',
     '/api/pickup/client-session/open',
     '/api/pickup/client-session/' + sid + '/scan',

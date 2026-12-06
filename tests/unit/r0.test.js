@@ -45,6 +45,10 @@ test('the existing V44 relay frame loads the scoped V35 workstation', () => {
   const bridge = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
   expect(bridge).toContain("hubMode === 'relay'");
   expect(bridge).toContain('relay-boot.js" data-v44-embedded="true"');
+  expect(bridge).toContain('data-live-relay="true"');
+  expect(bridge).toContain('/dashboards/v44/bridge/relay.js');
+  expect(bridge).not.toContain('hub-render.js');
+  expect(bridge).not.toContain('relay-reference');
 });
 
 test('mounts the existing custody controller with its persistent recovery contract', () => {

@@ -3,6 +3,8 @@
   'use strict';
   const app = document.getElementById('app');
   const embedded = document.currentScript?.dataset.v44Embedded === 'true';
+  const nativeMount = window.KomerceV44Relay;
+  let native;
   const fetchJson = async url => {
     const r = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (!r.ok) { const e = new Error(url + ' -> ' + r.status); e.status = r.status; throw e; }
@@ -32,6 +34,7 @@
     }
     // Consultation d'un scan (lecture pure) : capturée avant le moteur de la maquette, aucune écriture, résultat affiché sans être conservé.
     document.addEventListener('click', async ev => {
+      if (nativeMount) return;
       const b = ev.target.closest && ev.target.closest('[data-do="v43-lookup"]');
       if (!b) return;
       ev.stopImmediatePropagation(); ev.preventDefault();
@@ -45,6 +48,7 @@
     const other = document.getElementById('other-actions');
     let actionsTab;
     const sync = () => {
+      if (nativeMount) return;
       const active = app.querySelector('.v43-nav .tab.active button');
       const tab = active?.dataset.id;
       const operational = tab === 'tri' || tab === 'pickup';
@@ -126,7 +130,8 @@
       if (act && fresh.relayTab !== undefined) fresh.relayTab = act.dataset.id;
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, fresh);
-      window.V43HubApi.refresh();
+      if (native) native.refresh();
+      else window.V43HubApi.refresh();
       sync();
     };
     const invalidate = (unknown = false) => {
@@ -289,7 +294,8 @@
       },
     };
     new MutationObserver(sync).observe(app, { childList: true });
-    window.V43HubRender(state);
+    if (nativeMount) native = nativeMount(state);
+    else window.V43HubRender(state);
     if (step) app.querySelector('[data-do="v43-tab"][data-id="'+(step==='G09'?'tri':'pickup')+'"]')?.click();
     sync();
     if (!embedded) window.parent.postMessage({ type: 'km-v43-relay-ready' }, location.origin);
@@ -297,5 +303,7 @@
     if (err && (err.status === 401 || err.status === 403)) { denied(); return; }
     app.innerHTML = '<section class="card"><h2>Lecture impossible</h2><p class="muted">Les données du Comptoir Relais ne sont pas disponibles pour le moment.</p></section>';
     console.error('v43-relay', err);
+  } finally {
+    if (nativeMount) document.documentElement.style.visibility = '';
   }
 })();
