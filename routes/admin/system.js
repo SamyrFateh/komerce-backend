@@ -702,6 +702,7 @@ router.post('/purchasing/repair-ordered-without-pos', ...guard, async (req, res,
     const result = await repairOrderedWithoutPurchaseOrders({
       dryRun: req.body?.dry_run !== false,
       limit: req.body?.limit || 25,
+      ...(req.body && Object.prototype.hasOwnProperty.call(req.body, 'order_id') ? { orderId: req.body.order_id } : {}),
       user: req.user,
     });
     return res.status(result.status).json(result.body);

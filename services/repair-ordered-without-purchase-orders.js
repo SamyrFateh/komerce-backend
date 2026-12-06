@@ -31,17 +31,22 @@
 const db = require('../db');
 const { createAlert } = require('../utils/alerts');
 
-async function repairOrderedWithoutPurchaseOrders({ dryRun = true, limit = 25, user }) {
+async function repairOrderedWithoutPurchaseOrders({ dryRun = true, limit = 25, orderId, user }) {
   if (!user?.id || user.role !== 'admin') {
     return { status: 403, body: { error: 'Accès réservé admin' } };
   }
 
-  const safeLimit = Math.max(1, Math.min(parseInt(limit, 10) || 25, 100));
+  const targeted = orderId !== undefined;
+  if (targeted && (typeof orderId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId))) {
+    return { status: 400, body: { error: 'ORDER_ID_INVALID' } };
+  }
+  const safeLimit = targeted ? 1 : Math.max(1, Math.min(parseInt(limit, 10) || 25, 100));
 
   const { rows: candidates } = await db.query(`
     SELECT o.id, o.reference, o.created_at, o.updated_at
     FROM orders o
     WHERE o.status = 'ordered'
+      ${targeted ? "AND o.id = $2::uuid AND o.payment_status = 'paid'" : ''}
       AND NOT EXISTS (
         SELECT 1 FROM v_purchase_line_progress v
         WHERE v.order_id = o.id
@@ -50,7 +55,11 @@ async function repairOrderedWithoutPurchaseOrders({ dryRun = true, limit = 25, u
       )
     ORDER BY o.updated_at ASC NULLS FIRST, o.created_at ASC
     LIMIT $1
-  `, [safeLimit]);
+  `, targeted ? [safeLimit, orderId] : [safeLimit]);
+
+  if (targeted && (candidates.length !== 1 || String(candidates[0].id).toLowerCase() !== orderId.toLowerCase())) {
+    return { status: 409, body: { error: 'TARGET_PAID_ORDER_NOT_REPAIRABLE' } };
+  }
 
   if (dryRun) {
     return {
@@ -70,6 +79,15 @@ async function repairOrderedWithoutPurchaseOrders({ dryRun = true, limit = 25, u
   for (const order of candidates) {
     try {
       const result = await triggerPurchasing(order.id);
+      if (targeted) {
+        const items = result?.purchase_orders;
+        if (!Array.isArray(items) || items.length === 0 || items.some(item =>
+          !['line_opened', 'already_exists', 'local_stock_no_purchase'].includes(item?.status)
+        )) {
+          failed.push({ order_id: order.id, reference: order.reference, error: 'PURCHASING_REPAIR_INCOMPLETE', result });
+          continue;
+        }
+      }
       repaired.push({
         order_id: order.id,
         reference: order.reference,
