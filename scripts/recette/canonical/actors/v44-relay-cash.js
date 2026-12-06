@@ -3,7 +3,7 @@
 const {humanGoto,humanClick,humanCheck}=require('./human-gestures');
 const check=(condition,code)=>{if(!condition)throw Error(code);};
 
-async function v44CashAction(page,{base,order,actor}){
+async function v44CashAction(page,{base,order,actor,resume=false}){
   const response=await humanGoto(page,base+'/admin',{waitUntil:'domcontentloaded'});
   check(response?.headers()['x-admin-generation']==='v44-r0','G6_V44_CASH_GENERATION_REQUIRED');
   const [identity,caps]=await page.evaluate(async()=>{
@@ -17,6 +17,12 @@ async function v44CashAction(page,{base,order,actor}){
   check(identity.id===actor.id&&identity.role==='agent_relais','G6_V44_CASH_ACTOR_MISMATCH');
   check(caps.role==='agent_relais'&&caps.relay?.market_code==='KM'&&caps.relay?.relais_id===order.relais_id&&
     caps.destinations?.includes('relay'),'G6_V44_CASH_CAPABILITIES_MISMATCH');
+  if(resume){
+    const response=await page.request.get(base+'/api/relay/orders?limit=50');
+    check(response.ok(),'V44_FRESH_RESUME_RELAY_READ_FAILED');
+    const matches=(await response.json()).orders?.filter(row=>row.id===order.id&&row.reference===order.reference);
+    check(matches?.length===1&&matches[0].payment_status==='pending','V44_FRESH_RESUME_RELAY_NOT_PENDING');
+  }
   const frame=page.frameLocator('#integrated-host iframe:visible');
   await humanClick(page,frame.getByRole('navigation',{name:'Espaces relais'}).getByRole('button',{name:/^Encaissements/}));
   const row=frame.locator('[data-do="v43-cash-open"][data-id='+JSON.stringify(order.reference)+']');
