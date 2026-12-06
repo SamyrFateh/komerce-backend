@@ -497,7 +497,7 @@ test('R4 buyer reaches the exact withdrawal card through the real desktop naviga
 
 test('R4 first withdrawal does not wait for a nonexistent old code and clicks exactly once',async()=>{
  const {firstWithdrawalCredential}=require('../../scripts/recette/v44-r4-pickup-credential');
- const response={status:()=>200};
+ const response={status:()=>201};
  const codeEl={count:jest.fn().mockResolvedValue(0),waitFor:jest.fn().mockResolvedValue(undefined),getAttribute:jest.fn().mockResolvedValue('ABCDEFGH')};
  const button={count:jest.fn().mockResolvedValue(1),waitFor:jest.fn().mockResolvedValue(undefined),isEnabled:jest.fn().mockResolvedValue(true),click:jest.fn().mockResolvedValue(undefined)};
  const qr={waitFor:jest.fn().mockResolvedValue(undefined)};
@@ -513,4 +513,7 @@ test('R4 first withdrawal does not wait for a nonexistent old code and clicks ex
  codeEl.count.mockResolvedValue(0);page.waitForResponse.mockRejectedValueOnce(Error('timeout'));
  await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_NOT_OBSERVED_RECONCILE');
  expect(button.click).toHaveBeenCalledTimes(2);
+ page.waitForResponse.mockResolvedValueOnce({status:()=>200});
+ await expect(firstWithdrawalCredential(page,id(1))).rejects.toThrow('WITHDRAWAL_POST_REJECTED_RECONCILE');
+ expect(button.click).toHaveBeenCalledTimes(3);
 });
