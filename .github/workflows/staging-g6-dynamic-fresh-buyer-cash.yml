@@ -17,7 +17,7 @@ jobs:
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      (((github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM') && github.run_attempt == 1) ||
+      (((github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM')) && github.run_attempt == 1) ||
        github.event.issue.title == '[staging-op] g6-dynamic-fresh-buyer-cash-M01-KM' ||
        github.event.issue.title == '[staging-op] g6-dynamic-fresh-buyer-cash-hub-po-M01-KM' ||
        github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-commitment-M01-KM' ||
@@ -178,9 +178,10 @@ jobs:
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       G6_CANONICAL_SCENARIO: ${{ contains(github.event.issue.title, '-full-M06-') && 'M06' || github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM' && 'M06' || contains(github.event.issue.title, '-full-N39F1-') && 'N39F1' || contains(github.event.issue.title, '-full-N39F2-') && 'N39F2' || contains(github.event.issue.title, '-full-N39F3-') && 'N39F3' || contains(github.event.issue.title, '-full-N08-') && 'N08' || contains(github.event.issue.title, '-full-N10-') && 'N10' || contains(github.event.issue.title, '-full-N01-') && 'N01' || contains(github.event.issue.title, '-full-N02-') && 'N02' || contains(github.event.issue.title, '-full-N03-') && 'N03' || contains(github.event.issue.title, '-full-N05-') && 'N05' || contains(github.event.issue.title, '-full-N06-') && 'N06' || contains(github.event.issue.title, '-full-N07-') && 'N07' || contains(github.event.issue.title, '-full-N09-') && 'N09' || contains(github.event.issue.title, '-full-N04-') && 'N04' || contains(github.event.issue.title, '-full-N33-') && 'N33' || contains(github.event.issue.title, '-full-N23-') && 'N23' || contains(github.event.issue.title, '-full-N20-') && 'N20' || contains(github.event.issue.title, '-full-N29-') && 'N29' || contains(github.event.issue.title, '-full-N21-') && 'N21' || contains(github.event.issue.title, '-full-N22-') && 'N22' || contains(github.event.issue.title, '-full-N24-') && 'N24' || contains(github.event.issue.title, '-full-N11-') && 'N11' || contains(github.event.issue.title, '-full-N12-') && 'N12' || contains(github.event.issue.title, '-full-N13-') && 'N13' || contains(github.event.issue.title, '-full-N14-') && 'N14' || contains(github.event.issue.title, '-full-N15-') && 'N15' || contains(github.event.issue.title, '-full-N16-') && 'N16' || contains(github.event.issue.title, '-full-N17-') && 'N17' || contains(github.event.issue.title, '-full-N18-') && 'N18' || contains(github.event.issue.title, '-full-N19-') && 'N19' || contains(github.event.issue.title, '-full-N28-') && 'N28' || contains(github.event.issue.title, '-full-N32-') && 'N32' || contains(github.event.issue.title, '-full-N35-') && 'N35' || contains(github.event.issue.title, '-full-N36-') && 'N36' || contains(github.event.issue.title, '-full-N37-') && 'N37' || contains(github.event.issue.title, '-full-N38-') && 'N38' || contains(github.event.issue.title, '-full-N30-') && 'N30' || contains(github.event.issue.title, '-full-N31-') && 'N31' || contains(github.event.issue.title, '-full-N25-') && 'N25' || contains(github.event.issue.title, '-full-N26b-') && 'N26b' || contains(github.event.issue.title, '-full-N26a-') && 'N26a' || contains(github.event.issue.title, '-full-N27-') && 'N27' || contains(github.event.issue.title, '-full-N40-') && 'N40' || contains(github.event.issue.title, '-full-M03-') && 'M03' || contains(github.event.issue.title, '-full-M02-') && 'M02' || 'M01' }}
       G6_TARGET_MARKET: ${{ contains(github.event.issue.title, '-full-N') && endsWith(github.event.issue.title, '-CM') && 'CM' || contains(github.event.issue.title, '-full-N') && endsWith(github.event.issue.title, '-CG') && 'CG' || endsWith(github.event.issue.title, '-M01-CM') && 'CM' || endsWith(github.event.issue.title, '-M02-CM') && 'CM' || endsWith(github.event.issue.title, '-M01-CG') && 'CG' || endsWith(github.event.issue.title, '-M02-CG') && 'CG' || 'KM' }}
-      G6_V44_M01_NATIVE: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM') && '1' || '0' }}
-      G6_V44_RESUME_SOURCE_RUN: ${{ github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' && '47635359144' || '' }}
-      G6_DYNAMIC_TO_STAGE: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM') && 'HUB_SHIPMENT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' && 'M06_SAV_ORACLE' || github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM' && 'M06_SAV_ORACLE' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M03-KM' && 'M03_COLLECTED_FINAL' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CG') && 'LOCAL_CLIENT_PICKUP' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CG') && 'CLIENT_PICKUP' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-kombox-direct-M01-KM' && 'HUB_KOMBOX_DIRECT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-readback-M01-KM' && 'HUB_RECEIVING_READBACK' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-M01-KM' && 'HUB_RECEIVING' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-simulation-M01-KM' && 'HUB_VENDOR_SIMULATION' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-readiness-M01-KM' && 'HUB_VENDOR_READINESS' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-commitment-M01-KM' && 'HUB_COMMITMENT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-buyer-cash-hub-po-M01-KM' && 'HUB_PO' || 'RELAY_CASH' }}
+      G6_V44_M01_NATIVE: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM')) && '1' || '0' }}
+      G6_V44_RESUME_SOURCE_RUN: ${{ (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM') && '47635359144' || '' }}
+      G6_V44_RESUME_PAID_RUN: ${{ github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM' && '47642962389' || '' }}
+      G6_DYNAMIC_TO_STAGE: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM')) && 'HUB_SHIPMENT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' && 'M06_SAV_ORACLE' || github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM' && 'M06_SAV_ORACLE' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M03-KM' && 'M03_COLLECTED_FINAL' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M02-CG') && 'LOCAL_CLIENT_PICKUP' || (github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-KM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CM' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M01-CG') && 'CLIENT_PICKUP' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-kombox-direct-M01-KM' && 'HUB_KOMBOX_DIRECT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-readback-M01-KM' && 'HUB_RECEIVING_READBACK' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-receiving-M01-KM' && 'HUB_RECEIVING' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-simulation-M01-KM' && 'HUB_VENDOR_SIMULATION' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-vendor-readiness-M01-KM' && 'HUB_VENDOR_READINESS' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-hub-commitment-M01-KM' && 'HUB_COMMITMENT' || github.event.issue.title == '[staging-op] g6-dynamic-fresh-buyer-cash-hub-po-M01-KM' && 'HUB_PO' || 'RELAY_CASH' }}
       G6_G5A_NEGATIVE_BRANCH: ${{ contains(github.event.issue.title, '-full-N03-ROUTE-') && 'ROUTE_MISSING' || contains(github.event.issue.title, '-full-N05-SOI-') && 'SOI_INCOMPLETE' || '' }}
       E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
       E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
@@ -209,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM') && github.sha || 'main' }}
+          ref: ${{ (github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM')) && github.sha || 'main' }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -254,7 +255,7 @@ jobs:
           node scripts/recette/target-guard.js
           node -e '(async()=>{const v=await(await fetch(process.env.STAGING_BASE_URL+"/health/version")).json();if(v.commit!==process.env.E2E_EXPECTED_DEPLOY_SHA)throw Error("G6_DYNAMIC_STAGING_SHA_DRIFT")})().catch(e=>{console.error(e.message);process.exit(1)})'
       - name: Authenticate immutable BUYER evidence for KYJGM48 continuation
-        if: github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM'
+        if: (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -272,6 +273,25 @@ jobs:
             grep -iE '^content-type:.*javascript' /tmp/v44-asset-headers >/dev/null
             test -s /tmp/v44-asset.js
           done
+      - name: Authenticate immutable CASH and repair evidence for paid KYJGM48
+        if: github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=test-results/v44-fresh-buyer-import
+          mkdir -p "$dir" test-results/g6-a-relay-cash
+          gh api repos/SamyrFateh/komerce-backend/actions/runs/47642962389 > "$dir/cash-run.json"
+          gh api repos/SamyrFateh/komerce-backend/actions/runs/47642962389/artifacts > "$dir/cash-artifacts.json"
+          gh api repos/SamyrFateh/komerce-backend/actions/artifacts/15985365333/zip > /tmp/v44-cash-source.zip
+          echo '14b8f7b39058c53a7e741739b1200cc27768a3febad25ec5b10a7a681759fc3c  /tmp/v44-cash-source.zip' | sha256sum --check
+          unzip -p /tmp/v44-cash-source.zip g6-dynamic-checkpoints/RELAY_CASH.json > "$dir/cash-checkpoint.json"
+          unzip -p /tmp/v44-cash-source.zip g6-a-relay-cash/report.json > test-results/g6-a-relay-cash/report.json
+          gh api repos/SamyrFateh/komerce-backend/actions/runs/47655038307 > "$dir/repair-run.json"
+          gh api repos/SamyrFateh/komerce-backend/actions/runs/47655038307/artifacts > "$dir/repair-artifacts.json"
+          gh api repos/SamyrFateh/komerce-backend/actions/artifacts/15990072500/zip > /tmp/v44-repair-source.zip
+          echo 'e7abc31d51045dd8334b0a85bd28dfe1d29e5c2bfc8c00929ccccd3ebba5543c  /tmp/v44-repair-source.zip' | sha256sum --check
+          unzip -p /tmp/v44-repair-source.zip report.json > "$dir/repair-report.json"
       - name: Install Chromium headless for actual UI gestures
         run: npx playwright install chromium --only-shell
       - name: Execute canonical G6 or G5A no-purchase Chromium probe
