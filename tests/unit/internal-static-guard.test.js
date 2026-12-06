@@ -168,3 +168,54 @@ describe('V43 — garde statique avant express.static et deux assets documentair
     expect((await request(buildPublicApp()).get(url)).status).toBe(404);
   });
 });
+
+
+describe('V44 — distribution HTTP des cinq ponts applicatifs autorisés', () => {
+  const keys = ['V44_FRONT', 'KOMERCE_ENV', 'RAILWAY_ENVIRONMENT_NAME'];
+  const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const assets = ['r0.js', 'hub.js', 'relay.js', 'transport.js', 'customs.js']
+    .map(name => '/dashboards/v44/bridge/' + name);
+  function app() {
+    const server = express();
+    server.use(internalStaticGuard);
+    server.use(express.static(require('path').join(__dirname, '..', '..', 'public')));
+    return server;
+  }
+  beforeEach(() => {
+    process.env.V44_FRONT = '1';
+    process.env.KOMERCE_ENV = 'staging';
+    process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+  });
+  afterEach(() => {
+    for (const key of keys) {
+      if (original[key] === undefined) delete process.env[key];
+      else process.env[key] = original[key];
+    }
+  });
+  test.each(assets)('%s : GET et HEAD 200, MIME JavaScript réel en staging', async url => {
+    const server = app();
+    const res = await request(server).get(url);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/javascript/);
+    expect(res.text.length).toBeGreaterThan(0);
+    expect((await request(server).head(url)).status).toBe(200);
+  });
+  test.each(assets)('%s : fermé si V44 inactive ou hors staging', async url => {
+    process.env.V44_FRONT = '0';
+    expect((await request(app()).get(url)).status).toBe(404);
+    expect((await request(app()).head(url)).status).toBe(404);
+    process.env.V44_FRONT = '1';
+    process.env.RAILWAY_ENVIRONMENT_NAME = 'production';
+    expect((await request(app()).get(url)).status).toBe(404);
+    expect((await request(app()).head(url)).status).toBe(404);
+    process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+    process.env.KOMERCE_ENV = 'production';
+    expect((await request(app()).get(url)).status).toBe(404);
+  });
+  test.each(['/dashboards/v44/', '/dashboards/v44/bridge/unknown.js', '/dashboards/v44/docs/internal.md'])(
+    '%s : aucun élargissement de la liste fermée', async url => {
+      expect((await request(app()).get(url)).status).toBe(404);
+      expect((await request(app()).head(url)).status).toBe(404);
+    }
+  );
+});
