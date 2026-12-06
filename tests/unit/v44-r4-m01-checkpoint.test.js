@@ -534,3 +534,15 @@ test('R4 recovery is owner-selected, pinned to the failed M01 and refuses any op
  expect(recoverablePhysical(physical)).toBe(true);
  for(const patch of [{qty_collected:1},{collected_scans:1},{session_items:1},{open_sessions:1},{issued_sessions:2}])expect(recoverablePhysical({...physical,...patch})).toBe(false);
 });
+
+test('R4 multi-SHA consolidation accepts only the three pinned successful archive identities for M01 KYJGM48',()=>{
+ const {archiveSpec}=require('../../scripts/recette/v44-r4-consolidate');
+ const sha='1df3fa28d3a581d1619a1e23e2f8f5a3aec09887',scope={source_run_id:'47665642481',checkpoint:{order_reference:'KYJGM48'}};
+ expect(archiveSpec('logistics','47679229397',sha,scope)).toMatchObject({head:'cbfcece28df791baa0ad0a16be9a4b6a535344ee',artifact:16000660844});
+ expect(archiveSpec('pickup','47686281602',sha,scope)).toMatchObject({head:'760bdb5198901561d7459d1b4de9be82b5a62e03',artifact:16002658393});
+ expect(archiveSpec('cash','47681972160',sha,scope)).toMatchObject({head:'f3c6063ca13be831e32ed1115b6d5e9069f7aa93',artifact:16001196745});
+ expect(()=>archiveSpec('pickup','47684706533',sha,scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(()=>archiveSpec('cash','47681972160','b'.repeat(40),scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(()=>archiveSpec('cash','47681972160',sha,{...scope,checkpoint:{order_reference:'KOTHER1'}})).toThrow('ARCHIVED_SCOPE_DRIFT');
+ expect(archiveSpec('pickup','47686281602',sha,{source_run_id:'other'})).toBeNull();
+});
