@@ -438,3 +438,33 @@ test('compensation SAV : seul l’admin décide et le PSP incertain répond 202'
   expect(response.body.refund_status).toBe('unknown');
   decide.mockRestore();
 });
+
+describe('Comptoir Relais : commandes dès création, recette isolée', () => {
+  const keys=['V44_FRONT','KOMERCE_ENV','RAILWAY_ENVIRONMENT_NAME'];
+  const original=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  beforeEach(()=>{
+    jest.clearAllMocks();mockDbQuery.mockReset();
+    mockUser={id:'11111111-1111-4111-8111-111111111111',role:'agent_relais',relais_id:'relais-1'};
+    process.env.V44_FRONT='1';process.env.KOMERCE_ENV='staging';process.env.RAILWAY_ENVIRONMENT_NAME='staging';
+    queries.getOrders.mockResolvedValue({orders:[]});
+  });
+  afterEach(()=>{for(const k of keys){if(original[k]===undefined)delete process.env[k];else process.env[k]=original[k];}});
+  test.each([true,false])('staging : inclusion simulation réservée au compte marqué (%s)',async marked=>{
+    mockDbQuery.mockResolvedValueOnce({rows:marked?[{one:1}]:[]});
+    const res=await request(buildApp()).get('/api/relay-dashboard/orders?view=counter');
+    expect(res.status).toBe(200);
+    expect(mockDbQuery.mock.calls[0][0]).toContain('e2e_test_accounts');
+    expect(queries.getOrders.mock.calls.at(-1)[2]).toEqual({authorizedMarkets:undefined,includeSimulation:marked,counter:true});
+  });
+  test('hors staging : jamais de simulation ni lecture du marqueur pour le comptoir agent',async()=>{
+    process.env.KOMERCE_ENV='production';
+    const res=await request(buildApp()).get('/api/relay-dashboard/orders?view=counter&include_simulation=1');
+    expect(res.status).toBe(200);expect(mockDbQuery).not.toHaveBeenCalled();
+    expect(queries.getOrders.mock.calls.at(-1)[2]).toEqual({authorizedMarkets:undefined,includeSimulation:false,counter:true});
+  });
+  test('projection Live : pas de périmètre opérationnel ni de visibilité recette supplémentaire',async()=>{
+    const res=await request(buildApp()).get('/api/relay-dashboard/orders?view=counter&projection=live');
+    expect(res.status).toBe(200);expect(mockDbQuery).not.toHaveBeenCalled();
+    expect(queries.getOrders.mock.calls.at(-1)[2]).toEqual({authorizedMarkets:undefined,includeSimulation:false});
+  });
+});

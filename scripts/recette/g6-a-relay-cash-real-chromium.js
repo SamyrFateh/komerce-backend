@@ -222,7 +222,7 @@ async function cashByUI(code,o,actor){
       'G6_A_CASH_CONFIRM_PG_MISMATCH_'+code);
     if(V44){
       check(sends===1,'G6_V44_CASH_WRITE_COUNT');
-      const readback=await p.request.get(BASE+'/api/relay/orders?limit=50');
+      const readback=await p.request.get(BASE+'/api/relay/orders?view=counter&market='+encodeURIComponent(code)+'&reference='+encodeURIComponent(o.reference)+'&limit=100');
       check(readback.ok(),'G6_V44_CASH_ORDERS_READ_FAILED');
       const rows=(await readback.json()).orders?.filter(row=>row.id===o.id&&row.reference===o.reference);
       check(rows?.length===1&&rows[0].payment_status==='paid','G6_V44_CASH_API_READBACK_MISMATCH');

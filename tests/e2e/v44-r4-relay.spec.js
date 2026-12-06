@@ -16,6 +16,8 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: false, amount: 500,
     facts: { ready: 0, handed: 0, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
   }], { kombox: true, relayName: 'Relais B', market: 'KM' });
+  // Régression : une commande réellement à encaisser est pending avant tout colis.
+  api.orders.orders[0].status = 'pending';
   const item = api.shipments.shipments[0].boxes[0].orders[0].items[0];
   const orders = [{ id: api.orders.orders[0].id, reference: ref, available: 1, scanned: 0 }];
   const writes = [], reads = [];
@@ -26,6 +28,7 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     onWrite: async (_, path) => {
       if (path.endsWith('/confirm-cash')) {
         api.orders.orders[0].payment_status = 'paid';
+        api.orders.orders[0].status = 'confirmed';
         return { json: {} };
       }
       if (path.endsWith('/receive')) {
@@ -75,7 +78,8 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await expect(frame.locator('script[src$="hub-render.js"], script[src$="relay-reference.js"], script[src$="relay-views.js"]')).toHaveCount(0);
   const cash = await v44CashAction(page, {
     base: new URL(page.url()).origin,
-    order: { reference: ref, relais_id: RELAY.relais_id },
+    order: { id: api.orders.orders[0].id, reference: ref, relais_id: RELAY.relais_id },
+    resume: true,
     actor: { id: 'relay-actor' },
   });
   await cash.click();
