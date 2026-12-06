@@ -71,6 +71,11 @@ function classifyPickupState(row){
  }
  return 'INCONSISTENT_DO_NOT_REPLAY';
 }
+function safePickupError(message,credentialReturned){
+ if(/^V44_R4_PICKUP_[A-Z_]+$/.test(message))return message;
+ if(/^V44_R4_RELAY_[A-Z_]+$/.test(message))return 'V44_R4_PICKUP_RELAY_SNAPSHOT_'+message.slice('V44_R4_RELAY_'.length);
+ return credentialReturned?'V44_R4_PICKUP_AFTER_CREDENTIAL_RECONCILE':'V44_R4_PICKUP_BEFORE_CREDENTIAL_RECONCILE';
+}
 function checkpointFromR1(report) {
   const checkpoint = report?.checkpoint;
   requireProof(report?.schema === 'komerce-v44-r1-proof/1' &&
@@ -676,6 +681,8 @@ async function main(env = process.env) {
       return;
     }
     if (pickup) {
+      const reconciled=await reconcilePickup(db,r1);
+      requireProof(reconciled.state==='AVAILABLE_NO_SESSION','V44_R4_PICKUP_RECONCILE_REQUIRED');
       // Generate the test customer's credential in-memory via the real boutique.
       requireProof(require('./v44-r4-pickup-credential').fixtureAllowed(env,r1),'V44_R4_PICKUP_OTP_FIXTURE_GUARD');
       browser=await chromium.launch({headless:true});
@@ -683,13 +690,17 @@ async function main(env = process.env) {
       // Stop and discard tracing before the credential can enter the browser.
       await actor.ctx.tracing.stop().catch(()=>{});
       await navigateNative(actor.page,BASE+'/admin','V44_R4_NATIVE_PICKUP_UNAVAILABLE');
-      let result;
+      let result,credentialReturned=false;
       try {
         result=await require('./v44-r4-pickup').pickup({...actor,db,checkpoint:r1,runtime,
-          issueCredential: row=>require('./v44-r4-pickup-credential').issue({env,db,browser,row,checkpoint:r1,runtime})});
+          issueCredential: async row=>{
+            const code=await require('./v44-r4-pickup-credential').issue({env,db,browser,row,checkpoint:r1,runtime});
+            credentialReturned=true;
+            return code;
+          }});
       } catch(error) {
         const message=String(error?.message||'');
-        throw Error(/^V44_R4_PICKUP_[A-Z_]+$/.test(message)?message:'V44_R4_PICKUP_STOP_RECONCILE_NO_REPLAY');
+        throw Error(safePickupError(message,credentialReturned));
       }
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
@@ -797,4 +808,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { reconcilePickup, classifyPickupState, navigateNative, checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
+module.exports = { safePickupError, reconcilePickup, classifyPickupState, navigateNative, checkpointFromR1, checkpointFromFreshHub, qualifyPostgres, qualifyApi, acceptHandoverPost, TRANSPORT_STEPS, transportBody, CUSTOMS_STEPS, customsBody };
