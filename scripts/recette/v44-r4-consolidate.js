@@ -26,9 +26,11 @@ function parseRuns(body){
  return Object.fromEntries(PHASES.map((p,i)=>[p,m[i+1]]));
 }
 function manifestProofs({manifest,proofs,phase,runId,sha,checkpoint,scope=null}){
- const modes=plan((scope?FRESH_PREFIX:PREFIX)+phase);
+ const reference=scope?.checkpoint?.order_reference;
+ check(typeof reference==='string' && /^K[A-Za-z0-9]{6}$/.test(reference) && reference!=='KZSJS56' && reference===checkpoint?.order_reference,'FRESH_REFERENCE_REQUIRED');
+ const modes=plan(FRESH_PREFIX+phase);
  check(manifest?.schema==='komerce-v44-r4-phase/1'&&manifest.scenario==='M01'&&manifest.market==='KM'&&
- manifest.order_reference===(scope?.checkpoint.order_reference||'KZSJS56')&&manifest.sha===sha&&manifest.db_fingerprint===(scope?.db_fingerprint||DB)&&String(manifest.run_id)===String(runId)&&
+ manifest.order_reference===reference&&manifest.sha===sha&&manifest.db_fingerprint===(scope?.db_fingerprint||DB)&&String(manifest.run_id)===String(runId)&&
  (!scope||(manifest.source_run_id===scope.source_run_id&&manifest.evidence_sha256===scope.evidence_sha256))&&
  manifest.verdict==='V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION'&&manifest.production_permitted===false&&
  manifest.automatic_retry===false&&!manifest.failure&&!manifest.in_progress&&isDeepStrictEqual(manifest.requested,modes)&&

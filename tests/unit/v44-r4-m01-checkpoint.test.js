@@ -217,12 +217,12 @@ test('V35 pickup session writes cannot contain additional fields or duplicate re
 
 test('R4 cash does not confirm the customer payment again: final declaration, receipt, control are separate',()=>{
  const {payload,STEPS}=require('../../scripts/recette/v44-r4-cash');
- const destination=id(7);
+ const destination=id(7),fresh={...checkpoint,order_reference:'KNEWM01'};
  expect(STEPS.map(s=>[s.key,s.role,s.state])).toEqual([
   ['cash-declare','agent_relais','AWAITING_PROOF'],['cash-receive','finance','TO_CONTROL'],['cash-control','admin','CLOSED']]);
- expect(payload(STEPS[0],destination,500)).toEqual({destination_id:destination,declared_currency:'KMF',declared_amount:500,reference:'SIM-STAGING-R4-KZSJS56-CASH'});
- expect(payload(STEPS[1],destination,500)).toEqual({outcome:'received',received_amount:500,proof_ref:'SIM-STAGING-R4-KZSJS56-CASH-RECEIPT'});
- expect(payload(STEPS[2],destination,500)).toEqual({controlled_kmf:500});
+ expect(payload(STEPS[0],destination,500,fresh)).toEqual({destination_id:destination,declared_currency:'KMF',declared_amount:500,reference:'SIM-STAGING-R4-KNEWM01-CASH'});
+ expect(payload(STEPS[1],destination,500,fresh)).toEqual({outcome:'received',received_amount:500,proof_ref:'SIM-STAGING-R4-KNEWM01-CASH-RECEIPT'});
+ expect(payload(STEPS[2],destination,500,fresh)).toEqual({controlled_kmf:500});
  expect(()=>payload(STEPS[0],destination,0)).toThrow('PAYLOAD_INVALID');
  expect(()=>payload(STEPS[0],destination,12.345)).toThrow('PAYLOAD_INVALID');
  expect(()=>payload(STEPS[0],'wrong',500)).toThrow('PAYLOAD_INVALID');
@@ -230,7 +230,7 @@ test('R4 cash does not confirm the customer payment again: final declaration, re
 test('R4 cash refuses missing paid-and-collected M01 before custody reads',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,checkpoint,id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0)).rejects.toThrow('PAID_PICKUP_REQUIRED');
  expect(db.query).toHaveBeenCalledTimes(1);
 });
 
@@ -264,7 +264,7 @@ test('OTP fixture requires explicit owner pickup phase on pinned staging order',
 test('R4 prequalification cash stops if the original paid shipment is absent',async()=>{
  const {cashSnapshot}=require('../../scripts/recette/v44-r4-cash');
  const db={query:jest.fn().mockResolvedValue({rows:[]})};
- await expect(cashSnapshot(db,checkpoint,id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
+ await expect(cashSnapshot(db,{...checkpoint,order_reference:'KNEWM01'},id(7),0,true)).rejects.toThrow('PAID_PICKUP_REQUIRED');
  expect(db.query.mock.calls[0][0]).toContain("p.status='preparation'");
  expect(db.query.mock.calls[0][0]).toContain('pi.qty_collected=0');
  expect(db.query).toHaveBeenCalledTimes(1);
@@ -279,12 +279,13 @@ test('consolidation refuses partial or foreign manifests and mismatched pickup/c
  const {manifestProofs,chain}=require('../../scripts/recette/v44-r4-consolidate');
  const {verdict}=require('../../scripts/recette/v44-r4-run-phase');
  const sha='a'.repeat(40),db_fingerprint='8acbf99fef010c23eac7d252';
- const p={verdict:verdict('pickup'),sha,db_fingerprint,order_reference:'KZSJS56',checkpoint};
- const m={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:'KZSJS56',sha,db_fingerprint,run_id:'456',verdict:'V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION',production_permitted:false,automatic_retry:false,requested:['pickup'],completed:[{mode:'pickup',verdict:p.verdict,file:'pickup.json'}]};
- const input={manifest:m,proofs:{pickup:p},phase:'pickup',runId:'456',sha,checkpoint};
+ const fresh={...checkpoint,order_reference:'KNEWM01'},scope={checkpoint:fresh,db_fingerprint,source_run_id:'123',evidence_sha256:'b'.repeat(64)};
+ const p={verdict:verdict('pickup'),sha,db_fingerprint,order_reference:'KNEWM01',checkpoint:fresh};
+ const m={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:'KNEWM01',sha,db_fingerprint,source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,run_id:'456',verdict:'V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION',production_permitted:false,automatic_retry:false,requested:['pickup'],completed:[{mode:'pickup',verdict:p.verdict,file:'pickup.json'}]};
+ const input={manifest:m,proofs:{pickup:p},phase:'pickup',runId:'456',sha,checkpoint:fresh,scope};
  expect(()=>manifestProofs({...input,manifest:{...m,completed:[]}})).toThrow('MANIFEST_DRIFT');
  expect(()=>manifestProofs({...input,manifest:{...m,run_id:'999'}})).toThrow('MANIFEST_DRIFT');
- expect(()=>manifestProofs({...input,proofs:{pickup:{...p,checkpoint:{...checkpoint,box_id:id(8)}}}})).toThrow('CHECKPOINT_DRIFT');
+ expect(()=>manifestProofs({...input,proofs:{pickup:{...p,checkpoint:{...fresh,box_id:id(8)}}}})).toThrow('PROOF_DRIFT');
  const actors=[{id:id(6),role:'agent_relais'},{id:id(7),role:'finance'},{id:id(8),role:'admin'}];
  const pre={isolated_cash:true,db_write:false,business_write:false,actors,amount_kmf:500};
  const relay={stage:'relay_received',actor_id:id(6),relay_id:id(5),order_item_id:id(4),receipt:{expected_qty:1,received_qty:1,received_by:id(6),order_item_id:id(4)}};
@@ -351,4 +352,23 @@ test('la garde OTP fraîche exige l’identité importée exacte',()=>{
  expect(fixtureAllowed(env,{...c,order_reference:'KZSJS56'})).toBe(false);
  expect(fixtureAllowed({...env,G6_CANONICAL_ORDER_ID:id(1)},c)).toBe(false);
  expect(fixtureAllowed({...env,GITHUB_RUN_ATTEMPT:'2'},c)).toBe(false);
+});
+
+test('C1: caisse et consolidation refusent référence absente ou historique',async()=>{
+ const {payload,cashSnapshot,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const {manifestProofs}=require('../../scripts/recette/v44-r4-consolidate');
+ for(const c of [{...checkpoint,order_reference:undefined},{...checkpoint,order_reference:'KZSJS56'}]){
+  const db={query:jest.fn()};
+  for(const step of STEPS)expect(()=>payload(step,id(7),500,c)).toThrow('FRESH_REFERENCE_REQUIRED');
+  await expect(cashSnapshot(db,c,id(7),0)).rejects.toThrow('FRESH_REFERENCE_REQUIRED');
+  expect(db.query).not.toHaveBeenCalled();
+  expect(()=>manifestProofs({checkpoint:c,scope:{checkpoint:c}})).toThrow('FRESH_REFERENCE_REQUIRED');
+ }
+});
+
+test('la préqualification avant commande est propriétaire, staging, tentative unique et SHA exact',()=>{
+ const {guard}=require('../../scripts/recette/v44-r4-fresh-prequalification');
+ const env={GITHUB_REPOSITORY:'SamyrFateh/komerce-backend',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'owner',GITHUB_REPOSITORY_OWNER:'owner',GITHUB_RUN_ATTEMPT:'1',R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM prequalify',NODE_ENV:'test',KOMERCE_ENV:'staging',KOMERCE_TARGET_ENV:'staging',EXPECTED_RAILWAY_ENVIRONMENT:'staging',STAGING_BASE_URL:'https://komerce-backend-production.up.railway.app',GITHUB_SHA:'a'.repeat(40),E2E_EXPECTED_DEPLOY_SHA:'a'.repeat(40)};
+ expect(guard(env)).toBe(true);
+ for(const patch of [{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{KOMERCE_ENV:'production'},{E2E_EXPECTED_DEPLOY_SHA:'b'.repeat(40)},{R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM logistics'}])expect(guard({...env,...patch})).toBe(false);
 });

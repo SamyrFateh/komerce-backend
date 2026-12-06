@@ -13,7 +13,8 @@ const {isDeepStrictEqual}=require('node:util');
 const {humanClick,humanSelect}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
 const API='/api/admin/workspaces/accounting/market/KM';
-const cashReference = c => 'SIM-STAGING-R4-' + (c?.order_reference || 'KZSJS56') + '-CASH';
+const freshReference = c => { const ref=c?.order_reference; check(typeof ref==='string' && /^K[A-Za-z0-9]{6}$/.test(ref) && ref!=='KZSJS56','FRESH_REFERENCE_REQUIRED'); return ref; };
+const cashReference = c => 'SIM-STAGING-R4-' + freshReference(c) + '-CASH';
 const receiptProof = c => cashReference(c) + '-RECEIPT';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_CASH_'+code)};
@@ -24,6 +25,7 @@ const STEPS=Object.freeze([
 ]);
 function payload(step,destination,amount,c){
  check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
+ freshReference(c);
  if(step.key==='cash-declare')return {destination_id:destination,declared_currency:'KMF',declared_amount:amount,reference:cashReference(c)};
  if(step.key==='cash-receive')return {outcome:'received',received_amount:amount,proof_ref:receiptProof(c)};
  return {controlled_kmf:amount};
@@ -39,7 +41,7 @@ async function cashSnapshot(db,c,destination,completed,prePickup=false){
     "AND o.status='collected' AND p.status='collected' AND pi.qty_shipped=1 AND pi.qty_received=1 AND pi.qty_collected=1 ")+"AND m.code='KM' "+
   "AND (SELECT count(*) FROM cash_confirmation_controls q WHERE q.order_id=o.id AND q.state='CONFIRMED')=1 "+
   "AND (SELECT count(*) FROM pickup_client_session_items i JOIN pickup_client_sessions s ON s.id=i.session_id WHERE i.order_id=o.id AND s.status='CONSUMED')="+(prePickup?'0':'1'),
-  [c.order_id,c.parcel_id,c.order_reference || 'KZSJS56'])).rows;
+  [c.order_id,c.parcel_id,freshReference(c)])).rows;
  check(rows.length===1&&Number(rows[0].amount_kmf)>0&&UUID.test(rows[0].collected_by||''),'PAID_PICKUP_REQUIRED');
  const collection=rows[0],amount=Number(collection.amount_kmf);
  const dest=(await db.query("SELECT id,label,currency,status FROM market_cash_destinations WHERE id=$1 AND market_id=$2",[destination,collection.market_id])).rows;

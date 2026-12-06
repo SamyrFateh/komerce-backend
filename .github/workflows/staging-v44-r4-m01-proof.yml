@@ -90,13 +90,32 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --only-shell
       - name: Authenticate and import the exact fresh Hub departure
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
         env:
           GH_TOKEN: ${{ github.token }}
           R4_ISSUE_TITLE: ${{ github.event.issue.title }}
           R4_ISSUE_BODY: ${{ github.event.issue.body }}
         run: node scripts/recette/v44-r4-import-fresh-hub.js
+      - name: Prequalify staging before creating a fresh M01 (read only)
+        if: github.event.issue.title == '[staging-op] v44-r4-fresh-M01-KM prequalify'
+        env:
+          R4_ISSUE_TITLE: ${{ github.event.issue.title }}
+          DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+          E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+          E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+          E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+          E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+          E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+          E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+          E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+          E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+          E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+        run: node scripts/recette/v44-r4-fresh-prequalification.js
       - name: Execute only the owner-selected phase, stopping at first failure
-        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM consolidate'
+        if: github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM consolidate' && github.event.issue.title != '[staging-op] v44-r4-fresh-M01-KM prequalify'
         env:
           R4_ISSUE_TITLE: ${{ github.event.issue.title }}
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
