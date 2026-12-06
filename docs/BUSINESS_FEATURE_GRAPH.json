@@ -40783,6 +40783,10 @@
                 "targetFile": "utils/logger.js"
               },
               {
+                "sourceFileId": "routes/relay-dashboard.js",
+                "targetFile": "bootstrap/v44-front.js"
+              },
+              {
                 "sourceFileId": "tests/integration/dashboard-admin-context-isolation.test.js",
                 "targetFile": "db.js"
               },
