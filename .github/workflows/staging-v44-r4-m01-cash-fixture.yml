@@ -38,9 +38,6 @@ jobs:
       - name: Propose and activate one fictitious KMF destination with distinct authorized recipe actors
         env:
           DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
-          ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
-          FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
-          MARKET_OPERATOR_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
         run: |
           node <<'NODE'
           const db = require('./db');
@@ -63,11 +60,8 @@ jobs:
             try {
               await client.query('BEGIN');
               await client.query("SELECT pg_advisory_xact_lock(hashtext('M01-R4-KM-CASH-RECIPE'))");
-              const emails = [process.env.ADMIN_EMAIL,process.env.FINANCE_EMAIL,process.env.MARKET_OPERATOR_EMAIL]
-                .filter(Boolean).map(email => email.toLowerCase());
               const {rows: candidates} = await client.query(
-                'SELECT DISTINCT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE lower(u.email)=ANY($1::text[]) ORDER BY u.id',
-                [emails]);
+                "SELECT DISTINCT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE u.role::text IN ('admin','finance','market_operator') ORDER BY u.id");
               const actors = [];
               for (const {id} of candidates) {
                 try {
