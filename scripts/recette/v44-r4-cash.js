@@ -23,6 +23,26 @@ const STEPS=Object.freeze([
  {key:'cash-receive',role:'finance',authority:'receive',action:'record-custody-receipt',state:'TO_CONTROL'},
  {key:'cash-control',role:'admin',authority:'review',action:'control-final-reception',state:'CLOSED'},
 ]);
+// The role label does not confer custody rights. Use only a configured, marked
+// recipe account already authorized by the canonical market delegation service.
+async function selectCashActor(db,step,env=process.env,authorize=require('../../services/market-delegation-service').resolveAuthorization){
+ const prefixes={agent_relais:'E2E_AGENT_RELAIS_',admin:'E2E_ADMIN_'};
+ if(step.authority!=='receive')return {prefix:prefixes[step.role],role:step.role};
+ const candidates=[['E2E_FINANCE_','finance'],['E2E_MARKET_OPERATOR_KM_','market_operator'],['E2E_MARKET_OPERATOR_','market_operator']];
+ for(const [prefix,role] of candidates){
+  if(!env[prefix+'EMAIL']||!env[prefix+'PASSWORD'])continue;
+  const {rows}=await db.query('SELECT u.id FROM users u JOIN e2e_test_accounts t ON t.user_id=u.id WHERE lower(u.email)=lower($1) AND u.role::text=$2',[env[prefix+'EMAIL'],role]);
+  if(rows.length!==1||!UUID.test(rows[0].id||''))continue;
+  const id=rows[0].id;
+  try{
+   await authorize(db,{userId:id,marketCode:'KM',requiredCapability:'cash.custody.receive'});
+   return {prefix,role,id};
+  }catch(error){
+   if(!['MARKET_MEMBERSHIP_REQUIRED','MARKET_CAPABILITY_REQUIRED','MARKET_CAPABILITY_OUTSIDE_CEILING'].includes(error.code))throw error;
+  }
+ }
+ throw Error('V44_R4_CASH_NO_AUTHORIZED_RECIPE_RECEIVER');
+}
 function payload(step,destination,amount,c){
  check(STEPS.includes(step)&&UUID.test(destination||'')&&Number.isFinite(amount)&&amount>0&&Number(amount.toFixed(2))===amount,'PAYLOAD_INVALID');
  freshReference(c);
@@ -76,11 +96,11 @@ async function readJson(page,path){
  check(response.ok(),'READ_REFUSED');
  return response.json();
 }
-async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
+async function cash({db,page,blocked,checkpoint,runtime,destination,step,selectedActor}){
  const completed=STEPS.indexOf(step);
  check(completed>=0&&UUID.test(destination||''),'MODE_DESTINATION_INVALID');
  const actor=await readJson(page,'/api/auth/me');
- check(actor.role===step.role&&UUID.test(actor.id||''),'ACTOR_INVALID');
+ check(actor.role===(selectedActor?.role||step.role)&&UUID.test(actor.id||'')&&(!selectedActor?.id||actor.id===selectedActor.id),'ACTOR_INVALID');
  const before=await cashSnapshot(db,checkpoint,destination,completed);
  const {collection,deposit,receipts}=before,amount=Number(collection.amount_kmf);
  check(completed===0?actor.id===collection.collected_by:actor.id!==collection.collected_by&&
@@ -166,13 +186,13 @@ async function cash({db,page,blocked,checkpoint,runtime,destination,step}){
 async function prequalifyCash({db,browser,checkpoint,runtime,destination,login}){
  check(UUID.test(destination||''),'TEST_DESTINATION_REQUIRED');
  const before=await cashSnapshot(db,checkpoint,destination,0,true),actors=[];
- const prefixes={agent_relais:'E2E_AGENT_RELAIS_',finance:'E2E_FINANCE_',admin:'E2E_ADMIN_'};
  for(const step of STEPS){
   await runtime();
-  const {ctx,page,blocked}=await login(browser,prefixes[step.role],step.role);
+  const selected=await selectCashActor(db,step);
+  const {ctx,page,blocked}=await login(browser,selected.prefix,selected.role);
   try{
    const actor=await readJson(page,'/api/auth/me'),authority=await readJson(page,API+'/custody/actions');
-   check(UUID.test(actor.id||'')&&actor.role===step.role&&authority.market==='KM'&&
+   check(UUID.test(actor.id||'')&&actor.role===selected.role&&(!selected.id||actor.id===selected.id)&&authority.market==='KM'&&
     authority.actor?.id===actor.id&&authority.actor.role===actor.role,'AUTHORITY_SCOPE_'+step.role.toUpperCase());
    check(authority.actions?.[step.authority]===true,'AUTHORITY_REFUSED_'+step.authority.toUpperCase());
    check(!actors.some(a=>a.id===actor.id)&&(step.role==='agent_relais'?actor.id===before.collection.collected_by:actor.id!==before.collection.collected_by),'INDEPENDENT_ACTOR_REQUIRED');
@@ -195,4 +215,4 @@ async function prequalifyCash({db,browser,checkpoint,runtime,destination,login})
   collection_id:before.collection.id,destination_id:destination,amount_kmf:Number(before.collection.amount_kmf),actors,
   isolated_cash:true,db_write:false,business_write:false};
 }
-module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS};
+module.exports={cash,cashSnapshot,prequalifyCash,payload,STEPS,selectCashActor};

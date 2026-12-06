@@ -10,7 +10,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { injectV44Bridge, v44Policy } = require('../../bootstrap/v44-front');
 
-for (const role of ['agent_relais', 'finance', 'admin']) {
+for (const role of ['agent_relais', 'finance', 'market_operator', 'admin']) {
   test('garde V44 : autorité ' + role, async ({ page }) => {
     const root = join(__dirname, '../..');
     const frozen = readFileSync(join(root, 'docs/recette/v44/Komerce_V44_maquette.html'));
@@ -19,7 +19,7 @@ for (const role of ['agent_relais', 'finance', 'admin']) {
     const marketId = '00000000-0000-4000-8000-000000000002';
     const actionId = '00000000-0000-4000-8000-000000000003';
     const agent = role === 'agent_relais';
-    const receiving = role === 'finance';
+    const receiving = role === 'finance' || role === 'market_operator';
     const deposit = { deposit_ref: 'KDP-000077', state: agent || receiving ? 'DECLARED' : 'TO_CONTROL',
       movement_kind: 'FINAL', recipient_user_id: actor, remitter_id: marketId, received_by: marketId,
       declared_amount: 500, declared_currency: 'KMF', amount_kmf: 500, received_net_kmf: 500 };

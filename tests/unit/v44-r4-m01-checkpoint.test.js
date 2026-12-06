@@ -372,3 +372,22 @@ test('la préqualification avant commande est propriétaire, staging, tentative 
  expect(guard(env)).toBe(true);
  for(const patch of [{GITHUB_ACTOR:'other'},{GITHUB_RUN_ATTEMPT:'2'},{KOMERCE_ENV:'production'},{E2E_EXPECTED_DEPLOY_SHA:'b'.repeat(40)},{R4_ISSUE_TITLE:'[staging-op] v44-r4-fresh-M01-KM logistics'}])expect(guard({...env,...patch})).toBe(false);
 });
+
+test('R4 selects only an already authorized marked receipt actor and never grants rights', async ()=>{
+ const {selectCashActor,STEPS}=require('../../scripts/recette/v44-r4-cash');
+ const finance='00000000-0000-4000-8000-000000000001',operator='00000000-0000-4000-8000-000000000002';
+ const env={E2E_FINANCE_EMAIL:'finance@test.invalid',E2E_FINANCE_PASSWORD:'test',
+  E2E_MARKET_OPERATOR_EMAIL:'operator@test.invalid',E2E_MARKET_OPERATOR_PASSWORD:'test'};
+ const db={query:jest.fn(async(sql,[email])=>{
+  expect(sql).toMatch(/JOIN e2e_test_accounts/);
+  return {rows:[{id:email===env.E2E_FINANCE_EMAIL?finance:operator}]};
+ })};
+ const authorize=jest.fn(async(_db,{userId,marketCode,requiredCapability})=>{
+  expect(marketCode).toBe('KM');expect(requiredCapability).toBe('cash.custody.receive');
+  if(userId===finance)throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});
+  return {market_id:'KM'};
+ });
+ expect(await selectCashActor(db,STEPS[1],env,authorize)).toEqual({prefix:'E2E_MARKET_OPERATOR_',role:'market_operator',id:operator});
+ expect(authorize).toHaveBeenCalledTimes(2);
+ await expect(selectCashActor(db,STEPS[1],env,async()=>{throw Object.assign(Error('no grant'),{code:'MARKET_CAPABILITY_REQUIRED'});})).rejects.toThrow('NO_AUTHORIZED_RECIPE_RECEIVER');
+});

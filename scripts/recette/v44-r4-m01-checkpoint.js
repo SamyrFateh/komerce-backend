@@ -611,11 +611,11 @@ async function main(env = process.env) {
       const destination=env.G6_V44_R4_CASH_TEST_DESTINATION_ID;
       requireProof(UUID.test(destination||''),'V44_R4_CASH_TEST_DESTINATION_REQUIRED');
       browser=await chromium.launch({headless:true});
-      const prefix={agent_relais:'E2E_AGENT_RELAIS_',finance:'E2E_FINANCE_',admin:'E2E_ADMIN_'}[cashStep.role];
-      const actor=await require('./g6-canonical-forwarder-chromium').login(browser,prefix,cashStep.role);
+      const selectedActor=await require('./v44-r4-cash').selectCashActor(db,cashStep,env);
+      const actor=await require('./g6-canonical-forwarder-chromium').login(browser,selectedActor.prefix,selectedActor.role);
       const navigation=await actor.page.goto(BASE+'/admin#cash',{waitUntil:'domcontentloaded'});
       requireProof(navigation?.status()===200&&navigation.headers()['x-admin-generation']==='v44-r0','V44_R4_NATIVE_CASH_UNAVAILABLE');
-      const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep});
+      const result=await require('./v44-r4-cash').cash({...actor,db,checkpoint:r1,runtime,destination,step:cashStep,selectedActor});
       console.log(JSON.stringify({...result,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:target.fingerprint,order_reference:orderReference(r1)}));
       return;
     }
