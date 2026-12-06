@@ -294,3 +294,23 @@ test('consolidation refuses partial or foreign manifests and mismatched pickup/c
  expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:{...hand,relay_id:id(1)}},cash)).toThrow('RELAY_PICKUP_DRIFT');
  expect(()=>chain({'prequalify-cash':pre,'relay-receipt':relay},{pickup:hand},{...cash,'cash-control':{...cash['cash-control'],balance_kmf:1}})).toThrow('CASH_CHAIN_DRIFT');
 });
+
+test('les preuves R4 utilisent la commande fraîche dans chaque contrat', () => {
+  const reference = 'KNEWM01';
+  const checkpoint = { order_id: id(1), order_reference: reference };
+  const tracked = transportBody(TRANSPORT_STEPS.find(step => step.key === 'tracking'), null, reference);
+  expect(tracked).toEqual({
+    tracking_reference: 'SIM-STAGING-TRK-KNEWM01', container_reference: 'SIM-STAGING-CONT-KNEWM01',
+    bill_of_lading_ref: 'SIM-STAGING-BL-KNEWM01', proof_ref: 'SIM-STAGING-R4-KNEWM01-tracking',
+  });
+  const linked = customsBody(CUSTOMS_STEPS.find(step => step.key === 'customs-link'), '2026-12-06', reference);
+  expect(linked).toEqual({
+    customs_reference: 'SIM-STAGING-DOU-KNEWM01', proof_ref: 'SIM-STAGING-R4-KNEWM01-customs-link',
+  });
+  const { exactOrders } = require('../../scripts/recette/v44-r4-pickup');
+  expect(exactOrders([{ id: id(1), reference, available: 1, scanned: 0 }], checkpoint, 0)).toBe(true);
+  expect(exactOrders([{ id: id(1), reference: 'KZSJS56', available: 1, scanned: 0 }], checkpoint, 0)).toBe(false);
+  const { payload, STEPS } = require('../../scripts/recette/v44-r4-cash');
+  expect(payload(STEPS[0], id(2), 500, checkpoint).reference).toBe('SIM-STAGING-R4-KNEWM01-CASH');
+  expect(payload(STEPS[1], id(2), 500, checkpoint).proof_ref).toBe('SIM-STAGING-R4-KNEWM01-CASH-RECEIPT');
+});

@@ -20,7 +20,7 @@ const REF='KZSJS56';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PICKUP_'+code)};
 function exactOrders(orders,c,scanned){
- return isDeepStrictEqual(orders,[{id:c.order_id,reference:REF,available:1,scanned}]);
+ return isDeepStrictEqual(orders,[{id:c.order_id,reference:c.order_reference || REF,available:1,scanned}]);
 }
 async function exactSessionPost({page,tail,body,gesture,blocked}){
  const url=BASE+PATH+tail;
@@ -98,7 +98,7 @@ async function pickup({db,page,blocked,checkpoint:c,runtime,issueCredential}){
  const button=name=>frame.locator('[data-do="'+name+'"]');
  await app.waitFor({state:'visible',timeout:25000});
  await humanClick(page,app.locator('.v43-nav').getByRole('button',{name:/^Remise client/}));
- const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:REF,exact:true})});
+ const card=app.locator('.relay-order-card').filter({has:frame.getByRole('heading',{name:c.order_reference || REF,exact:true})});
  check(await card.count()===1,'ORDER_CARD_AMBIGUOUS');
  await humanClick(page,card.locator('[data-do="pickup-open"]'));
  const field=frame.locator('#pickupCode');
@@ -129,7 +129,7 @@ async function pickup({db,page,blocked,checkpoint:c,runtime,issueCredential}){
  await sessionSnapshot(db,page,c,row,sid,actor.id,labelId,'scanned');
  const result=await exactSessionPost({page,tail:'/'+sid+'/confirm',body:{},blocked,gesture:()=>humanClick(page,finish)});
  check(result.success===true&&result.needs_new_credential===false&&isDeepStrictEqual(result.orders,
-  [{order_id:c.order_id,reference:REF,units:1,order_status:'collected',partial:false}]),'CONFIRM_SCOPE_DRIFT');
+  [{order_id:c.order_id,reference:c.order_reference || REF,units:1,order_status:'collected',partial:false}]),'CONFIRM_SCOPE_DRIFT');
  const after=await snapshot(db,page,c,actor.id,true,true);
  const finalSession=await sessionSnapshot(db,page,c,row,sid,actor.id,labelId,'consumed');
  const scans=(await db.query("SELECT scanned_by,pickup_method,pickup_relais_id FROM scans WHERE order_id=$1 AND step='collected'",[c.order_id])).rows;
