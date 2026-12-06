@@ -273,6 +273,15 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  async function verifyStage(stageId,context){
   await attestedRuntime(context);
   const {data,digest}=report(stageId);
+  if(env.G6_V44_M01_NATIVE==='1'){
+   if(stageId==='BUYER'&&(data.ui_generation!=='boutique'||data.order?.payment_mode!=='cash_relais'))
+    throw Error('G6_V44_BUYER_PROOF_REQUIRED');
+   if(stageId==='RELAY_CASH'&&(data.ui_generation!=='v44-r0'||data.api_readback?.order_id!==context.order_id||
+    data.api_readback?.reference!==context.order_reference||data.api_readback?.payment_status!=='paid'))
+    throw Error('G6_V44_CASH_PROOF_REQUIRED');
+   if(stageId==='HUB_PO'&&(data.ui_generation!=='v44-r0'||data.po_preparation_scope!=='ORDER_ONLY'))
+    throw Error('G6_V44_HUB_PO_PROOF_REQUIRED');
+  }
   if(stageId==='BUYER'){
    if(data.verdict!=='G6_P2_REAL_OTP_CHROMIUM_ORDER_CREATED_NO_EXTERNAL_EFFECTS'||
     data.runtime_sha!==context.staging_sha||data.db_fingerprint!==context.db_fingerprint||
@@ -633,8 +642,9 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeBuyerChromium:async({product,basket,variants}={})=>{
    if(!runtimePin)throw Error('G6_DYNAMIC_RUNTIME_ATTESTATION_REQUIRED');
    fs.rmSync(path.join(ROOT,REPORT_PATH.BUYER),{force:true});
-   execute(SCRIPTS.BUYER,basket?{...env,G6_M03_BASKET:JSON.stringify(basket)}:variants?{...env,G6_N33_VARIANTS:JSON.stringify({product_ref:variants.product_ref,price:variants.price,skus:variants.skus})}:product?{...env,G6_BUYER_PRODUCT_REF:product.product_ref,
-    G6_BUYER_EXPECTED_PRICE:String(product.price)}:env);
+   const buyerEnv={...env,G6_CANONICAL_DB_FINGERPRINT:runtimePin.db_fingerprint};
+   execute(SCRIPTS.BUYER,basket?{...buyerEnv,G6_M03_BASKET:JSON.stringify(basket)}:variants?{...buyerEnv,G6_N33_VARIANTS:JSON.stringify({product_ref:variants.product_ref,price:variants.price,skus:variants.skus})}:product?{...buyerEnv,G6_BUYER_PRODUCT_REF:product.product_ref,
+    G6_BUYER_EXPECTED_PRICE:String(product.price)}:buyerEnv);
    issuedBuyer=report('BUYER').data;
    return issuedBuyer;
   },
@@ -672,6 +682,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeStage:async({stageId,context})=>{
    if(![...DOWNSTREAM_M01,...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(stageId))
     throw Error('G6_DYNAMIC_DOWNSTREAM_STAGE_NOT_MIGRATED_'+stageId);
+   if(env.G6_V44_M01_NATIVE==='1'&&!['RELAY_CASH','HUB_PO'].includes(stageId))
+    throw Error('G6_V44_STAGE_NOT_YET_NATIVE_'+stageId);
    if(!stageProofs.has('BUYER'))throw Error('G6_DYNAMIC_BUYER_CHECKPOINT_MISSING');
    await attestedRuntime(context);
    if(SCENARIO==='M03'&&M03_IMPORT_STAGES.includes(stageId))
@@ -681,7 +693,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     fs.rmSync(path.join(ROOT,REPORT_PATH.RELAY_CASH),{force:true});
     execute(SCRIPTS.RELAY_CASH,{
      ...env,G6_CANONICAL_MARKET:marketProfile(env).code,G6_DYNAMIC_FRESH_BUYER:'1',
-     G6_CANONICAL_ORDER_REFERENCE:context.order_reference
+     G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
+     G6_CANONICAL_ORDER_ID:context.order_id,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint
     });
     return report('RELAY_CASH').data;
    }
@@ -829,7 +842,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     E2E_CLICKS_BASE_URL:BASE,G6_CANONICAL_HUB_STAGE:'1',
     G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
     G6_CANONICAL_ORDER_ID:context.order_id,
-    G6_CANONICAL_BUYER_ID:buyer.buyer_id
+    G6_CANONICAL_BUYER_ID:buyer.buyer_id,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint
    },stdio:'inherit',timeout:16*60*1000});
    if(runner.error||runner.status!==0)
     throw Error('G6_DYNAMIC_HUB_CHROMIUM_FAILED');
