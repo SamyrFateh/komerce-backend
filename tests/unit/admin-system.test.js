@@ -606,6 +606,14 @@ describe('admin/system — POST /purchasing/repair-ordered-without-pos', () => {
     expect(mockRepairOrderedWithoutPurchaseOrders).toHaveBeenCalledWith({ dryRun: false, limit: 25, user: currentUser });
   });
 
+  it('transmet le ciblage UUID exact sans modifier les appels historiques', async () => {
+    const orderId = 'd2fca501-eb2f-4a17-ad6c-41655923063b';
+    mockRepairOrderedWithoutPurchaseOrders.mockResolvedValueOnce({ status: 200, body: { dry_run: true } });
+    const res = await request(app).post('/api/admin/purchasing/repair-ordered-without-pos').send({ order_id: orderId });
+    expect(res.status).toBe(200);
+    expect(mockRepairOrderedWithoutPurchaseOrders).toHaveBeenCalledWith({ dryRun: true, limit: 25, orderId, user: currentUser });
+  });
+
   it('limit custom transmis', async () => {
     mockRepairOrderedWithoutPurchaseOrders.mockResolvedValueOnce({ status: 200, body: { fixed: 0 } });
     const res = await request(app).post('/api/admin/purchasing/repair-ordered-without-pos').send({ limit: 10 });
