@@ -565,3 +565,26 @@ test('R4 multi-SHA consolidation accepts only the three pinned successful archiv
  expect(()=>normalizeNewHubArchive(record,original,{...params,artifact:{...params.artifact,digest:'sha256:'+'d'.repeat(64)}})).toThrow('NEW_HUB_ENVELOPE_DRIFT');
  expect(normalizeNewHubArchive(record,original,{...params,id:'99999'})).toBe(record);
  });
+
+ test('cash reconciliation preserves previous movements and only closes the exact M01 amount',()=>{
+ const {reconcileMovements,verifyHolding}=require('../../scripts/recette/v44-r4-cash');
+ const collection={id:id(1),amount_kmf:'500.00',collected_by:id(5)},deposit={id:id(2)},receipts=[{id:id(3)},{id:id(4)}];
+ const history=[{source:'COLLECTION',ref_id:id(6),deposit_id:null,delta_kmf:'900.00'},{source:'FINAL_CLOSURE',ref_id:id(7),deposit_id:id(8),delta_kmf:'-300.00'}];
+ const own={source:'COLLECTION',ref_id:collection.id,deposit_id:null,delta_kmf:'500.00'},close={source:'FINAL_CLOSURE',ref_id:receipts[1].id,deposit_id:deposit.id,delta_kmf:'-500.00'};
+ const pre=reconcileMovements([...history,own],collection,null,[],0),post=reconcileMovements([...history,own,close],collection,deposit,receipts,3);
+ expect(pre).toMatchObject({baseline_kmf:600,balance_kmf:1100,history_count:2,own_balance_kmf:500});
+ expect(post).toMatchObject({baseline_kmf:600,balance_kmf:600,history_count:2,own_balance_kmf:0,history_sha256:pre.history_sha256});
+ expect(()=>reconcileMovements([...history,own,own],collection,null,[],0)).toThrow('DUPLICATE_MOVEMENT');
+ expect(()=>reconcileMovements([...history,own,{...close,delta_kmf:'-499.00'}],collection,deposit,receipts,3)).toThrow('OWN_CASH_MOVEMENT_DRIFT');
+ expect(()=>reconcileMovements([...history,own,close,{...close,ref_id:id(9)}],collection,deposit,receipts,3)).toThrow('OWN_CASH_MOVEMENT_DRIFT');
+ const workspace={scope:{relay_scoped:true},summary:{held_kmf:1100},custody:{holders:[{holder_id:collection.collected_by,balance_kmf:1100}]}};
+ expect(()=>verifyHolding(workspace,{collection,balance:1100})).not.toThrow();
+ expect(()=>verifyHolding(workspace,{collection,balance:500})).toThrow('HOLDING_API_PG_DRIFT');
+ });
+ test('K2O7M8Q consolidation pins only authenticated prior logistics and pickup runs',()=>{
+ const {archiveSpec}=require('../../scripts/recette/v44-r4-consolidate');
+ const sha='9dfe8ef9fc12162592caa8dd19fdcbe334b62f74',scope={source_run_id:'47688294388',checkpoint:{order_reference:'K2O7M8Q'}};
+ expect(archiveSpec('logistics','47694456014',sha,scope)).toMatchObject({artifact:16006865740});
+ expect(archiveSpec('pickup','47695837891',sha,scope)).toMatchObject({artifact:16007116243});
+ expect(()=>archiveSpec('pickup','47686281602',sha,scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
+ });
