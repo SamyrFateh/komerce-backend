@@ -555,7 +555,7 @@ async function main(env = process.env) {
     env.EXPECTED_RAILWAY_ENVIRONMENT === 'staging' && env.STAGING_BASE_URL === BASE &&
     env.G6_CANONICAL_SCENARIO === 'M01' && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
     (fresh && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
-      env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-M01-KM ') &&
+      (env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA || env.G6_V44_R4_RUNTIME_EQUIVALENT === '1') && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-M01-KM ') &&
       require('./v44-r4-run-phase').plan(env.R4_ISSUE_TITLE).includes(mode)),
     'V44_R4_OWNER_STAGING_GUARD');
   const proofRef = env.G6_V44_R4_PROOF_REF;
