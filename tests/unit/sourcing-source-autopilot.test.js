@@ -34,6 +34,7 @@ jest.mock('../../services/sourcing-import-dispatch', () => ({
       supports_full_snapshot: true,
     },
   ])),
+  sourceConnectorFacts: jest.fn(() => []),
   authContract: jest.fn(() => ({ mode: 'api_key', scope: 'source', fields: [], hasEnvironmentCredentials: true })),
   discoverSourcePlan: (...args) => mockDiscoverSourcePlan(...args),
   dispatchToConnector: (...args) => mockDispatch(...args),
@@ -853,4 +854,23 @@ describe('sourcing source autopilot one-shot router', () => {
     expect(aliexpressGolden.main).not.toHaveBeenCalled();
     expect(allegroGolden.run).not.toHaveBeenCalled();
   });
+});
+
+test('lists registered sources with their connector contract using one read and no writes', async () => {
+  const query = jest.fn().mockResolvedValue({
+    rows: [
+      sourceRow({ adapter_type: 'legacy', acquisition: 'push', continuity: 'one_shot' }),
+      sourceRow({ source_ref: 'api:operator', adapter_type: 'operator' }),
+    ],
+  });
+
+  await expect(autopilot.listSources({ query })).resolves.toEqual([
+    expect.objectContaining({ source_ref: 'api:cj', adapter_type: 'cj', acquisition: 'pull', continuity: 'recurring' }),
+    expect.objectContaining({ source_ref: 'api:operator', adapter_type: 'operator' }),
+  ]);
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(query).toHaveBeenCalledWith(
+    expect.stringMatching(/^SELECT[\s\S]+OR s\.source_id = ANY/),
+    [['api:cj']],
+  );
 });
