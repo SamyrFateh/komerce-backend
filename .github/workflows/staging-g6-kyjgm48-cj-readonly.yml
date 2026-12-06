@@ -1,0 +1,151 @@
+# Owner-only read-only PostgreSQL proof for the already-created G6 order.
+name: G6 M01 KYJGM48 — CJ exact variant (READ ONLY)
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: komerce-g6-kyjgm48-cj-readonly
+  cancel-in-progress: false
+jobs:
+  readback:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] g6-kyjgm48-cj-readonly'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Pin deployed staging version and protected database
+        run: |
+          node scripts/recette/resolve-staging-deploy-pin.js
+          node scripts/recette/target-guard.js
+      - name: Compare raw CJ response and normalized exact sold SKU (READ ONLY)
+        env:
+          CJ_ACCESS_TOKEN: ${{ secrets.KOMERCE_CJ_PROOF_ACCESS_TOKEN }}
+        run: |
+          node <<'NODE'
+          const db = require('./db');
+          const fs = require('node:fs');
+          const { confirmTarget } = require('./scripts/recette/target-guard');
+          const cj = require('./services/suppliers/connectors/cj-connector');
+          const { extractIdentity } = require('./services/suppliers/cj-purchasing-contract');
+          const { loadExactSoldSku } = require('./services/purchase-line-snapshot');
+          const assert = (ok, code) => { if (!ok) throw Error(code); };
+          const out = { run_id: process.env.GITHUB_RUN_ID, reference: 'KYJGM48', read_only: true, credential_context: 'EXISTING_GITHUB_CJ_PROOF_TOKEN_NOT_ASSERTED_IDENTICAL_TO_RAILWAY', verdict: 'NOT_PROVEN', remote_reads: [] };
+          const id = 'd2fca501-eb2f-4a17-ad6c-41655923063b';
+          const skuId = '58fad274-8c09-4055-8a04-1e4eebd389ec';
+          const safeId = x => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0,128) : null;
+          const safeError = x => {
+            const s = String(x || '');
+            if (process.env.CJ_ACCESS_TOKEN && s.includes(process.env.CJ_ACCESS_TOKEN)) return 'REDACTED';
+            return s.replace(/https?:\/\/\S+/gi,'[URL]').replace(/(?:password|token|secret|api[_-]?key)\s*[:=]\s*\S+/gi,'[REDACTED]').slice(0,300);
+          };
+          const pairs = (units, raw = false) => (Array.isArray(units) ? units : []).map(u=>({
+            vid:safeId(raw ? u?.vid : u?.supplier_unit_ref),
+            variantSku:safeId(raw ? u?.variantSku : u?.supplier_sku)
+          }));
+          (async()=>{
+            let client;
+            try {
+              assert(process.env.GITHUB_EVENT_NAME==='issues' && process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER && process.env.KOMERCE_ENV==='staging' && process.env.NODE_ENV==='test' && process.env.STAGING_BASE_URL==='https://komerce-backend-production.up.railway.app' && process.env.PGOPTIONS==='-c default_transaction_read_only=on','OWNER_STAGING_READONLY_GUARD');
+              assert(Boolean(process.env.CJ_ACCESS_TOKEN),'CJ_PROOF_TOKEN_MISSING');
+              const target=await confirmTarget({db});
+              assert(target.confirmed && target.fingerprint==='8acbf99fef010c23eac7d252','STAGING_DB_PIN_MISMATCH');
+              out.db_fingerprint=target.fingerprint;
+              out.served_sha=process.env.E2E_EXPECTED_DEPLOY_SHA;
+              client=await db.pool.connect();
+              await client.query('BEGIN READ ONLY');
+              const {rows:[guard]}=await client.query('SHOW transaction_read_only');
+              assert(guard.transaction_read_only==='on','READONLY_REQUIRED');
+              const {rows}=await client.query("SELECT i.id,i.product_id,i.sku_id,i.quantity,p.product_ref,o.payment_status::text AS payment_status,o.simulation_scope,m.code AS market FROM order_items i JOIN products p ON p.id=i.product_id JOIN orders o ON o.id=i.order_id JOIN markets m ON m.id=o.market_id WHERE o.id=$1 AND o.reference=$2",[id,out.reference]);
+              assert(rows.length===1 && rows[0].sku_id===skuId && rows[0].product_ref==='KPR-000165' && rows[0].payment_status==='paid' && rows[0].simulation_scope==='G6-BUYER' && rows[0].market==='KM','ORDER_IDENTITY_MISMATCH');
+              const sold=await loadExactSoldSku(client,rows[0]);
+              assert(sold?.supplier_order_identity?.provider==='cj','CJ_IDENTITY_REQUIRED');
+              const expected=extractIdentity(sold.supplier_order_identity);
+              assert(String(sold.supplier_unit_ref)===expected.vid,'CJ_UNIT_REF_MISMATCH');
+              out.expected={product_ref:rows[0].product_ref,sku_id:skuId,pid:expected.pid,vid:expected.vid,variantSku:expected.variantSku};
+              await client.query('ROLLBACK'); client.release(); client=null;
+              const fetchImpl=async (input,init={})=>{
+                const url=new URL(input);
+                const path=url.pathname;
+                assert(url.origin==='https://developers.cjdropshipping.com' && [' /api2.0/v1/product/query',' /api2.0/v1/product/stock/getInventoryByPid'].map(x=>x.trim()).includes(path) && url.searchParams.get('pid')===expected.pid && (init.method||'GET')==='GET','UNEXPECTED_CJ_REQUEST');
+                const record={endpoint:path};
+                out.remote_reads.push(record);
+                try{
+                  const response=await fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(20000)});
+                  record.http=response.status;
+                  const body=await response.clone().json().catch(()=>null);
+                  record.json=Boolean(body);
+                  record.result=typeof body?.result==='boolean'?body.result:null;
+                  record.code=safeId(body?.code);
+                  record.request_id=safeId(body?.requestId);
+                  record.has_data=Boolean(body?.data && typeof body.data==='object');
+                  if(path.endsWith('/product/query') && record.has_data){
+                    record.product_id=safeId(body.data.pid ?? body.data.id);
+                    record.variants=pairs(body.data.variants,true);
+                    record.variant_count=record.variants.length;
+                  }
+                  return response;
+                }catch(e){record.error_name=e.name;throw e;}
+              };
+              const normalized=await cj.fetchProducts({productIds:[expected.pid],fetchImpl,env:{CJ_ACCESS_TOKEN:process.env.CJ_ACCESS_TOKEN},detailRetries:0});
+              const products=normalized.products||[];
+              out.products_length=products.length;
+              out.products=products.map(p=>({supplier_product_id:safeId(p.supplier_product_id),variants:pairs(p.sellable_units)}));
+              out.invalid=(normalized.invalid||[]).map(x=>({
+                supplier_product_id:safeId(x.supplier_product_id ?? x.product?.supplier_product_id),
+                kind:x.error?'DETAIL_OR_INVENTORY_ERROR':'NORMALIZATION_REJECTED',
+                error:x.error?safeError(x.error):null,
+                errors:Array.isArray(x.errors)?x.errors.map(safeError):[],
+                variants:pairs(x.product?.sellable_units)
+              }));
+              const raw=out.remote_reads.find(r=>r.endpoint.endsWith('/product/query'));
+              const rawVariants=raw?.variants||[];
+              const normalizedVariants=out.products.flatMap(p=>p.variants);
+              const exact=v=>v.vid===expected.vid && v.variantSku===expected.variantSku;
+              out.comparison={raw_vid_present:rawVariants.some(v=>v.vid===expected.vid),raw_exact_present:rawVariants.some(exact),normalized_vid_present:normalizedVariants.some(v=>v.vid===expected.vid),normalized_exact_present:normalizedVariants.some(exact)};
+              if(out.invalid.some(i=>i.kind==='DETAIL_OR_INVENTORY_ERROR'))out.verdict='CJ_REMOTE_READ_ERROR';
+              else if(out.invalid.some(i=>i.kind==='NORMALIZATION_REJECTED'))out.verdict='CJ_NORMALIZATION_REJECTED';
+              else if(out.comparison.normalized_exact_present)out.verdict='CJ_EXACT_UNIT_PRESENT_NOW';
+              else if(!raw?.has_data || !raw?.product_id)out.verdict='CJ_PRODUCT_NOT_RETURNED';
+              else if(!out.comparison.raw_vid_present)out.verdict='CJ_VID_NOT_RETURNED';
+              else if(!out.comparison.raw_exact_present)out.verdict='CJ_VARIANT_SKU_DIFFERS';
+              else out.verdict='CJ_NORMALIZED_EXACT_UNIT_MISSING';
+            }catch(e){out.verdict='BLOCKED';out.error=safeError(e.message);process.exitCode=2;}
+            finally{
+              if(client){await client.query('ROLLBACK').catch(()=>{});client.release();}
+              fs.mkdirSync('test-results/g6-kyjgm48-cj',{recursive:true});
+              fs.writeFileSync('test-results/g6-kyjgm48-cj/report.json',JSON.stringify(out,null,2)+'\n');
+              console.log(JSON.stringify(out));await db.pool.end();
+            }
+          })();
+          NODE
+      - name: Preserve bounded read-only proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g6-kyjgm48-cj-${{ github.run_id }}
+          path: test-results/g6-kyjgm48-cj/report.json
+          if-no-files-found: warn
+          retention-days: 21
