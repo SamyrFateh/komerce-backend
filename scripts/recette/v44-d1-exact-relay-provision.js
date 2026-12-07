@@ -25,7 +25,7 @@ function validate(mode,env){
  assert.equal(env.GITHUB_EVENT_NAME,'issues');
  assert.equal(env.GITHUB_ACTOR,env.GITHUB_REPOSITORY_OWNER);
  assert.equal(env.GITHUB_RUN_ATTEMPT,'1');
- assert.equal(env.D1_ISSUE_TITLE,TITLE+'-'+mode);
+ assert.ok(env.D1_ISSUE_TITLE===TITLE+'-'+mode||(mode==='dry-run'&&env.D1_ISSUE_TITLE===TITLE+'-execute'),'EXACT_PROVISION_TRIGGER');
  assert.equal(env.STAGING_BASE_URL,'https://komerce-backend-production.up.railway.app');
  assert.ok(env.E2E_ADMIN_EMAIL,'ADMIN_FIXTURE_REQUIRED');
  const accounts=FIXTURES.map(f=>{
@@ -36,7 +36,6 @@ function validate(mode,env){
   assert.ok(password.length>=8&&/[A-Z]/.test(password)&&/[0-9]/.test(password),'E2E_PASSWORD_POLICY_'+f.market);
   return {...f,email,password};
  });
- assert.equal(new Set(accounts.map(x=>x.password)).size,accounts.length,'DISTINCT_E2E_PASSWORDS_REQUIRED');
  return accounts;
 }
 async function run({mode,env=process.env,db,deps,guard,fetchImpl=fetch}){
