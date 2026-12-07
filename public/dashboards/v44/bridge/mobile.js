@@ -32,6 +32,7 @@
   const consultation = new Set(['orders','clients','action','ops','purchase','catalog','stock',
     'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
   function scannerAllowed(actor, destinations) {
+    if (actor === 'admin') return destinations.some(key => ['hub','relay','shipping'].includes(key));
     const required = { agent_hub:'hub', agent_relais:'relay', agent_transitaire:'shipping' };
     return Object.hasOwn(required, actor) && destinations.includes(required[actor]);
   }
