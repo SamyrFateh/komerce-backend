@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -43,4 +43,19 @@ test('component rules are both mobile and opt-in scoped', () => {
   expect(componentCss).toContain('html.km-mobile-components');
   expect(componentCss).toContain('overflow-x:auto');
   expect(componentCss).not.toContain('display:none');
+});
+
+test('scanner shortcut mirrors eligible terminal actor roles without granting credentials', () => {
+  expect(scannerAllowed('agent_hub',['hub'])).toBe(true);
+  expect(scannerAllowed('agent_relais',['relay'])).toBe(true);
+  expect(scannerAllowed('agent_transitaire',['shipping'])).toBe(true);
+  expect(scannerAllowed('admin',['hub','relay','shipping'])).toBe(false);
+  expect(scannerAllowed('agent_hub',['docs'])).toBe(false);
+});
+test('physical srcdoc projection requires active page and authorized actor', () => {
+  expect(physicalFrameAllowed('hub','hub','agent_hub',['hub'])).toBe(true);
+  expect(physicalFrameAllowed('relay','relay','agent_relais',['relay'])).toBe(true);
+  expect(physicalFrameAllowed('hub','relay','agent_hub',['hub','relay'])).toBe(false);
+  expect(physicalFrameAllowed('hub','hub','agent_relais',['hub'])).toBe(false);
+  expect(physicalFrameAllowed('hub','hub','admin',[])).toBe(false);
 });

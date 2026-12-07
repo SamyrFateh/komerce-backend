@@ -172,6 +172,8 @@
         hubMode = mode;
         showFrame(context);
         frames.hub.dataset.hubMarket = market;
+        if (mode) frames.hub.dataset.v44MobilePost = mode;
+        else delete frames.hub.dataset.v44MobilePost;
         if (mode === 'relay') {
           document.getElementById('integrated-label').textContent = 'Comptoir Relais';
           document.getElementById('integrated-description').textContent = '';

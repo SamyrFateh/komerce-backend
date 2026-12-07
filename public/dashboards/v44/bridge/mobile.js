@@ -31,6 +31,15 @@
   // Only V44-owned, same-origin consultation workspaces; physical posts remain M3.
   const consultation = new Set(['orders','clients','action','ops','purchase','catalog','stock',
     'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
+  function scannerAllowed(actor, destinations) {
+    const required = { agent_hub:'hub', agent_relais:'relay', agent_transitaire:'shipping' };
+    return Object.hasOwn(required, actor) && destinations.includes(required[actor]);
+  }
+  function physicalFrameAllowed(mode, page, actor, destinations) {
+    return mode === page && destinations.includes(page) &&
+      (mode === 'hub' && ['admin','agent_hub','market_operator'].includes(actor) ||
+       mode === 'relay' && actor === 'agent_relais');
+  }
   function workspacePath(key, pathname) {
     return consultation.has(key) && pathname === '/dashboards/v43/' +
       (key === 'cash' ? 'finance' : key) + '/index.html';
@@ -73,7 +82,7 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed };
     return;
   }
 
@@ -125,9 +134,66 @@
 }
 .km-mobile-bar, .km-mobile-menu { display:none; }
 `;
+  const physicalCss = `
+@media (max-width:767px) {
+  html.km-mobile-physical #app { min-width:0; max-width:100%; }
+  html.km-mobile-physical #app :is(.row,.tabs,.scannerbar,.relay-tabs,.v43-order-tabs) { flex-wrap:wrap; gap:8px; min-width:0; }
+  html.km-mobile-physical #app :is(.row,.tabs,.scannerbar) > * { min-width:0; max-width:100%; }
+  html.km-mobile-physical #app :is(.card,.panel,.dispatch-meta) { min-width:0; overflow-wrap:anywhere; }
+  html.km-mobile-physical #app :is(.dispatch-grid,.v34-dossier-flow) { grid-template-columns:minmax(0,1fr); }
+  html.km-mobile-physical #app :is(.scannerbar input,.scannerbar select) { width:100%; min-width:0; }
+  html.km-mobile-physical [data-km-mobile-po-picker] { display:grid; gap:4px; padding:8px 0; }
+  html.km-mobile-physical [data-km-mobile-po-picker] select { width:100%; min-width:0; max-width:100%; min-height:44px; }
+}
+`;
+  function syncPoPicker(doc) {
+    const nav = doc.querySelector('#app nav[aria-label="Dossiers ouverts"]');
+    if (!nav) {
+      doc.querySelectorAll('[data-km-mobile-po-picker]').forEach(node => node.remove());
+      return;
+    }
+    const board = nav.querySelector('[data-do="view"][data-id="board"]');
+    const buttons = [board,...doc.querySelectorAll('#app [data-do="hub-tab-focus"]')]
+      .filter(b => b && !b.disabled && b.dataset.id);
+    const entries = [...new Map(buttons.map(b => [b.dataset.id,b])).values()];
+    if (!entries.length) return;
+    const active = entries.find(b => b.getAttribute('aria-current') === 'page')?.dataset.id || '';
+    const signature = JSON.stringify(entries.map(b => [b.dataset.id,b.textContent,active === b.dataset.id]));
+    let picker = nav.previousElementSibling;
+    if (picker?.dataset.kmMobilePoPicker === signature) return;
+    doc.querySelectorAll('[data-km-mobile-po-picker]').forEach(node => node.remove());
+    picker = doc.createElement('label');
+    picker.dataset.kmMobilePoPicker = signature;
+    picker.append(doc.createTextNode('Dossier ouvert'));
+    const select = doc.createElement('select');
+    if (!active) {
+      const placeholder = doc.createElement('option');
+      placeholder.value = ''; placeholder.textContent = 'Choisir un dossier'; placeholder.disabled = true;
+      select.append(placeholder);
+    }
+    for (const b of entries) {
+      const option = doc.createElement('option');
+      option.value = b.dataset.id; option.textContent = b.textContent.trim();
+      select.append(option);
+    }
+    select.value = active;
+    select.addEventListener('change', () => {
+      // Dispatch the original, still connected control; the Hub owns validation and context.
+      const liveNav = doc.querySelector('#app nav[aria-label="Dossiers ouverts"]');
+      const liveButtons = [liveNav?.querySelector('[data-do="view"][data-id="board"]'),
+        ...doc.querySelectorAll('#app [data-do="hub-tab-focus"]')];
+      const current = liveButtons.find(b => b && b.dataset.id === select.value && b.isConnected && !b.disabled);
+      if (current) current.click();
+      else select.value = active;
+    });
+    picker.append(select);
+    nav.before(picker);
+  }
+
   const icons = {
     home:'M3 10 12 3l9 7v10h-6v-6H9v6H3z',
     menu:'M4 6h16M4 12h16M4 18h16',
+    scanner:'M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M6 9v6M9 9v6M12 9v6M15 9v6M18 9v6',
     orders:'M4 7h16v13H4zM4 7l4-4h8l4 4M12 7v5',
     action:'M12 3 2 21h20zM12 9v5M12 17v1',
     ops:'M3 12h4l3-7 4 14 3-7h4',
@@ -215,7 +281,9 @@
       if (signature === last) return;
       last = signature;
       bar.replaceChildren(button(state.landing,'Accueil','home',null,selected === state.landing));
-      for (const key of state.quick) bar.append(button(key,label(key),key,null,key === selected));
+      const scan = scannerAllowed(actor, destinations);
+      for (const key of state.quick.slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
+      if (scan) bar.append(button(null,'Scanner','scanner',() => root.open('/scan/index.html','_blank','noopener')));
       menuButton = button(null,'Menu','menu',() => {
         if (!dialog.open) dialog.showModal();
         menuButton.setAttribute('aria-expanded','true');
@@ -252,16 +320,18 @@
       for (const wrapper of doc.querySelectorAll('[data-km-mobile-table-scroll]')) {
         wrapper.replaceWith(...wrapper.childNodes);
       }
-      doc.documentElement.classList.remove('km-mobile-components');
+      doc.querySelectorAll('[data-km-mobile-po-picker]').forEach(node => node.remove());
+      doc.documentElement.classList.remove('km-mobile-components','km-mobile-physical');
       binding.style.remove();
       documents.delete(doc);
     }
-    function mountComponents(doc) {
+    function mountComponents(doc, physical = '') {
       if (!doc?.head || !doc.body || documents.has(doc)) return;
       const style = doc.createElement('style');
-      style.textContent = componentCss;
+      style.textContent = componentCss + (physical ? physicalCss : '');
       doc.head.append(style);
       doc.documentElement.classList.add('km-mobile-components');
+      if (physical) doc.documentElement.classList.add('km-mobile-physical');
       function tables() {
         for (const table of doc.querySelectorAll('main table, #app table')) {
           if (table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
@@ -272,10 +342,14 @@
           wrapper.append(table);
         }
       }
-      const observer = new MutationObserver(tables);
+      function refreshPhysical() {
+        tables();
+        if (physical === 'hub') syncPoPicker(doc);
+      }
+      const observer = new MutationObserver(refreshPhysical);
       observer.observe(doc.body,{childList:true,subtree:true});
       documents.set(doc,{style,observer});
-      tables();
+      refreshPhysical();
     }
     function syncComponents() {
       const active = media.matches && document.body.classList.contains('km-mobile-m1');
@@ -283,13 +357,19 @@
       if (active) {
         keep.add(document);
         mountComponents(document);
-        for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe')) {
+        for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe, #integrated-host iframe[data-v44-mobile-post]')) {
           if (!frameBindings.has(frame)) {
             frameBindings.add(frame);
             frame.addEventListener('load',syncComponents);
           }
           try {
             const doc = frame.contentDocument;
+            const mode = frame.dataset.v44MobilePost;
+            if (doc && doc.URL === 'about:srcdoc' && physicalFrameAllowed(mode,current(),actor,destinations)) {
+              keep.add(doc);
+              mountComponents(doc,mode);
+              continue;
+            }
             const key = frame.parentElement.dataset.v44Workspace;
             if (doc && doc.location.origin === location.origin && workspacePath(key,doc.location.pathname)) {
               keep.add(doc);
@@ -314,6 +394,7 @@
     }
     new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
     new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true});
+    new MutationObserver(syncComponents).observe(document.getElementById('integrated-host'),{childList:true,subtree:true});
     new ResizeObserver(height).observe(header);
     media.addEventListener('change',layout);
     layout();
