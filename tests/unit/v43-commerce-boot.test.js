@@ -83,3 +83,10 @@ describe('vues de Commerce V43', () => {
     expect(none.innerHTML).toContain('data-projection="non-projete"'); expect(slot.innerHTML).toBe('');
   });
 });
+
+test('miniatures Commerce : URL catalogue HTTPS ou locale uniquement, aucune URL active ou ambiguë',()=>{
+  const {thumbnailUrl}=require('../../scripts/v43-front/commerce-views.js');
+  expect(thumbnailUrl('https://catalog.example/photo.jpg')).toBe('https://catalog.example/photo.jpg');
+  expect(thumbnailUrl('/uploads/photo.jpg')).toBe('/uploads/photo.jpg');
+  for(const value of [null,'','javascript:alert(1)','data:image/svg+xml,test','//evil.example/x','http://example.com/x','https://user:pass@example.com/x'])expect(thumbnailUrl(value)).toBeNull();
+});

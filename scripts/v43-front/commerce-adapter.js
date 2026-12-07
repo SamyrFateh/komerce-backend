@@ -42,7 +42,7 @@
       kpis: $c ? { paid: amount(find($c.kpis, 'ca_encaisse')), orders: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'cmds_creees')),
         basket: amount(find($c.kpis, 'panier_moyen')), soldProducts: ($k => ($k && $k.value != null ? String($k.value) : null))(find($c.kpis, 'produits_actifs_vendus')) } : null,
       buyers: $b ? { paid: $b.paid_buyers == null ? null : String($b.paid_buyers), completeness: nz($b.completeness), unidentified: $b.unidentified_paid_orders == null ? null : String($b.unidentified_paid_orders) } : null,
-      products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), quantity: $p.quantity == null ? null : String($p.quantity),
+      products: $c ? ($c.top_products || []).map($p => ({ ref: nz($p.product_ref), name: nz($p.name), image: nz($p.image_url), quantity: $p.quantity == null ? null : String($p.quantity),
         revenue: $p.revenue_display && $p.revenue_display.value != null ? { value: String($p.revenue_display.value), unit: nz($p.revenue_display.unit) } : ($p.revenue_kmf == null ? null : { value: String($p.revenue_kmf), unit: 'KMF' }) })) : null,
       signals: $c ? ($c.decision_signals || []).filter($s => !NOT_MARGIN.includes($s.kind)).map($s => ({ key: nz($s.key), severity: nz($s.severity), label: nz($s.label), helper: nz($s.helper), count: $s.value_count == null ? null : String($s.value_count) })) : null,
       window: $c && $c.period_definition ? { from: nz($c.period_definition.from), to: nz($c.period_definition.to), timezone: nz($c.period_definition.timezone) } : null };

@@ -252,3 +252,30 @@ describe('green pre-push stamp — final verified state', () => {
     expect(refusal({ dryRun: false, headRef: 'HEAD', dirtyFiles: 1 })).toMatch(/non committé/);
   });
 });
+
+
+describe('recette-only lane',()=>{
+  const scope={
+    changedFiles:['scripts/recette/v44-dashboard-d1-consolidated.js','tests/unit/v44-d1-resume-checkpoint.test.js'],
+    recetteProofOnly:true,recetteProofTests:['tests/unit/v44-d1-resume-checkpoint.test.js'],
+    governance:true,backend:false,migrations:false,dashboard:false,boutique:false,
+  };
+  test.each([true,false])('targeted test is mandatory exactly once (quick=%s)',quick=>{
+    const plan=buildPlan(scope,'base','head',{quick});
+    const names=plan.map(s=>s.label);
+    expect(names.filter(n=>n==='Recette targeted contract')).toHaveLength(1);
+    expect(plan.find(s=>s.label==='Recette targeted contract').argv).toContain('tests/unit/v44-d1-resume-checkpoint.test.js');
+    expect(names).toContain('Recette syntax: scripts/recette/v44-dashboard-d1-consolidated.js');
+    expect(names).not.toContain('Feature invariants — preuve unitaire');
+    expect(names).not.toContain('Related unit tests');
+    expect(names).not.toContain('Changed unit tests');
+    expect(names).toContain('Debt Zero');
+    expect(names).toContain('Tree unchanged (derived artifacts)');
+    expect(names.includes('Architecture graph refresh')).toBe(!quick);
+    expect(names.includes('Feature invariants — runner officiel et cliquet')).toBe(!quick);
+  });
+  test('refuses missing contract or mixed backend scope',()=>{
+    expect(()=>buildPlan({...scope,recetteProofTests:[]},'base')).toThrow('invalid_recette_proof_scope');
+    expect(()=>buildPlan({...scope,backend:true},'base')).toThrow('invalid_recette_proof_scope');
+  });
+});

@@ -24,16 +24,45 @@
       + '<section class="panel"><h2>Signaux de décision du serveur</h2><div class="sheet"><table class="table"><thead><tr><th>Signal</th><th>Précision</th><th>Nombre</th></tr></thead><tbody>'
       + (sig || '<tr><td colspan="3">Aucun signal</td></tr>') + '</tbody></table></div></section></details>';
   }
+  // Catalogue thumbnails are supplementary presentation, never a new fact or an external lookup.
+  function thumbnailUrl(value) {
+    if (typeof value !== 'string' || !value.trim() || /[\u0000-\u0020\u007f]/.test(value)) return null;
+    try {
+      if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) return value;
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+    } catch { return null; }
+  }
+  function decorateProducts(el, s) {
+    if (!Array.isArray(s.products) || !el.querySelectorAll) return;
+    const table = [...el.querySelectorAll('section.panel')].find(panel => panel.querySelector('h2')?.textContent === 'Assortiment · ventes lignes');
+    const rows = table?.querySelectorAll('tbody tr') || [];
+    s.products.forEach((product, index) => {
+      const cell = rows[index]?.querySelector('td');
+      const url = thumbnailUrl(product.image);
+      if (!cell || !url) return;
+      const img = el.ownerDocument.createElement('img');
+      img.alt = '';
+      img.width = 36; img.height = 36;
+      img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+      img.style.cssText = 'object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:4px;background:#fff';
+      img.addEventListener('error', () => img.remove(), { once: true });
+      img.src = url;
+      cell.prepend(img);
+    });
+  }
   function render(el, s) {
     const { E, ref } = instance(s);
     let heading = ref.heading();
     const pills = [...heading.matchAll(/<span class="pill">[^<]*<\/span>/g)];
     if (s.scopes.length > 1 && pills[0]) heading = heading.replace(pills[0][0], '<label class="pill">Marché <select id="market">' + s.scopes.map(c => '<option value="' + esc(c) + '"' + (c === s.market ? ' selected' : '') + '>' + esc('Marché ' + c) + '</option>').join('') + '</select></label>');
-    el.innerHTML = heading + (s.kpis ? ref.body() : '<div class="panel"><h2>Commerce</h2>' + NPT + '</div>');
+    const shell = typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('v44_shell') === '1';
+    el.innerHTML = (shell ? '' : heading) + (s.kpis ? ref.body() : '<div class="panel"><h2>Commerce</h2>' + NPT + '</div>');
+    decorateProducts(el, s);
     const slot = el.ownerDocument && el.ownerDocument.getElementById('other-actions');
     if (slot) slot.innerHTML = others(s);
     return E;
   }
-  const api = { render, instance, others };
+  const api = { render, instance, others, thumbnailUrl };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43CommerceViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

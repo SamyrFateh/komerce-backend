@@ -77,7 +77,7 @@ beforeEach(() => {
 
   db.query
     .mockResolvedValueOnce({ rows: [{ sales_kmf: '120000', basket_kmf: '10000', items_total: '12', paid_buyers: '8', repeat_paid_buyers: '3', unidentified_orders: '1' }] })
-    .mockResolvedValueOnce({ rows: [{ product_id: 'product-cm-1', product_ref: 'PRD-1', name: 'Téléphone', category: 'Électronique', quantity: '3', revenue_kmf: '90000' }] })
+    .mockResolvedValueOnce({ rows: [{ product_id: 'product-cm-1', product_ref: 'PRD-1', name: 'Téléphone', category: 'Électronique', image_url: 'https://catalog.example/phone.jpg', quantity: '3', revenue_kmf: '90000' }] })
     .mockResolvedValueOnce({ rows: [{
       product_ref: 'PRD-1',
       product_name: 'Téléphone',
@@ -176,7 +176,7 @@ describe('dashboard-commerce', () => {
     expect(result.kpis[4].unit).toBe('count');
     expect(result.kpis[5]).toMatchObject({ key: 'quantites_vendues', value: 3, unit: 'count' });
     expect(result.top_products[0]).toEqual({
-      product_ref: 'PRD-1', name: 'Téléphone', category: 'Électronique', quantity: 3, revenue_kmf: 90000, share_pct: 100,
+      product_ref: 'PRD-1', name: 'Téléphone', category: 'Électronique', image_url: 'https://catalog.example/phone.jpg', quantity: 3, revenue_kmf: 90000, share_pct: 100,
     });
     expect(result.product_profitability[0]).toEqual(expect.objectContaining({
       product_ref: 'PRD-1',
