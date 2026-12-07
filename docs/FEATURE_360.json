@@ -25293,7 +25293,7 @@
             ]
           },
           "services": {
-            "count": 24,
+            "count": 25,
             "files": [
               {
                 "declared": "services/capability-registry.js",
@@ -25303,6 +25303,11 @@
               {
                 "declared": "services/central-user-operation-service.js",
                 "resolvedPath": "services/central-user-operation-service.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "services/e2e-recette-eligibility.js",
+                "resolvedPath": "services/e2e-recette-eligibility.js",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -25418,7 +25423,7 @@
             ]
           },
           "tests": {
-            "count": 55,
+            "count": 56,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -25478,6 +25483,11 @@
               {
                 "declared": "tests/unit/capability-registry-effect.test.js",
                 "resolvedPath": "tests/unit/capability-registry-effect.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/e2e-recette-eligibility.test.js",
+                "resolvedPath": "tests/unit/e2e-recette-eligibility.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -25698,7 +25708,7 @@
             ]
           }
         },
-        "totalFiles": 126,
+        "totalFiles": 128,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

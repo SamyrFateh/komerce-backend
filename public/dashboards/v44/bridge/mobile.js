@@ -53,6 +53,9 @@
     flex-wrap:wrap; gap:8px; min-width:0;
   }
   html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters) > * { min-width:0; max-width:100%; }
+  html.km-mobile-components :is(main, #app) .heading > :is(h1, :has(> h1)) {
+    flex:1 0 100%;
+  }
   html.km-mobile-components :is(main, #app) :is(.columns,.record-grid,.record-summary,.record-facts,.preview-layout,.mission-strip,.v4-period-pair,.sl-two,.sl-source-grid,.cg-layout,.cg-field-grid,.cg-facts,.cg-tax,.mk43 .split,.mk43 .fields,.mk43 .facts) {
     grid-template-columns:minmax(0,1fr);
   }
