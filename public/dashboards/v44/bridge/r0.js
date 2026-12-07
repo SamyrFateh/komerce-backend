@@ -527,6 +527,12 @@
     render();
     projectSessionData();
     new MutationObserver(projectSessionData).observe(main, { childList: true });
+    // Mobile is a presentation adapter; its failure leaves the authorized desktop navigation available.
+    loadScript('/dashboards/v44/bridge/mobile.js').then(() => window.KomerceV44Mobile({
+      groups: kmNavGroups, destinations, actor: caps.role,
+      home: caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0],
+      current: () => page, label: kmNavLabel, navigate: key => changePage(key),
+    })).catch(() => { /* Preserve the original authorized navigation. */ });
     curtain.remove();
   }
 
