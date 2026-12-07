@@ -14,6 +14,8 @@ const {confirmTarget}=require('./target-guard');
 const BASE='https://komerce-backend-production.up.railway.app';
 const SHA='8c0a7ef4244acb9526584f66f285f3aaf612403a';
 const TITLE='[staging-op] v44-dashboard-d1-confirm-cash';
+const RESUME=process.env.D1_ISSUE_TITLE==='[staging-op] v44-dashboard-d1-confirm-cash-resume';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const cases=[['D01','KM','KM-TE01-AW201',5980],['D02','KM','KM-TE01-AW202',3990],['D03','CM','CM-EX01-AED01',2990],['D04','CM','CM-EX01-BWP01',7980],['D05','CG','CG-BR01-AJX01',2990],['D06','CG','CG-BR01-BAY01',3990]];
 const report={schema:'v44-d1-cash/1',runtime:SHA,source_run:'47774103324',verdict:'NOT_PROVEN',production_permitted:false,external_payment:false,supplier_order_requested:false,orders:[],limits:['HTTP admin cash confirmation, not a Chromium or relay actor gesture proof.','Double approval is respected; no second actor impersonation.','Supplier needs may be opened by normal payment hook; no PO is sent by this pilot.']};
 const save=()=>fs.writeFileSync('v44-d1-cash.json',JSON.stringify(report,null,2)+'\n');
@@ -51,25 +53,34 @@ async function main(){
  assert.equal(process.env.KOMERCE_ENV,'staging');assert.equal(process.env.STAGING_BASE_URL,BASE);
  assert.equal(process.env.GITHUB_REPOSITORY,'SamyrFateh/komerce-backend');assert.equal(process.env.GITHUB_EVENT_NAME,'issues');
  assert.equal(process.env.GITHUB_ACTOR,process.env.GITHUB_REPOSITORY_OWNER);assert.equal(process.env.GITHUB_RUN_ATTEMPT,'1');
- assert.equal(process.env.D1_ISSUE_TITLE,TITLE);
+ assert.ok(process.env.D1_ISSUE_TITLE===TITLE||RESUME,'ISSUE_TITLE');
+ report.resume=RESUME; if(RESUME)report.prior_cash_run='47775731717';
  await guard();assert.equal((await q('SHOW default_transaction_read_only'))[0].default_transaction_read_only,'on');
  const login=await http('/api/auth/login','POST',{email:process.env.E2E_ADMIN_EMAIL,password:process.env.E2E_ADMIN_PASSWORD});
  assert.equal(login.status,200,'ADMIN_LOGIN');assert.equal(login.body.user?.role,'admin');assert.ok(cookie,'ADMIN_COOKIE');
  const initial=[];
  for(const [id,market,ref,amount] of cases){
   const o=await order(ref);assert.equal(o.market,market);assert.equal(Number(o.total_kmf),amount);assert.equal(o.simulation_scope,null);assert.equal(o.payment_mode,'cash_relais');
-  assert.equal(o.status,'pending');assert.equal(o.payment_status,'pending');assert.equal(o.cash_count,0);assert.equal(o.controls,0);assert.ok(o.cash_ref_code);
+  if(RESUME&&['D01','D02','D03'].includes(id)){
+   assert.equal(o.payment_status,'paid');assert.equal(o.cash_count,1);assert.equal(Number(o.cash_sum),amount);assert.equal(o.controls,1);
+   report.orders.push({id,market,reference:ref,amount_kmf:amount,verdict:'PRIOR_PASS_REATTESTED',pg:{payment_status:o.payment_status,cash_count:o.cash_count,cash_sum:Number(o.cash_sum),controls:o.controls}});
+  }else{assert.equal(o.status,'pending');assert.equal(o.payment_status,'pending');assert.equal(o.cash_count,0);assert.equal(o.controls,0);assert.ok(o.cash_ref_code);}
   initial.push(o);
  }
  assert.equal(initial[0].user_id,initial[1].user_id,'REPEAT_BUYER');
  report.before=[];for(const scope of ['ALL','KM','CM','CG'])report.before.push(await commerce(scope));save();
  let pending=0;
- for(const [id,market,ref,amount] of cases.slice(0,5)){
+ if(RESUME){const g=report.before.find(x=>x.scope==='ALL').pg;assert.equal(g.paid_orders,3,'RESUME_PAID_BASELINE');assert.equal(Number(g.sales_kmf),12960,'RESUME_SALES_BASELINE');assert.equal(g.paid_buyers,2);assert.equal(g.repeat_paid_buyers,1);}
+ let lastCash=0;
+ for(const [id,market,ref,amount] of cases.slice(RESUME?3:0,5)){
+  // Respect the actual cash limiter (three requests per 60 seconds per IP).
+  // No immediate automatic retry, no limiter bypass.
+  if(lastCash)await sleep(Math.max(0,21000-(Date.now()-lastCash)));
   await guard();
   const before=await commerce(market),beforeAll=await commerce('ALL');
   const o=await order(ref);assert.equal(o.payment_status,'pending');assert.equal(o.cash_count,0);
   const result={id,market,reference:ref,amount_kmf:amount,verdict:'NOT_PROVEN'};report.orders.push(result);save();
-  const r=await http('/api/payments/cash/confirm','POST',{cash_ref_code:o.cash_ref_code});result.http=r.status;save();
+  lastCash=Date.now();const r=await http('/api/payments/cash/confirm','POST',{cash_ref_code:o.cash_ref_code});result.http=r.status;save();
   const after=await order(ref);
   if(r.status===202&&r.body.pending_second_approval===true){
    assert.equal(after.payment_status,'pending');assert.equal(after.cash_count,0);result.verdict='SECOND_APPROVAL_REQUIRED';pending++;save();continue;
@@ -88,6 +99,7 @@ async function main(){
  }
  const witness=await order(cases[5][2]);assert.equal(witness.payment_status,'pending');assert.equal(witness.cash_count,0);assert.equal(witness.controls,0);report.witness={id:'D06',reference:witness.reference,payment_status:witness.payment_status,cash_count:0};
  report.after=[];for(const scope of ['ALL','KM','CM','CG'])report.after.push(await commerce(scope));
+ if(RESUME&&!pending){const g=report.after.find(x=>x.scope==='ALL').pg;assert.equal(g.paid_orders,5);assert.equal(Number(g.sales_kmf),23930);assert.equal(g.paid_buyers,4);assert.equal(g.repeat_paid_buyers,1);}
  await guard();report.verdict=pending?'SECOND_APPROVAL_REQUIRED':'FIVE_CASH_CONFIRMED_PG_API';
  if(pending)process.exitCode=1;save();
 }

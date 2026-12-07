@@ -14,7 +14,8 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      github.event.issue.title == '[staging-op] v44-dashboard-d1-confirm-cash' &&
+      (github.event.issue.title == '[staging-op] v44-dashboard-d1-confirm-cash' ||
+       github.event.issue.title == '[staging-op] v44-dashboard-d1-confirm-cash-resume') &&
       github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
