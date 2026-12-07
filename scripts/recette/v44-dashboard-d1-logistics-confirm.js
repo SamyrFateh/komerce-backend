@@ -62,7 +62,7 @@ async function main(){
  for(let i=0;i<5;i++){
   const [id,market,ref,qty]=cases[i],po=expectedPO[i],o=await order(ref),x=await state(po);
   assert.equal(o.market,market);assert.equal(o.simulation_scope,null);assert.equal(o.payment_status,'paid');assert.equal(o.cash_count,1);
-  assert.equal(x.reference,ref);assert.equal(x.quantity,qty);assert.equal(x.status,'draft');assert.equal(x.trigger_mode,'manual');assert.equal(x.simulation_scope,null);assert.equal(x.payment_status,'paid');assert.ok(/^v44-d1-47774103324-[a-d]@example\\.com$/.test(x.email));assert.ok(/^\\+120255501[0-9]{2}$/.test(x.phone));assert.equal(x.sent_at,null);assert.equal(x.supplier_order_id,null);assert.equal(x.confirmed_quantity,null);
+  assert.equal(x.reference,ref);assert.equal(x.quantity,qty);assert.equal(x.status,'draft');assert.equal(x.trigger_mode,'manual');assert.equal(x.simulation_scope,null);assert.equal(x.payment_status,'paid');assert.ok(/^v44-d1-47774103324-[a-d]@example\.com$/.test(x.email));assert.ok(/^\+120255501[0-9]{2}$/.test(x.phone));assert.equal(x.sent_at,null);assert.equal(x.supplier_order_id,null);assert.equal(x.confirmed_quantity,null);
   assert.equal((await auth(po)).length,0);assert.equal((await executions(po)).length,0);assert.deepEqual(await debit(po),{external_rows:0,settlement_rows:0});
   assert.ok(Number(x.price)>0&&/^[A-Z]{3}$/.test(x.currency),'MISSING_PRICED_SOURCE_'+id);
   const amount=Number((Number(x.price)*qty).toFixed(4));
