@@ -12,9 +12,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const BASE='https://komerce-backend-production.up.railway.app',SHA='815504dce5c30096296921d43119633e431d08b1';
-const TITLE='[staging-op] v44-dashboard-d1-resume-815504dc';
+const TITLE='[staging-op] v44-dashboard-d1-pickup-resume-815504dc';
 const cases=[['D01','KM','KM-TE01-AW201',2],['D02','KM','KM-TE01-AW202',1],['D03','CM','CM-EX01-AED01',1],['D04','CM','CM-EX01-BWP01',2],['D05','CG','CG-BR01-AJX01',1],['D06','CG','CG-BR01-BAY01',1]];
-const report={source_consolidated_run:'47806239197',source_kombox_run:'47803277802',source_receive_run:'47801853157',source_confirm_run:'47799896273',schema:'v44-d1-consolidated/1',runtime:SHA,source_cash_run:'47776948528',source_commerce_run:'47778286759',verdict:'NOT_PROVEN',production_permitted:false,external_payment:false,external_supplier_send:false,source_draft_run:'47784345744',orders:[],limits:['All physical transport/weights/proofs are staging simulations. API/PG logistics; dashboards independently checked in Chromium. Cash custody is fungible: close only a verified isolated holder balance. Missing role, destination or scope is a blocker, not a bypass.']};
+const report={source_relay_receipt_run:'47845017064',source_consolidated_run:'47806239197',source_kombox_run:'47803277802',source_receive_run:'47801853157',source_confirm_run:'47799896273',schema:'v44-d1-consolidated/1',runtime:SHA,source_cash_run:'47776948528',source_commerce_run:'47778286759',verdict:'NOT_PROVEN',production_permitted:false,external_payment:false,external_supplier_send:false,source_draft_run:'47784345744',orders:[],limits:['All physical transport/weights/proofs are staging simulations. API/PG logistics; dashboards independently checked in Chromium. Cash custody is fungible: close only a verified isolated holder balance. Missing role, destination or scope is a blocker, not a bypass.']};
 const save=()=>fs.writeFileSync('v44-d1-consolidated.json',JSON.stringify(report,null,2)+'\n');
 const q=async(s,p=[]) => (await db.query(s,p)).rows;
 let cookie='';
@@ -55,6 +55,7 @@ const debit=async po=>(await q("SELECT (SELECT COUNT(*)::int FROM supplier_execu
 const {randomUUID,randomBytes,createHash}=require('node:crypto');
 const {articleCodesForShipment}=require('./canonical/relay-receipt-scan');
 const {createActionToken}=require('../../services/credential-action-store');
+const {waitForCredentialBoundary,assertReceivedCheckpoint}=require('./canonical/v44-d1-resume-checkpoint');
 const fixtures=[
  {i:0,box:'7b05bd64-1dad-46c1-ab63-524a612fbc4d',allocation:'f6b3501c-3f39-400a-813f-c869b19fdaaf',buyer:'A',target:'collected'},
  {i:2,box:'fabeff9a-3fb6-4902-8406-41d104e7a1f5',allocation:'b345836c-947d-4205-8631-6f4467a3a44e',buyer:'B',target:'collected'},
@@ -121,10 +122,11 @@ async function prepare(f){
  const existing=exactly(await shipment(y),'RESUME_EXACT_SHIPMENT');assert.equal(existing.id,prior[id]);assert.equal(existing.reference,y.shipRef);assert.equal(existing.market_id,o.market_id);
  y.shipId=existing.id;y.path=shipping(y.market)+'/international/'+encodeURIComponent(y.shipRef);
  y.out.shipment_id=y.shipId;y.out.shipment_reference=y.shipRef;
- assert.equal(existing.stage,y.target==='in_transit'?'in_transit':'local_delivery');
+ assert.equal(existing.stage,y.target==='in_transit'?'in_transit':'relay_received');
  assert.deepEqual(await linked(y),[{physical_unit_id:y.box}]);
  const p0=await parcel(y);assert.equal(p0.shipped,y.qty);assert.equal(p0.collected,0);
- assert.equal((await q("SELECT box_unit_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[y.shipId])).length,0,'RELAY_RECEIPT_ALREADY_EXISTS');
+ const priorReceiptRows=await q("SELECT box_unit_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[y.shipId]);
+ if(y.target==='in_transit')assert.equal(priorReceiptRows.length,0,'TRANSIT_WITNESS_RECEIPT_UNEXPECTED');else assert.ok(priorReceiptRows.length>0,'PREVIOUS_RELAY_RECEIPT_REQUIRED');
  y.out.stage=existing.stage;save();assert.deepEqual(await debit(po),{external_rows:0,settlement_rows:0});
  return y;
 }
@@ -178,14 +180,16 @@ async function resetFixtureBuyer(y){
  }catch(e){await cx.query('ROLLBACK').catch(()=>{});throw Error('FIXTURE_RECOVERY_GUARD_FAILED');}finally{cx.release();}
  y.out.fixture_recovery='PASSWORD_RESET_TOKEN_PROVISIONED_FOR_EXACT_FICTIONAL_BUYER';save();
  const password='D1A9-'+randomBytes(24).toString('hex');cookie='';await guard();const reset=await http('/api/auth/password-reset/confirm','POST',{token,new_password:password});assert.equal(reset.status,200,'FIXTURE_RESET_HTTP_'+reset.status);assert.equal(reset.body.success,true);
+ await waitForCredentialBoundary(async()=>exactly(await q('SELECT credentials_changed_at,clock_timestamp() AS db_now FROM users WHERE id=$1',[y.buyer.id]),'EXACT_CREDENTIAL_CHANGE'));
  const authn=await http('/api/auth/login','POST',{email:y.buyer.email,password});assert.equal(authn.status,200,'FIXTURE_LOGIN_HTTP_'+authn.status);assert.ok(cookie);
- const me=await http('/api/auth/me');assert.equal(me.status,200);assert.equal(me.body.id,y.buyer.id);assert.equal(me.body.role,'client');y.out.fixture_recovery='NORMAL_PASSWORD_RESET_AND_LOGIN_PASS';save();return {cookie,id:me.body.id,role:'client'};
+ const me=await http('/api/auth/me');assert.equal(me.status,200,'FIXTURE_ME_HTTP_'+me.status+(me.body.code==='credentials_changed'?'_CREDENTIALS_CHANGED':''));assert.equal(me.body.id,y.buyer.id);assert.equal(me.body.role,'client');y.out.fixture_recovery='NORMAL_PASSWORD_RESET_AND_LOGIN_PASS';save();return {cookie,id:me.body.id,role:'client'};
 }
 async function relayAndPickup(y){
  const relay=await relayActor(y);const codes=await articleCodesForShipment(db,y.shipId,y.buyer.relais_id);
  assert.equal(codes.length,y.qty);assert.ok(codes.every(z=>z.box_unit_id===y.box));assert.equal(new Set(codes.map(z=>z.code)).size,y.qty);
- const receipt=await write(y,relay,'relay-receipt',ops(y.market)+'/relay-shipments/'+encodeURIComponent(y.shipRef)+'/receive',{scanned_labels:codes.map(z=>z.code),proof_ref:proof(y,'relay-receipt')},[201]);
- const receipts=await q("SELECT box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[y.shipId]);assert.ok(receipts.length&&receipts.every(z=>z.box_unit_id===y.box&&z.relais_id===y.buyer.relais_id&&z.received_by===relay.id&&z.proof_ref===proof(y,'relay-receipt')&&z.incident_id===null));assert.equal(receipts.reduce((n,z)=>n+Number(z.received_qty),0),y.qty);assert.equal(exactly(await shipment(y),'RELAY_SHIPMENT').stage,'relay_received');assert.equal((await parcel(y)).status,'available');pass(receipt);
+ const receipts=await q("SELECT box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[y.shipId]);
+ assertReceivedCheckpoint(y,relay,receipts,await parcel(y));await stage(y,relay,'relay_received');
+ y.out.steps.push({key:'relay-receipt',status:'PREVIOUS_PG_API_PASS_REATTESTED',source_run:'47845017064',quantity:y.qty});
  y.out.verdict='RELAY_RECEIVED_PG_API_PASS';save();
  const buyer=await resetFixtureBuyer(y);
  const credential=await write(y,buyer,'pickup-credential',pickup+'/credential',{relais_id:y.buyer.relais_id},[201]);const code=credential.body.code;assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/);
@@ -225,7 +229,7 @@ async function main(){
  const pre=[];for(const f of fixtures)pre.push(await prepare(f));
  const hold=await state(expectedPO[1]),witness=await order(cases[5][2]);assert.equal(hold.status,'confirmed');assert.equal(witness.payment_status,'pending');assert.equal(witness.cash_count,0);
  for(const y of pre){
-  try{await stage(y,admin,y.target==='in_transit'?'in_transit':'local_delivery');if(y.target==='in_transit'){y.out.verdict='TRANSIT_WITNESS_PG_API_PASS';save();}else await relayAndPickup(y);}
+  try{await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received');if(y.target==='in_transit'){y.out.verdict='TRANSIT_WITNESS_PG_API_PASS';save();}else await relayAndPickup(y);}
   catch(e){y.out.blocker=String(e.message).replace(/KQ1_[A-F0-9]{32}/g,'[REDACTED]').slice(0,150);y.out.verdict='BLOCKED_RECONCILE_NO_RETRY';save();}
  }
  let finance;try{finance=await actor('E2E_FINANCE','finance');}catch(_){}
