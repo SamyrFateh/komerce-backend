@@ -18114,6 +18114,13 @@
       {
         "feature": "market-delegation",
         "category": "services",
+        "declared": "services/e2e-recette-eligibility.js",
+        "resolvedPath": "services/e2e-recette-eligibility.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "services",
         "declared": "services/market-ready-to-sell-projection.js",
         "resolvedPath": "services/market-ready-to-sell-projection.js",
         "status": "resolved-in-technical-graph"
@@ -18494,6 +18501,13 @@
         "category": "tests",
         "declared": "tests/unit/session-capabilities.test.js",
         "resolvedPath": "tests/unit/session-capabilities.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/e2e-recette-eligibility.test.js",
+        "resolvedPath": "tests/unit/e2e-recette-eligibility.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -55154,7 +55168,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2670
+        "filesObserved": 2672
       },
       "boutique": {
         "filesObserved": 221,
