@@ -275,7 +275,7 @@ test('unpriced manual PO reuses canonical multi-vendor purchase form in V44 and 
   }));
   let mount;
   const app = { addEventListener() {}, querySelectorAll: () => [], querySelector: selector =>
-    selector === '.v12work, [data-r1="purchase"]' ? panel : selector === '[data-r1-aux]' ? {} : null };
+    selector === '.v12work, [data-r1="purchase"]' ? panel : ['[data-r1-aux]', '[data-v44-purchase-preparation]'].includes(selector) ? {} : null };
   const context = {
     window: { V43HubGestures: { configure: jest.fn(), isBusy: () => false }, V43HubWriter: writer,
       V43HubViews: { purchaseActions: () => '' }, V43HubAdapter: { load }, V42Adapter: {},
