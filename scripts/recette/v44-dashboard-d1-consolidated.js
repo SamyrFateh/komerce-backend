@@ -12,9 +12,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const BASE='https://komerce-backend-production.up.railway.app',SHA='815504dce5c30096296921d43119633e431d08b1';
-const TITLE='[staging-op] v44-dashboard-d1-authorized-pickup-resume-815504dc';
+const TITLE='[staging-op] v44-dashboard-d1-cash-diagnostic-815504dc';
 const cases=[['D01','KM','KM-TE01-AW201',2],['D02','KM','KM-TE01-AW202',1],['D03','CM','CM-EX01-AED01',1],['D04','CM','CM-EX01-BWP01',2],['D05','CG','CG-BR01-AJX01',1],['D06','CG','CG-BR01-BAY01',1]];
 const report={source_relay_receipt_run:'47845017064',source_consolidated_run:'47806239197',source_kombox_run:'47803277802',source_receive_run:'47801853157',source_confirm_run:'47799896273',schema:'v44-d1-consolidated/1',runtime:SHA,source_cash_run:'47776948528',source_commerce_run:'47778286759',verdict:'NOT_PROVEN',production_permitted:false,external_payment:false,external_supplier_send:false,source_draft_run:'47784345744',orders:[],limits:['All physical transport/weights/proofs are staging simulations. API/PG logistics; dashboards independently checked in Chromium. Cash custody is fungible: close only a verified isolated holder balance. Missing role, destination or scope is a blocker, not a bypass.']};
+report.source_pickup_run='47861228448';report.mode='CASH_DIAGNOSTIC_READ_ONLY';report.limits=['No business write, no new certification. Historical pickup and dashboard evidence retained.'];
 const save=()=>fs.writeFileSync('v44-d1-consolidated.json',JSON.stringify(report,null,2)+'\n');
 const q=async(s,p=[]) => (await db.query(s,p)).rows;
 let cookie='';
@@ -24,6 +25,7 @@ async function guard(){
  assert.equal(r.status,200);assert.equal((await r.json()).commit,SHA,'RUNTIME_SHA');
 }
 async function http(path,method='GET',data,extra={}){
+ assert.ok(method==='GET'||(method==='POST'&&path==='/api/auth/login'),'DIAGNOSTIC_READ_ONLY_HTTP');
  const r=await fetch(BASE+path,{method,headers:{Origin:BASE,'Content-Type':'application/json',Accept:'application/json',...extra,...(cookie?{Cookie:cookie}:{})},...(data?{body:JSON.stringify(data)}:{}),redirect:'error',signal:AbortSignal.timeout(40000)});
  const body=await r.json().catch(()=>({}));
  if(path==='/api/auth/login')cookie=(r.headers.getSetCookie?.()||[r.headers.get('set-cookie')||'']).map(x=>x.split(';')[0]).filter(Boolean).join('; ');
@@ -124,7 +126,7 @@ async function prepare(f){
  y.out.shipment_id=y.shipId;y.out.shipment_reference=y.shipRef;
  assert.equal(existing.stage,y.target==='in_transit'?'in_transit':'relay_received');
  assert.deepEqual(await linked(y),[{physical_unit_id:y.box}]);
- const p0=await parcel(y);assert.equal(p0.shipped,y.qty);assert.equal(p0.collected,0);
+ const p0=await parcel(y);assert.equal(p0.shipped,y.qty);assert.equal(p0.collected,y.target==='collected'?y.qty:0);if(y.target==='collected')assert.equal(o.status,'collected');
  const priorReceiptRows=await q("SELECT box_unit_id FROM international_shipment_relay_receipts WHERE shipment_id=$1",[y.shipId]);
  if(y.target==='in_transit')assert.equal(priorReceiptRows.length,0,'TRANSIT_WITNESS_RECEIPT_UNEXPECTED');else assert.ok(priorReceiptRows.length>0,'PREVIOUS_RELAY_RECEIPT_REQUIRED');
  y.out.stage=existing.stage;save();assert.deepEqual(await debit(po),{external_rows:0,settlement_rows:0});
@@ -222,24 +224,44 @@ async function cash(y,admin,finance){
  const controlled=await write(y,admin,'cash-control',base+'/custody/'+encodeURIComponent(dr.deposit_ref)+'/control',{controlled_kmf:amount},[201],hdr(admin));assert.equal(controlled.body.result?.state,'CLOSED');
  const ledger=await q("SELECT source,ref_id,delta_kmf FROM cash_custody_movements WHERE holder_id=$1 AND market_id=$2 ORDER BY occurred_at,ref_id",[holder.id,cc.market_id]);assert.equal(ledger.length,2);assert.equal(ledger.reduce((n,x)=>n+Number(x.delta_kmf),0),0);assert.ok(ledger.some(x=>x.source==='FINAL_CLOSURE'&&Number(x.delta_kmf)===-amount));pass(controlled);y.out.cash='CLOSED_ISOLATED_HOLDER';save();
 }
+async function diagnoseCash(y,admin,finance){
+ const cc=exactly(await q("SELECT c.id,c.collected_by,c.amount_kmf::text,c.relais_id, EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=c.collected_by) AS holder_e2e FROM cash_collections c WHERE c.order_id=$1",[y.order.id]),'CASH_COLLECTION');
+ assert.equal(cc.relais_id,y.buyer.relais_id);assert.ok(Number(cc.amount_kmf)>0);
+ const controls=await q("SELECT state FROM cash_confirmation_controls WHERE order_id=$1 AND state='CONFIRMED'",[y.order.id]);assert.equal(controls.length,1,'CONFIRMED_COLLECTION_REQUIRED');
+ const d=y.out.cash_diagnostic={collection:cc,market_id:y.order.market_id,prior_pickup_source:'47861228448',business_writes:false};save();
+ const movements=await q("SELECT source,ref_id,deposit_id,delta_kmf::text FROM cash_custody_movements WHERE holder_id=$1 AND market_id=$2 ORDER BY occurred_at,ref_id",[cc.collected_by,y.order.market_id]);
+ d.movements=movements;
+ d.collection_links=await q("SELECT c.id AS collection_id,CASE WHEN o.reference=ANY($3::text[]) THEN o.reference ELSE NULL END AS cohort_reference FROM cash_collections c JOIN orders o ON o.id=c.order_id WHERE c.collected_by=$1 AND o.market_id=$2 AND c.id IN (SELECT ref_id FROM cash_custody_movements WHERE holder_id=$1 AND market_id=$2 AND source='COLLECTION') ORDER BY c.id",[cc.collected_by,y.order.market_id,cases.map(c=>c[2])]);
+ d.deposits=await q("SELECT id,status,movement_kind,amount_kmf::text,destination_id,reference=$3 AS own_reference FROM cash_deposits WHERE market_id=$1 AND agent_id=$2 AND (status='pending' OR reference=$3) ORDER BY id",[y.order.market_id,cc.collected_by,proof(y,'cash')]);
+ try{d.reconciliation=require('./v44-r4-cash').reconcileMovements(movements,cc,null,[],0);}catch(e){d.reconciliation_error=String(e.message).slice(0,120);}
+ d.destinations=await q("SELECT id,kind,currency,status,CASE WHEN label ~* '(SIM[- ]STAGING|RECETTE|E2E|TEST)' THEN label ELSE NULL END AS recipe_label,payment_account_id IS NULL AS no_payment_account,EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=proposed_by) AS proposer_e2e,EXISTS(SELECT 1 FROM e2e_test_accounts t WHERE t.user_id=activated_by) AS activator_e2e FROM market_cash_destinations WHERE market_id=$1 AND status IN ('ACTIVE','PROPOSED','SUSPENDED') ORDER BY id",[y.order.market_id]);save();
+ const candidates=[admin];if(finance)candidates.push(finance);
+ try{candidates.push(await relayActor(y));}catch(e){d.relay_login='NOT_AVAILABLE';}
+ d.actors=[];
+ for(const a of candidates.filter((a,i,all)=>all.findIndex(b=>b.id===a.id)===i)){
+  const marker=exactly(await q("SELECT EXISTS(SELECT 1 FROM e2e_test_accounts WHERE user_id=$1) AS e2e",[a.id]),'ACTOR_MARKER');
+  const p=await as(a,accounting(y.market)+'/custody/actions');
+  const scope=p.status===200&&p.body.market===y.market&&p.body.actor?.id===a.id&&p.body.actor?.role===a.role;
+  d.actors.push({id:a.id,role:a.role,e2e:marker.e2e,holder:a.id===cc.collected_by,http:p.status,scope,actions:scope?{declare:p.body.actions?.declare===true,receive:p.body.actions?.receive===true,review:p.body.actions?.review===true}:null});save();
+ }
+ y.out.verdict='CASH_DIAGNOSTIC_READ_ONLY_COMPLETE';save();
+}
 async function main(){
  assert.equal(process.env.KOMERCE_ENV,'staging');assert.equal(process.env.STAGING_BASE_URL,BASE);
  assert.equal(process.env.GITHUB_REPOSITORY,'SamyrFateh/komerce-backend');assert.equal(process.env.GITHUB_EVENT_NAME,'issues');assert.equal(process.env.GITHUB_ACTOR,process.env.GITHUB_REPOSITORY_OWNER);assert.equal(process.env.GITHUB_RUN_ATTEMPT,'1');assert.equal(process.env.D1_ISSUE_TITLE,TITLE);
  await guard();assert.equal((await q('SHOW default_transaction_read_only'))[0].default_transaction_read_only,'on');
  const admin=await actor('E2E_ADMIN','admin');
- const pre=[];for(const f of fixtures)pre.push(await prepare(f));
  const hold=await state(expectedPO[1]),witness=await order(cases[5][2]);assert.equal(hold.status,'confirmed');assert.equal(witness.payment_status,'pending');assert.equal(witness.cash_count,0);
- for(const y of pre){
-  try{await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received');if(y.target==='in_transit'){y.out.verdict='TRANSIT_WITNESS_PG_API_PASS';save();}else await relayAndPickup(y);}
-  catch(e){y.out.blocker=String(e.message).replace(/KQ1_[A-F0-9]{32}/g,'[REDACTED]').slice(0,150);y.out.verdict='BLOCKED_RECONCILE_NO_RETRY';save();}
- }
  let finance;try{finance=await actor('E2E_FINANCE','finance');}catch(_){}
- for(const y of pre.filter(z=>z.out.verdict==='COLLECTED_PG_API_PASS')){
-  try{assert.ok(finance,'FINANCE_CREDENTIAL_UNAVAILABLE');await cash(y,admin,finance);}
-  catch(e){y.out.cash='NOT_PROVEN';y.out.cash_blocker=String(e.message).slice(0,150);save();}
+ for(const f of fixtures){
+  try{
+   const y=await prepare(f);await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received');
+   if(y.target==='in_transit'){y.out.verdict='TRANSIT_WITNESS_REATTESTED_READ_ONLY';save();}
+   else await diagnoseCash(y,admin,finance);
+  }catch(e){report.diagnostic_errors??=[];report.diagnostic_errors.push({id:cases[f.i][0],error:String(e.message).slice(0,150)});save();}
  }
- assert.deepEqual(await state(expectedPO[1]),hold);assert.deepEqual(await order(cases[5][2]),witness);
- for(const y of pre){assert.deepEqual(await debit(y.po),{external_rows:0,settlement_rows:0});}
- await guard();report.verdict=pre.every(y=>y.target==='in_transit'?y.out.verdict==='TRANSIT_WITNESS_PG_API_PASS':y.out.verdict==='COLLECTED_PG_API_PASS'&&y.out.cash==='CLOSED_ISOLATED_HOLDER')?'D1_LOGISTICS_CASH_PASS':'PARTIAL_INDEPENDENT_PATHS_RECORDED';if(report.verdict!=='D1_LOGISTICS_CASH_PASS')process.exitCode=1;save();
+ assert.deepEqual(await state(expectedPO[1]),hold);assert.deepEqual(await order(cases[5][2]),witness);await guard();
+ const complete=!report.diagnostic_errors?.length&&report.orders.filter(o=>o.verdict==='CASH_DIAGNOSTIC_READ_ONLY_COMPLETE').length===3&&report.orders.some(o=>o.verdict==='TRANSIT_WITNESS_REATTESTED_READ_ONLY');
+ report.verdict=complete?'D1_CASH_DIAGNOSTIC_COMPLETE_READ_ONLY':'D1_CASH_DIAGNOSTIC_INCOMPLETE';if(!complete)process.exitCode=1;save();
 }
 main().catch(e=>{report.verdict='PRECONDITION_OR_GLOBAL_GUARD_BLOCKED';report.reason=String(e.message).slice(0,150);process.exitCode=1;}).finally(async()=>{save();await db.pool.end();});
