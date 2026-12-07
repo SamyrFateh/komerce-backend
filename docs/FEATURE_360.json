@@ -6962,7 +6962,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 337,
+            "count": 338,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8580,6 +8580,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/mobile.js",
+                "resolvedPath": "public/dashboards/v44/bridge/mobile.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/r0.js",
                 "resolvedPath": "public/dashboards/v44/bridge/r0.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9077,7 +9082,7 @@
             ]
           },
           "tests": {
-            "count": 294,
+            "count": 295,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -10545,6 +10550,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-mobile-navigation.test.js",
+                "resolvedPath": "tests/unit/v44-mobile-navigation.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/visual-freeze-v1.test.js",
                 "resolvedPath": "tests/unit/visual-freeze-v1.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10552,7 +10562,7 @@
             ]
           }
         },
-        "totalFiles": 712,
+        "totalFiles": 714,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
