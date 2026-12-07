@@ -65,6 +65,68 @@ function isCjPilotProofOnlyFile(file) {
   return norm(file) === 'scripts/cj-three-real-staging-pilot.js';
 }
 
+// Recette-only scope: deliberately finite, reviewed fixture families. No directory
+// exemption. Only modifications of existing regular files may qualify; mixed
+// diffs, renames, additions, deletions and mode changes use normal gates.
+const RECETTE_PROOF_FAMILIES = Object.freeze([
+  Object.freeze({
+    files: Object.freeze([
+      'scripts/recette/v44-dashboard-d1-consolidated.js',
+      'scripts/recette/canonical/v44-d1-resume-checkpoint.js',
+      'scripts/recette/v44-dashboard-parallel-readonly.js',
+      '.github/workflows/staging-v44-dashboard-d1-consolidated.yml',
+      'tests/unit/v44-d1-resume-checkpoint.test.js',
+    ]),
+    tests: Object.freeze(['tests/unit/v44-d1-resume-checkpoint.test.js']),
+  }),
+  Object.freeze({
+    files: Object.freeze([
+      'scripts/recette/v44-d1-exact-relay-provision.js',
+      'tests/unit/v44-d1-exact-relay-provision.test.js',
+    ]),
+    tests: Object.freeze(['tests/unit/v44-d1-exact-relay-provision.test.js','tests/unit/staging-e2e-provision.test.js']),
+  }),
+]);
+function recetteFamilies(files) {
+  const paths = new Set(RECETTE_PROOF_FAMILIES.flatMap(f => f.files));
+  if (!files.length || !files.every(f => paths.has(f))) return [];
+  return RECETTE_PROOF_FAMILIES.filter(f => files.some(p => f.files.includes(p)));
+}
+function recetteRawDiffEligible(raw, files) {
+  // git diff --raw --no-renames -z: alternating metadata and path, all M.
+  const chunks = String(raw || '').split('\0');
+  if (chunks.pop() !== '' || chunks.length !== files.length * 2) return false;
+  const seen = new Set();
+  for (let i=0;i<chunks.length;i+=2) {
+    if (!/^:100644 100644 [0-9a-f]+ [0-9a-f]+ M$/.test(chunks[i])) return false;
+    const file=chunks[i+1];
+    if (!files.includes(file) || seen.has(file)) return false;
+    seen.add(file);
+  }
+  return seen.size===files.length;
+}
+function recetteWorkflowTriggerOnly(before, after) {
+  if (!before || !after) return false;
+  const canonical = source => source.replace(/\r\n/g,'\n').replace(
+    /(\bgithub\.event\.issue\.title\s*==\s*')[^'\r\n]+(')/g,
+    '$1<exact-title>$2'
+  );
+  return canonical(before) === canonical(after);
+}
+function recetteProofFor(files, options) {
+  if (options.recetteRawEligible !== true) return [];
+  const families=recetteFamilies(files);
+  if (!families.length || typeof options.readBefore !== 'function' || typeof options.readAfter !== 'function') return [];
+  for (const file of files) {
+    const before=options.readBefore(file), after=options.readAfter(file);
+    if (!before || !after) return [];
+    if (file.startsWith('.github/workflows/') && !recetteWorkflowTriggerOnly(before,after)) return [];
+  }
+  const tests=[...new Set(families.flatMap(f => f.tests))].sort();
+  if (!tests.every(file=>options.readBefore(file)&&options.readAfter(file))) return [];
+  return tests;
+}
+
 function isBackendFile(file) {
   const f = norm(file);
   return /^(?:server\.js|package(?:-lock)?\.json|jest\.config\.js|jest\.unit\.config\.js)$/i.test(f)
@@ -346,8 +408,10 @@ function classify(files, options = {}) {
   const cjPilotProofOnly = changedFiles.length > 0 && changedFiles.every(isCjPilotProofOnlyFile);
   // The isolated probe unit test is not a backend business test *only when*
   // the entire PR belongs to this strict tooling allowlist.
+  const recetteProofTests = recetteProofFor(changedFiles, options);
+  const recetteProofOnly = recetteProofTests.length > 0;
   const backendFiles = changedFiles.filter(file =>
-    isBackendFile(file) && !(providerProofOnly && file === 'tests/unit/external-provider-batch-proof.test.js'));
+    isBackendFile(file) && !(providerProofOnly && file === 'tests/unit/external-provider-batch-proof.test.js') && !recetteProofOnly);
   const backendSourceFiles = changedFiles.filter(isBackendSourceFile);
   const goldenFiles = changedFiles.filter(isGoldenCdrFile);
   const migrationFiles = changedFiles.filter(isMigrationFile);
@@ -391,6 +455,8 @@ function classify(files, options = {}) {
     packageJsonGovernanceOnly: false,
     providerProofOnly,
     cjPilotProofOnly,
+    recetteProofOnly,
+    recetteProofTests,
   };
 }
 
@@ -466,7 +532,7 @@ function diffFiles(base, head) {
   if (!base || !head) throw new Error('Les SHA --base et --head sont obligatoires.');
   // Aucun --diff-filter : créations, modifications, renommages, suppressions et
   // changements de type doivent tous être visibles par le classifier.
-  const r = cp.spawnSync('git', ['diff', '--name-only', base, head], {
+  const r = cp.spawnSync('git', ['diff', '--no-renames', '--name-only', base, head], {
     encoding: 'utf8',
   });
   if (r.status !== 0) {
@@ -481,7 +547,9 @@ function classifyDiff(base, head) {
     const r = cp.spawnSync('git', ['show', ref + ':' + file], { encoding: 'utf8' });
     return r.status === 0 ? r.stdout : null;
   };
+  const raw = recetteFamilies(files).length ? cp.spawnSync('git', ['diff','--raw','--no-renames','-z',base,head], {encoding:'utf8'}) : null;
   const model = classify(files, {
+    recetteRawEligible: raw?.status === 0 && recetteRawDiffEligible(raw.stdout,files),
     readSource: file => readAt(head, file) || readAt(base, file),
     readBefore: file => readAt(base, file),
     readAfter: file => readAt(head, file),
@@ -499,6 +567,8 @@ function appendGithubOutput(path, model) {
     `backend_source=${model.backendSource ? 'true' : 'false'}`,
     `provider_proof_only=${model.providerProofOnly ? 'true' : 'false'}`,
     `cj_pilot_proof_only=${model.cjPilotProofOnly ? 'true' : 'false'}`,
+    `recette_proof_only=${model.recetteProofOnly ? 'true' : 'false'}`,
+    `recette_proof_tests=${model.recetteProofTests.join(',')}`,
     `backend_files=${model.backendFiles.join(',')}`,
     `golden=${model.golden ? 'true' : 'false'}`,
     `golden_files=${model.goldenFiles.join(',')}`,
@@ -551,6 +621,8 @@ module.exports = {
   isBackendSourceFile,
   isProviderProofOnlyFile,
   isCjPilotProofOnlyFile,
+  recetteRawDiffEligible,
+  recetteWorkflowTriggerOnly,
   isMigrationFile,
   isLiveSchemaFile,
   isDbRebuildFile,

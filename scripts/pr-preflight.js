@@ -188,6 +188,18 @@ function buildPlan(scope, baseSha, headSha = 'HEAD', options = {}) {
     { ...nodeRun('Debt Zero', 'scripts/debt-zero-gate.js', ['--base', baseSha, '--head', headSha, '--local']), pendingExit: 3 },
   ];
 
+  // This exact proof-only scope has no runtime changes. The same targeted
+  // contract runs both before publication and inside the mandatory CI preflight.
+  // Never execute the staging recipe itself during PR validation.
+  if (scope.recetteProofOnly) {
+    const tests=list(scope.recetteProofTests);
+    if (!tests.length || scope.backend || scope.dashboard || scope.boutique || scope.migrations || !scope.governance) throw new Error('invalid_recette_proof_scope');
+    for (const file of list(scope.changedFiles).filter(f=>f.startsWith('scripts/recette/') && f.endsWith('.js'))) {
+      plan.push(command('Recette syntax: '+file, process.execPath, ['--check',file]));
+    }
+    plan.push(command('Recette targeted contract', npxBin, ['jest','--runTestsByPath',...tests,'--runInBand','--silent']));
+  }
+
   if (scope.cjPilotProofOnly) {
     plan.push(command('CJ pilot report syntax', process.execPath, ['--check', 'scripts/cj-three-real-staging-pilot.js']));
   }
@@ -256,7 +268,9 @@ function buildPlan(scope, baseSha, headSha = 'HEAD', options = {}) {
     }
   }
 
-  if (scope.governance) {
+  // In the narrow recipe lane, the official full preflight and governance job
+  // retain all structural graph gates; quick publication need not duplicate them.
+  if (scope.governance && !(quick && scope.recetteProofOnly)) {
     plan.push(
       npmRun('Architecture graph refresh', 'arch:gen'),
       nodeRun('Governance projections hydration', 'scripts/ci-refresh-governance-projections.js'),
@@ -307,7 +321,7 @@ function buildPlan(scope, baseSha, headSha = 'HEAD', options = {}) {
   // Le prévol de publication conserve tous les gates structurels et les tests
   // ciblés ajoutés/modifiés. Les suites larges (y compris migration -> suite
   // complète) restent au preflight intégral officiel sur le SHA publié.
-  if (quick) {
+  if (quick && !scope.recetteProofOnly) {
     const directTests = list(scope.changedFiles).filter(f => /^(?:tests\/(?:unit|invariants|contract|notifications)\/|public\/boutique\/tests\/unit\/).+\.(?:test|spec)\.(?:js|cjs|mjs|ts)$/i.test(f));
     if (directTests.length) plan.push(nodeRun('Changed unit tests', 'scripts/run-staged-related-tests.js', ['--files', directTests.join(',')]));
   }
