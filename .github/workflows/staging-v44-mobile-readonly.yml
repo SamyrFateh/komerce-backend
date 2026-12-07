@@ -69,6 +69,10 @@ jobs:
             ['agent_transitaire','AGENT_TRANSITAIRE',['shipping']],
             ['agent_relais','AGENT_RELAIS',['relay']],
           ];
+          const expectedDestinations = [
+            'pilot','commerce','action','ops','hub','shipping','relay','sourcing','catalog','stock',
+            'orders','clients','eco','cash','markets','users','settings','providers','docs',
+          ];
           async function version() {
             const r = await fetch(origin+'/health/version',{signal:AbortSignal.timeout(10000)});
             assert.equal(r.status,200);
@@ -210,7 +214,10 @@ jobs:
                       await market.locator('option[value="KM"]:not([disabled])').count()) {
                     await market.selectOption('KM');
                   }
-                  for(const target of targets) {
+                  const inventory = role==='admin'
+                    ? [...new Set([...targets,...groups.flatMap(group=>group.keys.map(item=>item.key))])]
+                    : targets;
+                  for(const target of inventory) {
                     if(!(await select(page,groups,target))) {
                       report.failures.push({role,target,code:'EXPECTED_DESTINATION_MISSING'});
                       continue;
@@ -242,6 +249,12 @@ jobs:
                 await version();
               }
             } finally {await browser.close();}
+            const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
+            report.coverage = {
+              captured:[...captured].sort(),
+              missing:expectedDestinations.filter(key=>!captured.has(key)),
+            };
+            for(const target of report.coverage.missing)report.failures.push({target,code:'DESTINATION_NOT_CAPTURED'});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
           .finally(async()=>{fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));await db.pool.end();});
