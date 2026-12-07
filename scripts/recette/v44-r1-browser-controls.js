@@ -64,4 +64,10 @@ async function nativePaymentFields(page,panel,{amount,proof_ref}){
  check(Number(await amountField.inputValue())===amount&&await proofField.inputValue()===proof_ref&&await button.isEnabled(),'G6_V44_PAYMENT_INPUT_DRIFT');
  return button;
 }
-module.exports={manualScan,nativeDossier,nativePack,articleScanPlan,nativePaymentFields};
+// Bind the quantity to a known scenario, not an arbitrary observed count.
+function goldenQuantity(checkpoint){
+ const scenario=checkpoint.scenario_id??'M01',quantity=scenario==='M01'?1:scenario==='M06'?3:0;
+ check(quantity>0&&(scenario==='M01'?checkpoint.quantity===undefined||checkpoint.quantity===1:checkpoint.quantity===3),'G6_V44_GOLDEN_QUANTITY_SCOPE');
+ return quantity;
+}
+module.exports={manualScan,nativeDossier,nativePack,articleScanPlan,nativePaymentFields,goldenQuantity};

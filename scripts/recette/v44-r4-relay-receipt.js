@@ -10,6 +10,7 @@
  */
 'use strict';
 const {isDeepStrictEqual}=require('node:util');
+const {goldenQuantity}=require('./v44-r1-browser-controls');
 const {articleCodesForShipment,planScans}=require('./canonical/relay-receipt-scan');
 const {humanClick,humanFill,humanPress}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
@@ -19,6 +20,7 @@ const OPS='/api/admin/workspaces/operations/market/KM';
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_RELAY_'+code)};
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 async function snapshot(db,page,c,actorId,received,collected=false){
+ const quantity=goldenQuantity(c);
  const rows=(await db.query(
   "SELECT o.id,o.user_id,o.relais_id,o.status::text AS order_status,o.payment_status::text AS payment_status,p.status::text AS parcel_status,pi.order_item_id,pi.qty_shipped,pi.qty_received,pi.qty_collected,s.stage,"+
   "(SELECT count(*)::int FROM cash_collections cc WHERE cc.order_id=o.id) AS cash_count,"+
@@ -31,9 +33,9 @@ async function snapshot(db,page,c,actorId,received,collected=false){
  const row=rows[0];
  check(rows.length===1&&UUID.test(row.relais_id||'')&&row.payment_status==='paid'&&row.cash_count===1&&row.cash_confirmed===1&&row.collected===(collected?1:0)&&
   row.stage===(received?'relay_received':'local_delivery')&&row.parcel_status===(collected?'collected':received?'available':'shipped')&&(!received||row.order_status===(collected?'collected':'available'))&&
-  Number(row.qty_shipped)===1&&Number(row.qty_received)===(received?1:0)&&Number(row.qty_collected)===(collected?1:0),'ORDER_SCOPE_DRIFT');
+  Number(row.qty_shipped)===quantity&&Number(row.qty_received)===(received?quantity:0)&&Number(row.qty_collected)===(collected?quantity:0),'ORDER_SCOPE_DRIFT');
  const receipts=(await db.query('SELECT shipment_id,order_item_id,box_unit_id,relais_id,expected_qty,received_qty,received_by,proof_ref,incident_id FROM international_shipment_relay_receipts WHERE shipment_id=$1',[c.shipment_id])).rows;
- check(receipts.length===(received?1:0)&&(!received||(receipts[0].order_item_id===row.order_item_id&&receipts[0].box_unit_id===c.box_id&&receipts[0].relais_id===row.relais_id&&Number(receipts[0].expected_qty)===1&&Number(receipts[0].received_qty)===1&&receipts[0].received_by===actorId&&receipts[0].proof_ref===proofFor(c)&&receipts[0].incident_id==null)),'RECEIPT_DRIFT');
+ check(receipts.length===(received?1:0)&&(!received||(receipts[0].order_item_id===row.order_item_id&&receipts[0].box_unit_id===c.box_id&&receipts[0].relais_id===row.relais_id&&Number(receipts[0].expected_qty)===quantity&&Number(receipts[0].received_qty)===quantity&&receipts[0].received_by===actorId&&receipts[0].proof_ref===proofFor(c)&&receipts[0].incident_id==null)),'RECEIPT_DRIFT');
  const events=(await db.query("SELECT event_type,from_stage,to_stage,proof_ref,actor_id FROM international_shipment_events WHERE shipment_id=$1 ORDER BY occurred_at,id",[c.shipment_id])).rows;
  const capsResponse=await page.request.get('/api/market-delegation/session/capabilities');
  const caps=await capsResponse.json();
@@ -42,15 +44,16 @@ async function snapshot(db,page,c,actorId,received,collected=false){
  check(response.ok(),'API_REFUSED');
  const data=await response.json(), shipments=(data.shipments||[]).filter(s=>s.reference===c.shipment_ref);
  const shipment=shipments[0],box=shipment?.boxes?.[0],order=box?.orders?.[0],item=order?.items?.[0];
- check(shipments.length===1&&shipment.stage===row.stage&&shipment.boxes.length===1&&box.unit_id===c.box_id&&box.reference===c.box_ref&&box.orders.length===1&&order.order_id===c.order_id&&order.reference===(c.order_reference || REFERENCE)&&order.items.length===1&&item.order_item_id===row.order_item_id&&item.expected===1&&item.received===(received?1:null)&&item.handed===(collected?1:0)&&item.incident_id==null,'API_PG_DRIFT');
+ check(shipments.length===1&&shipment.stage===row.stage&&shipment.boxes.length===1&&box.unit_id===c.box_id&&box.reference===c.box_ref&&box.orders.length===1&&order.order_id===c.order_id&&order.reference===(c.order_reference || REFERENCE)&&order.items.length===1&&item.order_item_id===row.order_item_id&&item.expected===quantity&&item.received===(received?quantity:null)&&item.handed===(collected?quantity:0)&&item.incident_id==null,'API_PG_DRIFT');
  return {row,receipts,events};
 }
 async function receipt({db,page,blocked,checkpoint:c,runtime,verifyPrior,exactPost}){
  const me=await page.request.get('/api/auth/me'),actor=await me.json();
  check(me.ok()&&actor.role==='agent_relais'&&UUID.test(actor.id||''),'ACTOR_INVALID');
+ const quantity=goldenQuantity(c);
  const prior=await verifyPrior(),before=await snapshot(db,page,c,actor.id,false);
  const labels=await articleCodesForShipment(db,c.shipment_id,before.row.relais_id),plan=planScans(labels);
- check(labels.length===1&&labels[0].order_item_id===before.row.order_item_id&&labels[0].box_unit_id===c.box_id&&plan.box?.reference===c.box_ref&&plan.codes.length===1,'LABEL_LINEAGE');
+ check(labels.length===quantity&&labels.every(l=>l.order_item_id===before.row.order_item_id&&l.box_unit_id===c.box_id)&&plan.box?.reference===c.box_ref&&plan.codes.length===quantity&&new Set(plan.codes).size===quantity,'LABEL_LINEAGE');
  const frame=page.frameLocator('#integrated-host iframe'),app=frame.locator('#app'),toast=frame.locator('#toast');
  const button=name=>frame.locator('[data-do="'+name+'"]');
  await app.waitFor({state:'visible',timeout:25000});
@@ -61,15 +64,17 @@ async function receipt({db,page,blocked,checkpoint:c,runtime,verifyPrior,exactPo
  const scan=async code=>{const input=frame.locator('#phoneScan');await humanFill(page,input,code);await humanPress(page,input,'Enter');};
  await scan(plan.box.code);
  await toast.filter({hasText:'KOMBOX reconnue'}).waitFor({timeout:20000});
- await scan(plan.codes[0]);
- await app.getByText('1 / 1 scanné(s)',{exact:true}).waitFor({timeout:20000});
+ for(const [index,code] of plan.codes.entries()){
+  await scan(code);
+  await app.getByText((index+1)+' / '+quantity+' scanné(s)',{exact:true}).waitFor({timeout:20000});
+ }
  await humanFill(page,frame.locator('#v43ReceiptProof'),proofFor(c));
  const finish=button('relay-finish');
  check(await finish.count()===1&&await finish.isEnabled()&&!await frame.locator('#v43ReceiptGap').isChecked(),'CONTROL_DRIFT');
  await runtime();
  check(blocked.length===0&&isDeepStrictEqual(await snapshot(db,page,c,actor.id,false),before)&&isDeepStrictEqual(await verifyPrior(),prior),'PREWRITE_DRIFT');
  const result=await exactPost({page,endpoint:BASE+OPS+'/relay-shipments/'+encodeURIComponent(c.shipment_ref)+'/receive',button:finish,body:{scanned_labels:plan.codes,proof_ref:proofFor(c)},blocked});
- check(result.status===201&&result.result?.reference===c.shipment_ref&&result.result.stage==='relay_received'&&result.result.complete===true&&result.result.receipts?.length===1&&result.result.receipts[0].order_item_id===before.row.order_item_id&&result.result.receipts[0].box_unit_id===c.box_id&&result.result.receipts[0].received===1,'HTTP_DRIFT');
+ check(result.status===201&&result.result?.reference===c.shipment_ref&&result.result.stage==='relay_received'&&result.result.complete===true&&result.result.receipts?.length===1&&result.result.receipts[0].order_item_id===before.row.order_item_id&&result.result.receipts[0].box_unit_id===c.box_id&&result.result.receipts[0].received===quantity,'HTTP_DRIFT');
  const after=await snapshot(db,page,c,actor.id,true);
  check(after.events.length===before.events.length+1&&isDeepStrictEqual(after.events.slice(0,-1),before.events)&&isDeepStrictEqual(after.events.at(-1),{event_type:'stage_changed',from_stage:'local_delivery',to_stage:'relay_received',proof_ref:proofFor(c),actor_id:actor.id})&&blocked.length===0,'HISTORY_DRIFT');
  await toast.filter({hasText:'Enregistré par le serveur ; lecture rafraîchie.'}).waitFor({timeout:20000});

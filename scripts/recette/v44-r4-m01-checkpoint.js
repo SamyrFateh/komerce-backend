@@ -16,6 +16,7 @@ const { createHash } = require('node:crypto');
 const { confirmTarget } = require('./target-guard');
 const { attestHealthVersion } = require('./canonical/health-read-only-retry');
 const { resolveOrderItemTransportRail } = require('../../services/transport-pricing');
+const { goldenQuantity } = require('./v44-r1-browser-controls');
 
 const BASE = 'https://komerce-backend-production.up.railway.app';
 const REFERENCE = 'KZSJS56';
@@ -58,13 +59,15 @@ async function reconcilePickup(db,c){
   [c.order_id,c.parcel_id,c.allocation_id,c.shipment_id,c.order_reference])).rows;
  requireProof(rows.length===1,'V44_R4_PICKUP_RECONCILE_SCOPE');
  const row=rows[0];
- requireProof(Number(row.qty_shipped)===1&&Number(row.qty_received)===1,'V44_R4_PICKUP_RECONCILE_STOCK');
- const state=classifyPickupState(row);
+ const quantity=goldenQuantity(c);
+ requireProof(Number(row.qty_shipped)===quantity&&Number(row.qty_received)===quantity,'V44_R4_PICKUP_RECONCILE_STOCK');
+ const state=classifyPickupState(row,quantity);
  return {state,physical:row};
 }
-function classifyPickupState(row){
+function classifyPickupState(row,quantity=1){
+ requireProof([1,3].includes(quantity),'V44_R4_PICKUP_QUANTITY_INVALID');
  const handed=Number(row.qty_collected);
- if(row.order_status==='collected'&&row.parcel_status==='collected'&&handed===1&&row.collected_scans===1&&row.consumed_items===1)return 'COLLECTED_DO_NOT_REPLAY';
+ if(row.order_status==='collected'&&row.parcel_status==='collected'&&handed===quantity&&row.collected_scans===1&&row.consumed_items===quantity)return 'COLLECTED_DO_NOT_REPLAY';
  if(row.order_status==='available'&&row.parcel_status==='available'&&handed===0&&row.collected_scans===0&&row.consumed_items===0){
   if(row.issued_sessions||row.open_sessions||row.session_items)return 'AVAILABLE_WITH_SESSION_RECONCILE';
   return 'AVAILABLE_NO_SESSION';
@@ -110,6 +113,7 @@ function checkpointFromFreshHub(record, expected) {
 
 async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null, custodyCount = scan ? 1 : 0) {
   const handed = checkpoint.stage !== 'hub_ready';
+  const quantity=goldenQuantity(checkpoint);
   const { rows } = await db.query(
     `SELECT p.status::text AS parcel_status, place.quantity, oi.requested_transport_rail
        FROM orders o
@@ -127,11 +131,12 @@ async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null
       WHERE o.id = $1 AND po.id = $2 AND b.id = $3 AND s.id = $4 AND a.id = $5
         AND o.reference = $7 AND b.reference = $8 AND s.reference = $9
         AND m.code = 'KM' AND o.simulation_scope = 'G6-BUYER' AND o.payment_status = 'paid'
-        AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = 1 AND po.status = 'hub_received'
+        AND oi.fulfillment_source = 'IMPORT' AND oi.quantity = $16 AND po.status = 'hub_received'
         AND b.unit_type = 'MARKET_PARCEL' AND b.state = 'DISPATCHED' AND s.stage = $12 AND s.hub_draft IS TRUE
         AND p.status = $13 AND pi.qty_shipped = $14
         AND (SELECT count(*) FROM international_shipment_hub_units l WHERE l.shipment_id = s.id) = 1
-        AND (SELECT count(*) FROM hub_box_effective_placements e WHERE e.box_unit_id = b.id) = 1
+        AND (SELECT count(*) FROM hub_box_effective_placements e WHERE e.box_unit_id = b.id) = $16
+        AND place.bag_unit_id IS NULL
         AND (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) = 1
         AND (SELECT count(*) FROM cash_collections c WHERE c.order_id = o.id) = 1
         AND (SELECT count(*) FROM cash_confirmation_controls c WHERE c.order_id = o.id AND c.state = 'CONFIRMED') = 1
@@ -143,13 +148,14 @@ async function qualifyPostgres(db, checkpoint, scan = null, transportMode = null
         ))
         AND NOT EXISTS (SELECT 1 FROM international_shipment_relay_receipts r WHERE r.shipment_id = s.id)`,
     [checkpoint.order_id, checkpoint.po_id, checkpoint.box_id, checkpoint.shipment_id, checkpoint.allocation_id,
-      checkpoint.parcel_id, checkpoint.order_reference || REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? 1 : 0, custodyCount],
+      checkpoint.parcel_id, checkpoint.order_reference || REFERENCE, checkpoint.box_ref, checkpoint.shipment_ref, scan?.proof_ref ?? null, scan?.actor_id ?? null, checkpoint.stage, handed ? 'shipped' : 'preparation', handed ? quantity : 0, custodyCount,quantity],
   );
-  requireProof(rows.length === 1 && Number(rows[0].quantity) === 1, 'V44_R4_PG_CHECKPOINT_DRIFT');
+  requireProof(rows.length === quantity && rows.every(row=>Number(row.quantity)===1&&row.requested_transport_rail===rows[0].requested_transport_rail), 'V44_R4_PG_CHECKPOINT_DRIFT');
   if (transportMode) requireProof(({ SEA_STANDARD: 'sea', AIR_EXPRESS: 'air' })[resolveOrderItemTransportRail(rows[0].requested_transport_rail || null)] === transportMode, 'V44_R4_EFFECTIVE_RAIL_DRIFT');
 }
 
 function qualifyApi(result, checkpoint, scan, accepted) {
+  const quantity=goldenQuantity(checkpoint);
   const shipment = result?.shipment;
   const boxes = result?.box_journey?.boxes;
   const units = result?.hub_units;
@@ -157,9 +163,8 @@ function qualifyApi(result, checkpoint, scan, accepted) {
   requireProof(shipment?.id === checkpoint.shipment_id && shipment.reference === checkpoint.shipment_ref &&
     shipment.stage === checkpoint.stage && Array.isArray(units) && units.length === 1 &&
     units[0].unit_id === checkpoint.box_id && units[0].reference === checkpoint.box_ref &&
-    units[0].state === checkpoint.box_state && Array.isArray(contents) && contents.length === 1 &&
-    contents[0].order_ref === (checkpoint.order_reference || REFERENCE) && contents[0].purchase_order_id === checkpoint.po_id &&
-    contents[0].quantity === 1 && Array.isArray(boxes) && boxes.length === 1 &&
+    units[0].state === checkpoint.box_state && Array.isArray(contents) && contents.length === quantity &&
+    contents.every(row=>row.order_ref === (checkpoint.order_reference || REFERENCE) && row.purchase_order_id === checkpoint.po_id && row.quantity === 1 && row.purchase_line_id === contents[0].purchase_line_id && row.product_sku_id === contents[0].product_sku_id) && Array.isArray(boxes) && boxes.length === 1 &&
     boxes[0].unit_id === checkpoint.box_id && boxes[0].reference === checkpoint.box_ref &&
     boxes[0].status?.key === (accepted ? 'carrier_accepted' : scan ? 'hub_handed_over' : 'not_started') && Array.isArray(boxes[0].proofs) &&
     boxes[0].proofs.length === (accepted ? 2 : scan ? 1 : 0), 'V44_R4_API_CHECKPOINT_DRIFT');
@@ -290,7 +295,7 @@ async function transitionHandover({ page, db, checkpoint, url, runtime, blocked,
   );
   const row = rows[0];
   requireProof(rows.length === 1 && row.stage === 'handed_over' && row.forwarder_name === body.forwarder_name &&
-    row.transport_mode === body.transport_mode && row.parcel_status === 'shipped' && Number(row.qty_shipped) === 1 &&
+    row.transport_mode === body.transport_mode && row.parcel_status === 'shipped' && Number(row.qty_shipped) === goldenQuantity(checkpoint) &&
     row.parcel_reference === result.client_parcels_shipped[0] &&
     UUID.test(row.actor_id || '') && row.actor_id === row.parcel_actor, 'V44_R4_TRANSITION_PG_PROOF_DRIFT');
 
