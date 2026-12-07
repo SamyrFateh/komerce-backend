@@ -13,9 +13,12 @@ describe('M06 G6 supplier-simulation declaration (PO source of truth)',()=>{
   expect(ui).toContain('...(isG6Simulation ? { simulated: true } : {})');
   expect(ui).not.toContain('simulated: true, // unconditional');
  });
- test('the server still refuses G6 without declaration and commercial orders with it',()=>{
+ test('the server refuses undeclared simulations and commercial orders outside the guarded staging fixture',()=>{
   const service=code('services/purchasing-engagement-service.js');
-  expect(service).toContain('Boolean(body.simulated) !== isG6');
+  expect(service).toContain('Boolean(body.simulated) !== isSimulated');
+  expect(service).toContain('const isSimulated = isG6 || Boolean(fixtureRun)');
+  expect(service).toContain('const fixtureRun = dashboardFixtureRun(rows)');
+  expect(service).toContain("env.KOMERCE_ENV !== 'staging'");
   expect(service).toContain('G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED');
   expect(service).toContain("process.env.KOMERCE_ENV !== 'staging'");
   expect(service).toContain("po.trigger_mode === 'auto'");

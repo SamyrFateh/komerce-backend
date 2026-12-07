@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db, services/purchasing-grouped-service.js, services/supplier-shortage-service.js, services/purchase-line-snapshot.js, services/notification-service.js, services/hub-reference.js, services/purchasing-completion-service.js, services/suppliers/provider-authority.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/purchase-order-confirmation-boundary.js, services/suppliers/execution-adapter-registry.js, services/suppliers/supplier-fulfillment-adapter-contract.js, utils/logger.js
  * @used-by       routes/purchasing.js
- * @db-read       manual_purchase_executions, order_items, orders, product_suppliers, products, purchase_lines, purchase_order_authorizations, purchase_orders, supplier_execution_payments, suppliers, v_purchase_line_progress
+ * @db-read       manual_purchase_executions, order_items, orders, product_suppliers, products, purchase_lines, purchase_order_authorizations, purchase_orders, supplier_execution_payments, suppliers, v_purchase_line_progress, users
  * @db-write      alerts, incidents, manual_purchase_executions, purchase_lines, purchase_orders
  * @db-txn        owns_transaction
  * @doctrine      docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md
@@ -337,12 +337,12 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
              o.status::text AS order_status, o.payment_status::text AS payment_status, to_jsonb(o)->>'payment_mode' AS payment_mode,
              pl.quantity, pl.supplier_unit_price, pl.supplier_currency, p.name AS product_name,
               NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope,
-             u.email AS dashboard_email,u.phone AS dashboard_phone,u.full_name AS dashboard_name,
+             to_jsonb(u)->>'email' AS dashboard_email,to_jsonb(u)->>'phone' AS dashboard_phone,to_jsonb(u)->>'full_name' AS dashboard_name,
              o.payment_status::text AS dashboard_payment
         FROM purchase_lines pl
         JOIN order_items oi ON oi.id = pl.order_item_id
         JOIN orders o ON o.id = oi.order_id
-        LEFT JOIN users u ON u.id = o.user_id
+        LEFT JOIN users u ON u.id = (to_jsonb(o)->>'user_id')::uuid
         LEFT JOIN products p ON p.id = oi.product_id
        WHERE pl.purchase_order_id = $1 AND pl.cancelled_at IS NULL
        ORDER BY o.id, oi.id, pl.id FOR UPDATE OF pl FOR SHARE OF o,oi NOWAIT
@@ -1060,12 +1060,12 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
   // Toute ligne active participe au contrôle de portée.
   const { rows } = await client.query(`
     SELECT NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, o.reference,
-           u.email AS dashboard_email,u.phone AS dashboard_phone,u.full_name AS dashboard_name,
+           to_jsonb(u)->>'email' AS dashboard_email,to_jsonb(u)->>'phone' AS dashboard_phone,to_jsonb(u)->>'full_name' AS dashboard_name,
            o.payment_status::text AS dashboard_payment
       FROM purchase_lines pl
       JOIN order_items oi ON oi.id = pl.order_item_id
       JOIN orders o ON o.id = oi.order_id
-      LEFT JOIN users u ON u.id = o.user_id
+      LEFT JOIN users u ON u.id = (to_jsonb(o)->>'user_id')::uuid
      WHERE pl.purchase_order_id = $1 AND pl.cancelled_at IS NULL
      ORDER BY o.created_at, pl.id
   `, [po.id]);
