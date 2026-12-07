@@ -94,8 +94,8 @@ function checkpointFromR1(report) {
 
 function checkpointFromFreshHub(record, expected) {
   const checkpoint = record?.r4_checkpoint;
-  requireProof(record?.scenario_id === 'M01' && record.market === 'KM' && record.environment === 'staging' &&
-    record.stage_id === 'HUB_SHIPMENT' && record.verdict === 'PASS' && record.production_permitted === false &&
+  requireProof(['M01','M06'].includes(record?.scenario_id) && record.market === 'KM' && record.environment === 'staging' &&
+    record.stage_id === 'HUB_SHIPMENT' && record.verdict === 'PASS' && (record.scenario_id==='M01' ? checkpoint?.scenario_id===undefined||checkpoint.scenario_id==='M01' : checkpoint?.scenario_id==='M06'&&checkpoint.quantity===3) && (!expected?.scenario_id||record.scenario_id===expected.scenario_id) && record.production_permitted === false &&
     record.attestation_origin === 'INDEPENDENT_CHROMIUM_POSTGRESQL' &&
     SHA.test(record.staging_sha || '') && record.staging_sha === expected?.sha &&
     /^[a-f0-9]{24}$/i.test(record.db_fingerprint || '') && record.db_fingerprint === expected.db_fingerprint &&
@@ -108,6 +108,7 @@ function checkpointFromFreshHub(record, expected) {
     REF.test(checkpoint.box_ref || '') && REF.test(checkpoint.shipment_ref || '') &&
     checkpoint.stage === 'hub_ready' && checkpoint.box_state === 'DISPATCHED',
   'V44_R4_FRESH_HUB_CHECKPOINT_INVALID');
+  goldenQuantity(checkpoint);
   return checkpoint;
 }
 
@@ -610,9 +611,9 @@ async function main(env = process.env) {
   requireProof(env.GITHUB_REPOSITORY === 'SamyrFateh/komerce-backend' && env.GITHUB_ACTOR === env.GITHUB_REPOSITORY_OWNER &&
     env.NODE_ENV === 'test' && env.KOMERCE_ENV === 'staging' && env.KOMERCE_TARGET_ENV === 'staging' &&
     env.EXPECTED_RAILWAY_ENVIRONMENT === 'staging' && env.STAGING_BASE_URL === BASE &&
-    env.G6_CANONICAL_SCENARIO === 'M01' && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
+    ['M01','M06'].includes(env.G6_CANONICAL_SCENARIO) && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
     (fresh && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
-      (env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA || env.G6_V44_R4_RUNTIME_EQUIVALENT === '1') && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-M01-KM ') &&
+      (env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA || env.G6_V44_R4_RUNTIME_EQUIVALENT === '1') && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-'+env.G6_CANONICAL_SCENARIO+'-KM ') &&
       require('./v44-r4-run-phase').plan(env.R4_ISSUE_TITLE).includes(mode)),
     'V44_R4_OWNER_STAGING_GUARD');
   const proofRef = env.G6_V44_R4_PROOF_REF;
@@ -636,12 +637,13 @@ async function main(env = process.env) {
   requireProof(!carrier || (REF.test(scanProof || '') && scanProof.length >= 3), 'V44_R4_CARRIER_INPUT_INVALID');
   const report = JSON.parse(readFileSync(fresh || env.G6_V44_R1_REPORT, 'utf8'));
   const r1 = fresh ? checkpointFromFreshHub(report, {
-    sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: env.G6_CANONICAL_DB_FINGERPRINT,
+    scenario_id:env.G6_CANONICAL_SCENARIO,sha: env.E2E_EXPECTED_DEPLOY_SHA, db_fingerprint: env.G6_CANONICAL_DB_FINGERPRINT,
     run_id: env.G6_V44_R4_FRESH_SOURCE_RUN,
     evidence_sha256: createHash('sha256').update(readFileSync(env.G6_V44_R4_FRESH_DEPARTURE_REPORT)).digest('hex'),
   }) : checkpointFromR1(report);
   requireProof(r1.order_id === env.G6_CANONICAL_ORDER_ID && r1.po_id === env.G6_CANONICAL_PO_ID &&
     r1.order_reference === env.G6_CANONICAL_ORDER_REFERENCE, 'V44_R4_FRESH_SCOPE_DRIFT');
+  requireProof(env.G6_CANONICAL_SCENARIO!=='M06'||(!cashStep&&!prequalCash&&!pickupReconcile&&fresh&&r1.scenario_id==='M06'&&r1.quantity===3),'V44_R4_M06_MODE_SCOPE');
   const checkpoint = carrier ? { ...r1, stage: 'handed_over' } : r1;
   const db = require('../../db');
   const { chromium } = require('playwright');

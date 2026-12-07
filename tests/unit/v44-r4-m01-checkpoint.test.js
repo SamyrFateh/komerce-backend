@@ -609,3 +609,15 @@ test('Golden M06: exact three unit transport and pickup, never a partial or fore
  expect(classifyPickupState(state,3)).toBe('COLLECTED_DO_NOT_REPLAY');
  expect(classifyPickupState({...state,consumed_items:2},3)).toBe('INCONSISTENT_DO_NOT_REPLAY');
 });
+
+test('M06 native departure checkpoint binds scenario and quantity to immutable proof',()=>{
+ const fresh={...checkpoint,order_id:id(5),po_id:id(6),order_reference:'KTEST06',scenario_id:'M06',quantity:3};
+ const expected={scenario_id:'M06',sha:'a'.repeat(40),db_fingerprint:'b'.repeat(24),run_id:'12345',evidence_sha256:'c'.repeat(64)};
+ const record={scenario_id:'M06',market:'KM',environment:'staging',stage_id:'HUB_SHIPMENT',verdict:'PASS',
+ production_permitted:false,attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',staging_sha:expected.sha,
+ db_fingerprint:expected.db_fingerprint,source_run_id:expected.run_id,evidence_sha256:expected.evidence_sha256,
+ order_id:fresh.order_id,order_reference:fresh.order_reference,r4_checkpoint:fresh};
+ expect(checkpointFromFreshHub(record,expected)).toBe(fresh);
+ expect(()=>checkpointFromFreshHub({...record,r4_checkpoint:{...fresh,quantity:1}},expected)).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+ expect(()=>checkpointFromFreshHub(record,{...expected,scenario_id:'M01'})).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+});

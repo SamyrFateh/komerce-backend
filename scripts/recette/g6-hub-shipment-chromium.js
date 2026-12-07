@@ -30,8 +30,8 @@ const ALLOCATION=env.G6_CANONICAL_ALLOCATION_ID;
 const SC=require('./canonical/multi-po').importScope(env,{po:PO,allocation:ALLOCATION});
 const sameSet=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const placementIdsOf=s=>s.placement.map(p=>p.placement_id);
-const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&DIRECT;
-const BOXREF=M06?'G6-M06-COMBOX-'+REF:V44?env.G6_CANONICAL_BOX_REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
+const V44=env.G6_V44_R1_ONLY==='1'&&MK.code==='KM'&&(DIRECT&&env.G6_CANONICAL_SCENARIO==='M01'||M06&&env.G6_DYNAMIC_FRESH_ORDER==='1');
+const BOXREF=V44?env.G6_CANONICAL_BOX_REF:M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
 const BOX=env.G6_CANONICAL_BOX_ID;
 const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
 const HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-M01-REMISE-TRANSITAIRE-'+REF;
@@ -39,7 +39,7 @@ const FORWARDER='SIMULATED-STAGING-TRANSITAIRE-'+REF;
 const PROOF='[SIMULATED / STAGING ONLY] G6-M01-KOM-BOX-'+REF;
 const API='/api/admin/workspaces/operations/market/'+MK.code;
 const report={schema:'komerce-g6-hub-shipment/1',reference:REF,order_id:ORDER,po_id:PO,bag_id:BAG,bag_ref:BAGREF,
- parcel_id:PARCEL,allocation_id:ALLOCATION,box_ref:BOXREF,box_id:BOX,shipment_ref:SHIPMENT,scenario_id:'M01',market:MK.code,
+ parcel_id:PARCEL,allocation_id:ALLOCATION,box_ref:BOXREF,box_id:BOX,shipment_ref:SHIPMENT,scenario_id:M06?'M06':'M01',market:MK.code,
  provenance:'SIMULATED / STAGING ONLY',verdict:'BLOCKED',events:[],external_supplier_calls:0,external_payment_executed:false};
 function save(){fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2)+'\n');}
 function check(ok,code){if(!ok)throw Error(code);}
@@ -297,7 +297,7 @@ async function nativeDeparture(actor,before,placementIds){
  const line=boxes[0].contents[0],relay=line.relais_code,rail=line.effective_transport_rail;
  check(rail===require('../../services/hub-combox-destination-guard').effectiveRail(line.requested_transport_rail),'G6_SHIPMENT_V44_EFFECTIVE_RAIL_MISMATCH');
  const mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail];
- check(line.allocation_id===ALLOCATION&&Number(line.qty)===1&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
+ check(line.allocation_id===ALLOCATION&&Number(line.qty)===(M06?3:1)&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
  const group=[MK.code,relay,mode].join('|');
  const labels=(await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[BOX])).rows;
  check(labels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'G6_SHIPMENT_V44_FINAL_LABEL');
@@ -344,14 +344,14 @@ async function main(){
    env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&env.NODE_ENV==='test'&&
    env.KOMERCE_ENV==='staging'&&env.KOMERCE_TARGET_ENV==='staging'&&env.EXPECTED_RAILWAY_ENVIRONMENT==='staging'&&
    env.STAGING_BASE_URL==='https://komerce-backend-production.up.railway.app'&&
-   env.G6_CANONICAL_PHASE==='HUB_SHIPMENT'&&['M01','M03'].includes(env.G6_CANONICAL_SCENARIO)&&env.G6_TARGET_MARKET===MK.code&&
+   env.G6_CANONICAL_PHASE==='HUB_SHIPMENT'&&(['M01','M03'].includes(env.G6_CANONICAL_SCENARIO)||M06&&V44&&env.GITHUB_RUN_ATTEMPT==='1')&&env.G6_TARGET_MARKET===MK.code&&
    ((REF==='KL1WGP6'&&ORDER==='56adad65-d1fa-4e80-8d69-c25e0fe92a76'&&PO==='8353f1a3-f2a5-4c5e-b01c-95b4cb2004e3'&&
      BAG==='bcf810c9-33b2-438a-b4c3-857b024e2247'&&BAGREF==='KOM-ITEM-178D0AEA488AA4B5B9'&&
      PARCEL==='95045ede-d5b8-405b-b65f-d9dbdddb4756'&&ALLOCATION==='3b430dcf-8662-44b4-a29f-27e38df19253'&&
      BOX==='6ca614e5-869c-40ab-80d7-3684974092fe')||
     (env.G6_DYNAMIC_FRESH_ORDER==='1'&&/^[A-Z0-9][A-Z0-9-]{5,63}$/.test(REF||'')&&
      [ORDER,PO,PARCEL,ALLOCATION,BOX,...SC.pos,...SC.allocations].every(x=>/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(x||'')))&&
-     SC.pos[0]===PO&&SC.allocations[0]===ALLOCATION&&SC.pos.length===SC.items&&SC.allocations.length===SC.items&&SC.units===SC.items))&&!!env.DATABASE_URL,'G6_SHIPMENT_OWNER_STAGING_GUARD');
+     SC.pos[0]===PO&&SC.allocations[0]===ALLOCATION&&SC.pos.length===SC.items&&SC.allocations.length===SC.items&&(M06?SC.items===1&&SC.units===3:SC.units===SC.items)))&&!!env.DATABASE_URL,'G6_SHIPMENT_OWNER_STAGING_GUARD');
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,'G6_SHIPMENT_DB_MISMATCH');
   report.db_fingerprint=target.fingerprint;report.sha=await runtime();
@@ -382,7 +382,7 @@ async function main(){
    report.after_open=prior.after_open;report.after_dispatch=prior.after_dispatch;save();
   }else check(before.box[0].state==='PACKED'&&before.shipments.length===0&&before.shipmentLinks.length===0&&
     before.parcels[0].status==='preparation'&&before.parcelItems.length===SC.items&&
-    before.parcelItems.every(i=>Number(i.quantity)===1&&Number(i.qty_shipped)===0)&&
+    before.parcelItems.every(i=>Number(i.quantity)===(M06?3:1)&&Number(i.qty_shipped)===0)&&
     before.parcelEvents.length===0,'G6_SHIPMENT_ALREADY_STARTED_OR_INVALID');
   const placementIds=placementIdsOf(before);
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);

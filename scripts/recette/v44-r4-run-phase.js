@@ -13,6 +13,8 @@ const path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const PREFIX='[staging-op] v44-r4-M01-KZSJS56 ';
 const FRESH_PREFIX='[staging-op] v44-r4-fresh-M01-KM ';
+const M06_PREFIX='[staging-op] v44-r4-fresh-M06-KM ';
+const freshPrefix=title=>title.startsWith(M06_PREFIX)?M06_PREFIX:FRESH_PREFIX;
 const MODES=Object.freeze([
  'qualify','scan-handover','transition-handover','carrier-accept',
  'forwarder-received','tracking','carrier-loaded','carrier-departed','in-transit','arrived',
@@ -23,8 +25,10 @@ const LOGISTICS=Object.freeze(MODES.slice(0,16));
 const CASH=Object.freeze(MODES.slice(17));
 const check=(condition,code)=>{if(!condition)throw Error('V44_R4_PHASE_'+code)};
 function plan(title){
- check(typeof title==='string'&&(title.startsWith(PREFIX)||title.startsWith(FRESH_PREFIX)),'TITLE_INVALID');
- const phase=title.slice(title.startsWith(FRESH_PREFIX)?FRESH_PREFIX.length:PREFIX.length);
+ check(typeof title==='string'&&(title.startsWith(PREFIX)||title.startsWith(FRESH_PREFIX)||title.startsWith(M06_PREFIX)),'TITLE_INVALID');
+ const m06=title.startsWith(M06_PREFIX);
+ const phase=title.slice(title.startsWith(PREFIX)?PREFIX.length:freshPrefix(title).length);
+ if(m06)check(phase==='logistics'||phase==='pickup'||LOGISTICS.includes(phase),'M06_MODE_INVALID');
  if(phase==='logistics')return LOGISTICS.slice();
  if(phase==='pickup-recover'&&title.startsWith(FRESH_PREFIX))return ['pickup'];
  if(phase==='prequalify-cash'||phase==='pickup-reconcile')return [phase];
@@ -54,7 +58,7 @@ function freshScope(env){
  const record=JSON.parse(fs.readFileSync(env.G6_V44_R4_FRESH_CHECKPOINT,'utf8'));
  const evidence_sha256=require('node:crypto').createHash('sha256').update(fs.readFileSync(env.G6_V44_R4_FRESH_DEPARTURE_REPORT)).digest('hex');
  const checkpoint=require('./v44-r4-m01-checkpoint').checkpointFromFreshHub(record,{
-  sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:env.G6_CANONICAL_DB_FINGERPRINT,run_id:env.G6_V44_R4_FRESH_SOURCE_RUN,evidence_sha256
+  scenario_id:env.G6_CANONICAL_SCENARIO,sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:env.G6_CANONICAL_DB_FINGERPRINT,run_id:env.G6_V44_R4_FRESH_SOURCE_RUN,evidence_sha256
  });
  const prefix='SIM-STAGING-R4-'+checkpoint.order_reference;
  return {checkpoint,db_fingerprint:record.db_fingerprint,source_run_id:record.source_run_id,evidence_sha256,
@@ -67,6 +71,7 @@ function validateProof(p,mode,env,scope=null){
  check(p?.verdict===verdict(mode)&&p.sha===env.E2E_EXPECTED_DEPLOY_SHA&&
  p.db_fingerprint===(scope?.db_fingerprint||'8acbf99fef010c23eac7d252')&&p.order_reference===(scope?.checkpoint.order_reference||'KZSJS56')&&
  (!scope||['order_id','po_id','box_id','parcel_id','allocation_id','shipment_id','box_ref','shipment_ref','order_reference'].every(k=>p.checkpoint?.[k]===scope.checkpoint[k]))&&
+ (!scope||scope.checkpoint.scenario_id!=='M06'||p.checkpoint?.scenario_id==='M06'&&p.checkpoint.quantity===3)&&
  (p.step===undefined||p.step===mode),'PROOF_DRIFT');
 }
 // Strictly bound to the authenticated ten-step archive, stopped before the first
@@ -128,7 +133,8 @@ function main(env=process.env){
  (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1')&&/^[a-f0-9]{40}$/.test(env.GITHUB_SHA||''),
  'OWNER_OR_RETRY_GUARD');
  const modes=plan(env.R4_ISSUE_TITLE);
- check(env.R4_ISSUE_TITLE.startsWith(FRESH_PREFIX)&&env.G6_V44_R4_FRESH_CHECKPOINT,'FRESH_ONLY');
+ check((env.R4_ISSUE_TITLE.startsWith(FRESH_PREFIX)||env.R4_ISSUE_TITLE.startsWith(M06_PREFIX))&&env.G6_V44_R4_FRESH_CHECKPOINT&&
+  (env.R4_ISSUE_TITLE.startsWith(M06_PREFIX)?env.G6_CANONICAL_SCENARIO==='M06'&&!env.G6_V44_R4_RESUME_RUN:env.G6_CANONICAL_SCENARIO==='M01'),'FRESH_ONLY');
  const scope=freshScope(env);
  env=scope.env;
  // Reject missing campaign inputs before any logistics write. The date is a
@@ -142,7 +148,7 @@ function main(env=process.env){
   check(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(env.G6_V44_R4_CASH_TEST_DESTINATION_ID||''),'CASH_DESTINATION_REQUIRED');
  const dir=path.resolve('test-results/v44-r4-phase');
  fs.mkdirSync(dir,{recursive:true});
- const manifest={schema:'komerce-v44-r4-phase/1',scenario:'M01',market:'KM',order_reference:scope.checkpoint.order_reference,
+ const manifest={schema:'komerce-v44-r4-phase/1',scenario:env.G6_CANONICAL_SCENARIO,market:'KM',order_reference:scope.checkpoint.order_reference,
  sha:env.E2E_EXPECTED_DEPLOY_SHA,run_id:env.GITHUB_RUN_ID,db_fingerprint:scope.db_fingerprint,
  source_run_id:scope.source_run_id,evidence_sha256:scope.evidence_sha256,
  requested:modes,completed:[],verdict:'BLOCKED',production_permitted:false,automatic_retry:false};
@@ -185,7 +191,7 @@ function main(env=process.env){
   console.log(mode+' : '+proof.verdict);
   if(mode==='pickup-reconcile')console.log('PICKUP_RECONCILE_STATE='+proof.state);
  }
- manifest.verdict='V44_R4_M01_PHASE_PASS_NOT_GLOBAL_CERTIFICATION';save();
+ manifest.verdict='V44_R4_'+env.G6_CANONICAL_SCENARIO+'_PHASE_PASS_NOT_GLOBAL_CERTIFICATION';save();
 }
 if(require.main===module){
  try{main()}catch(e){console.error(/^V44_R4_[A-Z0-9_]+$/.test(e.message)?e.message:'V44_R4_PHASE_STOP_RECONCILE');process.exitCode=1}
