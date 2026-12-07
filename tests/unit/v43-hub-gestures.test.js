@@ -290,3 +290,14 @@ test('réception historique : transmet la ligne exacte, bloque un contexte péri
   expect(() => G.GESTURES['receive-legacy'](W, H, { receipt: { ...receipt, id: 'OTHER' } }, 'receive-legacy', 'PO-1'))
     .toThrow(/Contexte/);
 });
+
+test('budget indicatif manuel: saisie requise, aucun prix fournisseur inventé, dossier tarifé inchangé',()=>{
+ const p={id:'P1',reference:'PO-1',market:'KM',mode:'manual',amount:null,currency:null};
+ const fields={'#proof':'BUDGET-1','#commitmentAmount':'30','#commitmentCurrency':'eur'};
+ const ctx={$:sel=>fields[sel]===undefined?null:{value:fields[sel]}};
+ const run=po=>G.GESTURES.engage(W,{pos:[po]},ctx,'engage','PO-1');
+ expect(run(p)[0].body).toEqual({proof_ref:'BUDGET-1',amount:30,currency:'EUR'});
+ expect(run({...p,amount:12,currency:'USD'})[0].body).toEqual({proof_ref:'BUDGET-1',amount:12,currency:'USD'});
+ fields['#commitmentAmount']='0';expect(()=>run(p)).toThrow('budget indicatif');
+ fields['#commitmentAmount']='30';fields['#commitmentCurrency']='XX';expect(()=>run(p)).toThrow('budget indicatif');
+});

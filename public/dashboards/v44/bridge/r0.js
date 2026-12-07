@@ -201,6 +201,8 @@
         return decodeModule(source)
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
+            '<script src="/dashboards/canonical/js/primitives.js"></script>' +
+            '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }

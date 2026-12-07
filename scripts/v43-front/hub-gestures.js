@@ -142,7 +142,15 @@
     'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{reference:d.ref,hub_unit_ids:[]})];},
     'shipment-attach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,false);return [W.boxAttach(d.market,d.unit,{shipment_reference:d.ref})];},
     'shipment-detach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,true);return [W.boxDetach(d.market,d.unit)];},
-    engage: (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount: p.amount, currency: p.currency })]; },
+    engage: (W, H, c, a, id) => {
+      const p = poRow(H, id);
+      const indicative = p.mode === 'manual' && (p.amount == null || !p.currency);
+      const amount = indicative ? Number(val(c, '#commitmentAmount')) : p.amount;
+      const currency = indicative ? val(c, '#commitmentCurrency').toUpperCase() : p.currency;
+      if (indicative && (!(Number.isFinite(amount) && amount > 0) || !/^[A-Z]{3}$/.test(currency)))
+        throw new Error('Renseigner le budget indicatif positif et sa devise.');
+      return [W.authorize(p.id, 'commitment', { proof_ref: val(c, '#proof'), amount, currency })];
+    },
     'dir-pay': (W, H, c, a, id) => { const p = poRow(H, id); return [W.authorize(p.id, 'payment', { proof_ref: val(c, '#dirPayProof'), amount: p.amount, currency: p.currency })]; },
     buy: (W, H, c, a, id) => confirmation(W, poRow(H, id), c, { supplier_order_id: val(c, '#proof'), tracking_number: val(c, '#tracking') }),
     /** 2 « Valider l'achat / Lancer l'achat manuel » (V4) = soumission de la PO ; le canal `#v15Channel` n'est pas un champ du writer submit (corps vide) : ignoré. L'assistant V5 (v5-confirm) rappelle `buy` avec les champs du brouillon du module. */

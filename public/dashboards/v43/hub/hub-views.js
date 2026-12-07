@@ -226,7 +226,10 @@
     if (p.status === 'draft') {
       if (p.commitment) return '<h2>Achat fournisseur</h2>' + action('v4-launch', 'Lancer l’achat');
       return '<h2>Engagement d’achat</h2>' + amount() + (H.rights.commitment === true
-        ? field('proof', 'Justificatif d’engagement') + action('engage', 'Autoriser l’engagement')
+        ? (p.mode === 'manual' && (p.amount == null || !p.currency)
+          ? inp('amount', 'Budget indicatif (pas un prix fournisseur)', ' id="commitmentAmount" type="number" min="0.01" step="0.01" required')
+            + inp('currency', 'Devise du budget', ' id="commitmentCurrency" maxlength="3" required')
+          : '') + field('proof', 'Justificatif d’engagement') + action('engage', 'Autoriser l’engagement')
         : '<p>En attente de l’autorisation d’engagement.</p>');
     }
     if (p.status === 'notified') {
