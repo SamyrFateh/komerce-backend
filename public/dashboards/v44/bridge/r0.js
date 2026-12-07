@@ -208,6 +208,7 @@
       const dependencies = live
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
+          '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
