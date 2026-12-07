@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -28,4 +28,19 @@ test('fails closed without allowed destinations', () => {
 });
 test('fallback landing is an authorized visible destination', () => {
   expect(model(groups,['orders'],'unknown','pilot').landing).toBe('orders');
+});
+
+test('mobile components attach only to canonical consultation workspace paths', () => {
+  expect(workspacePath('orders','/dashboards/v43/orders/index.html')).toBe(true);
+  expect(workspacePath('cash','/dashboards/v43/finance/index.html')).toBe(true);
+  expect(workspacePath('orders','/dashboards/v43/clients/index.html')).toBe(false);
+  expect(workspacePath('relay','/dashboards/v43/relay/index.html')).toBe(false);
+  expect(workspacePath('hub','/dashboards/v43/hub/index.html')).toBe(false);
+  expect(workspacePath('shipping','/dashboards/v43/shipping/index.html')).toBe(false);
+});
+test('component rules are both mobile and opt-in scoped', () => {
+  expect(componentCss).toContain('@media (max-width:767px)');
+  expect(componentCss).toContain('html.km-mobile-components');
+  expect(componentCss).toContain('overflow-x:auto');
+  expect(componentCss).not.toContain('display:none');
 });
