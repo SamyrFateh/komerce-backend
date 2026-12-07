@@ -171,6 +171,32 @@
     $('#actor').disabled = true;
     if ($('#market')) $('#market').disabled = true;
     render();
+    // Same canonical SAV workspace, scoped by the live relay session on the server.
+    // Keep it outside the mock's repaint loop; open on demand, no automatic writes.
+    const host = document.getElementById('other-actions');
+    const renderer = window.KomerceCanonicalOperationsWorkspace?.renderRelayReturnRequests;
+    const ui = window.KomerceCanonicalUI;
+    if (host && renderer && ui?.Section && ui?.DataTable) {
+      const details = document.createElement('details');
+      details.setAttribute('data-v44-relay-sav', '');
+      details.className = 'card';
+      const summary = document.createElement('summary');
+      summary.textContent = 'Retours & SAV';
+      const slot = document.createElement('div');
+      details.append(summary, slot);
+      host.replaceChildren(details);
+      details.addEventListener('toggle', () => {
+        if (!details.open || slot.childElementCount) return;
+        renderer(slot, ui, document, {
+          fetch: (url, options) => {
+            const path = new URL(url, location.origin);
+            if (path.origin !== location.origin || !/^\/api\/relay\/returns(?:\/|$)/.test(path.pathname))
+              throw new Error('Action SAV hors périmètre.');
+            return fetch(path.pathname + path.search, { ...options, credentials: 'same-origin' });
+          },
+        });
+      });
+    }
     return { refresh: () => render() };
   };
 })();

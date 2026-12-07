@@ -43,3 +43,13 @@ test('la confirmation manuelle permet plusieurs allocations tracées et vérifie
   expect(source).toContain('manualExecutions ? { executions: manualExecutions }');
   expect(source).toContain('Les allocations vendeurs doivent couvrir exactement la quantité confirmée de chaque ligne.');
 });
+
+test('V44 réutilise exactement le formulaire canonique exporté sans prix ou devise inventés',()=>{
+  const workspace=require('../../public/dashboards/canonical/js/purchasing-workspace.js');
+  const fn=workspace.renderConfirmForm;
+  expect(typeof fn).toBe('function');
+  expect(fn.toString()).toContain("line.expected_unit_price == null ? ''");
+  expect(fn.toString()).toContain('data-purchase-add-allocation');
+  expect(fn.toString()).toContain("activeScopes.has('G6-BUYER')");
+  expect(source).toMatch(/renderConfirmForm\(doc,\s*[^,]+,\s*po,\s*[^,]+,\s*context\)/);
+});

@@ -1263,5 +1263,5 @@
     return context.reload();
   }
 
-  return Object.freeze({ ENDPOINT, STATUS_LABELS, describeError, mount });
+  return Object.freeze({ ENDPOINT, STATUS_LABELS, describeError, mount, renderConfirmForm });
 });

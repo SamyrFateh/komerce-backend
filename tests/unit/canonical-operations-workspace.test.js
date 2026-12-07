@@ -408,3 +408,34 @@ test('C2 : le départ compact conserve sortie, sélection, rattachement unitaire
  expect(block).toContain("body:{reference:newReference.trim(),hub_unit_ids:[...picked]}");
  expect(block).toContain("panel.renderHubHandover(doc,slot,context,detail)");
 });
+
+test('SAV canonique exporté pour le relais V44 : recherche de trois unités sans mutation', async () => {
+  function node(tag) {
+    return { tag, children: [], attrs: {}, listeners: {}, value: '', hidden: false,
+      appendChild(child) { this.children.push(child); if (this.tag === 'select' && !this.value) this.value = child.value; return child; },
+      replaceChildren() { this.children = []; this.value = ''; },
+      setAttribute(k,v) { this.attrs[k] = v; },
+      addEventListener(k,fn) { this.listeners[k] = fn; },
+    };
+  }
+  const doc = { createElement: node };
+  const host = node('div');
+  const ui = { Section: { create() { const slot = node('section'); return {element:slot,slot}; } } };
+  const fetch = jest.fn(async url => ({ok:true,json:async()=>url.includes('/eligible?')
+    ? {order:{reference:'KTEST06'},items:[{id:'item-3',product_name:'Lampe',remaining_returnable:3},{id:'empty',remaining_returnable:0}]}
+    : {requests:[]}}));
+  const find = (n,k) => Object.hasOwn(n.attrs,k)?n:n.children.map(c=>find(c,k)).find(Boolean);
+  workspace.renderRelayReturnRequests(host,ui,doc,{fetch});
+  const lookup = find(host,'data-relay-return-lookup'), form=find(host,'data-relay-return-create');
+  expect(form.hidden).toBe(true);
+  find(host,'data-relay-return-reference').value='KTEST06';
+  await lookup.listeners.submit({preventDefault(){}});
+  expect(form.hidden).toBe(false);
+  const product=find(form,'data-relay-return-product');
+  expect(product.children.map(c=>c.value)).toEqual(['item-3']);
+  const qty=form.children[1].children[0];
+  expect(qty.max).toBe('3');
+  expect(qty.value).toBe('1');
+  expect(fetch.mock.calls.map(([url,options])=>[url,options.method])).toEqual([
+    ['/api/relay/returns','GET'],['/api/relay/returns/eligible?reference=KTEST06','GET']]);
+});

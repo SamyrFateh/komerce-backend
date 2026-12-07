@@ -4627,6 +4627,7 @@
     receptionOrdersForMarket,
     canFillVerifiedReceipt,
     fillVerifiedReceipt,
+    renderRelayReturnRequests,
     mount,
   });
 });

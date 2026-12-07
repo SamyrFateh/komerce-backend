@@ -119,3 +119,16 @@ test('le tableau de consultation filtre des commandes Hub sur leur marché serve
  expect(html).toContain('K000001');
  expect(html).not.toContain('K000002');
 });
+
+test('engagement indicatif uniquement pour une PO manuelle sans devis et un acteur autorisé',()=>{
+ const {purchaseActions}=require('../../public/dashboards/v43/hub/hub-views');
+ const po={id:'P1',reference:'PO-1',status:'draft',mode:'manual',amount:null,currency:null};
+ const render=(p,commitment=true)=>purchaseActions({pos:[p],rights:{po:true,commitment}},p.reference);
+ expect(render(po)).toContain('id="commitmentAmount"');
+ expect(render(po)).toContain('id="commitmentCurrency"');
+ expect(render(po)).toContain('pas un prix fournisseur');
+ expect(render({...po,amount:30,currency:'EUR'})).not.toContain('id="commitmentAmount"');
+ expect(render({...po,mode:'auto'})).not.toContain('id="commitmentAmount"');
+ expect(render(po,false)).not.toContain('data-do="engage"');
+ expect(render({...po,commitment:true})).toContain('data-do="v4-launch"');
+});

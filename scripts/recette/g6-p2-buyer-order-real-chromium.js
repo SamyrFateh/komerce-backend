@@ -544,7 +544,7 @@ for(const ev of ['unhandledRejection','uncaughtException'])process.on(ev,e=>{rep
    process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&
    process.env.STAGING_BASE_URL===ORIGIN&&/^\d{5,20}$/.test(String(process.env.GITHUB_RUN_ID||'')),
    'OWNER_ONLY_STAGING_GUARD');
-  if(V44)check(MARKET==='KM'&&process.env.G6_CANONICAL_SCENARIO==='M01'&&
+  if(V44)check(MARKET==='KM'&&['M01','M06'].includes(process.env.G6_CANONICAL_SCENARIO)&&
    process.env.GITHUB_RUN_ATTEMPT==='1','G6_V44_BUYER_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env:process.env});
   check(target.confirmed&&(!V44||target.fingerprint===process.env.G6_CANONICAL_DB_FINGERPRINT),'STAGING_DB_IDENTITY_MISMATCH');
