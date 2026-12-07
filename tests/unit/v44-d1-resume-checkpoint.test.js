@@ -35,7 +35,7 @@ test('authorized pickup resume uses one exact trigger and the admin-only stage r
  const readers=read('scripts/recette/v44-dashboard-parallel-readonly.js');
  const workflow=read('.github/workflows/staging-v44-dashboard-d1-consolidated.yml');
  expect(business).toContain("const TITLE='"+title+"'");
- expect(readers.split('\\n').find(x=>x.startsWith('const consolidated='))||readers).toContain("'"+title+"'");
+ expect(readers.split(/\r?\n/).find(x=>x.startsWith('const consolidated='))).toContain("'"+title+"'");
  expect(workflow).toContain("github.event.issue.title == '"+title+"'");
  expect(business).not.toContain("stage(y,relay,'relay_received')");
  expect(business).toContain("await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received')");
