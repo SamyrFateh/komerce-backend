@@ -215,7 +215,7 @@ router.post('/lines/:id/cancel', ...groupedGuard, async (req, res, next) => {
 
 // PR 5 — engagement : soumission, confirmation par PO (reliquat), clôture de ligne, création manuelle de ligne.
 router.post('/po/:po_id/submit', ...groupedGuard, async (req, res, next) => {
-  try { res.json(await engagement.submitPurchaseOrder(req.params.po_id, { actor: req.user })); } catch (err) { groupedError(err, res, next); }
+  try { res.json(await engagement.submitPurchaseOrder(req.params.po_id, { actor: req.user, ...(req.body?.simulated === true ? { body: { simulated: true } } : {}) })); } catch (err) { groupedError(err, res, next); }
 });
 
 router.post('/po/:po_id/sent', ...groupedGuard, async (req, res, next) => {

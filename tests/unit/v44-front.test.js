@@ -86,6 +86,28 @@ describe('V44 staging entry', () => {
   });
 
   test.each([
+    ['/admin/pilotage?period=30', '/admin#page=pilot&period=30'],
+    ['/admin/commerce?period=30&market=CM', '/admin#page=commerce&market=CM&period=30'],
+    ['/admin/commerce?period=7&market=CG', '/admin#page=commerce&market=CG&period=7'],
+    ['/admin/orders?market=KM', '/admin#page=orders&market=KM'],
+    ['/admin/operations', '/admin#page=ops'],
+    ['/admin/clients', '/admin#page=clients'],
+    ['/admin/action-center', '/admin#page=action'],
+  ])('converges %s to the V44 shell without losing allowed entry context', async (url, target) => {
+    process.env.V44_FRONT = '1';
+    process.env.KOMERCE_ENV = 'staging';
+    process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+    const result = await request(app).get(url).expect(302);
+    expect(result.headers.location).toBe(target);
+    await request(app).get('/admin').expect('X-Admin-Generation','v44-r0');
+  });
+  test('explicit compatibility and deep contextual routes remain accessible', async () => {
+    process.env.V44_FRONT='1';process.env.KOMERCE_ENV='staging';process.env.RAILWAY_ENVIRONMENT_NAME='staging';
+    await request(app).get('/admin/commerce?canonical=1').expect('X-Admin-Generation','canonical');
+    await request(app).get('/admin/orders/KABC123').expect('X-Admin-Generation','canonical');
+    await request(app).get('/admin/pilotage?legacy=1').expect('X-Admin-Generation','legacy-1');
+  });
+  test.each([
     ['staging', 'staging', undefined],
     ['production', 'production', '1'],
     ['staging', 'production', '1'],

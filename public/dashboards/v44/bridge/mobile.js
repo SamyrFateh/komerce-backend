@@ -146,6 +146,11 @@
   html.km-mobile-physical #app :is(.card,.panel,.dispatch-meta) { min-width:0; overflow-wrap:anywhere; }
   html.km-mobile-physical #app :is(.dispatch-grid,.v34-dossier-flow) { grid-template-columns:minmax(0,1fr); }
   html.km-mobile-physical #app :is(.scannerbar input,.scannerbar select) { width:100%; min-width:0; }
+  html.km-mobile-physical #app [data-km-mobile-relay-scan] {
+    display:flex; align-items:center; justify-content:center;
+    width:100%; min-height:64px; margin:0 0 12px; padding:12px;
+    border-radius:12px; background:#16745f; color:#fff; font-weight:700;
+  }
   html.km-mobile-physical [data-km-mobile-po-picker] { display:grid; gap:4px; padding:8px 0; }
   html.km-mobile-physical [data-km-mobile-po-picker] select { width:100%; min-width:0; max-width:100%; min-height:44px; }
 }
@@ -272,6 +277,7 @@
       b.addEventListener('click',action || (() => select(key)));
       return b;
     }
+    const openScanner = () => root.open('/scan/index.html','_blank','noopener');
     function refresh() {
       if (!media.matches) return;
       const state = model(groups(), destinations, actor, home);
@@ -287,7 +293,7 @@
       bar.replaceChildren(button(state.landing,'Accueil','home',null,selected === state.landing));
       const scan = scannerAllowed(actor, destinations);
       for (const key of state.quick.slice(0, scan ? 1 : 2)) bar.append(button(key,label(key),key,null,key === selected));
-      if (scan) bar.append(button(null,'Scanner','scanner',() => root.open('/scan/index.html','_blank','noopener')));
+      if (scan) bar.append(button(null,'Scanner','scanner',openScanner));
       menuButton = button(null,'Menu','menu',() => {
         if (!dialog.open) dialog.showModal();
         menuButton.setAttribute('aria-expanded','true');
@@ -324,7 +330,7 @@
       for (const wrapper of doc.querySelectorAll('[data-km-mobile-table-scroll]')) {
         wrapper.replaceWith(...wrapper.childNodes);
       }
-      doc.querySelectorAll('[data-km-mobile-po-picker]').forEach(node => node.remove());
+      doc.querySelectorAll('[data-km-mobile-po-picker], [data-km-mobile-relay-scan]').forEach(node => node.remove());
       doc.documentElement.classList.remove('km-mobile-components','km-mobile-physical');
       binding.style.remove();
       documents.delete(doc);
@@ -349,6 +355,17 @@
       function refreshPhysical() {
         tables();
         if (physical === 'hub') syncPoPicker(doc);
+        if (physical === 'relay' && scannerAllowed(actor, destinations)) {
+          const app = doc.getElementById('app');
+          if (app && !app.querySelector('[data-km-mobile-relay-scan]')) {
+            const scan = doc.createElement('button');
+            scan.type = 'button';
+            scan.textContent = 'Scanner une étiquette';
+            scan.dataset.kmMobileRelayScan = '';
+            scan.addEventListener('click',openScanner);
+            app.prepend(scan);
+          }
+        }
       }
       const observer = new MutationObserver(refreshPhysical);
       observer.observe(doc.body,{childList:true,subtree:true});
