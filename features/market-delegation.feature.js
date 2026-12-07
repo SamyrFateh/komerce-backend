@@ -138,6 +138,7 @@ module.exports = {
       'migrations/212_market_delegation_execution_ceiling.sql',
       'migrations/390_retire_mark_ordered_capability.sql',
       'migrations/457_on_demand_conversations.sql',
+      'migrations/467_e2e_recette_grants.sql',
     ],
     config: [
       'config/market-delegation-capabilities.js',
@@ -200,6 +201,7 @@ module.exports = {
       'tests/unit/market-delegation-p0.test.js',
       'tests/unit/market-delegation-audit-market.test.js',
       'tests/unit/market-delegation-operating-governance.test.js',
+      'tests/unit/e2e-recette-grants-migration.test.js',
       'tests/unit/market-delegation-provisioning-writers.test.js',
       'tests/unit/market-lifecycle-authorization.test.js',
       'tests/unit/capability-registry-effect.test.js',
