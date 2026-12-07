@@ -38,4 +38,20 @@ async function nativePack(frame,page,group){
  await nativeDossier(frame,page,'pack:'+group);
  await frame.locator('[data-do="new-box"]').waitFor({state:'visible',timeout:20000});
 }
-module.exports={manualScan,nativeDossier,nativePack};
+// The physical gesture is identical for M01 and M06; the scenario only sets quantity.
+// Validate the exact QR population before any article scan.
+function articleScanPlan({quantity,allocationId,aliases,labels}){
+ check(Number.isSafeInteger(quantity)&&quantity>0&&Array.isArray(aliases)&&aliases.length===quantity&&
+  new Set(aliases).size===quantity,'G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
+ const matching=labels.filter(l=>l.allocation_id===allocationId);
+ check(matching.length===quantity,'G6_KOMBOX_V44_ARTICLE_LABEL_PG_COUNT');
+ const plan=aliases.map(alias=>{
+  const hits=matching.filter(l=>l.short_alias===alias);
+  check(hits.length===1&&/^KQ1_[A-F0-9]{32}$/.test(hits[0].qr_value||'')&&
+   typeof hits[0].label_id==='string'&&hits[0].label_id.length>0,'G6_KOMBOX_V44_ARTICLE_QR');
+  return Object.freeze({alias,qr:hits[0].qr_value,label_id:hits[0].label_id});
+ });
+ check(new Set(plan.map(l=>l.qr)).size===quantity&&new Set(plan.map(l=>l.label_id)).size===quantity,'G6_KOMBOX_V44_DUPLICATE_ARTICLE_QR');
+ return Object.freeze(plan);
+}
+module.exports={manualScan,nativeDossier,nativePack,articleScanPlan};

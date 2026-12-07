@@ -34,3 +34,20 @@ describe('G6 M06 direct COMBOX plan',()=>{
    .toThrow('G6_M06_COMBOX_ALREADY_STARTED');
  });
 });
+
+const {articleScanPlan}=require('../../scripts/recette/v44-r1-browser-controls');
+describe('Golden native V44 article QR population',()=>{
+ const labels=[1,2,3].map(n=>({allocation_id:'alloc',short_alias:'A'+n,label_id:'id'+n,qr_value:'KQ1_'+String(n).repeat(32)}));
+ test.each([1,3])('same scan plan for %i units',quantity=>{
+  const selected=labels.slice(0,quantity);
+  expect(articleScanPlan({quantity,allocationId:'alloc',aliases:selected.map(l=>l.short_alias),labels:selected})).toHaveLength(quantity);
+ });
+ test('rejects duplicate QR, duplicate label ID, missing units and foreign allocations',()=>{
+  const args={quantity:3,allocationId:'alloc',aliases:['A1','A2','A3'],labels};
+  expect(()=>articleScanPlan({...args,aliases:['A1','A1','A3']})).toThrow('G6_KOMBOX_V44_ARTICLE_LABEL_COUNT');
+  expect(()=>articleScanPlan({...args,labels:labels.slice(0,2)})).toThrow('G6_KOMBOX_V44_ARTICLE_LABEL_PG_COUNT');
+  expect(()=>articleScanPlan({...args,labels:[labels[0],{...labels[1],qr_value:labels[0].qr_value},labels[2]]})).toThrow('G6_KOMBOX_V44_DUPLICATE_ARTICLE_QR');
+  expect(()=>articleScanPlan({...args,labels:[labels[0],{...labels[1],label_id:labels[0].label_id},labels[2]]})).toThrow('G6_KOMBOX_V44_DUPLICATE_ARTICLE_QR');
+  expect(()=>articleScanPlan({...args,labels:[labels[0],{...labels[1],allocation_id:'foreign'},labels[2]]})).toThrow('G6_KOMBOX_V44_ARTICLE_LABEL_PG_COUNT');
+ });
+});
