@@ -28,8 +28,52 @@
     return { menu, landing, quick };
   }
 
+  // Only V44-owned, same-origin consultation workspaces; physical posts remain M3.
+  const consultation = new Set(['orders','clients','action','ops','purchase','catalog','stock',
+    'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
+  function workspacePath(key, pathname) {
+    return consultation.has(key) && pathname === '/dashboards/v43/' +
+      (key === 'cash' ? 'finance' : key) + '/index.html';
+  }
+
+  const componentCss = `
+@media (max-width:767px) {
+  html.km-mobile-components :is(main, #app) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.tabs,.v4-period,.cg-row,.sl-row,.km-compact-context,.cc-filters) {
+    flex-wrap:wrap; gap:8px; min-width:0;
+  }
+  html.km-mobile-components :is(main, #app) :is(.heading,.toolbar,.cc-filters) > * { min-width:0; max-width:100%; }
+  html.km-mobile-components :is(main, #app) :is(.columns,.record-grid,.record-summary,.record-facts,.preview-layout,.mission-strip,.v4-period-pair,.sl-two,.sl-source-grid,.cg-layout,.cg-field-grid,.cg-facts,.cg-tax,.mk43 .split,.mk43 .fields,.mk43 .facts) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  html.km-mobile-components :is(main, #app) :is(.grid,.v4-pilot .grid,.sl-metrics,.cg-metrics,.mk43 .metrics) {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  }
+  html.km-mobile-components :is(main, #app) :is(.panel,.card,.sheet,.cg-panel,.sl-metric,.cg-metric) {
+    min-width:0; max-width:100%; overflow-wrap:anywhere;
+  }
+  html.km-mobile-components :is(main, #app) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea) {
+    min-height:44px; max-width:100%; box-sizing:border-box;
+  }
+  html.km-mobile-components :is(main, #app) :is(button,select) { white-space:normal; }
+  html.km-mobile-components :is(main, #app) :is(.toolbar input,.cc-filter input,.cc-filter select,.v4-form textarea) {
+    width:100%; min-width:0; max-width:100%;
+  }
+  html.km-mobile-components :is(main, #app) :is(.cc-filters,.v4-form) label { min-width:0; max-width:100%; }
+  html.km-mobile-components :is(main, #app) .cc-filters > label { flex:1 1 100%; }
+  html.km-mobile-components :is(main, #app) :is(.table,table) { max-width:100%; }
+  /* Preserve table semantics, every column and native row actions; scroll complex tables locally. */
+  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll {
+    max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
+  }
+  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table { width:100%; }
+  html.km-mobile-components :is(main, #app) :is(img,canvas,svg) { max-width:100%; }
+  html.km-mobile-components :is(main, #app) :focus-visible { outline:2px solid #16745f; outline-offset:2px; }
+}
+`;
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model };
+    module.exports = { model, workspacePath, componentCss };
     return;
   }
 
@@ -199,17 +243,77 @@
         document.documentElement.style.setProperty('--km-shell-height',header.getBoundingClientRect().height + 'px');
       }
     }
+    const frameBindings = new WeakSet();
+    const documents = new Map();
+    function unmountComponents(doc) {
+      const binding = documents.get(doc);
+      if (!binding) return;
+      binding.observer.disconnect();
+      for (const wrapper of doc.querySelectorAll('[data-km-mobile-table-scroll]')) {
+        wrapper.replaceWith(...wrapper.childNodes);
+      }
+      doc.documentElement.classList.remove('km-mobile-components');
+      binding.style.remove();
+      documents.delete(doc);
+    }
+    function mountComponents(doc) {
+      if (!doc?.head || !doc.body || documents.has(doc)) return;
+      const style = doc.createElement('style');
+      style.textContent = componentCss;
+      doc.head.append(style);
+      doc.documentElement.classList.add('km-mobile-components');
+      function tables() {
+        for (const table of doc.querySelectorAll('main table, #app table')) {
+          if (table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
+          const wrapper = doc.createElement('div');
+          wrapper.className = 'km-mobile-table-scroll';
+          wrapper.dataset.kmMobileTableScroll = '';
+          table.before(wrapper);
+          wrapper.append(table);
+        }
+      }
+      const observer = new MutationObserver(tables);
+      observer.observe(doc.body,{childList:true,subtree:true});
+      documents.set(doc,{style,observer});
+      tables();
+    }
+    function syncComponents() {
+      const active = media.matches && document.body.classList.contains('km-mobile-m1');
+      const keep = new Set();
+      if (active) {
+        keep.add(document);
+        mountComponents(document);
+        for (const frame of document.querySelectorAll('#main > [data-v44-workspace] > iframe')) {
+          if (!frameBindings.has(frame)) {
+            frameBindings.add(frame);
+            frame.addEventListener('load',syncComponents);
+          }
+          try {
+            const doc = frame.contentDocument;
+            const key = frame.parentElement.dataset.v44Workspace;
+            if (doc && doc.location.origin === location.origin && workspacePath(key,doc.location.pathname)) {
+              keep.add(doc);
+              mountComponents(doc);
+            }
+          } catch { /* No access to a non-same-origin document. */ }
+        }
+      }
+      for (const doc of documents.keys()) if (!keep.has(doc)) unmountComponents(doc);
+    }
     function layout() {
       if (!media.matches) {
         if (dialog.open) dialog.close();
         document.body.classList.remove('km-mobile-m1');
         document.documentElement.style.setProperty('--km-shell-height',(header.getBoundingClientRect().height + nav.getBoundingClientRect().height) + 'px');
+        syncComponents();
         return;
       }
       refresh();
       height();
+      syncComponents();
     }
     new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
+    new MutationObserver(syncComponents).observe(document.getElementById('main'),{childList:true});
     new ResizeObserver(height).observe(header);
     media.addEventListener('change',layout);
     layout();
