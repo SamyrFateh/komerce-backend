@@ -1,0 +1,234 @@
+name: V44 mobile Chromium visual proof
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/staging-v44-mobile-readonly.yml
+  issues:
+    types: [opened]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v44-mobile-readonly
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] v44-mobile-readonly'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      EXPECTED_DEPLOY_SHA: 8c0a7ef4244acb9526584f66f285f3aaf612403a
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_MARKET_OPERATOR_KM_EMAIL: ${{ secrets.E2E_MARKET_OPERATOR_KM_EMAIL }}
+      E2E_MARKET_OPERATOR_KM_PASSWORD: ${{ secrets.E2E_MARKET_OPERATOR_KM_PASSWORD }}
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+      E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Capture actual staging V44, no business write
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const { chromium } = require('playwright');
+          const db = require('./db');
+          const { confirmTarget } = require('./scripts/recette/target-guard');
+          const origin = process.env.STAGING_BASE_URL;
+          const expected = process.env.EXPECTED_DEPLOY_SHA;
+          const out = 'v44-mobile-proof';
+          fs.mkdirSync(out,{recursive:true});
+          const report = {sha:expected, run_id:process.env.GITHUB_RUN_ID, business_actions:false,
+            browser_write_methods_blocked:true, captures:[], failures:[]};
+          const profiles = [
+            ['admin','ADMIN',['orders','hub','shipping','relay']],
+            ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
+            ['agent_hub','AGENT_HUB',['hub']],
+            ['agent_transitaire','AGENT_TRANSITAIRE',['shipping']],
+            ['agent_relais','AGENT_RELAIS',['relay']],
+          ];
+          async function version() {
+            const r = await fetch(origin+'/health/version',{signal:AbortSignal.timeout(10000)});
+            assert.equal(r.status,200);
+            assert.equal((await r.json()).commit,expected,'STAGING_SHA_MISMATCH');
+          }
+          async function settle(page) {
+            await page.waitForTimeout(600);
+            for(const f of page.frames()) {
+              if(f===page.mainFrame()) continue;
+              await f.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>{});
+            }
+          }
+          async function measure(page) {
+            const top=await page.evaluate(()=>({
+              innerWidth:innerWidth,clientWidth:document.documentElement.clientWidth,
+              scrollWidth:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth),
+              viewport:visualViewport?.width,
+              mobile:document.body.classList.contains('km-mobile-m1'),
+              nav:!!document.querySelector('.km-mobile-bar')?.getClientRects().length &&
+                getComputedStyle(document.querySelector('.km-mobile-bar')).display!=='none',
+              page:typeof kmNavGroups==='function' ? String(window.location.hash || '') : '',
+              controls:[...document.querySelectorAll('.km-mobile-bar button')].map(b=>({
+                label:b.textContent.trim(),width:Math.round(b.getBoundingClientRect().width),
+                height:Math.round(b.getBoundingClientRect().height)}))
+            }));
+            const frames=[];
+            for(const f of page.frames()) {
+              if(f===page.mainFrame())continue;
+              try {
+                const visible=await (await f.frameElement()).isVisible();
+                if(!visible)continue;
+                frames.push(await f.evaluate(()=>({url:location.pathname,clientWidth:document.documentElement.clientWidth,
+                  scrollWidth:Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0),
+                  adapted:document.documentElement.classList.contains('km-mobile-components'),
+                  physical:document.documentElement.classList.contains('km-mobile-physical'),
+                  poPicker:!!document.querySelector('[data-km-mobile-po-picker]')})));
+              } catch {}
+            }
+            return {top,frames};
+          }
+          async function capture(page,name,meta) {
+            await settle(page);
+            await page.screenshot({path:out+'/'+name+'.png',animations:'disabled',timeout:15000});
+            const data=await measure(page);
+            report.captures.push({name,...meta,...data});
+            if(data.top.scrollWidth>data.top.clientWidth+2)
+              report.failures.push({name,code:'TOP_OVERFLOW',width:data.top.scrollWidth,viewport:data.top.clientWidth});
+            for(const f of data.frames)if(f.clientWidth>0&&f.scrollWidth>f.clientWidth+2)
+              report.failures.push({name,code:'FRAME_OVERFLOW',...f});
+            if(meta.mobile&&(!data.top.mobile||!data.top.nav))report.failures.push({name,code:'MOBILE_NAV_NOT_VISIBLE'});
+            if(!meta.mobile&&(data.top.mobile||data.top.nav))report.failures.push({name,code:'DESKTOP_CHANGED'});
+            if(meta.mobile&&data.top.controls.some(b=>b.height<44||b.width<44))
+              report.failures.push({name,code:'TOUCH_TARGET_TOO_SMALL'});
+          }
+          async function setup(browser,role,key) {
+            const email=process.env['E2E_'+key+'_EMAIL'],password=process.env['E2E_'+key+'_PASSWORD'];
+            assert.ok(email&&password,'MISSING_FIXTURE_CREDENTIALS');
+            const ctx=await browser.newContext({baseURL:origin,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+            const login=await ctx.request.post('/api/auth/login',{data:{email,password},headers:{Origin:origin}});
+            assert.equal(login.status(),200,'LOGIN_FAILED');
+            const response=await ctx.request.get('/api/market-delegation/session/capabilities');
+            assert.equal(response.status(),200);
+            const caps=await response.json();
+            assert.equal(caps.role,role,'ROLE_MISMATCH');
+            return {ctx,caps};
+          }
+          async function open(ctx,role) {
+            const page=await ctx.newPage();
+            page.on('pageerror',()=>report.failures.push({role,code:'PAGE_ERROR'}));
+            await page.route('**/*',async route=>{
+              const request=route.request(),url=new URL(request.url());
+              if(!['GET','HEAD','OPTIONS'].includes(request.method())) {
+                report.failures.push({role,code:'BROWSER_WRITE_BLOCKED',method:request.method(),path:url.pathname});
+                return route.abort();
+              }
+              if(url.origin!==origin&&['http:','https:'].includes(url.protocol)) return route.abort();
+              // Known legacy GET writer is excluded from a read-only visual campaign.
+              if(url.pathname==='/api/admin/economic/executive') return route.abort();
+              return route.continue();
+            });
+            const r=await page.goto('/admin',{waitUntil:'domcontentloaded',timeout:30000});
+            assert.equal(r.headers()['x-admin-generation'],'v44-r0','NOT_V44');
+            await page.locator('#v44-r0-curtain').waitFor({state:'detached',timeout:30000});
+            assert.ok(await page.locator('#role').isDisabled(),'ROLE_PREVIEW_VISIBLE');
+            return page;
+          }
+          async function menu(page) {
+            const button=page.locator('.km-mobile-bar').getByRole('button',{name:'Menu',exact:true});
+            await button.click({timeout:10000});
+            await page.locator('#km-mobile-menu[open]').waitFor();
+            return page.locator('#km-mobile-menu');
+          }
+          async function destinations(page,caps,role) {
+            const groups=await page.evaluate(()=>kmNavGroups().map(g=>({label:g.label,keys:g.keys.map(k=>({key:k,label:kmNavLabel(k)}))})));
+            const keys=groups.flatMap(g=>g.keys.map(k=>k.key));
+            assert.ok(keys.every(k=>caps.destinations.includes(k)),'UNAUTHORIZED_NAVIGATION');
+            const d=await menu(page);
+            const actual=await d.locator('.km-mobile-menu-list button').allTextContents();
+            const wanted=groups.flatMap(g=>g.keys.map(k=>k.label));
+            assert.deepEqual(actual.map(s=>s.trim()),wanted.map(s=>s.trim()),'MENU_DESTINATIONS_MISMATCH');
+            const missing=caps.destinations.filter(k=>!keys.includes(k));
+            if(missing.length)report.failures.push({role,code:'CAPABILITIES_NOT_IN_MENU',missing});
+            await capture(page,role+'-390-menu',{role,mobile:true});
+            await d.getByRole('button',{name:'Fermer',exact:true}).click();
+            return groups;
+          }
+          async function select(page,groups,key) {
+            const group=groups.find(g=>g.keys.some(k=>k.key===key));
+            if(!group)return false;
+            const d=await menu(page);
+            // Identify the canonical group by its own summary, avoiding ambiguous global labels.
+            const summaries=d.locator('summary');
+            const index=(await summaries.allTextContents()).findIndex(s=>s.trim()===group.label);
+            assert.ok(index>=0,'MISSING_GROUP');
+            const item=d.locator('details').nth(index);
+            if(!(await item.getAttribute('open')!==null))await item.locator('summary').click();
+            await item.getByRole('button',{name:group.keys.find(k=>k.key===key).label,exact:true}).click();
+            await d.waitFor({state:'hidden'});
+            return true;
+          }
+          (async()=>{
+            await version();
+            assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
+            const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
+            assert.equal(mode.default_transaction_read_only,'on');
+            const browser=await chromium.launch();
+            try {
+              for(const [role,key,targets] of profiles) {
+                let ctx;
+                try {
+                  const setupResult=await setup(browser,role,key);ctx=setupResult.ctx;
+                  const caps=setupResult.caps,page=await open(ctx,role);
+                  await page.locator('.km-mobile-bar').waitFor({state:'visible',timeout:20000});
+                  await capture(page,role+'-390-home',{role,mobile:true});
+                  const groups=await destinations(page,caps,role);
+                  for(const target of targets)if(await select(page,groups,target))
+                    await capture(page,role+'-390-'+target,{role,mobile:true,destination:target});
+                  if(role==='admin') {
+                    for(const width of [360,430,768,1024,1440]) {
+                      await page.setViewportSize({width,height:width>=768?900:844});
+                      await capture(page,role+'-'+width+'-resize',{role,mobile:width<768});
+                    }
+                    const desktop=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},storageState:await ctx.storageState()});
+                    try {
+                      const desk=await open(desktop,role);
+                      await capture(desk,role+'-1440-desktop',{role,mobile:false});
+                    } finally {await desktop.close();}
+                  }
+                } catch(e) {report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});}
+                finally {if(ctx)await ctx.close();}
+                await version();
+              }
+            } finally {await browser.close();}
+            assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
+          })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
+          .finally(async()=>{fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));await db.pool.end();});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-mobile-chromium-${{ github.run_id }}
+          path: v44-mobile-proof/
+          if-no-files-found: error
+          retention-days: 30
