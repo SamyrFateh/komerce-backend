@@ -87,6 +87,11 @@
     max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
   }
   html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table { width:100%; }
+  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
+    min-width:34rem;
+    overflow-wrap:normal;
+    word-break:normal;
+  }
   html.km-mobile-components :is(main, #app) :is(img,canvas,svg) { max-width:100%; }
   html.km-mobile-components :is(main, #app) :focus-visible { outline:2px solid #16745f; outline-offset:2px; }
 }
