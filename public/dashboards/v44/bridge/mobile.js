@@ -29,7 +29,7 @@
   }
 
   // Only V44-owned, same-origin consultation workspaces; physical posts remain M3.
-  const consultation = new Set(['orders','clients','action','ops','purchase','catalog','stock',
+  const consultation = new Set(['orders','clients','action','ops','purchase','sourcing','catalog','stock',
     'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
   function scannerAllowed(actor, destinations) {
     const required = { agent_hub:'hub', agent_relais:'relay', agent_transitaire:'shipping' };
