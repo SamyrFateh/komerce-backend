@@ -1,0 +1,81 @@
+name: V44 D1 consolidated logistics cash and dashboard proof
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: v44-parallel-dashboard-readonly
+  cancel-in-progress: false
+jobs:
+  campaign:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] v44-dashboard-d1-resume-815504dc' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      E2E_HUB_DIRECTOR_EMAIL: ${{ secrets.E2E_HUB_DIRECTOR_EMAIL }}
+      E2E_HUB_DIRECTOR_PASSWORD: ${{ secrets.E2E_HUB_DIRECTOR_PASSWORD }}
+      E2E_AGENT_HUB_EMAIL: ${{ secrets.E2E_AGENT_HUB_EMAIL }}
+      E2E_AGENT_HUB_PASSWORD: ${{ secrets.E2E_AGENT_HUB_PASSWORD }}
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      E2E_AGENT_TRANSITAIRE_EMAIL: ${{ secrets.E2E_AGENT_TRANSITAIRE_EMAIL }}
+      E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
+      E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
+      E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+      E2E_AGENT_RELAIS_KM_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_KM_EMAIL }}
+      E2E_AGENT_RELAIS_KM_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_KM_PASSWORD }}
+      E2E_AGENT_RELAIS_CM_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_CM_EMAIL }}
+      E2E_AGENT_RELAIS_CM_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CM_PASSWORD }}
+      E2E_AGENT_RELAIS_CG_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_CG_EMAIL }}
+      E2E_AGENT_RELAIS_CG_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_CG_PASSWORD }}
+      E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+      E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
+      D1_ISSUE_TITLE: ${{ github.event.issue.title }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --check scripts/recette/v44-dashboard-d1-consolidated.js
+      - run: npm ci --ignore-scripts
+      - name: Run consolidated business paths
+        id: business
+        continue-on-error: true
+        run: node scripts/recette/v44-dashboard-d1-consolidated.js
+      - run: npx playwright install --with-deps chromium
+      - name: Read-only PG API V44 checks on resulting state
+        id: readers
+        continue-on-error: true
+        run: |
+          rc=0
+          for lot in operations finance pilotage positive; do
+            node scripts/recette/v44-dashboard-parallel-readonly.js "$lot" || rc=1
+          done
+          exit "$rc"
+      - name: Consolidated verdict
+        if: always()
+        run: |
+          test "${{ steps.business.outcome }}" = success
+          test "${{ steps.readers.outcome }}" = success
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-d1-consolidated-${{ github.run_id }}
+          path: |
+            v44-d1-consolidated.json
+            v44-dashboard-*.json
+          if-no-files-found: error
+          retention-days: 30
