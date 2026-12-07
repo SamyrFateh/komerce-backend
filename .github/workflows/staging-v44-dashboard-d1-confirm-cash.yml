@@ -1,0 +1,45 @@
+name: V44 D1 confirm five staging cash orders
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: v44-parallel-dashboard-readonly
+  cancel-in-progress: false
+jobs:
+  cash:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] v44-dashboard-d1-confirm-cash' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      D1_ISSUE_TITLE: ${{ github.event.issue.title }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --check scripts/recette/v44-dashboard-d1-confirm-cash.js
+      - run: npm ci --ignore-scripts
+      - run: node scripts/recette/v44-dashboard-d1-confirm-cash.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v44-d1-cash-${{ github.run_id }}
+          path: v44-d1-cash.json
+          if-no-files-found: error
+          retention-days: 30
