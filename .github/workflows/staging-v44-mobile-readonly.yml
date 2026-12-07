@@ -1,12 +1,13 @@
 name: V44 mobile Chromium visual proof
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/staging-v44-mobile-readonly.yml
   issues:
     types: [opened]
   workflow_dispatch:
+    inputs:
+      runtime_sha:
+        description: Exact staging commit to verify
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -17,7 +18,7 @@ jobs:
     if: >-
       github.repository == 'SamyrFateh/komerce-backend' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.issue.user.login == github.repository_owner &&
       github.event.issue.title == '[staging-op] v44-mobile-readonly'))
     runs-on: ubuntu-24.04
@@ -27,7 +28,7 @@ jobs:
       KOMERCE_ENV: staging
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
-      EXPECTED_DEPLOY_SHA: 8c0a7ef4244acb9526584f66f285f3aaf612403a
+      EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -56,7 +57,7 @@ jobs:
           const db = require('./db');
           const { confirmTarget } = require('./scripts/recette/target-guard');
           const origin = process.env.STAGING_BASE_URL;
-          const expected = process.env.EXPECTED_DEPLOY_SHA;
+          const expected = process.env.EXPECTED_DEPLOY_SHA.trim();
           const out = 'v44-mobile-proof';
           fs.mkdirSync(out,{recursive:true});
           const report = {sha:expected, run_id:process.env.GITHUB_RUN_ID, business_actions:false,
@@ -189,6 +190,7 @@ jobs:
             return true;
           }
           (async()=>{
+            assert.match(expected, /^[0-9a-f]{40}$/, 'EXPECTED_EXACT_STAGING_SHA');
             await version();
             assert.ok((await confirmTarget({db})).confirmed,'STAGING_DB_IDENTITY');
             const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
@@ -203,8 +205,27 @@ jobs:
                   await page.locator('.km-mobile-bar').waitFor({state:'visible',timeout:20000});
                   await capture(page,role+'-390-home',{role,mobile:true});
                   const groups=await destinations(page,caps,role);
-                  for(const target of targets)if(await select(page,groups,target))
+                  const market = page.locator('#market');
+                  if (await market.isVisible() && await market.isEnabled() &&
+                      await market.locator('option[value="KM"]:not([disabled])').count()) {
+                    await market.selectOption('KM');
+                  }
+                  for(const target of targets) {
+                    if(!(await select(page,groups,target))) {
+                      report.failures.push({role,target,code:'EXPECTED_DESTINATION_MISSING'});
+                      continue;
+                    }
+                    if (role === 'agent_hub' && target === 'hub' || role === 'agent_relais' && target === 'relay') {
+                      const post = page.frameLocator('iframe[data-v44-mobile-post="'+target+'"]');
+                      const body = target === 'relay' ? post.getByRole('button',{name:'Scanner une étiquette',exact:true}) : post.locator('#app').filter({hasText:/\S/});
+                      try {
+                        await body.waitFor({state:'visible',timeout:12000});
+                      } catch {
+                        report.failures.push({role,target,code:'OPERATIONAL_POST_NOT_READY'});
+                      }
+                    }
                     await capture(page,role+'-390-'+target,{role,mobile:true,destination:target});
+                  }
                   if(role==='admin') {
                     for(const width of [360,430,768,1024,1440]) {
                       await page.setViewportSize({width,height:width>=768?900:844});
