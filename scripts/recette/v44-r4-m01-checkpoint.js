@@ -422,8 +422,7 @@ async function transportSnapshot({ db, checkpoint, page, url, actorId, hubProof,
     (api.shipment.customs_shipment_id ?? null) === (extension?.customsId ?? null) &&
     Object.keys(tracking).every(k => api.shipment[k] === shipment[k]) &&
     api.hub_units?.length === 1 && unit.unit_id === checkpoint.box_id && unit.reference === checkpoint.box_ref &&
-    unit.state === 'DISPATCHED' && unit.contents?.length === 1 && unit.contents[0].order_ref === reference &&
-    unit.contents[0].purchase_order_id === checkpoint.po_id && unit.contents[0].quantity === 1 &&
+    unit.state === 'DISPATCHED' && unit.contents?.length === goldenQuantity(checkpoint) && unit.contents.every(line=>line.order_ref===reference&&line.purchase_order_id===checkpoint.po_id&&line.quantity===1&&line.purchase_line_id===unit.contents[0].purchase_line_id&&line.product_sku_id===unit.contents[0].product_sku_id) &&
     api.box_journey.boxes.length === 1 && box.unit_id === checkpoint.box_id && box.reference === checkpoint.box_ref &&
     box.status?.key === status && box.proofs?.length === custody.length &&
     box.proofs.every((p,i) => p.event_type === custody[i].event_type && p.actor_id === custody[i].actor_id &&
@@ -613,8 +612,9 @@ async function main(env = process.env) {
     env.EXPECTED_RAILWAY_ENVIRONMENT === 'staging' && env.STAGING_BASE_URL === BASE &&
     ['M01','M06'].includes(env.G6_CANONICAL_SCENARIO) && env.G6_TARGET_MARKET === 'KM' && SHA.test(env.E2E_EXPECTED_DEPLOY_SHA || '') &&
     (fresh && env.GITHUB_EVENT_NAME === 'issues' && env.GITHUB_RUN_ATTEMPT === '1' &&
-      (env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA || env.G6_V44_R4_RUNTIME_EQUIVALENT === '1') && env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-'+env.G6_CANONICAL_SCENARIO+'-KM ') &&
-      require('./v44-r4-run-phase').plan(env.R4_ISSUE_TITLE).includes(mode)),
+      (env.GITHUB_SHA === env.E2E_EXPECTED_DEPLOY_SHA || env.G6_V44_R4_RUNTIME_EQUIVALENT === '1') && (env.G6_CANONICAL_SCENARIO==='M06'&&env.R4_ISSUE_TITLE===require('./canonical/m06-staging-rehearsal-inputs').NATIVE_TITLE
+        ? require('./v44-r4-run-phase').nativeM06Mode(env,mode)
+        : env.R4_ISSUE_TITLE?.startsWith('[staging-op] v44-r4-fresh-'+env.G6_CANONICAL_SCENARIO+'-KM ') && require('./v44-r4-run-phase').plan(env.R4_ISSUE_TITLE).includes(mode))),
     'V44_R4_OWNER_STAGING_GUARD');
   const proofRef = env.G6_V44_R4_PROOF_REF;
   const transfer = mode === 'transition-handover';

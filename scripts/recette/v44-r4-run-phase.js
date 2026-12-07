@@ -36,6 +36,11 @@ function plan(title){
  check(MODES.includes(phase),'MODE_INVALID');
  return [phase];
 }
+function nativeM06Mode(env,mode){
+ const f=require('./canonical/m06-staging-rehearsal-inputs');
+ if(env.G6_V44_M06_NATIVE!=='1'||env.R4_ISSUE_TITLE!==f.NATIVE_TITLE||!['qualify',...LOGISTICS.slice(1),'pickup'].includes(mode))return false;
+ f.assertRehearsalInputs(env);return true;
+}
 function proofFor(mode,env){
  return {'scan-handover':env.G6_V44_R4_SCAN_PROOF_REF,'transition-handover':env.G6_V44_R4_HANDOFF_PROOF_REF,
  'carrier-accept':env.G6_V44_R4_ACCEPTED_PROOF_REF}[mode];
@@ -196,4 +201,4 @@ function main(env=process.env){
 if(require.main===module){
  try{main()}catch(e){console.error(/^V44_R4_[A-Z0-9_]+$/.test(e.message)?e.message:'V44_R4_PHASE_STOP_RECONCILE');process.exitCode=1}
 }
-module.exports={plan,verdict,validateProof,MODES,FRESH_PREFIX,freshScope,validateResume};
+module.exports={plan,verdict,validateProof,MODES,FRESH_PREFIX,freshScope,validateResume,nativeM06Mode};

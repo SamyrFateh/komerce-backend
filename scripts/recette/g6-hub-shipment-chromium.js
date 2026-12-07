@@ -293,11 +293,11 @@ async function nativeDeparture(actor,before,placementIds){
  const {nativeHub,dossier,manualScan,nativePack,nativeDossier}=require('./g6-hub-kombox-direct-chromium');
  const page=actor.page,frame=await nativeHub(page);
  const d=await dossier(page),boxes=d.boxes.filter(x=>x.unit_id===BOX&&x.reference===BOXREF&&x.state==='PACKED');
- check(boxes.length===1&&!boxes[0].shipment_ref&&boxes[0].contents?.length===1,'G6_SHIPMENT_V44_API_BOX_PRECONDITION');
+ check(boxes.length===1&&!boxes[0].shipment_ref&&boxes[0].contents?.length>=1,'G6_SHIPMENT_V44_API_BOX_PRECONDITION');
  const line=boxes[0].contents[0],relay=line.relais_code,rail=line.effective_transport_rail;
  check(rail===require('../../services/hub-combox-destination-guard').effectiveRail(line.requested_transport_rail),'G6_SHIPMENT_V44_EFFECTIVE_RAIL_MISMATCH');
  const mode={SEA_STANDARD:'SEA',AIR_EXPRESS:'AIR'}[rail];
- check(line.allocation_id===ALLOCATION&&Number(line.qty)===(M06?3:1)&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
+ check(boxes[0].contents.every(x=>x.allocation_id===ALLOCATION&&x.relais_code===relay&&x.effective_transport_rail===rail&&Number(x.qty)>0)&&boxes[0].contents.reduce((sum,x)=>sum+Number(x.qty),0)===(M06?3:1)&&!!mode&&/^[A-Z0-9_-]+$/i.test(relay||''),'G6_SHIPMENT_V44_GROUP_LINEAGE');
  const group=[MK.code,relay,mode].join('|');
  const labels=(await db.query("SELECT qr_value FROM hub_scan_labels WHERE physical_unit_id=$1 AND target_type='COMBOX'",[BOX])).rows;
  check(labels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'G6_SHIPMENT_V44_FINAL_LABEL');

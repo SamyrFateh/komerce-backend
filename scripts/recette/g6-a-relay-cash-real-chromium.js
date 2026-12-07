@@ -248,7 +248,7 @@ async function cashByUI(code,o,actor){
     process.env.STAGING_BASE_URL===BASE&&
     !!process.env.E2E_ADMIN_EMAIL&&!!process.env.E2E_ADMIN_PASSWORD&&
     !!process.env.E2E_EXPECTED_DEPLOY_SHA,'G6_A_OWNER_STAGING_GUARD');
-  if(V44)check(process.env.GITHUB_RUN_ATTEMPT==='1'&&process.env.G6_CANONICAL_SCENARIO==='M01'&&
+  if(V44)check(process.env.GITHUB_RUN_ATTEMPT==='1'&&['M01','M06'].includes(process.env.G6_CANONICAL_SCENARIO)&&
     Object.keys(REFS).length===1&&REFS.KM===process.env.G6_CANONICAL_ORDER_REFERENCE&&REFS.KM!=='KZSJS56',
     'G6_V44_CASH_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env:process.env});

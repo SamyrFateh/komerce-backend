@@ -39,7 +39,7 @@ async function liveSessions(db,buyerId,relaisId){
 function fixtureAllowed(env,checkpoint=null){
  const fresh=!!env.G6_V44_R4_FRESH_CHECKPOINT;
  const scenario=env.G6_CANONICAL_SCENARIO||'M01';
- const nativeM06=scenario==='M06'&&checkpoint?.scenario_id==='M06'&&checkpoint.quantity===3&&env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M06-KM pickup';
+ const nativeM06=scenario==='M06'&&checkpoint?.scenario_id==='M06'&&checkpoint.quantity===3&&(env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M06-KM pickup'||require('./v44-r4-run-phase').nativeM06Mode(env,'pickup'));
  const scoped=fresh ? (nativeM06||scenario==='M01'&&(env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup'||recoveryAllowed(env,checkpoint))) &&
   checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
   checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
