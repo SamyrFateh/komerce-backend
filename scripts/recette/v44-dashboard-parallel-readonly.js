@@ -113,7 +113,24 @@ async function finance(ctx,page,scopes){
  }
  const eco=await open(page,'Gestion','Prix & économie','eco');
  await check('eco.group_budget_by_center','GROUP',async out=>{
-  await eco.locator('#scope').waitFor();
+  // The select exists in the static HTML before capabilities and cost centers
+  // are loaded. Wait for the real, authorized default; never force the value.
+  await page.waitForFunction(()=>{
+   const d=document.querySelector('[data-v44-workspace="eco"] iframe')?.contentDocument;
+   const scope=d?.querySelector('#scope'),period=d?.querySelector('#period');
+   return scope?.value==='GROUP'&&[...scope.options].some(o=>o.value==='GROUP'&&!o.disabled)
+    &&/^\d{4}-\d{2}-01$/.test(period?.value||'')
+    &&Boolean(d.querySelector('#tabs [data-act="tab:Centres de coûts"]'));
+  },null,{timeout:20000}).catch(async e=>{
+   out.initialization=await page.evaluate(()=>{
+    const d=document.querySelector('[data-v44-workspace="eco"] iframe')?.contentDocument;
+    return {scope:d?.querySelector('#scope')?.value||null,period:d?.querySelector('#period')?.value||null,
+     options:[...(d?.querySelector('#scope')?.options||[])].map(o=>o.value),
+     denied:Boolean(d?.querySelector('[data-v43-denied]')),
+     heading:d?.querySelector('main h2')?.textContent?.trim()||null};
+   });
+   throw new Error('ECO_GROUP_NOT_READY: '+e.message);
+  });
   assert.equal(await eco.locator('#scope').inputValue(),'GROUP','ECO_GROUP_NOT_SELECTED');
   const period=await eco.locator('#period').inputValue();assert.match(period,/^\d{4}-\d{2}-01$/);
   const read=()=>rows("SELECT c.code,c.label,p.id AS post_id,b.amount_eur::text AS budget FROM economic_cost_centers c LEFT JOIN economic_cost_posts p ON p.center_id=c.id LEFT JOIN LATERAL (SELECT amount_eur FROM economic_cost_budget_revisions WHERE post_id=p.id AND period_start=$1::date ORDER BY revision DESC LIMIT 1) b ON true WHERE c.market_id IS NULL ORDER BY c.code,p.id",[period]);
