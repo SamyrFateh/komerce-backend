@@ -36,4 +36,6 @@ router.get('/session/capabilities', authenticate, async (req, res, next) => {
   }
 });
 
+router.use('/recette', require('./e2e-recette'));
+
 module.exports = router;

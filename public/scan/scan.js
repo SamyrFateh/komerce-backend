@@ -171,3 +171,79 @@
   window.addEventListener('pagehide',()=>{forget();});
   controls();
 })();
+
+// Recipe uses the ordinary authenticated browser session, never a scanner bearer or actor token.
+// A missing grant/flag hides this panel; the normal scanner is unchanged.
+(()=>{
+  const root=document.getElementById('e2e-recette');
+  if(!root)return;
+  const api='/api/market-delegation/recette';
+  const $=id=>document.getElementById(id);
+  let snapshot=null,busy=false;
+  async function req(path,body){
+    const res=await fetch(api+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
+      redirect:'error',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},
+      ...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.code||'Opération refusée');
+    return result;
+  }
+  function feedback(t){$('e2e-feedback').textContent=t;}
+  function option(select,value,label){
+    const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);
+  }
+  function button(label,fn){
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>run(fn));return b;
+  }
+  async function refresh(){
+    snapshot=await req('/context');
+    root.hidden=false;
+    const market=$('e2e-market'),old=market.value;
+    market.replaceChildren();for(const m of snapshot.markets)option(market,m,m);
+    if(snapshot.markets.includes(old))market.value=old;
+    $('e2e-requests').replaceChildren();const grants=$('e2e-grant'),saved=grants.value;
+    grants.replaceChildren();option(grants,'','Choisir une habilitation');
+    for(const r of snapshot.requests){
+      const section=document.createElement('section'),p=document.createElement('p');
+      p.textContent=r.market+' · '+r.shipment+' · '+r.simulation_scope+' · '+r.reason+' · testeur '+r.operator_id;
+      section.append(p);
+      if(!r.grant_id&&snapshot.role==='admin')section.append(button('Approuver',()=>req('/requests/'+r.id+'/approve',{})));
+      if(r.grant_id&&!r.revoked_at&&new Date(r.expires_at)>new Date()){
+        section.append(document.createTextNode('Actif jusqu’au '+new Date(r.expires_at).toLocaleString('fr-FR')+' '));
+        section.append(button('Terminer la session E2E',()=>req('/grants/'+r.grant_id+'/revoke',{})));
+        if(r.own_session)option(grants,r.grant_id,r.market+' · '+r.shipment+' · '+r.simulation_scope);
+      }else if(r.grant_id)section.append(document.createTextNode('Terminé ou expiré'));
+      else section.append(document.createTextNode('En attente d’approbation'));
+      $('e2e-requests').append(section);
+    }
+    if([...grants.options].some(o=>o.value===saved))grants.value=saved;
+    $('e2e-act').hidden=grants.options.length<2;
+  }
+  async function run(fn){
+    if(busy)return;busy=true;
+    for(const b of root.querySelectorAll('button'))b.disabled=true;
+    try{const result=await fn();feedback('Confirmé par le serveur'+(result?.stage?' · '+result.stage:''));await refresh();}
+    catch(e){feedback(e.message);try{await refresh();}catch{}}
+    finally{busy=false;for(const b of root.querySelectorAll('button'))b.disabled=false;}
+  }
+  $('e2e-refresh').addEventListener('click',()=>run(refresh));
+  $('e2e-request').addEventListener('submit',e=>{e.preventDefault();run(()=>req('/requests',{
+    market:$('e2e-market').value,shipment:$('e2e-shipment').value.trim(),simulation_scope:$('e2e-scope').value.trim(),
+    reason:$('e2e-reason').value.trim()}));});
+  function actionFields(){
+    const a=$('e2e-action').value;
+    $('e2e-code-field').hidden=!/^[A-Z_]+$/.test(a);
+    $('e2e-transfer').hidden=a!=='handed_over';
+    $('e2e-seal-field').hidden=!['CARRIER_DEPARTED','in_transit'].includes(a);
+  }
+  $('e2e-action').addEventListener('change',actionFields);actionFields();
+  $('e2e-act').addEventListener('submit',e=>{
+    e.preventDefault();if(!window.confirm('Confirmer le geste physique de recette sur ce dossier ?'))return;
+    const action=$('e2e-action').value,b={grant_id:$('e2e-grant').value,action,proof_ref:$('e2e-proof').value.trim(),confirmed:true};
+    if(/^[A-Z_]+$/.test(action))b.code=$('e2e-code').value.trim();
+    if(action==='handed_over'){b.forwarder_name=$('e2e-forwarder').value.trim();b.transport_mode=$('e2e-transport').value;}
+    if(['CARRIER_DEPARTED','in_transit'].includes(action))b.container_sealed=$('e2e-seal').checked;
+    run(async()=>{const result=await req('/actions',b);$('e2e-code').value='';return result;});
+  });
+  refresh().catch(()=>{root.hidden=true;});
+})();

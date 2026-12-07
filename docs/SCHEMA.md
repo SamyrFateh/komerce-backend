@@ -1115,3 +1115,13 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 `finance_operation_closures` conserve la clé terminale d’une opération, sans mutation monétaire : clé primaire `(namespace, operation_key)`, acteur `actor_id` (FK `users`), marché `market_id` (FK `markets`), affectation `assignment_id` (FK `market_operating_assignments`), action, requête JSON objet, `closed_at` et `outcome` (`CLOSED` ou `RECORDED`, ce dernier réservé aux factures Hub). Les contraintes bornent les combinaisons namespace/action, les clés et leur périmètre ; les FK sont restrictives. Le trigger `guard_finance_operation_closure` interdit UPDATE et DELETE. Schéma additif visé, non attesté live ; vérifier après déploiement. Aucun nouveau mouvement financier créé par cette migration.
 <!-- /schema-pending -->
+
+<!-- schema-pending: e2e_recette_grants (migration 467, intended_migration_schema; non vérifié live) -->
+### Habilitations temporaires E2E (migration 467)
+
+`e2e_recette_grants` conserve le testeur, rôle au grant, administrateur accordant, marché, membership pour responsable marché, JTI de session parent (jamais le jeton), simulation_scope, motif, date d'émission et expiration bornée à 8h. Historique non supprimable ; unique modification autorisée : révocation définitive avec auteur, date et motif. Aucun bootstrap ni accès runtime ; les futurs writers doivent vérifier environnement staging, droits vivants, expiration, session et périmètre des objets dans leur transaction. Aucun changement de tables métier existantes.
+<!-- /schema-pending -->
+
+<!-- schema-pending: e2e_recette_requests, e2e_recette_action_audit (migration 468, intended_migration_schema; non vérifié live) -->
+Demandes liées à une session canonique, un marché, une expédition et un scope simulé. Approbation unique par grant. Journal append-only de l'opérateur réel et de l'acteur fixture, résultat canonique dans la même transaction. Aucun token ni code scanné stocké dans ces tables.
+<!-- /schema-pending -->
