@@ -129,6 +129,28 @@ function mountHtmlRoutes(app, rootDir, marketExecutor) {
     sendHtml(res, legacyAdminPath);
   }
 
+
+  // V44 staging: normal dashboard entrypoints converge on the same frozen shell.
+  // Explicit compatibility witness remains available; contextual dossier routes
+  // are not swallowed by a catch-all. Only validated navigation parameters move.
+  const v44DashboardEntries = Object.freeze({
+    '/admin/pilotage': 'pilot', '/admin/commerce': 'commerce',
+    '/admin/operations': 'ops', '/admin/orders': 'orders', '/admin/clients': 'clients',
+    '/admin/action-center': 'action',
+  });
+  for (const [routePath, destination] of Object.entries(v44DashboardEntries)) {
+    app.get(routePath, (req, res, next) => {
+      if (!v44Enabled() || req.query.legacy === '1' || req.query.canonical === '1') return next();
+      // Unsupported contextual query fields stay on the original explicit route.
+      if (Object.keys(req.query).some(key => !['market','period'].includes(key))) return next();
+      const entry = new URLSearchParams({ page: destination });
+      if (typeof req.query.market === 'string' && /^(ALL|[A-Z]{2})$/.test(req.query.market)) entry.set('market', req.query.market);
+      if (['7','30','90'].includes(req.query.period)) entry.set('period', req.query.period);
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.redirect(302, '/admin#' + entry.toString());
+    });
+  }
+
   // Pilotage est la seule URL stable qui entrait déjà en collision avec
   // Legacy 1. `?legacy=1` fournit donc un rollback immédiat sans modifier le
   // pathname vu par le routeur SPA historique.
