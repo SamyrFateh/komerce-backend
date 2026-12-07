@@ -14,9 +14,10 @@ const {chromium}=require('playwright');
 const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const origin='https://komerce-backend-production.up.railway.app';
-const runtime='ec54ad23e7f309126c133e9f5ed2fba66f109052';
 const lot=process.argv[2];
+const runtime=lot==='positive'?'8c0a7ef4244acb9526584f66f285f3aaf612403a':'ec54ad23e7f309126c133e9f5ed2fba66f109052';
 const limits={
+  positive:['ALL/EUR and repeat buyers API/PG only: no corresponding Commerce card. Client index cohort search only, not client 360 or delegated permissions. Other logistics/finance/stock indicators not certified.'],
   operations:['Detailed phase classification, Hub receipts, purchase, catalog, stock, transport and relay drill-downs not certified by these stock counters.'],
   finance:['Journal, PSP, supplier commitments, allocations, profitability, FX and other periods not certified by custody and group budget checks.'],
   pilotage:['Independent FX, economic result, comparative aggregate, customer cash and non-KMF sales amounts remain NOT_PROVEN.'],
@@ -29,6 +30,7 @@ const fmt=(n,d=0)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).form
 const euro=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
 const metric=(a,key)=>{const k=a.find(x=>x.key===key);assert.ok(k&&k.value!=null,'API_METRIC_MISSING_'+key);return Number(k.value);};
 const allowed={
+ positive:[/^\/api\/admin\/dashboard\/commerce(?:\/market\/[A-Z]{2})?$/, /^\/api\/admin\/entities\/clients(?:\/market\/[A-Z]{2})?$/],
  operations:[/^\/api\/admin\/dashboard\/operations\/market\/[A-Z]{2}$/],
  finance:[/^\/api\/admin\/workspaces\/accounting\/market\/[A-Z]{2}$/, /^\/api\/admin\/dashboard\/finance\/market\/[A-Z]{2}$/, /^\/api\/admin\/workspaces\/pricing\/cost-centers$/],
  pilotage:[/^\/api\/admin\/dashboard\/(?:commerce|unified)\/market\/[A-Z]{2}$/],
@@ -196,6 +198,74 @@ async function pilotage(ctx,page,scopes){
   });
  }
 }
+async function positive(ctx,page,scopes){
+ assert.deepEqual(scopes.slice().sort(),['CG','CM','KM'],'ALL_THREE_MARKETS_REQUIRED');
+ const names=['A','B','C','D','E'].map(x=>'V44 Recette '+x);
+ const refs=['KM-TE01-AW201','KM-TE01-AW202','CM-EX01-AED01','CM-EX01-BWP01','CG-BR01-AJX01','CG-BR01-BAY01'];
+ const cohort=()=>rows("SELECT o.reference,m.code AS market,o.payment_status::text AS payment_status,o.simulation_scope,o.total_kmf::text AS total,u.full_name AS name FROM orders o JOIN users u ON u.id=o.user_id JOIN markets m ON m.id=o.market_id WHERE o.reference=ANY($1::text[]) ORDER BY o.reference",[refs]);
+ const baseline=await cohort();assert.equal(baseline.length,6);assert.ok(baseline.every(x=>x.simulation_scope===null&&names.includes(x.name)));assert.equal(baseline.filter(x=>x.payment_status==='paid').length,5);assert.equal(baseline.find(x=>x.reference===refs[5]).payment_status,'pending');
+ const fx=()=>rows("SELECT currency,eur_rate::text AS rate FROM currency_parities WHERE currency IN ('KMF','XAF') ORDER BY currency");
+ const rates=await fx();assert.equal(rates.length,2);assert.ok(rates.every(x=>Number(x.rate)>0));
+ report.parities=rates;report.source_run='47776948528';
+ const commerce=await open(page,'Pilotage','Commerce','commerce');
+ for(const code of ['ALL',...scopes]){
+  await check('positive.commerce',code,async out=>{
+   const p=await get(ctx,'/api/admin/dashboard/commerce'+(code==='ALL'?'':'/market/'+code)+'?period=30');
+   const w=p.period_definition;assert.ok(w?.from&&w?.to,'COMMERCE_WINDOW');
+   const raw=()=>rows("SELECT o.id,o.user_id,o.status::text,o.payment_status::text,o.total_kmf::text AS total,o.wallet_applied_kmf::text AS wallet FROM orders o JOIN markets m ON m.id=o.market_id WHERE ($1='ALL' OR m.code=$1) AND o.simulation_scope IS NULL AND o.created_at >= $2::timestamptz AND o.created_at <= $3::timestamptz ORDER BY o.id",[code,w.from,w.to]);
+   const facts=await raw(),paid=facts.filter(o=>o.payment_status==='paid'&&!['cancelled','refunded'].includes(o.status));
+   const buyers=new Map();for(const o of paid)if(o.user_id)buyers.set(o.user_id,(buyers.get(o.user_id)||0)+1);
+   const sales=paid.reduce((sum,o)=>sum+Number(o.total)+Number(o.wallet||0),0);
+   const basket=paid.length?Math.round(sales/paid.length):null;
+   const c=code==='ALL'?{currency:'EUR',minor_unit:2}:(await rows('SELECT currency,minor_unit FROM markets WHERE code=$1',[code]))[0];
+   assert.ok(c&&['KMF','XAF','EUR'].includes(c.currency));
+   const unitRate=ccy=>ccy==='EUR'?'1':rates.find(x=>x.currency===ccy)?.rate;
+   // Independent PostgreSQL numeric oracle: pivot EUR, then round in destination minor units.
+   const convert=async value=>value===null?null:code==='KM'?value:Number((await rows('SELECT round($1::numeric / $2::numeric * $3::numeric,$4::int)::text AS amount',[value,unitRate('KMF'),unitRate(c.currency),c.minor_unit]))[0].amount);
+   const expected={orders:facts.length,paid_orders:paid.length,buyers:buyers.size,repeat:[...buyers.values()].filter(n=>n>=2).length,unidentified:paid.filter(o=>!o.user_id).length,sales_kmf:sales,basket_kmf:basket,sales:await convert(sales),basket:await convert(basket),currency:c.currency};
+   assert.ok(sales>0&&paid.length>0,'NON_POSITIVE_POPULATION');
+   const ca=p.kpis.find(k=>k.key==='ca_encaisse'),avg=p.kpis.find(k=>k.key==='panier_moyen');
+   const api={orders:metric(p.kpis,'cmds_creees'),paid_orders:p.buyer_cohort.paid_orders,buyers:p.buyer_cohort.paid_buyers,repeat:p.buyer_cohort.repeat_paid_buyers,unidentified:p.buyer_cohort.unidentified_paid_orders,sales:ca.value,basket:avg.value,currency:ca.unit};
+   out.postgresql=expected;out.api=api;out.period=w;
+   for(const k of Object.keys(api))assert.equal(api[k],expected[k],'COMMERCE_'+code+'_'+k);
+   assert.equal(avg.unit,c.currency);
+   if(code!=='ALL'){
+    await commerce.locator('[data-km-metric="orders"]').waitFor();
+    const local=commerce.locator('#market');if(await local.count()&&await local.isVisible())await switchLocal(commerce,code);else await page.locator('#market').selectOption(code);
+    await waitDom(page,'commerce',card('orders'),String(expected.orders),code);
+    await waitDom(page,'commerce',card('buyers'),String(expected.buyers),code);
+    await waitDom(page,'commerce',card('paid'),fmt(expected.sales)+' '+c.currency,code);
+    const details=commerce.locator('#other-actions details');await details.waitFor({state:'attached'});
+    if(!(await details.getAttribute('open')!==null))await details.locator('summary').click();
+    const basketCell=details.locator('tr').filter({hasText:'Panier moyen des ventes payées'}).locator('td').last();
+    assert.equal((await basketCell.innerText()).trim(),String(expected.basket)+' '+c.currency);
+    out.v44={orders:expected.orders,buyers:expected.buyers,sales:expected.sales,basket:expected.basket,currency:c.currency};
+   }else out.v44='NOT_PROVEN_NO_GROUP_COMMERCE_CARD';
+   same(await raw(),facts);same(await fx(),rates);
+  });
+ }
+ // Client index: search the exact known fictional cohort, not the general customer base.
+ await check('positive.client_index','ALL',async out=>{
+  const raw=()=>rows("SELECT u.full_name AS name,COUNT(*)::int AS orders_total FROM orders o JOIN users u ON u.id=o.user_id WHERE o.simulation_scope IS NULL AND u.full_name=ANY($1::text[]) GROUP BY u.id,u.full_name ORDER BY u.full_name",[names]);
+  const facts=await raw();assert.deepEqual(facts.map(x=>x.name),names);assert.deepEqual(facts.map(x=>x.orders_total),[2,1,1,1,1]);
+  const p=await get(ctx,'/api/admin/entities/clients?page=1&search='+encodeURIComponent('V44 Recette'));
+  const api=p.clients.map(x=>({name:x.name,orders_total:x.orders_total})).sort((a,b)=>a.name.localeCompare(b.name));
+  out.postgresql=facts;out.api=api;assert.deepEqual(api,facts);assert.equal(p.pagination.total,5);
+  const domainNav=page.getByRole('navigation',{name:'Domaines'}),subNav=page.getByRole('navigation',{name:'Rubriques du domaine'});
+  let found=false;for(const label of await domainNav.getByRole('button').allTextContents()){
+   if(!label.trim())continue;await domainNav.getByRole('button',{name:label.trim(),exact:true}).click();
+   const target=subNav.getByRole('button',{name:'Clients',exact:true});if(await target.count()&&await target.isVisible()){await target.click();found=true;break;}
+  }
+  assert.ok(found,'CLIENTS_NAVIGATION_NOT_FOUND');
+  const f=page.frameLocator('[data-v44-workspace="clients"] iframe');
+  const input=f.locator('#list-search');await input.waitFor({state:'visible'});await input.fill('V44 Recette');
+  await f.locator('#match-count').filter({hasText:'5 dossier(s) affiché(s)'}).waitFor({state:'visible',timeout:20000});
+  const namesDom=await f.locator('[data-record-results] tbody tr td:first-child').allTextContents();
+  assert.deepEqual(namesDom.slice().sort(),names);out.v44=namesDom.slice().sort();same(await raw(),facts);
+ });
+ same(await cohort(),baseline);
+}
+
 async function main(){
  assert.ok(allowed[lot],'UNKNOWN_LOT');assert.equal(process.env.STAGING_BASE_URL,origin);
  assert.ok((await confirmTarget({db})).confirmed,'STAGING_IDENTITY');
@@ -217,7 +287,7 @@ async function main(){
   });
   const page=await ctx.newPage();const response=await page.goto('/admin');assert.equal(response.headers()['x-admin-generation'],'v44-r0');
   await page.getByRole('navigation',{name:'Domaines'}).waitFor();
-  await ({operations,finance,pilotage}[lot])(ctx,page,scopes);
+  await ({operations,finance,pilotage,positive}[lot])(ctx,page,scopes);
   await version();
   report.status=report.results.length&&report.results.every(x=>x.verdict==='PASS')?'PASS_OBSERVED_CHECKS_ONLY':'FAIL_OR_NOT_PROVEN';
   if(report.status!=='PASS_OBSERVED_CHECKS_ONLY')process.exitCode=1;
