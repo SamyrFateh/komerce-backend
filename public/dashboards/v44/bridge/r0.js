@@ -132,6 +132,17 @@
     tab = '';
     record = null;
     const entry = new URLSearchParams(location.hash.slice(1));
+    const requestedPage = entry.get('page');
+    const entryMarket = entry.get('market');
+    const entryPeriod = entry.get('period');
+    // Entry intent cannot expand server-issued destinations or market rights.
+    if (destinations.includes(requestedPage)) {
+      page = requestedPage;
+      if (scopes.includes(entryMarket)) market = entryMarket;
+      if (['7','30','90'].includes(entryPeriod)) {
+        document.getElementById('period').value = entryPeriod + ' jours';
+      }
+    }
     const requestedMarket = entry.get('shippingMarket');
     const requestedShipment = entry.get('shipment');
     const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&

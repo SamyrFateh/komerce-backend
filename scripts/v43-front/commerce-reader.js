@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const NP = 'Non projeté';
-  const fmt = (v, unit) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(v)) + (unit ? ' ' + unit : '');
+  const fmt = (v, unit) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: unit === 'EUR' ? 2 : 0, minimumFractionDigits: unit === 'EUR' ? 2 : 0 }).format(Number(v)) + (unit ? ' ' + unit : '');
   const utc = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ' UTC'; };
   const NOTE = { complete: 'Cohorte création · comptes identifiés', partial: 'Cohorte création · comptes identifiés, achats anonymes exclus' };
   function make(S, h, label) {

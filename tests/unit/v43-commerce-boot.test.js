@@ -17,27 +17,51 @@ const read = f => fs.readFileSync(path.join(__dirname, '../../public/dashboards/
   const id = 'commerce', cfg = commerceCfg, Name = 'Commerce';
   const file = id + '/' + id + '-boot.js';
   describe('démarrage de ' + Name + ' V43', () => {
-    test('accès refusé : message neutre, aucun rendu ni écouteur', async () => {
-      const v = { render: jest.fn() };
-      const r = await boot(file, cfg(async () => ({ denied: true }), v));
-      expect(r.main.innerHTML).toContain('data-v43-denied'); expect(v.render).not.toHaveBeenCalled(); expect(r.document.addEventListener).not.toHaveBeenCalled();
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    const context = (market, period='30 jours') => ({type:'km-v43-compact-context',market:{value:market},period:{value:period}});
+    const receiver = r => r.window.addEventListener.mock.calls.find(c=>c[0]==='message')[1];
+    const send = (r,data,origin='http://x',source=r.parent) => receiver(r)({origin,source,data});
+    test('accès refusé standalone : message neutre, aucun rendu', async () => {
+      const v = {render:jest.fn()};
+      const r=await boot(file,{...cfg(async()=>({denied:true}),v),standalone:true});
+      expect(r.main.innerHTML).toContain('data-v43-denied');expect(v.render).not.toHaveBeenCalled();
     });
-    test('403 : même refus ; autre échec : « Lecture impossible », aucune valeur', async () => {
-      const forbidden = await boot(file, cfg(async () => { const e = new Error('403'); e.status = 403; throw e; }));
+    test('403 : même refus ; autre échec : Lecture impossible, aucune valeur',async()=>{
+      const forbidden=await boot(file,{...cfg(async()=>{const e=new Error('403');e.status=403;throw e;}),standalone:true});
       expect(forbidden.main.innerHTML).toContain('data-v43-denied');
-      const down = await boot(file, cfg(async () => { throw new Error('503'); }));
-      expect(down.main.innerHTML).toContain('Lecture impossible'); expect(down.main.innerHTML).not.toContain('data-v43-denied');
+      const down=await boot(file,{...cfg(async()=>{throw new Error('503');}),standalone:true});
+      expect(down.main.innerHTML).toContain('Lecture impossible');expect(down.main.innerHTML).not.toContain('data-v43-denied');
     });
-    test('succès : rendu, prêt signalé au shell same-origin ; la période du shell (même origine, fenêtre parente) relance la lecture, tout autre message est ignoré', async () => {
-      const v = { render: jest.fn() }, load = jest.fn(async () => ({ denied: false, market: 'KM', scopes: ['KM'], period: '30 jours' }));
-      const r = await boot(file, cfg(load, v));
-      expect(v.render).toHaveBeenCalledTimes(1); expect(r.parent.postMessage).toHaveBeenCalledWith({ type: 'km-v43-' + id + '-ready' }, 'http://x');
-      const onMessage = r.window.addEventListener.mock.calls.find(c => c[0] === 'message')[1];
-      await onMessage({ origin: 'http://evil', source: r.parent, data: { type: 'km-v43-period', period: '7 jours' } });
-      await onMessage({ origin: 'http://x', source: {}, data: { type: 'km-v43-period', period: '7 jours' } });
-      expect(load).toHaveBeenCalledTimes(1);
-      await onMessage({ origin: 'http://x', source: r.parent, data: { type: 'km-v43-period', period: '90 jours' } });
-      expect(load).toHaveBeenLastCalledWith(expect.any(Function), { market: 'KM', period: '90 jours' }); expect(v.render).toHaveBeenCalledTimes(2);
+    test('intégré : attend le contexte, ignore les messages étrangers, relit marché et période',async()=>{
+      const v={render:jest.fn()},load=jest.fn(async(_fetch,args)=>({denied:false,...args}));
+      const r=await boot(file,cfg(load,v));
+      expect(r.parent.postMessage).toHaveBeenCalledWith({type:'km-v43-compact-ready'},'http://x');
+      expect(load).not.toHaveBeenCalled();expect(v.render).not.toHaveBeenCalled();
+      send(r,context('KM'),'http://evil');send(r,context('KM'),'http://x',{});
+      expect(load).not.toHaveBeenCalled();
+      send(r,context('KM'));await flush();expect(v.render).toHaveBeenCalledTimes(1);
+      send(r,context('KM'));expect(load).toHaveBeenCalledTimes(1);
+      send(r,context('CM','90 jours'));await flush();
+      expect(load).toHaveBeenLastCalledWith(expect.any(Function),{market:'CM',period:'90 jours'});
+      expect(v.render).toHaveBeenCalledTimes(2);expect(r.main.dataset.compactMarket).toBe('CM');
+    });
+    test('intégré : une ancienne réponse KM ne remplace jamais le dernier choix CM',async()=>{
+      const v={render:jest.fn()}, pending=new Map();
+      const load=jest.fn((_fetch,args)=>new Promise(resolve=>pending.set(args.market,resolve)));
+      const r=await boot(file,cfg(load,v));
+      send(r,context('KM'));send(r,context('CM'));
+      expect(r.main.dataset.compactMarket).toBeUndefined();expect(v.render).not.toHaveBeenCalled();
+      pending.get('CM')({denied:false,market:'CM',period:'30 jours'});await flush();
+      pending.get('KM')({denied:false,market:'KM',period:'30 jours'});await flush();
+      expect(v.render).toHaveBeenCalledTimes(1);expect(r.main.dataset.compactMarket).toBe('CM');
+    });
+    test('intégré : un refus après changement efface le précédent marché',async()=>{
+      const v={render:jest.fn()},load=jest.fn(async(_fetch,args)=>args.market==='CM'?{denied:true}:{denied:false,...args});
+      const r=await boot(file,cfg(load,v));
+      send(r,context('KM'));await flush();expect(r.main.dataset.compactMarket).toBe('KM');
+      send(r,context('CM'));await flush();
+      expect(r.main.dataset.compactMarket).toBeUndefined();expect(r.main.innerHTML).toContain('data-v43-denied');
+      expect(v.render).toHaveBeenCalledTimes(1);
     });
     test('GET same-origin uniquement, aucun stockage navigateur', () => {
       const t = read(file);

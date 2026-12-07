@@ -11,8 +11,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
-const BASE='https://komerce-backend-production.up.railway.app',SHA='bd154e8f1765fef80d93af714a286a8ce5ad2804';
-const TITLE='[staging-op] v44-dashboard-d1-logistics-confirm';
+const BASE='https://komerce-backend-production.up.railway.app',SHA='815504dce5c30096296921d43119633e431d08b1';
+const TITLE='[staging-op] v44-dashboard-d1-logistics-confirm-815504dc';
 const cases=[['D01','KM','KM-TE01-AW201',2],['D02','KM','KM-TE01-AW202',1],['D03','CM','CM-EX01-AED01',1],['D04','CM','CM-EX01-BWP01',2],['D05','CG','CG-BR01-AJX01',1],['D06','CG','CG-BR01-BAY01',1]];
 const report={schema:'v44-d1-logistics-confirm/1',runtime:SHA,source_cash_run:'47776948528',source_commerce_run:'47778286759',verdict:'NOT_PROVEN',production_permitted:false,external_payment:false,external_supplier_send:false,source_draft_run:'47784345744',orders:[],limits:['Staging synthetic supplier proof only; payment authorization is not a debit. No physical reception or shipment.','Missing supplier price/currency or director grant blocks before mutation.','HTTP and PG proof, no Chromium gesture proof.']};
 const save=()=>fs.writeFileSync('v44-d1-logistics-confirm.json',JSON.stringify(report,null,2)+'\n');
@@ -39,7 +39,7 @@ async function lines(ref){
 const expectedPO=['2f23ab84-8f1c-4c92-a4cf-ecc4f32675fe','43c32a5f-8b52-4e50-a374-9391ccd447ef','bd04bfed-5d39-474b-afd4-cc5ee7637c39','dd3029a6-6e81-48ec-b069-2e3911cf06e7','6a9f2839-9286-4f27-a5c3-43f778c956ff'];
 async function login(prefix){
  cookie='';const l=await http('/api/auth/login','POST',{email:process.env[prefix+'_EMAIL'],password:process.env[prefix+'_PASSWORD']});
- assert.equal(l.status,200,'LOGIN_'+prefix);assert.equal(l.body.user?.role,'agent_hub');assert.ok(cookie);return {cookie,id:l.body.user.id};
+ assert.equal(l.status,200,'LOGIN_'+prefix);assert.ok(cookie);const me=await http('/api/auth/me');assert.equal(me.status,200);assert.equal(me.body.role,'agent_hub');assert.ok(me.body.id);return {cookie,id:me.body.id};
 }
 async function state(po){
  const x=await q("SELECT po.id,po.status::text,po.trigger_mode::text,po.sent_at,po.sent_channel,po.sent_note,po.supplier_order_id,pl.id::text AS line_id,pl.quantity::int,pl.supplier_unit_price::text AS price,pl.supplier_currency AS currency,pl.confirmed_quantity,pl.confirmed_unit_price::text AS confirmed_price,COALESCE(pl.confirmed_currency,pl.supplier_currency) AS confirmed_currency,o.reference,o.simulation_scope,o.payment_status::text,u.email,u.phone,u.full_name FROM purchase_orders po JOIN purchase_lines pl ON pl.purchase_order_id=po.id AND pl.cancelled_at IS NULL JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id JOIN users u ON u.id=o.user_id WHERE po.id=$1 ORDER BY pl.id",[po]);
@@ -62,7 +62,7 @@ async function main(){
  for(let i=0;i<5;i++){
   const [id,market,ref,qty]=cases[i],po=expectedPO[i],o=await order(ref),x=await state(po);
   assert.equal(o.market,market);assert.equal(o.simulation_scope,null);assert.equal(o.payment_status,'paid');assert.equal(o.cash_count,1);
-  assert.equal(x.reference,ref);assert.equal(x.quantity,qty);assert.equal(x.status,'draft');assert.equal(x.trigger_mode,'manual');assert.equal(x.simulation_scope,null);assert.equal(x.payment_status,'paid');assert.ok(/^v44-d1-47774103324-[a-d]@example\.com$/.test(x.email));assert.ok(/^\+120255501[0-9]{2}$/.test(x.phone));assert.equal(x.sent_at,null);assert.equal(x.supplier_order_id,null);assert.equal(x.confirmed_quantity,null);
+  assert.equal(x.reference,ref);assert.equal(x.quantity,qty);assert.equal(x.status,'draft');assert.equal(x.trigger_mode,'manual');assert.equal(x.simulation_scope,null);assert.equal(x.payment_status,'paid');const label=['A','A','B','C','D'][i];assert.equal(x.email,'v44-d1-47774103324-'+label.toLowerCase()+'@example.com');assert.equal(x.full_name,'V44 Recette '+label);assert.ok(/^\+120255501[0-9]{2}$/.test(x.phone));assert.equal(x.sent_at,null);assert.equal(x.supplier_order_id,null);assert.equal(x.confirmed_quantity,null);
   assert.equal((await auth(po)).length,0);assert.equal((await executions(po)).length,0);assert.deepEqual(await debit(po),{external_rows:0,settlement_rows:0});
   assert.ok(Number(x.price)>0&&/^[A-Z]{3}$/.test(x.currency),'MISSING_PRICED_SOURCE_'+id);
   const amount=Number((Number(x.price)*qty).toFixed(4));
@@ -73,7 +73,7 @@ async function main(){
  for(const y of pre){
   const {id,po,x,qty,amount}=y,out=report.orders.find(o=>o.id===id);
   const proof='SIM-STAGING-ENGAGEMENT-'+po,payProof='SIM-STAGING-REGLEMENT-'+po,sendRef='SIM-STAGING-'+po,purchaseProof='SIM-STAGING-ACHAT-'+po,seller='SIMULATED-STAGING-FOURNISSEUR-'+po;
-  await mutation(director,po,'authorize-commitment',{proof_ref:proof},201,out);
+  await mutation(director,po,'authorize-commitment',{proof_ref:proof,amount,currency:x.currency},201,out);
   let a=await auth(po);assert.equal(a.length,1);assert.equal(a[0].authorization_type,'purchase_commitment');assert.equal(a[0].decided_by,director.id);assert.equal(Number(a[0].amount),amount);assert.equal(a[0].currency,x.currency);assert.equal(a[0].proof_ref,proof);assert.ok(a[0].pdf_bytes>500);
   assert.equal((await state(po)).status,'draft');
   const submit=await mutation(hub,po,'submit',{simulated:true},200,out);

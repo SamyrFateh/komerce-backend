@@ -68,7 +68,7 @@ describe('Commerce V43 : périmètre, refus, Non projeté, lecture seule', () =>
   });
   test('lecture : ventes payées, commandes, acheteurs et assortiment du serveur tels quels ; marge et signaux de rentabilité non lus ; un seul GET', async () => {
     const calls = [];
-    const s = await adapter.load(async u => { calls.push(u); if (u.includes('capabilities')) return caps('admin'); const c = fx.commerce('KM', model); c.decision_signals = [{ key: 'm', kind: 'negative_margin', label: 'Marge négative' }, { key: 'o', kind: 'orders_lost', label: 'Commandes annulées', value_count: 3 }]; return c; }, { market: 'KM', period: '7 jours' });
+    const s = await adapter.load(async u => { calls.push(u); if (u.includes('capabilities')) return caps('admin'); const c = fx.commerce('KM', model, 7); c.decision_signals = [{ key: 'm', kind: 'negative_margin', label: 'Marge négative' }, { key: 'o', kind: 'orders_lost', label: 'Commandes annulées', value_count: 3 }]; return c; }, { market: 'KM', period: '7 jours' });
     expect(s.kpis.paid).toEqual({ value: '1000', unit: 'KMF' }); expect(s.kpis.orders).toBe('12'); expect(s.buyers.paid).toBeNull();
     expect(s.products[0]).toMatchObject({ name: 'Produit A', quantity: '32', revenue: { value: '830', unit: 'KMF' } });
     expect(s.signals.map(x => x.key)).toEqual(['o']);
@@ -90,4 +90,23 @@ test('le périmètre délégué commerce exige la capacité sur le marché chois
   }, { market: 'CG' });
   expect(state.denied).toBe(true);
   expect(calls).toEqual(['/api/market-delegation/session/capabilities']);
+});
+
+test('Commerce: selected Cameroon never consumes a global or Congo response; period is enforced', async () => {
+  const session=caps('admin');
+  const cm=fx.commerce('CM',{...model,currency:'XAF',paid:'14 627 XAF'},30);
+  const cg=fx.commerce('CG',{...model,currency:'XAF',paid:'3 987 XAF'},30);
+  const all={...cm,scope:{mode:'global',market:null}};
+  const calls=[];
+  const load=(payload,period='30 jours')=>adapter.load(async u=>{calls.push(u);return u.includes('capabilities')?session:payload;},{market:'CM',period});
+  expect((await load(cm)).kpis.paid).toEqual({value:'14627',unit:'XAF'});
+  for(const payload of [all,cg,{...cm,period:7}]) expect((await load(payload)).kpis).toBeNull();
+  expect(calls.filter(u=>!u.includes('capabilities')).every(u=>u==='/api/admin/dashboard/commerce/market/CM?period=30')).toBe(true);
+});
+test('Commerce global: distinct authorized EUR endpoint, never a market fallback',async()=>{
+  const all={...fx.commerce('KM',{...model,paid:'48,64 EUR'},30),scope:{mode:'global',market:null}};
+  const calls=[];
+  const s=await adapter.load(async u=>{calls.push(u);return u.includes('capabilities')?caps('admin'):all;},{market:'ALL'});
+  expect(s.market).toBe('ALL');expect(s.scope.currency).toBe('EUR');expect(calls).toEqual(['/api/market-delegation/session/capabilities','/api/admin/dashboard/commerce?period=30']);
+  expect(require('../../scripts/v43-front/commerce-reader').fmt(48.64,'EUR')).toBe('48,64 EUR');
 });
