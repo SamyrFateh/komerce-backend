@@ -26,18 +26,23 @@ test('refuses absent, duplicate or already-collected receipt checkpoint',()=>{
  expect(()=>assertReceivedCheckpoint(order,relay,[receipt],{...parcel,status:'collected'})).toThrow('PARCEL_NOT_AVAILABLE');
 });
 
-// Contract across the issue trigger, business recipe and the exact-SHA reader guard.
-test('authorized pickup resume uses one exact trigger and the admin-only stage reader',()=>{
+// The same workflow is now used only for the exact read-only cash diagnostic.
+test('cash diagnostic cannot replay business gestures and retains prior reader proofs',()=>{
  const fs=require('node:fs');const path=require('node:path');const root=path.resolve(__dirname,'../..');
  const read=p=>fs.readFileSync(path.join(root,p),'utf8');
- const title='[staging-op] v44-dashboard-d1-authorized-pickup-resume-815504dc';
+ const title='[staging-op] v44-dashboard-d1-cash-diagnostic-815504dc';
  const business=read('scripts/recette/v44-dashboard-d1-consolidated.js');
  const readers=read('scripts/recette/v44-dashboard-parallel-readonly.js');
  const workflow=read('.github/workflows/staging-v44-dashboard-d1-consolidated.yml');
  expect(business).toContain("const TITLE='"+title+"'");
- expect(readers.split(/\r?\n/).find(x=>x.startsWith('const consolidated='))).toContain("'"+title+"'");
+ expect(readers).toContain("const diagnostic=process.env.D1_ISSUE_TITLE==='"+title+"'");
  expect(workflow).toContain("github.event.issue.title == '"+title+"'");
- expect(business).not.toContain("stage(y,relay,'relay_received')");
- expect(business).toContain("await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received')");
- expect(business).toContain('assertReceivedCheckpoint(y,relay,receipts,await parcel(y))');
+ const main=business.slice(business.indexOf('async function main(){'));
+ expect(main).toContain('await diagnoseCash(y,admin,finance)');
+ for(const forbidden of ['await relayAndPickup(','await cash(','await logistics(','await resetFixtureBuyer(','await write('])expect(main).not.toContain(forbidden);
+ expect(business).toContain("method==='GET'||(method==='POST'&&path==='/api/auth/login')");
+ expect(business).toContain("SHOW default_transaction_read_only");
+ expect(business).toContain("D1_CASH_DIAGNOSTIC_COMPLETE_READ_ONLY");
+ expect(readers).toContain("NOT_REQUESTED_EXISTING_PROOFS_RETAINED");
+ expect(readers).toContain("source_run='47861228448'");
 });
