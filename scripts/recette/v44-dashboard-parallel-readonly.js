@@ -15,7 +15,7 @@ const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const origin='https://komerce-backend-production.up.railway.app';
 const lot=process.argv[2];
-const consolidated=process.env.D1_ISSUE_TITLE==='[staging-op] v44-dashboard-d1-consolidated-815504dc'&&process.env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&process.env.GITHUB_RUN_ATTEMPT==='1';
+const consolidated=['[staging-op] v44-dashboard-d1-consolidated-815504dc','[staging-op] v44-dashboard-d1-resume-815504dc'].includes(process.env.D1_ISSUE_TITLE)&&process.env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&process.env.GITHUB_RUN_ATTEMPT==='1';
 const runtime=consolidated?'815504dce5c30096296921d43119633e431d08b1':lot==='positive'?'8c0a7ef4244acb9526584f66f285f3aaf612403a':'ec54ad23e7f309126c133e9f5ed2fba66f109052';
 const limits={
   positive:['ALL/EUR and repeat buyers API/PG only: no corresponding Commerce card. Client index cohort search only, not client 360 or delegated permissions. Other logistics/finance/stock indicators not certified.'],
@@ -34,7 +34,7 @@ const allowed={
  positive:[/^\/api\/admin\/dashboard\/commerce(?:\/market\/[A-Z]{2})?$/, /^\/api\/admin\/entities\/clients(?:\/market\/[A-Z]{2})?$/],
  operations:[/^\/api\/admin\/dashboard\/operations\/market\/[A-Z]{2}$/],
  finance:[/^\/api\/admin\/workspaces\/accounting\/market\/[A-Z]{2}$/, /^\/api\/admin\/dashboard\/finance\/market\/[A-Z]{2}$/, /^\/api\/admin\/workspaces\/pricing\/cost-centers$/],
- pilotage:[/^\/api\/admin\/dashboard\/(?:commerce|unified)\/market\/[A-Z]{2}$/],
+ pilotage:[/^\/api\/admin\/dashboard\/commerce$/, /^\/api\/admin\/dashboard\/(?:commerce|unified)\/market\/[A-Z]{2}$/],
 };
 async function version(){const v=await fetch(origin+'/health/version',{signal:AbortSignal.timeout(10000)});assert.equal(v.status,200);assert.equal((await v.json()).commit,runtime,'STAGING_SHA');}
 async function check(name,scope,fn){
@@ -252,6 +252,7 @@ async function positive(ctx,page,scopes){
   const p=await get(ctx,'/api/admin/entities/clients?page=1&search='+encodeURIComponent('V44 Recette'));
   const api=p.clients.map(x=>({name:x.name,orders_total:x.orders_total})).sort((a,b)=>a.name.localeCompare(b.name));
   out.postgresql=facts;out.api=api;assert.deepEqual(api,facts);assert.equal(p.pagination.total,5);
+  const shellMarket=page.locator('#market');await shellMarket.selectOption('ALL');assert.equal(await shellMarket.inputValue(),'ALL');
   const domainNav=page.getByRole('navigation',{name:'Domaines'}),subNav=page.getByRole('navigation',{name:'Rubriques du domaine'});
   let found=false;for(const label of await domainNav.getByRole('button').allTextContents()){
    if(!label.trim())continue;await domainNav.getByRole('button',{name:label.trim(),exact:true}).click();
