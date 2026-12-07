@@ -53,7 +53,7 @@
     try{
       const r=await fetch(API+'/pair',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:'{}'});
       const data=await r.json();
-      if(!r.ok||typeof data.token!=='string')throw Error('Connectez-vous avec un compte agent autorisé sur le navigateur d’appairage.');
+      if(!r.ok||typeof data.token!=='string')throw Error('Connectez-vous avec un compte agent ou admin autorisé sur le navigateur d’appairage.');
       $('pair-token').value=data.token;$('pair-token').hidden=false;$('pair-expiry').textContent='Valide jusqu’au '+new Date(data.expires_at).toLocaleString('fr-FR')+'.';
       feedback('Accès temporaire généré. Transférez-le de façon privée.');
     }catch(e){feedback(e.message,'error');}finally{lock(false);}
@@ -63,15 +63,15 @@
     const candidate=$('token').value.trim();$('token').value='';
     try{
       const info=await request('',undefined,candidate);
-      if(!['agent_hub','agent_transitaire','agent_relais'].includes(info.role)||!Array.isArray(info.operations)||!info.operations.length)throw Error('Poste non autorisé.');
-      if(!['read_only','operational'].includes(info.mode))throw Error('Mode serveur non confirmé.');
+      if(!['agent_hub','agent_transitaire','agent_relais','admin'].includes(info.role)||!Array.isArray(info.operations)||!info.operations.length)throw Error('Poste non autorisé.');
+      if(!['read_only','operational'].includes(info.mode)||(info.role==='admin'&&(info.mode!=='read_only'||info.operations.length!==1||info.operations[0]!=='inspect_label')))throw Error('Mode serveur non confirmé.');
       token=candidate;role=info.role;mode=info.mode;uncertain=false;
       $('pair-token').value='';$('pair-token').hidden=true;$('pair-expiry').textContent='';
-      $('role').textContent={agent_hub:'Hub · remise au transitaire',agent_transitaire:'Transitaire · scans de garde',agent_relais:'Relais · remise client'}[role];
+      $('role').textContent={agent_hub:'Hub · remise au transitaire',agent_transitaire:'Transitaire · scans de garde',agent_relais:'Relais · remise client',admin:'Admin · tous marchés actifs · essai'}[role];
       $('expiry').textContent='Accès jusqu’au '+new Date(info.expires_at).toLocaleString('fr-FR');
       $('mode').textContent=mode==='read_only'?'MODE ESSAI · Lecture seule · Aucun mouvement logistique':'MODE OPÉRATIONNEL · Les gestes validés modifient le système';
-      $('market-field').hidden=role==='agent_relais';
-      $('custody').hidden=mode!=='operational'||role==='agent_relais';$('step').replaceChildren();
+      $('market-field').hidden=role==='agent_relais'||role==='admin';
+      $('custody').hidden=mode!=='operational'||role==='agent_relais'||role==='admin';$('step').replaceChildren();
       for(const value of info.custody_steps||[]){const o=document.createElement('option');o.value=value;o.textContent={HUB_HANDOVER:'Remise Hub',CARRIER_ACCEPTED:'Acceptation transitaire',CARRIER_LOADED:'Chargement'}[value]||value;$('step').append(o);}
       $('connect').hidden=true;$('station').hidden=false;drawSession();feedback('Terminal connecté.','ok');$('code').focus();
     }catch(e){forget();feedback(e.message,'error');}finally{lock(false);}
@@ -87,8 +87,8 @@
     let body;
     if(mode==='read_only'){
       const market=$('market').value.trim().toUpperCase();
-      if(role!=='agent_relais'&&!/^[A-Z]{2}$/.test(market)){feedback('Indiquez le code du marché.','error');return;}
-      body={action:'inspect_label',code,...(role==='agent_relais'?{}:{market})};
+      if(role!=='agent_relais'&&role!=='admin'&&!/^[A-Z]{2}$/.test(market)){feedback('Indiquez le code du marché.','error');return;}
+      body={action:'inspect_label',code,...(['agent_relais','admin'].includes(role)?{}:{market})};
     }else if(role==='agent_relais')body=session?{action:'pickup_scan',session_id:session,code}:{action:'pickup_open',credential:code};
     else{
       const market=$('market').value.trim().toUpperCase(),shipment_ref=$('shipment').value.trim(),proof_ref=$('proof').value.trim();

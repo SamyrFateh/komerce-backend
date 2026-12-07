@@ -469,7 +469,7 @@
       "authority": "backend-core — tout changement de middleware d'authentification ou de politique de session doit etre valide par le proprietaire de auth",
       "invariants": [
         {
-          "statement": "Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel.",
+          "statement": "Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel ; admin est toujours read_only même flag ON.",
           "test": "tests/unit/scan-terminal-auth.test.js"
         },
         "toute route mutante passe par un middleware d'auth declare — jamais d'acces direct sans garde",
@@ -6962,7 +6962,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 337,
+            "count": 338,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8580,6 +8580,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v44/bridge/mobile.js",
+                "resolvedPath": "public/dashboards/v44/bridge/mobile.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v44/bridge/r0.js",
                 "resolvedPath": "public/dashboards/v44/bridge/r0.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -9077,7 +9082,7 @@
             ]
           },
           "tests": {
-            "count": 294,
+            "count": 295,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -10545,6 +10550,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-mobile-navigation.test.js",
+                "resolvedPath": "tests/unit/v44-mobile-navigation.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/visual-freeze-v1.test.js",
                 "resolvedPath": "tests/unit/visual-freeze-v1.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10552,7 +10562,7 @@
             ]
           }
         },
-        "totalFiles": 712,
+        "totalFiles": 714,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -19848,7 +19858,7 @@
       "authority": "backend-core — logistics possède la vérité physique et la custody ; scan-engine.js reste autorité de la machine de scan colis legacy, hub-physical-identity.js possède HUB-001 sans jamais réassigner les vérités Purchasing/Orders/Market",
       "invariants": [
         {
-          "statement": "Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Le terminal ne possède aucun accès aux paiements.",
+          "statement": "Un terminal en mode essai ne peut appeler aucun writer métier ; les étiquettes sont résolues dans le marché actif et, pour le relais, dans son rattachement et sa capability execution.parcel.receive. Admin inspecte les QR opaques ou alias de tous marchés actifs sans marché fourni et ne peut jamais appeler un writer. Le terminal ne possède aucun accès aux paiements.",
           "test": "tests/unit/scan-terminal-route.test.js"
         },
         {
@@ -25283,7 +25293,7 @@
             ]
           },
           "services": {
-            "count": 24,
+            "count": 25,
             "files": [
               {
                 "declared": "services/capability-registry.js",
@@ -25293,6 +25303,11 @@
               {
                 "declared": "services/central-user-operation-service.js",
                 "resolvedPath": "services/central-user-operation-service.js",
+                "status": "resolved-on-disk-no-header"
+              },
+              {
+                "declared": "services/e2e-recette-eligibility.js",
+                "resolvedPath": "services/e2e-recette-eligibility.js",
                 "status": "resolved-on-disk-no-header"
               },
               {
@@ -25408,7 +25423,7 @@
             ]
           },
           "tests": {
-            "count": 55,
+            "count": 56,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -25468,6 +25483,11 @@
               {
                 "declared": "tests/unit/capability-registry-effect.test.js",
                 "resolvedPath": "tests/unit/capability-registry-effect.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/e2e-recette-eligibility.test.js",
+                "resolvedPath": "tests/unit/e2e-recette-eligibility.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -25688,7 +25708,7 @@
             ]
           }
         },
-        "totalFiles": 126,
+        "totalFiles": 128,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

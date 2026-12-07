@@ -7,13 +7,13 @@
 jest.mock('../../db',()=>({query:jest.fn()}));
 jest.mock('../../middleware/auth',()=>({authenticate:(req,res,next)=>{req.user={role:'agent_relais'};req.auth={scoped:false};next();},requireRole:()=> (req,res,next)=>next()}));
 jest.mock('../../middleware/rate-limit',()=>({authLimiter:(req,res,next)=>next(),pickupSessionOpenLimiter:(req,res,next)=>next()}));
-jest.mock('../../middleware/scan-terminal-auth',()=>({ROLES:['agent_relais','agent_hub','agent_transitaire'],mintTerminal:jest.fn(),authenticateTerminal:(req,res,next)=>{
+jest.mock('../../middleware/scan-terminal-auth',()=>({ROLES:['agent_relais','agent_hub','agent_transitaire','admin'],mintTerminal:jest.fn(),authenticateTerminal:(req,res,next)=>{
  const role=req.get('test-role');if(!role)return res.status(401).end();
  req.scanTerminal={actor:{id:'agent',role,relais_id:'11111111-1111-4111-8111-111111111111'},expires:2000000000,mode:req.get('test-mode')||'operational'};next();
 },revokeTerminal:(req,res)=>res.status(204).end()}));
 jest.mock('../../services/verify-qr-collection',()=>({openClientSession:jest.fn(),scanClientSessionItem:jest.fn(),confirmClientSession:jest.fn(),cancelClientSession:jest.fn(),readClientSession:jest.fn()}));
 jest.mock('../../services/hub-box-custody-scans',()=>({CustodyError:class extends Error{},confirmBoxScan:jest.fn()}));
-jest.mock('../../services/hub-opaque-labels',()=>({LabelError:class extends Error{},resolveLabel:jest.fn()}));
+jest.mock('../../services/hub-opaque-labels',()=>({LabelError:class extends Error{},resolveLabel:jest.fn(),inspectLabelAcrossActiveMarkets:jest.fn()}));
 jest.mock('../../services/market-delegation-service',()=>({resolveAuthorization:jest.fn()}));
 const labels=require('../../services/hub-opaque-labels'),delegation=require('../../services/market-delegation-service');
 const express=require('express'),request=require('supertest');
@@ -73,4 +73,23 @@ test('essai : aucun choix de relais client, scope refusé, transitaire limité a
  expect(labels.resolveLabel).not.toHaveBeenCalled();
  labels.resolveLabel.mockResolvedValue({target_type:'ARTICLE',short_alias:'ABCDEFGH'});
  expect((await request(app).post(url).set('test-role','agent_transitaire').set('test-mode','read_only').send({action:'inspect_label',code:'ABCDEFGH',market:'KM'})).status).toBe(404);
+});
+
+test.each(['ARTICLE','COMBOX'])('admin inspecte %s sans marché fourni ni writer',async type=>{
+ labels.inspectLabelAcrossActiveMarkets.mockResolvedValue({type,alias:'ABCDEFGH',market:type==='ARTICLE'?'KM':'CG'});
+ const info=await request(app).get(url).set('test-role','admin').set('test-mode','read_only');
+ expect(info.body.operations).toEqual(['inspect_label']);expect(info.body.custody_steps).toEqual([]);
+ const r=await request(app).post(url).set('test-role','admin').set('test-mode','read_only').send({action:'inspect_label',code:'ABCDEFGH'});
+ expect(r.status).toBe(200);expect(r.body).toEqual({ok:true,read_only:true,label:{type,alias:'ABCDEFGH',market:type==='ARTICLE'?'KM':'CG'}});
+ expect(labels.inspectLabelAcrossActiveMarkets).toHaveBeenCalledWith(db,{code:'ABCDEFGH'});
+ expect(labels.resolveLabel).not.toHaveBeenCalled();expect(delegation.resolveAuthorization).not.toHaveBeenCalled();
+ expect(Object.values(pickup).every(fn=>fn.mock.calls.length===0)).toBe(true);expect(custody.confirmBoxScan).not.toHaveBeenCalled();
+});
+test('admin : même un contexte opérationnel forcé ne permet aucune mutation',async()=>{
+ for(const action of ['pickup_open','pickup_scan','pickup_confirm','pickup_cancel','custody_scan','confirm_cash']){
+  expect((await request(app).post(url).set('test-role','admin').set('test-mode','operational').send({action})).status).toBe(403);
+ }
+ expect((await request(app).get(url+'/pickup/'+id).set('test-role','admin').set('test-mode','operational')).status).toBe(403);
+ expect((await request(app).post(url).set('test-role','admin').send({action:'inspect_label',code:'ABCDEFGH',market:'KM'})).status).toBe(400);
+ expect(Object.values(pickup).every(fn=>fn.mock.calls.length===0)).toBe(true);expect(custody.confirmBoxScan).not.toHaveBeenCalled();expect(labels.inspectLabelAcrossActiveMarkets).not.toHaveBeenCalled();
 });

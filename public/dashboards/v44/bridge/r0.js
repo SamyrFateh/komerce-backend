@@ -150,7 +150,7 @@
       rows.length = 0;
     }
     simAction = kcFinAction = requestSupport = launchDemoRole = () => {};
-    slContent = () => panel(pending, '');
+    slContent = () => '<div data-v44-sourcing></div>';
     const nativeFinance = financeV4;
     financeV4 = () => {
       if (!tab) tab = 'Garde cash';
@@ -172,6 +172,8 @@
         hubMode = mode;
         showFrame(context);
         frames.hub.dataset.hubMarket = market;
+        if (mode) frames.hub.dataset.v44MobilePost = mode;
+        else delete frames.hub.dataset.v44MobilePost;
         if (mode === 'relay') {
           document.getElementById('integrated-label').textContent = 'Comptoir Relais';
           document.getElementById('integrated-description').textContent = '';
@@ -198,9 +200,34 @@
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
+    const workspaces = {
+      orders: { directory: 'orders', context: 'records' },
+      clients: { directory: 'clients', context: 'records' },
+      action: { directory: 'action', context: 'compact', localScope: true },
+      ops: { directory: 'ops', context: 'compact', localScope: true },
+      purchase: { directory: 'purchase', localScope: true },
+      catalog: { directory: 'catalog', context: 'catalog' },
+      stock: { directory: 'stock', context: 'stock' },
+      cash: { directory: 'finance', localScope: true, available: () => location.hash !== '#cash' },
+      eco: { directory: 'eco', localScope: true },
+      pilot: { directory: 'pilot', context: 'compact', period: true },
+      commerce: { directory: 'commerce', context: 'compact', period: true },
+      markets: { directory: 'markets', context: 'b5' },
+      users: { directory: 'users', context: 'b5' },
+      providers: { directory: 'providers', context: 'b5' },
+      settings: { directory: 'settings', context: 'b5' },
+      docs: { directory: 'docs', context: 'b5' },
+      communications: { directory: 'communications', context: 'b5' },
+
+
+      relay: { directory: 'relay', localScope: true, available: () => caps.role !== 'agent_relais' },
+    };
+    const activeWorkspace = () => !record && destinations.includes(page) && Object.hasOwn(workspaces, page)
+      && (workspaces[page].available?.() ?? true)
+      ? workspaces[page] : null;
     const integratedRoute = routeIntegrated;
     routeIntegrated = () => {
-      if (page === 'shipping') return null;
+      if (page === 'shipping' || activeWorkspace()) return null;
       if (page === 'relay' && caps.role === 'agent_relais' && !record && caps.relay?.market_code) {
         return { kind: 'hub', actor: 'relay', market: caps.relay.market_code, label: 'Comptoir Relais', description: '' };
       }
@@ -263,7 +290,190 @@
       }).catch(() => { if (root.isConnected) root.textContent = 'Garde indisponible ou accès refusé.'; });
     }
 
+    let sourcingReference;
+    function projectSourcing() {
+      const root = main.querySelector('[data-v44-sourcing]');
+      if (!root || root.dataset.mounted) return;
+      root.dataset.mounted = 'true';
+      main.querySelectorAll('.sl-root > p.muted, .sl-root > .heading button[onclick^="v44Open"], [data-v44]').forEach(element => element.remove());
+      suppressProfilePreview();
+
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      root.append(status);
+      if (['overview', 'passages'].includes(sl.tab) && !sl.view) {
+        const frame = document.createElement('iframe');
+        frame.title = sl.tab === 'overview' ? 'Suivi du sourcing' : 'Passages du sourcing';
+        frame.className = 'integrated-frame';
+        frame.src = '/dashboards/v43/sourcing/index.html?v44_tab=' + sl.tab;
+        root.replaceChildren(frame);
+        return;
+      }
+      if (['candidates', 'portfolio'].includes(sl.tab) && !sl.view) {
+        const candidates = sl.tab === 'candidates';
+        const title = candidates ? 'Candidats à qualifier' : 'Portefeuille fournisseurs';
+        status.textContent = 'Chargement…';
+        fetch('/api/admin/workspaces/sourcing', {
+          credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+        }).then(response => {
+          if (!response.ok) throw new Error('Lecture Sourcing indisponible.');
+          return response.json();
+        }).then(payload => {
+          if (!root.isConnected) return;
+          const rows = candidates ? payload?.candidates : payload?.suppliers;
+          if (payload?.scope?.mode !== 'global_sourcing' || !Array.isArray(rows)) throw new Error('Périmètre Sourcing invalide.');
+          const columns = candidates ? ['Référence', 'Produit', 'Fournisseur', 'État'] : ['Référence', 'Fournisseur', 'Statut'];
+          const values = rows.map(row => candidates
+            ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
+            : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
+          root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+        }).catch(() => {
+          if (root.isConnected) status.textContent = 'Lecture Sourcing indisponible ou accès refusé.';
+        });
+        return;
+      }
+      if (sl.tab !== 'sources' || sl.view) {
+        status.textContent = pending;
+        return;
+      }
+
+      status.textContent = 'Chargement des sources…';
+      sourcingReference ||= loadScript('/dashboards/v43/sourcing/sourcing-reference.js')
+        .catch(error => { sourcingReference = null; throw error; });
+      const cockpit = fetch('/api/admin/workspaces/sourcing/import-cockpit', {
+        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
+      }).then(response => {
+        if (!response.ok) throw new Error('Lecture des sources indisponible.');
+        return response.json();
+      });
+      Promise.all([sourcingReference, cockpit]).then(([, payload]) => {
+        if (!root.isConnected) return;
+        const sources = payload?.source_controls;
+        if (!Array.isArray(sources) || sources.some(source => typeof source?.source_ref !== 'string' || !source.source_ref.trim())) {
+          throw new Error('Projection des sources invalide.');
+        }
+        if (!sources.length) {
+          status.textContent = 'Aucune source configurée.';
+          return;
+        }
+        const view = window.V43SourcingReference({
+          esc, NP: 'Non projeté', sl: { requests: [] }, attrs: () => 'disabled',
+          slSources: sources.map(source => ({
+            ref: source.source_ref, name: source.label || source.source_ref, state: source.state,
+            on: source.autopilot_enabled, ready: source.autopilot_ready === true,
+            verified: source.connection?.verified, auth: source.auth?.mode,
+          })),
+        });
+        root.innerHTML = view.sources();
+        root.querySelectorAll('button').forEach(button => {
+          if (button.closest('.sl-source-switch')) {
+            const state = document.createElement('span');
+            state.textContent = button.textContent.split(' · ')[0];
+            button.replaceWith(state);
+          } else {
+            button.remove();
+          }
+        });
+      }).catch(() => {
+        if (root.isConnected) status.textContent = 'Sources indisponibles ou accès refusé.';
+      });
+    }
+
+    const workspacesByPage = new Map();
+    const workspaceFrame = () => workspacesByPage.get(page)?.frame;
+    let orderContext;
+    let communicationsContext;
+
+    function sendWorkspaceContext() {
+      const module = activeWorkspace();
+      const receiver = workspaceFrame()?.contentWindow;
+      if (!module || !receiver) return;
+      const selectOptions = id => {
+        const select = document.getElementById(id);
+        return { value: select.value, options: [...select.options].map(({ value, text }) => ({ value, text })) };
+      };
+      if (module.context === 'compact') {
+        receiver.postMessage({
+          type: 'km-v43-compact-context', market: module.localScope ? null : selectOptions('market'),
+          period: module.period ? selectOptions('period') : null, back: '',
+        }, location.origin);
+      } else if (module.context) {
+        const context = page === 'orders' ? orderContext : page === 'communications' ? communicationsContext : undefined;
+        receiver.postMessage({ type: 'km-v43-' + module.context + '-market', market, ...context }, location.origin);
+      }
+    }
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      if (event.origin !== location.origin || !message || !activeWorkspace() ||
+          event.source !== workspaceFrame()?.contentWindow || !workspaceFrame()?.isConnected) return;
+      const ready = ['compact', 'records', 'stock', 'catalog', 'b5']
+        .some(context => message.type === 'km-v43-' + context + '-ready');
+      if (ready) { sendWorkspaceContext(); return; }
+
+      if (message.type === 'km-v43-compact-action' && ['market', 'period'].includes(message.action)) {
+        const select = document.getElementById(message.action);
+        if (select.hidden || ![...select.options].some(option => option.value === message.value && !option.disabled)) return;
+        select.value = message.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (message.type === 'km-v43-navigate' && destinations.includes(message.page)) changePage(message.page);
+      if (page === 'action' && message.type === 'km-v43-order-open' && destinations.includes('orders') &&
+          typeof message.reference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(message.reference) &&
+          codes.includes(message.orderMarket) && (caps.central === true || caps.markets?.some(entry =>
+            entry.market_code === message.orderMarket && entry.capabilities?.includes('operations.read')))) {
+        orderContext = { reference: message.reference, orderMarket: message.orderMarket };
+        market = message.orderMarket;
+        changePage('orders');
+      }
+      if (message.type === 'km-v43-record-communications' && destinations.includes('communications')) {
+        const { orderReference, clientId } = message;
+        if (page === 'orders' && typeof orderReference === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(orderReference)) {
+          communicationsContext = { orderReference };
+        } else if (page === 'clients' && typeof clientId === 'string' &&
+                   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(clientId)) {
+          communicationsContext = { clientId };
+        } else return;
+        changePage('communications');
+      }
+    });
+
+    function projectWorkspace(config) {
+      if (main.querySelector('[data-v44-workspace]')) return;
+      const heading = main.querySelector('.heading');
+      const previous = workspacesByPage.get(page);
+      const host = document.createElement('section');
+      host.dataset.v44Workspace = page;
+      const frame = previous?.frame || document.createElement('iframe');
+      if (!previous) {
+        frame.title = kmNavLabel(page);
+        frame.className = 'integrated-frame';
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : '');
+        frame.addEventListener('load', sendWorkspaceContext);
+        workspacesByPage.set(page, { frame });
+      }
+      // Move only the verified workspace into the shell. Remove the frozen
+      // demonstration payload and retain the V44 heading and role navigation.
+      host.append(frame);
+      main.replaceChildren(...(heading ? [heading] : []), host);
+      suppressProfilePreview();
+      document.getElementById('market').hidden = config.localScope === true;
+      document.getElementById('period').hidden = !config.period;
+      if (page !== 'orders') orderContext = undefined;
+      if (page !== 'communications') communicationsContext = undefined;
+      sendWorkspaceContext();
+    }
+
     function projectSessionData() {
+      const workspace = activeWorkspace();
+      if (workspace) {
+        projectWorkspace(workspace);
+        return;
+      }
+      if (page === 'sourcing' && !record && destinations.includes('sourcing') && ['admin', 'sourcing'].includes(caps.role)) {
+        projectSourcing();
+        return;
+      }
       if (page === 'relay') stage.querySelector('[data-v44="A5"]')?.remove();
       if (page === 'cash' && tab === 'Garde cash' && !record && destinations.includes('cash')) {
         projectCustody();
@@ -319,6 +529,12 @@
     render();
     projectSessionData();
     new MutationObserver(projectSessionData).observe(main, { childList: true });
+    // Mobile is a presentation adapter; its failure leaves the authorized desktop navigation available.
+    loadScript('/dashboards/v44/bridge/mobile.js').then(() => window.KomerceV44Mobile({
+      groups: kmNavGroups, destinations, actor: caps.role,
+      home: caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0],
+      current: () => page, label: kmNavLabel, navigate: key => changePage(key),
+    })).catch(() => { /* Preserve the original authorized navigation. */ });
     curtain.remove();
   }
 

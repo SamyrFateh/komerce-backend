@@ -13,7 +13,7 @@ jest.mock('../../db', () => ({ query: jest.fn() }));
 const db = require('../../db');
 const { VALID_TRANSITIONS } = require('../../services/order-status-machine');
 const { ACTIVE_ORDER_STATUSES, LATE_THRESHOLDS } = require('../../services/dashboard-metrics/_helpers');
-const { LIFECYCLE, buildOrders, getWorkQueues } = require('../../services/dashboard-orders');
+const { LIFECYCLE, buildOrders, getWorkQueues, listOrderRecords } = require('../../services/dashboard-orders');
 
 describe('dashboard-orders — vérité des statuts', () => {
   it('le cycle de vie n\'affiche que des statuts de la machine d\'états (jamais `paid`)', () => {
@@ -141,5 +141,31 @@ describe('dashboard-orders — L8 prochaine action réelle', () => {
     mockPipeline();
     await getWorkQueues();
     db.query.mock.calls.forEach(([sql]) => expect(String(sql).trim()).toMatch(/^(SELECT|WITH)/i));
+  });
+});
+
+describe('dashboard order records', () => {
+  it.each([
+    ['all', /AND \(TRUE\)/],
+    ['pending', /payment_status = 'pending'/],
+    ['blocked', /payment_status = 'paid' AND o.sourcing_blocked IS TRUE/],
+    ['history', /o.status = 'collected'/],
+  ])('reads the %s queue in server-resolved market and excludes simulations', async (queue, clause) => {
+    const market = { id: '11111111-1111-1111-1111-111111111111', code: 'KM', currency: 'KMF' };
+    db.query.mockReset().mockResolvedValue({ rows: [{ total: '26', orders: [] }] });
+    const result = await listOrderRecords({ queue, page: '2', search: ' K2 ', market_id: 'ignored' }, market);
+    const [[sql, parameters]] = db.query.mock.calls;
+    expect(sql).toMatch(clause);
+    expect(sql).toContain('o.simulation_scope IS NULL');
+    expect(parameters).toEqual([market.id, 'K2', 25, 25]);
+    expect(result).toMatchObject({ scope: { mode: 'market', market: { code: 'KM' } },
+      pagination: { total: 26, total_pages: 2, page: 2 } });
+  });
+
+  it('uses the first global page for malformed queue, page and search parameters', async () => {
+    db.query.mockReset().mockResolvedValue({ rows: [{ total: '0', orders: [] }] });
+    await expect(listOrderRecords({ queue: 'constructor', page: ['1'], search: [] }))
+      .resolves.toMatchObject({ scope: { mode: 'global' }, orders: [], pagination: { page: 1, total: 0 } });
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND (TRUE)'), [null, '', 25, 0]);
   });
 });

@@ -606,13 +606,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 712 fichier(s) déclaré(s)
-  - dash : 337
+**Implementation** : 714 fichier(s) déclaré(s)
+  - dash : 338
   - middleware : 1
   - migrations : 3
   - routes : 29
   - services : 48
-  - tests : 294
+  - tests : 295
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="dashboard"]_
 
@@ -1711,13 +1711,13 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 126 fichier(s) déclaré(s)
+**Implementation** : 128 fichier(s) déclaré(s)
   - config : 1
   - middleware : 4
   - migrations : 24
   - routes : 18
-  - services : 24
-  - tests : 55
+  - services : 25
+  - tests : 56
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-delegation"]_
 

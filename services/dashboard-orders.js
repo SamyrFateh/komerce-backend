@@ -485,9 +485,52 @@ async function buildOrders(options = {}) {
   });
 }
 
+// Record browsing uses the same server-resolved market as the dashboard.
+const RECORD_FILTERS = Object.freeze({
+  all: 'TRUE',
+  blocked: "o.payment_status = 'paid' AND o.sourcing_blocked IS TRUE AND o.status NOT IN ('cancelled', 'collected', 'refunded')",
+  pending: "o.payment_status = 'pending' AND o.status NOT IN ('cancelled', 'collected', 'refunded')",
+  history: "o.status = 'collected'",
+});
+
+async function listOrderRecords(query, market) {
+  const filter = typeof query.queue === 'string' && Object.hasOwn(RECORD_FILTERS, query.queue)
+    ? query.queue : 'all';
+  const page = typeof query.page === 'string' && /^[1-9][0-9]{0,5}$/.test(query.page) ? Number(query.page) : 1;
+  const search = typeof query.search === 'string' ? query.search.trim().slice(0, 120) : '';
+  const size = 25;
+  const { rows: [result] } = await db.query(
+    `WITH matching AS (
+        SELECT o.id, o.reference, o.status, o.created_at, o.market_id, o.sourcing_blocked
+        FROM orders o
+        WHERE ($1::uuid IS NULL OR o.market_id = $1) AND o.simulation_scope IS NULL
+          AND strpos(lower(o.reference), lower($2)) > 0
+          AND (${RECORD_FILTERS[filter]})
+      ), records AS (
+        SELECT m.reference, m.status, mk.code AS market_code, m.sourcing_blocked,
+               m.created_at, m.id,
+               (SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = m.id) AS units
+        FROM matching m LEFT JOIN markets mk ON mk.id = m.market_id
+        ORDER BY m.created_at DESC, m.id DESC
+        LIMIT $3 OFFSET $4
+      )
+      SELECT (SELECT COUNT(*) FROM matching) AS total,
+             COALESCE((SELECT json_agg(json_build_object(
+               'reference', reference, 'status', status, 'market_code', market_code,
+               'sourcing_blocked', sourcing_blocked, 'units', units
+             ) ORDER BY created_at DESC, id DESC) FROM records), '[]'::json) AS orders`,
+    [marketId(market), search, size, (page - 1) * size],
+  );
+  const total = Number(result.total);
+  return { scope: publicScope(market), orders: result.orders, pagination: {
+    page, page_size: size, total, total_pages: Math.ceil(total / size),
+  } };
+}
+
 module.exports = {
   LIFECYCLE,
   publicScope,
   buildOrders,
+  listOrderRecords,
   getWorkQueues,
 };

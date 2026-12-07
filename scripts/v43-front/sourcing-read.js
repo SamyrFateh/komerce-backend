@@ -7,7 +7,7 @@ const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null;
 const str=v=>typeof v==='string'&&v.trim()?v:null;
 const runRef=v=>typeof v==='string'&&/^KIR-\d{6,}$/.test(v);
 const candidateRef=v=>typeof v==='string'&&/^KSC-[A-Za-z0-9_-]{1,80}$/.test(v);
-const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v);
+const srcRef=v=>typeof v==='string'&&/^[A-Za-z0-9:_.-]{1,160}$/.test(v);
 const date=v=>str(v)||NP;
 const rows=v=>Array.isArray(v)?v:[];
 let serial=0, state={tab:'overview',run:null,view:null,source:null,kind:null,item:null,offset:0};
@@ -28,7 +28,7 @@ const attrs=(fn,disabled=false)=>{
  if(disabled||typeof fn!=='string')return 'disabled';
  let m;
  if((m=fn.match(/^slSelectRun\('(KIR-\d{6,})'\)$/)))return 'data-sl="run" data-ref="'+esc(m[1])+'"';
- if((m=fn.match(/^slPush\('source',\{source:'([A-Za-z0-9_-]{1,120})'\}\)$/)))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
+ if((m=fn.match(/^slPush\('source',\{source:'([A-Za-z0-9:_.-]{1,160})'\}\)$/)))return 'data-sl="source" data-ref="'+esc(m[1])+'"';
  if((m=fn.match(/^slPush\('population',\{kind:'(received|ready|deferred|discarded)'\}\)$/)))return 'data-sl="population" data-ref="'+esc(m[1])+'"';
  if(fn==="sl.q=document.getElementById('sl-search').value;render()")return 'data-sl="search"';
  if(fn==="slPush('history')")return 'data-sl="history"';
@@ -110,5 +110,7 @@ document.addEventListener('click',e=>{const el=e.target.closest?.('[data-sl]');i
  if(a==='back')void load({...state,view:state.view==='item'?state.itemFrom:null});
  if(a==='page'&&state.tab==='passages'&&/^\d+$/.test(ref)&&Number.isSafeInteger(Number(ref)))void load({...state,offset:Number(ref)});
 });
+const requestedTab = new URLSearchParams(location.search).get('v44_tab');
+if (window.parent !== window && requestedTab === 'passages') state.tab = requestedTab;
 void load(state);
 })();

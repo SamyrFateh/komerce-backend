@@ -69,7 +69,7 @@ function internalStaticGuard(req, res, next) {
   if (/^\/dashboards\/v44(?:\/|$)/i.test(decoded) &&
       (!v44Enabled() || !['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/hub.js',
         '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transport.js',
-        '/dashboards/v44/bridge/customs.js'].includes(decoded))) {
+        '/dashboards/v44/bridge/customs.js', '/dashboards/v44/bridge/mobile.js'].includes(decoded))) {
     return res.status(404).end();
   }
   const v43 = /^\/dashboards\/v43(?:\/|$)/i.test(decoded);

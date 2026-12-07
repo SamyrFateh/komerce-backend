@@ -5864,6 +5864,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/mobile.js",
+        "resolvedPath": "public/dashboards/v44/bridge/mobile.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/customs.js",
         "resolvedPath": "public/dashboards/v44/bridge/customs.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8057,6 +8064,13 @@
         "category": "tests",
         "declared": "tests/unit/v44-hub-bridge.test.js",
         "resolvedPath": "tests/unit/v44-hub-bridge.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/unit/v44-mobile-navigation.test.js",
+        "resolvedPath": "tests/unit/v44-mobile-navigation.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -18100,6 +18114,13 @@
       {
         "feature": "market-delegation",
         "category": "services",
+        "declared": "services/e2e-recette-eligibility.js",
+        "resolvedPath": "services/e2e-recette-eligibility.js",
+        "status": "resolved-on-disk-no-header"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "services",
         "declared": "services/market-ready-to-sell-projection.js",
         "resolvedPath": "services/market-ready-to-sell-projection.js",
         "status": "resolved-in-technical-graph"
@@ -18480,6 +18501,13 @@
         "category": "tests",
         "declared": "tests/unit/session-capabilities.test.js",
         "resolvedPath": "tests/unit/session-capabilities.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/e2e-recette-eligibility.test.js",
+        "resolvedPath": "tests/unit/e2e-recette-eligibility.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -55140,7 +55168,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2668
+        "filesObserved": 2672
       },
       "boutique": {
         "filesObserved": 221,

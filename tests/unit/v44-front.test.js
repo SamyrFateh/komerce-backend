@@ -68,6 +68,7 @@ describe('V44 staging entry', () => {
     }
     expect(policy).toContain(scriptHash("kmOpenDomain('operations')"));
     expect(policy).toContain(scriptHash("changePage('hub')"));
+    expect(policy).toContain(scriptHash("slTab('sources')"));
     expect(result.headers['cache-control']).toBe('private, no-store');
     let recovered = Buffer.from(result.text);
     for (const insertion of injections) {
@@ -81,6 +82,7 @@ describe('V44 staging entry', () => {
     expect(createHash('sha256').update(recovered).digest('hex')).toBe('ac91ee2ef3d5a52be4e675ecba1166be705b5582c218a6cd67572dd88088e6cc');
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(200);
     await request(app).get('/dashboards/v44/bridge/hub.js').expect(200);
+    await request(app).get('/dashboards/v44/bridge/mobile.js').expect(200);
   });
 
   test.each([
@@ -95,5 +97,6 @@ describe('V44 staging entry', () => {
     expect(result.headers['x-admin-generation']).toBe('canonical');
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(404);
     await request(app).get('/dashboards/v44/bridge/hub.js').expect(404);
+    await request(app).get('/dashboards/v44/bridge/mobile.js').expect(404);
   });
 });
