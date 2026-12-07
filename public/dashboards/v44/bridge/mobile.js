@@ -29,7 +29,7 @@
   }
 
   // Only V44-owned, same-origin consultation workspaces; physical posts remain M3.
-  const consultation = new Set(['orders','clients','action','ops','purchase','catalog','stock',
+  const consultation = new Set(['orders','clients','action','ops','purchase','sourcing','catalog','stock',
     'cash','eco','pilot','commerce','markets','users','providers','settings','docs','communications']);
   function scannerAllowed(actor, destinations) {
     if (actor === 'admin') return destinations.some(key => ['hub','relay','shipping'].includes(key));
@@ -74,12 +74,25 @@
   }
   html.km-mobile-components :is(main, #app) :is(.cc-filters,.v4-form) label { min-width:0; max-width:100%; }
   html.km-mobile-components :is(main, #app) .cc-filters > label { flex:1 1 100%; }
+  html.km-mobile-components main:has(> [data-record-results]) { padding-inline:12px; }
+  html.km-mobile-components main:has(> [data-record-results]) > .toolbar {
+    align-items:flex-start;
+  }
+  html.km-mobile-components main:has(> [data-record-results]) > .tabs {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
   html.km-mobile-components :is(main, #app) :is(.table,table) { max-width:100%; }
   /* Preserve table semantics, every column and native row actions; scroll complex tables locally. */
   html.km-mobile-components :is(main, #app) .km-mobile-table-scroll {
     max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
   }
   html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table { width:100%; }
+  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
+    min-width:34rem;
+    overflow-wrap:normal;
+    word-break:normal;
+  }
   html.km-mobile-components :is(main, #app) :is(img,canvas,svg) { max-width:100%; }
   html.km-mobile-components :is(main, #app) :focus-visible { outline:2px solid #16745f; outline-offset:2px; }
 }
@@ -104,6 +117,17 @@
   body.km-mobile-m1 > #integrated-stage:not([hidden]) {
     height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
     padding:4px 8px; min-height:0;
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) {
+    padding-inline:0;
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace="orders"]) > .heading {
+    display:none;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-workspace="orders"] {
+    padding:0;
+    border:0;
+    border-radius:0;
   }
   body.km-mobile-m1 > #overlay { bottom:var(--km-mobile-bottom); }
   body.km-mobile-m1 > .km-mobile-bar {

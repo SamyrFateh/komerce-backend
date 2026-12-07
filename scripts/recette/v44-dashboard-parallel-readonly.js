@@ -15,8 +15,9 @@ const db=require('../../db');
 const {confirmTarget}=require('./target-guard');
 const origin='https://komerce-backend-production.up.railway.app';
 const lot=process.argv[2];
-const consolidated=['[staging-op] v44-dashboard-d1-consolidated-815504dc','[staging-op] v44-dashboard-d1-resume-815504dc'].includes(process.env.D1_ISSUE_TITLE)&&process.env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&process.env.GITHUB_RUN_ATTEMPT==='1';
-const runtime=consolidated?'815504dce5c30096296921d43119633e431d08b1':lot==='positive'?'8c0a7ef4244acb9526584f66f285f3aaf612403a':'ec54ad23e7f309126c133e9f5ed2fba66f109052';
+const consolidated=['[staging-op] v44-dashboard-d1-consolidated-815504dc','[staging-op] v44-dashboard-d1-resume-815504dc','[staging-op] v44-dashboard-d1-authorized-pickup-resume-815504dc'].includes(process.env.D1_ISSUE_TITLE)&&process.env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&process.env.GITHUB_RUN_ATTEMPT==='1';
+const diagnostic=process.env.D1_ISSUE_TITLE==='[staging-op] v44-dashboard-d1-cash-diagnostic-815504dc'&&process.env.GITHUB_REPOSITORY==='SamyrFateh/komerce-backend'&&process.env.GITHUB_EVENT_NAME==='issues'&&process.env.GITHUB_ACTOR===process.env.GITHUB_REPOSITORY_OWNER&&process.env.GITHUB_RUN_ATTEMPT==='1';
+const runtime=(consolidated||diagnostic)?'815504dce5c30096296921d43119633e431d08b1':lot==='positive'?'8c0a7ef4244acb9526584f66f285f3aaf612403a':'ec54ad23e7f309126c133e9f5ed2fba66f109052';
 const limits={
   positive:['ALL/EUR and repeat buyers API/PG only: no corresponding Commerce card. Client index cohort search only, not client 360 or delegated permissions. Other logistics/finance/stock indicators not certified.'],
   operations:['Detailed phase classification, Hub receipts, purchase, catalog, stock, transport and relay drill-downs not certified by these stock counters.'],
@@ -270,6 +271,7 @@ async function positive(ctx,page,scopes){
 
 async function main(){
  assert.ok(allowed[lot],'UNKNOWN_LOT');assert.equal(process.env.STAGING_BASE_URL,origin);
+ if(diagnostic){report.status='NOT_REQUESTED_EXISTING_PROOFS_RETAINED';report.source_run='47861228448';report.limits=['Cash diagnostic only. No dashboard verdict or reader replay in this run.'];save();return;}
  assert.ok((await confirmTarget({db})).confirmed,'STAGING_IDENTITY');
  assert.equal((await rows('SHOW default_transaction_read_only'))[0].default_transaction_read_only,'on');
  await version();const browser=await chromium.launch();

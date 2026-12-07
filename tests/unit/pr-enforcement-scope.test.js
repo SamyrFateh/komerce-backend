@@ -221,7 +221,7 @@ describe('PR enforcement scope — backend + migrations + Boutique + governance'
       ]);
       expect(spawn).toHaveBeenCalledWith(
         'git',
-        ['diff', '--name-only', 'base-sha', 'head-sha'],
+        ['diff', '--no-renames', '--name-only', 'base-sha', 'head-sha'],
         { encoding: 'utf8' }
       );
     } finally {
@@ -553,4 +553,46 @@ describe('CI unit coverage blast radius — executable backend sources only', ()
   ])('executable %s continues to require global coverage unless prior proof reusable', file => {
     expect(classify([file]).backendSource).toBe(true);
   });
+});
+
+
+describe('narrow D1 recette scope — no runtime or general test exemption',()=>{
+ const {recetteRawDiffEligible,recetteWorkflowTriggerOnly}=require('../../scripts/pr-enforcement-scope');
+ const script='scripts/recette/v44-dashboard-d1-consolidated.js';
+ const test='tests/unit/v44-d1-resume-checkpoint.test.js';
+ const workflow='.github/workflows/staging-v44-dashboard-d1-consolidated.yml';
+ const proof={recetteRawEligible:true,readBefore:()=> 'old',readAfter:()=> 'new'};
+ it('keeps governance but targets the exact existing recipe contract',()=>{
+  const scope=classify([script,test],proof);
+  expect(scope.recetteProofOnly).toBe(true);
+  expect(scope.recetteProofTests).toEqual([test]);
+  expect(scope.backend).toBe(false);expect(scope.governance).toBe(true);
+  expect(scope.dbRebuildRequired).toBe(false);
+  expect(classify([script],proof).recetteProofTests).toEqual([test]);
+ });
+ it.each(['services/orders.js','routes/auth.js','migrations/999_x.sql','tests/unit/orders.test.js','package.json','scripts/recette/unknown.js','.github/workflows/pr-enforcement.yml','.github/workflows/staging-v44-d1-exact-relay-provision.yml'])('rejects mixed or unreviewed path %s',(file)=>{
+  const scope=classify([script,test,file],proof);
+  expect(scope.recetteProofOnly).toBe(false);
+  expect(scope.backend).toBe(true);
+ });
+ it('requires actual git proof and intact test at both trees',()=>{
+  expect(classify([script,test]).recetteProofOnly).toBe(false);
+  expect(classify([script],{...proof,readAfter:f=>f===test?null:'new'}).recetteProofOnly).toBe(false);
+  const raw=':100644 100644 abc def M\0'+script+'\0';
+  expect(recetteRawDiffEligible(raw,[script])).toBe(true);
+  for(const record of [
+    ':100644 100644 abc def R100',':100644 000000 abc 000 D',
+    ':000000 100644 000 def A',':100644 100755 abc def M',':100644 120000 abc def T'
+  ])expect(recetteRawDiffEligible(record+'\0'+script+'\0',[script])).toBe(false);
+  expect(recetteRawDiffEligible(raw,[script,test])).toBe(false);
+ });
+ it('workflow only permits exact title changes, not jobs, secrets, guard or permission changes',()=>{
+  const before="if: github.actor == github.repository_owner && github.event.issue.title == '[staging-op] old'\npermissions:\n  contents: read\n";
+  const after=before.replace('old','new');
+  expect(recetteWorkflowTriggerOnly(before,after)).toBe(true);
+  expect(recetteWorkflowTriggerOnly(before,after.replace('read','write'))).toBe(false);
+  expect(recetteWorkflowTriggerOnly(before,after.replace('github.actor == github.repository_owner && ',''))).toBe(false);
+  expect(classify([script,test,workflow],{...proof,readBefore:f=>f===workflow?before:'old',readAfter:f=>f===workflow?after:'new'}).recetteProofOnly).toBe(true);
+  expect(classify([script,test,workflow],{...proof,readBefore:f=>f===workflow?before:'old',readAfter:f=>f===workflow?after.replace('read','write'):'new'}).recetteProofOnly).toBe(false);
+ });
 });
