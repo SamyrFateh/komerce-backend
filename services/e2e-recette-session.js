@@ -123,8 +123,8 @@ async function context(user,auth) {
       (r.operator_id=$1 AND r.parent_jti=$2) AS own_session
       FROM e2e_recette_requests r JOIN markets m ON m.id=r.market_id JOIN international_shipments s ON s.id=r.shipment_id
       LEFT JOIN e2e_recette_grants g ON g.id=r.grant_id
-      WHERE (r.operator_id=$1 AND r.parent_jti=$2) OR ($3='admin' AND r.grant_id IS NULL
-        AND r.requested_at>clock_timestamp()-interval '15 minutes')
+      WHERE (r.operator_id=$1 AND r.parent_jti=$2) OR ($3='admin' AND ((r.grant_id IS NULL
+        AND r.requested_at>clock_timestamp()-interval '15 minutes') OR (g.revoked_at IS NULL AND g.expires_at>clock_timestamp())))
       ORDER BY r.requested_at DESC LIMIT 100`,[u.id,parent.jti,u.role]);
     return {role:u.role,markets:markets.map(m=>m.code),requests};
   });
