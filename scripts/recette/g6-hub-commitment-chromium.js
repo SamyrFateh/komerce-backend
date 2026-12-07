@@ -377,4 +377,4 @@ async function main(){
  finally{if(OBS)await OBS.finish(!!process.exitCode).catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.pool.end().catch(()=>{});console.log(JSON.stringify(report));}
 }
 if(require.main===module)main();
-module.exports={login,openPo,stableSha};
+module.exports={login,openPo,nativePo,stableSha};

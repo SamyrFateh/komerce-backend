@@ -7,7 +7,7 @@
  * @impact-areas hub, staging-only
  */
 'use strict';
-const {humanClick}=require('./canonical/actors/human-gestures');
+const {humanClick,humanFill}=require('./canonical/actors/human-gestures');
 const check=(ok,code)=>{if(!ok)throw Error(code);};
 async function manualScan(frame,page,field='#boxScan'){
  check(['#boxScan','#unitScan'].includes(field),'G6_KOMBOX_V44_SCAN_FIELD');
@@ -54,4 +54,14 @@ function articleScanPlan({quantity,allocationId,aliases,labels}){
  check(new Set(plan.map(l=>l.qr)).size===quantity&&new Set(plan.map(l=>l.label_id)).size===quantity,'G6_KOMBOX_V44_DUPLICATE_ARTICLE_QR');
  return Object.freeze(plan);
 }
-module.exports={manualScan,nativeDossier,nativePack,articleScanPlan};
+// The same human form drives nominal supplier payment and M06 actual totals.
+async function nativePaymentFields(page,panel,{amount,proof_ref}){
+ check(Number.isFinite(amount)&&amount>0&&typeof proof_ref==='string'&&proof_ref.trim().length>=4,'G6_V44_PAYMENT_INPUT_INVALID');
+ const amountField=panel.locator('#v11PayAmount'),proofField=panel.locator('#v11PayProof'),button=panel.locator('[data-do="v11-pay"]');
+ check(await amountField.count()===1&&await proofField.count()===1&&await button.count()===1,'G6_V44_PAYMENT_FIELDS_AMBIGUOUS');
+ await humanFill(page,amountField,String(amount));
+ await humanFill(page,proofField,proof_ref);
+ check(Number(await amountField.inputValue())===amount&&await proofField.inputValue()===proof_ref&&await button.isEnabled(),'G6_V44_PAYMENT_INPUT_DRIFT');
+ return button;
+}
+module.exports={manualScan,nativeDossier,nativePack,articleScanPlan,nativePaymentFields};

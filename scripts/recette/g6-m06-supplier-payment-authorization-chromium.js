@@ -135,6 +135,14 @@ async function main(){
    const grants=await director.page.request.get('/api/hub/administration'),grantData=await grants.json().catch(()=>({}));
    check(grants.status()===200&&grantData.viewer_grants?.supplier_payment===true,
     'G6_M06_PAYMENT_AUTH_DIRECTOR_GRANT_MISSING');
+   const useV44=env.G6_V44_R1_ONLY==='1';
+   let button;
+   if(useV44){
+    const {nativePo}=require('./g6-hub-commitment-chromium');
+    const panel=await nativePo(director.page,{payment:true});
+    button=await require('./v44-r1-browser-controls').nativePaymentFields(director.page,panel,plan);
+    report.ui_generation='v44-r0';save();
+   }else{
    await openPo(director.page);
    const action=director.page.locator('[data-hlc-action="authorize-payment"]');
    check(await action.count()===1&&await action.isEnabled(),'G6_M06_PAYMENT_AUTH_UI_ACTION_DISABLED');
@@ -155,16 +163,23 @@ async function main(){
    check(Number(await amount.inputValue())===plan.amount&&
      (await currency.inputValue()).trim().toUpperCase()===plan.currency&&
      await proof.inputValue()===plan.proof_ref,'G6_M06_PAYMENT_AUTH_FORM_CAPTURE_DRIFT');
+   button=form.locator('[data-hlc-action="submit-payment"]');
+   }
    director.enableWrite();
    const pending=director.page.waitForResponse(r=>new URL(r.url()).pathname===
     '/api/purchasing/po/'+PO+'/authorize-payment'&&r.request().method()==='POST',{timeout:25000});
-   await humanClick(null,form.locator('[data-hlc-action="submit-payment"]'));
+   await humanClick(null,button);
    const response=await pending,json=await response.json().catch(()=>({}));
    report.authorization_http={status:response.status(),code:json.code||null};save();
    check(director.allowedWrites===1,'G6_M06_PAYMENT_AUTH_REQUEST_SCOPE_INVALID');
    check(response.status()===201,'G6_M06_PAYMENT_AUTH_HTTP_'+response.status());
    check(director.blocked.length===0,'G6_M06_PAYMENT_AUTH_UNEXPECTED_BROWSER_WRITE');
-   report.ui_gestures.push({page:'/admin/hub-live',action:'authorize-payment',method:'pointer click',http:response.status()});
+   if(useV44){
+    const reread=await director.page.request.get('/api/purchasing/po/'+PO);check(reread.ok(),'G6_M06_PAYMENT_AUTH_V44_READBACK_HTTP');
+    const d=await reread.json();check(d.purchase_order?.id===PO&&d.purchase_order.status==='confirmed'&&d.lines?.length===1&&d.lines[0].order_id===ID,'G6_M06_PAYMENT_AUTH_V44_PO_SCOPE');
+    report.api_readback={po_id:PO,order_id:ID,status:'confirmed'};
+   }
+   report.ui_gestures.push({page:useV44?'/admin':'/admin/hub-live',action:'authorize-payment',method:'pointer click',http:response.status()});
   }finally{await director.ctx.close();}
   await runtime();
   const after=await readState();
