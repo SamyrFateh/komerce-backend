@@ -25,3 +25,19 @@ test('refuses absent, duplicate or already-collected receipt checkpoint',()=>{
  expect(()=>assertReceivedCheckpoint(order,relay,[receipt],{...parcel,collected:1})).toThrow('PARCEL_ALREADY_COLLECTED');
  expect(()=>assertReceivedCheckpoint(order,relay,[receipt],{...parcel,status:'collected'})).toThrow('PARCEL_NOT_AVAILABLE');
 });
+
+// Contract across the issue trigger, business recipe and the exact-SHA reader guard.
+test('authorized pickup resume uses one exact trigger and the admin-only stage reader',()=>{
+ const fs=require('node:fs');const path=require('node:path');const root=path.resolve(__dirname,'../..');
+ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+ const title='[staging-op] v44-dashboard-d1-authorized-pickup-resume-815504dc';
+ const business=read('scripts/recette/v44-dashboard-d1-consolidated.js');
+ const readers=read('scripts/recette/v44-dashboard-parallel-readonly.js');
+ const workflow=read('.github/workflows/staging-v44-dashboard-d1-consolidated.yml');
+ expect(business).toContain("const TITLE='"+title+"'");
+ expect(readers.split('\\n').find(x=>x.startsWith('const consolidated='))||readers).toContain("'"+title+"'");
+ expect(workflow).toContain("github.event.issue.title == '"+title+"'");
+ expect(business).not.toContain("stage(y,relay,'relay_received')");
+ expect(business).toContain("await stage(y,admin,y.target==='in_transit'?'in_transit':'relay_received')");
+ expect(business).toContain('assertReceivedCheckpoint(y,relay,receipts,await parcel(y))');
+});
