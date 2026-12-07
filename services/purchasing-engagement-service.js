@@ -302,7 +302,30 @@ async function buildProviderPayloads(readyByProvider, context, verdicts) {
   }
 }
 
-async function submitPurchaseOrder(poId, { actor = null, context = {} } = {}) {
+// Staging dashboard certification uses ordinary checkout so that readers count
+// its orders. Supplier execution, unlike checkout, must stay explicitly simulated.
+// Identity comes only from the linked DB buyer, never from request data. Require
+// the reserved example.com email, fictional NANP phone, matching account label,
+// one creation run, paid orders, and no existing simulation scope. Never change
+// orders.simulation_scope or relax the real/G6 separation in production.
+function dashboardFixtureRun(rows, env = process.env) {
+  if (env.KOMERCE_ENV !== 'staging' ||
+      (env.RAILWAY_ENVIRONMENT_NAME && env.RAILWAY_ENVIRONMENT_NAME !== 'staging') ||
+      !rows.length) return null;
+  let run = null;
+  for (const row of rows) {
+    const m = /^v44-d1-([0-9]+)-([a-e])@example\.com$/.exec(row.dashboard_email || '');
+    if (row.simulation_scope !== null || !m ||
+        !/^\+120255501[0-9]{2}$/.test(row.dashboard_phone || '') ||
+        row.dashboard_name !== 'V44 Recette ' + m[2].toUpperCase() ||
+        row.dashboard_payment !== 'paid' ||
+        (run !== null && run !== m[1])) return null;
+    run = m[1];
+  }
+  return run;
+}
+
+async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {} } = {}) {
   requireUuid(poId, 'po_id');
 
   const outcome = await withTransaction(async (client) => {
@@ -313,10 +336,13 @@ async function submitPurchaseOrder(poId, { actor = null, context = {} } = {}) {
              oi.id AS commercial_item_id, o.id AS commercial_order_id, oi.fulfillment_source,
              o.status::text AS order_status, o.payment_status::text AS payment_status, to_jsonb(o)->>'payment_mode' AS payment_mode,
              pl.quantity, pl.supplier_unit_price, pl.supplier_currency, p.name AS product_name,
-              NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope
+              NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope,
+             u.email AS dashboard_email,u.phone AS dashboard_phone,u.full_name AS dashboard_name,
+             o.payment_status::text AS dashboard_payment
         FROM purchase_lines pl
         JOIN order_items oi ON oi.id = pl.order_item_id
         JOIN orders o ON o.id = oi.order_id
+        LEFT JOIN users u ON u.id = o.user_id
         LEFT JOIN products p ON p.id = oi.product_id
        WHERE pl.purchase_order_id = $1 AND pl.cancelled_at IS NULL
        ORDER BY o.id, oi.id, pl.id FOR UPDATE OF pl FOR SHARE OF o,oi NOWAIT
@@ -329,7 +355,15 @@ async function submitPurchaseOrder(poId, { actor = null, context = {} } = {}) {
     if (scopes.size !== 1) {
       throw fail(409, 'PURCHASE_ORDER_SIMULATION_SCOPE_MIXED', 'PO mixte simulation et activité réelle interdite');
     }
-    const simulationScope = [...scopes][0];
+    const ordinaryScope = [...scopes][0];
+    const fixtureRun = dashboardFixtureRun(lineRows);
+    if (fixtureRun && (body.simulated !== true || po.trigger_mode !== 'manual')) {
+      throw fail(409, 'DASHBOARD_STAGING_MANUAL_SIMULATION_REQUIRED', 'PO de recette dashboard : soumission manuelle simulée obligatoire');
+    }
+    if (!ordinaryScope && body.simulated === true && !fixtureRun) {
+      throw fail(409, 'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED', 'Simulation fournisseur interdite pour une commande réelle');
+    }
+    const simulationScope = ordinaryScope || (fixtureRun ? 'DASHBOARD_STAGING_FIXTURE' : null);
     if (simulationScope && po.trigger_mode === 'auto') {
       throw fail(409, 'SIMULATED_PO_AUTO_ORDER_FORBIDDEN', 'Achat API fournisseur interdit pour une PO simulée');
     }
@@ -1025,21 +1059,26 @@ const G6_SUPPLIER_SIM_TAG = '[SIMULATED / STAGING ONLY]';
 async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSeller = false } = {}) {
   // Toute ligne active participe au contrôle de portée.
   const { rows } = await client.query(`
-    SELECT NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, o.reference
+    SELECT NULLIF(to_jsonb(o)->>'simulation_scope','') AS simulation_scope, o.reference,
+           u.email AS dashboard_email,u.phone AS dashboard_phone,u.full_name AS dashboard_name,
+           o.payment_status::text AS dashboard_payment
       FROM purchase_lines pl
       JOIN order_items oi ON oi.id = pl.order_item_id
       JOIN orders o ON o.id = oi.order_id
+      LEFT JOIN users u ON u.id = o.user_id
      WHERE pl.purchase_order_id = $1 AND pl.cancelled_at IS NULL
      ORDER BY o.created_at, pl.id
   `, [po.id]);
   if (!rows.length) throw fail(409, 'SIMULATED_PO_WITHOUT_ORDER', 'PO sans commande liée');
   // G6 si toutes les commandes sont de recette G6-BUYER, quel que soit leur nombre.
   const isG6 = rows.every((r) => r.simulation_scope === 'G6-BUYER');
-  if (Boolean(body.simulated) !== isG6 || (!isG6 && rows.some(r => r.simulation_scope === 'G6-BUYER'))) {
+  const fixtureRun = dashboardFixtureRun(rows);
+  const isSimulated = isG6 || Boolean(fixtureRun);
+  if (Boolean(body.simulated) !== isSimulated || (!isG6 && rows.some(r => r.simulation_scope === 'G6-BUYER'))) {
     throw fail(409, 'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED',
       'Une commande G6 requiert une preuve fournisseur explicitement SIMULATED / STAGING ONLY ; une commande réelle ne peut pas utiliser cette voie');
   }
-  if (isG6 && (process.env.KOMERCE_ENV !== 'staging' || po.trigger_mode === 'auto' || body.simulated !== true)) {
+  if (isSimulated && (process.env.KOMERCE_ENV !== 'staging' || po.trigger_mode === 'auto' || body.simulated !== true || (fixtureRun && po.trigger_mode !== 'manual'))) {
     throw fail(403, 'G6_SUPPLIER_SIMULATION_STAGING_ONLY', 'Simulation fournisseur autorisée uniquement en staging, sur PO manuelle');
   }
   if (isG6 && allowCentralHubMultiSeller && po.trigger_mode === 'manual' &&
@@ -1050,7 +1089,7 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
       return { centralHubMultiSeller: true, reference: po.id };
     }
   }
-  return isG6 ? { reference: po.id, supplierOrderRef: 'SIM-STAGING-' + po.id,
+  return isSimulated ? { reference: po.id, supplierOrderRef: 'SIM-STAGING-' + po.id,
     purchaseProof: 'SIM-STAGING-ACHAT-' + po.id,
     sellerLabel: 'SIMULATED-STAGING-FOURNISSEUR-' + po.id } : null;
 }
