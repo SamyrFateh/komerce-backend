@@ -135,7 +135,7 @@ module.exports = {
   authority: 'backend-core — tout changement de middleware d\'authentification ou de politique de session doit etre valide par le proprietaire de auth',
 
   invariants: [
-    { statement: 'Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel.', test: 'tests/unit/scan-terminal-auth.test.js' },
+    { statement: 'Un jeton scanner scoped ne devient jamais une session canonique, expire au plus avec sa session parente et est révocable ; un jeton read_only ne peut être promu en jeton opérationnel ; admin est toujours read_only même flag ON.', test: 'tests/unit/scan-terminal-auth.test.js' },
     'toute route mutante passe par un middleware d\'auth declare — jamais d\'acces direct sans garde',
     'toute mutation portée par le cookie de session exige une Origin explicitement autorisée (AUTH-8b)',
     'staging/production utilisent exclusivement un cookie de session __Host- Secure, Path=/ et sans Domain (AUTH-8c)',

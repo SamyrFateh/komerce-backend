@@ -5,7 +5,7 @@
 <body><main>
 <header><h1>Komerce · Scanner</h1><p>Poste autonome · connexion HTTPS · aucune application tierce</p></header>
 <section id="connect"><h2>Connecter le terminal</h2><form id="connect-form"><label>Jeton d’appairage temporaire<input id="token" type="password" autocomplete="off" required maxlength="4096"></label><button>Connecter</button></form>
-<details id="pairing"><summary>Appairer un terminal depuis mon compte agent</summary><p>Sur un navigateur déjà connecté à votre compte agent, générez un accès scanner puis copiez-le sur le terminal. Ne communiquez pas ce jeton à une autre personne.</p><button id="pair" type="button">Générer l’accès temporaire</button><a href="/login.html?next=%2Fscan%2F">Connexion agent (appairage)</a><label>Jeton à transférer<textarea id="pair-token" readonly hidden></textarea></label><p id="pair-expiry"></p></details></section>
+<details id="pairing"><summary>Appairer un terminal depuis mon compte agent ou admin</summary><p>Sur un navigateur déjà connecté à votre compte agent ou admin, générez un accès scanner puis copiez-le sur le terminal. Ne communiquez pas ce jeton à une autre personne.</p><button id="pair" type="button">Générer l’accès temporaire</button><a href="/login.html?next=%2Fscan%2F">Connexion agent ou admin (appairage)</a><label>Jeton à transférer<textarea id="pair-token" readonly hidden></textarea></label><p id="pair-expiry"></p></details></section>
 <section id="station" hidden><div class="row"><strong id="role"></strong><button id="disconnect" type="button">Déconnecter</button></div><p id="expiry"></p>
 <p id="mode" role="status"></p><form id="scan-form">
 <div id="market-field" hidden><label>Marché (code)<input id="market" maxlength="2" autocapitalize="characters" autocomplete="off"></label></div>
