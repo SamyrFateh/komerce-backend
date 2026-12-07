@@ -1,4 +1,5 @@
 'use strict';
+/** @test-kind unit @test-runner jest @test-requires none */
 /**
  * @komerce-arch-lite
  * @role test exact D1 relay provisioning guards
