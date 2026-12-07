@@ -82,7 +82,6 @@ const RECETTE_PROOF_FAMILIES = Object.freeze([
   Object.freeze({
     files: Object.freeze([
       'scripts/recette/v44-d1-exact-relay-provision.js',
-      '.github/workflows/staging-v44-d1-exact-relay-provision.yml',
       'tests/unit/v44-d1-exact-relay-provision.test.js',
     ]),
     tests: Object.freeze(['tests/unit/v44-d1-exact-relay-provision.test.js','tests/unit/staging-e2e-provision.test.js']),
@@ -123,7 +122,9 @@ function recetteProofFor(files, options) {
     if (!before || !after) return [];
     if (file.startsWith('.github/workflows/') && !recetteWorkflowTriggerOnly(before,after)) return [];
   }
-  return [...new Set(families.flatMap(f => f.tests))].sort();
+  const tests=[...new Set(families.flatMap(f => f.tests))].sort();
+  if (!tests.every(file=>options.readBefore(file)&&options.readAfter(file))) return [];
+  return tests;
 }
 
 function isBackendFile(file) {
@@ -531,7 +532,7 @@ function diffFiles(base, head) {
   if (!base || !head) throw new Error('Les SHA --base et --head sont obligatoires.');
   // Aucun --diff-filter : créations, modifications, renommages, suppressions et
   // changements de type doivent tous être visibles par le classifier.
-  const r = cp.spawnSync('git', ['diff', '--name-only', base, head], {
+  const r = cp.spawnSync('git', ['diff', '--no-renames', '--name-only', base, head], {
     encoding: 'utf8',
   });
   if (r.status !== 0) {
