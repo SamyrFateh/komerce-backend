@@ -1,0 +1,217 @@
+/* V44-M1: presentation only; authorized destinations and navigation come from R0. */
+(function (root) {
+  'use strict';
+  const shortcuts = {
+    admin: ['orders', 'ops'],
+    market_operator: ['orders', 'action'],
+    agent_hub: ['hub', 'action'],
+    agent_relais: ['relay', 'action'],
+    agent_transitaire: ['shipping', 'action'],
+    finance: ['cash', 'action'],
+    sourcing: ['sourcing', 'catalog'],
+    support: ['action', 'orders'],
+  };
+
+  function model(groups, destinations, actor, home) {
+    const allowed = new Set(destinations);
+    const seen = new Set();
+    const menu = groups.map(group => ({
+      ...group, keys: group.keys.filter(key => {
+        if (!allowed.has(key) || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+    })).filter(group => group.keys.length);
+    const landing = allowed.has(home) ? home : menu[0]?.keys[0];
+    const quick = [...new Set([...(shortcuts[actor] || []), ...seen])]
+      .filter(key => seen.has(key) && key !== landing).slice(0, 2);
+    return { menu, landing, quick };
+  }
+
+  if (typeof module === 'object' && module.exports) {
+    module.exports = { model };
+    return;
+  }
+
+  const css = `
+@media (max-width:767px) {
+  body.km-mobile-m1 { --km-mobile-bottom:calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body.km-mobile-m1 > header { height:auto; min-height:52px; flex-wrap:wrap; gap:5px 8px; padding:8px 12px; overflow:visible; }
+  body.km-mobile-m1 > header .brand { font-size:21px; }
+  body.km-mobile-m1 > header .grow { flex:1 1 4px; }
+  body.km-mobile-m1 > header select { min-height:44px; max-width:100%; min-width:0; font-size:13px; flex:0 1 auto; }
+  body.km-mobile-m1 > header #role { max-width:58%; opacity:1; }
+  body.km-mobile-m1 > header #market-label { white-space:normal; overflow-wrap:anywhere; }
+  body.km-mobile-m1 > #nav { display:none; }
+  body.km-mobile-m1 > main#main { padding:12px 12px calc(var(--km-mobile-bottom) + 12px); }
+  body.km-mobile-m1 > #integrated-stage:not([hidden]) {
+    height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
+    padding:4px 8px; min-height:0;
+  }
+  body.km-mobile-m1 > #overlay { bottom:var(--km-mobile-bottom); }
+  body.km-mobile-m1 > .km-mobile-bar {
+    display:flex; position:fixed; z-index:35; bottom:0; left:0; right:0;
+    height:var(--km-mobile-bottom); padding:4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background:var(--km-color-surface,#fff); border-top:1px solid var(--km-color-line,#dfe5ec);
+  }
+  .km-mobile-bar button { flex:1 1 0; min-width:0; min-height:44px; display:flex; flex-direction:column;
+    justify-content:center; align-items:center; gap:3px; border-radius:8px; padding:4px 2px;
+    background:transparent; color:var(--km-color-ink,#182d42); font:inherit; font-size:11px; }
+  .km-mobile-bar button[aria-current=page] { color:var(--km-color-brand,#16745f); background:#e9f4f0; font-weight:700; }
+  .km-mobile-bar button span { text-align:center; overflow-wrap:anywhere; line-height:1.15; }
+  .km-mobile-bar svg { width:21px; height:21px; flex:none; }
+  body.km-mobile-m1 > .km-mobile-menu[open] { display:flex; flex-direction:column; position:fixed; inset:0;
+    margin:0; max-width:none; max-height:none; width:100%; height:100dvh; padding:0;
+    border:0; color:var(--km-color-ink,#182d42); background:var(--km-color-surface,#fff); }
+  .km-mobile-menu::backdrop { background:#182d4266; }
+  .km-mobile-menu-head { display:flex; align-items:center; justify-content:space-between; padding:12px 16px;
+    border-bottom:1px solid var(--km-color-line,#dfe5ec); }
+  .km-mobile-menu-head h2 { font-size:20px; margin:0; }
+  .km-mobile-menu-list { overflow:auto; flex:1; padding:8px 16px calc(12px + env(safe-area-inset-bottom,0px)); }
+  .km-mobile-menu details { border-bottom:1px solid var(--km-color-line,#dfe5ec); }
+  .km-mobile-menu summary { min-height:48px; display:flex; align-items:center; justify-content:space-between;
+    cursor:pointer; font-weight:650; list-style:none; }
+  .km-mobile-menu summary::after { content:'+'; font-size:20px; }
+  .km-mobile-menu details[open] summary::after { content:'−'; }
+  .km-mobile-menu button { min-height:44px; font:inherit; border:0; background:transparent;
+    color:inherit; text-align:left; padding:8px 12px; border-radius:6px; }
+  .km-mobile-menu-list button { display:block; width:100%; padding-left:20px; }
+  .km-mobile-menu-list button[aria-current=page] { font-weight:700; background:#e9f4f0; color:var(--km-color-brand,#16745f); }
+  .km-mobile-bar button:focus-visible,.km-mobile-menu button:focus-visible,.km-mobile-menu summary:focus-visible { outline:2px solid #16745f; outline-offset:2px; }
+}
+.km-mobile-bar, .km-mobile-menu { display:none; }
+`;
+  const icons = {
+    home:'M3 10 12 3l9 7v10h-6v-6H9v6H3z',
+    menu:'M4 6h16M4 12h16M4 18h16',
+    orders:'M4 7h16v13H4zM4 7l4-4h8l4 4M12 7v5',
+    action:'M12 3 2 21h20zM12 9v5M12 17v1',
+    ops:'M3 12h4l3-7 4 14 3-7h4',
+    hub:'M3 10 12 3l9 7v10H3zM8 20v-8h8v8',
+    relay:'M3 7h18v13H3zM2 7l3-4h14l3 4M9 20v-7h6v7',
+    shipping:'M2 5h12v12H2zM14 9h4l4 4v4h-8M6 17v2M18 17v2',
+    cash:'M3 6h18v14H3zM3 9h18M15 14h3',
+    sourcing:'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
+    catalog:'M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z',
+    default:'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
+  };
+  function icon(key) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('fill','none');
+    svg.setAttribute('stroke','currentColor');
+    svg.setAttribute('stroke-width','1.7');
+    svg.setAttribute('stroke-linecap','round');
+    svg.setAttribute('stroke-linejoin','round');
+    svg.setAttribute('aria-hidden','true');
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',icons[key] || icons.default);
+    svg.append(path);
+    return svg;
+  }
+
+  root.KomerceV44Mobile = function mount({groups, destinations, actor, home, current, label, navigate}) {
+    if (document.querySelector('.km-mobile-bar')) return;
+    const nav = document.getElementById('nav');
+    const header = document.querySelector('body > header');
+    if (!nav || !header || typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
+    const media = matchMedia('(max-width:767px)');
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.head.append(style);
+    const bar = document.createElement('nav');
+    bar.className = 'km-mobile-bar';
+    bar.setAttribute('aria-label','Navigation mobile');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'km-mobile-menu';
+    dialog.id = 'km-mobile-menu';
+    dialog.setAttribute('aria-labelledby','km-mobile-menu-title');
+    const head = document.createElement('div');
+    head.className = 'km-mobile-menu-head';
+    const title = document.createElement('h2');
+    title.id = 'km-mobile-menu-title';
+    title.textContent = 'Menu Komerce';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Fermer';
+    close.addEventListener('click', () => dialog.close());
+    head.append(title, close);
+    const list = document.createElement('div');
+    list.className = 'km-mobile-menu-list';
+    dialog.append(head, list);
+    document.body.append(bar, dialog);
+    let last = '', menuButton;
+
+    function select(key) {
+      if (!destinations.includes(key)) return;
+      if (dialog.open) dialog.close();
+      navigate(key);
+    }
+    function button(key, text, glyph, action, active) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (glyph) b.append(icon(glyph));
+      const span = document.createElement('span');
+      span.textContent = text;
+      b.append(span);
+      if (active) b.setAttribute('aria-current','page');
+      b.addEventListener('click',action || (() => select(key)));
+      return b;
+    }
+    function refresh() {
+      if (!media.matches) return;
+      const state = model(groups(), destinations, actor, home);
+      if (!state.landing || !state.menu.length) {
+        document.body.classList.remove('km-mobile-m1');
+        return;
+      }
+      const selected = current();
+      const signature = JSON.stringify([state, selected]);
+      document.body.classList.add('km-mobile-m1');
+      if (signature === last) return;
+      last = signature;
+      bar.replaceChildren(button(state.landing,'Accueil','home',null,selected === state.landing));
+      for (const key of state.quick) bar.append(button(key,label(key),key,null,key === selected));
+      menuButton = button(null,'Menu','menu',() => {
+        if (!dialog.open) dialog.showModal();
+        menuButton.setAttribute('aria-expanded','true');
+      });
+      menuButton.setAttribute('aria-controls',dialog.id);
+      menuButton.setAttribute('aria-expanded',String(dialog.open));
+      bar.append(menuButton);
+      list.replaceChildren();
+      for (const group of state.menu) {
+        const details = document.createElement('details');
+        details.open = group.keys.includes(selected);
+        const summary = document.createElement('summary');
+        summary.textContent = group.label;
+        details.append(summary);
+        for (const key of group.keys) details.append(button(key,label(key),null,null,key === selected));
+        list.append(details);
+      }
+    }
+    dialog.addEventListener('close', () => {
+      menuButton?.setAttribute('aria-expanded','false');
+      if (media.matches) menuButton?.focus();
+    });
+    function height() {
+      if (media.matches && document.body.classList.contains('km-mobile-m1')) {
+        document.documentElement.style.setProperty('--km-shell-height',header.getBoundingClientRect().height + 'px');
+      }
+    }
+    function layout() {
+      if (!media.matches) {
+        if (dialog.open) dialog.close();
+        document.body.classList.remove('km-mobile-m1');
+        document.documentElement.style.setProperty('--km-shell-height',(header.getBoundingClientRect().height + nav.getBoundingClientRect().height) + 'px');
+        return;
+      }
+      refresh();
+      height();
+    }
+    new MutationObserver(refresh).observe(nav,{childList:true,subtree:true});
+    new ResizeObserver(height).observe(header);
+    media.addEventListener('change',layout);
+    layout();
+  };
+})(typeof window === 'undefined' ? globalThis : window);
