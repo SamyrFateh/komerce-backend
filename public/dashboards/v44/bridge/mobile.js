@@ -179,7 +179,10 @@
     select.value = active;
     select.addEventListener('change', () => {
       // Dispatch the original, still connected control; the Hub owns validation and context.
-      const current = entries.find(b => b.dataset.id === select.value && b.isConnected && !b.disabled);
+      const liveNav = doc.querySelector('#app nav[aria-label="Dossiers ouverts"]');
+      const liveButtons = [liveNav?.querySelector('[data-do="view"][data-id="board"]'),
+        ...doc.querySelectorAll('#app [data-do="hub-tab-focus"]')];
+      const current = liveButtons.find(b => b && b.dataset.id === select.value && b.isConnected && !b.disabled);
       if (current) current.click();
       else select.value = active;
     });
