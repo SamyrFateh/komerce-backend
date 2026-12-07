@@ -132,6 +132,18 @@
     tab = '';
     record = null;
     const entry = new URLSearchParams(location.hash.slice(1));
+    const requestedPage = entry.get('page');
+    const entryMarket = entry.get('market');
+    const entryPeriod = entry.get('period');
+    // Entry intent cannot expand server-issued destinations or market rights.
+    if (destinations.includes(requestedPage)) {
+      page = requestedPage;
+      if (scopes.includes(entryMarket)) market = entryMarket;
+      if (['7','30','90'].includes(entryPeriod)) {
+        period = entryPeriod + ' jours';
+        document.getElementById('period').value = period;
+      }
+    }
     const requestedMarket = entry.get('shippingMarket');
     const requestedShipment = entry.get('shipment');
     const hubHandover = ['admin', 'agent_hub'].includes(caps.role) && destinations.includes('hub') &&
@@ -448,7 +460,7 @@
       if (!previous) {
         frame.title = kmNavLabel(page);
         frame.className = 'integrated-frame';
-        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : '');
+        frame.src = '/dashboards/v43/' + config.directory + '/index.html' + (page === 'orders' ? '?v44_records=1' : page === 'commerce' ? '?v44_shell=1' : '');
         frame.addEventListener('load', sendWorkspaceContext);
         workspacesByPage.set(page, { frame });
       }
@@ -464,7 +476,20 @@
       sendWorkspaceContext();
     }
 
+    function syncDashboardEntry() {
+      if (hubHandover || location.hash === '#cash') return;
+      const indexPages = ['pilot','commerce','ops','orders','clients','action'];
+      if (!record && indexPages.includes(page) && destinations.includes(page)) {
+        const target = new URLSearchParams({ page, market, period: String(parseInt(period, 10)) });
+        const hash = '#' + target.toString();
+        if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+      } else if (new URLSearchParams(location.hash.slice(1)).has('page')) {
+        history.replaceState(history.state, '', location.pathname + location.search);
+      }
+    }
+
     function projectSessionData() {
+      syncDashboardEntry();
       const workspace = activeWorkspace();
       if (workspace) {
         projectWorkspace(workspace);

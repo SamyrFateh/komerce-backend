@@ -186,6 +186,7 @@ async function getTopProducts(filters) {
       p.product_ref,
       p.name,
       p.category,
+      NULLIF(to_jsonb(p)->>'image_url', '') AS image_url,
       COALESCE(SUM(oi.quantity), 0)::int AS quantity,
       COALESCE(SUM(oi.price_kmf * oi.quantity), 0)::bigint AS revenue_kmf
     FROM order_items oi
@@ -204,6 +205,7 @@ async function getTopProducts(filters) {
     product_ref: row.product_ref || null,
     name: row.name || 'Produit',
     category: row.category || '—',
+    ...(row.image_url ? { image_url: row.image_url } : {}),
     quantity: Number(row.quantity) || 0,
     revenue_kmf: Number(row.revenue_kmf) || 0,
   }));
@@ -214,6 +216,7 @@ function publicTopProduct(product = {}) {
     product_ref: product.product_ref || null,
     name: product.name || 'Produit',
     category: product.category || '—',
+    ...(product.image_url ? { image_url: product.image_url } : {}),
     quantity: Number(product.quantity) || 0,
     revenue_kmf: Number(product.revenue_kmf) || 0,
   });

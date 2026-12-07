@@ -779,3 +779,66 @@ describe('G6 vendor simulation — backend boundaries', () => {
     try { await expect(engagement.recordPurchaseOrderSent(PO, body)).rejects.toMatchObject({ status:409, code:'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED' }); } finally { t.restore(); }
   });
 });
+
+describe('ordinary staging dashboard cohort — explicit supplier simulation', () => {
+  const d1 = (run='47774103324', label='a', extra={}) => ({
+    simulation_scope:null, reference:'D01', dashboard_email:'v44-d1-'+run+'-'+label+'@example.com',
+    dashboard_phone:'+12025550100', dashboard_name:'V44 Recette '+label.toUpperCase(),
+    dashboard_payment:'paid', ...extra
+  });
+  const body={channel:'other',simulated:true,supplier_order_id:'SIM-STAGING-'+PO};
+  let saved;
+  beforeEach(()=>{saved={komerce:process.env.KOMERCE_ENV,railway:process.env.RAILWAY_ENVIRONMENT_NAME};process.env.KOMERCE_ENV='staging';delete process.env.RAILWAY_ENVIRONMENT_NAME;});
+  afterEach(()=>{for(const [k,v] of [['KOMERCE_ENV',saved.komerce],['RAILWAY_ENVIRONMENT_NAME',saved.railway]]){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
+  function sent(rows, mode='manual') {
+    return scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, {rows:[poRow({status:'notified',trigger_mode:mode})]}],
+      [/ORDER BY o\.created_at, pl\.id/, {rows}],
+      [/SELECT sent_at, sent_channel, supplier_order_id/, {rows:[{sent_at:null}]}],
+      [/UPDATE purchase_orders/, {rows:[{id:PO,status:'notified',sent_channel:'other',supplier_order_id:body.supplier_order_id}]}]
+    ]);
+  }
+  it('accepts a paid reserved fictional staging buyer without changing scope',async()=>{
+    const t=sent([d1()]);
+    await expect(engagement.recordPurchaseOrderSent(PO,body)).resolves.toMatchObject({simulated:true});
+    const write=t.calls.find(c=>/UPDATE purchase_orders/.test(c.sql));
+    expect(write.params[3]).toContain('[SIMULATED / STAGING ONLY]');
+    expect(t.calls.some(c=>/UPDATE orders/.test(c.sql))).toBe(false);
+  });
+  it.each([
+    [[d1('47774103324','a',{dashboard_phone:'+33612345678'})]],
+    [[d1('47774103324','a',{dashboard_payment:'pending'})]],
+    [[d1('47774103324','a',{dashboard_email:'buyer@example.com'})]],
+    [[d1(),d1('999','b')]],
+    [[d1(),{simulation_scope:null,reference:'REAL'}]]
+  ])('refuses ineligible or mixed buyer population %#',async(rows)=>{
+    const t=sent(rows);
+    await expect(engagement.recordPurchaseOrderSent(PO,body)).rejects.toMatchObject({code:'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED'});
+    expect(t.calls.some(c=>/UPDATE purchase_orders/.test(c.sql))).toBe(false);
+  });
+  it('rejects explicit fixture simulation in production',async()=>{
+    process.env.KOMERCE_ENV='production';
+    sent([d1()]);
+    await expect(engagement.recordPurchaseOrderSent(PO,body)).rejects.toMatchObject({code:'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED'});
+  });
+  it('rejects auto mode even for a fictional staging buyer',async()=>{
+    sent([d1()],'auto');
+    await expect(engagement.recordPurchaseOrderSent(PO,body)).rejects.toMatchObject({code:'G6_SUPPLIER_SIMULATION_STAGING_ONLY'});
+  });
+  it('requires explicit declaration at submit and suppresses notifications and remote preparation',async()=>{
+    process.env.ADMIN_PHONE='+225111111111';
+    const handlers=[
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, {rows:[poRow({trigger_mode:'manual'})]}],
+      [/FROM purchase_lines pl/, {rows:[submitLine(d1())]}],
+      [/FROM suppliers/, {rows:[{name:'Fictif',platform:'local',contact_phone:'+971500000000'}]}],
+      [/SELECT trigger_mode/, {rows:[{trigger_mode:'manual'}]}],
+    ];
+    scripted(handlers);
+    await expect(engagement.submitPurchaseOrder(PO)).rejects.toMatchObject({code:'DASHBOARD_STAGING_MANUAL_SIMULATION_REQUIRED'});
+    scripted(handlers);
+    db.query.mockImplementation(async sql=>/FROM purchase_orders WHERE id/.test(sql)?{rows:[{id:PO,status:'notified'}]}:{rows:[]});
+    const out=await engagement.submitPurchaseOrder(PO,{body:{simulated:true}});
+    expect(out.notification).toMatchObject({channel:'simulation_no_notification',wa_url:null});
+    expect(mockNotifyText).not.toHaveBeenCalled();expect(mockReadiness).not.toHaveBeenCalled();
+  });
+});

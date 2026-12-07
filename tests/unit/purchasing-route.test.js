@@ -651,6 +651,13 @@ describe('forme regroupée — routes (PR 4)', () => {
     expect(engagement.createManualLine).toHaveBeenCalledWith({ order_item_id: 'i', product_supplier_id: 'p', quantity: 1 }, { actor });
   });
 
+  it('submit forwards an explicit simulation declaration without changing the historical bodyless contract', async () => {
+    const actor = { id: 'admin-1', role: 'admin' };
+    engagement.submitPurchaseOrder.mockResolvedValueOnce({ purchase_order: { id: PO } });
+    expect((await request(app).post(`/api/purchasing/po/${PO}/submit`).send({simulated:true})).status).toBe(200);
+    expect(engagement.submitPurchaseOrder).toHaveBeenLastCalledWith(PO, { actor, body: { simulated:true } });
+  });
+
   it('PR 5 — corps absent → {} ; les diagnostics (verdicts, missing/extra) sont relayés ; erreur inattendue → 500', async () => {
     engagement.confirmGroupedPurchaseOrder.mockResolvedValueOnce({});
     engagement.settleLine.mockResolvedValueOnce({});
