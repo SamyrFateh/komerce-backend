@@ -410,7 +410,7 @@
       panel.replaceChildren(feedback, slot);
       const busy = new Set();
       form(document, slot, detail.purchase_order, detail.lines, {
-        root: panel, busy,
+        root: panel, busy, embedded: true,
         async act(button, lock, spec) {
           if (!current() || auxiliaryBusy || G.isBusy()) {
             busy.delete(lock); button.disabled = true;
