@@ -43,13 +43,13 @@ async function open(browser, key) {
   return page;
 }
 // Charge un écran et rend { api, text } : l'API est celle que CET écran vient d'appeler.
-async function visit(key, url, apiPart) {
+async function visit(key, url, apiPart, accept = () => true) {
   const { page } = sessions[key];
   // Le corps est lu à l’instant de la réponse : une navigation cliente ultérieure le rendrait illisible.
   let captured = null;
   const handler = async r => {
     if (!r.url().includes(apiPart) || r.request().method() !== 'GET') return;
-    try { captured = { status: r.status(), json: await r.json() }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
+    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
   };
   page.on('response', handler);
   try {
@@ -184,7 +184,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const { api: p, text } = await visit('managerA', `/admin/pilotage?market=${M.A}`, '/unified/market/');
     const A = fx.marketA.id;
     prove('Pilotage', 'Alertes critiques ouvertes', M.A, 'manager A', await sigN(A, 'critical'), kpi(p.kpis_global, 'alertes_critiques'), after(text, 'CRITIQUES OUVERTES'));
-    prove('Pilotage', 'Commandes actives', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), after(text, 'COMMANDES ACTIVES'));
+    prove('Pilotage', 'Commandes actives', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), before(text, 'Commandes actives'));
     // Pilotage est en lecture : il pointe vers le workspace qui porte l’action.
     const hrefs = await sessions.managerA.page.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href') || ''));
     expect(hrefs.some(h => h.includes('/admin/action-center'))).toBe(true);
@@ -202,11 +202,19 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const tally = key => o.control_chain.orders.filter(x => x.stage === key).length;
     for (const [label, where] of [['COMMANDE', `status IN ('confirmed','ordered')`], ['TRANSPORT', `status IN ('shipped','in_transit')`], ['RELAIS', `status = 'available'`]]) {
       expect(keyOf(label), `étape ${label} absente de l’API`).toBeTruthy();
-      prove('Opérations', `Commandes à l’étape ${label}`, M.A, 'manager A', await orderN(A, where), tally(keyOf(label)), after(text, label, { anchor: 'Chaîne logistique', gap: 6, flags: '' }));
+      prove('Opérations', `Commandes à l’étape ${label}`, M.A, 'manager A', await orderN(A, where), tally(keyOf(label)), after(text, label === 'TRANSPORT' ? 'TRANSPORT(?: / DOUANE)?' : label, { anchor: 'Chaîne logistique', gap: 6 }));
     }
-    const uiTotal = ['Normal', 'À risque', 'Bloqué', 'Non observé'].reduce((n, l) => n + before(text, l), 0);
+    const uiTotal = Number((text.match(/(\d+) sur \d+ commandes actives/) || [])[1]); // en-tête de la chaîne : « N sur M commandes actives »
     prove('Opérations', 'Commandes dans la chaîne (tous états de santé)', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), o.control_chain.orders.length, uiTotal);
-    const queueRefs = async heading => (await sessions.managerA.page.locator('section', { has: sessions.managerA.page.getByRole('heading', { name: heading }) }).locator('article strong').allInnerTexts()).map(t => t.trim()).sort().join(',');
+    // Les files de travail ne sont plus sur /admin/operations : elles sont dans la liste Commandes (sélecteur de file).
+    const ordersPage = sessions.managerA.page;
+    await ordersPage.goto(`/admin/orders?market=${M.A}`);
+    await expect(ordersPage.locator('[data-ord-queue]')).toBeVisible({ timeout: 20000 });
+    const QUEUE_TAB = { 'Cash à confirmer': 'cash', 'À commander': 'to_order', 'En attente de réception Hub': 'awaiting', 'Préparer le colis': 'parcel' };
+    const queueRefs = async heading => {
+      await ordersPage.locator('[data-ord-queue]').selectOption(QUEUE_TAB[heading]);
+      return (await ordersPage.locator('[data-ord-row]').evaluateAll(rows => rows.map(r => r.getAttribute('data-ord-row')))).sort().join(',');
+    };
     const refsSql = async where => (await q(`SELECT reference FROM orders o WHERE o.market_id = $1 AND ${where} ORDER BY 1`, [A])).rows.map(r => r.reference).join(',');
     const refsApi = list => list.map(x => x.reference).sort().join(',');
     prove('Opérations', 'File « Cash à confirmer » (paiement en attente, commande vivante)', M.A, 'manager A',
@@ -229,7 +237,18 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     expect(uiPending).toBe(report.rows[report.rows.length - 1].sql);
     const hrefs = await sessions.managerA.page.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href') || ''));
     expect(hrefs.some(h => h.includes('/admin/workspaces/accounting')), 'lien Finance → Comptabilité').toBe(true);
-    const { api: c, page } = { ...(await visit('managerA', `/admin/workspaces/accounting?market=${M.A}`, '/accounting/market/')), page: sessions.managerA.page };
+    // Comptabilité = Journal financier à onglets ; le rapprochement cash (attendu/collecté/détenu) est dans l'onglet de garde des espèces.
+    const page = sessions.managerA.page;
+    let c = null;
+    const grab = async r => { if (r.url().includes('/workspaces/accounting/market/') && r.request().method() === 'GET') { try { const j = await r.json(); if (j && j.reconciliation && j.reconciliation.expected_kmf !== undefined) c = j; } catch (_) { /* corps libéré */ } } };
+    page.on('response', grab);
+    try {
+      await page.goto(`/admin/workspaces/accounting?market=${M.A}`);
+      await page.locator('[data-journal-tab="custody"]').click();
+      await expect.poll(() => c !== null, { timeout: 20000, message: 'aucune réponse comptabilité avec rapprochement' }).toBe(true);
+      await expect(page.locator('body')).not.toContainText('Chargement', { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(600);
+    } finally { page.off('response', grab); }
     const table = page.locator('table', { hasText: 'DÉTENU MAINTENANT' }).first();
     const heads = (await table.locator('th').allInnerTexts()).map(t => t.trim().toUpperCase());
     const cells = await table.locator('tbody tr').first().locator('td').allInnerTexts();
@@ -245,7 +264,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('4 · Hub Live (agent hub) : suivi global lu depuis les tables, et isolation par Market côté API', async ({ browser }) => {
     await open(browser, 'agentHub');
-    const { api: h, text } = await visit('agentHub', '/admin/hub-live', '/hub-dash/dashboard');
+    const { api: h, text } = await visit('agentHub', '/admin/hub-live?view=overview', '/hub-dash/dashboard');
     const glob = where => sqlN(`SELECT COUNT(*) n FROM orders WHERE ${where}`);
     prove('Hub Live', 'À préparer (confirmées ou commandées)', 'tous (rôle hub)', 'agent hub', await glob(`status IN ('confirmed','ordered')`), h.orders.to_prepare, after(text, 'À PRÉPARER', { anchor: 'FLUX DU HUB', gap: 6, flags: '' }));
     prove('Hub Live', 'En préparation', 'tous (rôle hub)', 'agent hub', await glob(`status = 'preparation'`), h.orders.in_preparation, after(text, 'EN PRÉPARATION', { anchor: 'FLUX DU HUB', gap: 6, flags: '' }));
@@ -268,14 +287,33 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('5 · Relais Live (agent relais A) : transit, disponibles, cash à encaisser ; B ne voit pas A', async ({ browser }) => {
     await open(browser, 'agentRelaisA');
-    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live?view=overview', '/relay/dashboard');
     const relA = ids.rel.A; const relB = ids.rel.B;
     const parcels = (rel, st) => sqlN(`SELECT COUNT(*) n FROM parcels WHERE relais_id = $1 AND status::text = ANY($2)`, [rel, st]);
-    prove('Relais Live', 'Colis en transit', 'A (relais A)', 'agent relais A', await parcels(relA, ['in_transit']), r.kpi.en_transit, after(text, 'EN TRANSIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
-    prove('Relais Live', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(relA, ['available']), r.kpi.disponibles, after(text, 'DISPONIBLES AU RETRAIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
-    prove('Relais Live', 'Cash à encaisser (commandes)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.cash_a_encaisser, after(text, 'CASH À ENCAISSER', { anchor: 'RÉSULTAT DES RELAIS', gap: 6, flags: '' }));
-    const amountUi = digitsOf((text.slice(text.indexOf('CASH À ENCAISSER', text.indexOf('RÉSULTAT DES RELAIS'))).match(/\d[\d \u00a0\u202f]*KMF/) || [''])[0]);
-    prove('Relais Live', 'Montant cash à encaisser (KMF)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COALESCE(SUM(total_kmf),0) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.montant_cash_pending, amountUi);
+    prove('Relais Live', 'Colis en transit', 'A (relais A)', 'agent relais A', await parcels(relA, ['in_transit']), r.kpi.en_transit, after(text, 'EN ROUTE', { anchor: 'Du colis annoncé', gap: 6 }));
+    prove('Relais Live', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(relA, ['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
+    prove('Relais Live', 'Cash à encaisser (commandes)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.cash_a_encaisser, (text.match(/Cash à vérifier/g) || []).length /* une pastille par commande disponible à encaisser */);
+    // Doctrine : l'agent voit le montant dans la devise du MARCHÉ, jamais le pivot interne KMF.
+    const { rows: cashRows } = await q(`SELECT o.total_kmf, o.display_total_amount, o.display_currency, m.currency AS market_currency
+      FROM orders o JOIN markets m ON m.id = o.market_id
+      WHERE o.relais_id = $1 AND o.status = 'available' AND o.payment_mode = 'cash_relais' AND o.payment_status = 'pending'`, [relA]);
+    const byCur = new Map(); let noLocal = 0;
+    for (const c of cashRows) {
+      const mc = String(c.market_currency || 'KMF').toUpperCase();
+      const amt = mc === 'KMF' ? Math.round(Number(c.total_kmf) || 0)
+        : (c.display_total_amount != null && String(c.display_currency || '').toUpperCase() === mc ? Number(c.display_total_amount) : null);
+      if (amt == null) { noLocal += 1; continue; }
+      byCur.set(mc, (byCur.get(mc) || 0) + amt);
+    }
+    const parts = [...byCur].map(([cur, n]) => `${digitsOf(String(Math.round(n)))} ${cur}`);
+    if (noLocal) parts.push(`${noLocal} sans montant local`);
+    const expectedLabel = parts.length ? parts.join(' + ') : '0';
+    const cashLine = ((text.slice(text.indexOf('Du colis annoncé')).match(/Cash à encaisser\s*\n\s*[^\n]*?·\s*([^\n]+)/i) || [])[1] || '').trim();
+    const uiLabel = cashLine.split(' + ').map(s => s.replace(/^([\d\s  ]+)/, m => digitsOf(m) + ' ').replace(/\s+/g, ' ').trim()).join(' + ');
+    const apiParts = (r.kpi.montant_cash_par_devise || []).map(c => `${Math.round(Number(c.amount))} ${c.currency}`);
+    if (r.kpi.cash_sans_montant_local) apiParts.push(`${r.kpi.cash_sans_montant_local} sans montant local`);
+    prove('Relais Live', 'Montant cash à encaisser (devise du marché)', 'A (relais A)', 'agent relais A', expectedLabel, apiParts.length ? apiParts.join(' + ') : '0', uiLabel);
+    expect(cashLine, 'aucun pivot KMF affiché à l’agent hors marché KMF').not.toMatch(byCur.has('KMF') ? /$^/ : /KMF/);
     await open(browser, 'agentRelaisB');
     const b = await call('agentRelaisB', 'GET', '/api/relay/dashboard');
     expect(b.status).toBe(200);
@@ -335,7 +373,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('8 · États vides et erreurs de lecture : jamais présentés comme un succès', async ({ browser }) => {
     await open(browser, 'agentRelaisC');
-    const { api: r, text } = await visit('agentRelaisC', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisC', '/admin/relais-live?view=overview', '/relay/dashboard');
     expect([r.kpi.en_transit, r.kpi.disponibles, r.kpi.cash_a_encaisser, r.kpi.montant_cash_pending]).toEqual([0, 0, 0, 0]);
     expect(await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1`, [(await q(`SELECT id FROM relais WHERE name LIKE $1`, [`${PREFIX} Relais C vide ${tag}`])).rows[0].id])).toBe(0);
     expect(text).toContain('Aucun colis à traiter');
@@ -415,9 +453,9 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     // Aucune monnaie fantôme : remettre un colis ne crée ni ne déplace de cash.
     expect(await sqlN(`SELECT COALESCE(SUM(amount_kmf),0) n FROM cash_collections cc JOIN orders o ON o.id = cc.order_id WHERE o.market_id = $1`, [A])).toBe(cashBefore);
     // Nouvelle vérité aux écrans.
-    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live?view=overview', '/relay/dashboard');
     const parcels = st_ => sqlN(`SELECT COUNT(*) n FROM parcels WHERE relais_id = $1 AND status::text = ANY($2)`, [ids.rel.A, st_]);
-    prove('Relais Live (après remise)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES AU RETRAIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
+    prove('Relais Live (après remise)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
     const { api: o, text: ot } = await visit('managerA', `/admin/operations?market=${M.A}`, '/operations/market/');
     const keyRelais = (o.control_chain.stages.find(s => s.label.toUpperCase() === 'RELAIS') || {}).key;
     prove('Opérations (après remise)', 'Commandes à l’étape RELAIS', M.A, 'manager A', await orderN(A, `status = 'available'`), o.control_chain.orders.filter(x => x.stage === keyRelais).length, after(ot, 'RELAIS', { anchor: 'Chaîne logistique', gap: 6, flags: '' }));

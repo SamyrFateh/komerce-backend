@@ -87,6 +87,18 @@ async function preflight({ db, request, adminEmail, adminPassword }) {
     throw new Error('prévalidation : la base jointe n’est pas celle du service (identité admin différente)');
   }
 
+  // PUT /api/admin/users/:id/password (et /role) exigent un grant explicite dans dashboard_global_access_grants :
+  // le rôle admin ne suffit jamais (migration 145, garde inchangée). Seul le bootstrap de la migration
+  // l'accordait aux admins déjà présents ; l'admin d'une base éphémère créé ensuite n'en a pas. Le grant est
+  // donc une fixture, posée uniquement sur une cible locale (jamais sur un service distant), idempotente.
+  if (t.local) {
+    await db.query(
+      `INSERT INTO dashboard_global_access_grants (user_id, reason)
+       SELECT $1::uuid, 'e2e-cash-fixture'
+        WHERE NOT EXISTS (SELECT 1 FROM dashboard_global_access_grants WHERE user_id = $1::uuid AND revoked_at IS NULL)`,
+      [user.id]);
+  }
+
   // Surveillance des effets externes : toute table de notification/outbox portant created_at.
   const { rows: monitors } = await db.query(
     `SELECT c.table_name FROM information_schema.columns c
@@ -124,7 +136,7 @@ async function provisionActors({ db, admin, who, tag, defaultMarket, bcrypt }) {
     [Object.values(who).map(u => u.id), bcrypt.hashSync(rnd() + rnd(), 4)]);
   for (const [key, u] of Object.entries(who)) {
     const pw = await api(admin, 'PUT', `/api/admin/users/${u.id}/password`, { password: PASSWORD });
-    if (pw.status !== 200) throw new Error(`password ${key} → ${pw.status}`);
+    if (pw.status !== 200) throw new Error(`password ${key} → ${pw.status} ${JSON.stringify(pw.json)}`);
     if (u.scope) {
       const role = await api(admin, 'PUT', `/api/admin/users/${u.id}/role`, {
         role: 'market_operator', market_scope: { market_code: u.market || defaultMarket, scope_role: u.scope },
