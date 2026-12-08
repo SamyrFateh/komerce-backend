@@ -194,7 +194,11 @@ test.describe.serial('Fil commande → encaissement → garde — routes réelle
   });
 
   test('4 · le relais remet le colis : commande collectée, trace de chaque frontière, cash inchangé', async () => {
-    ok(await call('agentRelais', 'POST', wsApi(`parcels/${ids.parcel.reference}/collect`), {}), 'collect');
+    // P0 #3900 : la remise exige le code de retrait (le workspace et le scan « collected » refusent en 409).
+    // Le code clair n'est révélé qu'une fois au paiement : l'admin régénère un code par la route officielle
+    // (motif obligatoire), puis le relais remet par le writer canonique POST /api/scans/collect.
+    const regen = ok(await api(admin, 'POST', `/api/pickup/regenerate/${ids.order}`, { reason: 'e2e : code de retrait connu de la recette' }), 'regenerate');
+    ok(await call('agentRelais', 'POST', '/api/scans/collect', { pickup_code: regen.json.code }), 'collect');
     expect(await orderOf(ids.order)).toMatchObject({ status: 'collected', payment_status: 'paid' });
     const hist = (await histOf(ids.order)).map(h => h.s);
     for (const st of ['available', 'collected']) expect(hist, 'trace de transition').toContain(st);

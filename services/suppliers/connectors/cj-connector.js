@@ -16,6 +16,7 @@
  * @version       2026-10-v4
  */
 'use strict';
+const { withTimeout } = require('../http-timeout');
 
 const crypto = require('crypto');
 const { partitionValid } = require('../normalized-product');
@@ -408,7 +409,8 @@ function apiKeyFingerprint(apiKey) {
 
 // Ordre de résolution : credential du coffre (credentials.api_key) d'abord ; repli
 // process.env uniquement pendant la migration (sources historiques).
-async function getAccessToken({ fetchImpl = fetch, env = process.env, forceRefresh = false, credentials = null } = {}) {
+async function getAccessToken({ fetchImpl: rawFetch = fetch, env = process.env, forceRefresh = false, credentials = null } = {}) {
+  const fetchImpl = withTimeout(rawFetch);
   if (credentials) {
     const apiKey = String(credentials.api_key || '').trim();
     if (!apiKey) throw new Error('[CJdropshipping] identifiants du coffre incomplets');
@@ -447,7 +449,7 @@ function buildProductListUrl(options = {}) {
 }
 
 async function fetchProductInventoryByPid(productId, options = {}) {
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = withTimeout(options.fetchImpl || fetch, options.timeoutMs);
   const env = options.env || process.env;
   const accessToken = options.accessToken || await getAccessToken({ fetchImpl, env, credentials: options.credentials || null });
   const pid = String(productId || '').trim();
@@ -466,7 +468,7 @@ async function fetchProductInventoryByPid(productId, options = {}) {
 }
 
 async function fetchProductDetail(productId, options = {}) {
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = withTimeout(options.fetchImpl || fetch, options.timeoutMs);
   const env = options.env || process.env;
   const accessToken = options.accessToken || await getAccessToken({ fetchImpl, env, credentials: options.credentials || null });
   const pid = String(productId || '').trim();
@@ -511,7 +513,7 @@ function defaultSleep(ms) {
 }
 
 async function fetchProductDetailsPaced(productIds, options = {}) {
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = withTimeout(options.fetchImpl || fetch, options.timeoutMs);
   const env = options.env || process.env;
   const accessToken = options.accessToken || await getAccessToken({ fetchImpl, env });
   const sleepImpl = options.sleepImpl || defaultSleep;
@@ -560,7 +562,7 @@ function normalizeProductIds(options = {}) {
 }
 
 async function fetchProducts(options = {}) {
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = withTimeout(options.fetchImpl || fetch, options.timeoutMs);
   const env = options.env || process.env;
   const accessToken = await getAccessToken({ fetchImpl, env, credentials: options.credentials || null });
   const productIds = normalizeProductIds(options);

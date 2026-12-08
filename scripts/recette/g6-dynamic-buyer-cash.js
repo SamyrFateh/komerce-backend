@@ -48,7 +48,12 @@ async function main({env=process.env}={}){
   if(env.G6_V44_RESUME_SENT_RUN&&!env.G6_V44_RESUME_DRAFT_RUN)throw Error('V44_SENT_RESUME_DRAFT_REQUIRED');
   if(env.G6_V44_RESUME_DRAFT_RUN&&!env.G6_V44_RESUME_PAID_RUN)throw Error('V44_DRAFT_RESUME_CASH_REQUIRED');
   if(env.G6_V44_RESUME_PAID_RUN&&env.G6_V44_RESUME_SOURCE_RUN!=='47635359144')throw Error('V44_PAID_RESUME_SOURCE_REQUIRED');
-  if(env.G6_V44_RESUME_SOURCE_RUN==='47635359144'){
+  if(env.G6_V44_M06_RESUME_RUN){
+   if(scenario!=='M06'||toStage!=='M06_SAV_ORACLE'||env.G6_V44_M06_NATIVE!=='1'||env.GITHUB_RUN_ATTEMPT!=='1'||env.G6_V44_RESUME_SOURCE_RUN)throw Error('V44_M06_RESUME_ENTRY_GUARD');
+   const {context,checkpoints}=await adapters.importV44M06ManualPurchase();
+   state.order_id=context.order_id;state.reference=context.order_reference;state.resume_source_run=env.G6_V44_M06_RESUME_RUN;save();
+   result=await require('./canonical/dynamic-runner').executeBoundJourney({fromStage:'M06_MANUAL_PURCHASE',toStage,context,checkpoints,adapters});
+  }else if(env.G6_V44_RESUME_SOURCE_RUN==='47635359144'){
    if(scenario!=='M01'||toStage!=='HUB_SHIPMENT'||env.G6_V44_M01_NATIVE!=='1'||env.GITHUB_RUN_ATTEMPT!=='1')
     throw Error('V44_FRESH_RESUME_ENTRY_GUARD');
    const {context,checkpoint,cashCheckpoint,draftCheckpoint,sentCheckpoints}=await adapters.importV44FreshBuyer();

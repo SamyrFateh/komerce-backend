@@ -406,3 +406,41 @@ test('readOrderDetail expose les faits fulfillment natifs sans mutation provider
     },
   });
 });
+
+const orderPayload = {
+  provider: 'cj',
+  native: { orderNumber: 'KOM-PO-9', payType: 3, products: [{ vid: 'VID-9', quantity: 1 }] },
+  expected: { order_number: 'KOM-PO-9', vid: 'VID-9', quantity: 1 },
+  sandbox: true,
+};
+
+test('placeOrder : création incertaine (silence) relue par numéro de commande, jamais recréée', async () => {
+  connector.getAccessToken.mockResolvedValue('token');
+  const invoke = jest.fn()
+    .mockRejectedValueOnce(Object.assign(new Error('SUPPLIER_TIMEOUT:15000ms'), { code: 'SUPPLIER_TIMEOUT' }))
+    .mockResolvedValueOnce({ result: true, data: { orderId: 'CJ-9', orderNum: 'KOM-PO-9', orderStatus: 'CREATED', cjOrderCode: 'SD-9', productList: [{ vid: 'VID-9', quantity: 1 }] } });
+  const out = await adapter.placeOrder(orderPayload, { cj_execution_authorized: true, invoke });
+  expect(out).toMatchObject({ supplier_order_id: 'CJ-9', execution_recovery: 'RECOVERED_AFTER_UNCERTAIN_CREATE' });
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(invoke.mock.calls[1][1]).toMatchObject({ method: 'GET', query: { orderId: 'KOM-PO-9' } });
+});
+
+test('placeOrder : création incertaine absente chez CJ ou relecture impossible → erreur d’origine rendue, aucune seconde création', async () => {
+  connector.getAccessToken.mockResolvedValue('token');
+  const timeout = Object.assign(new Error('SUPPLIER_TIMEOUT:15000ms'), { code: 'SUPPLIER_TIMEOUT' });
+  const invoke = jest.fn().mockRejectedValueOnce(timeout).mockRejectedValueOnce(Object.assign(new Error('CJ_HTTP_ERROR:200:not found'), { status: 200 }));
+  await expect(adapter.placeOrder(orderPayload, { cj_execution_authorized: true, invoke })).rejects.toBe(timeout);
+  expect(invoke.mock.calls.filter(c => c[1].method === 'POST')).toHaveLength(1);
+
+  const invoke2 = jest.fn().mockRejectedValueOnce(timeout).mockResolvedValueOnce({ result: true, data: {} });
+  await expect(adapter.placeOrder(orderPayload, { cj_execution_authorized: true, invoke: invoke2 })).rejects.toBe(timeout);
+  expect(invoke2.mock.calls.filter(c => c[1].method === 'POST')).toHaveLength(1);
+});
+
+test('placeOrder : refus métier définitif (4xx) rendu tel quel, sans relecture', async () => {
+  connector.getAccessToken.mockResolvedValue('token');
+  const refused = Object.assign(new Error('CJ_HTTP_ERROR:400:bad vid'), { status: 400, payload: { result: false } });
+  const invoke = jest.fn().mockRejectedValueOnce(refused);
+  await expect(adapter.placeOrder(orderPayload, { cj_execution_authorized: true, invoke })).rejects.toBe(refused);
+  expect(invoke).toHaveBeenCalledTimes(1);
+});

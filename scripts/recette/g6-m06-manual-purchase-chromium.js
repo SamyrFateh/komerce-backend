@@ -69,6 +69,7 @@ function verifyPrecondition(state){
   'G6_M06_MANUAL_PURCHASE_PRECONDITION_INVALID');
 }
 
+function purchaseActor(native){return native?['E2E_AGENT_HUB_','agent_hub']:['E2E_ADMIN_','admin'];}
 async function main(){
  let browser;
  try{
@@ -106,9 +107,10 @@ async function main(){
   report.real_world_purchase_certified=false;
   save();
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const admin=await login(browser,'E2E_ADMIN_','admin');
+  const useV44=env.G6_V44_R1_ONLY==='1';
+  // Admin is intentionally consultation-only in the native Hub; use its actual writer role.
+  const admin=await login(browser,...purchaseActor(useV44));
   try{
-   const useV44=env.G6_V44_R1_ONLY==='1';
    let form;
    if(useV44){
     const panel=await require('./g6-hub-commitment-chromium').nativePo(admin.page);

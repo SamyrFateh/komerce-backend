@@ -15,6 +15,7 @@
  * @impact-areas  purchasing, supplier-integration
  */
 'use strict';
+const { withTimeout, isUncertainCreate } = require('./http-timeout');
 
 const connector = require('./connectors/cj-connector');
 const contract = require('./cj-purchasing-contract');
@@ -26,7 +27,7 @@ const provider = 'cj';
 async function invoke(path, { method = 'GET', body = null, query = null, accessToken, fetchImpl = fetch } = {}) {
   const url = new URL(`${connector.BASE_URL}${path.replace('/api2.0/v1', '')}`);
   if (query) Object.entries(query).forEach(([key, value]) => url.searchParams.set(key, String(value)));
-  const response = await fetchImpl(url, {
+  const response = await withTimeout(fetchImpl)(url, {
     method,
     headers: {
       Accept: 'application/json',
@@ -38,10 +39,11 @@ async function invoke(path, { method = 'GET', body = null, query = null, accessT
   const text = await response.text();
   let payload;
   try { payload = JSON.parse(text); }
-  catch (_) { throw new Error(`CJ_NON_JSON_RESPONSE:${response.status}`); }
+  catch (_) { const e = new Error(`CJ_NON_JSON_RESPONSE:${response.status}`); e.status = response.status; throw e; }
   if (!response.ok || payload?.result === false) {
     const error = new Error(`CJ_HTTP_ERROR:${response.status}:${payload?.message || 'unknown'}`);
     error.payload = payload;
+    error.status = response.status;
     throw error;
   }
   return payload;
@@ -216,17 +218,26 @@ async function placeOrder(payload, context = {}) {
     });
     created = contract.parseCreateOrderResponse(createBody);
   } catch (error) {
-    if (!contract.isDuplicateCreateError(error)) throw error;
-    executionRecovery = 'RECOVERED_AFTER_DUPLICATE';
+    const duplicate = contract.isDuplicateCreateError(error);
+    if (!duplicate && !isUncertainCreate(error)) throw error;
+    executionRecovery = duplicate ? 'RECOVERED_AFTER_DUPLICATE' : 'RECOVERED_AFTER_UNCERTAIN_CREATE';
 
-    detail = await call(contract.ENDPOINTS.get_order_detail, {
-      method: 'GET',
-      query: contract.buildOrderDetailQuery(payload.expected.order_number),
-      accessToken,
-      fetchImpl: context.fetchImpl,
-    });
+    try {
+      detail = await call(contract.ENDPOINTS.get_order_detail, {
+        method: 'GET',
+        query: contract.buildOrderDetailQuery(payload.expected.order_number),
+        accessToken,
+        fetchImpl: context.fetchImpl,
+      });
+    } catch (readError) {
+      if (!duplicate) throw error; // relecture impossible : l'issue reste incertaine, relance ultérieure après relecture
+      throw readError;
+    }
     const facts = contract.readOrderDetailFacts(detail);
-    if (!facts.order_id && !facts.order_number) throw new Error('CJ_DUPLICATE_NOT_RESOLVABLE');
+    if (!facts.order_id && !facts.order_number) {
+      if (!duplicate) throw error; // création incertaine absente chez CJ : relance sûre plus tard, jamais de double achat
+      throw new Error('CJ_DUPLICATE_NOT_RESOLVABLE');
+    }
     created = {
       provider,
       external_ref: facts.order_id || payload.expected.order_number,
