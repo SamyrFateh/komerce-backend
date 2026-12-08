@@ -297,6 +297,7 @@ test('unpriced manual PO reuses canonical multi-vendor purchase form in V44 and 
   expect(form.mock.calls[0][2]).toBe(po);
   expect(form.mock.calls[0][3]).toBe(detail.lines);
   const c = form.mock.calls[0][4], button = { isConnected: true, disabled: true };
+  expect(c.embedded).toBe(true);
   const spec = { url: '/api/purchasing/po/' + id + '/confirm', body: { simulated: true,
     lines: [{ purchase_line_id: line, confirmed_quantity: 3 }] } };
   context.view = 'PO-2';
