@@ -162,6 +162,7 @@
         <nav class="kmc-relay-work-filters" aria-label="Files opérationnelles">
           <a data-cockpit-nav href="${esc(listUrl('in_transit'))}">En route <b>${num(k.en_transit)}</b></a>
           <a data-cockpit-nav href="${esc(listUrl('available'))}">Disponibles <b>${num(k.disponibles)}</b></a>
+          <a href="${esc(remisesUrl(''))}" data-relay-cash-pending="${num(k.cash_a_encaisser)}">Cash à encaisser <b>${num(k.cash_a_encaisser)} · ${esc(fmtCollectTotals(k.montant_cash_par_devise,k.cash_sans_montant_local))}</b></a>
           <a href="${esc(executionUrl('','shipments'))}">Atelier réception →</a>
         </nav>
       </header>

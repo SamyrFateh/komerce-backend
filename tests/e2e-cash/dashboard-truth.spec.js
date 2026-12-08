@@ -293,8 +293,27 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     prove('Relais Live', 'Colis en transit', 'A (relais A)', 'agent relais A', await parcels(relA, ['in_transit']), r.kpi.en_transit, after(text, 'EN ROUTE', { anchor: 'Du colis annoncé', gap: 6 }));
     prove('Relais Live', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(relA, ['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
     prove('Relais Live', 'Cash à encaisser (commandes)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.cash_a_encaisser, (text.match(/Cash à vérifier/g) || []).length /* une pastille par commande disponible à encaisser */);
-    const amountUi = digitsOf((text.slice(text.indexOf('CASH À ENCAISSER', text.indexOf('RÉSULTAT DES RELAIS'))).match(/\d[\d \u00a0\u202f]*KMF/) || [''])[0]);
-    prove('Relais Live', 'Montant cash à encaisser (KMF)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COALESCE(SUM(total_kmf),0) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.montant_cash_pending, amountUi);
+    // Doctrine : l'agent voit le montant dans la devise du MARCHÉ, jamais le pivot interne KMF.
+    const { rows: cashRows } = await q(`SELECT o.total_kmf, o.display_total_amount, o.display_currency, m.currency AS market_currency
+      FROM orders o JOIN markets m ON m.id = o.market_id
+      WHERE o.relais_id = $1 AND o.status = 'available' AND o.payment_mode = 'cash_relais' AND o.payment_status = 'pending'`, [relA]);
+    const byCur = new Map(); let noLocal = 0;
+    for (const c of cashRows) {
+      const mc = String(c.market_currency || 'KMF').toUpperCase();
+      const amt = mc === 'KMF' ? Math.round(Number(c.total_kmf) || 0)
+        : (c.display_total_amount != null && String(c.display_currency || '').toUpperCase() === mc ? Number(c.display_total_amount) : null);
+      if (amt == null) { noLocal += 1; continue; }
+      byCur.set(mc, (byCur.get(mc) || 0) + amt);
+    }
+    const parts = [...byCur].map(([cur, n]) => `${digitsOf(String(Math.round(n)))} ${cur}`);
+    if (noLocal) parts.push(`${noLocal} sans montant local`);
+    const expectedLabel = parts.length ? parts.join(' + ') : '0';
+    const cashLine = ((text.slice(text.indexOf('Du colis annoncé')).match(/Cash à encaisser\s*\n\s*[^\n]*?·\s*([^\n]+)/i) || [])[1] || '').trim();
+    const uiLabel = cashLine.split(' + ').map(s => s.replace(/^([\d\s  ]+)/, m => digitsOf(m) + ' ').replace(/\s+/g, ' ').trim()).join(' + ');
+    const apiParts = (r.kpi.montant_cash_par_devise || []).map(c => `${Math.round(Number(c.amount))} ${c.currency}`);
+    if (r.kpi.cash_sans_montant_local) apiParts.push(`${r.kpi.cash_sans_montant_local} sans montant local`);
+    prove('Relais Live', 'Montant cash à encaisser (devise du marché)', 'A (relais A)', 'agent relais A', expectedLabel, apiParts.length ? apiParts.join(' + ') : '0', uiLabel);
+    expect(cashLine, 'aucun pivot KMF affiché à l’agent hors marché KMF').not.toMatch(byCur.has('KMF') ? /$^/ : /KMF/);
     await open(browser, 'agentRelaisB');
     const b = await call('agentRelaisB', 'GET', '/api/relay/dashboard');
     expect(b.status).toBe(200);
