@@ -78,7 +78,7 @@ function sanitizeDeep(obj) {
       // Sanitiser aussi les clés (anti-prototype pollution)
       const cleanKey = sanitizeString(key, 100);
       if (cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') continue;
-      clean[cleanKey] = isOpaqueSecretKey(cleanKey) ? val : sanitizeDeep(val);
+      clean[cleanKey] = isOpaqueSecretKey(cleanKey) && typeof val === 'string' ? val : sanitizeDeep(val);
     }
     return clean;
   }
