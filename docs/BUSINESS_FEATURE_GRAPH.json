@@ -882,7 +882,7 @@
         "category": "middleware",
         "declared": "middleware/scan-terminal-auth.js",
         "resolvedPath": "middleware/scan-terminal-auth.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "auth",
@@ -1113,7 +1113,7 @@
         "category": "services",
         "declared": "services/scanner-token-revocation-service.js",
         "resolvedPath": "services/scanner-token-revocation-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "auth-identity",
@@ -9947,7 +9947,7 @@
         "category": "services",
         "declared": "services/documents/communications-registry.js",
         "resolvedPath": "services/documents/communications-registry.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "documents",
@@ -12383,7 +12383,7 @@
         "category": "bootstrap",
         "declared": "bootstrap/v44-front.js",
         "resolvedPath": "bootstrap/v44-front.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "infrastructure",
@@ -15918,7 +15918,7 @@
         "category": "routes",
         "declared": "routes/scan-terminal.js",
         "resolvedPath": "routes/scan-terminal.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "logistics",
@@ -17710,7 +17710,7 @@
         "category": "services",
         "declared": "services/central-market-operation-service.js",
         "resolvedPath": "services/central-market-operation-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-control-plane",
@@ -18032,21 +18032,21 @@
         "category": "services",
         "declared": "services/central-user-operation-service.js",
         "resolvedPath": "services/central-user-operation-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
         "category": "services",
         "declared": "services/management-preparation-fence.js",
         "resolvedPath": "services/management-preparation-fence.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
         "category": "services",
         "declared": "services/market-delegation-network-operation-service.js",
         "resolvedPath": "services/market-delegation-network-operation-service.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
@@ -18116,7 +18116,7 @@
         "category": "services",
         "declared": "services/e2e-recette-eligibility.js",
         "resolvedPath": "services/e2e-recette-eligibility.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
@@ -18235,7 +18235,7 @@
         "category": "routes",
         "declared": "routes/market-delegation-management-recovery.js",
         "resolvedPath": "routes/market-delegation-management-recovery.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "market-delegation",
@@ -19215,7 +19215,7 @@
         "category": "services",
         "declared": "services/checkout-observation-reader.js",
         "resolvedPath": "services/checkout-observation-reader.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "orders",
@@ -20034,7 +20034,7 @@
         "category": "services",
         "declared": "services/cash-operation-closure.js",
         "resolvedPath": "services/cash-operation-closure.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "payments",
@@ -21330,6 +21330,13 @@
         "declared": "services/suppliers/cj-fulfillment-adapter.js",
         "resolvedPath": "services/suppliers/cj-fulfillment-adapter.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
+        "declared": "services/suppliers/http-timeout.js",
+        "resolvedPath": "services/suppliers/http-timeout.js",
+        "status": "resolved-on-disk-no-header"
       },
       {
         "feature": "purchasing",
@@ -39382,6 +39389,10 @@
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
+                "sourceFileId": "services/suppliers/connectors/cj-connector.js",
+                "targetFile": "services/suppliers/http-timeout.js"
+              },
+              {
                 "sourceFileId": "services/catalog-public-view.js",
                 "targetFile": "services/supplier-source-resolution.js"
               },
@@ -55168,7 +55179,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2672
+        "filesObserved": 2673
       },
       "boutique": {
         "filesObserved": 221,
@@ -59563,8 +59574,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 747,
-        "technicalNodesOwned": 747,
+        "technicalNodesTotal": 760,
+        "technicalNodesOwned": 760,
         "technicalOrphans": 0
       },
       "dash": {

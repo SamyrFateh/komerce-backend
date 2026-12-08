@@ -45,7 +45,13 @@ describe('G6 — 46 scenarios: matrix → true workflow dispatch and declared bl
   expect(hasBranch('M06')).toBe(true);
   expect(workflow).not.toContain('g6-m06-certify-KM');
   expect(workflow).toContain("github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' && 'M06_SAV_ORACLE'");
-  expect(workflow).toContain("if: github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' || github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM'");
+  const rehearsalTitles = "(github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM' || (github.event.issue.title == '[staging-op] g6-v44-m06-rehearsal-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && github.run_attempt == 1)))";
+  const preflight = workflow.split('\n').find((line,i,lines)=>lines[i-1]?.includes('Validate real operator facts OR explicit simulated M06 rehearsal before buyer'));
+  expect(preflight.trim()).toBe("if: github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' || "+rehearsalTitles);
+  expect(workflow).toContain('if: '+rehearsalTitles);
+  expect(workflow).toContain(rehearsalTitles+" && 'M06_SAV_ORACLE'");
+  expect(workflow).toContain("G6_V44_M06_RESUME_RUN: ${{ github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && '47927116608' || '' }}");
+  expect(workflow).toContain('Authenticate exact M06 KUUIL5C checkpoint archive');
   expect(workflow.indexOf('node scripts/recette/g6-m06-input-preflight.js')).toBeLessThan(workflow.indexOf('node scripts/recette/g6-dynamic-buyer-cash.js'));
   for(const name of ['G6_M06_ACTUAL_PURCHASE_CAPTURE','G6_M06_PAYMENT_AUTHORIZATION_PROOF',
     'G6_M06_RECEIPT_PROOF_REF','G6_M06_COMBOX_PROOF_REF','G6_M06_FORWARDER_NAME',
@@ -53,7 +59,7 @@ describe('G6 — 46 scenarios: matrix → true workflow dispatch and declared bl
     expect(workflow).toContain(name+": ${{ github.event.issue.title == '[staging-op] g6-dynamic-fresh-full-M06-KM' && secrets."+name+" || '' }}");
   expect(workflow).toContain('g6-m06-input-preflight.js');
    expect(workflow).toContain("github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM'");
-   expect(resolver).toContain("github.event.issue.title == '[staging-op] g6-m06-rehearsal-KM' && 'M06'");
+   expect(resolver).toContain(rehearsalTitles+" && 'M06'");
    expect(workflow).toContain('m06-staging-rehearsal-inputs.js');
 });
 test('N39 phases, N26 branches and G5A route/SOI options are never replaced by M01 fallback',()=>{

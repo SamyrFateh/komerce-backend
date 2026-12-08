@@ -32,18 +32,32 @@ describe('G6 dynamic runner market parameter',()=>{
     }
     for(const f of ['scripts/recette/canonical/real-buyer-cash-adapters.js','scripts/recette/canonical/fresh-buyer-bootstrap.js','scripts/recette/g6-dynamic-buyer-cash.js']){
       const s=read(f);
-      // Exactly two pinned exceptions: the M06 physical fixture and the one-time
-      // R1 M01 checkpoint import. Keep generic stages market-agnostic.
+      // Only three exact KM literals in this adapter: native M06 R4 report,
+      // M06 physical fixture and the pinned R1 M01 checkpoint import.
+      // Generic stages must remain market-agnostic.
       const forbidden=[...s.matchAll(/market!=='KM'|market:'KM'|market==='KM'|MARKET!=='KM'|G6_CANONICAL_MARKET:'KM'/g)];
       if(f.endsWith('real-buyer-cash-adapters.js')){
-        expect(forbidden.map(x=>s.slice(0,x.index+x[0].length).match(/\b(?:data|context)\.market!=='KM'$/)?.[0])).toEqual(["data.market!=='KM'","context.market!=='KM'"]);
+        expect(forbidden.map(x=>x[0])).toEqual(["market:'KM'","market!=='KM'","market!=='KM'"]);
+        const nativeR4=s.indexOf('async function nativeR4(stageId,context)');
+        const verifyR4=s.indexOf('function verifyNativeR4(stageId,context,data)');
+        expect(nativeR4).toBeGreaterThanOrEqual(0);
+        expect(forbidden[0].index).toBeGreaterThan(nativeR4);
+        expect(forbidden[0].index).toBeLessThan(verifyR4);
+        expect(s.slice(nativeR4,verifyR4)).toContain("schema:'g6-m06-native-r4-stage/1',scenario_id:'M06',market:'KM'");
+        expect(s).toContain("const nativeM06=SCENARIO==='M06'&&env.G6_V44_M06_NATIVE==='1'");
+        expect(s).toContain("if(nativeM06){require('./m06-staging-rehearsal-inputs').assertRehearsalInputs(env)");
+        expect(s.slice(0,forbidden[1].index+forbidden[1][0].length)).toMatch(/data\.market!=='KM'$/);
+        expect(s.slice(0,forbidden[2].index+forbidden[2][0].length)).toMatch(/context\.market!=='KM'$/);
         const m06=s.indexOf("}else if(SCENARIO==='M06'&&M06_PREP_STAGES.includes(stageId)){");
         const resume=s.indexOf('importV44R1Checkpoint:async');
         expect(m06).toBeGreaterThanOrEqual(0);
         expect(resume).toBeGreaterThan(m06);
-        expect(s.slice(m06,forbidden[0].index)).toContain("data.scenario_id!=='M06'||data.");
-        expect(s.slice(resume,forbidden[1].index)).toContain("env.G6_V44_RESUME_SOURCE_RUN!=='47515746093'||SCENARIO!=='M01'||context.");
-        expect(s.slice(forbidden[1].index,s.indexOf('const verified=await verifyStage',resume))).toContain("throw Error('V44_R1_IMPORTED_CHECKPOINT_INVALID')");
+        expect(forbidden[1].index).toBeGreaterThan(m06);
+        expect(forbidden[1].index).toBeLessThan(resume);
+        expect(s.slice(m06,forbidden[1].index)).toContain("data.scenario_id!=='M06'||data.");
+        expect(forbidden[2].index).toBeGreaterThan(resume);
+        expect(s.slice(resume,forbidden[2].index)).toContain("env.G6_V44_RESUME_SOURCE_RUN!=='47515746093'||SCENARIO!=='M01'||context.");
+        expect(s.slice(forbidden[2].index,s.indexOf('const verified=await verifyStage',resume))).toContain("throw Error('V44_R1_IMPORTED_CHECKPOINT_INVALID')");
       }else expect(forbidden).toEqual([]);
     }
   });
