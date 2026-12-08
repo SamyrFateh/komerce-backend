@@ -10,6 +10,21 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Laboratoire local, snapshot assaini et coordination — 08/12/2026 (Opus, revue Work)
+
+- **Snapshot assaini du staging : opérationnel.**
+  - Workflow `staging-lab-snapshot.yml`, PR #5671/#5673/#5675/#5677/#5679, run 48044735137 vert.
+  - Copie : 3,9 Mo, 290 tables, restaurée en 6 s par `scripts/lab/restore-snapshot.sh`.
+- **Mocks externes mutualisés** (contrat [7515341395](https://github.com/SamyrFateh/komerce-backend/issues/5427#issuecomment-7515341395)) :
+  - Opus : cœur du preload + CJ, à partir des 5 cas Windows de Work ;
+  - Sonnet : PSP et notifications, après le cœur.
+- **Correctifs :**
+  - #5681 (sanitisation des secrets) fusionnée ;
+  - #5682 (nightly e2e-cash) fusionnée, partielle : `cash-custody` est bloqué tant que « Ma caisse » n'est pas raccordé en V44 (Work), et `dashboard-truth` doit être recâblé à partir du test 6 ;
+  - #5683 (contrats G6, Work) fusionnée.
+- **Doctrine :** AGENTS §7.0.1 (mise au point locale, coordination toutes les ~5 min, handoff intégré, convergence, publication de PR).
+- **Prochaine action :** Opus code les mocks après accord de Work sur les fichiers réservés ; Work raccorde « Ma caisse » et poursuit M06 KUUIL5C en local.
+
 ## V43 conformité post-convergence — 04/12/2026
 
 Mandat [7422165861](https://github.com/SamyrFateh/komerce-backend/pull/5403#issuecomment-7422165861) : GPT responsable des étages 1 et 2, revue Opus, validation visuelle propriétaire. Sourcing : candidat d'isolation du panneau historique publié en branche dédiée par API GitHub, **prévol et Chromium à établir**. Aucun déploiement, aucune certification. Finance et les autres destinations restent ouvertes. M01/G6 gelés.
