@@ -253,6 +253,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  let importedFreshCash=null;
  let importedFreshDraft=null;
  const importedSent=new Map();
+ const m06ReceiptResume=nativeM06&&env.G6_V44_M06_RESUME_RUN==='47927116608'&&env.G6_V44_M06_RECEIPT_RESUME_RUN==='48111383578';
  const resumeConfirmed=Boolean(env.G6_V44_RESUME_CONFIRMED_RUN);
  let runtimePin=null;
  const stageProofs=new Map();
@@ -433,14 +434,15 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    const po=await uniquePoId(db,context.order_id);
    if(data.verdict!==expected||data.scenario_id!=='M06'||data.market!=='KM'||
       data.order_id!==context.order_id||data.reference!==context.order_reference||data.po_id!==po||
-      data.sha!==context.staging_sha||data.db_fingerprint!==context.db_fingerprint||
+      data.sha!==(importedSent.get(stageId)?.source_staging_sha||context.staging_sha)||data.db_fingerprint!==context.db_fingerprint||
+      (importedSent.has(stageId)&&digest!==importedSent.get(stageId).evidence_sha256)||
       data.external_supplier_calls!==0||data.external_payment_executed!==false||
       data.production_permitted!==false)
     throw Error('G6_DYNAMIC_M06_PROVENANCE_INVALID_'+stageId);
    const state=await poState(db,context,po);
    const invariants={
     M06_MANUAL_PURCHASE:()=>data.after?.po_status==='confirmed'&&Number(data.after?.execution_count)>=2&&
-      Number(data.after?.payment_authorization_count)===0&&state.status==='confirmed'&&state.payments===0,
+      Number(data.after?.payment_authorization_count)===0&&state.status==='confirmed'&&state.payments===(m06ReceiptResume&&importedSent.has(stageId)?1:0),
     M06_PAYMENT_AUTHORIZATION:()=>Number(data.after?.payment_authorization_count)===1&&
       Number(data.after?.external_payment_rows)===0&&Number(data.after?.settlement_rows)===0&&state.payments===1,
     M06_RECEIVING:()=>data.physical_receipt_certified===true&&data.after?.po_status==='hub_received'&&
@@ -584,7 +586,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      data.commitment?.http!==201||data.commitment?.pdf_generated!==true||
      data.after?.po_status!=='notified'||data.after?.commitment_count!==1||
      data.after?.payment_authorization_count!==0||
-     po.status!==(resumeConfirmed?'confirmed':'notified')||po.commitments!==1||po.payments!==0||po.executions!==(resumeConfirmed?1:0))
+     po.status!==((resumeConfirmed||m06ReceiptResume)?'confirmed':'notified')||po.commitments!==1||po.payments!==(m06ReceiptResume?1:0)||po.executions!==(m06ReceiptResume?2:resumeConfirmed?1:0))
      throw Error('G6_DYNAMIC_HUB_COMMITMENT_PG_INVALID');
    }else if(stageId==='HUB_VENDOR_READINESS'){
     if(data.verdict!=='G6_VENDOR_SEND_UI_READY_BUT_EXTERNAL_EVENT_NOT_PROVEN'||
@@ -806,9 +808,33 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    const {rows:[extra]}=await db.query(`SELECT
     (SELECT count(*)::int FROM purchase_order_authorizations WHERE purchase_order_id=$1) AS authorizations,
     (SELECT count(*)::int FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.purchase_order_id=$1 AND l.cancelled_at IS NULL AND i.order_id<>$2) AS peers`,[po.id,context.order_id]);
-   if(po.id!=='61827ab8-dba3-40a1-8a6d-a3e84c0ab9ef'||po.status!=='notified'||po.trigger_mode!=='manual'||
-    po.commitments!==1||po.payments!==0||po.executions!==0||extra.authorizations!==1||extra.peers!==0||
+   if(po.id!=='61827ab8-dba3-40a1-8a6d-a3e84c0ab9ef'||po.status!==(m06ReceiptResume?'confirmed':'notified')||po.trigger_mode!=='manual'||
+    po.commitments!==1||po.payments!==(m06ReceiptResume?1:0)||po.executions!==(m06ReceiptResume?2:0)||extra.authorizations!==(m06ReceiptResume?2:1)||extra.peers!==0||
     pg.payment_status!=='paid'||pg.cash_count!==1||pg.control_count!==1)throw Error('V44_M06_RESUME_LIVE_STATE_DRIFT');
+
+   if(m06ReceiptResume){
+    const paidRun='48111383578',paidSha='2a266f1c0202b2eed70a8a76da284a484f3e01f5';
+    const originalInputs=require('./m06-staging-rehearsal-inputs').buildM06RehearsalInputs(paidRun);
+    const expected=JSON.parse(originalInputs.G6_M06_ACTUAL_PURCHASE_CAPTURE).allocations;
+    const executions=(await db.query('SELECT seller_label,quantity,amount::text AS amount,currency,proof_ref FROM manual_purchase_executions WHERE purchase_order_id=$1',[po.id])).rows;
+    const norm=x=>JSON.stringify([x.seller_label,Number(x.quantity),Number(x.amount),x.currency,x.proof_ref]);
+    if(JSON.stringify(executions.map(norm).sort())!==JSON.stringify(expected.map(norm).sort()))throw Error('V44_M06_RESUME_MANUAL_EXECUTION_DRIFT');
+    const authorization=(await db.query("SELECT amount::text AS amount,currency,proof_ref FROM purchase_order_authorizations WHERE purchase_order_id=$1 AND authorization_type='supplier_payment'",[po.id])).rows;
+    if(authorization.length!==1||Number(authorization[0].amount)!==30||authorization[0].currency!=='EUR'||authorization[0].proof_ref!==originalInputs.G6_M06_PAYMENT_AUTHORIZATION_PROOF)
+     throw Error('V44_M06_RESUME_PAYMENT_AUTHORIZATION_DRIFT');
+    // The pinned archive is downloaded and hash-checked by the owner-only workflow.
+    // The receipt child additionally verifies zero physical allocations and external payments before any UI write.
+    for(const stage of ['M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']){
+     const record=readProof(path.join(ROOT,'test-results/v44-m06-resume-import',stage+'.json')).data;
+     const evidence=report(stage);
+     if(!same({...context,staging_sha:paidSha},record)||record.stage_id!==stage||record.source_run_id!==paidRun||
+       record.verdict!=='PASS'||record.environment!=='staging'||record.attestation_origin!=='INDEPENDENT_CHROMIUM_POSTGRESQL'||
+       record.evidence_path!==REPORT_PATH[stage]||record.evidence_sha256!==evidence.digest)
+      throw Error('V44_M06_RECEIPT_RESUME_SOURCE_DRIFT_'+stage);
+     const cp=Object.freeze({...record,source_staging_sha:paidSha,staging_sha:runtime.staging_sha});
+     importedSent.set(stage,cp);prior.push(cp);
+    }
+   }
    importedFreshBuyer=prior[0];importedFreshCash=prior[1];importedFreshDraft=prior[2];importedSent.set('HUB_COMMITMENT',prior[3]);
    for(const cp of prior){
     const proof=await verifyStage(cp.stage_id,context);
@@ -901,6 +927,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     throw Error('G6_DYNAMIC_DOWNSTREAM_STAGE_NOT_MIGRATED_'+stageId);
    if(env.G6_V44_M01_NATIVE==='1'&&!(nativeM06&&M06_STAGES.includes(stageId))&&!['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT'].includes(stageId))
     throw Error('G6_V44_STAGE_NOT_YET_NATIVE_'+stageId);
+   if(m06ReceiptResume&&['M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION'].includes(stageId))throw Error('V44_M06_RECEIPT_PREDECESSOR_REPLAY_FORBIDDEN');
    if(importedSent.size&&['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS'].includes(stageId))
     throw Error('V44_SENT_PREDECESSOR_REPLAY_FORBIDDEN');
    if(!stageProofs.has('BUYER'))throw Error('G6_DYNAMIC_BUYER_CHECKPOINT_MISSING');
