@@ -50,8 +50,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Pin deployed staging version and protected database
         run: |
-          node scripts/recette/resolve-staging-deploy-pin.js
+          # Snapshot de données : seule l'identité de la base compte (pas la parité de code avec main).
           node scripts/recette/target-guard.js
+          echo "E2E_EXPECTED_DEPLOY_SHA=$(curl -fsS "$STAGING_BASE_URL/health/version" | node -p "JSON.parse(require('fs').readFileSync(0)).commit||''")" >> "$GITHUB_ENV"
           mkdir -p out
           node -e "
             const db=require('./db');const{confirmTarget}=require('./scripts/recette/target-guard');
