@@ -11,7 +11,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner &&
       github.event.issue.user.login == github.repository_owner &&
-      github.event.issue.title == '[staging-op] v44-dashboard-d1-resume-815504dc' &&
+      github.event.issue.title == '[staging-op] v44-dashboard-d1-cash-diagnostic-815504dc' &&
       github.run_attempt == 1
     concurrency:
       group: v44-d1-resume-staging-815504dc

@@ -50,7 +50,7 @@ test('la lecture PostgreSQL lie tous les identifiants et refuse une filiation ab
   expect(db.query.mock.calls[0][0]).toMatch(/^SELECT/);
   expect(db.query.mock.calls[0][0]).toContain("po.status = 'hub_received'");
   expect(db.query.mock.calls[0][1]).toEqual([
-    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0, 0,
+    checkpoint.order_id, checkpoint.po_id, id(1), id(4), id(3), id(2), 'KZSJS56', 'KB-1', 'INT-1', null, null, 'hub_ready', 'preparation', 0, 0, 1,
   ]);
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
   await expect(qualifyPostgres(db, checkpoint)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
@@ -112,7 +112,7 @@ test('la prise en charge conserve la remise Hub et exige un acteur transitaire d
   const accepted = { actor_id: id(7), proof_ref: 'PREUVE-TRANSITAIRE' };
   const db = { query: jest.fn().mockResolvedValue({ rows: [{ quantity: 1 }] }) };
   await qualifyPostgres(db, handed, scan);
-  expect(db.query.mock.calls[0][1].slice(-6)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1, 1]);
+  expect(db.query.mock.calls[0][1].slice(-7)).toEqual([scan.proof_ref, scan.actor_id, 'handed_over', 'shipped', 1, 1, 1]);
   const api = {
     shipment: { id: id(4), reference: 'INT-1', stage: 'handed_over' },
     hub_units: [{ unit_id: id(1), reference: 'KB-1', state: 'DISPATCHED',
@@ -157,7 +157,7 @@ test('le checkpoint aval garde la filiation, le paiement unique et le nombre exa
   await qualifyPostgres(db,{...checkpoint,stage:'arrived'},{proof_ref:'P-HUB',actor_id:id(6)},'sea',4);
   expect(db.query.mock.calls[0][0]).toContain('= $15::int');
   expect(db.query.mock.calls[0][0]).toContain('cash_confirmation_controls');
-  expect(db.query.mock.calls[0][1].slice(-4)).toEqual(['arrived','shipped',1,4]);
+  expect(db.query.mock.calls[0][1].slice(-5)).toEqual(['arrived','shipped',1,4,1]);
 });
 
 test('douane M01 : création sans colis historique, lien, zéro confirmé, mainlevée et transport local distincts', () => {
@@ -588,3 +588,36 @@ test('R4 multi-SHA consolidation accepts only the three pinned successful archiv
  expect(archiveSpec('pickup','47695837891',sha,scope)).toMatchObject({artifact:16007116243});
  expect(()=>archiveSpec('pickup','47686281602',sha,scope)).toThrow('ARCHIVED_SCOPE_DRIFT');
  });
+
+test('Golden M06: exact three unit transport and pickup, never a partial or foreign population',async()=>{
+ const {goldenQuantity}=require('../../scripts/recette/v44-r1-browser-controls');
+ const {exactOrders}=require('../../scripts/recette/v44-r4-pickup');
+ const {classifyPickupState}=require('../../scripts/recette/v44-r4-m01-checkpoint');
+ const c={...checkpoint,scenario_id:'M06',quantity:3,order_reference:'KTEST06'};
+ expect(goldenQuantity(c)).toBe(3);
+ expect(()=>goldenQuantity({...c,quantity:1})).toThrow('GOLDEN_QUANTITY_SCOPE');
+ expect(()=>goldenQuantity({...c,scenario_id:'N01'})).toThrow('GOLDEN_QUANTITY_SCOPE');
+ const row={quantity:1,requested_transport_rail:null};
+ const db={query:jest.fn().mockResolvedValueOnce({rows:[row,row,row]}).mockResolvedValueOnce({rows:[row,row]})};
+ await expect(qualifyPostgres(db,c)).resolves.toBeUndefined();
+ expect(db.query.mock.calls[0][1].at(-1)).toBe(3);
+ await expect(qualifyPostgres(db,c)).rejects.toThrow('PG_CHECKPOINT_DRIFT');
+ const order={id:c.order_id,reference:c.order_reference,available:3,scanned:2};
+ expect(exactOrders([order],c,2)).toBe(true);
+ expect(exactOrders([order],c,3)).toBe(false);
+ const state={order_status:'collected',parcel_status:'collected',qty_collected:3,collected_scans:1,consumed_items:3};
+ expect(classifyPickupState(state,3)).toBe('COLLECTED_DO_NOT_REPLAY');
+ expect(classifyPickupState({...state,consumed_items:2},3)).toBe('INCONSISTENT_DO_NOT_REPLAY');
+});
+
+test('M06 native departure checkpoint binds scenario and quantity to immutable proof',()=>{
+ const fresh={...checkpoint,order_id:id(5),po_id:id(6),order_reference:'KTEST06',scenario_id:'M06',quantity:3};
+ const expected={scenario_id:'M06',sha:'a'.repeat(40),db_fingerprint:'b'.repeat(24),run_id:'12345',evidence_sha256:'c'.repeat(64)};
+ const record={scenario_id:'M06',market:'KM',environment:'staging',stage_id:'HUB_SHIPMENT',verdict:'PASS',
+ production_permitted:false,attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',staging_sha:expected.sha,
+ db_fingerprint:expected.db_fingerprint,source_run_id:expected.run_id,evidence_sha256:expected.evidence_sha256,
+ order_id:fresh.order_id,order_reference:fresh.order_reference,r4_checkpoint:fresh};
+ expect(checkpointFromFreshHub(record,expected)).toBe(fresh);
+ expect(()=>checkpointFromFreshHub({...record,r4_checkpoint:{...fresh,quantity:1}},expected)).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+ expect(()=>checkpointFromFreshHub(record,{...expected,scenario_id:'M01'})).toThrow('FRESH_HUB_CHECKPOINT_INVALID');
+});

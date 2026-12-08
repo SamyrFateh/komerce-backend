@@ -201,6 +201,8 @@
         return decodeModule(source)
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
+            '<script src="/dashboards/canonical/js/primitives.js"></script>' +
+            '<script src="/dashboards/canonical/js/operations-workspace.js"></script>' +
             '<script src="/dashboards/v44/bridge/relay.js"></script>' +
             '<script src="/dashboards/v43/relay/relay-boot.js" data-v44-embedded="true"></script></body>');
       }
@@ -208,6 +210,7 @@
       const dependencies = live
         ? ['v42-adapter', 'hub-adapter', 'hub-writer', 'hub-gestures', 'hub-views'].map(name =>
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
+          '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
       return decodeModule(source).replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');

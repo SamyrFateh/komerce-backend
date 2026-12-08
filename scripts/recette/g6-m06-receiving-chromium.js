@@ -111,6 +111,9 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try{
+   const useV44=env.G6_V44_R1_ONLY==='1';
+   const reference='SUPPLIER_PACKAGE-'+PO;
+   if(useV44)check((await db.query('SELECT id FROM hub_physical_units WHERE reference=$1',[reference])).rows.length===0,'G6_M06_RECEIPT_REFERENCE_ALREADY_EXISTS');
    let allowed=0,blocked=0,receiptRef=null;
    const endpoint=BASE+'/api/scans/hub/receive';
    await actor.page.route(endpoint,async route=>{
@@ -119,10 +122,15 @@ async function main(){
     const exact=contents.length===1&&contents[0].purchase_order_id===PO&&
      contents[0].product_sku_id===plan.product_sku_id&&Number(contents[0].quantity)===plan.quantity&&
      contents[0].evidence_method==='MANUAL'&&contents[0].evidence_ref===plan.proof_ref&&
-     /^SUPPLIER_PACKAGE-[a-f0-9-]{36}$/i.test(String(body?.reference||''));
+     /^SUPPLIER_PACKAGE-[a-f0-9-]{36}$/i.test(String(body?.reference||''))&&(!useV44||body.reference===reference);
     if(req.method()==='POST'&&allowed===0&&exact){allowed++;receiptRef=body.reference;return route.continue();}
     blocked++;return route.abort('blockedbyclient');
    });
+   let button;
+   if(useV44){
+    const {openV44Receipt}=require('./g6-hub-receiving-chromium');
+    button=await openV44Receipt(actor.page,before,plan.proof_ref,reference,{quantity:plan.quantity,onPreflight:proof=>{report.ui_generation='v44-r0';report.v44_preflight=proof;save();}});
+   }else{
    await humanGoto(actor.page,BASE+'/admin/hub-live?view=execute&market=KM',{waitUntil:'domcontentloaded'});
    await humanClick(null,actor.page.getByRole('tab',{name:'Réceptions'}));
    const card=actor.page.locator('[data-receive-po="'+PO+'"]');
@@ -133,10 +141,12 @@ async function main(){
    const quantity=card.locator('[data-receive-line="0"]');
    check(await card.locator('[data-receive-line]').count()===1,'G6_M06_RECEIPT_UI_LINE_NOT_UNIQUE');
    await humanFill(null,quantity,String(plan.quantity));
-   const button=card.locator('[data-workspace-action="receive-supplier"]');
+   button=card.locator('[data-workspace-action="receive-supplier"]');
+   }
    check(await button.isEnabled(),'G6_M06_RECEIPT_UI_ACTION_DISABLED');
    const pending=actor.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/scans/hub/receive'&&
     r.request().method()==='POST',{timeout:30000});
+   const refreshed=useV44?actor.page.waitForResponse(r=>new URL(r.url()).pathname==='/api/hub/board'&&r.request().method()==='GET'&&r.ok(),{timeout:30000}).catch(()=>null):null;
    await humanClick(null,button);
    const response=await pending,json=await response.json().catch(()=>({}));
    report.receipt_http={status:response.status(),code:json.code||null,
@@ -152,7 +162,14 @@ async function main(){
     unit_type:accepted.unit_type,state:accepted.state,allocation_id:accepted.allocation_id,
     allocated_quantity:accepted.received_quantity,manual_evidence:true,
     readback_required:accepted.readback_required};save();
-   report.ui_gestures.push({page:'/admin/hub-live',tab:'Réceptions',action:'receive-supplier',method:'pointer click',http:response.status()});
+   if(useV44){
+    check(await refreshed,'G6_M06_RECEIPT_V44_UI_READBACK_ABSENT');
+    const reread=await actor.page.request.get('/api/scans/hub/receivable');check(reread.ok(),'G6_M06_RECEIPT_V44_API_READBACK_FAILED');
+    const pos=(await reread.json()).purchase_orders;
+    check(Array.isArray(pos)&&pos.filter(p=>p.purchase_order_id===PO).every(p=>Array.isArray(p.lines)&&p.lines.every(l=>Number.isSafeInteger(l.remaining_quantity)&&l.remaining_quantity===0)),'G6_M06_RECEIPT_V44_REMAINING');
+    report.api_readback={purchase_order_id:PO,remaining:0,hub_board_http:200,receivable_http:reread.status()};
+   }
+   report.ui_gestures.push({page:useV44?'/admin':'/admin/hub-live',tab:'Réceptions',action:useV44?'receive-legacy':'receive-supplier',method:'pointer click',http:response.status()});
   }finally{await actor.ctx.close();}
   await runtime();
   const after=await readState(),physical=await readPhysical(report.receipt.reference);

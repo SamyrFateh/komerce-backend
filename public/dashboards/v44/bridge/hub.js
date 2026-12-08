@@ -384,21 +384,96 @@
       });
     }
 
+    // A manual purchase without a supplier quote needs actual prices, currencies and
+    // seller allocations. Reuse the canonical purchase form, never synthesize its values.
+    function manualCaptureRequired(detail) {
+      return detail.purchase_order.trigger_mode === 'manual' &&
+        detail.lines.some(line => line.expected_unit_price == null || !line.supplier_currency);
+    }
+
+    function mountManualCapture(panel, po, detail, current, read) {
+      const form = window.KomerceCanonicalPurchasingWorkspace?.renderConfirmForm;
+      if (typeof form !== 'function') throw new Error('Formulaire d’achat détaillé indisponible.');
+      const fingerprint = data => JSON.stringify({
+        po: [data.purchase_order.id, data.purchase_order.status, data.purchase_order.trigger_mode, data.purchase_order.sent_at],
+        lines: data.lines.map(line => [line.line_id, line.market_code, line.quantity, line.cancelled, line.confirmed_quantity,
+          line.expected_unit_price, line.supplier_currency, line.simulation_scope]),
+        recipe: data.g6_recipe?.eligible === true,
+      });
+      const snapshot = fingerprint(detail);
+      const simulated = detail.lines.every(line => line.simulation_scope === 'G6-BUYER');
+      const feedback = document.createElement('p');
+      feedback.setAttribute('data-workspace-feedback', '');
+      feedback.setAttribute('role', 'status');
+      const slot = document.createElement('section');
+      slot.dataset.purchasingPo = po.id;
+      panel.replaceChildren(feedback, slot);
+      const busy = new Set();
+      form(document, slot, detail.purchase_order, detail.lines, {
+        root: panel, busy,
+        async act(button, lock, spec) {
+          if (!current() || auxiliaryBusy || G.isBusy()) {
+            busy.delete(lock); button.disabled = true;
+            return report('Dossier d’achat modifié ou occupé. Relisez le dossier.', true);
+          }
+          auxiliaryBusy = true;
+          let sent = false;
+          try {
+            const fresh = await read();
+            if (!current() || !fresh || !manualCaptureRequired(fresh) || fingerprint(fresh) !== snapshot)
+              throw new Error('Dossier d’achat modifié. Relisez le dossier.');
+            const ids = detail.lines.map(line => line.line_id);
+            const payload = spec.body;
+            if (lock !== 'confirm' || spec.url !== '/api/purchasing/po/' + po.id + '/confirm' ||
+                !Array.isArray(payload?.lines) || payload.lines.length !== ids.length ||
+                new Set(payload.lines.map(line => line.purchase_line_id)).size !== ids.length ||
+                payload.lines.some(line => !ids.includes(line.purchase_line_id)) ||
+                (simulated ? payload.simulated !== true : payload.simulated !== undefined))
+              throw new Error('Confirmation hors du dossier courant.');
+            sent = true;
+            const result = await W.run(fetch, { method: 'POST', url: spec.url, body: payload });
+            if (!result.ok) {
+              if (!result.status || result.status >= 500) blocked = true;
+              return report(message(result), true);
+            }
+            await reread();
+            report('Confirmation enregistrée ; lecture rafraîchie.');
+          } catch (error) {
+            if (sent) blocked = true;
+            report(error.message, true);
+          } finally {
+            busy.delete(lock);
+            auxiliaryBusy = false;
+            if (button.isConnected) button.disabled = blocked || !current() || sent;
+          }
+        },
+      });
+    }
+
     async function mountSupplierSimulation(panel, po) {
       const current = () => panel.isConnected && view === po.reference && marketOK(po.market) && writable();
       const read = async () => {
         const detail = await fetchJson('/api/purchasing/po/' + po.id);
         const header = detail.purchase_order;
         const lines = detail.lines;
-        if (detail.g6_recipe?.eligible !== true || header?.id !== po.id || header.status !== 'notified' ||
+        if (header?.id !== po.id || header.status !== 'notified' ||
             header.trigger_mode === 'auto' || !lines?.length ||
-            lines.some(line => line.market_code !== po.market || line.simulation_scope !== 'G6-BUYER' ||
+            lines.some(line => line.market_code !== po.market ||
               line.cancelled !== false || !uuid.test(line.line_id))) return null;
+        const scopes = new Set(lines.map(line => line.simulation_scope || null));
+        if (scopes.size !== 1 || (!scopes.has(null) &&
+            (!scopes.has('G6-BUYER') || detail.g6_recipe?.eligible !== true))) return null;
         return detail;
       };
       try {
         const detail = await read();
         if (!current() || !detail) return;
+        if (manualCaptureRequired(detail)) {
+          mountManualCapture(panel, po, detail, current, read);
+          return;
+        }
+        // The original fixed-quote simulation is unchanged and remains recipe-only.
+        if (detail.g6_recipe?.eligible !== true || !detail.lines.every(line => line.simulation_scope === 'G6-BUYER')) return;
         const confirming = Boolean(detail.purchase_order.sent_at);
         const button = document.createElement('button');
         button.type = 'button';
@@ -416,7 +491,9 @@
           try {
             const fresh = await read();
             if (!current()) return;
-            if (!fresh || Boolean(fresh.purchase_order.sent_at) !== confirming ||
+            if (!fresh || fresh.g6_recipe?.eligible !== true ||
+                !fresh.lines.every(line => line.simulation_scope === 'G6-BUYER') || manualCaptureRequired(fresh) ||
+                Boolean(fresh.purchase_order.sent_at) !== confirming ||
                 (confirming && fresh.purchase_order.supplier_order_id !== 'SIM-STAGING-' + po.id))
               throw new Error('Dossier fournisseur modifié. Relisez le dossier.');
             const lines = confirming ? fresh.lines.map(line => {

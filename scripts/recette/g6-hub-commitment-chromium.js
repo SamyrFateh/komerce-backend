@@ -186,7 +186,7 @@ async function main(){
    UUID.test(env.G6_CANONICAL_PO_ID||'')&&UUID.test(env.G6_CANONICAL_ORDER_ID||'')&&
    /^[A-Z0-9-]{6,64}$/.test(env.G6_CANONICAL_ORDER_REFERENCE||'')&&
    !!env.DATABASE_URL,'G6_COMMITMENT_OWNER_STAGING_GUARD');
-  if(V44)check(env.GITHUB_RUN_ATTEMPT==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&
+  if(V44)check(env.GITHUB_RUN_ATTEMPT==='1'&&['M01','M06'].includes(env.G6_CANONICAL_SCENARIO)&&MK.code==='KM'&&
    env.G6_CANONICAL_ORDER_REFERENCE!=='KZSJS56','G6_V44_COMMITMENT_FIRST_ATTEMPT_M01_KM_REQUIRED');
   const target=await confirmTarget({db,env});
   check(target.confirmed&&target.fingerprint===env.G6_CANONICAL_DB_FINGERPRINT,
@@ -377,4 +377,4 @@ async function main(){
  finally{if(OBS)await OBS.finish(!!process.exitCode).catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.pool.end().catch(()=>{});console.log(JSON.stringify(report));}
 }
 if(require.main===module)main();
-module.exports={login,openPo,stableSha};
+module.exports={login,openPo,nativePo,stableSha};

@@ -40,3 +40,23 @@ test('Schéma : type SAV borné, quantité positive, un dossier actif par ligne'
   expect(SCHEMA).toContain("uq_disputes_product_return_active_line");
   expect(SCHEMA).toContain("status IN ('open', 'processing')");
 });
+
+test('V44 garde le SAV canonique dans le relais authentifié et monte seulement à la demande',()=>{
+ const bridge=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v44/bridge/relay.js'),'utf8');
+ const guard=bridge.indexOf("if (!state._relay.canScan || !state._relay.relaisId");
+ const mount=bridge.indexOf("KomerceCanonicalOperationsWorkspace?.renderRelayReturnRequests");
+ expect(guard).toBeGreaterThan(-1);
+ expect(mount).toBeGreaterThan(guard);
+ expect(bridge).toContain("if (!details.open || slot.childElementCount) return;");
+ expect(bridge).toContain("renderer(slot, ui, document");
+ expect(bridge).toContain("path.origin !== location.origin");
+ expect(bridge).toContain("credentials: 'same-origin'");
+ expect(bridge).not.toContain('/api/wallet');
+ // The adapter refuses unrelated endpoints; exercise the actual regexp literal.
+ const pattern=bridge.slice(bridge.indexOf("path.origin !== location.origin"),bridge.indexOf("throw new Error('Action SAV hors périmètre.')"));
+ expect(pattern).toContain("api\\/relay\\/returns");
+ const guardFn=new Function('path','location','return '+pattern.trim().replace(/\)\s*$/,''));
+ expect(guardFn(new URL('https://test.invalid/api/relay/returns/eligible?reference=K1'),{origin:'https://test.invalid'})).toBe(false);
+ expect(guardFn(new URL('https://test.invalid/api/wallet'),{origin:'https://test.invalid'})).toBe(true);
+ expect(guardFn(new URL('https://foreign.invalid/api/relay/returns'),{origin:'https://test.invalid'})).toBe(true);
+});

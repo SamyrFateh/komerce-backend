@@ -56,3 +56,13 @@ test('mounts the existing custody controller with its persistent recovery contra
   expect(bridge).toContain('KomerceCanonicalFinanceAccountingWorkspace.mountCustodyActions');
   expect(bridge).toContain('recoveryOptions: { storage: window.localStorage, locks: navigator.locks');
 });
+
+test('le pont charge les composants canoniques avant leur montage, sans nouvelle navigation',()=>{
+ const bridge=readFileSync(join(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
+ const relay=bridge.slice(bridge.indexOf("source === integratedHubHtml && hubMode === 'relay'"),bridge.indexOf("const live = source === integratedHubHtml"));
+ expect(relay.indexOf('/dashboards/canonical/js/primitives.js')).toBeGreaterThan(-1);
+ expect(relay.indexOf('/dashboards/canonical/js/operations-workspace.js')).toBeGreaterThan(relay.indexOf('/dashboards/canonical/js/primitives.js'));
+ expect(relay.indexOf('/dashboards/v44/bridge/relay.js')).toBeGreaterThan(relay.indexOf('/dashboards/canonical/js/operations-workspace.js'));
+ expect(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js')).toBeGreaterThan(-1);
+ expect(bridge.indexOf('/dashboards/v44/bridge/hub.js')).toBeGreaterThan(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js'));
+});

@@ -11,6 +11,7 @@
 'use strict';
 const {randomInt,createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
+const {goldenQuantity}=require('./v44-r1-browser-controls');
 const {verifyMarkedG6Buyer,preseedG6BuyerOtp}=require('../../services/g6-staging-buyer-identity-guard');
 const {humanGoto,humanClick,humanFill,humanSelect}=require('./canonical/actors/human-gestures');
 const BASE='https://komerce-backend-production.up.railway.app';
@@ -37,7 +38,9 @@ async function liveSessions(db,buyerId,relaisId){
 }
 function fixtureAllowed(env,checkpoint=null){
  const fresh=!!env.G6_V44_R4_FRESH_CHECKPOINT;
- const scoped=fresh ? (env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup'||recoveryAllowed(env,checkpoint)) &&
+ const scenario=env.G6_CANONICAL_SCENARIO||'M01';
+ const nativeM06=scenario==='M06'&&checkpoint?.scenario_id==='M06'&&checkpoint.quantity===3&&(env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M06-KM pickup'||require('./v44-r4-run-phase').nativeM06Mode(env,'pickup'));
+ const scoped=fresh ? (nativeM06||scenario==='M01'&&(env.R4_ISSUE_TITLE==='[staging-op] v44-r4-fresh-M01-KM pickup'||recoveryAllowed(env,checkpoint))) &&
   checkpoint?.order_id===env.G6_CANONICAL_ORDER_ID && checkpoint?.order_reference===env.G6_CANONICAL_ORDER_REFERENCE &&
   checkpoint?.po_id===env.G6_CANONICAL_PO_ID && checkpoint?.order_reference!=='KZSJS56' &&
   checkpoint?.order_id!=='7051eb1c-1949-497e-85df-ad5e00b5dbc4' && (env.GITHUB_SHA===env.E2E_EXPECTED_DEPLOY_SHA||env.G6_V44_R4_RUNTIME_EQUIVALENT==='1') :
@@ -164,7 +167,7 @@ async function issue({env,db,browser,row,checkpoint,runtime}){
   stage='WITHDRAWAL_SCOPE';
   const relays=await page.request.get('/api/pickup/client-session/relays'),data=await relays.json();
   const scope=data.relays?.filter(r=>r.relais_id===row.relais_id)||[];
-  check(relays.ok()&&scope.length===1&&scope[0].available===1&&scope[0].orders===1&&await guard(db),'CLIENT_WITHDRAWAL_SCOPE');
+  check(relays.ok()&&scope.length===1&&scope[0].available===goldenQuantity(checkpoint)&&scope[0].orders===1&&await guard(db),'CLIENT_WITHDRAWAL_SCOPE');
   stage='WITHDRAWAL_NAVIGATION';
   await openWithdrawalScreen(page,row.relais_id);
   stage='WITHDRAWAL_SCREEN';

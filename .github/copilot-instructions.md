@@ -25,9 +25,9 @@ Plan d'attaque obligatoire :
 
 Avant PR :
 
-- `npm run pr:preflight`
+- `npm run pr:preflight -- --quick`
 
-Cette commande réutilise les gates canoniques selon le diff. Utiliser les gates unitaires seulement pour diagnostiquer un rouge ; `npm run map:check` reste disponible pour une reconstruction globale.
+Cette commande réutilise les gates canoniques selon le diff. Le préflight intégral reste obligatoire dans la CI officielle. Utiliser les gates unitaires seulement pour diagnostiquer un rouge ; `npm run map:check` reste disponible pour une reconstruction globale.
 
 Si public/boutique est touche, lire aussi public/boutique/README.md et la carte parente.
 
@@ -40,4 +40,6 @@ Ne pas cloner/fetcher/scanner tout le dépôt ni lancer toute la suite de tests 
 
 Ne pas créer de nouvelle dette silencieuse : `@unknown`, allowlist, exemption, baseline, bypass ou duplication d'autorité doivent être évités ou explicitement approuvés.
 
-Avant PR : `npm run pr:preflight`.
+Avant PR : `npm run pr:preflight -- --quick`.
+
+Runner persistant privé : appliquer la section 0.3 de `AGENTS.md` ; ne jamais cibler le poste privé depuis une PR publique. Les tests locaux ne remplacent ni les checks requis de la PR ni la triple preuve métier staging.

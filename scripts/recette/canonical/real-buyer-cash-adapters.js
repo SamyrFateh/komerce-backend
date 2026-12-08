@@ -86,6 +86,15 @@ const DOWNSTREAM_M01=Object.freeze(['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_
 const M06_STAGES=Object.freeze(['M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION','M06_RECEIVING','M06_DIRECT_COMBOX','M06_SHIPMENT_HANDOVER','M06_FORWARDER','M06_CUSTOMS','M06_RELAY_RECEIPT','M06_CLIENT_PICKUP','M06_SAV_ORACLE']);
 const M06_PREP_STAGES=Object.freeze(M06_STAGES.slice(0,5));
 const M06_FINAL_STAGES=Object.freeze(M06_STAGES.slice(5));
+// Same R4 driver as the certified nominal flow; the M06 registry groups the
+// physical steps into its existing scenario milestones.
+const M06_R4_MODES=Object.freeze({
+ M06_SHIPMENT_HANDOVER:['qualify','scan-handover','transition-handover'],
+ M06_FORWARDER:['carrier-accept','forwarder-received','tracking','carrier-loaded','carrier-departed','in-transit','arrived'],
+ M06_CUSTOMS:['customs-create','customs-link','customs-amount','customs-release','local-delivery'],
+ M06_RELAY_RECEIPT:['relay-receipt'],
+ M06_CLIENT_PICKUP:['pickup']
+});
 const M02_STAGES=Object.freeze(['LOCAL_RELAY_AVAILABLE','LOCAL_CLIENT_PICKUP']);
 // G6-G4B : N23/N24 réutilisent le parcours M02 (achat, cash, mise à disposition) ; le geste négatif est joué ensuite par le runner.
 const LOCAL_FLOW=Object.freeze(['M02','M03','N23','N24','N21','N22','N29','N28','N32','N30','N31','N25','N26b']);
@@ -233,6 +242,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
  if(!db||typeof db.query!=='function')throw Error('G6_DYNAMIC_DATABASE_REQUIRED');
  guard(env);
  const SCENARIO=env.G6_CANONICAL_SCENARIO;
+ const nativeM06=SCENARIO==='M06'&&env.G6_V44_M06_NATIVE==='1';
+ if(nativeM06){require('./m06-staging-rehearsal-inputs').assertRehearsalInputs(env);if(env.G6_V44_M01_NATIVE!=='1'||env.GITHUB_SHA!==env.E2E_EXPECTED_DEPLOY_SHA)throw Error('G6_M06_NATIVE_RUNTIME_GUARD');}
  // V35 : preuve du remplissage KOMBOX. SCAN nominal ; MANUAL seulement pour N36 ou sur demande explicite de la variable.
  env={...env,G6_KOMBOX_EVIDENCE_METHOD:komboxEvidenceMethod(SCENARIO,env)};
  // N20, N11 à N16 : chaîne import identique à M01 ; les scripts enfants (Hub, transitaire, douane) tournent sous l'alias M01, jamais modifiés.
@@ -274,6 +285,91 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    staging_sha:env.E2E_EXPECTED_DEPLOY_SHA,db_fingerprint:fingerprint,
    production_permitted:false,attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',
    ...(context?{order_id:context.order_id,order_reference:context.order_reference}:{})};
+ }
+ const nativeDir=path.join(ROOT,'test-results/g6-m06-native-r4');
+ const departureRecord=path.join(nativeDir,'departure-checkpoint.json');
+ const departureReport=path.join(ROOT,REPORT_PATH.HUB_SHIPMENT);
+ const writeNew=(file,value)=>{
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,JSON.stringify(value,null,2)+'\n',{flag:'wx',mode:0o600});
+ };
+ const readProof=file=>{const bytes=fs.readFileSync(file);return {data:JSON.parse(bytes.toString('utf8')),sha256:crypto.createHash('sha256').update(bytes).digest('hex')};};
+ function nativeScope(context){
+  const record=readProof(departureRecord).data,departure=readProof(departureReport);
+  const checkpoint=require('../v44-r4-m01-checkpoint').checkpointFromFreshHub(record,{scenario_id:'M06',
+   sha:context.staging_sha,db_fingerprint:context.db_fingerprint,run_id:String(env.GITHUB_RUN_ID),evidence_sha256:departure.sha256});
+  if(!same(context,record)||departure.data.ui_generation!=='v44-r0'||departure.data.api_readback?.shipment_id!==checkpoint.shipment_id||
+   departure.data.api_readback?.box_id!==checkpoint.box_id)throw Error('G6_M06_NATIVE_DEPARTURE_PROOF_DRIFT');
+  return {checkpoint,db_fingerprint:context.db_fingerprint};
+ }
+ async function startNativeDeparture(context,poId){
+  const packed=report('M06_DIRECT_COMBOX').data;
+  const allocation=packed.after?.allocation_id,box=packed.box_id,boxRef=packed.box_reference;
+  const parcels=(await db.query("SELECT id FROM parcels WHERE order_id=$1 AND status='preparation' AND cancelled_at IS NULL",[context.order_id])).rows;
+  if(packed.ui_generation!=='v44-r0'||!UUID.test(allocation||'')||!UUID.test(box||'')||!boxRef||parcels.length!==1||fs.existsSync(departureRecord)||fs.existsSync(departureReport))
+   throw Error('G6_M06_NATIVE_DEPARTURE_PREREQUISITE');
+  execute(SCRIPTS.HUB_SHIPMENT,{...env,G6_V44_R1_ONLY:'1',G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:'HUB_SHIPMENT',
+   G6_CANONICAL_ORDER_ID:context.order_id,G6_CANONICAL_ORDER_REFERENCE:context.order_reference,G6_CANONICAL_PO_ID:poId,
+   G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,G6_CANONICAL_BOX_ID:box,G6_CANONICAL_BOX_REF:boxRef,
+   G6_CANONICAL_PARCEL_ID:parcels[0].id,G6_CANONICAL_ALLOCATION_ID:allocation,G6_CANONICAL_IMPORT_ITEMS:'1',G6_CANONICAL_IMPORT_UNITS:'3'});
+  const dep=readProof(departureReport),r=dep.data;
+  if(r.verdict!=='G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER'||r.ui_generation!=='v44-r0'||r.sha!==context.staging_sha||
+   r.db_fingerprint!==context.db_fingerprint||r.order_id!==context.order_id||r.po_id!==poId||r.box_id!==box||r.api_readback?.box_ref!==boxRef||
+   r.api_readback?.stage!=='hub_ready'||r.api_readback?.state!=='DISPATCHED'||r.api_readback?.shipment_id!==r.shipment_id)
+   throw Error('G6_M06_NATIVE_DEPARTURE_PROOF_INVALID');
+  const checkpoint={scenario_id:'M06',quantity:3,order_id:context.order_id,order_reference:context.order_reference,po_id:poId,
+   parcel_id:parcels[0].id,allocation_id:allocation,box_id:box,box_ref:boxRef,shipment_id:r.shipment_id,shipment_ref:r.shipment_ref,stage:'hub_ready',box_state:'DISPATCHED'};
+  await require('../v44-r4-m01-checkpoint').qualifyPostgres(db,checkpoint);
+  writeNew(departureRecord,{...context,environment:'staging',stage_id:'HUB_SHIPMENT',source_run_id:String(env.GITHUB_RUN_ID),
+   verdict:'PASS',attestation_origin:'INDEPENDENT_CHROMIUM_POSTGRESQL',evidence_sha256:dep.sha256,r4_checkpoint:checkpoint});
+ }
+ async function nativeR4(stageId,context){
+  const scope=nativeScope(context),c=scope.checkpoint;
+  const prefix='SIM-STAGING-R4-'+c.order_reference;
+  const date=new Date().toISOString().slice(0,10);
+  const phase=require('../v44-r4-run-phase'),modes=M06_R4_MODES[stageId],steps=[];
+  const childEnv={...env,PGOPTIONS:'-c default_transaction_read_only=on',R4_ISSUE_TITLE:require('./m06-staging-rehearsal-inputs').NATIVE_TITLE,
+   G6_V44_R4_FRESH_CHECKPOINT:departureRecord,G6_V44_R4_FRESH_DEPARTURE_REPORT:departureReport,G6_V44_R4_FRESH_SOURCE_RUN:String(env.GITHUB_RUN_ID),
+   G6_CANONICAL_ORDER_ID:c.order_id,G6_CANONICAL_ORDER_REFERENCE:c.order_reference,G6_CANONICAL_PO_ID:c.po_id,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,
+   G6_V44_R4_FORWARDER:env.G6_M06_FORWARDER_NAME,G6_V44_R4_TRANSPORT_MODE:env.G6_M06_TRANSPORT_MODE,
+   G6_V44_R4_CUSTOMS_DATE:date,G6_V44_R4_SCAN_PROOF_REF:prefix+'-HUB-HANDOVER',G6_V44_R4_HANDOFF_PROOF_REF:prefix+'-HANDOFF',
+   G6_V44_R4_ACCEPTED_PROOF_REF:prefix+'-CARRIER-ACCEPTED'};
+  const dateFile=path.join(nativeDir,'customs-date.json');
+  if(!fs.existsSync(dateFile))writeNew(dateFile,{date});
+  childEnv.G6_V44_R4_CUSTOMS_DATE=readProof(dateFile).data.date;
+  for(const mode of modes){
+   await attestedRuntime(context);
+   const file=path.join(nativeDir,mode+'.json'),started=path.join(nativeDir,mode+'.started.json');
+   // A previous attempt (even without a response) is never replayed automatically.
+   if(fs.existsSync(file)||fs.existsSync(started))throw Error('G6_M06_NATIVE_R4_RECONCILE_REQUIRED_'+mode);
+   writeNew(started,{mode,run_id:String(env.GITHUB_RUN_ID),order_id:c.order_id,sha:context.staging_sha});
+   const proofRef={'scan-handover':childEnv.G6_V44_R4_SCAN_PROOF_REF,'transition-handover':childEnv.G6_V44_R4_HANDOFF_PROOF_REF,'carrier-accept':childEnv.G6_V44_R4_ACCEPTED_PROOF_REF}[mode]||'';
+   const child=spawnSync(process.execPath,[path.join(__dirname,'../v44-r4-m01-checkpoint.js')],{cwd:ROOT,
+    env:{...childEnv,G6_V44_R4_MODE:mode,G6_V44_R4_PROOF_REF:proofRef},encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']});
+   if(child.error||child.status!==0)throw Error('G6_M06_NATIVE_R4_STOP_RECONCILE_'+mode+' '+(String(child.stderr||'').split('\n').find(x=>/^V44_R4_[A-Z0-9_]+$/.test(x))||''));
+   let proof=null;
+   for(const line of String(child.stdout||'').trim().split('\n').reverse()){try{const x=JSON.parse(line);if(x.verdict){proof=x;break}}catch(_){}}
+   phase.validateProof(proof,mode,childEnv,scope);
+   if(mode==='pickup'&&(proof.credential_recorded!==false||proof.collected_units!==3||Object.keys(proof).some(k=>/^(credential|otp|token|code|code_hash)$/i.test(k))))throw Error('G6_M06_NATIVE_PICKUP_PROOF_INVALID');
+   writeNew(file,proof);steps.push({mode,sha256:readProof(file).sha256});console.log('M06 V44 '+mode+' : proof persisted');
+  }
+  const last=readProof(path.join(nativeDir,modes.at(-1)+'.json')).data;
+  const result={schema:'g6-m06-native-r4-stage/1',scenario_id:'M06',market:'KM',ui_generation:'v44-r0',order_id:c.order_id,reference:c.order_reference,po_id:c.po_id,
+   box_id:c.box_id,box_reference:c.box_ref,parcel_id:c.parcel_id,shipment_id:c.shipment_id,shipment_reference:c.shipment_ref,
+   sha:context.staging_sha,db_fingerprint:context.db_fingerprint,external_supplier_calls:0,external_payment_executed:false,production_permitted:false,
+   steps,verdict:'G6_M06_NATIVE_V44_'+stageId+'_PASS',...(stageId==='M06_CLIENT_PICKUP'?{plaintext_pickup_code_logged:false,collected_units:last.collected_units}:{})};
+  writeNew(path.join(ROOT,REPORT_PATH[stageId]),result);
+  return result;
+ }
+ function verifyNativeR4(stageId,context,data){
+  const scope=nativeScope(context),c=scope.checkpoint,modes=M06_R4_MODES[stageId];
+  if(data.verdict!=='G6_M06_NATIVE_V44_'+stageId+'_PASS'||data.ui_generation!=='v44-r0'||data.shipment_id!==c.shipment_id||data.box_id!==c.box_id||
+   data.parcel_id!==c.parcel_id||data.steps?.length!==modes.length)throw Error('G6_M06_NATIVE_R4_PROOF_DRIFT_'+stageId);
+  for(const [i,mode] of modes.entries()){
+   const proof=readProof(path.join(nativeDir,mode+'.json'));
+   if(data.steps[i].mode!==mode||data.steps[i].sha256!==proof.sha256)throw Error('G6_M06_NATIVE_R4_BYTES_DRIFT_'+mode);
+   require('../v44-r4-run-phase').validateProof(proof.data,mode,{E2E_EXPECTED_DEPLOY_SHA:context.staging_sha},scope);
+  }
  }
  async function verifyStage(stageId,context){
   await attestedRuntime(context);
@@ -328,11 +424,12 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    if(LOCAL_PG_FLOW.includes(SCENARIO))await oracles.assertNoHubOrTransport(db,context.order_id,'any');
    if(SCENARIO==='M03')await m03.assertMixedPhase(db,context.order_id,'structure');
   }else if(SCENARIO==='M06'&&M06_PREP_STAGES.includes(stageId)){
+   if(nativeM06&&data.ui_generation!=='v44-r0')throw Error('G6_M06_NATIVE_UI_REQUIRED_'+stageId);
    const expected={M06_MANUAL_PURCHASE:'G6_M06_MANUAL_PURCHASE_CAPTURE_CHROMIUM_PG_PASS',
     M06_PAYMENT_AUTHORIZATION:'G6_M06_SEPARATE_PAYMENT_AUTHORIZATION_CHROMIUM_PG_PASS',
     M06_RECEIVING:'G6_M06_PHYSICAL_RECEIPT_CHROMIUM_PG_PASS',
     M06_DIRECT_COMBOX:'G6_M06_DIRECT_COMBOX_CHROMIUM_PG_PASS',
-    M06_SHIPMENT_HANDOVER:'G6_M06_HUB_SHIPMENT_HANDOVER_CHROMIUM_PG_PASS'}[stageId];
+    M06_SHIPMENT_HANDOVER:nativeM06?'G6_M06_NATIVE_V44_M06_SHIPMENT_HANDOVER_PASS':'G6_M06_HUB_SHIPMENT_HANDOVER_CHROMIUM_PG_PASS'}[stageId];
    const po=await uniquePoId(db,context.order_id);
    if(data.verdict!==expected||data.scenario_id!=='M06'||data.market!=='KM'||
       data.order_id!==context.order_id||data.reference!==context.order_reference||data.po_id!==po||
@@ -350,12 +447,13 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       Number(data.after?.received_quantity)===3&&Number(data.after?.local_stock_allocations_count)===0&&state.status==='hub_received',
     M06_DIRECT_COMBOX:()=>data.direct_combox_certified===true&&data.after?.state==='PACKED'&&
       Number(data.after?.quantity)===3&&Number(data.after?.label_scan_count)===3&&Number(data.after?.external_payment_rows)===0,
-    M06_SHIPMENT_HANDOVER:()=>data.shipment_handover_certified===true&&data.after?.shipment_stage==='handed_over'&&
+    M06_SHIPMENT_HANDOVER:()=>nativeM06||data.shipment_handover_certified===true&&data.after?.shipment_stage==='handed_over'&&
       data.after?.box_state==='DISPATCHED'&&data.after?.parcel_status==='shipped'&&Number(data.after?.parcel_qty_shipped)===3&&Number(data.after?.handover_scan_count)===1&&
       Number(data.after?.external_payment_rows)===0
    }[stageId];
    if(!invariants())throw Error('G6_DYNAMIC_M06_PG_ORACLE_INVALID_'+stageId);
    if(stageId==='M06_SHIPMENT_HANDOVER'){
+    if(nativeM06)verifyNativeR4(stageId,context,data);
     // A shipment has no order_id: derive the exact customer order from the
     // physical COMBOX placement and its immutable economic allocation.
     const physical=await finalMileIdentity(db,context,{m06:true});
@@ -377,6 +475,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    }
   }else if(SCENARIO==='M06'&&M06_FINAL_STAGES.includes(stageId)){
    const identity=await finalMileIdentity(db,context,{m06:true});
+   if(nativeM06&&data.ui_generation!=='v44-r0')throw Error('G6_M06_NATIVE_UI_REQUIRED_'+stageId);
    if(data.order_id!==context.order_id||data.db_fingerprint!==context.db_fingerprint||
       data.external_supplier_calls!==0||data.external_payment_executed!==false||data.sha!==context.staging_sha)
     throw Error('G6_DYNAMIC_M06_FINAL_PROVENANCE_INVALID_'+stageId);
@@ -390,7 +489,8 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
        data.read_only!==true||data.sav_create_post_count!==0||data.pickup_scan_count!==1)
      throw Error('G6_DYNAMIC_M06_SAV_ORACLE_INVALID');
    }else{
-    if(data.verdict!==expected[stageId]||data.shipment_id!==identity.shipment_id||
+    if(nativeM06)verifyNativeR4(stageId,context,data);
+    if((!nativeM06&&data.verdict!==expected[stageId])||data.shipment_id!==identity.shipment_id||
        (data.parcel_id&&data.parcel_id!==identity.parcel_id))
      throw Error('G6_DYNAMIC_M06_FINAL_UI_MISMATCH_'+stageId);
     // Reception at Relais transitions local_delivery -> relay_received; pickup
@@ -764,7 +864,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
   executeStage:async({stageId,context})=>{
    if(![...DOWNSTREAM_M01,...(LOCAL_FLOW.includes(SCENARIO)?M02_STAGES:[]),...(SCENARIO==='M03'?M03_ORACLE_STAGES:[]),...(SCENARIO==='M06'?M06_STAGES:[])].includes(stageId))
     throw Error('G6_DYNAMIC_DOWNSTREAM_STAGE_NOT_MIGRATED_'+stageId);
-   if(env.G6_V44_M01_NATIVE==='1'&&!['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT'].includes(stageId))
+   if(env.G6_V44_M01_NATIVE==='1'&&!(nativeM06&&M06_STAGES.includes(stageId))&&!['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS','HUB_VENDOR_SIMULATION','HUB_RECEIVING','HUB_RECEIVING_READBACK','HUB_KOMBOX_DIRECT','HUB_SHIPMENT'].includes(stageId))
     throw Error('G6_V44_STAGE_NOT_YET_NATIVE_'+stageId);
    if(importedSent.size&&['RELAY_CASH','HUB_PO','HUB_COMMITMENT','HUB_VENDOR_READINESS'].includes(stageId))
     throw Error('V44_SENT_PREDECESSOR_REPLAY_FORBIDDEN');
@@ -822,11 +922,12 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     const ids=await finalMileIdentity(db,context,{m06:true});
     if(stageId==='M06_SAV_ORACLE'){
      fs.rmSync(path.join(ROOT,REPORT_PATH[stageId]),{force:true});
-     execute(SCRIPTS[stageId],{...env,G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:stageId,
+     execute(SCRIPTS[stageId],{...env,...(nativeM06?{G6_V44_R1_ONLY:'1'}:{}),G6_DYNAMIC_FRESH_ORDER:'1',G6_CANONICAL_PHASE:stageId,
       G6_CANONICAL_ORDER_ID:context.order_id,G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
       G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,G6_CANONICAL_ORDER_ITEM_ID:ids.order_item_id});
      return report(stageId).data;
     }
+    if(nativeM06)return nativeR4(stageId,context);
     const orderLine=(await db.query('SELECT quantity FROM order_items WHERE id=$1',[ids.order_item_id])).rows[0];
     const lineCount=Number(orderLine?.quantity||0);
     if(lineCount!==3)throw Error('G6_DYNAMIC_M06_IMPORT_QUANTITY_DRIFT');
@@ -855,6 +956,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
     const prior=report('HUB_PO').data;
     const draftPo=(prior.gestures||[]).find(x=>x.key==='prepare-draft-po'&&x.verdict==='PASS');
     if(draftPo?.purchase_order_id!==poId)throw Error('G6_DYNAMIC_M06_PO_IDENTITY_DRIFT');
+    if(nativeM06&&stageId==='M06_SHIPMENT_HANDOVER'){await startNativeDeparture(context,poId);return nativeR4(stageId,context);}
     const extra={
      M06_MANUAL_PURCHASE:{G6_CANONICAL_PHASE:'M06_MANUAL_PURCHASE',G6_M06_ACTUAL_PURCHASE_CAPTURE:env.G6_M06_ACTUAL_PURCHASE_CAPTURE},
      M06_PAYMENT_AUTHORIZATION:{G6_CANONICAL_PHASE:'M06_SUPPLIER_PAYMENT_AUTHORIZATION',G6_M06_PAYMENT_AUTHORIZATION_PROOF:env.G6_M06_PAYMENT_AUTHORIZATION_PROOF},
@@ -864,7 +966,7 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
       G6_M06_TRANSPORT_MODE:env.G6_M06_TRANSPORT_MODE,G6_M06_HANDOVER_PROOF_REF:env.G6_M06_HANDOVER_PROOF_REF}
     }[stageId];
     fs.rmSync(path.join(ROOT,REPORT_PATH[stageId]),{force:true});
-    execute(SCRIPTS[stageId],{...env,...extra,G6_DYNAMIC_FRESH_ORDER:'1',
+    execute(SCRIPTS[stageId],{...env,...extra,...(nativeM06?{G6_V44_R1_ONLY:'1'}:{}),G6_DYNAMIC_FRESH_ORDER:'1',
      G6_CANONICAL_ORDER_ID:context.order_id,G6_CANONICAL_ORDER_REFERENCE:context.order_reference,
      G6_CANONICAL_PO_ID:poId,G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,G6_TARGET_MARKET:'KM'});
     return report(stageId).data;
