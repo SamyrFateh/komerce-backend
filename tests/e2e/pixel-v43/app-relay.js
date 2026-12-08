@@ -38,9 +38,9 @@ function apiFromRows(rows, { relayName = RELAY.name, market = 'KM', extra = [], 
   return { orders: { total: all.length, orders: all }, details, dashboard, collections, deposits: { deposits: [] }, incidents: { incidents: [] }, shipments, workspace };
 }
 
-async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null, v44 = false }) {
+async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, markets = [], writes = [], reads = [], custody = null, ops = null, onWrite = null, memberships = null, v44 = false, origin = ORIGIN, actorId = 'relay-actor' }) {
   const delegated = memberships || (role === 'market_operator' ? markets.map(m => ({ market_code: m, capabilities: ['operations.read'] })) : null);
-  await page.route(ORIGIN + '/**', async r => {
+  await page.route(origin + '/**', async r => {
     const u = new URL(r.request().url());
     if (r.request().method() !== 'GET' && onWrite) { const rq = r.request(); writes.push({ method: rq.method(), path: u.pathname, body: rq.postDataJSON() }); const reply = await onWrite(rq.method(), u.pathname, rq.postDataJSON(), writes.length); return reply === null ? r.abort('connectionreset') : r.fulfill(reply); }
     if (r.request().method() !== 'GET') { writes.push(r.request().method() + ' ' + u.pathname); return r.fulfill({ status: 405, body: 'readonly' }); }
@@ -51,7 +51,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
-    if (v44 && u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'relay-actor', role } });
+    if (v44 && u.pathname === '/api/auth/me') return r.fulfill({ json: { id: actorId, role } });
     if (u.pathname === '/api/market-delegation/session/capabilities') { const c = capsResponse(role, { markets, relay, memberships: delegated }); return r.fulfill({ status: c.status, json: c.json }); }
     if (u.pathname === '/api/relay/orders') return r.fulfill({ json: api.orders });
     if (u.pathname.startsWith('/api/relay/orders/')) { const d = api.details[decodeURIComponent(u.pathname.split('/').pop())]; return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, body: '' }); }
@@ -71,6 +71,6 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     if (/\/cash-custody$/.test(u.pathname)) return custody ? r.fulfill({ json: custody }) : r.fulfill({ status: 403, json: { code: 'forbidden' } });
     return r.fulfill({ status: 404, body: '' });
   });
-  await page.goto(ORIGIN + (v44 ? '/admin' : '/dashboards/v43/relay/index.html'), { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + (v44 ? '/admin' : '/dashboards/v43/relay/index.html'), { waitUntil: 'domcontentloaded' });
 }
 module.exports = { mountRelay, relayRowsFromMaquette, apiFromRows, RELAY, ORIGIN };
