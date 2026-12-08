@@ -824,10 +824,16 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
      throw Error('V44_M06_RESUME_PAYMENT_AUTHORIZATION_DRIFT');
     // The pinned archive is downloaded and hash-checked by the owner-only workflow.
     // The receipt child additionally verifies zero physical allocations and external payments before any UI write.
-    for(const stage of ['M06_MANUAL_PURCHASE','M06_PAYMENT_AUTHORIZATION']){
-     const record=readProof(path.join(ROOT,'test-results/v44-m06-resume-import',stage+'.json')).data;
+    const paidPins={
+     M06_MANUAL_PURCHASE:['5306dc2ba5912514ffb2aca11e8a0afdea9798b56b29cbc2d558194b627460ef','eaf73d93b7cf2784402d0ce9303aba43313504f17c8c9e4214cfbc1a4c27e2e6'],
+     M06_PAYMENT_AUTHORIZATION:['a3cf4444aadc88849edd33dfbb12ce257e67c8c8911d80ab568c1bd2f37772ef','adad256027f25ccfe35664af3701cc76afa63d919df19d173c3dee5a60a01fd8']
+    };
+    for(const [stage,[checkpointHash,evidenceHash]] of Object.entries(paidPins)){
+     const original=readProof(path.join(ROOT,'test-results/v44-m06-resume-import',stage+'.json'));
+     const record=original.data;
      const evidence=report(stage);
-     if(!same({...context,staging_sha:paidSha},record)||record.stage_id!==stage||record.source_run_id!==paidRun||
+     if(original.sha256!==checkpointHash||evidence.digest!==evidenceHash||
+       !same({...context,staging_sha:paidSha},record)||record.stage_id!==stage||record.source_run_id!==paidRun||
        record.verdict!=='PASS'||record.environment!=='staging'||record.attestation_origin!=='INDEPENDENT_CHROMIUM_POSTGRESQL'||
        record.evidence_path!==REPORT_PATH[stage]||record.evidence_sha256!==evidence.digest)
       throw Error('V44_M06_RECEIPT_RESUME_SOURCE_DRIFT_'+stage);
