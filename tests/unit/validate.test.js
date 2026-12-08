@@ -7,7 +7,7 @@
  * @test-requires none
  */
 const Joi = require('joi');
-const { validate, sanitize, sanitizeString, sanitizeDeep } = require('../../middleware/validate');
+const { validate, sanitize, sanitizeString, sanitizeDeep, isOpaqueSecretKey } = require('../../middleware/validate');
 
 function mockRes() {
   const res = {};
@@ -261,5 +261,42 @@ describe('middleware/validate — validate() middleware', () => {
 
     const payload = res.json.mock.calls[0][0];
     expect(payload.details[0].message).toMatch(/obligatoire/);
+  });
+});
+
+describe('middleware/validate — secrets opaques (non-régression login 401)', () => {
+  const TRICKY = '  P<b>a</b>ss&amp;w0rd onx=1  javascript:\t\tZ!é  ';
+
+  it('sanitizeDeep ne modifie ni password, ni new_password, ni current_password, ni OTP/code de retrait', () => {
+    const body = { email: '  <b>a@b.co</b> ', password: TRICKY, new_password: TRICKY, current_password: TRICKY,
+      otp: ' 12<3>456 ', pickup_code: ' AB-12 ', nested: { password: TRICKY } };
+    const out = sanitizeDeep(body);
+    expect(out.password).toBe(TRICKY);
+    expect(out.new_password).toBe(TRICKY);
+    expect(out.current_password).toBe(TRICKY);
+    expect(out.otp).toBe(' 12<3>456 ');
+    expect(out.pickup_code).toBe(' AB-12 ');
+    expect(out.nested.password).toBe(TRICKY);
+    expect(out.email).toBe('a@b.co'); // les autres champs restent sanitisés
+  });
+
+  it('un champ non secret au contenu identique reste sanitisé', () => {
+    expect(sanitizeDeep({ comment: TRICKY, code: ' <i>PROMO</i> ' })).toEqual({ comment: 'Passw0rd 1 Z!é', code: 'PROMO' });
+  });
+
+  it('validate() transmet à Joi le mot de passe exact (bcrypt comparera la vraie valeur)', () => {
+    const schema = { body: Joi.object({ email: Joi.string(), password: Joi.string().min(8).required() }) };
+    const req = { body: { email: ' x@y.z ', password: TRICKY }, query: {}, params: {} };
+    const next = jest.fn();
+    validate(schema)(req, { status: jest.fn(() => ({ json: jest.fn() })) }, next);
+    expect(next).toHaveBeenCalled();
+    expect(req.body.password).toBe(TRICKY);
+  });
+
+  it('reconnaît les noms de secrets et pas les champs ordinaires', () => {
+    for (const k of ['password', 'new_password', 'current_password', 'confirm_password', 'otp', 'otp_code', 'pin', 'pickup_code', 'token'])
+      expect(isOpaqueSecretKey(k)).toBe(true);
+    for (const k of ['email', 'name', 'code', 'notes', 'pinned'])
+      expect(isOpaqueSecretKey(k)).toBe(false);
   });
 });

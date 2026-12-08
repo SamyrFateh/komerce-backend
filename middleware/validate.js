@@ -54,6 +54,18 @@ function sanitizeString(value, maxLength = 10000) {
 }
 
 /**
+ * Secrets opaques : jamais modifiés (ni trim, ni retrait de balises/entités, ni normalisation d'espaces,
+ * ni troncature). Les altérer change la valeur comparée par bcrypt / OTP / code de retrait et produit un
+ * faux « identifiants invalides » pour un mot de passe correct (ex. `a<b>c`, `x&amp;y`, `onx=1`).
+ * Ils ne sont jamais rendus en HTML ; Joi (longueur, forme) et bcrypt restent les seuls juges.
+ * Le champ `code` générique n'en fait pas partie (codes promo, pays : valeurs affichées, donc sanitisées).
+ */
+const OPAQUE_SECRET_KEY = /^(?:(?:[a-z]+_)*(?:password|passwd|passcode|pin|otp|secret)(?:_[a-z]+)*|pickup_code|verification_code|reset_token|activation_token|token)$/i;
+function isOpaqueSecretKey(key) {
+  return typeof key === 'string' && OPAQUE_SECRET_KEY.test(key);
+}
+
+/**
  * Sanitise récursivement un objet (body, query, params)
  */
 function sanitizeDeep(obj) {
@@ -66,7 +78,7 @@ function sanitizeDeep(obj) {
       // Sanitiser aussi les clés (anti-prototype pollution)
       const cleanKey = sanitizeString(key, 100);
       if (cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') continue;
-      clean[cleanKey] = sanitizeDeep(val);
+      clean[cleanKey] = isOpaqueSecretKey(cleanKey) ? val : sanitizeDeep(val);
     }
     return clean;
   }
@@ -165,4 +177,4 @@ function sanitize() {
   };
 }
 
-module.exports = { validate, sanitize, sanitizeString, sanitizeDeep };
+module.exports = { validate, sanitize, sanitizeString, sanitizeDeep, isOpaqueSecretKey };
