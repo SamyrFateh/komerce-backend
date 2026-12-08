@@ -1,0 +1,105 @@
+# Owner-only : copie assainie du staging pour les laboratoires locaux des agents (Work, Opus, Sonnet).
+# Lecture seule sur le staging. L'assainissement se fait DANS le runner ; seule la copie assainie est publiée.
+name: Lab — staging snapshot assaini (READ ONLY)
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+concurrency:
+  group: komerce-lab-staging-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    if: >-
+      github.repository == 'SamyrFateh/komerce-backend' &&
+      github.actor == github.repository_owner &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.issue.title == '[staging-op] lab-snapshot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      scrub:
+        image: postgres:18
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab
+          POSTGRES_DB: lab
+        ports: ['5433:5432']
+        options: --health-cmd "pg_isready -U lab" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: test
+      KOMERCE_ENV: staging
+      KOMERCE_DISABLE_CRONS: 'true'
+      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
+      EXPECTED_RAILWAY_ENVIRONMENT: staging
+      KOMERCE_STAGING_RESET_DB_PIN: ${{ vars.STAGING_DB_PIN }}
+      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
+      PGOPTIONS: '-c default_transaction_read_only=on'
+      SCRUB_URL: postgresql://lab:lab@localhost:5433/lab
+      PG: docker run --rm --network host -v ${{ github.workspace }}/out:/out -e PGOPTIONS postgres:18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Pin deployed staging version and protected database
+        run: |
+          # Snapshot de données : seule l'identité de la base compte (pas la parité de code avec main).
+          node scripts/recette/target-guard.js
+          echo "E2E_EXPECTED_DEPLOY_SHA=$(curl -fsS "$STAGING_BASE_URL/health/version" | node -p "JSON.parse(require('fs').readFileSync(0)).commit||''")" >> "$GITHUB_ENV"
+          mkdir -p out
+          node -e "
+            const db=require('./db');const{confirmTarget}=require('./scripts/recette/target-guard');
+            confirmTarget({db}).then(t=>{if(!t.confirmed)throw Error('TARGET_NOT_CONFIRMED');
+              require('fs').writeFileSync('out/source.json',JSON.stringify({db_fingerprint:t.fingerprint}));return db.pool.end();})
+            .catch(e=>{console.error('REFUS:'+e.message);process.exit(1);});"
+      - name: Dump staging (read-only transaction, secret tables data excluded)
+        run: |
+          $PG pg_dump "$DATABASE_URL" -Fc --no-owner --no-privileges -f /out/raw.dump \
+            $(for t in otp_codes sms_log notification_log client_notifications conversation_attachments conversation_messages \
+                       credential_action_tokens market_team_invitations pickup_client_session_items pickup_client_sessions \
+                       pickup_print_tokens pickup_verify_attempts revoked_tokens webauthn_credentials supplier_oauth_connections \
+                       paypal_events_processed stripe_events_processed; do printf -- '--exclude-table-data=public.%s ' "$t"; done)
+          echo "raw_bytes=$(stat -c %s out/raw.dump)"
+      - name: Restore into runner-local scrub database
+        env:
+          PGOPTIONS: ''
+        run: |
+          $PG pg_restore --no-owner --no-privileges --exit-on-error -d "$SCRUB_URL" /out/raw.dump
+          rm -f out/raw.dump
+          $PG psql "$SCRUB_URL" -tAc "select count(*) from information_schema.tables where table_schema='public'"
+      - name: Sanitize (fail-closed)
+        env:
+          PGOPTIONS: ''
+        run: |
+          hash=$(node -e "process.stdout.write(require('bcryptjs').hashSync('Lab-Komerce-2026!',10))")
+          cp scripts/lab/sanitize-snapshot.sql out/
+          $PG psql "$SCRUB_URL" -v ON_ERROR_STOP=1 -v lab_hash="$hash" -f /out/sanitize-snapshot.sql
+      - name: Export sanitized snapshot + manifest
+        env:
+          PGOPTIONS: ''
+        run: |
+          $PG pg_dump "$SCRUB_URL" --no-owner --no-privileges -f /out/lab-snapshot.sql
+          gzip -9 out/lab-snapshot.sql
+          node -e "
+            const fs=require('fs'),c=require('crypto');const f='out/lab-snapshot.sql.gz',b=fs.readFileSync(f);
+            const src=JSON.parse(fs.readFileSync('out/source.json'));
+            fs.writeFileSync('out/manifest.json',JSON.stringify({source_db_fingerprint:src.db_fingerprint,
+              served_sha:process.env.E2E_EXPECTED_DEPLOY_SHA||null,repo_sha:process.env.GITHUB_SHA,run_id:process.env.GITHUB_RUN_ID,
+              created_at:new Date().toISOString(),bytes:b.length,sha256:c.createHash('sha256').update(b).digest('hex'),
+              sanitized:true,lab_password_note:'mot de passe de laboratoire commun, voir scripts/lab/restore-snapshot.sh'},null,2));"
+          cat out/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-snapshot
+          path: |
+            out/lab-snapshot.sql.gz
+            out/manifest.json
+          retention-days: 7
+          if-no-files-found: error
