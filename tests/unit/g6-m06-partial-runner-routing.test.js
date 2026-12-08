@@ -38,3 +38,41 @@ describe('M06 partial canonical runner wiring',()=>{
   expect(workflow).toContain('node scripts/recette/canonical/m06-staging-rehearsal-inputs.js');
  });
 });
+
+test('receipt continuation pins the archived six-stage chain and prohibits replay',()=>{
+ const driver=fs.readFileSync(path.join(root,'scripts/recette/g6-dynamic-buyer-cash.js'),'utf8');
+ expect(workflow).toContain('48111383578');
+ expect(workflow).toContain('16189198927');
+ expect(workflow).toContain('df50ffddb4ac89e2781614b645e8c7e40cd389402327a0de50b3fbf52a4b4531');
+ expect(driver).toContain("G6_V44_M06_RECEIPT_RESUME_RUN==='48111383578'?'M06_RECEIVING':'M06_MANUAL_PURCHASE'");
+ expect(adapter).toContain('V44_M06_RESUME_MANUAL_EXECUTION_DRIFT');
+ expect(adapter).toContain('V44_M06_RESUME_PAYMENT_AUTHORIZATION_DRIFT');
+ expect(adapter).toContain('V44_M06_RECEIPT_PREDECESSOR_REPLAY_FORBIDDEN');
+});
+describe('V44 quality controls for single and multiple units',()=>{
+ const source=fs.readFileSync(path.join(root,'scripts/recette/g6-hub-receiving-chromium.js'),'utf8');
+ const start=source.indexOf('async function fillV44ReceiptQuantity(');
+ const end=source.indexOf('// M01/M06',start);
+ function fixture(quantity){
+  const events=[];
+  const locators=new Map();
+  function locator(key){
+   if(!locators.has(key))locators.set(key,{value:'',checked:false,count:async()=>1,inputValue:async function(){return this.value},isChecked:async function(){return this.checked},locator:s=>locator(key+'/'+s)});
+   return locators.get(key);
+  }
+  const check=(ok,code)=>{if(!ok)throw Error(code)};
+  const humanFill=async(page,l,value)=>{l.value=value;events.push(['fill',value])};
+  const humanCheck=async(page,l)=>{l.checked=true;events.push(['check'])};
+  const run=new Function('check','humanFill','humanCheck',source.slice(start,end)+';return fillV44ReceiptQuantity;')(check,humanFill,humanCheck);
+  return {events,run:()=>run(null,{locator},quantity)};
+ }
+ test('single unit uses radio only',async()=>{
+  const x=fixture(1);await x.run();expect(x.events).toEqual([['check']]);
+ });
+ test('three units fill 3 conformes, 0 défauts and confirm',async()=>{
+  const x=fixture(3);await x.run();expect(x.events).toEqual([['fill','3'],['fill','0'],['check']]);
+ });
+ test('zero quantity fails closed',async()=>{
+  const x=fixture(0);await expect(x.run()).rejects.toThrow('G6_RECEIPT_V44_QUANTITY_INVALID');expect(x.events).toEqual([]);
+ });
+});
