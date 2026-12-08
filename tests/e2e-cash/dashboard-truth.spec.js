@@ -43,13 +43,13 @@ async function open(browser, key) {
   return page;
 }
 // Charge un écran et rend { api, text } : l'API est celle que CET écran vient d'appeler.
-async function visit(key, url, apiPart) {
+async function visit(key, url, apiPart, accept = () => true) {
   const { page } = sessions[key];
   // Le corps est lu à l’instant de la réponse : une navigation cliente ultérieure le rendrait illisible.
   let captured = null;
   const handler = async r => {
     if (!r.url().includes(apiPart) || r.request().method() !== 'GET') return;
-    try { captured = { status: r.status(), json: await r.json() }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
+    try { const json = await r.json(); if (accept(json)) captured = { status: r.status(), json }; } catch (_) { /* corps déjà libéré : on attend la prochaine réponse */ }
   };
   page.on('response', handler);
   try {
@@ -184,7 +184,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const { api: p, text } = await visit('managerA', `/admin/pilotage?market=${M.A}`, '/unified/market/');
     const A = fx.marketA.id;
     prove('Pilotage', 'Alertes critiques ouvertes', M.A, 'manager A', await sigN(A, 'critical'), kpi(p.kpis_global, 'alertes_critiques'), after(text, 'CRITIQUES OUVERTES'));
-    prove('Pilotage', 'Commandes actives', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), after(text, 'COMMANDES ACTIVES'));
+    prove('Pilotage', 'Commandes actives', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), kpi(p.kpis_global, 'cmds_actives'), before(text, 'Commandes actives'));
     // Pilotage est en lecture : il pointe vers le workspace qui porte l’action.
     const hrefs = await sessions.managerA.page.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href') || ''));
     expect(hrefs.some(h => h.includes('/admin/action-center'))).toBe(true);
@@ -202,11 +202,19 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     const tally = key => o.control_chain.orders.filter(x => x.stage === key).length;
     for (const [label, where] of [['COMMANDE', `status IN ('confirmed','ordered')`], ['TRANSPORT', `status IN ('shipped','in_transit')`], ['RELAIS', `status = 'available'`]]) {
       expect(keyOf(label), `étape ${label} absente de l’API`).toBeTruthy();
-      prove('Opérations', `Commandes à l’étape ${label}`, M.A, 'manager A', await orderN(A, where), tally(keyOf(label)), after(text, label, { anchor: 'Chaîne logistique', gap: 6, flags: '' }));
+      prove('Opérations', `Commandes à l’étape ${label}`, M.A, 'manager A', await orderN(A, where), tally(keyOf(label)), after(text, label === 'TRANSPORT' ? 'TRANSPORT(?: / DOUANE)?' : label, { anchor: 'Chaîne logistique', gap: 6 }));
     }
-    const uiTotal = ['Normal', 'À risque', 'Bloqué', 'Non observé'].reduce((n, l) => n + before(text, l), 0);
+    const uiTotal = Number((text.match(/(\d+) sur \d+ commandes actives/) || [])[1]); // en-tête de la chaîne : « N sur M commandes actives »
     prove('Opérations', 'Commandes dans la chaîne (tous états de santé)', M.A, 'manager A', await orderN(A, 'status::text = ANY($2)', [ACTIVE]), o.control_chain.orders.length, uiTotal);
-    const queueRefs = async heading => (await sessions.managerA.page.locator('section', { has: sessions.managerA.page.getByRole('heading', { name: heading }) }).locator('article strong').allInnerTexts()).map(t => t.trim()).sort().join(',');
+    // Les files de travail ne sont plus sur /admin/operations : elles sont dans la liste Commandes (sélecteur de file).
+    const ordersPage = sessions.managerA.page;
+    await ordersPage.goto(`/admin/orders?market=${M.A}`);
+    await expect(ordersPage.locator('[data-ord-queue]')).toBeVisible({ timeout: 20000 });
+    const QUEUE_TAB = { 'Cash à confirmer': 'cash', 'À commander': 'to_order', 'En attente de réception Hub': 'awaiting', 'Préparer le colis': 'parcel' };
+    const queueRefs = async heading => {
+      await ordersPage.locator('[data-ord-queue]').selectOption(QUEUE_TAB[heading]);
+      return (await ordersPage.locator('[data-ord-row]').evaluateAll(rows => rows.map(r => r.getAttribute('data-ord-row')))).sort().join(',');
+    };
     const refsSql = async where => (await q(`SELECT reference FROM orders o WHERE o.market_id = $1 AND ${where} ORDER BY 1`, [A])).rows.map(r => r.reference).join(',');
     const refsApi = list => list.map(x => x.reference).sort().join(',');
     prove('Opérations', 'File « Cash à confirmer » (paiement en attente, commande vivante)', M.A, 'manager A',
@@ -229,7 +237,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     expect(uiPending).toBe(report.rows[report.rows.length - 1].sql);
     const hrefs = await sessions.managerA.page.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href') || ''));
     expect(hrefs.some(h => h.includes('/admin/workspaces/accounting')), 'lien Finance → Comptabilité').toBe(true);
-    const { api: c, page } = { ...(await visit('managerA', `/admin/workspaces/accounting?market=${M.A}`, '/accounting/market/')), page: sessions.managerA.page };
+    const { api: c, page } = { ...(await visit('managerA', `/admin/workspaces/accounting?market=${M.A}`, '/workspaces/accounting/market/', j => !!(j && j.reconciliation))), page: sessions.managerA.page };
     const table = page.locator('table', { hasText: 'DÉTENU MAINTENANT' }).first();
     const heads = (await table.locator('th').allInnerTexts()).map(t => t.trim().toUpperCase());
     const cells = await table.locator('tbody tr').first().locator('td').allInnerTexts();
