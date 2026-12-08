@@ -18,6 +18,7 @@ const {
   fetchProducts,
   resetTokenCacheForTests,
   DEFAULT_DETAIL_DELAY_MS,
+  fetchProductDetail,
 } = require('../../services/suppliers/connectors/cj-connector');
 const { validateNormalizedProduct } = require('../../services/suppliers/normalized-product');
 
@@ -459,5 +460,12 @@ describe('cj-connector', () => {
 
     await expect(fetchProducts({ fetchImpl, env: { CJ_ACCESS_TOKEN: 'bad-token' } }))
       .rejects.toThrow(/requestId=req-fail/);
+  });
+
+  test('un appel détail produit sans réponse est coupé au délai explicite (pas d’attente de 5 min)', async () => {
+    const silent = jest.fn(() => new Promise(() => {}));
+    await expect(fetchProductDetail('PID-1', { fetchImpl: silent, accessToken: 'token', timeoutMs: 25, includeInventory: false }))
+      .rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT', timeout_ms: 25 });
+    expect(silent.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });
