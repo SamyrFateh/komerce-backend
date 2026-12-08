@@ -237,7 +237,18 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     expect(uiPending).toBe(report.rows[report.rows.length - 1].sql);
     const hrefs = await sessions.managerA.page.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href') || ''));
     expect(hrefs.some(h => h.includes('/admin/workspaces/accounting')), 'lien Finance → Comptabilité').toBe(true);
-    const { api: c, page } = { ...(await visit('managerA', `/admin/workspaces/accounting?market=${M.A}`, '/workspaces/accounting/market/', j => !!(j && j.reconciliation))), page: sessions.managerA.page };
+    // Comptabilité = Journal financier à onglets ; le rapprochement cash (attendu/collecté/détenu) est dans l'onglet de garde des espèces.
+    const page = sessions.managerA.page;
+    let c = null;
+    const grab = async r => { if (r.url().includes('/workspaces/accounting/market/') && r.request().method() === 'GET') { try { const j = await r.json(); if (j && j.reconciliation && j.reconciliation.expected_kmf !== undefined) c = j; } catch (_) { /* corps libéré */ } } };
+    page.on('response', grab);
+    try {
+      await page.goto(`/admin/workspaces/accounting?market=${M.A}`);
+      await page.locator('[data-journal-tab="custody"]').click();
+      await expect.poll(() => c !== null, { timeout: 20000, message: 'aucune réponse comptabilité avec rapprochement' }).toBe(true);
+      await expect(page.locator('body')).not.toContainText('Chargement', { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(600);
+    } finally { page.off('response', grab); }
     const table = page.locator('table', { hasText: 'DÉTENU MAINTENANT' }).first();
     const heads = (await table.locator('th').allInnerTexts()).map(t => t.trim().toUpperCase());
     const cells = await table.locator('tbody tr').first().locator('td').allInnerTexts();
@@ -253,7 +264,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('4 · Hub Live (agent hub) : suivi global lu depuis les tables, et isolation par Market côté API', async ({ browser }) => {
     await open(browser, 'agentHub');
-    const { api: h, text } = await visit('agentHub', '/admin/hub-live', '/hub-dash/dashboard');
+    const { api: h, text } = await visit('agentHub', '/admin/hub-live?view=overview', '/hub-dash/dashboard');
     const glob = where => sqlN(`SELECT COUNT(*) n FROM orders WHERE ${where}`);
     prove('Hub Live', 'À préparer (confirmées ou commandées)', 'tous (rôle hub)', 'agent hub', await glob(`status IN ('confirmed','ordered')`), h.orders.to_prepare, after(text, 'À PRÉPARER', { anchor: 'FLUX DU HUB', gap: 6, flags: '' }));
     prove('Hub Live', 'En préparation', 'tous (rôle hub)', 'agent hub', await glob(`status = 'preparation'`), h.orders.in_preparation, after(text, 'EN PRÉPARATION', { anchor: 'FLUX DU HUB', gap: 6, flags: '' }));
@@ -276,12 +287,12 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('5 · Relais Live (agent relais A) : transit, disponibles, cash à encaisser ; B ne voit pas A', async ({ browser }) => {
     await open(browser, 'agentRelaisA');
-    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live?view=overview', '/relay/dashboard');
     const relA = ids.rel.A; const relB = ids.rel.B;
     const parcels = (rel, st) => sqlN(`SELECT COUNT(*) n FROM parcels WHERE relais_id = $1 AND status::text = ANY($2)`, [rel, st]);
-    prove('Relais Live', 'Colis en transit', 'A (relais A)', 'agent relais A', await parcels(relA, ['in_transit']), r.kpi.en_transit, after(text, 'EN TRANSIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
-    prove('Relais Live', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(relA, ['available']), r.kpi.disponibles, after(text, 'DISPONIBLES AU RETRAIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
-    prove('Relais Live', 'Cash à encaisser (commandes)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.cash_a_encaisser, after(text, 'CASH À ENCAISSER', { anchor: 'RÉSULTAT DES RELAIS', gap: 6, flags: '' }));
+    prove('Relais Live', 'Colis en transit', 'A (relais A)', 'agent relais A', await parcels(relA, ['in_transit']), r.kpi.en_transit, after(text, 'EN ROUTE', { anchor: 'Du colis annoncé', gap: 6 }));
+    prove('Relais Live', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(relA, ['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
+    prove('Relais Live', 'Cash à encaisser (commandes)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.cash_a_encaisser, (text.match(/Cash à vérifier/g) || []).length /* une pastille par commande disponible à encaisser */);
     const amountUi = digitsOf((text.slice(text.indexOf('CASH À ENCAISSER', text.indexOf('RÉSULTAT DES RELAIS'))).match(/\d[\d \u00a0\u202f]*KMF/) || [''])[0]);
     prove('Relais Live', 'Montant cash à encaisser (KMF)', 'A (relais A)', 'agent relais A', await sqlN(`SELECT COALESCE(SUM(total_kmf),0) n FROM orders WHERE relais_id = $1 AND status = 'available' AND payment_mode = 'cash_relais' AND payment_status = 'pending'`, [relA]), r.kpi.montant_cash_pending, amountUi);
     await open(browser, 'agentRelaisB');
@@ -343,7 +354,7 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
 
   test('8 · États vides et erreurs de lecture : jamais présentés comme un succès', async ({ browser }) => {
     await open(browser, 'agentRelaisC');
-    const { api: r, text } = await visit('agentRelaisC', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisC', '/admin/relais-live?view=overview', '/relay/dashboard');
     expect([r.kpi.en_transit, r.kpi.disponibles, r.kpi.cash_a_encaisser, r.kpi.montant_cash_pending]).toEqual([0, 0, 0, 0]);
     expect(await sqlN(`SELECT COUNT(*) n FROM orders WHERE relais_id = $1`, [(await q(`SELECT id FROM relais WHERE name LIKE $1`, [`${PREFIX} Relais C vide ${tag}`])).rows[0].id])).toBe(0);
     expect(text).toContain('Aucun colis à traiter');
@@ -423,9 +434,9 @@ test.describe.serial('Vérité des dashboards — acteurs réels, deux Markets',
     // Aucune monnaie fantôme : remettre un colis ne crée ni ne déplace de cash.
     expect(await sqlN(`SELECT COALESCE(SUM(amount_kmf),0) n FROM cash_collections cc JOIN orders o ON o.id = cc.order_id WHERE o.market_id = $1`, [A])).toBe(cashBefore);
     // Nouvelle vérité aux écrans.
-    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live', '/relay/dashboard');
+    const { api: r, text } = await visit('agentRelaisA', '/admin/relais-live?view=overview', '/relay/dashboard');
     const parcels = st_ => sqlN(`SELECT COUNT(*) n FROM parcels WHERE relais_id = $1 AND status::text = ANY($2)`, [ids.rel.A, st_]);
-    prove('Relais Live (après remise)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES AU RETRAIT', { anchor: 'FLUX DES RELAIS', gap: 6, flags: '' }));
+    prove('Relais Live (après remise)', 'Disponibles au retrait', 'A (relais A)', 'agent relais A', await parcels(['available']), r.kpi.disponibles, after(text, 'DISPONIBLES', { anchor: 'Du colis annoncé', gap: 6 }));
     const { api: o, text: ot } = await visit('managerA', `/admin/operations?market=${M.A}`, '/operations/market/');
     const keyRelais = (o.control_chain.stages.find(s => s.label.toUpperCase() === 'RELAIS') || {}).key;
     prove('Opérations (après remise)', 'Commandes à l’étape RELAIS', M.A, 'manager A', await orderN(A, `status = 'available'`), o.control_chain.orders.filter(x => x.stage === keyRelais).length, after(ot, 'RELAIS', { anchor: 'Chaîne logistique', gap: 6, flags: '' }));
