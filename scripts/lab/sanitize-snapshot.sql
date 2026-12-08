@@ -61,9 +61,9 @@ UPDATE suppliers SET contact_name = NULL, contact_phone = NULL, contact_email = 
   api_key_enc = NULL, api_secret_enc = NULL;
 UPDATE providers SET phone = pg_temp.fake_phone(id::text), public_phone = NULL, public_whatsapp = NULL;
 UPDATE relais SET phone = CASE WHEN phone IS NULL THEN NULL ELSE pg_temp.fake_phone(id::text) END;
-UPDATE provider_credentials SET credential_ref = 'lab-disabled';
+-- provider_credentials.credential_ref est une clé primaire opaque (cred_<hex>) sans secret : conservée.
 UPDATE sourcing_sources SET credential_ref = NULL;
-UPDATE market_payment_accounts SET credentials_ref = NULL, account_holder = 'Titulaire';
+UPDATE market_payment_accounts SET credentials_ref = CASE WHEN credentials_ref IS NULL THEN NULL ELSE 'lab:disabled' END, account_holder = 'Titulaire';
 UPDATE shared_carts SET token = md5(id::text);
 UPDATE cart_shares SET share_token = md5(id::text);
 
