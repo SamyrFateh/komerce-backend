@@ -12,6 +12,8 @@
 \set ON_ERROR_STOP on
 BEGIN;
 SELECT set_config('lab.hash', :'lab_hash', true);
+-- Copie jetable du runner : les déclencheurs métier (machines d'état) ne doivent pas bloquer l'assainissement.
+SET LOCAL session_replication_role = replica;
 
 -- 1. Secrets, sessions, messages et journaux de sortie : vidés.
 TRUNCATE otp_codes, sms_log, notification_log, client_notifications,
