@@ -223,3 +223,17 @@ test('quick publication mode preserves structural gates and delegates broad suit
   expect(WORKFLOW).toMatch(/npm run pr:preflight -- --base "\$PREFLIGHT_BASE"/);
   expect(WORKFLOW).toMatch(/ci-verdict-guard\.js/);
 });
+
+test('dashboard CI uses the matching preinstalled browser without repeated apt installation', () => {
+  const job = WORKFLOW.slice(WORKFLOW.indexOf('  dashboard:\n    name: Dashboard canonical gates'), WORKFLOW.indexOf('\n  boutique:\n'));
+  const version = require('../../package.json').devDependencies['@playwright/test'];
+  expect(job).toContain('image: mcr.microsoft.com/playwright:v' + version + '-noble');
+  expect(job).toContain('options: --ipc=host');
+  expect(job).toContain('cache: npm');
+  expect(job).toContain('timeout-minutes: 30');
+  expect(job).not.toContain('test:e2e:dashboards:install');
+  expect(job).not.toMatch(/playwright install|apt-get/);
+  expect(job).toContain('npm run dashboards:360:check');
+  expect(job).toContain('npm run test:e2e:dashboards\n');
+  expect(job).toContain('git diff --exit-code');
+});
