@@ -12,8 +12,12 @@ const physicalView=source('migrations/394_hub_packed_bag_box_link.sql');
 describe('M06 final mile: shared Chromium route, truthful direct-COMBOX physical readback',()=>{
  test('uses the same shared reader but chooses the two real M06 references',()=>{
   expect(hub).toContain("const M06=env.G6_CANONICAL_SCENARIO==='M06'");
-  expect(hub).toContain("const V44=env.G6_V44_R1_ONLY==='1'&&env.G6_CANONICAL_SCENARIO==='M01'&&MK.code==='KM'&&DIRECT;");
-  expect(hub).toContain("const BOXREF=M06?'G6-M06-COMBOX-'+REF:V44?env.G6_CANONICAL_BOX_REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;");
+  expect(hub).toContain("const V44=env.G6_V44_R1_ONLY==='1'&&MK.code==='KM'&&(DIRECT&&env.G6_CANONICAL_SCENARIO==='M01'||M06&&env.G6_DYNAMIC_FRESH_ORDER==='1');");
+  expect(hub).toContain("const BOXREF=V44?env.G6_CANONICAL_BOX_REF:M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;");
+  expect(adapter).toContain('G6_CANONICAL_DB_FINGERPRINT:context.db_fingerprint,G6_CANONICAL_BOX_ID:box,G6_CANONICAL_BOX_REF:boxRef,');
+  expect(adapter).toContain("r.api_readback?.box_ref!==boxRef");
+  expect(adapter).toContain("r.api_readback?.stage!=='hub_ready'||r.api_readback?.state!=='DISPATCHED'");
+  expect(hub).toContain("(['M01','M03'].includes(env.G6_CANONICAL_SCENARIO)||M06&&V44&&env.GITHUB_RUN_ATTEMPT==='1')");
   expect(hub).toContain("if(V44)check(/^[A-Za-z0-9_.:-]{3,128}$/.test(BOXREF||''),'G6_SHIPMENT_V44_BOX_REFERENCE_REQUIRED');");
   const runner=source('scripts/recette/v44-r1-m01-proof.js');
   expect(runner).toContain('G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref');
