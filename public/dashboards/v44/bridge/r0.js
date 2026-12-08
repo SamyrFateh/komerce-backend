@@ -274,6 +274,46 @@
 
     let customsAsset;
     let custodyAsset;
+    // Ma caisse is rendered inside the existing relay tab, but the canonical
+    // recovery controller runs in the parent (real storage, locks and dialogs).
+    // Never re-enable the frozen module's demo storage or expand the iframe sandbox.
+    document.addEventListener('v44-relay-cash', event => {
+      const frame = frames.hub, root = event.detail, code = market;
+      if (!frame || event.target !== frame || page !== 'relay' || caps.role !== 'agent_relais' ||
+          !destinations.includes('relay') || codes.length !== 1 || codes[0] !== code ||
+          frame.dataset.hubMarket !== code || !root?.matches?.('[data-v44-relay-cash]') ||
+          root.ownerDocument !== frame.contentDocument || !root.isConnected || !root.closest('#app') || root.dataset.mounted) return;
+      root.dataset.mounted = 'true';
+      const current = () => frames.hub === frame && page === 'relay' && market === code && root.isConnected;
+      const prefix = '/api/admin/workspaces/accounting/market/' + code;
+      const scopedFetch = (url, options = {}) => {
+        const target = new URL(url, location.origin), verb = options.method || 'GET';
+        const suffix = target.pathname.slice(prefix.length);
+        const allowed = verb === 'GET'
+          ? suffix === '' || suffix === '/custody/actions' || /^\/deposits\/operation\/[a-f0-9-]{36}$/i.test(suffix)
+          : verb === 'POST' && ['/deposits','/operations/declare/close'].includes(suffix);
+        if (!current() || target.origin !== location.origin || !target.pathname.startsWith(prefix) || target.search || !allowed)
+          throw Error('Geste Ma caisse hors périmètre.');
+        return fetch(target.pathname, {...options, credentials:'same-origin'});
+      };
+      root.textContent = 'Lecture de ma caisse…';
+      custodyAsset ||= loadScript('/dashboards/canonical/js/finance-accounting-workspace.js');
+      custodyAsset.then(() => {
+        if (!current()) return;
+        return window.KomerceCanonicalFinanceAccountingWorkspace.mountCustodyActions({
+          root, document:root.ownerDocument, fetch:scopedFetch, marketCode:code, relayDeclarationOnly:true,
+          confirm:window.confirm.bind(window), prompt:window.prompt.bind(window),
+          recoveryOptions:{storage:window.localStorage,locks:navigator.locks,uuid:()=>crypto.randomUUID()},
+          onBusyChange:busy=>{
+            if (!current()) return;
+            frame.dataset.v44CashBusy = String(busy);
+            document.getElementById('market').disabled = busy;
+            document.getElementById('nav').inert = busy;
+            const tabs = main.querySelector('.tabs'); if(tabs) tabs.inert=busy;
+          },
+        });
+      }).catch(() => { if(current()) root.textContent = 'Ma caisse indisponible ou accès refusé.'; });
+    });
     function projectCustody() {
       const root = main.querySelector('[data-v44-custody]');
       if (!root || root.dataset.mounted) return;

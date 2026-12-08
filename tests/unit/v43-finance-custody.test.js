@@ -32,6 +32,31 @@ test('les gestes sont séparés par rôle, habilitation et identité',async()=>{
  x=await setup(authority('market_operator',{review:true}));expect(!!x.find('control-final-reception')).toBe(true);expect(!!x.find('verify-cash-deposit')).toBe(true);expect(x.find('record-custody-receipt')).toBe(undefined);
  x=await setup(authority('agent_relais',{declare:true}));expect(!!x.find('create-cash-deposit')).toBe(true);expect(x.find('record-custody-receipt')).toBe(undefined);
 });
+test('Ma caisse: strict relay declaration, persistent key and verified readback',async()=>{
+ const actor='11111111-1111-4111-8111-111111111111',recipient='22222222-2222-4222-8222-222222222222',key='33333333-3333-4333-8333-333333333333';
+ const root=mk('div'),calls=[],store=new Map(),answers=['1','XAF','50','proof',''];let body;
+ const auth={market:'CM',actor:{id:actor,role:'agent_relais'},actions:{declare:true,receive:true,review:true,loss:true}};
+ const payloadRelay={scope:{code:'CM',currency:'XAF',relay_scoped:true},summary:{held_kmf:100},deposits:[],custody:{holders:[{holder_id:actor,balance_kmf:100}],recipients:[{user_id:recipient,full_name:'Finance'}],destinations:[],transfers:[]}};
+ const fetch=async(url,o)=>{calls.push({url,...o});let data;
+   if(o.method==='POST'){body=JSON.parse(o.body);data={ok:true,action:'create_cash_deposit',result:{deposit_ref:'KDP-000001',kind:'TRANSFER',amount_kmf:40,status:'pending'}};}
+   else if(url.endsWith('/custody/actions'))data=auth;
+   else if(url.endsWith('/operation/'+key))data={market:'CM',actor_id:actor,proof:{deposit_ref:'KDP-000001',kind:'TRANSFER',amount_kmf:40,request:body}};
+   else data=payloadRelay;
+   return {ok:true,json:async()=>data};};
+ const options={root,document:doc,fetch,marketCode:'CM',relayDeclarationOnly:true,confirm:()=>true,prompt:()=>answers.shift()??null,recoveryOptions:{storage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},locks:{request:(_k,_o,fn)=>fn()},uuid:()=>key}};
+ await expect(mountCustodyActions({...options,recoveryOptions:null})).rejects.toThrow('Reprise persistante');
+ await mountCustodyActions(options);
+ const buttons=()=>walk(root).filter(n=>n.attributes['data-workspace-action']);
+ expect(buttons().map(n=>n.attributes['data-workspace-action'])).toEqual(['create-cash-deposit']);
+ expect(walk(root).map(n=>n.textContent||'').join(' ')).not.toContain('KMF');
+ await buttons()[0].listeners.click();
+ const post=calls.filter(c=>c.method==='POST');expect(post).toHaveLength(1);
+ expect(post[0].url).toBe('/api/admin/workspaces/accounting/market/CM/deposits');
+ expect(post[0].headers['Idempotency-Key']).toBe(key);expect(body).toEqual({recipient_user_id:recipient,declared_currency:'XAF',declared_amount:50,reference:'proof'});
+ expect(calls.some(c=>c.url.endsWith('/operation/'+key))).toBe(true);expect(store.size).toBe(0);
+ auth.actor.role='finance';await expect(mountCustodyActions(options)).rejects.toThrow();
+});
+
 test('réception : POST canonique borné et accusé exact suivi de deux lectures',async()=>{
  const x=await setup(authority('finance',{receive:true}));await x.click(x.find('record-custody-receipt'));
  const post=x.calls.filter(c=>c.method==='POST');expect(post.length).toBe(1);expect(post[0].url).toBe('/api/admin/workspaces/accounting/market/KM/custody/D2/receipt');expect(JSON.parse(post[0].body)).toEqual({outcome:'received',received_amount:50,proof_ref:'PROOF'});

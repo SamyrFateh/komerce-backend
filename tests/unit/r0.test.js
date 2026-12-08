@@ -57,6 +57,19 @@ test('mounts the existing custody controller with its persistent recovery contra
   expect(bridge).toContain('recoveryOptions: { storage: window.localStorage, locks: navigator.locks');
 });
 
+test('Ma caisse uses the parent recovery controller without enabling demo storage',()=>{
+ const bridge=readFileSync(join(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
+ const relay=readFileSync(join(__dirname,'../../public/dashboards/v44/bridge/relay.js'),'utf8');
+ expect(relay).toContain("v43Funds = () => status('Ma caisse'");
+ expect(relay).not.toContain('href="/admin#cash"');
+ expect(relay).toContain('v44CashBusy');
+ expect(relay).toContain('detail:cashRoot,bubbles:true');
+ expect(bridge).toContain('relayDeclarationOnly:true');
+ expect(bridge).toContain('root.ownerDocument !== frame.contentDocument');
+ expect(bridge).toContain("['/deposits','/operations/declare/close']");
+ expect(bridge).toContain('storage:window.localStorage,locks:navigator.locks');
+});
+
 test('le pont charge les composants canoniques avant leur montage, sans nouvelle navigation',()=>{
  const bridge=readFileSync(join(__dirname,'../../public/dashboards/v44/bridge/r0.js'),'utf8');
  const relay=bridge.slice(bridge.indexOf("source === integratedHubHtml && hubMode === 'relay'"),bridge.indexOf("const live = source === integratedHubHtml"));
