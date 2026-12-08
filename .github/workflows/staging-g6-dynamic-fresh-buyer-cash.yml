@@ -181,6 +181,7 @@ jobs:
       G6_V44_M01_NATIVE: ${{ ((github.event.issue.title == '[staging-op] g6-v44-m06-rehearsal-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && github.run_attempt == 1)) || github.event.issue.title == '[staging-op] g6-v44-fresh-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-draft-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-sent-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-confirmed-KYJGM48-hub-departure-M01-KM'))))) && '1' || '0' }}
       G6_V44_M06_NATIVE: ${{ (github.event.issue.title == '[staging-op] g6-v44-m06-rehearsal-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && github.run_attempt == 1)) && '1' || '0' }}
       G6_V44_M06_RESUME_RUN: ${{ github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && '47927116608' || '' }}
+      G6_V44_M06_RECEIPT_RESUME_RUN: ${{ github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM' && '48111383578' || '' }}
       G6_V44_RESUME_SOURCE_RUN: ${{ (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-draft-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-sent-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-confirmed-KYJGM48-hub-departure-M01-KM')))) && '47635359144' || '' }}
       G6_V44_RESUME_PAID_RUN: ${{ (github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-draft-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-sent-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-confirmed-KYJGM48-hub-departure-M01-KM'))) && '47642962389' || '' }}
       G6_V44_RESUME_DRAFT_RUN: ${{ (github.event.issue.title == '[staging-op] g6-v44-resume-draft-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-sent-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-confirmed-KYJGM48-hub-departure-M01-KM')) && '47656918574' || '' }}
@@ -277,6 +278,24 @@ jobs:
           for file in g6-p2-buyer-order/report.json g6-a-relay-cash/report.json g6-p3-kuyiyuk/evidence.json g6-hub-commitment/report.json; do
             mkdir -p "test-results/$(dirname "$file")"
             unzip -p /tmp/m06-kuuil5c.zip "$file" > "test-results/$file"
+          done
+      - name: Authenticate exact M06 purchase and payment checkpoints before receipt
+        if: github.event.issue.title == '[staging-op] g6-v44-resume-KUUIL5C-M06-KM'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=test-results/v44-m06-resume-import
+          gh api repos/SamyrFateh/komerce-backend/actions/runs/48111383578 > "$dir/receipt-source-run.json"
+          node -e 'const r=require("./test-results/v44-m06-resume-import/receipt-source-run.json");if(r.id!==48111383578||r.head_sha!=="2a266f1c0202b2eed70a8a76da284a484f3e01f5"||r.event!=="issues"||r.conclusion!=="failure"||r.run_attempt!==1)process.exit(1)'
+          gh api repos/SamyrFateh/komerce-backend/actions/artifacts/16189198927/zip > /tmp/m06-kuuil5c-receipt.zip
+          echo 'df50ffddb4ac89e2781614b645e8c7e40cd389402327a0de50b3fbf52a4b4531  /tmp/m06-kuuil5c-receipt.zip' | sha256sum --check
+          for stage in M06_MANUAL_PURCHASE M06_PAYMENT_AUTHORIZATION; do
+            unzip -p /tmp/m06-kuuil5c-receipt.zip "g6-dynamic-checkpoints/$stage.json" > "$dir/$stage.json"
+          done
+          for file in g6-m06-manual-purchase/report.json g6-m06-supplier-payment-authorization/report.json; do
+            mkdir -p "test-results/$(dirname "$file")"
+            unzip -p /tmp/m06-kuuil5c-receipt.zip "$file" > "test-results/$file"
           done
       - name: Authenticate immutable BUYER evidence for KYJGM48 continuation
         if: (github.event.issue.title == '[staging-op] g6-v44-resume-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-paid-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-draft-KYJGM48-hub-departure-M01-KM' || (github.event.issue.title == '[staging-op] g6-v44-resume-sent-KYJGM48-hub-departure-M01-KM' || github.event.issue.title == '[staging-op] g6-v44-resume-confirmed-KYJGM48-hub-departure-M01-KM'))))
