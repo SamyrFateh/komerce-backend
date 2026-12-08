@@ -783,6 +783,41 @@ function createRealBuyerCashAdapters({db,env=process.env,fetchImpl=fetch}={}){
    return verifyStage('BUYER',context);
   },
   attestRuntime:async({context})=>attestedRuntime(context),
+  importV44M06ManualPurchase:async()=>{
+   if(!nativeM06||env.G6_V44_M06_RESUME_RUN!=='47927116608'||env.GITHUB_RUN_ATTEMPT!=='1'||SCENARIO!=='M06'||marketProfile(env).code!=='KM')
+    throw Error('V44_M06_RESUME_ADAPTER_GUARD');
+   const runtime=await attestedRuntime(),sourceSha='ae0c31befccd7f817881392c26732397569513c3',sourceRun='47927116608';
+   const context={...runtime,order_id:'4a366669-f64d-44dc-a351-aeb59de0bff9',order_reference:'KUUIL5C'};
+   if(runtime.db_fingerprint!=='8acbf99fef010c23eac7d252')throw Error('V44_M06_RESUME_DB_DRIFT');
+   const pinned={"BUYER":["288f0429853032968d2935572667d0f5fd9cc5595b3db6f92321b1a9c82959d7","e2d43c39832657a32b0732d0b07ed78d46454ef702574909a5af7ea70e0eba6d"],"RELAY_CASH":["1c01a94d2ea6b641201b0cd1ac50c40812d574eab84b584a4b850e77dd7cf7f1","d3d7632dd5a947f33e42a76632e763fcfdbb5b17a07770ab048546b8ceff4519"],"HUB_PO":["5e48935268c06bb52aed985d8f1ab47ec01beacbc27e26b2460dd20f24d93071","02cce15af736da28f813279115fb923bcdace798fdc6d7b163c2d0dc484f5320"],"HUB_COMMITMENT":["d61d2bfc28f448ad98137f11a4bd6cd689e80210e0a268f59939a40b1b1d960a","b24942aded35203a06a2322db2ad2cda2b912d7ae8a22cdaff903b80415da65c"]};
+   const prior=[];
+   for(const [stage,[checkpointHash,evidenceHash]] of Object.entries(pinned)){
+    const original=readProof(path.join(ROOT,'test-results/v44-m06-resume-import',stage+'.json'));
+    const record=original.data;
+    const evidence=report(stage);
+    if(original.sha256!==checkpointHash||evidence.digest!==evidenceHash||record.evidence_sha256!==evidenceHash||
+      !same({...context,staging_sha:sourceSha},record)||record.stage_id!==stage||record.source_run_id!==sourceRun||
+      record.verdict!=='PASS'||record.environment!=='staging'||record.attestation_origin!=='INDEPENDENT_CHROMIUM_POSTGRESQL'||
+      record.evidence_path!==REPORT_PATH[stage])throw Error('V44_M06_RESUME_SOURCE_DRIFT_'+stage);
+    prior.push(Object.freeze({...record,source_staging_sha:sourceSha,staging_sha:runtime.staging_sha}));
+   }
+   const po=await poState(db,context);
+   const pg=await orderPg(db,context);
+   const {rows:[extra]}=await db.query(`SELECT
+    (SELECT count(*)::int FROM purchase_order_authorizations WHERE purchase_order_id=$1) AS authorizations,
+    (SELECT count(*)::int FROM purchase_lines l JOIN order_items i ON i.id=l.order_item_id WHERE l.purchase_order_id=$1 AND l.cancelled_at IS NULL AND i.order_id<>$2) AS peers`,[po.id,context.order_id]);
+   if(po.id!=='61827ab8-dba3-40a1-8a6d-a3e84c0ab9ef'||po.status!=='notified'||po.trigger_mode!=='manual'||
+    po.commitments!==1||po.payments!==0||po.executions!==0||extra.authorizations!==1||extra.peers!==0||
+    pg.payment_status!=='paid'||pg.cash_count!==1||pg.control_count!==1)throw Error('V44_M06_RESUME_LIVE_STATE_DRIFT');
+   importedFreshBuyer=prior[0];importedFreshCash=prior[1];importedFreshDraft=prior[2];importedSent.set('HUB_COMMITMENT',prior[3]);
+   for(const cp of prior){
+    const proof=await verifyStage(cp.stage_id,context);
+    if(proof.evidence_sha256!==cp.evidence_sha256)throw Error('V44_M06_RESUME_PROOF_DRIFT_'+cp.stage_id);
+    stageProofs.set(cp.stage_id,cp);
+    writeNew(path.join(ROOT,'test-results/g6-dynamic-checkpoints',cp.stage_id+'.json'),cp);
+   }
+   return {context,checkpoints:prior};
+  },
   importV44FreshBuyer:async()=>{
    if(env.G6_V44_RESUME_SOURCE_RUN!=='47635359144'||env.G6_V44_M01_NATIVE!=='1'||env.GITHUB_RUN_ATTEMPT!=='1'||SCENARIO!=='M01'||marketProfile(env).code!=='KM')
     throw Error('V44_FRESH_RESUME_ADAPTER_GUARD');
