@@ -5871,6 +5871,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/transaction-forms.css",
+        "resolvedPath": "public/dashboards/v44/bridge/transaction-forms.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/customs.js",
         "resolvedPath": "public/dashboards/v44/bridge/customs.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
