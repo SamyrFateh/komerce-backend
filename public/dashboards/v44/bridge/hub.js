@@ -71,7 +71,16 @@
     const V = window.V43HubViews;
     const findPo = id => S._hub.pos.find(p => p.reference === id && marketOK(p.market));
     const message = result => (result.code ? result.code + ' · ' : '') + result.message;
-    const writable = () => !blocked && S._hub.canWrite && !hubConsultation;
+    // Responsable de marché : droits par capability effective (S._hub.exec), jamais par rôle. Les gestes d'achat, de réception
+    // et de codes physiques restent réservés à l'agent Hub (garde serveur par rôle) et ne lui sont pas offerts.
+    const operator = () => Boolean(S._hub?.exec);
+    const SHIP_GESTURES = new Set(['new-box', 'scan-unit', 'add-unit', 'scan-remove', 'remove-unit', 'verify-box', 'seal',
+      'shipment-open', 'shipment-attach', 'shipment-detach', 'identify-box', 'release-box']);
+    const heldHere = capability => !operator() ? false : (filter === 'ALL' ? S._hub.exec[capability].length > 0
+      : S._hub.exec[capability].includes(filter));
+    const shipWritable = () => !blocked && S._hub.canWrite && !hubConsultation && (!operator() || heldHere('ship'));
+    const writable = () => shipWritable() && !operator();
+    const allowedGesture = name => !operator() || (SHIP_GESTURES.has(name) && heldHere('ship'));
     const openPrint = url => window.frameElement.dispatchEvent(new window.parent.CustomEvent('v44-hub-print', { bubbles: true, detail: url }));
     const field = (node, selector) => node.querySelector(selector)?.value || '';
     const buttonFor = (node, selector) => node.querySelector(selector);
@@ -242,7 +251,7 @@
       if (nativeCreate) nativeCreate.hidden = true;
       const draw = () => {
         const selected = departures.get(market) || '';
-        const parts = V.departurePanel({ ...S._hub, canWrite: writable() }, market, selected);
+        const parts = V.departurePanel({ ...S._hub, canWrite: shipWritable() }, market, selected);
         head.innerHTML = parts.create + parts.nav;
         panels[0].innerHTML = parts.current;
         const handover = panels[0].querySelector('a[data-do="handover"]');
@@ -623,7 +632,8 @@
     const nativeAction = action;
     action = (name, id, button) => {
       if (READ_ONLY.has(name)) return nativeAction(name, id, button);
-      if (!writable()) return report('Écriture indisponible dans cette session.', true);
+      if (!shipWritable()) return report('Écriture indisponible dans cette session.', true);
+      if (!allowedGesture(name)) return report('Geste non délégué à ce responsable de marché.', true);
       if (name === 'aux-write') return auxiliary(id, button);
       if (name === 'aux-print') {
         const [code, ref] = String(button.closest('[data-wform]')?.querySelector('[name=target]')?.value || '').split('|');
@@ -685,7 +695,7 @@
       return G.run(name, id, button, contract);
     };
     processPhoneScan = raw => {
-      if (!scannerEnabled || blocked || !S._hub?.canWrite || !isAgent()) return;
+      if (!scannerEnabled || blocked || !S._hub?.canWrite || !isAgent() || (operator() && !heldHere('ship'))) return;
       const code = String(raw || '').trim();
       if (!code || !view.startsWith('pack:')) return report('Ouvrez l’atelier KOMBOX pour scanner.', true);
       const current = activeBox();
@@ -725,6 +735,73 @@
     packFilter = 'ALL';
     await reread();
     blocked = !S._hub.canWrite;
+    // Distribution et affectation d'inventaire : routes serveur existantes, offertes selon la capability détenue sur le marché courant.
+    let operatorBusy = false;
+    let operatorStale = false;
+    const operatorPanel = () => {
+      if (!operator()) return;
+      for (const node of app.querySelectorAll('[data-do]')) {
+        const name = node.dataset.do;
+        if (!READ_ONLY.has(name) && !allowedGesture(name)) node.hidden = true;
+      }
+      const existing = app.querySelector('[data-v44-rmx]');
+      const distribute = filter !== 'ALL' && marketOK(filter) && heldHere('distribute');
+      const assign = filter !== 'ALL' && marketOK(filter) && heldHere('assign');
+      if (existing && existing.dataset.market === filter && existing.dataset.distribute === String(distribute) &&
+          existing.dataset.assign === String(assign)) return;
+      existing?.remove();
+      if (view !== 'board' || (!distribute && !assign)) return;
+      const section = document.createElement('section');
+      section.className = 'card';
+      section.dataset.v44Rmx = '';
+      Object.assign(section.dataset, { market: filter, distribute: String(distribute), assign: String(assign) });
+      section.innerHTML = '<h2>Distribution et affectation · ' + filter + '</h2>' +
+        (distribute ? '<p><button type="button" data-rmx="run">Lancer la distribution du marché</button></p>' +
+          '<p><label>Commande <input data-rmx-field="order" maxlength="120"></label> ' +
+          '<button type="button" data-rmx="distribute">Distribuer cette commande</button></p>' : '') +
+        (assign ? '<p><label>Article d’inventaire <input data-rmx-field="item" maxlength="120"></label> ' +
+          '<label>Colis <input data-rmx-field="parcel" maxlength="120"></label> ' +
+          '<button type="button" data-rmx="assign">Affecter au colis</button></p>' : '') +
+        '<p role="status" data-rmx-out></p>';
+      section.addEventListener('click', async event => {
+        const button = event.target.closest?.('[data-rmx]');
+        if (!button || operatorBusy || operatorStale) return;
+        const kind = button.dataset.rmx;
+        const market = section.dataset.market;
+        const value = name => (section.querySelector('[data-rmx-field="' + name + '"]')?.value || '').trim();
+        const say = (text, error) => { section.querySelector('[data-rmx-out]').textContent = text; report(text, error); };
+        const capability = kind === 'assign' ? 'assign' : 'distribute';
+        if (market !== filter || !marketOK(market) || !S._hub.exec[capability].includes(market)) return say('Geste non délégué sur ce marché.', true);
+        let request;
+        if (kind === 'run') request = W.runDistribution(market);
+        else if (kind === 'distribute') {
+          if (!value('order')) return say('Référence de commande requise.', true);
+          request = W.distributeOrder(market, value('order'));
+        } else if (kind === 'assign') {
+          if (!value('item') || !value('parcel')) return say('Article et colis requis.', true);
+          request = W.assignInventory(market, value('item'), value('parcel'));
+        } else return;
+        operatorBusy = true;
+        button.disabled = true;
+        try {
+          const result = await W.run(fetch, request);
+          if (!result.ok) {
+            if (!result.status || result.status >= 500) operatorStale = true;
+            return say(message(result), true);
+          }
+          try { await reread(); } catch { operatorStale = true; return say('Enregistré par le serveur ; relecture impossible.', true); }
+          return report('Enregistré par le serveur ; lecture rafraîchie.');
+        } finally {
+          operatorBusy = false;
+          if (button.isConnected) button.disabled = false;
+        }
+      });
+      app.append(section);
+    };
+    if (operator()) {
+      new MutationObserver(operatorPanel).observe(app, { childList: true });
+      operatorPanel();
+    }
     if (V) {
       app.addEventListener('click', event => {
         if (event.target.closest('[data-do="aux-print"]')) event.preventDefault();

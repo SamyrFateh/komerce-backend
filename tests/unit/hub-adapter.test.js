@@ -36,6 +36,20 @@ describe('adaptateur Hub V43', () => {
     expect((await loadWith(caps('admin', ['hub']), V42))._context).toEqual({ consultation: true, market: 'ALL' });
     expect((await loadWith(caps('market_operator', ['hub']), V42))._context.consultation).toBe(true);
   });
+  test('responsable de marché : écriture déduite des capabilities effectives par marché, jamais du rôle', async () => {
+    const V42 = { load: jest.fn(async (f, o) => ({ actor: o.actors.agent_hub, pos: [] })) };
+    const operator = capabilities => caps('market_operator', ['hub'], [{ market_code: 'KM', capabilities }, { market_code: 'CM', capabilities: ['execution.distribution.run'] }]);
+    const none = await loadWith(operator(['operations.read']), V42);
+    expect(none._context.consultation).toBe(true);
+    expect(none._hub.canWrite).toBe(false);
+    expect(none._hub.exec).toEqual({ ship: [], distribute: ['CM'], assign: [] });
+    const full = await loadWith(operator(['execution.parcel.ship', 'execution.inventory.assign']), V42);
+    expect(full._context.consultation).toBe(false);
+    expect(full._hub.canWrite).toBe(true);
+    expect(full._hub.exec).toEqual({ ship: ['KM'], distribute: ['CM'], assign: ['KM'] });
+    expect((await loadWith(caps('agent_hub', ['hub'], [{ market_code: 'KM', capabilities: [] }]), V42))._hub.exec).toBeUndefined();
+    expect((await loadWith(caps('admin', ['hub']), V42))._hub.canWrite).toBe(false);
+  });
   test('l\'adaptateur V42 refuse un rôle hors de la table d\'acteurs fournie', () => {
     expect(v42.build({ session: { role: 'agent_relais' }, board: {}, dossiers: {} }, { actors: { admin: 'direction' } })).toEqual({ denied: true, role: 'agent_relais' });
   });
@@ -45,7 +59,7 @@ describe('adaptateur Hub V43', () => {
     const walk = n => { if (!n || typeof n.type !== 'string') return; if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && /^\$(caps|m)$/.test(n.object.name)) reads.add(n.property.name);
       for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v.type === 'string') walk(v); } };
     walk(ast.program);
-    expect([...reads].sort()).toEqual(['destinations', 'market_code', 'markets', 'role']);
+    expect([...reads].sort()).toEqual(['capabilities', 'destinations', 'market_code', 'markets', 'role']);
     for (const k of reads) expect(svc).toContain(k);
     expect(fs.readFileSync(path.join(ROOT, 'routes', 'market-delegation-session.js'), 'utf8')).toMatch(/destinations: projection\.destinations/);
   });
