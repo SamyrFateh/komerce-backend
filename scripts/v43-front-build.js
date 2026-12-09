@@ -337,6 +337,9 @@ for (const f of ['b5-adapter.js','b5-boot.js','b5-legacy-frame.js']) writes[f] =
 // B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
 Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
 Object.assign(writes, require('./lib/v43-sourcing-build').buildSourcing({html,js,ast}));
+// RM10 : événements de structure du responsable de marché, script autonome sous Prix & économie (aucune dépendance au démarrage ECO).
+writes['eco/structure-actions.js'] = fs.readFileSync(path.join(__dirname, 'v43-front', 'structure-actions.js'));
+writes['eco/index.html'] = String(writes['eco/index.html']).replace('</body>', '<script src="/dashboards/v43/eco/structure-actions.js"></script></body>');
 const b4HeadingSource = '<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${[\'pilot\',\'commerce\',\'cash\'].includes(page)?period:\'Maintenant\'}</span></div>';
 if (!js.includes(b4HeadingSource)) throw new Error('B4 : en-tête de référence absent');
 const b4Headings = Object.fromEntries(['stock','orders','clients'].map(id=>{
