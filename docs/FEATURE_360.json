@@ -32627,8 +32627,8 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
-                "declared": "migrations/469_provider_health.sql",
-                "resolvedPath": "migrations/469_provider_health.sql",
+                "declared": "migrations/470_provider_health.sql",
+                "resolvedPath": "migrations/470_provider_health.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
