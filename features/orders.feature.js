@@ -349,6 +349,8 @@ module.exports = {
       { fn: 'makeInput', file: 'public/boutique/js/b-checkout.js' },
     ],
     consumes: [
+      'sourcing (lecture de la continuité qualifiée de l’offre avant checkout, sans écriture Sourcing)',
+      'supplier-connectivity (identité fournisseur et contrôle de disponibilité canonique avant checkout)',
       'dashboard (RCT1 canonical projection reuses dashboard-orders LIFECYCLE read-only contract; service dashboard-rct1-orders.js -> services/dashboard-orders.js)',
       'market-control-plane (destination relais actif : marché de rattachement et disponibilité du relais validés au checkout ; attestation transporteur non requise)',
       'market-delegation (order-read-authorization.js consulte operations.read pour borner les détails de commande au marché délégué ; aucune capability ou identité reçue du client n’est une preuve)',

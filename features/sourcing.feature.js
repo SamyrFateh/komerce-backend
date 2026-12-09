@@ -326,6 +326,8 @@ module.exports = {
       { fn: 'collectCatalogProductReadCutoverTrial', file: 'services/catalog-product-read-cutover-trial.js' },
     ],
     consumes: [
+      'notifications (émission et synchronisation des alertes de continuité qualifiée via utils/alerts.js)',
+      'supplier-connectivity (validation de l’identité fournisseur canonique lors des lectures et approbations de continuité)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',
       'catalog (connecteurs fournisseur, catalog-import-orchestrator, catalog-enrichment, ' +
         'supplier-catalog-scanner pour le scan pricing, catalog-candidate-product-service pour créer le brouillon products, ' +
