@@ -64,7 +64,7 @@
       }
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
-      other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      other.innerHTML = operational || (tab === 'cash' && state._relay.exec?.cash?.length > 0) ? window.V43RelayViews.other(tab, state._relay) : '';
       if (embedded && tab === 'funds' && state._relay.canScan) {
         const link = document.createElement('a');
         link.className = 'btn';
@@ -87,9 +87,14 @@
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      if (state._relay?.canScan !== true) { out.textContent = 'Poste en consultation.'; return; }
+      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash' }[kind];
+      if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = 'Poste en consultation.'; return; }
+      if (kind === 'confirmCash') {
+        if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
+        if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
+      }
       if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
-      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f) };
+      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref) };
       if (!Object.hasOwn(factory, kind)) return;
       const req = factory[kind]();
       busy = true; b.disabled = true; out.textContent = 'Envoi en cours…';
