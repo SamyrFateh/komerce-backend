@@ -188,6 +188,7 @@
       details.addEventListener('toggle', () => {
         if (!details.open || slot.childElementCount) return;
         renderer(slot, ui, document, {
+          embedded: true,
           fetch: (url, options) => {
             // srcdoc has the embedding document's effective origin, not location.origin.
             if (window.origin === 'null') throw new Error('Origine SAV indisponible.');
