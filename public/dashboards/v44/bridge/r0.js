@@ -526,7 +526,10 @@
         projectCustody();
         return;
       }
-      if (page !== 'shipping' || record || !['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role)) {
+      // Responsable de marché : uniquement l'onglet En douane (retenir / libérer), sur un marché où hub.supervise est détenue.
+      const customsSupervisor = caps.role === 'market_operator' && tab === 'En douane' &&
+        caps.markets?.some(entry => entry.market_code === market && entry.capabilities?.includes('hub.supervise'));
+      if (page !== 'shipping' || record || (!['admin', 'agent_hub', 'agent_transitaire'].includes(caps.role) && !customsSupervisor)) {
         suppressUnavailableData();
         return;
       }

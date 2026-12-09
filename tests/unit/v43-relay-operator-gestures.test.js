@@ -16,7 +16,7 @@ const source = fs.readFileSync(path.join(__dirname, '../../scripts/v43-front/rel
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
 const orders = [{ ref: 'CMD-1', market: 'KM', cashPending: true }, { ref: 'CMD-2', market: 'CM', cashPending: true }];
-const relayState = (exec, canScan = false) => ({ canScan, ...(exec ? { exec } : {}), orders, kombox: { markets: {
+const relayState = (exec, canScan = false) => ({ canScan, ...(exec ? { exec: { collect: [], ...exec } } : {}), orders, kombox: { markets: {
   KM: { shipments: [{ reference: 'EXP-KM', receivable: true, boxes: [] }] }, CM: { shipments: [{ reference: 'EXP-CM', receivable: true, boxes: [] }] } } },
   workspace: { markets: { KM: { incoming: [{ ref: 'P-KM' }] }, CM: { incoming: [{ ref: 'P-CM' }] } } } });
 
@@ -26,7 +26,7 @@ describe('adaptateur relais : exec par capability pour market_operator uniquemen
   test('capabilities lues par marché ; aucune pour les autres rôles', async () => {
     const operator = await load(caps('market_operator', [{ market_code: 'KM', capabilities: ['execution.parcel.receive'] },
       { market_code: 'CM', capabilities: ['execution.cash.confirm', 'execution.parcel.collect'] }]));
-    expect(operator._relay.exec).toEqual({ receive: ['KM'], cash: ['CM'] });
+    expect(operator._relay.exec).toEqual({ receive: ['KM'], cash: ['CM'], collect: ['CM'] });
     expect(operator._relay.canScan).toBe(false);
     expect((await load(caps('admin', [])))._relay?.exec).toBeUndefined();
   });

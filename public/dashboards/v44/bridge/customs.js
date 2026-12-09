@@ -16,7 +16,21 @@
     '<button type="button" class="primary" data-w="' + kind + '">' + label + '</button>' +
     '<p role="status" data-w-out></p></div></section>';
 
+  // Responsable de marché : dossiers lus du serveur, Retenir / Libérer seulement avec hub.supervise détenue sur le marché (le serveur re-prouve).
+  const supervision = state => {
+    const shipments = state.customs?.shipments;
+    if (!shipments) return '<p>Dossiers de douane non disponibles.</p>';
+    const supervise = state.caps?.markets?.some(entry => entry.market_code === state.market && entry.capabilities?.includes('hub.supervise'));
+    const rows = shipments.filter(row => row.active).map(row => {
+      const form = row.held
+        ? box('releaseCustoms', 'Libérer ' + escape(row.ref), hidden('reference', row.ref) + input('note', 'Note (facultative)', 'maxlength="500"'), 'Libérer la retenue')
+        : box('holdCustoms', 'Retenir ' + escape(row.ref), hidden('reference', row.ref) + input('reason', 'Motif de retenue', 'required minlength="3" maxlength="500"'), 'Retenir en douane');
+      return '<li data-customs-ref="' + escape(row.ref) + '">' + escape(row.ref) + ' · ' + (row.held ? 'Retenu' + (row.holdReason ? ' (' + escape(row.holdReason) + ')' : '') : 'Non retenu') + (supervise ? form : '') + '</li>';
+    });
+    return '<section><h3>Retenue en douane</h3>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p>Aucun dossier de douane actif.</p>') + '</section>';
+  };
   window.KomerceV44Customs = state => {
+    if (state.role === 'market_operator') return supervision(state);
     if (!state.transit || state.role !== 'admin') return '<p>Consultation du dossier de douane.</p>';
     const shipment = state.journey?.shipment;
     const dossier = input('customs_reference', 'Référence douane', 'required');

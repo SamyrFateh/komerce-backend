@@ -44,7 +44,8 @@ const DESTINATION_RULES = Object.freeze({
   cash: { roles: ['admin', 'agent_relais'], delegated: 'finance.read' },
   eco: { roles: ['admin'], delegated: 'pricing.read' },
   // Vue Transitaire minimale : routes/admin-shipping-customs-workspace.js (GET /market/:code, CENTRAL_TRANSIT_ROLES : tout marché ACTIF, sans membership).
-  shipping: { roles: ['agent_transitaire'] },
+  // Responsable de marché : page Expéditions & douane offerte avec hub.supervise (retenir / libérer en douane) ; la lecture et les gestes restent gardés par route.
+  shipping: { roles: ['agent_transitaire'], delegated: 'hub.supervise', delegatedRoles: ['market_operator'] },
 });
 const CENTRAL_ONLY = Object.freeze(['shipping', 'sourcing',
   'markets', 'settings', 'communications']);
