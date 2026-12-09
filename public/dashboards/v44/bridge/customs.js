@@ -5,6 +5,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
+  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || stage;
   const input = (name, label, attributes = '') =>
     '<label>' + label + '<input name="' + name + '" ' + attributes + '></label>';
   const hidden = (name, value) =>
@@ -25,7 +26,7 @@
       input('reference', 'Référence du dossier', 'required value="' + escape(shipment?.reference) + '"'), 'Ouvrir le dossier');
     if (shipment) {
       const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
-      controls += '<p>Dossier ' + escape(shipment.reference) + ' · ' + escape(shipment.stage) + '</p>';
+      controls += '<p>Dossier ' + escape(shipment.reference) + ' · <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>';
       const boxes = state.journey.box_journey?.boxes || [];
       if (boxes.length) controls += '<ul aria-label="Manifeste des KomBox">' + boxes.map(box =>
         '<li data-carrier-box="' + escape(box.reference) + '">' + escape(box.reference) + '</li>').join('') + '</ul>';
