@@ -20,6 +20,7 @@
 
 const crypto = require('crypto');
 const log = require('../../utils/logger').child({ module: 'kartapay-km' });
+const { withTimeout } = require('../suppliers/http-timeout');
 
 const STAGING_API_BASE = 'https://api-staging.kartapay.me';
 const PROD_API_BASE = 'https://api.kartapay.me';
@@ -196,7 +197,8 @@ function assertKmfAmount(amount, currency) {
   return numeric;
 }
 
-async function initiate({ orderReference, amount, currency, returnUrl, cancelUrl, fetchImpl = global.fetch }) {
+async function initiate({ orderReference, amount, currency, returnUrl, cancelUrl, fetchImpl: rawFetch = global.fetch }) {
+  const fetchImpl = withTimeout(rawFetch);
   const c = config();
   const token = await getAccessToken(fetchImpl);
   const numericAmount = assertKmfAmount(amount, currency);

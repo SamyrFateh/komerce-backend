@@ -176,6 +176,7 @@ describe('initiateMobileMoney', () => {
       orderReference: 'K-CM-001',
       amount: 13334,
       currency: 'XAF',
+      idempotencyRef: '11111111-1111-4111-8111-111111111111', // clé déterministe = id de tentative
     }));
     expect(result.transaction.amount).toBe(13334);
     expect(result.transaction.currency).toBe('XAF');
