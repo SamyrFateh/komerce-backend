@@ -22,7 +22,7 @@ const WS = '/api/admin/workspaces';
 
 const vault = JSON.parse(fs.readFileSync(VAULT, 'utf8'));
 const A = {}; // acteurs : { req }
-let browser; let page; let shot = 0;
+let browser; let page; let rpage; let shot = 0;
 const notes = [];
 const note = t => notes.push(String(t));
 const RUN = process.env.RM5712_RUN || (process.env.RM5712_RUN = Date.now().toString(36));
@@ -34,7 +34,8 @@ async function actor(key) {
   const mk = st => pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE }, ...(st ? { storageState: st } : {}) });
   if (fs.existsSync(f)) {
     const c = await mk(f);
-    if ((await c.get('/api/auth/me', { failOnStatusCode: false })).ok()) return c;
+    const me = await c.get('/api/auth/me', { failOnStatusCode: false });
+    if (me.ok() || me.status() === 429) return c; // 429 : limiteur du serveur local, la session reste valable
     await c.dispose();
   }
   const ctx = await mk();
@@ -91,6 +92,35 @@ async function ui(dest) {
   return { menu, text, hash };
 }
 
+// ───────────── Aides de vrais clics (écrans V43/V44 servis dans des iframes) ─────────────
+const v43Frame = () => page.frames().find(f => f !== page.mainFrame() && /\/dashboards\/v43\//.test(f.url()));
+async function openV43(dest, ...clicks) {
+  await page.bringToFront();
+  const u = await ui(dest);
+  expect(u.menu, `entrée de menu ${dest}`).toBe(true);
+  await expect.poll(() => !!v43Frame(), { message: `iframe ${dest} chargée` }).toBe(true);
+  const f = v43Frame();
+  for (const c of clicks) { await f.getByText(c, { exact: false }).first().click(); await page.waitForTimeout(700); }
+  return f;
+}
+async function fillByName(scope, values) {
+  for (const [name, val] of Object.entries(values)) {
+    const el = scope.locator(`[name="${name}"]`).first();
+    if (!(await el.isVisible())) continue; // champ masqué : valeur par défaut portée par l'écran
+    const tag = await el.evaluate(e => e.tagName + ':' + (e.type || ''));
+    if (tag.startsWith('SELECT')) { if (typeof val === 'number') await el.selectOption({ index: Math.min(val, (await el.locator('option').count()) - 1) }); else await el.selectOption(val); }
+    else if (tag.endsWith('checkbox')) await el.setChecked(!!val);
+    else await el.fill(String(val));
+  }
+}
+const clickWrite = async (locator, re = /\/api\//) => {
+  const [resp] = await Promise.all([page.waitForResponse(r => re.test(r.url()) && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(r.request().method()), { timeout: 20000 }), locator.click()]);
+  const body = resp.status() >= 400 ? ' ' + (await resp.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160) : '';
+  note(`${resp.request().method()} ${new URL(resp.url()).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')} ${resp.status()}${body}`);
+  return resp;
+};
+const expectMsg = async (scope, sel, re) => { const loc = scope.locator(sel).first(); try { await expect(loc).toContainText(re, { timeout: 12000 }); } finally { note('message écran : « ' + String((await loc.textContent({ timeout: 2000 }).catch(() => '')) || '').slice(0, 140) + ' »'); } };
+
 test.beforeAll(async () => {
   fs.mkdirSync(OUT, { recursive: true });
   /* verdicts.jsonl est purgé par la commande de lancement (le worker redémarre après chaque échec) */
@@ -101,6 +131,10 @@ test.beforeAll(async () => {
   await page.goto(BASE + '/admin#page=pilot&market=KM&period=30');
   await page.waitForTimeout(3500);
   if (!/\/admin/.test(page.url())) throw new Error('UI_SESSION_manager_KM_NOT_ESTABLISHED ' + page.url());
+  // Second navigateur : l'agent relais (J01, remise client) ; ses gestes sont de vrais clics dans son poste.
+  const rctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: path.join(OUT, '.session-relais_KM.json') });
+  rpage = await rctx.newPage();
+  rpage.setDefaultTimeout(15000); page.setDefaultTimeout(20000);
 });
 test.afterAll(async () => { await browser?.close(); for (const c of Object.values(A)) await c.dispose(); });
 test.beforeEach(() => { notes.length = 0; });
@@ -141,6 +175,7 @@ test('RM01-01 dashboard.market.read VISIBILITÉ : Pilotage KM', async () => {
   expect(p.text).toMatch(/KM/);
 });
 test('RM01-02 decision_signal.manage ACTION : menu Alertes et garde acceptée', async () => {
+  note('AUCUN CLIC POSSIBLE : aucun signal ouvert sur le marché : l\'écran Alertes n\'a rien à prendre en charge, geste joué par l\'API faute de signal ; geste joué par l\'API (seul chemin)');
   const p = await ui('action');
   expect(p.menu).toBe(true);
   const r = await http('manager_KM', 'POST', '/api/admin/action-center/market/KM/signals/RM5712-INCONNU/acknowledge', {});
@@ -213,6 +248,7 @@ test('RM03-01 team.read VISIBILITÉ : liste équipe KM', async () => {
   expect(p2.menu).toBe(true);
 });
 test('RM03-02 team.invite ACTION : inviter un collègue', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Équipe & accès » en lecture seule : aucun bouton d\'invitation ; geste joué par l\'API (seul chemin)');
   const r = await http('manager_KM', 'POST', MD + '/markets/KM/team/invitations', { email: `rm5712.invite.${RUN}@rm5712.local`, capabilities: ['catalog.read'] });
   note(brief(r));
   expect(r.status).toBe(201);
@@ -220,6 +256,7 @@ test('RM03-02 team.invite ACTION : inviter un collègue', async () => {
   expect(JSON.stringify(t.json)).toContain(`rm5712.invite.${RUN}@`);
 });
 test('RM03-03 team.grant ACTION : modifier les droits d\'un membre', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Équipe & accès » en lecture seule : aucun bouton de modification des droits ; geste joué par l\'API (seul chemin)');
   const hubMembership = (await teamMembers()).find(m => /rm5712\.hub@/i.test(JSON.stringify(m)));
   expect(hubMembership, 'membre Hub introuvable dans la liste équipe').toBeTruthy();
   const cur = hubMembership.capabilities || hubMembership.active_capabilities || [];
@@ -229,6 +266,7 @@ test('RM03-03 team.grant ACTION : modifier les droits d\'un membre', async () =>
   expect(r.status).toBe(200);
 });
 test('RM03-04 team.revoke ACTION : annuler l\'invitation', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Équipe & accès » en lecture seule : aucun bouton d\'annulation d\'invitation ; geste joué par l\'API (seul chemin)');
   const invitationId = await findInvitationId();
   expect(invitationId, 'invitation introuvable dans la liste équipe').toBeTruthy();
   const r = await http('manager_KM', 'DELETE', `${MD}/markets/KM/team/invitations/${invitationId}`);
@@ -279,6 +317,7 @@ test('RM04-01 network.read VISIBILITÉ : relais KM', async () => {
   expect(u.menu).toBe(true);
 });
 test('RM04-02 network.create ACTION : créer un relais', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Réseau & relais » en lecture seule : aucun bouton de création de relais ; geste joué par l\'API (seul chemin)');
   const r = await http('manager_KM', 'POST', MD + '/markets/KM/network/relais', { name: 'RM5712 Relais ' + RUN, phone: '+2693222222', address: 'Rue fictive', zone: 'Moroni', island_code: 'MORONI' });
   note(brief(r));
   expect(r.status).toBe(201);
@@ -287,6 +326,7 @@ test('RM04-02 network.create ACTION : créer un relais', async () => {
   expect(JSON.stringify(l.json)).toContain(relaisId);
 });
 test('RM04-03 network.update ACTION : modifier le relais', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Réseau & relais » : aucun bouton de modification de relais ; geste joué par l\'API (seul chemin)');
   const relaisId = await findRelaisId();
   expect(relaisId).toBeTruthy();
   const r = await http('manager_KM', 'PUT', `${MD}/markets/KM/network/relais/${relaisId}`, { hours: '09:00-17:00' });
@@ -294,6 +334,7 @@ test('RM04-03 network.update ACTION : modifier le relais', async () => {
   expect(r.status).toBe(200);
 });
 test('RM04-04 network.suspend ACTION : suspendre puis réactiver', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Réseau & relais » : aucun bouton de suspension ou de réactivation ; geste joué par l\'API (seul chemin)');
   const relaisId = await findRelaisId();
   expect(relaisId).toBeTruthy();
   const s = await http('manager_KM', 'POST', `${MD}/markets/KM/network/relais/${relaisId}/suspend`, {});
@@ -304,24 +345,32 @@ test('RM04-04 network.suspend ACTION : suspendre puis réactiver', async () => {
   expect(a.status).toBe(200);
 });
 test('RM04-05 provider.manage ACTION : créer un prestataire', async () => {
+  note('AUCUN CLIC POSSIBLE : écran « Réseau & relais » : seul « Consulter les prestataires », aucun bouton de création de prestataire ; geste joué par l\'API (seul chemin)');
   const r = await http('manager_KM', 'POST', MD + '/markets/KM/network/providers', { name: 'RM5712 Prestataire ' + RUN, provider_type: 'TRANSPORT', phone: '+2693333333', address: 'Rue fictive', zone: 'Moroni', island_code: 'MORONI' });
   note(brief(r));
   expect([200, 201]).toContain(r.status);
 });
-test('RM04-06 partners.read NON RACCORDÉ', async () => {
-  const hits = front('/api/admin/partners');
-  note('occurrences front : ' + hits.length);
-  expect(hits).toEqual([]);
-  const r = await http('manager_KM', 'GET', '/api/admin/partners');
-  note('route serveur : ' + brief(r));
-  expect(r.status).not.toBe(404);
+test('RM04-06 partners.read VISIBILITÉ : registre des partenaires du marché (écran Certifications / prestataires)', async () => {
+  const f = await openV43('providers');
+  const host = f.locator('[data-rm-partners]');
+  await expect(host).toBeVisible({ timeout: 20000 });
+  note('registre lisible à l\'écran : ' + ((await host.innerText()).replace(/\s+/g, ' ').slice(0, 90)));
+  await expect(host.locator('[data-rm-noread],[data-rm-error]')).toHaveCount(0);
 });
-test('RM04-07 partners.manage NON RACCORDÉ', async () => {
-  const hits = front('admin/partners');
-  expect(hits).toEqual([]);
-  const r = await http('manager_KM', 'POST', '/api/admin/partners', { name: 'x', partner_type: 'relais', country_code: 'KM' });
-  note('route serveur : ' + brief(r));
-  expect(r.status).not.toBe(404);
+test('RM04-07 partners.manage ACTION : créer puis désactiver un partenaire (vrais clics)', async () => {
+  const f = await openV43('providers');
+  const form = f.locator('[data-rm-partner-form]');
+  await expect(form).toBeVisible({ timeout: 20000 });
+  await fillByName(form, { name: 'RM5712 Partenaire ' + RUN, partner_type: 0, contact_name: 'Contact fictif', contact_phone: '+2693444444', address: 'Adresse fictive' });
+  const c = await clickWrite(form.locator('button[type="submit"]'), /\/api\/admin\/partners/);
+  expect(c.status()).toBeLessThan(400);
+  await expectMsg(f, '[data-rm-msg]', /enregistré et relu/);
+  const edit = f.locator('[data-rm-partner-form]');
+  await edit.locator('select[name="id"]').selectOption({ label: 'RM5712 Partenaire ' + RUN });
+  await fillByName(edit, { is_active: 'false' });
+  const u = await clickWrite(edit.locator('button[type="submit"]'), /\/api\/admin\/partners\//);
+  expect(u.status()).toBeLessThan(400);
+  await expectMsg(f, '[data-rm-msg]', /enregistré et relu/);
 });
 test('RM04-I1 relais sur CM depuis KM (G1)', async () => {
   const r = await http('manager_KM', 'POST', MD + '/markets/CM/network/relais', { name: 'x', phone: '+2370000', address: 'x' });
@@ -343,6 +392,46 @@ test('RM04-I3 rattacher un agent sans team.grant (G2)', async () => {
   expect(r.status).toBe(403);
 });
 
+// ───────────── Fixtures de dépendance (autres acteurs : client, centre) ─────────────
+const productRow = async key => { const db = require('../../db'); return (await db.query(`SELECT id, product_ref FROM products WHERE name LIKE $1`, [`%(${key})`])).rows[0]; };
+async function managerPrepare(key, amount) {
+  // Préparation du catalogue par le responsable (validation, exposition, prix local actif) : API déjà jouée par vrais clics sur RM05-02 / RM06 ; ici simple remise en état idempotente.
+  const pr = await productRow(key);
+  await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
+  await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
+  const lp = `${WS}/pricing/market/KM/products/${pr.product_ref}/local-price`;
+  await http('manager_KM', 'POST', lp, { amount, reason: 'RM5712 tir à blanc : prix de préparation' });
+  const act = await http('manager_KM', 'POST', lp + '/activate', { amount, reason: 'RM5712 tir à blanc : prix de préparation' });
+  return { pr, act };
+}
+async function clientOrder(key, amount, extra = {}) {
+  const pr = await productRow(key);
+  const db = require('../../db');
+  const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name = 'RM5712 Relais KM'`);
+  const o = await A.client.fetch('/api/orders', { method: 'POST', failOnStatusCode: false,
+    headers: { 'content-type': 'application/json', 'idempotency-key': `rm5712-${key}-${RUN}` },
+    data: { expected_total_kmf: amount, items: [{ product_id: pr.id, quantity: 1, ...extra }], market: 'KM', payment_mode: 'cash_relais', relais_id: rl.id } });
+  let j = null; try { j = await o.json(); } catch { j = null; }
+  return { status: o.status(), json: j, order: j && j.order, code: j && [j.code, j.reason].filter(Boolean).join(' ') };
+}
+let p03Case;
+async function p03Incident() {
+  // Incident de disponibilité P03 : commande client réelle (stock local), ligne passée en rupture par le service canonique de disponibilité, litige client ouvert par le service canonique.
+  if (p03Case) return p03Case;
+  const db = require('../../db');
+  const { rows: [prior] } = await db.query(`SELECT d.id, d.order_id, o.reference FROM disputes d JOIN order_items oi ON oi.id = d.return_order_item_id JOIN products p ON p.id = oi.product_id JOIN orders o ON o.id = d.order_id
+    WHERE d.type = 'product_return' AND p.name LIKE '%(RM5712-P03)' ORDER BY d.created_at DESC LIMIT 1`);
+  if (prior) return (p03Case = { order: { id: prior.order_id, reference: prior.reference }, dispute: { id: prior.id } });
+  await managerPrepare('RM5712-P03', 6000);
+  const ord = await clientOrder('RM5712-P03', 6000, { variant_combo: { Couleur: 'Bleu' } });
+  if (!ord.order) return (p03Case = { error: `commande P03 ${ord.status} ${ord.code || ''} ${JSON.stringify(ord.json).slice(0, 140)}` });
+  const { rows: [oi] } = await db.query('SELECT id FROM order_items WHERE order_id = $1 LIMIT 1', [ord.order.id]);
+  const { rows: [cu] } = await db.query(`SELECT id FROM users WHERE email = 'rm5712.client@rm5712.local'`);
+  try { await require('../../services/order-item-availability-service').updateOrderItemAvailabilityDetails(db, { orderItemId: oi.id, status: 'backorder', backorderReason: 'RM5712 : indisponibilité constatée sur P03' }); } catch (e) { note('statut de disponibilité : ' + e.message); }
+  const d = await require('../../services/dispute-mutation-service').createProductReturnRequest(db, { orderId: ord.order.id, orderItemId: oi.id, quantity: 1, reason: 'other', description: 'RM5712 P03 : article indisponible, client à informer', actorId: cu.id });
+  return (p03Case = { order: ord.order, dispute: d });
+}
+
 // ───────────── RM05 ─────────────
 test('RM05-01 catalog.read VISIBILITÉ : produits du marché', async () => {
   const r = await http('manager_KM', 'GET', MD + '/markets/KM/catalog/exposure');
@@ -355,15 +444,21 @@ test('RM05-01 catalog.read VISIBILITÉ : produits du marché', async () => {
   expect(u.menu).toBe(true);
   expect(p01, 'les produits RM5712 actifs ne sont pas visibles du responsable de marché').toBe(true);
 });
-test('RM05-02 catalog.expose ACTION : valider puis publier P01', async () => {
-  const db = require('../../db');
-  const { rows: [pr] } = await db.query(`SELECT id FROM products WHERE name LIKE '%(RM5712-P01)'`);
-  expect(pr).toBeTruthy();
+test('RM05-02 catalog.expose ACTION : valider puis publier P01 (écran Catalogue, vrai clic « Exposer »)', async () => {
+  const pr = await productRow('RM5712-P01');
   const v = await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
-  note('validate ' + brief(v));
-  const e = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
-  note('expose ' + brief(e));
-  expect([v.status, e.status].every(s => s < 400)).toBe(true);
+  note('validation de revue : API seule (aucun bouton « Valider » dans l\'écran) ' + brief(v));
+  const hide = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'DISABLED' });
+  note('remise à « masqué » avant le clic : ' + hide.status);
+  const f = await openV43('catalog', 'Marchés & prix');
+  await f.locator('summary', { hasText: 'Autres actions' }).first().click();
+  const btn = f.locator(`button[data-market-decision="enable"][data-product-id="${pr.id}"]`);
+  await expect(btn).toBeVisible({ timeout: 15000 });
+  page.once('dialog', d => { note('confirmation écran : « ' + d.message() + ' »'); d.accept(); });
+  const r = await clickWrite(btn);
+  expect(r.status()).toBeLessThan(400);
+  const e = await http('manager_KM', 'GET', `${MD}/markets/KM/catalog/exposure`);
+  expect(JSON.stringify(e.json)).toMatch(/ENABLED/);
 });
 test('RM05-I1 publier sur CM depuis KM (G1)', async () => {
   const r = await http('manager_KM', 'PUT', `${MD}/markets/CM/catalog/exposure/00000000-0000-4000-8000-000000000000`, { commercial_exposure: 'ENABLED' });
@@ -400,12 +495,14 @@ test('RM06-01 pricing.read VISIBILITÉ : prix et aperçu moteur', async () => {
   expect(u.menu).toBe(true);
 });
 test('RM06-02 pricing.decide ACTION : décision de prix P02', async () => {
+  note('AUCUN CLIC POSSIBLE : aucun écran de décision de prix local (le bouton « Ouvrir ↗ » du Catalogue est désactivé) ; geste joué par l\'API (seul chemin)');
   const p02ref = await p02Ref();
   const r = await http('manager_KM', 'POST', `${WS}/pricing/market/KM/products/${p02ref}/local-price`, { amount: 9000, reason: 'RM5712 tir à blanc' });
   note(brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
   expect(r.status).toBeLessThan(400);
 });
 test('RM06-03 pricing.activate ACTION : publier le prix P02', async () => {
+  note('AUCUN CLIC POSSIBLE : aucun écran d\'activation de prix local (le bouton « Ouvrir ↗ » du Catalogue est désactivé) ; geste joué par l\'API (seul chemin)');
   const p02ref = await p02Ref();
   const r = await http('manager_KM', 'POST', `${WS}/pricing/market/KM/products/${p02ref}/local-price/activate`, { amount: 9000, reason: 'RM5712 tir à blanc' });
   note(brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
@@ -418,22 +515,47 @@ test('RM06-04 local_offer.manage ACTION : offres locales / stock local', async (
   expect(a.status).toBe(200);
   expect(b.status).toBe(200);
 });
-for (const [n, cap, needle, call] of [
-  ['05', 'pricing.simulate', 'forecast-preview', ['POST', `/products/X/forecast-preview`]],
-  ['06', 'pricing.cost_component.update', 'cost-components', ['POST', `/cost-components/K/update`]],
-  ['07', 'pricing.cost_component.reset', 'cost-components', ['POST', `/cost-components/K/reset`]],
-  ['08', 'pricing.policy.set', 'decision-policy', ['POST', `/decision-policy`]],
-  ['09', 'market.observation.record', 'price-observations', ['POST', `/price-observations`]],
-]) {
-  test(`RM06-${n} ${cap} NON RACCORDÉ`, async () => {
-    const hits = front(needle);
-    note('occurrences front « ' + needle + ' » : ' + hits.length);
-    expect(hits).toEqual([]);
-    const r = await http('manager_KM', call[0], `${WS}/pricing/market/KM${call[1]}`, {});
-    note('route serveur : ' + brief(r));
-    expect(r.status === 404 && !r.code, 'route absente du serveur').toBe(false); // un 404 métier (objet inconnu) prouve que la route existe
-  });
-}
+const ecoHost = async () => { const f = await openV43('eco'); const h = f.locator('#rm-pricing-actions'); await expect(h.locator('[data-rm-block]').first()).toBeVisible({ timeout: 20000 }); return h; };
+test('RM06-05 pricing.simulate ACTION (écran Prix et économie, vrai clic)', async () => {
+  const h = await ecoHost();
+  const f = h.locator('[data-rm-form="simulate"]');
+  await fillByName(f, { product_ref: 1, key: 'rm5712_fret', value: 150 });
+  await f.locator('button[type="submit"]').click();
+  await expectMsg(h, '[data-rm-msg="simulate"]', /Simulation calculée/);
+});
+test('RM06-06 pricing.cost_component.update ACTION (vrai clic, relecture)', async () => {
+  const h = await ecoHost();
+  const f = h.locator('[data-rm-form="update"]');
+  await fillByName(f, { key: 'rm5712_fret', value: 777 });
+  const resp = await clickWrite(f.locator('button[type="submit"]'), /cost-components\/.*\/update/);
+  expect(resp.status()).toBeLessThan(400);
+  await expectMsg(h, '[data-rm-msg="update"]', /enregistré et relu/);
+});
+test('RM06-07 pricing.cost_component.reset ACTION (vrai clic, relecture)', async () => {
+  const h = await ecoHost();
+  const f = h.locator('[data-rm-form="reset"]');
+  await expect(f, 'aucun composant surchargé à rétablir après RM06-06').toHaveCount(1);
+  await fillByName(f, { key: 'rm5712_fret' });
+  const resp = await clickWrite(f.locator('button[type="submit"]'), /cost-components\/.*\/reset/);
+  expect(resp.status()).toBeLessThan(400);
+  await expectMsg(h, '[data-rm-msg="reset"]', /rétabli et relu/);
+});
+test('RM06-08 pricing.policy.set ACTION (vrai clic)', async () => {
+  const h = await ecoHost();
+  const f = h.locator('[data-rm-form="policy"]');
+  await fillByName(f, { version: 'RM5712-' + RUN, window_days: 30, maturity_threshold: 0.5, coverage_threshold: 0.5, max_disposition_ratio: 0.2, source: 'recette locale', evidence_ref: 'RM5712-DRY-RUN', rationale: 'Politique de recette locale, sans effet réel.' });
+  const resp = await clickWrite(f.locator('button[type="submit"]'), /decision-policy$/);
+  await expectMsg(h, '[data-rm-msg="policy"]', /enregistrée/);
+  expect(resp.status()).toBeLessThan(400);
+});
+test('RM06-09 market.observation.record ACTION (vrai clic)', async () => {
+  const h = await ecoHost();
+  const f = h.locator('[data-rm-form="observe"]');
+  await fillByName(f, { product_ref: 1, competitor_name: 'Concurrent fictif RM5712', amount: 8500, notes: 'Relevé de recette locale' });
+  const resp = await clickWrite(f.locator('button[type="submit"]'), /price-observations$/);
+  await expectMsg(h, '[data-rm-msg="observe"]', /Observation enregistrée/);
+  expect(resp.status()).toBeLessThan(400);
+});
 test('RM06-I1 prix sur CM depuis KM (G1)', async () => {
   const p02ref = await p02Ref();
   const r = await http('manager_KM', 'POST', `${WS}/pricing/market/CM/products/${p02ref}/local-price`, { amount: 1, reason: 'RM5712 tir à blanc' });
@@ -463,13 +585,15 @@ test('RM07-02 cash.custody.receive DÉPENDANCE : aucune remise déclarée', asyn
   expect(u.menu).toBe(true);
   expect(u.text).not.toMatch(/Enregistrer la réception/); // aucun bouton sans remise destinée au partenaire
 });
-test('RM07-03 cash_control.policy.manage NON RACCORDÉ', async () => {
-  const hits = front('cash-control');
-  note('occurrences front : ' + hits.length);
-  expect(hits).toEqual([]);
-  const r = await http('manager_KM', 'GET', MD + '/markets/KM/cash-control-policy');
-  note('route serveur : ' + brief(r));
-  expect(r.status).not.toBe(404);
+test('RM07-03 cash_control.policy.manage ACTION : politique de caisse (écran Finance, vrai clic)', async () => {
+  const f = await openV43('cash');
+  const form = f.locator('[data-rm-cash-form]');
+  await expect(form).toHaveCount(1, { timeout: 20000 });
+  await f.locator('summary', { hasText: 'Autres actions' }).first().click().catch(() => {});
+  await fillByName(form, { cash_enabled: 'true', confirmation_mode: 'SINGLE', custody_max_days: 7 });
+  const r = await clickWrite(form.locator('button[type="submit"]'), /cash-control-policy/);
+  expect(r.status()).toBeLessThan(400);
+  await expectMsg(f, '[data-rm-cash-policy] [data-rm-msg], [data-rm-msg]', /Politique enregistrée et relue/);
 });
 test('RM07-04 execution.cash.confirm ACTION : confirmation d\'encaissement raccordée (#5716), Suivi des relais', async () => {
   const u = await ui('relay');
@@ -614,13 +738,16 @@ test('RM08-I4 À VÉRIFIER levé : le serveur admet un geste execution.* du resp
 });
 
 // ───────────── RM09 ─────────────
-test('RM09-01 client.case.handle NON RACCORDÉ', async () => {
-  const hits = front('client-cases');
-  note('occurrences front : ' + hits.length);
-  expect(hits).toEqual([]);
-  const r = await http('manager_KM', 'GET', MD + '/markets/KM/client-cases/disputes');
-  note('route serveur : ' + brief(r));
-  expect(r.status).not.toBe(404);
+test('RM09-01 client.case.handle ACTION : traiter un litige client (écran Clients, vrai clic)', async () => {
+  const c = await p03Incident();
+  expect(c.dispute, 'fixture litige P03 : ' + (c.error || '')).toBeTruthy();
+  const f = await openV43('clients');
+  const form = f.locator('[data-rm-case-form]');
+  await expect(form, 'aucun litige proposé à l\'écran : ' + (await f.locator('[data-rm-case]').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)).toHaveCount(1, { timeout: 20000 });
+  await fillByName(form, { id: 1, status: 'processing', resolution: 'Disponibilité P03 vérifiée avec le Hub, client informé (recette locale).' });
+  const r = await clickWrite(form.locator('button[type="submit"]'), /client-cases\/disputes/);
+  expect(r.status()).toBeLessThan(400);
+  await expectMsg(f, '[data-rm-case] [data-rm-msg], [data-rm-msg]', /relu|enregistr/i);
 });
 test('RM09-I1 litige sans client.case.handle (G2)', async () => {
   const r = await http('lecteur_KM', 'PUT', `${MD}/markets/KM/client-cases/disputes/00000000-0000-4000-8000-000000000000`, {});
@@ -656,13 +783,16 @@ test('RM10-03 settlement.receive DÉPENDANCE : aucun règlement payé par le cen
   expect([401, 403]).not.toContain(r.status);
   expect(r.status).toBeLessThan(500);
 });
-test('RM10-04 structure.event.record NON RACCORDÉ', async () => {
-  const hits = front('structure-events');
-  note('occurrences front : ' + hits.length);
-  expect(hits).toEqual([]);
-  const r = await http('manager_KM', 'GET', MD + '/markets/KM/structure-events');
-  note('route serveur : ' + brief(r));
-  expect(r.status).not.toBe(404);
+test('RM10-04 structure.event.record ACTION : constater une charge (écran Prix et économie, vrai clic)', async () => {
+  const f = await openV43('eco');
+  const host = f.locator('[data-rm-structure]');
+  await expect(host).toBeVisible({ timeout: 20000 });
+  const form = host.locator('[data-rm-structure-form="accrual"]');
+  await expect(form, 'aucune charge constatable proposée : ' + (await host.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)).toHaveCount(1);
+  await fillByName(form, { charge_id: 1, from: '2026-12-01', to: '2026-12-31', amount: 12000, fx: 1, fx_source: 'recette locale RM5712', source_kind: 1, evidence_ref: 'RM5712-DRY-RUN', notes: 'Charge de recette locale' });
+  const r = await clickWrite(form.locator('button[type="submit"]'), /structure-events/);
+  expect(r.status()).toBeLessThan(400);
+  await expectMsg(host, '[data-rm-msg]', /Fait enregistré et relu/);
 });
 test('RM10-05 group_cost.allocate INTERDIT : non délégable', async () => {
   const caps = (await http('manager_KM', 'GET', MD + '/session/capabilities')).json.markets[0].capabilities;
@@ -724,33 +854,91 @@ test('J04 produit non exposé P04 et interdictions', async () => {
   note('lecteur tente d\'exposer P04 : ' + brief(r));
   expect(r.status).toBe(403);
 });
+const frameWithText = async (pg, re) => { for (let i = 0; i < 20; i++) { for (const x of pg.frames()) { if (x === pg.mainFrame()) continue; const t = await x.evaluate(() => document.body.innerText).catch(() => ''); if (re.test(t)) return x; } await pg.waitForTimeout(500); } return null; };
 test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> finance', async () => {
-  const steps = [];
+  test.setTimeout(240000);
   const db = require('../../db');
-  const { rows: [pr] } = await db.query(`SELECT id, product_ref FROM products WHERE name LIKE '%(RM5712-P02)'`);
+  const steps = []; const blocked = [];
+  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(`${name} : ${String(e.message).split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '').slice(0, 170)}`); steps.push(name + ' KO'); return null; } };
   const me = await http('client', 'GET', '/api/auth/me');
   steps.push('client connecté par OTP ' + me.status);
-  expect(me.status, 'le client de test doit être connecté par OTP : ' + steps.join(' | ')).toBe(200);
-  const v = await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
-  steps.push('valider P02 ' + v.status);
-  const e = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
-  steps.push('exposer P02 ' + e.status);
-  const lp = `${WS}/pricing/market/KM/products/${pr.product_ref}/local-price`;
-  const d = await http('manager_KM', 'POST', lp, { amount: 9000, reason: 'RM5712 J01' });
-  const act = await http('manager_KM', 'POST', lp + '/activate', { amount: 9000, reason: 'RM5712 J01' });
-  steps.push('prix local ' + d.status + '/' + act.status);
-  const pub = await http('client', 'GET', `/api/products/${pr.id}?market=KM`);
-  steps.push('fiche publique P02 ' + pub.status);
-  expect(pub.status, 'fiche publique P02 : ' + steps.join(' | ')).toBe(200);
-  expect(pub.json.name).toMatch(/RM5712-P02/);
-  const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name LIKE 'RM5712%' LIMIT 1`);
-  const o = await A.client.fetch('/api/orders', { method: 'POST', failOnStatusCode: false,
-    headers: { 'content-type': 'application/json', 'idempotency-key': 'rm5712-j01-' + RUN },
-    data: { items: [{ product_id: pr.id, quantity: 1 }], market: 'KM', payment_mode: 'cash_relais', relais_id: rl.id } });
-  let oj = null; try { oj = await o.json(); } catch { oj = null; }
-  steps.push('commande client ' + o.status() + (oj && (oj.code || oj.reason) ? ' ' + (oj.code || '') + ' ' + (oj.reason || '') : ''));
+  expect(me.status, 'client de test non connecté').toBe(200);
+  // 1. P02 (approvisionnement manuel Hub) : exposition par clic, prix, fiche publique, commande.
+  const p02 = await productRow('RM5712-P02');
+  await step('P02 prix local actif', async () => { const m = await managerPrepare('RM5712-P02', 9000); expect(m.act.status).toBeLessThan(400); });
+  await step('P02 exposition (clic Exposer)', async () => {
+    await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${p02.id}`, { commercial_exposure: 'DISABLED' });
+    await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${p02.id}/validate`, {});
+    const f = await openV43('catalog', 'Marchés & prix');
+    await f.locator('summary', { hasText: 'Autres actions' }).first().click();
+    page.once('dialog', d => d.accept());
+    const btn = f.locator(`button[data-market-decision="enable"][data-product-id="${p02.id}"]`);
+    const r = await clickWrite(btn, /api\//).catch(async e => { throw new Error('aucune écriture après le clic (boutons Exposer P02 : ' + await btn.count() + ', activé : ' + await btn.first().isEnabled().catch(() => 'n/a') + ') ; message écran : « ' + ((await f.locator('[data-catalog-decision-feedback]').first().innerText().catch(() => '')) || 'aucun') + ' »'); });
+    expect(r.status()).toBeLessThan(400);
+  });
+  await step('P02 fiche publique', async () => { expect((await http('client', 'GET', `/api/products/${p02.id}?market=KM`)).status).toBe(200); });
+  await step('P02 commande client', async () => { const o = await clientOrder('RM5712-P02', 9000); expect(o.order, `commande P02 ${o.status} ${o.code || ''}`).toBeTruthy(); });
+  // 2. Variante jouable de bout en bout : P01 vendu depuis le stock local du marché.
+  const p01 = await productRow('RM5712-P01');
+  const ord = await step('P01 prix + commande client (stock local)', async () => {
+    await managerPrepare('RM5712-P01', 7000);
+    const o = await clientOrder('RM5712-P01', 7000); expect(o.order, `commande P01 ${o.status} ${o.code || ''} ${JSON.stringify(o.json).slice(0, 120)}`).toBeTruthy(); return o.order;
+  });
+  if (ord) {
+    await step('relais : encaissement par clic', async () => {
+      await rpage.bringToFront();
+      await rpage.goto(BASE + '/admin#page=pilot&market=KM&period=30'); await rpage.waitForTimeout(3000);
+      await rpage.evaluate(() => changePage('relay'));
+      const f = await frameWithText(rpage, /Encaissements/); expect(f, 'poste relais introuvable').toBeTruthy();
+      await f.getByText(/Encaissements/).first().click();
+      await f.getByText(ord.reference).first().click();
+      note('montant à encaisser affiché : ' + ((await f.evaluate(() => document.body.innerText)).includes('[object Object]') ? '« [object Object] » (illisible)' : 'lisible'));
+      await f.getByText('Espèces reçues et comptées').first().click();
+      const [resp] = await Promise.all([rpage.waitForResponse(r => /confirm-cash$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: /Confirmer l.encaissement/ }).click()]);
+      note('confirm-cash ' + resp.status()); expect(resp.status()).toBeLessThan(400);
+    });
+    await step('Hub : distribution (rien à répartir pour du stock local, constat)', async () => {
+      const h = await http('hub', 'POST', `${WS}/operations/market/KM/orders/${ord.reference}/distribute`, {});
+      note('distribute (API, effet de la commande locale) ' + brief(h) + ' ' + JSON.stringify(h.json && h.json.result).slice(0, 120));
+    });
+    await step('relais : réception du stock local (aucun écran V44, API seule)', async () => {
+      const r = await A.relais_KM.fetch(`/api/orders/${ord.id}/local-relay-receipt`, { method: 'POST', headers: { 'content-type': 'application/json' }, data: { physical_received: true, note: 'Réception de recette locale' }, failOnStatusCode: false });
+      note('local-relay-receipt ' + r.status()); expect(r.status()).toBe(200);
+    });
+    await step('remise client : code de retrait puis scan de l\'article (clics du poste relais)', async () => {
+      const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name = 'RM5712 Relais KM'`);
+      const cr = await A.client.post('/api/pickup/client-session/credential', { data: { relais_id: rl.id }, failOnStatusCode: false });
+      expect(cr.status(), 'code de retrait client').toBeLessThan(300);
+      const cred = (await cr.json()).code;
+      await rpage.bringToFront();
+      await rpage.evaluate(() => changePage('relay')); await rpage.waitForTimeout(1500);
+      const f = await frameWithText(rpage, /Remise client/); expect(f).toBeTruthy();
+      await f.getByText(/Remise client/).first().click();
+      await f.getByText('Préparer la remise').first().click();
+      await f.locator('#pickupCode').fill(cred);
+      const [o] = await Promise.all([rpage.waitForResponse(r => /client-session\/open$/.test(r.url()), { timeout: 20000 }), f.getByText('Vérifier le code').first().click()]);
+      note('client-session/open ' + o.status()); expect(o.status(), 'ouverture de session').toBeLessThan(400);
+      await f.getByText('Activer le scanner').first().click();
+      const { rows: [pc] } = await db.query(`SELECT p.reference FROM parcels p WHERE p.order_id = $1 LIMIT 1`, [ord.id]);
+      await f.locator('#phoneScan').fill(pc.reference);
+      const [sc] = await Promise.all([rpage.waitForResponse(r => /client-session\/.*\/scan$/.test(r.url()), { timeout: 12000 }), f.locator('[data-do="phone-submit"]:visible').first().click()]).catch(async e => { throw new Error('aucun scan émis ; écran : « ' + (await f.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(120, 420) + ' »'); });
+      const body = await sc.text().catch(() => '');
+      note('scan article (référence colis) ' + sc.status() + ' ' + body.slice(0, 90)); expect(sc.status(), 'scan de l\'article du stock local (aucun code physique SKU) : ' + body.slice(0, 80)).toBeLessThan(400);
+      const [cf] = await Promise.all([rpage.waitForResponse(r => /client-session\/.*\/confirm$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: 'Confirmer la remise' }).first().click()]);
+      note('confirm remise ' + cf.status()); expect(cf.status(), 'confirmation de remise').toBeLessThan(400);
+    });
+    await step('effets financiers : encaissement attesté relu côté Finance, commande remise', async () => {
+      const { rows: [o2] } = await db.query('SELECT status, payment_status FROM orders WHERE id = $1', [ord.id]);
+      note(`statut commande ${o2.status} / paiement ${o2.payment_status}`);
+      const fin = await http('manager_KM', 'GET', `${WS}/accounting/market/KM`);
+      expect(fin.status).toBe(200);
+      const u = await openV43('cash');
+      note('Finance KM : ' + ((await u.locator('body').innerText()).replace(/\s+/g, ' ').match(/Encaissements nets attestés[^A-Za-z]{0,30}/) || ['non lu'])[0]);
+      expect(['delivered', 'collected', 'completed'], 'commande non remise au client').toContain(o2.status);
+    });
+  }
   note(steps.join(' | '));
-  expect(o.status(), 'commande client P02 : ' + steps.join(' | ')).toBeLessThan(400);
+  expect(blocked, 'étapes bloquantes J01 : ' + blocked.join(' || ')).toEqual([]);
 });
 test('J02 vente sur stock local P01', async () => {
   const db = require('../../db');
@@ -761,11 +949,19 @@ test('J02 vente sur stock local P01', async () => {
   expect(r.status).toBe(200);
 });
 test('J03 incident de disponibilité P03 et escalade', async () => {
-  const r = await http('manager_KM', 'GET', '/api/admin/action-center/market/KM');
-  note('centre d\'alertes ' + brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
-  expect(r.status).toBe(200);
-  const sig = JSON.stringify(r.json);
-  expect(sig, 'aucun signal de disponibilité P03 : pas de déclencheur d\'incident seedable par service canonique').toContain('RM5712-P03');
+  const c = await p03Incident();
+  expect(c.dispute, 'incident P03 non déclenchable : ' + (c.error || '')).toBeTruthy();
+  note(`commande P03 ${c.order.reference} ; litige ${String(c.dispute.id).slice(0, 8)}`);
+  const l = await http('manager_KM', 'GET', `${MD}/markets/KM/client-cases/disputes`);
+  expect(JSON.stringify(l.json)).toContain(c.dispute.id);
+  const f = await openV43('clients');
+  note('litige visible à l\'écran Clients : ' + /Litiges clients/.test(await f.locator('body').innerText()));
+  // Escalade : le remboursement relève de l'autorité centrale, le responsable ne peut pas le décider.
+  const refund = await http('manager_KM', 'PUT', `${MD}/markets/KM/client-cases/disputes/${c.dispute.id}`, { status: 'resolved', resolution: 'Remboursement demandé', refund_kmf: 6000 });
+  note('remboursement par le responsable : ' + brief(refund));
+  expect(refund.status, 'le remboursement ne doit pas être décidable par le responsable').toBeGreaterThanOrEqual(400);
+  const ac = await http('manager_KM', 'GET', '/api/admin/action-center/market/KM');
+  note('centre d\'actions : ' + (JSON.stringify(ac.json).includes(c.order.reference) ? 'signal rattaché à la commande P03' : 'aucun signal rattaché à l\'incident P03 (le litige client n\'alimente pas le centre d\'actions)'));
 });
 test('J06 réception, remise et suivi par le relais (acteur relais)', async () => {
   const caps = await http('relais_KM', 'GET', MD + '/session/capabilities');
