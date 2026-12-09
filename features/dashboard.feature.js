@@ -573,6 +573,7 @@ module.exports = {
       'dashboards/v43/v43-data.js',
       'dashboards/v44/bridge/r0.js',
       'dashboards/v44/bridge/mobile.js',
+      'dashboards/v44/bridge/transaction-forms.css',
       'dashboards/v44/bridge/customs.js',
       'dashboards/v44/bridge/transport.js',
       'dashboards/v44/bridge/relay.js',
