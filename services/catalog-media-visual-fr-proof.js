@@ -5,6 +5,8 @@
  * @layer         service
  * @owner         catalog
  * @purpose       Pure provider-independent validation of reviewed source-image text and French customer presentation.
+ * @db-read       sourcing_candidates
+ * @db-write      none
  * @impact-areas  catalog, sourcing
  */
 'use strict';
