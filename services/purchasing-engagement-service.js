@@ -1128,39 +1128,7 @@ async function g6SupplierSimulation(client, po, body, { allowCentralHubMultiSell
     throw fail(409, 'G6_SUPPLIER_SIMULATION_DECLARATION_REQUIRED',
       'Une commande G6 requiert une preuve fournisseur explicitement SIMULATED / STAGING ONLY ; une commande réelle ne peut pas utiliser cette voie');
   }
-  // KOMERCE_LOCAL_M06_SINGLE_PO: temporary Windows lab-only exception, never commit this patch.
-  let localM06 = false;
-  if (isSimulated && isG6 && !fixtureRun && allowCentralHubMultiSeller &&
-      process.env.NODE_ENV === 'test' && process.env.KOMERCE_ENV === 'test' &&
-      process.env.KOMERCE_LOCAL_M06 === '1' && process.env.KOMERCE_LOCAL_V44 === '1' &&
-      !Object.keys(process.env).some(k => k.startsWith('RAILWAY_')) &&
-      process.env.FRONTEND_URL === 'http://127.0.0.1:3917' &&
-      process.env.PORT === '3917' && process.env.KOMERCE_DISABLE_CRONS === 'true' &&
-      po.id === '61827ab8-dba3-40a1-8a6d-a3e84c0ab9ef' && po.status === 'notified' &&
-      po.trigger_mode === 'manual' && rows.length === 1 && rows[0].reference === 'KUUIL5C' &&
-      body.simulated === true && typeof body.purchase_proof_ref === 'string' &&
-      body.purchase_proof_ref.startsWith('SIMULATED-LOCAL-M06-') &&
-      Array.isArray(body.executions) && body.executions.length === 2 &&
-      body.executions.every(e => typeof e?.proof_ref === 'string' && e.proof_ref.startsWith('SIMULATED-LOCAL-M06-') &&
-        typeof e.seller_label === 'string' && e.seller_label.startsWith('SIMULATED-LOCAL-M06-'))) {
-    try {
-      const target = new URL(process.env.DATABASE_URL);
-      const nodePath = process.execPath.replace(/\\/g, '/').toLowerCase();
-      const guard = require.resolve('D:/Komerce/Recette/cache/v44-local/network-guard.cjs');
-      if (nodePath === 'd:/komerce/recette/runtime/node.exe' && require.cache[guard] &&
-          target.protocol === 'postgresql:' && target.hostname === '127.0.0.1' &&
-          target.port === '5433' && target.pathname === '/komerce_m06_test' &&
-          target.username === 'postgres' && !target.search && !target.hash) {
-        const { rows: [t] } = await client.query('SELECT current_database() AS name, host(inet_server_addr()) AS host, inet_server_port() AS port');
-        const fp = await require('./target-identity').computeDbFingerprint(client);
-        const { rows: [s] } = await client.query('SELECT system_key FROM suppliers WHERE id=$1', [po.supplier_id]);
-        localM06 = t?.name === 'komerce_m06_test' && t.host === '127.0.0.1' && Number(t.port) === 5433 &&
-          fp.fingerprint === '21d8359f5f19d11ab89f9e24' && s?.system_key === 'central_hub';
-      }
-    } catch (_) { localM06 = false; }
-    if (localM06) console.log('LOCAL_M06_SINGLE_PO_GUARD_PASS');
-  }
-  if (isSimulated && ((process.env.KOMERCE_ENV !== 'staging' && !localM06) || po.trigger_mode === 'auto' || body.simulated !== true || (fixtureRun && po.trigger_mode !== 'manual'))) {
+  if (isSimulated && (process.env.KOMERCE_ENV !== 'staging' || po.trigger_mode === 'auto' || body.simulated !== true || (fixtureRun && po.trigger_mode !== 'manual'))) {
     throw fail(403, 'G6_SUPPLIER_SIMULATION_STAGING_ONLY', 'Simulation fournisseur autorisée uniquement en staging, sur PO manuelle');
   }
   if (isG6 && allowCentralHubMultiSeller && po.trigger_mode === 'manual' &&
