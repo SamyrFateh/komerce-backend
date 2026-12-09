@@ -13186,6 +13186,48 @@
       {
         "feature": "infrastructure",
         "category": "scripts",
+        "declared": "scripts/lab/external-mocks/index.js",
+        "resolvedPath": "scripts/lab/external-mocks/index.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lab/external-mocks/core.js",
+        "resolvedPath": "scripts/lab/external-mocks/core.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lab/external-mocks/guard.js",
+        "resolvedPath": "scripts/lab/external-mocks/guard.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lab/external-mocks/hosts.js",
+        "resolvedPath": "scripts/lab/external-mocks/hosts.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lab/external-mocks/fixtures.js",
+        "resolvedPath": "scripts/lab/external-mocks/fixtures.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
+        "declared": "scripts/lab/external-mocks/handlers.js",
+        "resolvedPath": "scripts/lab/external-mocks/handlers.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "scripts",
         "declared": "scripts/e2e-impact-scope.js",
         "resolvedPath": "scripts/e2e-impact-scope.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -14322,6 +14364,13 @@
         "category": "config",
         "declared": "railway.toml",
         "resolvedPath": "railway.toml",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "infrastructure",
+        "category": "tests",
+        "declared": "tests/unit/lab-external-mocks.test.js",
+        "resolvedPath": "tests/unit/lab-external-mocks.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44501,6 +44550,10 @@
                 "targetFile": "services/supplier-payment-settlement-service.js"
               },
               {
+                "sourceFileId": "tests/unit/lab-external-mocks.test.js",
+                "targetFile": "services/suppliers/http-timeout.js"
+              },
+              {
                 "sourceFileId": "tests/integration/o9-1-critical-runtime-proofs.test.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               }
@@ -55206,7 +55259,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2673
+        "filesObserved": 2680
       },
       "boutique": {
         "filesObserved": 221,
@@ -59839,7 +59892,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> purchasing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 5 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 6 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",

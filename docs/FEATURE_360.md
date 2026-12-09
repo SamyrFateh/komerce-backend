@@ -1008,7 +1008,7 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 408 fichier(s) déclaré(s)
+**Implementation** : 415 fichier(s) déclaré(s)
   - assets : 33
   - bootstrap : 10
   - ci : 27
@@ -1018,9 +1018,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
   - middleware : 7
   - migrations : 9
   - routes : 1
-  - scripts : 115
+  - scripts : 121
   - services : 3
-  - tests : 108
+  - tests : 109
   - utils : 5
   - validators : 1
 
