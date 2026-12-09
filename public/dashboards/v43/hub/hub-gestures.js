@@ -215,11 +215,15 @@
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */
   function configure(d) { deps = d; activeScan = null; }
+  /** Responsable de marché (H.exec, issu des capabilities effectives) : seuls les gestes d'expédition, et seulement sur un marché où `execution.parcel.ship` est détenue. */
+  const SHIP = new Set(['new-box', 'scan-unit', 'add-unit', 'scan-remove', 'remove-unit', 'verify-box', 'seal', 'shipment-open', 'shipment-attach', 'shipment-detach', 'identify-box', 'release-box']);
+  const marketOfUrl = url => (/\/market\/([^/]+)\//.exec(String(url)) || [])[1];
   async function run(a, id, b, c) {
     if (!deps) return c.tell('Geste indisponible : module non initialisé.', true);
     const H = deps.hub();
     const gate = GATE[a];
     if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
+    if (H.exec && (!SHIP.has(a) || !H.exec.ship.length)) return c.tell('Geste non délégué à ce responsable de marché.', true);
     if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
     if (busy||deps.otherBusy?.()) return c.tell('Un envoi est déjà en cours.', true);
     busy = true; if (b) b.disabled = true;
@@ -228,6 +232,7 @@
       let reqs;
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
       let written = false;
+      if (H.exec && reqs.some(r => !H.exec.ship.includes(marketOfUrl(r.url)))) return c.tell('Marché hors des droits délégués (expédition).', true);
       for (const r of reqs) {
         const res = await deps.W.run(deps.send, r);
         if (!res.ok) {
