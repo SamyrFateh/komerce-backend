@@ -1,0 +1,129 @@
+/* V44 bridge: presentation of existing canonical transaction controls only.
+ * No hidden state, field attributes, handlers, or request contracts are changed.
+ * Keep the frozen mockup and standalone V43 workspaces untouched. */
+[data-v44-transaction-forms] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-v44-transaction-forms] > :not([data-wform]),
+[data-v44-transaction-forms] > [data-wform="readJourney"] {
+  grid-column: 1 / -1;
+}
+[data-v44-transaction-forms] > [data-wform] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 16px;
+  border: 1px solid var(--km-color-line, #dfe5ec);
+  border-radius: var(--km-radius-8, 8px);
+  background: var(--km-color-surface, #fff);
+}
+[data-v44-transaction-forms] [data-wform] > h3 {
+  margin: 0 0 12px;
+  font-size: var(--km-font-15, 15px);
+}
+[data-v44-transaction-forms] .v4-form,
+[data-v44-transaction-forms] [data-transition-fields]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+[data-v44-transaction-forms] [data-transition-fields] { grid-column: 1 / -1; }
+[data-v44-transaction-forms] .v4-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--km-color-ink, #182336);
+  font-size: var(--km-font-13, 13px);
+  font-weight: 600;
+}
+[data-v44-transaction-forms] .v4-form label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+[data-v44-transaction-forms] .v4-form :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--km-color-line, #dfe5ec);
+  border-radius: var(--km-radius-6, 6px);
+  background: var(--km-color-surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+[data-v44-transaction-forms] .v4-form input[readonly] {
+  background: var(--km-color-canvas, #f4f6f9);
+}
+[data-v44-transaction-forms] .v4-form > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+}
+[data-v44-transaction-forms] .v4-form > [data-w-out] {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+[data-v44-transaction-forms] .v4-form > [data-w-out]:not(:empty) {
+  padding: 8px 10px;
+  border: 1px solid var(--km-color-line, #dfe5ec);
+  border-radius: 6px;
+  background: var(--km-color-canvas, #f4f6f9);
+}
+[data-v44-transaction-forms] :focus-visible {
+  outline: 2px solid var(--km-color-accent, #195b95);
+  outline-offset: 2px;
+}
+[data-v44-transaction-forms] [aria-label="Manifeste des KomBox"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-v44-transaction-forms] [data-carrier-box] {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  [data-v44-transaction-forms] { grid-template-columns: minmax(0, 1fr); }
+  [data-v44-transaction-forms] .v4-form,
+  [data-v44-transaction-forms] [data-transition-fields]:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-v44-transaction-forms] .v4-form :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea, button) {
+    min-height: 44px;
+  }
+}
+/* Canonical purchase CSS is loaded unchanged in the live Hub iframe.
+ * The available width is the dossier column, not the full viewport. */
+[data-purchasing-po] .kmc-purchasing-confirm,
+[data-purchasing-po] .kmc-purchase-allocations,
+[data-purchasing-po] [data-purchase-allocation-rows] { min-width: 0; max-width: 100%; }
+[data-purchasing-po] .kmc-purchase-allocation {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  overflow-wrap: anywhere;
+}
+[data-purchasing-po] .kmc-purchase-allocation-field > :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 0;
+}
+[data-purchasing-po] .kmc-purchasing-confirm :is(button, input, select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
