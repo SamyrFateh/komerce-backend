@@ -25114,6 +25114,16 @@
               }
             ]
           },
+          "docs": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
+                "resolvedPath": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
           "middleware": {
             "count": 4,
             "files": [
@@ -25359,6 +25369,16 @@
               }
             ]
           },
+          "scripts": {
+            "count": 1,
+            "files": [
+              {
+                "declared": "scripts/recette/rm5712-partner-contract-check.js",
+                "resolvedPath": "scripts/recette/rm5712-partner-contract-check.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              }
+            ]
+          },
           "services": {
             "count": 25,
             "files": [
@@ -25490,7 +25510,7 @@
             ]
           },
           "tests": {
-            "count": 56,
+            "count": 57,
             "files": [
               {
                 "declared": "tests/e2e-api/market-delegation.authority-team-network.e2e.test.js",
@@ -25768,6 +25788,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/rm5712-partner-contract-check.test.js",
+                "resolvedPath": "tests/unit/rm5712-partner-contract-check.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/session-capabilities.test.js",
                 "resolvedPath": "tests/unit/session-capabilities.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -25775,7 +25800,7 @@
             ]
           }
         },
-        "totalFiles": 128,
+        "totalFiles": 131,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

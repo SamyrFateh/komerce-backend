@@ -13,9 +13,9 @@ This graph is generated from `@komerce-arch` and `@komerce-arch-lite` headers. D
 - Files without headers: 0
 - Files with misplaced headers (shebang/code before block): 0
 - Lite headers without owner: 0
-- Graph nodes: 2289
-- Edges: 11436
-- DB tables: 276
+- Graph nodes: 2290
+- Edges: 11450
+- DB tables: 277
 - Doctrines: 915
 - Impact areas: 215
 - Unresolved code edges: 1064

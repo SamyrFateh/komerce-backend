@@ -18071,6 +18071,20 @@
       },
       {
         "feature": "market-delegation",
+        "category": "scripts",
+        "declared": "scripts/recette/rm5712-partner-contract-check.js",
+        "resolvedPath": "scripts/recette/rm5712-partner-contract-check.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "docs",
+        "declared": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
+        "resolvedPath": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
         "category": "middleware",
         "declared": "middleware/deny-transitaire-hub.js",
         "resolvedPath": "middleware/deny-transitaire-hub.js",
@@ -18397,6 +18411,13 @@
         "declared": "routes/market-delegation-market-config.js",
         "resolvedPath": "routes/market-delegation-market-config.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "tests",
+        "declared": "tests/unit/rm5712-partner-contract-check.test.js",
+        "resolvedPath": "tests/unit/rm5712-partner-contract-check.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "market-delegation",
@@ -55693,7 +55714,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2706
+        "filesObserved": 2708
       },
       "boutique": {
         "filesObserved": 221,

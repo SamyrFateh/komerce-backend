@@ -20,9 +20,9 @@
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2289,
-    "edges": 11436,
-    "dbTables": 276,
+    "graphNodes": 2290,
+    "edges": 11450,
+    "dbTables": 277,
     "doctrines": 915,
     "impactAreas": 215,
     "unresolvedCodeEdges": 1064,
@@ -14633,7 +14633,10 @@
       "dbRead": [
         "cash_collections",
         "cash_deposit_allocations",
-        "cash_deposits"
+        "cash_deposits",
+        "cash_custody_provenance_edges",
+        "cash_custody_receipts",
+        "cash_custody_losses"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -27953,7 +27956,9 @@
         "services/order-checkout-service.js"
       ],
       "dbRead": [
-        "orders"
+        "orders",
+        "order_items",
+        "order_item_cost_imputations"
       ],
       "dbWrite": [
         "order_items",
@@ -31473,6 +31478,15 @@
       "dbRead": [
         "customs_shipment_parcels",
         "customs_shipments",
+        "international_shipments",
+        "international_shipment_hub_units",
+        "international_shipment_relay_receipts",
+        "international_shipment_charges",
+        "international_n1_reconciliations",
+        "customs_shipment_fees",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
         "order_item_cost_imputations",
         "order_item_real_cost_allocations",
         "order_items",
@@ -43924,6 +43938,11 @@
       "id": "db:cash_deposit_allocations",
       "type": "db-table",
       "table": "cash_deposit_allocations"
+    },
+    {
+      "id": "db:cash_custody_provenance_edges",
+      "type": "db-table",
+      "table": "cash_custody_provenance_edges"
     },
     {
       "id": "db:catalog_media",
@@ -72487,6 +72506,24 @@
     },
     {
       "from": "services/cash-order-provenance-readonly.js",
+      "to": "db:cash_custody_provenance_edges",
+      "type": "db-read",
+      "label": "cash_custody_provenance_edges"
+    },
+    {
+      "from": "services/cash-order-provenance-readonly.js",
+      "to": "db:cash_custody_receipts",
+      "type": "db-read",
+      "label": "cash_custody_receipts"
+    },
+    {
+      "from": "services/cash-order-provenance-readonly.js",
+      "to": "db:cash_custody_losses",
+      "type": "db-read",
+      "label": "cash_custody_losses"
+    },
+    {
+      "from": "services/cash-order-provenance-readonly.js",
       "to": "doctrine:final_cash_remittance_requires_attributable_proof",
       "type": "doctrine",
       "label": "final_cash_remittance_requires_attributable_proof"
@@ -95439,6 +95476,18 @@
     {
       "from": "services/order-checkout-persistence.js",
       "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/order-checkout-persistence.js",
+      "to": "db:order_item_cost_imputations",
+      "type": "db-read",
+      "label": "order_item_cost_imputations"
+    },
+    {
+      "from": "services/order-checkout-persistence.js",
+      "to": "db:order_items",
       "type": "db-write",
       "label": "order_items"
     },
@@ -101054,6 +101103,60 @@
       "to": "db:customs_shipments",
       "type": "db-read",
       "label": "customs_shipments"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:international_shipment_hub_units",
+      "type": "db-read",
+      "label": "international_shipment_hub_units"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:international_shipment_relay_receipts",
+      "type": "db-read",
+      "label": "international_shipment_relay_receipts"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:international_shipment_charges",
+      "type": "db-read",
+      "label": "international_shipment_charges"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:international_n1_reconciliations",
+      "type": "db-read",
+      "label": "international_n1_reconciliations"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:customs_shipment_fees",
+      "type": "db-read",
+      "label": "customs_shipment_fees"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:hub_physical_units",
+      "type": "db-read",
+      "label": "hub_physical_units"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:hub_box_effective_placements",
+      "type": "db-read",
+      "label": "hub_box_effective_placements"
+    },
+    {
+      "from": "services/pricing-maturity.js",
+      "to": "db:hub_purchase_allocations",
+      "type": "db-read",
+      "label": "hub_purchase_allocations"
     },
     {
       "from": "services/pricing-maturity.js",
@@ -134085,7 +134188,10 @@
       "dbRead": [
         "cash_collections",
         "cash_deposit_allocations",
-        "cash_deposits"
+        "cash_deposits",
+        "cash_custody_provenance_edges",
+        "cash_custody_receipts",
+        "cash_custody_losses"
       ],
       "dbWrite": [],
       "dbWriteVia": [],
@@ -134096,6 +134202,9 @@
       "impactAreas": [],
       "mustCheck": [
         "db:cash_collections",
+        "db:cash_custody_losses",
+        "db:cash_custody_provenance_edges",
+        "db:cash_custody_receipts",
         "db:cash_deposit_allocations",
         "db:cash_deposits",
         "doctrine:final_cash_remittance_requires_attributable_proof",
@@ -147790,7 +147899,9 @@
       ],
       "ownedFiles": [],
       "dbRead": [
-        "orders"
+        "orders",
+        "order_items",
+        "order_item_cost_imputations"
       ],
       "dbWrite": [
         "order_items",
@@ -147808,6 +147919,7 @@
         "local-stock"
       ],
       "mustCheck": [
+        "db:order_item_cost_imputations",
         "db:order_items",
         "db:order_status_history",
         "db:orders",
@@ -151338,6 +151450,15 @@
       "dbRead": [
         "customs_shipment_parcels",
         "customs_shipments",
+        "international_shipments",
+        "international_shipment_hub_units",
+        "international_shipment_relay_receipts",
+        "international_shipment_charges",
+        "international_n1_reconciliations",
+        "customs_shipment_fees",
+        "hub_physical_units",
+        "hub_box_effective_placements",
+        "hub_purchase_allocations",
         "order_item_cost_imputations",
         "order_item_real_cost_allocations",
         "order_items",
@@ -151359,8 +151480,17 @@
         "governance"
       ],
       "mustCheck": [
+        "db:customs_shipment_fees",
         "db:customs_shipment_parcels",
         "db:customs_shipments",
+        "db:hub_box_effective_placements",
+        "db:hub_physical_units",
+        "db:hub_purchase_allocations",
+        "db:international_n1_reconciliations",
+        "db:international_shipment_charges",
+        "db:international_shipment_hub_units",
+        "db:international_shipment_relay_receipts",
+        "db:international_shipments",
         "db:order_item_cost_imputations",
         "db:order_item_real_cost_allocations",
         "db:order_items",

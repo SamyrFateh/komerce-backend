@@ -1711,13 +1711,15 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 128 fichier(s) déclaré(s)
+**Implementation** : 131 fichier(s) déclaré(s)
   - config : 1
+  - docs : 1
   - middleware : 4
   - migrations : 24
   - routes : 18
+  - scripts : 1
   - services : 25
-  - tests : 56
+  - tests : 57
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="market-delegation"]_
 

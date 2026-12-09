@@ -142,6 +142,12 @@ module.exports = {
     config: [
       'config/market-delegation-capabilities.js',
     ],
+    scripts: [
+      'scripts/recette/rm5712-partner-contract-check.js',
+    ],
+    docs: [
+      'docs/recette/RM5712_PARTNER_SEED_CONTRACT.json',
+    ],
     middleware: [
       'middleware/deny-transitaire-hub.js',
       'middleware/require-market-delegated-role.js',
@@ -196,6 +202,7 @@ module.exports = {
       'routes/market-delegation-market-config.js',
     ],
     tests: [
+      'tests/unit/rm5712-partner-contract-check.test.js',
       'tests/unit/provision-market-operator.test.js',
       'tests/unit/market-operator-provisioning.test.js',
       'tests/unit/market-delegation-p0.test.js',
