@@ -155,7 +155,7 @@ jobs:
               report.requests.push({role,path:u.pathname,status});
               if(status>=400)report.failures.push({role,code:'HTTP_ERROR',path:u.pathname,status});
             });
-            await page.route('**/*',async route=>{
+            await ctx.route('**/*',async route=>{
               const request=route.request(),url=new URL(request.url());
               if(!['GET','HEAD','OPTIONS'].includes(request.method())) {
                 report.failures.push({role,code:'BROWSER_WRITE_BLOCKED',method:request.method(),path:url.pathname});
@@ -224,7 +224,7 @@ jobs:
                     const raw=el.getAttribute('href');
                     try{
                       const u=new URL(raw,document.baseURI);
-                      return {path:u.pathname,scheme:u.protocol,sameOrigin:u.origin===location.origin,fragmentOnly:raw.startsWith('#')};
+                      return {path:u.pathname,scheme:u.protocol,sameOrigin:u.origin===new URL(document.baseURI).origin,fragmentOnly:raw.startsWith('#'),hasQuery:!!u.search};
                     }catch{return {invalid:true};}
                   });
                   const controls=[...main.querySelectorAll('form input,form select,form textarea,form button,.v4-form input,.v4-form select,.v4-form button')].filter(visible).map(el=>{
@@ -232,17 +232,31 @@ jobs:
                     return {width:Math.round(r.width),height:Math.round(r.height),type:el.type||el.tagName.toLowerCase()};
                   });
                   return {path:location.pathname,body:main.innerText.trim().length,
-                    pending:/En cours de raccordement|Poste Expéditions indisponible/.test(main.innerText),
+                    pending:[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
                     anchors,controls};
                 });
                 docs.push(data);
               }catch{report.unproven.push({role,target,width,code:'VISIBLE_FRAME_NOT_INSPECTABLE'});}
             }
+            const safeHtmlRoutes=new Set(['/admin','/admin/pilotage','/admin/commerce','/admin/operations','/admin/orders','/admin/clients','/admin/action-center','/admin/finance','/admin/workspaces/operations','/admin/workspaces/shipping-customs','/admin/workspaces/catalog','/admin/workspaces/accounting','/admin/workspaces/sourcing','/admin/workspaces/purchasing','/admin/workspaces/pricing','/admin/hub','/admin/relais-live']);
             for(const doc of docs){
               if(!doc.body)report.failures.push({role,target,width,code:'EMPTY_VISIBLE_SURFACE',path:doc.path});
               if(doc.pending)report.failures.push({role,target,width,code:'UNCONNECTED_SURFACE',path:doc.path});
+              if(width<768)for(const control of doc.controls)if(!['checkbox','radio','hidden'].includes(control.type)&&(control.height<44||control.width<44))report.failures.push({role,target,width,code:'FORM_TOUCH_TARGET_TOO_SMALL',path:doc.path,...control});
               for(const link of doc.anchors){
-                report.links.push({role,target,width,frame:doc.path,...link,verdict:link.invalid?'INVALID':'INVENTORIED_NOT_ACTIVATED'});
+                let verdict=link.invalid?'INVALID':'INVENTORIED_NOT_ACTIVATED';
+                if(link.sameOrigin&&!link.hasQuery&&!link.fragmentOnly&&safeHtmlRoutes.has(link.path)){
+                  let proof=report.links.find(r=>r.role===role&&r.path===link.path&&r.verdict==='HTTP_ROUTE_OK');
+                  if(!proof){
+                    const response=await page.request.get(link.path,{maxRedirects:0,timeout:8000});
+                    const status=response.status(),next=response.headers()['location'];
+                    const redirected=next?new URL(next,origin):null;
+                    if(status===200||([301,302,303,307,308].includes(status)&&redirected?.origin===origin&&safeHtmlRoutes.has(redirected.pathname)))proof={status};
+                    else report.failures.push({role,target,width,code:'LINK_HTTP_ERROR',path:link.path,status});
+                  }
+                  if(proof)verdict='HTTP_ROUTE_OK';
+                }
+                report.links.push({role,target,width,frame:doc.path,...link,verdict});
                 if(link.invalid||link.scheme==='javascript:')report.failures.push({role,target,width,code:'INVALID_LINK'});
               }
             }
@@ -262,7 +276,7 @@ jobs:
                 if(frame!==page.mainFrame()&&!(await (await frame.frameElement()).isVisible()))continue;
                 const rows=await frame.locator('[data-km-nav],.km-context-links button[onclick]').evaluateAll(nodes=>nodes
                   .filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!el.disabled)
-                  .map(el=>({key:el.getAttribute('data-km-nav')||/^changePage\\('([a-z]+)'\\)$/.exec(el.getAttribute('onclick')||'')?.[1],
+                  .map(el=>({key:el.getAttribute('data-km-nav')||/^changePage\('([a-z]+)'\)$/.exec(el.getAttribute('onclick')||'')?.[1],
                     hook:el.hasAttribute('data-km-nav')?'data':'context'})).filter(x=>x.key));
                 for(const row of rows)if(!candidates.some(c=>c.key===row.key&&c.hook===row.hook))candidates.push(row);
               }catch{report.unproven.push({role,source,width,code:'CONTEXT_LINK_INVENTORY_UNAVAILABLE'});}
@@ -318,15 +332,19 @@ jobs:
                     for(const target of inventory){
                       const name=role+'-'+width+'-'+target;
                       try{
+                        const requestStart=report.requests.length;
                         if(!(await select(page,groups,target,mobile)))throw Error('EXPECTED_DESTINATION_MISSING');
                         await assertDestination(page,role,target,width);
                         if(role==='agent_hub'&&target==='hub'||role==='agent_relais'&&target==='relay'){
                           const post=page.frameLocator('iframe[data-v44-mobile-post="'+target+'"]');
-                          await post.locator('#app').filter({hasText:/\\S/}).waitFor({state:'visible',timeout:12000});
+                          await post.locator('#app').filter({hasText:/\S/}).waitFor({state:'visible',timeout:12000});
                         }
                         await capture(page,name,{role,mobile,destination:target,width});
                         const docs=await inspectSurface(page,role,target,width);
-                        report.captures[report.captures.length-1].surfaces=docs;
+                        const entry=report.captures[report.captures.length-1];
+                        entry.surfaces=docs;
+                        entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
+                        if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
                         await contextLinks(page,caps,groups,role,target,width,mobile);
                         console.log('[CAPTURE] '+name);
                       }catch(e){report.failures.push({role,target,width,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,160)});console.log('[ROUGE] '+name);}
@@ -340,7 +358,7 @@ jobs:
             } finally {await browser.close();}
             const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
             for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.captures.some(item=>item.role==='admin'&&item.destination===key&&item.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_MISSING'});
-            report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Inventoried only unless existing safe navigation contract; do not infer transaction or API/PG parity from navigation.'});
+            report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
             report.coverage = {
               captured:[...captured].sort(),
               missing:expectedDestinations.filter(key=>!captured.has(key)),
