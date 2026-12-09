@@ -62,6 +62,8 @@ function evaluateStatus(recent, nowMs, t) {
  */
 async function recordCall(call, overrides = {}) {
   try {
+    // Tests : jamais de base reelle (les appelants instrumentes tournent dans de nombreuses suites).
+    if (!overrides.db && process.env.NODE_ENV === 'test') return { recorded: false };
     const d = { ...realDeps(), ...overrides };
     const { provider, operation, outcome } = call || {};
     if (!NAME_RE.test(String(provider)) || !NAME_RE.test(String(operation)) || !OUTCOMES.has(outcome)) return { recorded: false };

@@ -62,6 +62,9 @@ describe('comptage horaire', () => {
 });
 
 describe('echec d\'enregistrement non bloquant', () => {
+  test('en test, sans base injectee : aucun acces base reelle', async () => {
+    await expect(recordCall({ provider: 'cj', operation: 'auth', outcome: 'success', latencyMs: 1 })).resolves.toEqual({ recorded: false });
+  });
   test('une base en panne ne jette jamais', async () => {
     const db = { withTransaction: async () => { throw new Error('db down'); }, query: jest.fn() };
     await expect(recordCall({ provider: 'cj', operation: 'auth', outcome: 'success', latencyMs: 1 }, { db, getRuleNumber: rules, now: () => new Date(T0), log })).resolves.toEqual({ recorded: false });

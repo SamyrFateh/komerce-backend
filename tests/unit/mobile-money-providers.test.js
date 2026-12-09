@@ -503,3 +503,31 @@ describe('Lot A — jamais d\'effet double à l\'initiation', () => {
     } finally { jest.useRealTimers(); }
   });
 });
+
+describe('Sante prestataires — mesure passive des initiations', () => {
+  const record = jest.fn();
+  beforeEach(() => { record.mockReset(); jest.resetModules(); jest.doMock('../../services/provider-health-service', () => ({ recordCall: record })); });
+  afterEach(() => jest.dontMock('../../services/provider-health-service'));
+
+  test('MTN, Orange et KartaPay declarent provider et operation stables, sans donnee client', async () => {
+    const cases = [
+      ['mtn-momo-cg', 'mtn_momo', () => { process.env.MTN_MOMO_CG_BASE_URL = 'https://mtn.test'; process.env.MTN_MOMO_CG_SUBSCRIPTION_KEY = 'k'; process.env.MTN_MOMO_CG_API_USER = 'u'; process.env.MTN_MOMO_CG_API_KEY = 'a'; process.env.MTN_MOMO_CG_TARGET_ENVIRONMENT = 'mtncongo'; },
+        { orderReference: 'K-CG-9', amount: 1000, currency: 'XAF', msisdn: '+242061234567', callbackUrl: 'https://k.test/cb', idempotencyRef: '3f2b8c1e-5a7d-4c3e-9b10-0a1b2c3d4e5f' }],
+      ['orange-money-cm', 'orange_money', () => { process.env.ORANGE_MONEY_CM_CLIENT_ID = 'c'; process.env.ORANGE_MONEY_CM_CLIENT_SECRET = 's'; process.env.ORANGE_MONEY_CM_MERCHANT_KEY = 'm'; process.env.ORANGE_MONEY_CM_PAYMENT_URL = 'https://o.test/pay'; process.env.ORANGE_MONEY_CM_STATUS_URL = 'https://o.test/st'; },
+        { orderReference: 'K-1', amount: 1000, currency: 'XAF', callbackUrl: 'https://x/cb', returnUrl: 'https://x/r', cancelUrl: 'https://x/c' }],
+      ['kartapay-km', 'kartapay', () => { process.env.KOMERCE_ENV = 'staging'; process.env.KARTAPAY_ENV = 'staging'; process.env.KARTAPAY_CLIENT_ID = 'c'; process.env.KARTAPAY_CLIENT_SECRET = 's'; process.env.KARTAPAY_MERCHANT_ID = 'f66d217e-22be-4e8c-a461-bcf9a355190a'; process.env.KARTAPAY_WEBHOOK_SECRET = 'w'; },
+        { orderReference: 'K-2', amount: 1000, currency: 'KMF', returnUrl: 'https://x/r', cancelUrl: 'https://x/c' }],
+    ];
+    for (const [file, provider, configure, input] of cases) {
+      const mod = require(`../../services/mobile-money/${file}`);
+      configure();
+      const f = jest.fn(async () => response({ access_token: 'T', expires_in: 3600 }, 503));
+      await mod.initiate({ ...input, fetchImpl: f }).catch(() => {});
+      expect(record).toHaveBeenCalled();
+      const first = record.mock.calls[0][0];
+      expect(first).toMatchObject({ provider, operation: 'initiate', outcome: 'retry', errorKind: 'http_5xx' });
+      expect(JSON.stringify(record.mock.calls)).not.toMatch(/242061234567|K-CG-9|Bearer/);
+      record.mockReset();
+    }
+  });
+});

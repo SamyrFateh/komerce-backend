@@ -746,3 +746,20 @@ describe('captureOrder — jamais d\'effet double (Lot A)', () => {
     await expect(paypal.captureOrder('ORD-1')).rejects.toMatchObject({ status: 502 });
   });
 });
+
+describe('Sante prestataires — PayPal declare provider et operation', () => {
+  test('OAuth et appels API sont mesures sous des noms courts stables', async () => {
+    const record = jest.fn();
+    jest.resetModules();
+    jest.doMock('../../services/provider-health-service', () => ({ recordCall: record }));
+    const fresh = require('../../services/paypal-client');
+    fresh._resetTokenCacheForTests();
+    mockOAuthOnce();
+    mockFetchOnce({ id: 'ORDER-1', status: 'CREATED', links: [] });
+    await fresh.createOrder({ amountEur: 10, reference: 'REF-1' }).catch(() => {});
+    jest.dontMock('../../services/provider-health-service');
+    const ops = record.mock.calls.map((c) => [c[0].provider, c[0].operation, c[0].outcome]);
+    expect(ops).toEqual(expect.arrayContaining([['paypal', 'oauth_token', 'success'], ['paypal', 'api_write', 'success']]));
+    expect(JSON.stringify(record.mock.calls)).not.toMatch(/TEST-TOKEN|TEST_SECRET|REF-1/);
+  });
+});
