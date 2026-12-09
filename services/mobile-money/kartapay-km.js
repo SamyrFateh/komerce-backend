@@ -171,6 +171,11 @@ function deterministicClientIdForTests(orderReference) {
   return value;
 }
 
+function clientIdFromAttempt(attemptId) {
+  const hex = String(attemptId || '').replace(/-/g, '').toLowerCase();
+  return /^[0-9a-f]{32}$/.test(hex) ? hex : null;
+}
+
 function newClientId() {
   if (nextClientIdForTests) {
     const value = nextClientIdForTests;
@@ -197,12 +202,15 @@ function assertKmfAmount(amount, currency) {
   return numeric;
 }
 
-async function initiate({ orderReference, amount, currency, returnUrl, cancelUrl, fetchImpl: rawFetch = global.fetch }) {
+async function initiate({ orderReference, amount, currency, returnUrl, cancelUrl, idempotencyRef = null, fetchImpl: rawFetch = global.fetch }) {
   const fetchImpl = withTimeout(rawFetch);
   const c = config();
-  const token = await getAccessToken(fetchImpl);
+  // Échec d'authentification = aucune création possible : jamais « incertain ».
+  const token = await getAccessToken(fetchImpl).catch((err) => { err.phase = 'auth'; throw err; });
   const numericAmount = assertKmfAmount(amount, currency);
-  const clientId = newClientId();
+  // clientId dérivé de l'id de tentative (32 hex, même format qu'avant) : permet de retrouver la tentative
+  // par le webhook même si la réponse d'initiation est perdue.
+  const clientId = clientIdFromAttempt(idempotencyRef) || newClientId();
 
   const payload = {
     purchase: { total: { value: String(numericAmount), currency: 'KMF' } },
@@ -329,6 +337,7 @@ module.exports = {
   publicConfig,
   normalizeStatus,
   initiate,
+  clientIdFromAttempt,
   getStatus,
   getWebhookReference,
   verifyWebhook,
