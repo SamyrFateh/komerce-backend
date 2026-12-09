@@ -1123,3 +1123,9 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipments.planned_departure_at` (départ prévu saisi par Direction Hub/admin au stade `hub_ready`, audité par l'événement `planned_departure_set`) et `suppliers.hub_transit_hours` (délai fournisseur→Hub propre au fournisseur ; défaut dans `business_rules` PURCHASING_SUPPLIER_TO_HUB_DEFAULT_HOURS, marge Hub PURCHASING_HUB_MARGIN_HOURS). La migration étend aussi les contraintes `international_shipment_events` avec l'événement `planned_departure_set` (sans preuve exigée).
 <!-- /schema-pending -->
+
+<!-- schema-pending: provider_health_hourly, provider_health_state (migration 469, intended_migration_schema; non live avant déploiement) -->
+### Santé des prestataires externes (migration 469)
+
+`provider_health_hourly` : compteurs agrégés par heure, clé `(provider, operation, hour)`, colonnes `success_count`, `retry_count`, `definitive_count`, `refused_count` (refus métier 4xx, hors santé), `latency_ms_sum`, `call_count`. Jamais de corps, d'en-tête, d'URL ni de donnée personnelle ; `provider` et `operation` sont des noms courts `[a-z0-9_]`. `provider_health_state` : une ligne par prestataire, `status` (`green` / `orange` / `red`), `since` (change uniquement au changement d'état), `last_success_at`, `last_error_kind`, `recent` (derniers appels, horodatage et code d'issue seulement) et `red_alerted_at` (alerte unique par épisode rouge). Seuils dans `business_rules` (`PROVIDER_HEALTH_*`). Aucune FK, aucune donnée métier modifiée.
+<!-- /schema-pending -->
