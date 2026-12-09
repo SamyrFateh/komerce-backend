@@ -61,6 +61,7 @@ module.exports = {
       'utils/orderParcelLinkRules.js',
     ],
     services: [
+      'services/checkout-qualified-supplier-guard.js',
       'services/order-service.js',
       'services/order-delivery-wave-service.js',
       'services/order-read-authorization.js',
@@ -231,6 +232,7 @@ module.exports = {
   // services/purchasing-cancel-service.js, propriétaire du lifecycle PO.
   db: {
     tables: [
+      'suppliers: R',
       'customs_history: W',
       'disputes: W',
       'order_comments: W',

@@ -79,6 +79,8 @@ module.exports = {
 
   files: {
     services: [
+      'services/purchasing-qualified-confirmation.js',
+      'services/purchasing-qualified-manual-preflight.js',
       'services/suppliers/central-hub-supplier.js',
       'services/purchasing-order-detail.js',
       'services/purchasing-stage-notes.js',

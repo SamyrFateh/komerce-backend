@@ -1,6 +1,6 @@
 /** @komerce-arch-lite
  * @role payment-qualified-supplier-guard
- * @domain payments
+ * @domain payment
  * @layer service
  * @owner backend-core
  * @purpose Revalidation de la qualification avant paiement.
