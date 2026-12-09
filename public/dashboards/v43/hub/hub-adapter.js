@@ -10,9 +10,22 @@
   const ACTORS = Object.freeze({ admin: 'direction', agent_hub: 'amina', market_operator: 'amina' });
   // Consultation (aucun geste, même relié) pour l'admin central et le responsable marché, comme dans la maquette V43.
   const CONSULT = Object.freeze({ admin: true, agent_hub: false, market_operator: true });
+  // Responsable de marché : les gestes d'exécution ne viennent PAS du rôle mais des capabilities effectives par marché
+  // (session/capabilities -> markets[].capabilities). Aucune capability détenue sur un marché = consultation seule ici.
+  const EXEC = Object.freeze({ ship: 'execution.parcel.ship', distribute: 'execution.distribution.run', assign: 'execution.inventory.assign' });
+  function execution($caps) {
+    if ($caps.role !== 'market_operator') return null;
+    const held = {};
+    for (const [key, capability] of Object.entries(EXEC)) {
+      held[key] = [...new Set(($caps.markets || []).filter($m => ($m.capabilities || []).includes(capability)).map($m => $m.market_code))].sort();
+    }
+    return held;
+  }
   function context($caps) {
     const codes = [...new Set(($caps.markets || []).map($m => $m.market_code))].sort();
-    return { consultation: CONSULT[$caps.role] !== false, market: codes.length === 1 ? codes[0] : 'ALL' };
+    const exec = execution($caps);
+    const consultation = exec ? exec.ship.length === 0 : CONSULT[$caps.role] !== false;
+    return { consultation, market: codes.length === 1 ? codes[0] : 'ALL' };
   }
   // A supplier package can appear in several market dossiers. Join only by
   // the physical package ID and keep each market's quantity as a separate fact.
@@ -65,7 +78,7 @@
     // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
     const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;
     const rights = { po: $caps.role === 'admin' || ($caps.role === 'agent_hub' && $g?.purchase_commitment === true), commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
-    return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
+    return { canWrite: CONSULT[$caps.role] === false || (execution($caps)?.ship.length > 0), ...(execution($caps) ? { exec: execution($caps) } : {}), rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
   const BOARD_READERS=Object.freeze(['agent_relais','finance','sourcing','support']);
   const CONSULTATION_STAGES = ['po', 'supplier', 'reception', 'labels', 'cartons', 'departure', 'remaining'];
