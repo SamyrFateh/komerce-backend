@@ -48,7 +48,7 @@
  */
 
 jest.mock('../../middleware/auth', () => ({
-  authenticate: (req, res, next) => { req.user = req.user || { id: 'admin-1', role: 'admin', email: 'admin@komerce.test' }; next(); },
+  authenticate: (req, res, next) => { req.user = req.user || { id: '00000000-0000-4000-8000-000000000001', role: 'admin', email: 'admin@komerce.test' }; next(); },
   requireRole: (roles) => (req, res, next) => {
     if (!roles.includes(req.user?.role)) return res.status(403).json({ error: 'forbidden' });
     next();
@@ -140,7 +140,7 @@ beforeEach(() => {
   delete process.env.KOMERCE_ENV;
   delete process.env.ALLOW_FLUSH;
   delete process.env.ALLOW_SEED;
-  currentUser = { id: 'admin-1', role: 'admin', email: 'admin@komerce.test' };
+  currentUser = { id: '00000000-0000-4000-8000-000000000001', role: 'admin', email: 'admin@komerce.test' };
 
   app = express();
   app.use(express.json());
@@ -333,6 +333,9 @@ describe('admin/system — POST /reset', () => {
     expect(res.status).toBe(200);
     expect(res.body.reseeded).toContain('factory reset (re-seed manual requis)');
     expect(client.calls).toContain('DELETE FROM products');
+    expect(client.calls.indexOf('DELETE FROM supplier_offer_continuity_approvals')).toBeGreaterThan(client.calls.indexOf('BEGIN'));
+    expect(client.calls.indexOf('DELETE FROM products')).toBeGreaterThan(client.calls.indexOf('DELETE FROM supplier_offer_continuity_approvals'));
+    expect(res.body.deleted.supplier_offer_continuity_approvals).toBe(0);
     expect(client.calls).toContain('DELETE FROM relais');
     expect(client.calls).toContain('DELETE FROM partners');
     // mode === factory → pas de restock

@@ -35,3 +35,38 @@ describe('continuité sourcing : preuves et échéances', () => {
     expect(evaluateOfferContinuity(facts(overrides, normalized, approval))).toEqual({ state: STATE.SUSPENDED, reason, sellable: false, alert: true });
   });
 });
+
+
+describe('purge des approbations : frontière maintenance locale', () => {
+  const {purgeLocalFactoryApprovals}=require('../../services/sourcing-qualified-continuity-write');
+  const admin={id:'00000000-0000-0000-0000-000000000001',role:'admin'};
+  const previous={...process.env};
+  beforeEach(()=>{
+    process.env={...previous,NODE_ENV:'test',KOMERCE_ENV:'test'};
+    delete process.env.RAILWAY_ENVIRONMENT_ID;
+    delete process.env.RAILWAY_ENVIRONMENT_NAME;
+  });
+  afterEach(()=>{process.env={...previous};});
+  test('accepte le UUID historique PostgreSQL et ne supprime que les approbations',async()=>{
+    const query=jest.fn().mockResolvedValue({rowCount:2});
+    await expect(purgeLocalFactoryApprovals({query},{mode:'factory',actor:admin})).resolves.toBe(2);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith('DELETE FROM supplier_offer_continuity_approvals');
+  });
+  test.each([
+    [{KOMERCE_ENV:'production'},'factory',admin],
+    [{KOMERCE_ENV:'staging'},'factory',admin],
+    [{RAILWAY_ENVIRONMENT_ID:'remote'},'factory',admin],
+    [{RAILWAY_ENVIRONMENT_NAME:'remote'},'factory',admin],
+    [{},'orders',admin],
+    [{},'users',admin],
+    [{},'factory',{...admin,role:'sourcing'}],
+    [{},'factory',{role:'admin',id:'invalid'}],
+    [{},'factory',{role:'admin',id:'00000000-0000-0000-0000-000000000000'}],
+  ])('refus avant toute écriture : %j %s %j',async(env,mode,actor)=>{
+    Object.assign(process.env,env);
+    const query=jest.fn();
+    await expect(purgeLocalFactoryApprovals({query},{mode,actor})).rejects.toMatchObject({status:403});
+    expect(query).not.toHaveBeenCalled();
+  });
+});

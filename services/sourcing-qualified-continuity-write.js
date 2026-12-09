@@ -88,7 +88,10 @@ async function purgeLocalFactoryApprovals(client,{mode,actor}={}) {
  const {env}=require('../middleware/require-non-production').resolveRuntimeEnvironment();
  if(mode!=='factory'||actor?.role!=='admin'||!['development','test'].includes(env)||
     process.env.RAILWAY_ENVIRONMENT_ID||process.env.RAILWAY_ENVIRONMENT_NAME)throw fail('LOCAL_FACTORY_RESET_REQUIRED',403);
- actorId(actor);
+ // PostgreSQL uuid accepts legacy IDs (including the seeded local administrator).
+ // The authenticated maintenance actor need not have an RFC version/variant;
+ // keep the stricter actorId guard on offer policy and approval writes.
+ if(typeof actor.id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(actor.id)||actor.id==='00000000-0000-0000-0000-000000000000')throw fail('CONTINUITY_ACTOR_REQUIRED',403);
  const result=await client.query('DELETE FROM supplier_offer_continuity_approvals');
  return result.rowCount;
 }
