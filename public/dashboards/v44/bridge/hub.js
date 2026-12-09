@@ -269,10 +269,10 @@
         });
         for (const panel of [head, panels[1]]) {
           panel.r1Departure = name => {
-            const reference = name === 'shipment-open' ? field(head, '[data-c14-reference]').trim() : selected;
+            const reference = name === 'shipment-open' ? '' : selected;
             const code = field(panels[1], '[data-c14-scan]');
             return { market, reference, code, current: () => panel.isConnected && marketOK(market) &&
-              (name === 'shipment-open' ? field(head, '[data-c14-reference]').trim() === reference :
+              (name === 'shipment-open' ? true :
                 departures.get(market) === reference && field(panels[1], '[data-c14-scan]') === code) };
           };
         }
@@ -679,9 +679,10 @@
         }
       } catch (error) { return report(error.message, true); }
       if (name === 'shipment-open') {
-        const { market, reference } = contract.departure;
+        const { market } = contract.departure;
         contract.tell = (msg, error) => {
-          if (!error && S._hub.shipments.some(ship => ship.market === market && ship.reference === reference)) {
+          const reference = contract.generated;
+          if (!error && reference && S._hub.shipments.some(ship => ship.market === market && ship.reference === reference)) {
             departures.set(market, reference);
             const select = app.querySelector('[data-c14-select]');
             if (select && marketOK(market)) {

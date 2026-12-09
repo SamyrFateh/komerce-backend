@@ -66,7 +66,7 @@
   const boxUnfill = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/unfill'), moveBody(f, false));
   const boxClose = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/close'), { box_reference_scan: s(f.box_reference_scan), weight_kg: s(f.weight_kg) === '' ? s(f.weight_kg) : Number(s(f.weight_kg).replace(',', '.')) });
   const boxAdvance = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/advance'), { box_qr_scan: s(f.box_qr_scan), label_applied_confirmed: f.label_applied_confirmed === true, to_state: s(f.to_state) });
-  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), reference: s(f.reference) });
+  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), ...(s(f.reference) ? { reference: s(f.reference) } : {}) });
   const boxAttach = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/shipment'), { shipment_reference: s(f.shipment_reference) });
   const boxDetach = (m, unit) => post(ops(m, 'boxes/' + e(s(unit)) + '/detach'), {});
   /** Routes serveur existantes (garde execution.distribution.run / execution.inventory.assign) ; aucune nouvelle route. */
