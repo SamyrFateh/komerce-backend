@@ -1,0 +1,107 @@
+{
+  "description": "paypal nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/v1/oauth2/token",
+      "status": 200,
+      "body": {
+        "access_token": "lab-paypal-token",
+        "token_type": "Bearer",
+        "expires_in": 32400
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v2/checkout/orders",
+      "status": 201,
+      "body": {
+        "id": "LAB-PP-ORDER-{{seq}}",
+        "status": "CREATED",
+        "links": [
+          {
+            "rel": "approve",
+            "method": "GET",
+            "href": "https://pay.lab.invalid/approve"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "re:^/v2/checkout/orders/[^/]+/capture$",
+      "status": 201,
+      "body": {
+        "id": "{{path.3}}",
+        "status": "COMPLETED",
+        "payer": {
+          "email_address": "lab-payer@example.invalid",
+          "payer_id": "LABPAYER",
+          "name": {
+            "given_name": "Lab",
+            "surname": "Payer"
+          }
+        },
+        "purchase_units": [
+          {
+            "payments": {
+              "captures": [
+                {
+                  "id": "LAB-CAP-{{path.3}}",
+                  "status": "COMPLETED"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "re:^/v2/checkout/orders/[^/]+$",
+      "status": 200,
+      "body": {
+        "id": "{{path.3}}",
+        "status": "COMPLETED",
+        "payer": {
+          "email_address": "lab-payer@example.invalid",
+          "payer_id": "LABPAYER",
+          "name": {
+            "given_name": "Lab",
+            "surname": "Payer"
+          }
+        },
+        "purchase_units": [
+          {
+            "payments": {
+              "captures": [
+                {
+                  "id": "LAB-CAP-{{path.3}}",
+                  "status": "COMPLETED"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "re:^/v2/payments/captures/[^/]+/refund$",
+      "status": 201,
+      "body": {
+        "id": "LAB-PP-REFUND-{{seq}}",
+        "status": "COMPLETED"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v2/payments/refunds/*",
+      "status": 200,
+      "body": {
+        "id": "{{path.3}}",
+        "status": "COMPLETED"
+      }
+    }
+  ]
+}

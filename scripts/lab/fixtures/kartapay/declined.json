@@ -1,0 +1,11 @@
+{
+  "description": "kartapay : refus net",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/v1/payments/*",
+      "handler": "kartapay.getPaymentDeclined"
+    }
+  ]
+}

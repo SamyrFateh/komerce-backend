@@ -112,6 +112,7 @@ module.exports = {
       'migrations/307_market_central_collection_modes.sql',
       'migrations/169_mobile_money_foundation.sql',
       'migrations/171_kartapay_km_mobile_money.sql',
+      'migrations/467_mobile_money_uncertain_status.sql',
       'migrations/199_cash_confirmation_control.sql',
     ],
     boutique: [

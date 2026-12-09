@@ -16981,7 +16981,7 @@
             ]
           },
           "scripts": {
-            "count": 115,
+            "count": 121,
             "files": [
               {
                 "declared": ".claude/settings.json",
@@ -17364,6 +17364,36 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "scripts/lab/external-mocks/core.js",
+                "resolvedPath": "scripts/lab/external-mocks/core.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lab/external-mocks/fixtures.js",
+                "resolvedPath": "scripts/lab/external-mocks/fixtures.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lab/external-mocks/guard.js",
+                "resolvedPath": "scripts/lab/external-mocks/guard.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lab/external-mocks/handlers.js",
+                "resolvedPath": "scripts/lab/external-mocks/handlers.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lab/external-mocks/hosts.js",
+                "resolvedPath": "scripts/lab/external-mocks/hosts.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "scripts/lab/external-mocks/index.js",
+                "resolvedPath": "scripts/lab/external-mocks/index.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "scripts/lib/agent-context-handoff.js",
                 "resolvedPath": "scripts/lib/agent-context-handoff.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -17581,7 +17611,7 @@
             ]
           },
           "tests": {
-            "count": 108,
+            "count": 109,
             "files": [
               {
                 "declared": "tests/e2e-api/infrastructure.audit-logic-detectors.e2e.test.js",
@@ -17904,6 +17934,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/lab-external-mocks.test.js",
+                "resolvedPath": "tests/unit/lab-external-mocks.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/logger.test.js",
                 "resolvedPath": "tests/unit/logger.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -18166,7 +18201,7 @@
             ]
           }
         },
-        "totalFiles": 408,
+        "totalFiles": 415,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -29534,7 +29569,7 @@
             ]
           },
           "migrations": {
-            "count": 10,
+            "count": 11,
             "files": [
               {
                 "declared": "migrations/079_paypal_payment_mode.sql",
@@ -29584,6 +29619,11 @@
               {
                 "declared": "migrations/307_market_central_collection_modes.sql",
                 "resolvedPath": "migrations/307_market_central_collection_modes.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/467_mobile_money_uncertain_status.sql",
+                "resolvedPath": "migrations/467_mobile_money_uncertain_status.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -29989,7 +30029,7 @@
             ]
           }
         },
-        "totalFiles": 90,
+        "totalFiles": 91,
         "boutiqueManifest": "payment",
         "boutiqueFiles": {
           "count": 6,

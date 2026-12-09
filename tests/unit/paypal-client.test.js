@@ -700,3 +700,49 @@ describe('paypal-client — Lot A, branches manquantes', () => {
     });
   });
 });
+
+describe('captureOrder — jamais d\'effet double (Lot A)', () => {
+  const completed = {
+    id: 'ORD-1', status: 'COMPLETED',
+    purchase_units: [{ payments: { captures: [{ id: 'CAP-1', status: 'COMPLETED', amount: { value: '10.00', currency_code: 'EUR' } }] } }],
+  };
+
+  test('réponse perdue (5xx) : relit la commande, capture déjà faite -> récupérée sans seconde capture', async () => {
+    mockOAuthOnce();
+    mockFetchOnce({}, { status: 503 });
+    mockFetchOnce(completed);
+    const out = await paypal.captureOrder('ORD-1');
+    expect(out.purchase_units[0].payments.captures[0].id).toBe('CAP-1');
+    const captureCalls = global.fetch.mock.calls.filter(([u]) => /\/capture$/.test(u));
+    expect(captureCalls).toHaveLength(1);
+    expect(captureCalls[0][1].headers['PayPal-Request-Id']).toBe('capture-ORD-1');
+  });
+
+  test('pas de réponse : abandon à 15 s puis relecture ; non capturée -> erreur, aucune relance', async () => {
+    jest.useFakeTimers();
+    try {
+      mockOAuthOnce();
+      global.fetch.mockImplementationOnce(() => new Promise(() => {}));
+      mockFetchOnce({ id: 'ORD-1', status: 'APPROVED' });
+      const p = paypal.captureOrder('ORD-1');
+      const assertion = expect(p).rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT' });
+      await jest.advanceTimersByTimeAsync(15000);
+      await assertion;
+      expect(global.fetch.mock.calls.filter(([u]) => /\/capture$/.test(u))).toHaveLength(1);
+    } finally { jest.useRealTimers(); }
+  });
+
+  test('429 : refus net, pas de relecture ni de relance', async () => {
+    mockOAuthOnce();
+    mockFetchOnce({}, { status: 429 });
+    await expect(paypal.captureOrder('ORD-1')).rejects.toMatchObject({ status: 429 });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('5xx puis relecture elle-même en échec : erreur d\'origine propagée', async () => {
+    mockOAuthOnce();
+    mockFetchOnce({}, { status: 502 });
+    mockFetchOnce({}, { status: 502 });
+    await expect(paypal.captureOrder('ORD-1')).rejects.toMatchObject({ status: 502 });
+  });
+});

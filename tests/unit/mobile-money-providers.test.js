@@ -273,6 +273,19 @@ describe('KartaPay Comores adapter', () => {
     expect(kartapay.isConfigured()).toBe(false);
   });
 
+  test('KartaPay : clientId = id de tentative sans tirets', () => {
+    expect(kartapay.clientIdFromAttempt('11111111-1111-4111-8111-111111111111')).toBe('11111111111141118111111111111111');
+    expect(kartapay.clientIdFromAttempt('pas-un-uuid')).toBeNull();
+  });
+
+  test('KartaPay : échec du token => err.phase auth, aucun POST de création', async () => {
+    configureStaging();
+    const fetchImpl = jest.fn().mockRejectedValue(Object.assign(new Error('boom'), { code: 'ECONNRESET' }));
+    await expect(kartapay.initiate({ orderReference: 'K-KM-001', amount: 1475, currency: 'KMF', returnUrl: 'r', cancelUrl: 'c', fetchImpl }))
+      .rejects.toMatchObject({ phase: 'auth' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   test('crée un paiement KMF staging et renvoie le submitUrl sans exposer les secrets', async () => {
     configureStaging();
     const expectedClientId = kartapay._stableClientIdForTests('K-KM-001');
@@ -409,5 +422,84 @@ describe('provider registry', () => {
     expect(registry.listAdapters().map(a => a.name).sort()).toEqual([
       'kartapay', 'mtn_momo', 'orange_money',
     ]);
+  });
+});
+
+describe('Lot A — jamais d\'effet double à l\'initiation', () => {
+  const REF = '3f2b8c1e-5a7d-4c3e-9b10-0a1b2c3d4e5f';
+  function configureMtn() {
+    process.env.MTN_MOMO_CG_BASE_URL = 'https://mtn.test';
+    process.env.MTN_MOMO_CG_SUBSCRIPTION_KEY = 'subscription-key';
+    process.env.MTN_MOMO_CG_API_USER = 'api-user';
+    process.env.MTN_MOMO_CG_API_KEY = 'api-key';
+    process.env.MTN_MOMO_CG_TARGET_ENVIRONMENT = 'mtncongo';
+  }
+  const input = (fetchImpl) => ({
+    orderReference: 'K-CG-009', amount: 26560, currency: 'XAF', msisdn: '+242061234567',
+    callbackUrl: 'https://komerce.test/cb', idempotencyRef: REF, fetchImpl,
+  });
+  const token = () => response({ access_token: 'T', expires_in: 3600 });
+
+  test('MTN : X-Reference-Id = id de la tentative persistée (déterministe)', async () => {
+    configureMtn();
+    const f = jest.fn().mockResolvedValueOnce(token()).mockResolvedValueOnce(response(null, 202));
+    const r = await mtn.initiate(input(f));
+    expect(r.externalTransactionId).toBe(REF);
+    expect(f.mock.calls[1][1].headers['X-Reference-Id']).toBe(REF);
+  });
+
+  test('MTN : réponse perdue (5xx), la demande existe chez MTN -> récupérée, un seul POST', async () => {
+    configureMtn();
+    const f = jest.fn().mockResolvedValueOnce(token())
+      .mockResolvedValueOnce(response({}, 503))
+      .mockResolvedValueOnce(response({ status: 'PENDING' }, 200));
+    const r = await mtn.initiate(input(f));
+    expect(r.externalTransactionId).toBe(REF);
+    expect(f.mock.calls.filter(([, o]) => o.method === 'POST' && o.headers['X-Reference-Id'])).toHaveLength(1);
+    expect(f.mock.calls[2][0]).toContain(REF);
+  });
+
+  test('MTN : pas de réponse -> abandon 15 s, relecture 404 -> erreur, aucun second POST', async () => {
+    configureMtn();
+    jest.useFakeTimers();
+    try {
+      const f = jest.fn().mockResolvedValueOnce(token())
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce(response({}, 404));
+      const p = mtn.initiate(input(f));
+      const a = expect(p).rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT' });
+      await jest.advanceTimersByTimeAsync(15000);
+      await a;
+      expect(f.mock.calls.filter(([, o]) => o.method === 'POST' && o.headers['X-Reference-Id'])).toHaveLength(1);
+    } finally { jest.useRealTimers(); }
+  });
+
+  test('MTN : 429 -> refus net, aucune relecture ni relance', async () => {
+    configureMtn();
+    const f = jest.fn().mockResolvedValueOnce(token()).mockResolvedValueOnce(response({}, 429));
+    await expect(mtn.initiate(input(f))).rejects.toMatchObject({ httpStatus: 429 });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  test('Orange et KartaPay : appel d\'initiation borné à 15 s', async () => {
+    process.env.ORANGE_MONEY_CM_CLIENT_ID = 'c'; process.env.ORANGE_MONEY_CM_CLIENT_SECRET = 's';
+    process.env.ORANGE_MONEY_CM_MERCHANT_KEY = 'm'; process.env.ORANGE_MONEY_CM_PAYMENT_URL = 'https://orange.test/pay';
+    process.env.ORANGE_MONEY_CM_STATUS_URL = 'https://orange.test/status';
+    jest.useFakeTimers();
+    try {
+      const f = jest.fn().mockResolvedValueOnce(token()).mockImplementationOnce(() => new Promise(() => {}));
+      const p = orange.initiate({ orderReference: 'K-1', amount: 1000, currency: 'XAF', callbackUrl: 'https://x/cb', returnUrl: 'https://x/r', cancelUrl: 'https://x/c', fetchImpl: f });
+      const a = expect(p).rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT' });
+      await jest.advanceTimersByTimeAsync(15000);
+      await a;
+      process.env.KOMERCE_ENV = 'staging'; process.env.KARTAPAY_ENV = 'staging';
+      process.env.KARTAPAY_CLIENT_ID = 'c'; process.env.KARTAPAY_CLIENT_SECRET = 's';
+      process.env.KARTAPAY_MERCHANT_ID = 'f66d217e-22be-4e8c-a461-bcf9a355190a'; process.env.KARTAPAY_WEBHOOK_SECRET = 'w';
+      const g = jest.fn().mockResolvedValueOnce(token()).mockImplementationOnce(() => new Promise(() => {}));
+      const q = kartapay.initiate({ orderReference: 'K-2', amount: 1000, currency: 'KMF', returnUrl: 'https://x/r', cancelUrl: 'https://x/c', fetchImpl: g });
+      const b = expect(q).rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT' });
+      await jest.advanceTimersByTimeAsync(15000);
+      await b;
+    } finally { jest.useRealTimers(); }
   });
 });

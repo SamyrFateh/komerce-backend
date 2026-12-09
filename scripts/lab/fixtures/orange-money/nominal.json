@@ -1,0 +1,39 @@
+{
+  "description": "orange-money nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "re:/oauth/v\\d+/token$",
+      "status": 200,
+      "body": {
+        "access_token": "lab-orange-token",
+        "token_type": "Bearer",
+        "expires_in": 3600
+      }
+    },
+    {
+      "method": "POST",
+      "path": "*",
+      "status": 200,
+      "body": {
+        "status": "SUCCESS",
+        "message": "OK",
+        "pay_token": "lab-orange-paytoken"
+      },
+      "bodyIncludes": "\"pay_token\""
+    },
+    {
+      "method": "POST",
+      "path": "*",
+      "status": 201,
+      "body": {
+        "status": "201",
+        "message": "OK",
+        "pay_token": "lab-orange-paytoken-{{seq}}",
+        "payment_url": "https://pay.lab.invalid/orange",
+        "notif_token": "lab-notif"
+      },
+      "bodyIncludes": "\"order_id\""
+    }
+  ]
+}

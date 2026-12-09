@@ -1,0 +1,77 @@
+{
+  "description": "stripe nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "handler": "stripe.createIntent"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_intents/*",
+      "handler": "stripe.getIntent"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/refunds",
+      "status": 200,
+      "body": {
+        "id": "re_lab_{{seq}}",
+        "object": "refund",
+        "amount": "{{form.amount|int}}",
+        "currency": "eur",
+        "payment_intent": "{{form.payment_intent}}",
+        "status": "succeeded",
+        "reason": "requested_by_customer"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/refunds/*",
+      "status": 200,
+      "body": {
+        "id": "{{path.2}}",
+        "object": "refund",
+        "status": "succeeded",
+        "currency": "eur"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/payment_methods/*",
+      "status": 200,
+      "body": {
+        "id": "{{path.2}}",
+        "object": "payment_method",
+        "type": "card",
+        "card": {
+          "brand": "visa",
+          "last4": "4242",
+          "exp_month": 12,
+          "exp_year": 2030
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/balance",
+      "status": 200,
+      "body": {
+        "object": "balance",
+        "available": [
+          {
+            "amount": 0,
+            "currency": "eur"
+          }
+        ],
+        "pending": [
+          {
+            "amount": 0,
+            "currency": "eur"
+          }
+        ],
+        "livemode": false
+      }
+    }
+  ]
+}

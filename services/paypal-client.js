@@ -18,6 +18,8 @@
 
 'use strict';
 
+const { withTimeout, isUncertainCreate } = require('./suppliers/http-timeout');
+
 /**
  * KOMERCE — services/paypal-client.js
  *
@@ -76,7 +78,7 @@ async function _getAccessToken() {
   const { id, secret } = _credentials();
   const basic = Buffer.from(`${id}:${secret}`).toString('base64');
 
-  const res = await fetch(`${_baseUrl()}/v1/oauth2/token`, {
+  const res = await withTimeout(fetch)(`${_baseUrl()}/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${basic}`,
@@ -103,7 +105,7 @@ async function _getAccessToken() {
 // Helper privé : exécuter une requête API authentifiée
 async function _api(method, path, { body, headers = {}, parseJson = true } = {}) {
   const token = await _getAccessToken();
-  const res = await fetch(`${_baseUrl()}${path}`, {
+  const res = await withTimeout(fetch)(`${_baseUrl()}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -189,11 +191,24 @@ async function createOrder({ amountEur, reference, description, returnUrl, cance
  */
 async function captureOrder(paypalOrderId) {
   if (!paypalOrderId) throw new Error('paypalOrderId requis');
-  return _api('POST', `/v2/checkout/orders/${paypalOrderId}/capture`, {
-    // PayPal Request-Id permet l'idempotence côté PayPal (rejouer la capture = pas de double charge)
-    headers: { 'PayPal-Request-Id': `capture-${paypalOrderId}` },
-    body: {},
-  });
+  try {
+    return await _api('POST', `/v2/checkout/orders/${paypalOrderId}/capture`, {
+      // PayPal Request-Id permet l'idempotence côté PayPal (rejouer la capture = pas de double charge)
+      headers: { 'PayPal-Request-Id': `capture-${paypalOrderId}` },
+      body: {},
+    });
+  } catch (err) {
+    // Effet possiblement présent malgré la panne (timeout, 5xx, réseau) : relire l'état chez PayPal
+    // AVANT toute relance. 429 = refus net, rien n'a été créé. Jamais de seconde capture ici.
+    if (!isUncertainCreate(err)) throw err;
+    let order;
+    try { order = await getOrder(paypalOrderId); } catch (_) { throw err; }
+    if (order?.status === 'COMPLETED' && order?.purchase_units?.[0]?.payments?.captures?.[0]) {
+      log.warn({ paypal_order_id: paypalOrderId }, '[PAYPAL] capture récupérée par relecture après réponse perdue');
+      return order;
+    }
+    throw err;
+  }
 }
 
 // ─── 3. Get Order (lecture) ──────────────────────────────────────────────────

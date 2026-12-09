@@ -32,6 +32,7 @@ const {
   loadOrderForPayment,
   initiateMobileMoney,
   reconcileMobileMoneyTransaction,
+  adoptExternalIdForUncertain,
   getTransaction,
 } = require('../services/payment-mobile-money');
 
@@ -171,9 +172,12 @@ router.post('/webhook/:provider', async (req, res) => {
       `SELECT id, external_transaction_id, provider_payload
          FROM mobile_money_transactions
         WHERE provider = $1
-          AND external_transaction_id = $2
+          AND (external_transaction_id = $2
+               OR (external_transaction_id IS NULL AND status = 'uncertain'
+                   AND replace(id::text, '-', '') = $3))
+        ORDER BY (external_transaction_id IS NOT NULL) DESC
         LIMIT 1`,
-      [provider, ref.externalTransactionId]
+      [provider, ref.externalTransactionId, String(ref.clientId || '').toLowerCase()]
     );
     const tx = rows[0];
     if (!tx) {
@@ -195,6 +199,10 @@ router.post('/webhook/:provider', async (req, res) => {
       return res.status(401).json({ received: false, code: 'provider_webhook_signature_invalid' });
     }
 
+    if (!tx.external_transaction_id) {
+      // Tentative uncertain : le webhook signé (clientId = id de tentative) révèle l'id externe perdu.
+      await adoptExternalIdForUncertain(tx.id, ref.externalTransactionId);
+    }
     const result = await reconcileMobileMoneyTransaction(tx.id, { expectedProvider: provider });
     return res.json({ received: true, status: result.transaction?.status || 'unknown' });
   } catch (err) {
@@ -233,7 +241,7 @@ router.get('/admin/pending', authenticateOrCreateGuest, async (req, res, next) =
          FROM mobile_money_transactions t
          JOIN orders o ON o.id=t.order_id
          JOIN markets m ON m.id=t.market_id
-        WHERE t.status IN ('initiated','pending')
+        WHERE t.status IN ('initiated','pending','uncertain')
         ORDER BY t.created_at ASC
         LIMIT 100`
     );
