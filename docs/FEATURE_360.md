@@ -2001,9 +2001,9 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 90 fichier(s) déclaré(s), boutique: 6 fichier(s)
+**Implementation** : 91 fichier(s) déclaré(s), boutique: 6 fichier(s)
   - boutique : 4
-  - migrations : 10
+  - migrations : 11
   - routes : 7
   - scripts : 1
   - services : 24
