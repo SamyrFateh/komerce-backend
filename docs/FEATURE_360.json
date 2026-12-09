@@ -25115,8 +25115,13 @@
             ]
           },
           "docs": {
-            "count": 1,
+            "count": 2,
             "files": [
+              {
+                "declared": "docs/recette/RM5712_DRY_RUN_REPORT.md",
+                "resolvedPath": "docs/recette/RM5712_DRY_RUN_REPORT.md",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
               {
                 "declared": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
                 "resolvedPath": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
@@ -25375,8 +25380,13 @@
             ]
           },
           "scripts": {
-            "count": 1,
+            "count": 2,
             "files": [
+              {
+                "declared": "scripts/recette/rm5712-local-seed.js",
+                "resolvedPath": "scripts/recette/rm5712-local-seed.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
               {
                 "declared": "scripts/recette/rm5712-partner-contract-check.js",
                 "resolvedPath": "scripts/recette/rm5712-partner-contract-check.js",
@@ -25805,7 +25815,7 @@
             ]
           }
         },
-        "totalFiles": 132,
+        "totalFiles": 134,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
