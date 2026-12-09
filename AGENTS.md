@@ -304,6 +304,12 @@ npm run map:check
 
 ## 7.1. Économie de tokens — contexte compilé obligatoire
 
+**Règle propriétaire (09/12/2026) : tout agent (GPT/Work, Opus, Sonnet et sous-agents) travaille en mode ultra-éco, en tokens comme en contexte.**
+- Lectures ciblées : grep, plages de lignes et fichiers précis ; jamais de fichier entier ni de dépôt parcouru sans besoin.
+- Sorties courtes : tronquer avec head/tail et ne garder que les erreurs des logs (CI, Playwright, serveur) ; aucune sortie longue recopiée.
+- Rien de relancé ni de relu sans nécessité : les preuves acquises sont capitalisées.
+- Pas de narration intermédiaire. Les rapports sont brefs (un verdict et les écarts), et les mandats délégués rappellent cette règle.
+
 La doctrine détaillée est conservée dans `docs/doctrine/AGENT_TOKEN_ECONOMY.md`.
 Le chemin normal est **de ne pas la relire**.
 
