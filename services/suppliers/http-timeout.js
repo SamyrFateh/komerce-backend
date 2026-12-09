@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        fetch implementation, timeout ms, supplier call error
  * @outputs       bounded fetch, retry|definitive classification, uncertain-create flag
- * @depends       none
+ * @depends       services/provider-health-service.js (mesure passive, best-effort)
  * @used-by       services/suppliers/connectors/cj-connector.js, services/suppliers/cj-fulfillment-adapter.js
  * @db-read       none
  * @db-write      none
@@ -30,7 +30,7 @@ function timeoutError(ms, url) {
  * Enveloppe un fetch : abort au délai, et course contre une minuterie même si l'implémentation
  * ignore `signal` (doublure de test ou client tiers). Idempotent : un fetch déjà enveloppé est rendu tel quel.
  */
-function withTimeout(fetchImpl, ms = DEFAULT_TIMEOUT_MS) {
+function withTimeout(fetchImpl, ms = DEFAULT_TIMEOUT_MS, meta = null) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl requis');
   if (fetchImpl[WRAPPED]) return fetchImpl;
   const limit = Number.isSafeInteger(ms) && ms > 0 ? ms : DEFAULT_TIMEOUT_MS;
@@ -42,10 +42,44 @@ function withTimeout(fetchImpl, ms = DEFAULT_TIMEOUT_MS) {
       timer.unref?.();
     });
     const signal = init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal;
-    return Promise.race([fetchImpl(url, { ...init, signal }), expiry]).finally(() => clearTimeout(timer));
+    const startedAt = Date.now();
+    return Promise.race([fetchImpl(url, { ...init, signal }), expiry]).then(
+      (response) => { report(meta, fromResponse(response), startedAt); return response; },
+      (error) => { report(meta, fromError(error), startedAt); throw error; },
+    ).finally(() => clearTimeout(timer));
   };
   wrapped[WRAPPED] = true;
   return wrapped;
+}
+
+// ── Mesure passive (sante prestataires) : jamais bloquante, jamais de contenu ──
+function fromResponse(response) {
+  const status = Number(response?.status);
+  if (!Number.isFinite(status) || status < 400) return { outcome: 'success' };
+  if (status === 429 || status >= 500) return { outcome: 'retry', errorKind: status === 429 ? 'http_429' : 'http_5xx' };
+  return { outcome: 'definitive', refused: true, errorKind: 'http_4xx' };
+}
+
+function errorKind(error) {
+  if (error?.code === 'SUPPLIER_TIMEOUT' || error?.name === 'AbortError') return 'timeout';
+  const status = Number(error?.status);
+  if (status === 429) return 'http_429';
+  if (status >= 500 && status <= 599) return 'http_5xx';
+  const code = error?.code || error?.cause?.code;
+  return NETWORK_CODES.has(code) ? 'network' : 'other';
+}
+
+function fromError(error) {
+  return { outcome: classifySupplierError(error), errorKind: errorKind(error) };
+}
+
+function report(meta, result, startedAt) {
+  if (!meta || !meta.provider || !meta.operation) return;
+  try {
+    Promise.resolve(require('../provider-health-service').recordCall({
+      provider: meta.provider, operation: meta.operation, latencyMs: Date.now() - startedAt, ...result,
+    })).catch(() => {});
+  } catch (_) { /* best-effort : n'altere jamais l'appel metier */ }
 }
 
 const NETWORK_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT']);

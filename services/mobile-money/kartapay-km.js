@@ -203,7 +203,7 @@ function assertKmfAmount(amount, currency) {
 }
 
 async function initiate({ orderReference, amount, currency, returnUrl, cancelUrl, idempotencyRef = null, fetchImpl: rawFetch = global.fetch }) {
-  const fetchImpl = withTimeout(rawFetch);
+  const fetchImpl = withTimeout(rawFetch, undefined, { provider: 'kartapay', operation: 'initiate' });
   const c = config();
   // Échec d'authentification = aucune création possible : jamais « incertain ».
   const token = await getAccessToken(fetchImpl).catch((err) => { err.phase = 'auth'; throw err; });

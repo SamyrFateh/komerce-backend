@@ -224,3 +224,24 @@ describe('politique de relance', () => {
     expect(() => computeDeadline({})).toThrow(TypeError);
   });
 });
+
+describe('pause des relances (prestataire rouge)', () => {
+  test('la requete de relance exclut les articles dont le fournisseur est rouge ; l\'arret a l\'echeance n\'en depend pas', async () => {
+    const queries = [];
+    const db = { query: jest.fn(async (sql) => { queries.push(String(sql).replace(/\s+/g, ' ')); return { rows: [] }; }) };
+    await runDueRetries({ db, now: () => NOW, log: { error: jest.fn() }, getRuleNumber: async (k, d) => d, createAlert: jest.fn(), triggerPurchasing: jest.fn() });
+    const lease = queries.find((q) => /SET next_retry_at/.test(q));
+    expect(lease).toMatch(/NOT EXISTS \(SELECT 1 FROM order_items oi JOIN products p .* JOIN provider_health_state h ON h\.provider = sup\.platform AND h\.status = 'red'/);
+    expect(lease).toMatch(/deadline_at > \$1/);
+    const stop = queries.find((q) => /SET stopped_at/.test(q));
+    expect(stop).not.toMatch(/provider_health_state/);
+    expect(stop).toMatch(/deadline_at <= \$1/);
+  });
+  test('aucune ligne rendue (fournisseur rouge) : pas de relance, pas d\'erreur', async () => {
+    const triggerPurchasing = jest.fn();
+    const db = { query: jest.fn(async () => ({ rows: [] })) };
+    const out = await runDueRetries({ db, now: () => NOW, log: { error: jest.fn() }, getRuleNumber: async (k, d) => d, createAlert: jest.fn(), triggerPurchasing });
+    expect(triggerPurchasing).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ retried: 0, errors: 0 });
+  });
+});

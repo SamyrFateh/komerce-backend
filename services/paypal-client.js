@@ -78,7 +78,7 @@ async function _getAccessToken() {
   const { id, secret } = _credentials();
   const basic = Buffer.from(`${id}:${secret}`).toString('base64');
 
-  const res = await withTimeout(fetch)(`${_baseUrl()}/v1/oauth2/token`, {
+  const res = await withTimeout(fetch, undefined, { provider: 'paypal', operation: 'oauth_token' })(`${_baseUrl()}/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${basic}`,
@@ -105,7 +105,7 @@ async function _getAccessToken() {
 // Helper privé : exécuter une requête API authentifiée
 async function _api(method, path, { body, headers = {}, parseJson = true } = {}) {
   const token = await _getAccessToken();
-  const res = await withTimeout(fetch)(`${_baseUrl()}${path}`, {
+  const res = await withTimeout(fetch, undefined, { provider: 'paypal', operation: method === 'GET' ? 'api_read' : 'api_write' })(`${_baseUrl()}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
