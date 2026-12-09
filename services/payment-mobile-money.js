@@ -291,6 +291,7 @@ async function initiateMobileMoney({ orderReference, msisdn = null }) {
       currency: amount.currency,
       msisdn,
       callbackUrl,
+      idempotencyRef: tx.id,
       returnUrl,
       cancelUrl,
     });
