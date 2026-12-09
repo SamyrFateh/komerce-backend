@@ -50850,12 +50850,28 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "services/paypal-client.js",
+                "targetFile": "services/suppliers/http-timeout.js"
+              },
+              {
                 "sourceFileId": "services/payment-paypal.js",
                 "targetFile": "services/purchasing-trigger-service.js"
               },
               {
                 "sourceFileId": "services/payment-mobile-money.js",
                 "targetFile": "services/purchasing-trigger-service.js"
+              },
+              {
+                "sourceFileId": "services/mobile-money/orange-money-cm.js",
+                "targetFile": "services/suppliers/http-timeout.js"
+              },
+              {
+                "sourceFileId": "services/mobile-money/mtn-momo-cg.js",
+                "targetFile": "services/suppliers/http-timeout.js"
+              },
+              {
+                "sourceFileId": "services/mobile-money/kartapay-km.js",
+                "targetFile": "services/suppliers/http-timeout.js"
               },
               {
                 "sourceFileId": "routes/cash.js",
