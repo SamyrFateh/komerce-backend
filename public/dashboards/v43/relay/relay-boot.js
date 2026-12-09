@@ -97,6 +97,7 @@
         if (state._relay?.canScan === true || !state._relay?.exec?.collect?.includes(opMarket)) { out.textContent = 'Poste en consultation.'; return; }
         if (kind === 'sessionOpen' && opSession) { out.textContent = 'Une session est déjà ouverte : la confirmer ou la quitter.'; return; }
         if (kind === 'sessionOpen' && (!f.relais_id || !f.credential)) { out.textContent = 'Relais et code de retrait requis.'; return; }
+        if (kind === 'sessionOpen' && state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)) { out.textContent = 'Relais absent de la lecture de ce marché.'; return; }
         if (kind === 'sessionScan' && !f.code) { out.textContent = 'Saisir le code de l’article.'; return; }
       } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = 'Poste en consultation.'; return; }
       if (kind === 'confirmCash') {

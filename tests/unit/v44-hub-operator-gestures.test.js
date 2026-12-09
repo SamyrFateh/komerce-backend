@@ -15,7 +15,13 @@ const W = require('../../scripts/v43-front/hub-writer.js');
 const source = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/hub.js'), 'utf8');
 const ok = { ok: true, status: 200, data: {} };
 
-async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runResult = ok, filter = 'KM' }) {
+const workspace = (over = {}) => ({ scope: { code: 'KM' },
+  distribution: { unassigned: [{ reference: 'CMD-1', client_name: 'Amina', item_count: 2 }] },
+  inventory: { items: [{ item_id: 'ITEM-1', product_name: 'Robe wax', order_ref: 'CMD-1', status: 'received' }],
+    open_parcels: [{ reference: 'COLIS-1', order_ref: 'CMD-1', item_count: 1 }] }, ...over });
+const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+
+async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runResult = ok, filter = 'KM', work = workspace(), readStatus = 200 }) {
   const gestures = { configure: jest.fn(), has: () => true, run: jest.fn(), isBusy: () => false };
   const writer = { ...W, run: jest.fn(async () => runResult) };
   const hub = { canWrite, markets: ['KM', 'CM'], pos: [], shipments: [], ...(exec ? { exec } : {}) };
@@ -27,10 +33,14 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
   const section = { dataset: {}, remove: jest.fn(), querySelector: jest.fn(() => ({ value: '', textContent: '' })),
     addEventListener: (type, handler) => { click = handler; } };
   const fields = { order: 'CMD-1', item: 'ITEM-1', parcel: 'COLIS-1' };
+  const nodes = {};
   section.querySelector = selector => {
     const match = /data-rmx-field="(\w+)"/.exec(selector);
-    return match ? { value: fields[match[1]] } : { textContent: '' };
+    if (match) return (nodes[selector] ||= { get value() { return fields[match[1]]; }, innerHTML: '' });
+    return (nodes[selector] ||= { textContent: '', disabled: true });
   };
+  section.nodes = nodes;
+  section.fields = fields;
   const hidden = [{ dataset: { do: 'new-box' } }, { dataset: { do: 'engage' } }, { dataset: { do: 'view' } }];
   let mounted = null;
   const app = {
@@ -43,8 +53,9 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
     parent: { CustomEvent: function () {} }, addEventListener: jest.fn(),
   };
   const nativeAction = jest.fn();
+  const fetchMock = jest.fn(async () => ({ ok: readStatus === 200, status: readStatus, json: async () => (readStatus === 200 ? work : { error: 'Accès refusé' }) }));
   const context = {
-    window, Option: function () {}, fetch: jest.fn(), MutationObserver: function () { this.observe = () => {}; },
+    window, Option: function () {}, fetch: fetchMock, MutationObserver: function () { this.observe = () => {}; },
     document: { querySelectorAll: () => [], createElement: () => { Object.assign(section, { innerHTML: '' }); return section; } },
     product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board', hubConsultation: false, filter,
     integratedHubScope: '', hubTabRestore: jest.fn(), hubTabAllowed: () => true, render: jest.fn(), $: () => ({ replaceChildren() {} }),
@@ -54,7 +65,8 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
   };
   vm.runInNewContext(source, context);
   await window.KomerceV44Hub();
-  return { context, gestures, writer, hidden, section, click: () => click, app, mounted: () => mounted };
+  await flush();
+  return { fetchMock, context, gestures, writer, hidden, section, click: () => click, app, mounted: () => mounted };
 }
 
 const exec = (over = {}) => ({ ship: [], distribute: [], assign: [], receive: [], ...over });
@@ -112,6 +124,46 @@ describe('responsable de marché : distribution et affectation (routes existante
       url: '/api/admin/workspaces/operations/market/KM/inventory/items/ITEM-1/assign' });
     await click()({ target: { closest: () => ({ dataset: { rmx: 'run' }, disabled: false, isConnected: true }) } });
     expect(writer.run).toHaveBeenCalledTimes(1);
+  });
+  test('listes de choix : alimentées par la lecture du marché courant, libellés humains, valeur envoyée = id choisi', async () => {
+    const { fetchMock, section, writer, click } = await boot({ exec: exec({ distribute: ['KM'], assign: ['KM'] }) });
+    expect(fetchMock.mock.calls.map(call => call[0])).toContain('/api/admin/workspaces/operations/market/KM');
+    const html = key => section.nodes['[data-rmx-field="' + key + '"]'].innerHTML;
+    expect(html('order')).toContain('CMD-1 · Amina · 2 article(s)');
+    expect(html('item')).toContain('value="ITEM-1"');
+    expect(html('item')).toContain('Robe wax · commande CMD-1');
+    expect(html('parcel')).toContain('COLIS-1 · commande CMD-1');
+    expect(section.nodes['[data-rmx="distribute"]'].disabled).toBe(false);
+    expect(section.nodes['[data-rmx="assign"]'].disabled).toBe(false);
+    await click()({ target: { closest: () => ({ dataset: { rmx: 'distribute' }, disabled: false, isConnected: true }) } });
+    expect(writer.run.mock.calls[0][1].url).toBe('/api/admin/workspaces/operations/market/KM/orders/CMD-1/distribute');
+  });
+  test('valeur hors liste lue refusée, aucune écriture', async () => {
+    const { section, writer, click } = await boot({ exec: exec({ distribute: ['KM'] }) });
+    section.fields.order = 'CMD-AUTRE';
+    await click()({ target: { closest: () => ({ dataset: { rmx: 'distribute' }, disabled: false, isConnected: true }) } });
+    expect(writer.run).not.toHaveBeenCalled();
+  });
+  test('listes vides : message clair et boutons désactivés', async () => {
+    const { section } = await boot({ exec: exec({ distribute: ['KM'], assign: ['KM'] }),
+      work: workspace({ distribution: { unassigned: [] }, inventory: { items: [], open_parcels: [] } }) });
+    expect(section.nodes['[data-rmx-field="order"]'].innerHTML).toContain('Aucune commande à répartir sur ce marché');
+    expect(section.nodes['[data-rmx-field="item"]'].innerHTML).toContain('Aucun article d’inventaire à affecter');
+    expect(section.nodes['[data-rmx="distribute"]'].disabled).toBe(true);
+    expect(section.nodes['[data-rmx="assign"]'].disabled).toBe(true);
+  });
+  test('filtrage marché : lecture d\'un autre marché rejetée', async () => {
+    const { section, context } = await boot({ exec: exec({ distribute: ['KM'] }), work: workspace({ scope: { code: 'CM' } }) });
+    expect(section.nodes['[data-rmx-field="order"]'].innerHTML).toContain('Liste indisponible');
+    expect(section.nodes['[data-rmx="distribute"]'].disabled).toBe(true);
+    expect(context.tell).toHaveBeenCalledWith(expect.stringContaining('Lecture des listes impossible'), true);
+  });
+  test('erreur de lecture : message d\'erreur, jamais de faux succès', async () => {
+    const { section, context, writer } = await boot({ exec: exec({ distribute: ['KM'] }), readStatus: 403 });
+    expect(section.nodes['[data-rmx-out]'].textContent).toContain('Accès refusé');
+    expect(context.tell).toHaveBeenCalledWith(expect.stringContaining('Accès refusé'), true);
+    expect(section.nodes['[data-rmx="distribute"]'].disabled).toBe(true);
+    expect(writer.run).not.toHaveBeenCalled();
   });
   test('refus serveur affiché tel quel, aucun faux succès', async () => {
     const { context, click } = await boot({ exec: exec({ distribute: ['KM'] }), runResult: { ok: false, status: 403, code: 'DENIED', message: 'Refus' } });

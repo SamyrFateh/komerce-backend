@@ -14,6 +14,17 @@
   const chk = (n, l) => '<label class="field"><input type="checkbox" name="' + n + '"> ' + l + '</label>';
   const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
   const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
+  /** Relais de la session de retrait : liste lue sur le marché (réf. + nom) ; saisie conservée seulement si la lecture n'est pas déléguée ; lecture en échec ou liste vide = message, pas de saisie. */
+  function relayField(R, markets) {
+    const lists = R.relays || {};
+    if (markets.some(c => lists[c] === null || lists[c] === undefined)) return inp('relais_id', 'Relais (identifiant)');
+    const rows = markets.flatMap(c => lists[c] && lists[c].rows ? lists[c].rows.map(r => opt(r.id, c + ' · ' + (r.name || 'Relais sans nom'))) : []);
+    const failed = markets.some(c => lists[c] && lists[c].error);
+    const empty = failed ? 'Lecture des relais impossible' : 'Aucun relais actif sur ce marché';
+    return '<label class="field">Relais<select name="relais_id" data-relays>' + (rows.join('') || opt('', empty)) + '</select></label>'
+      + (failed ? '<p role="alert">Lecture des relais impossible : réessayer plus tard.</p>' : '');
+  }
+
   /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
   function gestures(tab, R) {
     const ex = R.exec || null;
@@ -30,7 +41,7 @@
       if (!ex.collect.length) return '';
       return '<section class="card" data-v43-gestures><h2>Session de retrait client</h2>'
         + '<div data-wform="sessionOpen"><h3>Ouvrir la session (code ou QR du client)</h3><label class="field">Marché<select name="target">' + ex.collect.map(c => opt(c + '|', c)).join('') + '</select></label>'
-        + inp('relais_id', 'Relais (identifiant)') + inp('credential', 'Code de retrait du client') + go('sessionOpen', 'Ouvrir la session') + '</div>'
+        + relayField(R, ex.collect) + inp('credential', 'Code de retrait du client') + go('sessionOpen', 'Ouvrir la session') + '</div>'
         + '<div data-wform="sessionScan"><h3>Scanner un article</h3>' + inp('code', 'Code de l’article') + go('sessionScan', 'Valider le scan') + '</div>'
         + '<div data-wform="sessionConfirm"><h3>Terminer</h3>' + go('sessionConfirm', 'Confirmer la remise') + go('sessionCancel', 'Quitter la session') + '</div></section>';
     }
