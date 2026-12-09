@@ -2307,12 +2307,12 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 189 fichier(s) déclaré(s)
-  - migrations : 20
-  - routes : 1
+**Implementation** : 194 fichier(s) déclaré(s)
+  - migrations : 21
+  - routes : 2
   - scripts : 14
-  - services : 57
-  - tests : 97
+  - services : 58
+  - tests : 99
 
 _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json → features[id="purchasing"]_
 

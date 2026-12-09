@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-09T12:31:38.636Z",
+  "generatedAt": "2026-12-09T13:33:54.691Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 969,
-    "protected": 912,
+    "total": 971,
+    "protected": 914,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -1728,6 +1728,20 @@
     },
     {
       "key": "GET /api/admin/pricing-matrices/taxes",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/provider-health/{provider}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/provider-health",
       "level": "PROTECTED",
       "roles": [
         "admin"

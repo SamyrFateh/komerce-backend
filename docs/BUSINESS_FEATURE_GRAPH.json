@@ -21397,6 +21397,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/provider-health-service.js",
+        "resolvedPath": "services/provider-health-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/suppliers/cj-fulfillment-reader.js",
         "resolvedPath": "services/suppliers/cj-fulfillment-reader.js",
         "status": "resolved-in-technical-graph"
@@ -21504,6 +21511,13 @@
         "category": "routes",
         "declared": "routes/purchasing.js",
         "resolvedPath": "routes/purchasing.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "routes",
+        "declared": "routes/admin-provider-health.js",
+        "resolvedPath": "routes/admin-provider-health.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -21630,6 +21644,13 @@
         "category": "migrations",
         "declared": "migrations/468_purchasing_bounded_retry.sql",
         "resolvedPath": "migrations/468_purchasing_bounded_retry.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "migrations",
+        "declared": "migrations/469_provider_health.sql",
+        "resolvedPath": "migrations/469_provider_health.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22106,6 +22127,20 @@
         "category": "tests",
         "declared": "tests/unit/purchasing-retry-service.test.js",
         "resolvedPath": "tests/unit/purchasing-retry-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/provider-health-service.test.js",
+        "resolvedPath": "tests/unit/provider-health-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/admin-provider-health-route.test.js",
+        "resolvedPath": "tests/unit/admin-provider-health-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -44565,6 +44600,10 @@
                 "targetFile": "routes/purchasing.js"
               },
               {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/admin-provider-health.js"
+              },
+              {
                 "sourceFileId": "bootstrap/crons.js",
                 "targetFile": "services/purchasing-completion-service.js"
               },
@@ -51954,6 +51993,10 @@
               {
                 "sourceFileId": "routes/purchasing.js",
                 "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "routes/admin-provider-health.js",
+                "targetFile": "middleware/auth.js"
               }
             ]
           }
@@ -51967,6 +52010,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "utils/rules.js"
+              },
               {
                 "sourceFileId": "services/purchasing-retry-service.js",
                 "targetFile": "utils/rules.js"
@@ -52231,6 +52278,14 @@
               {
                 "sourceFileId": "services/supplier-execution-persistence.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "utils/logger.js"
               },
               {
                 "sourceFileId": "services/purchasing-cancel-service.js",
@@ -52587,6 +52642,10 @@
               },
               {
                 "sourceFileId": "services/purchasing-trigger-service.js",
+                "targetFile": "utils/alerts.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
                 "targetFile": "utils/alerts.js"
               },
               {
@@ -55306,6 +55365,11 @@
           "sourceFileId": "tests/integration/txg04-system.test.js",
           "kind": "require",
           "raw": "TARGET"
+        },
+        {
+          "sourceFileId": "tests/unit/mobile-money-providers.test.js",
+          "kind": "require",
+          "raw": "`../../services/mobile-money/${file}`"
         }
       ],
       "boutique": [
@@ -55318,7 +55382,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2682
+        "filesObserved": 2686
       },
       "boutique": {
         "filesObserved": 221,
@@ -59713,8 +59777,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 762,
-        "technicalNodesOwned": 762,
+        "technicalNodesTotal": 764,
+        "technicalNodesOwned": 764,
         "technicalOrphans": 0
       },
       "dash": {
@@ -59951,7 +60015,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> purchasing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 7 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 8 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
@@ -60113,7 +60177,7 @@
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",
         "ref": "scope:backend",
-        "msg": "41 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
+        "msg": "42 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
       },
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",

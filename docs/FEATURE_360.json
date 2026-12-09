@@ -32449,7 +32449,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 20,
+            "count": 21,
             "files": [
               {
                 "declared": "migrations/225_purchase_orders_exact_supplier_identity.sql",
@@ -32550,12 +32550,22 @@
                 "declared": "migrations/468_purchasing_bounded_retry.sql",
                 "resolvedPath": "migrations/468_purchasing_bounded_retry.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/469_provider_health.sql",
+                "resolvedPath": "migrations/469_provider_health.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
           "routes": {
-            "count": 1,
+            "count": 2,
             "files": [
+              {
+                "declared": "routes/admin-provider-health.js",
+                "resolvedPath": "routes/admin-provider-health.js",
+                "status": "resolved-in-technical-graph"
+              },
               {
                 "declared": "routes/purchasing.js",
                 "resolvedPath": "routes/purchasing.js",
@@ -32639,7 +32649,7 @@
             ]
           },
           "services": {
-            "count": 57,
+            "count": 58,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -32664,6 +32674,11 @@
               {
                 "declared": "services/procurement-execution-context.js",
                 "resolvedPath": "services/procurement-execution-context.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/provider-health-service.js",
+                "resolvedPath": "services/provider-health-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -32929,7 +32944,7 @@
             ]
           },
           "tests": {
-            "count": 97,
+            "count": 99,
             "files": [
               {
                 "declared": "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
@@ -33029,6 +33044,11 @@
               {
                 "declared": "tests/integration/supplier-source-resolution-postgres.test.js",
                 "resolvedPath": "tests/integration/supplier-source-resolution-postgres.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/admin-provider-health-route.test.js",
+                "resolvedPath": "tests/unit/admin-provider-health-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -33209,6 +33229,11 @@
               {
                 "declared": "tests/unit/procurement-execution-context.test.js",
                 "resolvedPath": "tests/unit/procurement-execution-context.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/provider-health-service.test.js",
+                "resolvedPath": "tests/unit/provider-health-service.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -33419,7 +33444,7 @@
             ]
           }
         },
-        "totalFiles": 189,
+        "totalFiles": 194,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
