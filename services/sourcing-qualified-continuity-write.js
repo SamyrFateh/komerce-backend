@@ -82,4 +82,14 @@ async function operate({productRef,sku,action,body,actor}){
  await client.query('COMMIT');return result;
  }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e;}finally{client.release();}
 }
-module.exports={operate,validatePolicy,reviewToken,candidateVerdict,loadScope,loadObservation,savePolicy,approve,review};
+// Exclusive à la remise à zéro d'usine locale: les SKU vont être supprimés.
+// Les observations canoniques et les politiques fournisseurs restent intactes.
+async function purgeLocalFactoryApprovals(client,{mode,actor}={}) {
+ const {env}=require('../middleware/require-non-production').resolveRuntimeEnvironment();
+ if(mode!=='factory'||actor?.role!=='admin'||!['development','test'].includes(env)||
+    process.env.RAILWAY_ENVIRONMENT_ID||process.env.RAILWAY_ENVIRONMENT_NAME)throw fail('LOCAL_FACTORY_RESET_REQUIRED',403);
+ actorId(actor);
+ const result=await client.query('DELETE FROM supplier_offer_continuity_approvals');
+ return result.rowCount;
+}
+module.exports={operate,validatePolicy,reviewToken,candidateVerdict,loadScope,loadObservation,savePolicy,approve,review,purgeLocalFactoryApprovals};
