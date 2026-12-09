@@ -2,7 +2,7 @@
  * @file hub-v42-shared.css
  * @brief Composants partagés des postes V42 (Scanner téléphone) : forme de la maquette, uniquement via les tokens --kmc-hub-v42-*.
  */
-:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner {
+:is(.kmc-hub-app.is-v42-chrome, .kmc-relay-v42, [data-transit-v42], .kmc-operations-workspace:has([data-transit-v42])) .kmc-hub-scanner:not([hidden]) {
   display: flex; flex-wrap: wrap; align-items: center; box-sizing: border-box; gap: var(--kmc-hub-v42-scanner-gap);
   margin: 0 0 var(--kmc-hub-v42-scanner-mar-bottom); padding: var(--kmc-hub-v42-scanner-pad-y) var(--kmc-hub-v42-scanner-pad-x);
   background: var(--kmc-hub-v42-scanner-bg); border: var(--kmc-hub-v42-scanner-border-width) solid var(--kmc-hub-v42-scanner-border-color);
