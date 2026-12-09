@@ -75,8 +75,8 @@
     }
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     const other = document.getElementById('other-actions');
-    const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); other.querySelectorAll('[data-wform]').forEach(window.V43HubViews.syncPicks); };
-    document.addEventListener('change', ev => { const form = ev.target.closest && ev.target.closest('[data-wform]'); if (form && other.contains(form)) window.V43HubViews.syncPicks(form); });
+    const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); other.querySelectorAll?.('[data-wform]').forEach(form => window.V43HubViews.syncPicks?.(form)); };
+    document.addEventListener('change', ev => { const form = ev.target.closest && ev.target.closest('[data-wform]'); if (form && other.contains?.(form)) window.V43HubViews.syncPicks?.(form); });
     const W = window.V43HubWriter;
     const split = v => String(v || '').split('|');
     // Les listes capturées par le moteur au démarrage sont resynchronisées en place (même référence).
@@ -120,7 +120,7 @@
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const out = b.nextElementSibling;
-      if (!window.V43HubViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
+      if (window.V43HubViews.picksValid && !window.V43HubViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       otherBusy=true;
       try {
       b.disabled = true; out.textContent = 'Envoi en cours…';

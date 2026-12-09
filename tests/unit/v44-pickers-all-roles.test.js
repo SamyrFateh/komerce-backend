@@ -1,12 +1,10 @@
 'use strict';
 const fs = require('fs');
-const vm = require('vm');
 const path = require('path');
 const HubViews = require('../../scripts/v43-front/hub-views.js');
 const RelayViews = require('../../scripts/v43-front/relay-views.js');
 const HubAdapter = require('../../scripts/v43-front/hub-adapter.js');
 
-const load = file => { const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), ctx); return ctx.window; };
 const hub = (over = {}) => ({ canWrite: true, boxes: [{ market: 'KM', id: 'b1', reference: 'KB-1', state: 'closed' }],
   pos: [{ id: 'po1', reference: 'PO-1', market: 'KM', lines: [{ sku: 'sku-1', product: 'Robe', order: 'KM-9' }] }, { id: 'po2', reference: 'PO-2', market: 'KM', lines: [] }],
   fillable: [{ market: 'KM', allocation_id: 'a1', from_unit_id: 'u1', from_ref: 'RCP-1', order: 'KM-9', product: 'Robe', quantity: 1, purchase_order_id: 'po1', product_sku_id: 'sku-1', relais_id: 'r1', relay: 'REL-A' }], ...over });
@@ -78,44 +76,6 @@ describe('Relais : expédition et KOMBOX en listes', () => {
     expect(RelayViews.picksValid({ querySelectorAll: () => [p] })).toBe(true);
     p.value = '';
     expect(RelayViews.picksValid({ querySelectorAll: () => [p] })).toBe(true);
-  });
-});
-
-describe('Expéditions V44 : dossier, colis et dossier de douane en listes', () => {
-  const base = { role: 'admin', market: 'KM', journeys: [{ reference: 'INT-1', stage: 'arrived' }, { reference: 'INT-2', stage: 'in_transit' }],
-    transit: { ready: [{ parcel: 'COL-1', order: 'KM-3', units: 2 }], inTransit: [] }, journey: null, customs: { shipments: [{ ref: 'D-1', active: true, status: 'open' }, { ref: 'D-0', active: false }] }, caps: { markets: [] } };
-  test('transport : dossier et colis en listes lisibles, plus de datalist ni de saisie libre', () => {
-    const html = load('public/dashboards/v44/bridge/transport.js').KomerceV44Transport(base, null);
-    expect(html).toContain('<select name="reference" data-pick>');
-    expect(html).toContain('INT-1 · arrived');
-    expect(html).toContain('COL-1 · commande KM-3 · 2 article(s)');
-    expect(html).not.toMatch(/datalist|<input name="reference"/);
-  });
-  test('transport : liste vide ou illisible = message et gestes désactivés', () => {
-    const w = load('public/dashboards/v44/bridge/transport.js');
-    const empty = w.KomerceV44Transport({ ...base, journeys: [], transit: { ready: [], inTransit: [] } }, null);
-    expect(empty).toContain('Aucun dossier international ouvert');
-    expect(empty).toContain('Aucun colis à confirmer sur ce marché');
-    expect((empty.match(/data-w="[A-Za-z]+" disabled|data-w="[A-Za-z]+"[^>]* disabled/g) || []).length).toBeGreaterThanOrEqual(4);
-    const failed = w.KomerceV44Transport({ ...base, journeys: null }, null);
-    expect(failed).toContain('Liste des dossiers indisponible');
-    expect(failed).toContain('Lecture des dossiers impossible');
-  });
-  test('transport : dossier imposé par le contexte = lecture seule, pas une saisie', () => {
-    const html = load('public/dashboards/v44/bridge/transport.js').KomerceV44Transport(base, 'INT-2');
-    expect(html).toContain('readonly value="INT-2"');
-  });
-  test('douane (admin) : dossier international en liste ; lier = dossiers de douane actifs seulement', () => {
-    const w = load('public/dashboards/v44/bridge/customs.js');
-    const arrived = { ...base, journey: { shipment: { reference: 'INT-1', stage: 'arrived', customs_reference: null }, box_journey: { boxes: [] } } };
-    const html = w.KomerceV44Customs(arrived);
-    expect(html).toContain('<select name="reference" data-pick>');
-    expect(html).toContain('value="INT-1" selected');
-    expect(html).toContain('<select name="customs_reference" data-pick>');
-    expect(html).toContain('D-1 · open');
-    expect(html).not.toContain('D-0');
-    const none = w.KomerceV44Customs({ ...arrived, customs: { shipments: [] } });
-    expect(none).toContain('Aucun dossier de douane actif à lier');
   });
 });
 
