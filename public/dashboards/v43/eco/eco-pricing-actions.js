@@ -2,7 +2,7 @@
  * RM06 V44 : gestes du responsable de marché sur Prix & économie (simulation, composants de coût, politique de décision, observations concurrentes).
  * Chaque bloc n'existe que si la capability exacte est détenue sur le marché courant (session/capabilities). Routes existantes seulement
  * (/api/admin/workspaces/pricing/market/:code/...). Produits et composants viennent de listes de choix serveur ; aucun faux succès : une écriture
- * n'est annoncée qu'après relecture serveur concordante. Montants d'observation en devise réelle du marché ; mesures moteur en KMF, annoncées telles.
+ * n'est annoncée qu'après relecture serveur concordante. Montants d'observation en devise réelle du marché ; mesures moteur affichées seulement sur un marché en KMF ; ailleurs, montant non affiché et signalé (le pivot KMF n'est jamais montré).
  */
 (function (root) {
   'use strict';
@@ -19,6 +19,7 @@
   }
   const fail = r => (r.data && (r.data.error || r.data.message)) || 'Refus du serveur (' + r.status + ').';
   const opts = (rows, val, lab, sel) => '<option value="">Choisir…</option>' + rows.map(x => '<option value="' + esc(x[val]) + '"' + (x[val] === sel ? ' selected' : '') + '>' + esc(lab(x)) + '</option>').join('');
+  const fd = f => ({ get: n => (f.elements && f.elements[n] ? f.elements[n].value : null) });
   const num = v => (v === '' || v == null ? NaN : Number(v));
   function view(ws, cap, cur) {
     const products = ws.simulation_products || [], comps = ws.cost_components || [], has = c => cap.includes(c), box = (id, t, body) => '<section class="panel" data-rm-block="' + id + '"><h3>' + t + '</h3>' + body + '<p class="muted" data-rm-msg="' + id + '" role="status"></p></section>';
@@ -33,7 +34,7 @@
     if (has('market.observation.record')) h += box('observe', 'Relever un prix concurrent', '<form data-rm-form="observe">' + prod('product_ref') + '<label>Concurrent <input name="competitor_name" maxlength="200" required></label><label>Prix observé (' + esc(cur) + ') <input name="amount" type="number" min="0" step="any" required></label><label>Note <input name="notes" maxlength="500"></label><button type="submit">Enregistrer l’observation</button></form>');
     return h;
   }
-  const metrics = r => '<table><thead><tr><th>Mesure (KMF, moteur)</th><th>Avant</th><th>Après</th><th>Écart</th></tr></thead><tbody>' + Object.keys((r.baseline && r.baseline.metrics) || {}).map(k => '<tr><td>' + esc(k) + '</td><td>' + esc(r.baseline.metrics[k] == null ? '—' : r.baseline.metrics[k]) + '</td><td>' + esc(r.scenario.metrics[k] == null ? '—' : r.scenario.metrics[k]) + '</td><td>' + esc(r.delta && r.delta[k] != null ? r.delta[k] : '—') + '</td></tr>').join('') + '</tbody></table>';
+  const metrics = (r, cur) => cur !== 'KMF' ? '<p class="notice" data-rm-local-amount-unavailable>Montants en ' + esc(cur) + ' indisponibles : le moteur ne les fournit qu’en pivot interne, jamais affiché. Résultat de simulation non présenté.</p>' : '<table><thead><tr><th>Mesure (KMF, moteur)</th><th>Avant</th><th>Après</th><th>Écart</th></tr></thead><tbody>' + Object.keys((r.baseline && r.baseline.metrics) || {}).map(k => '<tr><td>' + esc(k) + '</td><td>' + esc(r.baseline.metrics[k] == null ? '—' : r.baseline.metrics[k]) + '</td><td>' + esc(r.scenario.metrics[k] == null ? '—' : r.scenario.metrics[k]) + '</td><td>' + esc(r.delta && r.delta[k] != null ? r.delta[k] : '—') + '</td></tr>').join('') + '</tbody></table>';
   async function mount({ host, fetchFn, caps, market }) {
     const cap = held(caps, market);
     if (!host) return null;
@@ -45,7 +46,7 @@
     const draw = async () => { if (!(await load())) return; host.innerHTML = '<h2>Gestes du responsable de marché · ' + esc(market) + '</h2>' + view(ws, cap, ws.scope.market_currency); };
     const ident = {}; host.__rmIdentity = ident; const live = () => host.__rmIdentity === ident;
     await draw();
-    const policyBody = f => { const d = new FormData(f), b = {}; ['version', 'source', 'evidence_ref', 'rationale'].forEach(k => { b[k] = String(d.get(k) || '').trim(); }); ['window_days', 'maturity_threshold', 'coverage_threshold', 'max_disposition_ratio'].forEach(k => { b[k] = num(d.get(k)); }); return b; };
+    const policyBody = f => { const d = fd(f), b = {}; ['version', 'source', 'evidence_ref', 'rationale'].forEach(k => { b[k] = String(d.get(k) || '').trim(); }); ['window_days', 'maturity_threshold', 'coverage_threshold', 'max_disposition_ratio'].forEach(k => { b[k] = num(d.get(k)); }); return b; };
     const bad = b => Object.values(b).some(v => typeof v === 'number' && !Number.isFinite(v));
     host.addEventListener('click', async ev => {
       const b = ev.target.closest && ev.target.closest('[data-rm-act="policy-preview"]'); if (!b || !live()) return;
@@ -56,11 +57,11 @@
     });
     host.addEventListener('submit', async ev => {
       const f = ev.target.closest && ev.target.closest('[data-rm-form]'); if (!f || !live()) return; ev.preventDefault();
-      const kind = f.getAttribute('data-rm-form'), d = new FormData(f), key = d.get('key'), pref = d.get('product_ref');
+      const kind = f.getAttribute('data-rm-form'), d = fd(f), key = d.get('key'), pref = d.get('product_ref');
       if (kind === 'simulate') {
         const v = num(d.get('value')); if (!pref || !key || !Number.isFinite(v) || v < 0) return say(kind, 'Produit, composant et valeur positive requis.', true);
         const r = await call(fetchFn, url + '/simulate-impact', 'POST', { product_ref: pref, overrides: [{ key, default_value: v }] });
-        const out = host.querySelector('[data-rm-out="simulate"]'); if (out) out.innerHTML = r.ok && r.data.baseline && r.data.scenario ? metrics(r.data) : '';
+        const out = host.querySelector('[data-rm-out="simulate"]'); if (out) out.innerHTML = r.ok && r.data.baseline && r.data.scenario ? metrics(r.data, ws.scope.market_currency) : '';
         return say(kind, r.ok ? 'Simulation calculée par le moteur, rien n’est enregistré.' : fail(r), !r.ok);
       }
       if (kind === 'update') {

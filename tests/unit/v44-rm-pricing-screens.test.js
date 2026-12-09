@@ -54,6 +54,11 @@ describe('RM06 : gestes sur les routes existantes', () => {
     expect(t.calls[1]).toMatchObject({ method: 'POST', url: '/api/admin/workspaces/pricing/market/KM/simulate-impact', body: { product_ref: 'KPR-1', overrides: [{ key: 'transport', default_value: 120 }] } });
     expect(t.nodes['[data-rm-out="simulate"]'].innerHTML).toContain('-2');
   });
+  test('marché non KMF : aucun montant KMF affiché, indisponibilité signalée', async () => {
+    const t = harness(['pricing.simulate'], { 'GET ': { status: 200, data: { ...WS, scope: { market_code: 'KM', market_currency: 'XAF' } } }, 'POST /simulate-impact': { status: 200, data: { ok: true, baseline: { metrics: { contribution_kmf: 10 } }, scenario: { metrics: { contribution_kmf: 8 } }, delta: { contribution_kmf: -2 } } } });
+    await t.submit('simulate', { product_ref: 'KPR-1', key: 'transport', value: '120' });
+    const out = t.nodes['[data-rm-out="simulate"]'].innerHTML; expect(out).toContain('data-rm-local-amount-unavailable'); expect(out).not.toContain('contribution_kmf'); expect(out).not.toContain('KMF, moteur');
+  });
   test('mise à jour composant : succès annoncé seulement si la relecture concorde', async () => {
     let n = 0; const t = harness(['pricing.cost_component.update'], { 'GET ': () => ({ status: 200, data: { ...WS, cost_components: [{ key: 'transport', label: 'T', default_value: ++n > 1 ? 150 : 100, inherited: false }] } }), 'POST /cost-components/transport/update': { status: 200, data: { ok: true } } });
     await t.submit('update', { key: 'transport', value: '150' });
