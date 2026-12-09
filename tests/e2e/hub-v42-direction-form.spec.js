@@ -199,7 +199,7 @@ test('Transitaire V42 : vue partenaire, plein poste, en-tête compact, une seule
   await expect(page.locator('[data-transit-v42] h1')).toHaveText('Atlas Transit');
   await expect(page.locator('[data-transit-v42]')).toContainText('Partenaire externe');
   await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner téléphone');
-  await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeHidden();
   await expect(page.locator('[data-hub-focus-toggle]')).toContainText('Réafficher la navigation');
   await expect(page.locator('body')).toHaveClass(/kmc-hub-agent-focus/);
   await expect(page.locator('.kmc-hub-phase-header.is-compact [data-hub-phase]')).toHaveCount(6);
