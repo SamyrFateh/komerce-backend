@@ -18,6 +18,18 @@
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
     const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
     if (state.denied) { denied(); return; }
+    // Bandeau du shell V44 : le libellé figé « Consultation · lecture seule » (réécrit à chaque navigation) ne s'applique pas à un responsable de marché qui détient des gestes d'exécution.
+    try {
+      const exec = state._relay?.exec;
+      const held = exec ? [...new Set(Object.values(exec).flat())].sort() : [];
+      const banner = window.parent !== window ? window.parent.document.getElementById('integrated-label') : null;
+      if (banner && held.length) {
+        const text = 'Gestes d’exécution délégués · ' + held.join(' + ');
+        const apply = () => { if (window.frameElement?.offsetParent && banner.textContent !== text) banner.textContent = text; };
+        apply();
+        new window.parent.MutationObserver(apply).observe(banner, { childList: true, characterData: true, subtree: true });
+      }
+    } catch { /* bandeau facultatif */ }
     if (recipe) {
       const { market, order } = recipe;
       const R = state._relay;
@@ -104,7 +116,7 @@
         if (kind === 'sessionOpen' && (!f.relais_id || !f.credential)) { out.textContent = 'Relais et code de retrait requis.'; return; }
         if (kind === 'sessionOpen' && state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)) { out.textContent = 'Relais absent de la lecture de ce marché.'; return; }
         if (kind === 'sessionScan' && !f.code) { out.textContent = 'Saisir le code de l’article.'; return; }
-      } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = 'Poste en consultation.'; return; }
+      } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = !mk && need && state._relay?.exec?.[need]?.length ? 'Aucune cible à traiter : la lecture serveur est vide.' : 'Poste en consultation.'; return; }
       if (kind === 'confirmCash') {
         if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
         if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
