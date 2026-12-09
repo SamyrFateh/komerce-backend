@@ -56,7 +56,7 @@
     "healthy": 34,
     "attention": 6,
     "blocked": 0,
-    "businessDependencies": 356,
+    "businessDependencies": 357,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
@@ -2409,6 +2409,13 @@
         },
         {
           "consumer": "platform-ops",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "consumer": "purchasing",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"
@@ -32442,7 +32449,7 @@
       "implementation": {
         "byCategory": {
           "migrations": {
-            "count": 19,
+            "count": 20,
             "files": [
               {
                 "declared": "migrations/225_purchase_orders_exact_supplier_identity.sql",
@@ -32538,6 +32545,11 @@
                 "declared": "migrations/458_hub_po_stage_notes.sql",
                 "resolvedPath": "migrations/458_hub_po_stage_notes.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/468_purchasing_bounded_retry.sql",
+                "resolvedPath": "migrations/468_purchasing_bounded_retry.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           },
@@ -32627,7 +32639,7 @@
             ]
           },
           "services": {
-            "count": 56,
+            "count": 57,
             "files": [
               {
                 "declared": "scripts/recette/audit-sku-supplier-link.js",
@@ -32697,6 +32709,11 @@
               {
                 "declared": "services/purchasing-order-detail.js",
                 "resolvedPath": "services/purchasing-order-detail.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "services/purchasing-retry-service.js",
+                "resolvedPath": "services/purchasing-retry-service.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -32857,7 +32874,7 @@
               {
                 "declared": "services/suppliers/http-timeout.js",
                 "resolvedPath": "services/suppliers/http-timeout.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/suppliers/procurement-execution-boundary.js",
@@ -32912,7 +32929,7 @@
             ]
           },
           "tests": {
-            "count": 96,
+            "count": 97,
             "files": [
               {
                 "declared": "tests/e2e-api/purchasing.grouped-flow.e2e.test.js",
@@ -33270,6 +33287,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/purchasing-retry-service.test.js",
+                "resolvedPath": "tests/unit/purchasing-retry-service.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/purchasing-route.test.js",
                 "resolvedPath": "tests/unit/purchasing-route.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -33397,7 +33419,7 @@
             ]
           }
         },
-        "totalFiles": 186,
+        "totalFiles": 189,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -33860,6 +33882,13 @@
       "businessDependencies": [
         {
           "provider": "auth",
+          "disposition": "DECLARED_AND_OBSERVED",
+          "channels": [
+            "static-code"
+          ]
+        },
+        {
+          "provider": "business-rules",
           "disposition": "DECLARED_AND_OBSERVED",
           "channels": [
             "static-code"

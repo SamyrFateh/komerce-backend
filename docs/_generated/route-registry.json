@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-04T11:59:21.346Z",
+  "generatedAt": "2026-12-09T12:02:03.133Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 946,
+  "count": 974,
   "routes": [
     {
       "method": "GET",
@@ -1496,10 +1496,40 @@
       ]
     },
     {
+      "method": "POST",
+      "fullPath": "/api/admin/market-settlements/markets/:marketCode/hub-invoices/operations/:kind/close",
+      "mountPrefix": "/api/admin/market-settlements",
+      "localPath": "/markets/:marketCode/hub-invoices/operations/:kind/close",
+      "routeFile": "routes/admin-market-settlement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "GET",
       "fullPath": "/api/admin/market-settlements/markets/:marketCode/settlements",
       "mountPrefix": "/api/admin/market-settlements",
       "localPath": "/markets/:marketCode/settlements",
+      "routeFile": "routes/admin-market-settlement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/market-settlements/markets/:marketCode/settlements/operations/:action/:operationKey",
+      "mountPrefix": "/api/admin/market-settlements",
+      "localPath": "/markets/:marketCode/settlements/operations/:action/:operationKey",
+      "routeFile": "routes/admin-market-settlement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/market-settlements/markets/:marketCode/settlements/operations/:action/:operationKey/close",
+      "mountPrefix": "/api/admin/market-settlements",
+      "localPath": "/markets/:marketCode/settlements/operations/:action/:operationKey/close",
       "routeFile": "routes/admin-market-settlement.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -2754,6 +2784,26 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/actions",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/custody/actions",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/control/operation/:operationKey",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/custody/control/operation/:operationKey",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/losses",
       "mountPrefix": "/api/admin/workspaces/accounting",
@@ -2764,10 +2814,40 @@
       ]
     },
     {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/losses/:lossId",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/custody/losses/:lossId",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
       "method": "POST",
       "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/losses/:lossId/reversal",
       "mountPrefix": "/api/admin/workspaces/accounting",
       "localPath": "/market/:marketCode/custody/losses/:lossId/reversal",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/receipt/operation/:operationKey",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/custody/receipt/operation/:operationKey",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/custody/reversals",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/custody/reversals",
       "routeFile": "routes/admin-finance-accounting-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -2805,9 +2885,109 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/deposits/operation/:operationKey",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/deposits/operation/:operationKey",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/deposits/review/operation/:operationKey",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/deposits/review/operation/:operationKey",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/journal/:view(summary|movements|documents|reconciliation)",
       "mountPrefix": "/api/admin/workspaces/accounting",
       "localPath": "/market/:marketCode/journal/:view(summary|movements|documents|reconciliation)",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/control/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/control/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/declare/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/declare/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/dispute/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/dispute/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/loss/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/loss/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/receipt/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/receipt/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/reversal/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/reversal/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/reverse_loss/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/reverse_loss/close",
+      "routeFile": "routes/admin-finance-accounting-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/accounting/market/:marketCode/operations/verify/close",
+      "mountPrefix": "/api/admin/workspaces/accounting",
+      "localPath": "/market/:marketCode/operations/verify/close",
       "routeFile": "routes/admin-finance-accounting-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -4178,6 +4358,16 @@
       "fullPath": "/api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/link-customs",
       "mountPrefix": "/api/admin/workspaces/shipping-customs",
       "localPath": "/market/:marketCode/international/:reference/link-customs",
+      "routeFile": "routes/admin-shipping-customs-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/shipping-customs/market/:marketCode/international/:reference/planned-departure",
+      "mountPrefix": "/api/admin/workspaces/shipping-customs",
+      "localPath": "/market/:marketCode/international/:reference/planned-departure",
       "routeFile": "routes/admin-shipping-customs-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
@@ -6701,6 +6891,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/settlements/operations/:action/:operationKey",
+      "routeFile": "routes/market-delegation-settlement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/market-delegation/markets/:marketCode/settlements/operations/:action/:operationKey/close",
+      "mountPrefix": "/api/market-delegation",
+      "localPath": "/markets/:marketCode/settlements/operations/:action/:operationKey/close",
+      "routeFile": "routes/market-delegation-settlement.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/market-delegation/markets/:marketCode/structure-events",
       "mountPrefix": "/api/market-delegation",
       "localPath": "/markets/:marketCode/structure-events",
@@ -8431,6 +8641,26 @@
     },
     {
       "method": "GET",
+      "fullPath": "/api/purchasing/supplier-payments/:payment_id/finance-settlements/:settlement_id",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/supplier-payments/:payment_id/finance-settlements/:settlement_id",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/purchasing/supplier-payments/:payment_id/finance-settlements/close",
+      "mountPrefix": "/api/purchasing",
+      "localPath": "/supplier-payments/:payment_id/finance-settlements/close",
+      "routeFile": "routes/purchasing.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
       "fullPath": "/api/purchasing/supplier-payments/:payment_id/settlements",
       "mountPrefix": "/api/purchasing",
       "localPath": "/supplier-payments/:payment_id/settlements",
@@ -8705,6 +8935,56 @@
       "mountPrefix": "/api/relay",
       "localPath": "/returns/remarks",
       "routeFile": "routes/relay-dashboard.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/scan-terminal",
+      "mountPrefix": "/api/scan-terminal",
+      "localPath": "/",
+      "routeFile": "routes/scan-terminal.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/scan-terminal",
+      "mountPrefix": "/api/scan-terminal",
+      "localPath": "/",
+      "routeFile": "routes/scan-terminal.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/scan-terminal/logout",
+      "mountPrefix": "/api/scan-terminal",
+      "localPath": "/logout",
+      "routeFile": "routes/scan-terminal.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/scan-terminal/pair",
+      "mountPrefix": "/api/scan-terminal",
+      "localPath": "/pair",
+      "routeFile": "routes/scan-terminal.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/scan-terminal/pickup/:sessionId",
+      "mountPrefix": "/api/scan-terminal",
+      "localPath": "/pickup/:sessionId",
+      "routeFile": "routes/scan-terminal.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"
       ]
