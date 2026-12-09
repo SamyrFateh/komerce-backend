@@ -5,6 +5,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
+  const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || stage;
   const input = (name, label, attributes = '') =>
     '<label>' + label + '<input name="' + name + '" autocomplete="off" ' + attributes + '></label>';
   const checkbox = (name, label) => '<label><input type="checkbox" name="' + name + '">' + label + '</label>';
@@ -35,17 +36,17 @@
       in_transit: 'En transit', arrived_awaiting_relay: 'Arrivée · en attente du relais', relay_received: 'Reçue au relais',
     };
     return '<section aria-label="Manifeste des KomBox"><h3>' + escape(ship.reference) + '</h3><p>' + value(ship.forwarder_name) +
-      ' · ' + escape(ship.stage) + '</p><p>Suivi ' + value(ship.tracking_reference) + ' · Conteneur ' + value(ship.container_reference) +
+      ' · <span data-v44-stage="' + escape(ship.stage) + '">' + escape(stageLabel(ship.stage)) + '</span></p><p>Suivi ' + value(ship.tracking_reference) + ' · Conteneur ' + value(ship.container_reference) +
       ' · Connaissement ' + value(ship.bill_of_lading_ref) + '</p>' +
       '<div class="grid" aria-label="Progression des scans">' + counts.map(([label, count]) =>
         '<div class="panel">' + label + ' <strong class="value">' + count + '</strong></div>').join('') + '</div>' +
       (boxes.length ? '<ul>' + boxes.map(box => '<li data-carrier-box="' + escape(box.reference) + '">' +
         '<strong>' + escape(box.reference) + '</strong> · ' + value(statuses[box.status?.key]) +
         '<p>Poids brut ' + value(weights.get(box.unit_id), ' kg') + '</p>' +
-        (box.proofs || []).map(event => '<div>' + escape(event.event_type) + ' · ' + value(event.proof_ref) +
+        (box.proofs || []).map(event => '<div class="v44-proof-event" data-v44-event="' + escape(event.event_type) + '"><strong>' + escape(({ HUB_HANDOVER: 'Remise par le Hub', CARRIER_ACCEPTED: 'Prise en charge', CARRIER_LOADED: 'Chargement', CARRIER_DEPARTED: 'Départ de cette KomBox' })[event.event_type] || event.event_type) + '</strong><span>Preuve : ' + value(event.proof_ref) +
           ' · Acteur ' + value(event.actor_id) + ' · ' + value(event.occurred_at) +
           (event.transport ? ' · Suivi ' + value(event.transport.tracking_reference || event.transport.bill_of_lading_ref) +
-            ' · Conteneur ' + value(event.transport.container_reference) : '') + '</div>').join('') +
+            ' · Conteneur ' + value(event.transport.container_reference) : '') + '</span></div>').join('') +
         '</li>').join('') + '</ul>' : '<p>Aucune KomBox dans le manifeste.</p>') + '</section>';
   }
 
@@ -65,7 +66,7 @@
     const handover = input('forwarder_name', 'Transitaire', 'maxlength="180"') +
       select('transport_mode', 'Transport', [['', 'Choisir le mode'], ['sea', 'Maritime'], ['air', 'Aérien']]);
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');
-    const journeys = '<datalist id="v44Journeys">' + (state.journeys || []).map(row => option([row.reference, row.stage])).join('') + '</datalist>';
+    const journeys = '<datalist id="v44Journeys">' + (state.journeys || []).map(row => option([row.reference, stageLabel(row.stage)])).join('') + '</datalist>';
     const parcels = '<datalist id="v44TransitParcels">' + state.transit.ready.concat(state.transit.inTransit)
       .filter(row => row.parcel).map(row => option([row.parcel, ''])).join('') + '</datalist>';
     return journeys + parcels + controls('readJourney', 'Dossier international', ref(), 'Ouvrir le dossier') + manifest(state.journey) +
