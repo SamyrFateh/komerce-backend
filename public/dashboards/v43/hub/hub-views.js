@@ -11,6 +11,10 @@
   const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
   const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
   const sel = (n, l, os, empty) => '<label class="field">' + l + '<select name="' + n + '">' + (os.length ? os.join('') : opt('', empty)) + '</select></label>';
+  /** Choix lisible d'un objet existant (jamais de saisie libre d'identifiant) ; data-scope = valeur de la liste parente (filtrage dans hub-boot) ; liste vide = message, geste refusé. */
+  const pickList = (name, label, rows, empty, optional) => '<label class="field">' + label + '<select name="' + name + '" data-pick' + (optional ? ' data-optional' : '') + '>'
+    + (optional ? opt('', 'Aucun relais précisé') : '') + (rows.length ? rows.map(r => '<option value="' + E(r.value) + '" data-scope="' + E(r.scope) + '">' + E(r.label) + '</option>').join('') : (optional ? '' : opt('', empty))) + '</select></label>'
+    + (!rows.length ? '<p class="muted" role="status">' + E(empty) + '</p>' : '');
   const block = (name, title, body) => '<div data-wform="' + name + '"><h3>' + title + '</h3>' + body + '</div>';
   /** Fermés : aucun writer serveur, donc aucun geste (le serveur répond 410 ou la maquette n'a pas d'équivalent). */
   const CLOSED = [
@@ -37,13 +41,18 @@
     const bx = (H.boxes || []).map(b => opt(b.market + '|' + b.id, b.market + ' · ' + b.reference + ' · ' + (b.state || NP)));
     const fl = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id + '|' + f.from_unit_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP) + ' · ×' + (f.quantity == null ? NP : f.quantity)));
     const al = (H.fillable || []).map(f => opt(f.market + '|' + f.allocation_id, f.market + ' · ' + (f.product || NP) + ' · ' + (f.order || NP)));
+    const uniq = (rows, key) => { const seen = new Set(); return rows.filter(r => !seen.has(key(r)) && seen.add(key(r))); };
+    const units = uniq((H.fillable || []).filter(f => f.from_unit_id && f.purchase_order_id), f => f.market + '|' + f.purchase_order_id + '|' + f.from_unit_id)
+      .map(f => ({ value: f.from_unit_id, scope: f.market + '|' + f.purchase_order_id, label: f.market + ' · ' + (f.from_ref || NP) + ' · ' + (f.product || NP) }));
+    const skus = (H.pos || []).flatMap(p => uniq((p.lines || []).filter(l => l.sku), l => l.sku).map(l => ({ value: l.sku, scope: p.id, label: (l.product || NP) + (l.order ? ' · commande ' + l.order : '') })));
+    const relays = uniq((H.fillable || []).filter(f => f.relais_id), f => f.market + '|' + f.relais_id).map(f => ({ value: f.relais_id, scope: f.market + '|', label: f.market + ' · ' + (f.relay || 'Relais sans nom') }));
     return receipts + '<section class="card" data-v43-gestures><h2>Autres actions du Hub</h2>'
       + block('receivePackage', 'Réception : scan du colis fournisseur hors contrôle par variante', inp('reference', 'Référence scannée') + inp('tracking_ref', 'Suivi transporteur') + inp('komerce_inbound_tag', 'Étiquette d’arrivée') + inp('location_ref', 'Emplacement') + go('receivePackage', 'Réceptionner'))
-      + block('receiptQuality', 'Réception : étape qualité d’un colis reçu', sel('target', 'PO', poM, 'Aucune PO') + inp('unit_id', 'Réception (identifiant)') + inp('to_state', 'Étape (IDENTIFIED ou QUALITY_CHECKED)') + go('receiptQuality', 'Valider l’étape'))
-      + block('physicalCode', 'Étiquetage : code physique (le scan d’étiquette de la maquette n’a ni preuve ni variante)', sel('purchase_order_id', 'PO', pos, 'Aucune PO') + inp('product_sku_id', 'Variante produit (identifiant)') + inp('code', 'Code')
+      + block('receiptQuality', 'Réception : étape qualité d’un colis reçu', sel('target', 'PO', poM, 'Aucune PO') + pickList('unit_id', 'Réception', units, 'Aucune réception lue pour cette PO') + '<label class="field">Étape<select name="to_state">' + opt('IDENTIFIED', 'Identifiée') + opt('QUALITY_CHECKED', 'Contrôle qualité fait') + '</select></label>' + go('receiptQuality', 'Valider l’étape'))
+      + block('physicalCode', 'Étiquetage : code physique (le scan d’étiquette de la maquette n’a ni preuve ni variante)', sel('purchase_order_id', 'PO', pos, 'Aucune PO') + pickList('product_sku_id', 'Variante produit', skus, 'Aucune variante lue pour cette PO') + inp('code', 'Code')
         + '<label class="field">Type de code<select name="code_type">' + opt('EAN_GTIN', 'EAN / GTIN') + opt('SUPPLIER_BARCODE', 'Code-barres fournisseur') + opt('KOM_LOT_LABEL', 'Étiquette lot Komerce') + '</select></label>' + inp('proof_ref', 'Référence de preuve') + go('physicalCode', 'Confirmer le code'))
       + block('printArticles', 'Étiquetage : ouvrir l’impression des étiquettes article', sel('target', 'Article', al, 'Aucun article') + '<a class="btn" data-print="articles" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
-      + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + inp('relais_id', 'Relais (identifiant)') + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
+      + block('issueBoxLabel', 'Étiquetage : émettre l’étiquette KOMBOX (émise à la création dans la maquette : un clic = un writer)', sel('target', 'KOMBOX', bx, 'Aucune KOMBOX') + pickList('relais_id', 'Relais', relays, 'Aucun relais lu pour ce marché', true) + go('issueBoxLabel', 'Émettre') + '<a class="btn" data-print="boxes" href="#" target="_blank" rel="noopener">Ouvrir l’impression</a>')
       + '</section>' + closed;
   }
   const EX_STAGES={todo:'À traiter',working:'En traitement',supplier:'Attente fournisseur',reintegrate:'À réintégrer / résolution à exécuter',closed:'Clôturées'};
@@ -275,6 +284,26 @@
           +(note?'<br><small>'+E(note)+'</small>':'')+'</dd>';
       }).join('')+(detail.stageNotes?.labels?'<dt>Étiquettes</dt><dd>'+E(detail.stageNotes.labels)+'</dd>':'')+'</dl></section>':'')+'</section>';
   }
-  const api = { boardConsultation, purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
+  /** Filtre les listes de choix d'un geste selon la PO / le marché choisi ; aucun choix valide = marqueur vide (le geste est refusé, jamais d'identifiant libre). */
+  function syncPicks(form) {
+    const parent = form.querySelector('select[name="target"],select[name="purchase_order_id"]');
+    const scope = parent ? parent.value : '';
+    form.querySelectorAll('select[data-pick]').forEach(pick => {
+      const opts = [...pick.options].filter(o => o.dataset.scope !== undefined);
+      opts.forEach(o => { const ok = o.dataset.scope === scope || (o.dataset.scope.endsWith('|') && scope.startsWith(o.dataset.scope)); o.hidden = !ok; o.disabled = !ok; });
+      const ph = pick.querySelector('option[data-ph]'); if (ph) ph.remove();
+      const live = opts.filter(o => !o.disabled);
+      const current = pick.options[pick.selectedIndex];
+      if (current && !current.disabled && (current.value || pick.hasAttribute('data-optional'))) return;
+      if (live.length) { pick.value = live[0].value; return; }
+      if (pick.hasAttribute('data-optional')) { pick.value = ''; return; }
+      const empty = pick.ownerDocument.createElement('option'); empty.value = ''; empty.setAttribute('data-ph', ''); empty.textContent = 'Aucun choix pour cette sélection';
+      pick.insertBefore(empty, pick.firstChild); pick.value = '';
+    });
+  }
+  /** Garde avant envoi : chaque liste doit porter un choix présent dans ses options (sauf liste facultative vide). */
+  const picksValid = form => [...form.querySelectorAll('select[data-pick]')].every(pick => pick.hasAttribute('data-optional') && !pick.value
+    || (pick.value && [...pick.options].some(o => o.value === pick.value && !o.disabled)));
+  const api = { syncPicks, picksValid, boardConsultation, purchaseActions, anomalyRows, anomalyDecisionConfirmed, anomalyBoard, anomalyDetail, anomalyReportPanel, supplierReturnRows, supplierReturnPanel, supplierReturnPayload, articleLabelRows, articleLabelPanel, departurePanel, gestures, CLOSED, boxManifest, receiptRows, receiptPayload, receiptPanel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

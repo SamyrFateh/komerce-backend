@@ -58,7 +58,8 @@
         Object.assign(target, {
           status: $p.status, sentAt: $p.sent_at, mode: $p.trigger_mode,
           commitment: !!$p.authorizations?.commitment, commitmentCurrency: $p.authorizations?.commitment?.currency ?? null, payment: !!$p.authorizations?.payment,
-          ordered: ($p.lines || []).reduce((total, $l) => total + (Number($l.ordered) || 0), 0)
+          ordered: ($p.lines || []).reduce((total, $l) => total + (Number($l.ordered) || 0), 0),
+          lines: ($p.lines || []).filter($l => $l.product_sku_id).map($l => ({ sku: $l.product_sku_id, product: $l.product ?? null, order: $l.order_ref ?? null }))
         });
         for(const $l of $p.lines||[])if($l.line_id)anomalyLines.push({market:code,poId:$p.id,line:$l.line_id,product:$l.product??null,order:$l.order_ref??null});
       }

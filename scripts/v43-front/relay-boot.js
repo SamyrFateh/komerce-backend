@@ -40,6 +40,8 @@
       ev.stopImmediatePropagation(); ev.preventDefault();
       const val = id => (document.getElementById(id) || {}).value || '';
       const out = document.getElementById('v43LookupOut');
+      const shipEl = document.getElementById('v43LookupShip');
+      if (shipEl && shipEl.value && shipEl.options && ![...shipEl.options].some(o => o.value === shipEl.value && !o.disabled && (o.dataset.market === undefined || o.dataset.market === val('v43LookupMarket')))) { if (out) out.textContent = 'Choisissez une expédition dans la liste.'; return; }
       let r;
       try { r = await window.V43RelayAdapter.lookup(fetchJson, state._relay, val('v43LookupKind'), { market: val('v43LookupMarket'), code: val('v43LookupCode'), shipment: val('v43LookupShip') }); } catch (e) { r = { unavailable: true }; }
       if (out) out.innerHTML = window.V43RelayViews.lookupOut(r);
@@ -76,7 +78,9 @@
       }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
+      window.V43RelayViews.syncPicks?.(other);
     };
+    document.addEventListener('change', ev => { if (ev.target.closest?.('#other-actions')) window.V43RelayViews.syncPicks?.(other); if (ev.target.id === 'v43LookupMarket') window.V43RelayViews.syncPicks?.(document); });
     let opSession = null; // Session de retrait du responsable de marché : identifiant et marché issus de la réponse serveur, en mémoire de page.
     let busy = false; // Verrou unique du poste, partagé par les formulaires et les boutons de maquette.
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
@@ -87,6 +91,7 @@
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
+      if (window.V43RelayViews.picksValid && !window.V43RelayViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
       const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
       const sessionKind = ['sessionOpen', 'sessionScan', 'sessionConfirm', 'sessionCancel'].includes(kind);

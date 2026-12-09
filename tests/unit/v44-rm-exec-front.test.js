@@ -23,12 +23,12 @@ describe('Hub : réception et code physique par execution.parcel.receive', () =>
   const hubSource = src('public/dashboards/v44/bridge/hub.js');
   async function boot({ exec, filter = 'KM', runResult = { ok: true, status: 201, data: {} }, fields = {} }) {
     const writer = { ...HubWriter, run: jest.fn(async () => runResult) };
-    const hub = { canWrite: false, markets: ['KM', 'CM'], pos: [{ id: 'po-km', reference: 'PO-KM', market: 'KM' }, { id: 'po-cm', reference: 'PO-CM', market: 'CM' }], shipments: [], exec };
+    const hub = { canWrite: false, markets: ['KM', 'CM'], pos: [{ id: 'po-km', reference: 'PO-KM', market: 'KM', lines: [{ sku: 'sku-1', product: 'Robe', order: 'KM-1' }, { sku: 'sku-1', product: 'Robe', order: 'KM-1' }] }, { id: 'po-cm', reference: 'PO-CM', market: 'CM' }], shipments: [], exec };
     const load = jest.fn(async () => ({ actor: 'amina', _session: {}, _context: { consultation: true, market: 'KM' }, _hub: hub, _product: {}, _upstream: { orders: [], details: {} } }));
     const sections = [];
     const values = { po: 'po-km', qty: '2', sku: 'sku-1', tracking: 'T1', code: '123', type: 'EAN_GTIN', proof: 'P1', ...fields };
     const section = { dataset: {}, remove() {}, addEventListener(type, fn) { this.click = fn; },
-      querySelector: sel => { const m = /data-rmr-field="(\w+)"/.exec(sel); return m ? { value: values[m[1]] } : { textContent: '' }; } };
+      querySelector: sel => { const m = /data-rmr-field="(\w+)"/.exec(sel); if (!m) return { textContent: '' }; const field = { value: values[m[1]], addEventListener() {} }; Object.defineProperty(field, 'innerHTML', { set: html => { section.painted = section.painted || {}; section.painted[m[1]] = html; } }); return field; } };
     const app = { querySelectorAll: () => [], querySelector: sel => (sel === '[data-v44-rmr]' ? sections.find(s => s.dataset.v44Rmr !== undefined) || null : null), append: n => sections.push(n) };
     const window = { V43HubGestures: { configure() {}, has: () => true, run() {}, isBusy: () => false }, V43HubWriter: writer, V43HubAdapter: { load }, V42Adapter: {},
       frameElement: { dataset: { hubMarket: filter }, dispatchEvent() {} }, parent: { CustomEvent: function () {} }, addEventListener() {} };
@@ -50,6 +50,16 @@ describe('Hub : réception et code physique par execution.parcel.receive', () =>
       body: { tracking_ref: 'T1', contents: [{ purchase_order_id: 'po-km', quantity: 2, product_sku_id: 'sku-1' }] } });
     await t.press('code');
     expect(t.writer.run.mock.calls[1][1]).toMatchObject({ url: '/api/hub/physical-codes/confirm', body: { purchase_order_id: 'po-km', product_sku_id: 'sku-1', code: '123', proof_ref: 'P1' } });
+  });
+  test('variante : liste lue sur les lignes de la PO (dédoublonnée, libellé lisible), valeur hors liste refusée', async () => {
+    const t = await boot({ exec: ex({ receive: ['KM'] }) });
+    expect(t.section.painted.sku).toContain('<option value="sku-1">Robe · commande KM-1</option>');
+    expect(t.section.painted.sku.match(/value="sku-1"/g)).toHaveLength(1);
+    expect(t.section.innerHTML).toContain('<select data-rmr-field="sku">');
+    expect(t.section.innerHTML).not.toMatch(/<input data-rmr-field="sku"/);
+    const bad = await boot({ exec: ex({ receive: ['KM'] }), fields: { sku: 'sku-inconnu' } });
+    await bad.press('receive'); await bad.press('code');
+    expect(bad.writer.run).not.toHaveBeenCalled();
   });
   test('PO d\'un autre marché : refusée côté front (le serveur la refuserait aussi)', async () => {
     const t = await boot({ exec: ex({ receive: ['KM'] }), fields: { po: 'po-cm' } });

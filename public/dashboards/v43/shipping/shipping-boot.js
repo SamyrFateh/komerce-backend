@@ -91,6 +91,8 @@ async function mountShipping({ main = document.getElementById('main'), market, e
       if (!hold && !state.transit) return;
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
+      // Listes de choix : un identifiant vide (liste vide) ou hors des options lues est refusé ici, avant tout envoi.
+      if ([...form.querySelectorAll('select[data-pick]')].some(pick => !pick.value || (pick.options && ![...pick.options].some(o => o.value === pick.value)))) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       const market = state.market;
       if (hold) {
         // Responsable de marché : retenir / libérer en douane, seulement avec hub.supervise détenue sur CE marché ; le serveur re-prouve la capability.

@@ -90,6 +90,17 @@ describe('verrou de poste transit C15–C18', () => {
     }
     return {h,load,run,selector,slot,change,control,finish:r=>resolve(r)};
   }
+  test('liste de choix : liste vide ou valeur hors options refusée avant tout envoi ; choix valide envoyé tel quel',async()=>{
+    const t=await start();
+    const make=(pick)=>{const c=t.control('boxScan');const form={querySelector:()=>c.out,querySelectorAll:sel=>sel==='select[data-pick]'?[pick]:[{name:'reference',value:pick.value}]};c.b.closest=()=>form;return c;};
+    const empty=make({value:'',options:[{value:''}]});await empty.click();
+    expect(empty.out.textContent).toBe('Choisissez un élément dans la liste (aucune saisie libre).');
+    const stray=make({value:'INT-X',options:[{value:'INT-1'}]});await stray.click();
+    expect(stray.out.textContent).toBe('Choisissez un élément dans la liste (aucune saisie libre).');
+    expect(t.run).not.toHaveBeenCalled();
+    const ok=make({value:'INT-1',options:[{value:'INT-1'}]});const p=ok.click();t.finish({ok:true});await p;
+    expect(t.run).toHaveBeenCalledTimes(1);
+  });
   test('un scan en vol bloque une transition et le changement de marché',async()=>{
     const t=await start(), a=t.control('boxScan'), b=t.control('transition');
     const p=a.click();
