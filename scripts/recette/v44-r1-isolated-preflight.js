@@ -18,7 +18,7 @@ const ORIGIN='https://v44-preflight.invalid',RUNTIME='c990826fcfc0036d94cc56f92a
 const BOX='9056224a-b533-4246-8cb6-20cf9a5274b2',BOXREF='KOM-BOX-F3CC53A186D8D7573E';
 const ORDER='7051eb1c-1949-497e-85df-ad5e00b5dbc4',PO='030d87e1-ff8d-499d-9242-1def598a659c';
 const ALLOC='71d47f7e-96a8-4d3a-9b6a-a9e6e1111aae',UNIT='81f6a8e7-34f5-4897-8cc6-b252f596e2f9';
-const LINE='d9017034-3702-4c60-8c68-e26306e587c9',SHIP='SIM-STAGING-EXP-KZSJS56',GROUP='KM|IT01|SEA';
+const LINE='d9017034-3702-4c60-8c68-e26306e587c9',SHIP='EXP-2026-0001'/* référence générée par le serveur simulé */,GROUP='KM|IT01|SEA';
 const BOXQR='KQ1_'+'B'.repeat(32),ARTICLEQR='KQ1_'+'A'.repeat(32),API='/api/admin/workspaces/operations/market/KM';
 const check=(ok,code)=>{if(!ok)throw Error(code);};
 const report={schema:'komerce-v44-r1-isolated-preflight/1',verdict:'BLOCKED',source_run:47559255806,artifact:15949022634,runtime:RUNTIME,network:'ALL_REQUESTS_INTERCEPTED',db_write:false,staging_write:false,steps:[]};
@@ -55,7 +55,7 @@ async function main(){
   {key:'close',url:API+'/boxes/'+BOX+'/close',payload:{box_reference_scan:BOXQR,weight_kg:1.5},status:200,apply:()=>{
    box.state='PACKED';box.gross_weight_kg=1.5;return {id:BOX,state:'PACKED'};
   }},
-  {key:'open-shipment',url:API+'/boxes/shipment',payload:{reference:SHIP,hub_unit_ids:[]},status:201,apply:()=>{
+  {key:'open-shipment',url:API+'/boxes/shipment',payload:{hub_unit_ids:[]},status:201,apply:()=>{
    d.open_shipments.push({reference:SHIP,forwarder_name:null,transport_mode:null,box_count:0});return {ok:true,result:{reference:SHIP,stage:'hub_ready',hub_units:0}};
   }},
   {key:'attach',url:API+'/boxes/'+BOX+'/shipment',payload:{shipment_reference:SHIP},status:200,apply:()=>{
@@ -142,11 +142,11 @@ async function main(){
   await ctx.close();
   ({page,frame,ctx}=await open());
   await nativeDossier(frame,page,'ship:'+GROUP);
-  await humanFill(page,frame.locator('[data-c14-reference]'),SHIP);
+  check(await frame.locator('[data-c14-reference]').count()===0,'V44_PREFLIGHT_NO_REFERENCE_FIELD');
   await submit(page,frame.locator('[data-c14="shipment-open"]'),2);
   const selected=frame.locator('[data-c14-select]');
   await selected.locator('option[value='+JSON.stringify(SHIP)+']').waitFor({state:'attached'});
-  if(await selected.inputValue()!==SHIP)await humanSelect(page,selected,SHIP);
+  check(await selected.inputValue()===SHIP,'V44_PREFLIGHT_GENERATED_REFERENCE_SELECTED');
   await humanFill(page,frame.locator('[data-c14-scan]'),BOXQR);
   await submit(page,frame.locator('[data-c14="shipment-attach"]'),3);
   await frame.locator('.dispatch-panel').first().getByText(BOXREF,{exact:true}).waitFor({state:'visible',timeout:20000});

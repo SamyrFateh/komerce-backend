@@ -17,6 +17,14 @@
     document.getElementById('period').innerHTML = periods.map(p => '<option value="' + p + '"' + (p === state.period ? ' selected' : '') + '>' + p.slice(0, 7) + '</option>').join('');
     state.billing = tab === 'Refacturation marchés' ? await window.V43EcoAdapter.loadBilling(fetchJson, state) : {};
     window.V43EcoViews.render(document, state, tab, ui);
+    mountRm();
+  }
+  /** RM06 : gestes du responsable de marché, offerts selon les capabilities détenues sur le marché courant. */
+  function mountRm() {
+    const A = window.V43EcoPricingActions; if (!A || !state || state.denied) return;
+    let host = document.getElementById('rm-pricing-actions');
+    if (!host) { host = document.createElement('div'); host.id = 'rm-pricing-actions'; document.body.appendChild(host); }
+    A.mount({ host, fetchFn: fetch.bind(window), caps: state.caps, market: state.scope }).catch(e => console.error('v44-rm06', e));
   }
   try {
     await refresh();

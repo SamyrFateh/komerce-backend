@@ -1,0 +1,97 @@
+{
+  "description": "CJ nominal : token, détail produit/variante (vid <pid>-VID-1, sku <pid>-SKU-1), stock 100, création et relecture de commande (idempotente par orderNumber).",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api2.0/v1/authentication/getAccessToken",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "accessToken": "lab-cj-access-token",
+          "refreshToken": "lab-cj-refresh-token"
+        },
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/query",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "pid": "{{query.pid}}",
+          "productNameEn": "Lab product {{query.pid}}",
+          "productSku": "{{query.pid}}-SKU",
+          "bigImage": "https://cf.cjdropshipping.com/lab.jpg",
+          "sellPrice": "6.6",
+          "categoryName": "Lab > Test > Product",
+          "productKeyEn": "Size",
+          "productWeight": 100,
+          "description": "<p>Lab</p>",
+          "variants": [
+            {
+              "vid": "{{query.pid}}-VID-1",
+              "pid": "{{query.pid}}",
+              "variantNameEn": "Lab 1",
+              "variantSku": "{{query.pid}}-SKU-1",
+              "variantKey": "Lab",
+              "variantSellPrice": 6.6,
+              "variantWeight": 100
+            }
+          ]
+        },
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/stock/getInventoryByPid",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "inventories": [
+            {
+              "countryCode": "CN",
+              "totalInventory": 100,
+              "cjInventory": 100,
+              "factoryInventory": 0
+            }
+          ],
+          "variantInventories": [
+            {
+              "vid": "{{query.pid}}-VID-1",
+              "inventory": [
+                {
+                  "countryCode": "CN",
+                  "totalInventory": 100,
+                  "cjInventory": 100,
+                  "factoryInventory": 0
+                }
+              ]
+            }
+          ]
+        },
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api2.0/v1/shopping/order/createOrderV2",
+      "handler": "cj.createOrder"
+    },
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/shopping/order/getOrderDetail",
+      "handler": "cj.getOrderDetail"
+    }
+  ]
+}

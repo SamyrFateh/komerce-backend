@@ -1115,3 +1115,39 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 `finance_operation_closures` conserve la clé terminale d’une opération, sans mutation monétaire : clé primaire `(namespace, operation_key)`, acteur `actor_id` (FK `users`), marché `market_id` (FK `markets`), affectation `assignment_id` (FK `market_operating_assignments`), action, requête JSON objet, `closed_at` et `outcome` (`CLOSED` ou `RECORDED`, ce dernier réservé aux factures Hub). Les contraintes bornent les combinaisons namespace/action, les clés et leur périmètre ; les FK sont restrictives. Le trigger `guard_finance_operation_closure` interdit UPDATE et DELETE. Schéma additif visé, non attesté live ; vérifier après déploiement. Aucun nouveau mouvement financier créé par cette migration.
 <!-- /schema-pending -->
+
+<!-- schema-pending: purchasing_retry_state (migration 468, intended_migration_schema; non live avant déploiement) -->
+### Relances d'achat bornées (migration 468)
+
+`purchasing_retry_state` porte, par article de commande (`order_item_id`, clé primaire, FK `order_items` ON DELETE CASCADE), l'état de relance d'un achat en échec : `first_failed_at`, `attempts`, `next_retry_at`, `last_outcome` (`retry` / `definitive`), `last_error_class`, `deadline_at` (min(premier échec + 72 h, départ prévu − délai fournisseur − marge Hub)), `stopped_at`, `fallback_alerted_at` et `blocked_alerted_at` (alertes émises une seule fois). Ligne supprimée dès que l'article est couvert. Aucune donnée métier modifiée.
+
+Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipments.planned_departure_at` (départ prévu saisi par Direction Hub/admin au stade `hub_ready`, audité par l'événement `planned_departure_set`) et `suppliers.hub_transit_hours` (délai fournisseur→Hub propre au fournisseur ; défaut dans `business_rules` PURCHASING_SUPPLIER_TO_HUB_DEFAULT_HOURS, marge Hub PURCHASING_HUB_MARGIN_HOURS). La migration étend aussi les contraintes `international_shipment_events` avec l'événement `planned_departure_set` (sans preuve exigée).
+<!-- /schema-pending -->
+
+<!-- schema-pending: provider_health_hourly, provider_health_state (migration 470, intended_migration_schema; non live avant déploiement) -->
+### Santé des prestataires externes (migration 470)
+
+`provider_health_hourly` : compteurs agrégés par heure, clé `(provider, operation, hour)`, colonnes `success_count`, `retry_count`, `definitive_count`, `refused_count` (refus métier 4xx, hors santé), `latency_ms_sum`, `call_count`. Jamais de corps, d'en-tête, d'URL ni de donnée personnelle ; `provider` et `operation` sont des noms courts `[a-z0-9_]`. `provider_health_state` : une ligne par prestataire, `status` (`green` / `orange` / `red`), `since` (change uniquement au changement d'état), `last_success_at`, `last_error_kind`, `recent` (derniers appels, horodatage et code d'issue seulement) et `red_alerted_at` (alerte unique par épisode rouge). Seuils dans `business_rules` (`PROVIDER_HEALTH_*`). Aucune FK, aucune donnée métier modifiée.
+<!-- /schema-pending -->
+
+
+### Continuité des offres fournisseurs (migration 469, schéma visé non attesté live)
+
+<!-- schema-pending
+object: supplier_offer_continuity_policies
+kind: table
+migration: 469
+section: ### 4.10 Sourcing et fournisseurs
+role: Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz.
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+<!-- schema-pending
+object: supplier_offer_continuity_approvals
+kind: table
+migration: 469
+section: ### 4.10 Sourcing et fournisseurs
+role: Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC).
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+
+Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.

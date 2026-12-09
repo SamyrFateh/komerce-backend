@@ -83,6 +83,8 @@ describe('V44 staging entry', () => {
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(200);
     await request(app).get('/dashboards/v44/bridge/hub.js').expect(200);
     await request(app).get('/dashboards/v44/bridge/mobile.js').expect(200);
+    await request(app).get('/dashboards/v44/bridge/transaction-forms.css').expect(200).expect('Content-Type', /css/);
+    await request(app).get('/dashboards/canonical/css/purchasing-workspace.css').expect(200);
   });
 
   test.each([
@@ -120,5 +122,6 @@ describe('V44 staging entry', () => {
     await request(app).get('/dashboards/v44/bridge/r0.js').expect(404);
     await request(app).get('/dashboards/v44/bridge/hub.js').expect(404);
     await request(app).get('/dashboards/v44/bridge/mobile.js').expect(404);
+    await request(app).get('/dashboards/v44/bridge/transaction-forms.css').expect(404);
   });
 });

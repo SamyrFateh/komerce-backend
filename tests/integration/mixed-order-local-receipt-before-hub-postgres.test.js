@@ -51,10 +51,11 @@ describeDb('A1 — commande mixte : réception locale avant répartition Hub (PG
     relayAgent = { id: admin, role: 'agent_relais', relais_id: relayId };
     await q('UPDATE users SET relais_id=$1 WHERE id=$2', [relayId, admin]);
     const supplierId = id();
-    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplierId, 'S-' + tag]);
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'noon',true)", [supplierId, 'S-' + tag]);
     importProductId = id(); localProductId = id();
     const skuId = id();
-    const identity = JSON.stringify({ provider: 'whatsapp', version: 1, payload: { supplier_sku: tag + '-SKU' } });
+    // Fixture logistique : fournisseur API en mode manuel, aucun appel externe.
+    const identity = JSON.stringify({ provider: 'noon', version: 1, payload: { supplier_sku: tag + '-SKU' } });
     for (const [pid, name] of [[importProductId, 'Import'], [localProductId, 'Local']]) {
       await q("INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')", [pid, `${name} ${tag}`]);
     }

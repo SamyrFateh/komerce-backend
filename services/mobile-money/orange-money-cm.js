@@ -18,6 +18,7 @@
 'use strict';
 
 const log = require('../../utils/logger').child({ module: 'orange-money-cm' });
+const { withTimeout } = require('../suppliers/http-timeout');
 
 const DEFAULT_TOKEN_URL = 'https://api.orange.com/oauth/v3/token';
 const SUCCESS = new Set(['SUCCESS', 'SUCCESSFUL', 'PAID', 'COMPLETED']);
@@ -132,9 +133,11 @@ async function getAccessToken(fetchImpl = global.fetch) {
  * marchand Orange et reste donc configuré par environnement. Le payload est
  * le contrat Web Payment marchand : aucun montant/msisdn venant du frontend.
  */
-async function initiate({ orderReference, amount, currency, callbackUrl, returnUrl, cancelUrl, fetchImpl = global.fetch }) {
+async function initiate({ orderReference, amount, currency, callbackUrl, returnUrl, cancelUrl, fetchImpl: rawFetch = global.fetch }) {
+  const fetchImpl = withTimeout(rawFetch, undefined, { provider: 'orange_money', operation: 'initiate' });
   const c = config();
-  const token = await getAccessToken(fetchImpl);
+  // Échec d'authentification = aucune création possible : jamais « incertain ».
+  const token = await getAccessToken(fetchImpl).catch((err) => { err.phase = 'auth'; throw err; });
 
   const payload = {
     merchant_key: c.merchantKey,

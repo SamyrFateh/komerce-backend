@@ -6,7 +6,21 @@
  * @test-runner jest
  * @test-requires none
  */
-const { makeClient } = require('../integration/test-harness/mock-db');
+const { makeClient: makeBaseClient } = require('../integration/test-harness/mock-db');
+
+// Commandes de stock déjà acquis ; la garde de paiement n'est pas mockée.
+function makeClient(script, { qualifiedItems = { rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] } } = {}) {
+  const client = makeBaseClient(script);
+  const baseQuery = client.query;
+  client.query = jest.fn(async (sql, params = []) => {
+    if (/SELECT product_id,sku_id AS _resolved_sku_id,quantity,fulfillment_source AS _fulfillment_source/i.test(String(sql))) {
+      client.calls.push({ sql, params });
+      return qualifiedItems;
+    }
+    return baseQuery(sql, params);
+  });
+  return client;
+}
 
 jest.mock('../../services/order-payment-confirmation', () => ({
   confirmPaymentCycle: jest.fn(),
@@ -84,8 +98,9 @@ describe('cash-operations', () => {
         source: 'cash_confirm',
         dbClient: client,
       });
-      expect(client.calls[6].sql).toContain('INSERT INTO cash_collections');
-      expect(client.calls[6].params).toEqual(['order-001', 12000, 'agent-001', 'relais-001']);
+      const insert = client.calls.find(call => /INSERT INTO cash_collections/i.test(call.sql));
+      expect(insert).toBeDefined();
+      expect(insert.params).toEqual(['order-001', 12000, 'agent-001', 'relais-001']);
     });
 
     it('refuse une commande deja payee', async () => {

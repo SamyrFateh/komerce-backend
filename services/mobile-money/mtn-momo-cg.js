@@ -18,6 +18,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { withTimeout, isUncertainCreate } = require('../suppliers/http-timeout');
 const log = require('../../utils/logger').child({ module: 'mtn-momo-cg' });
 
 const SUCCESS = new Set(['SUCCESSFUL', 'SUCCESS', 'COMPLETED', 'PAID']);
@@ -117,6 +118,7 @@ async function parseResponse(res, { allowEmpty = false } = {}) {
     const err = new Error(`MTN MoMo HTTP ${res.status}`);
     err.code = 'mtn_momo_http_error';
     err.httpStatus = res.status;
+    err.status = res.status;
     err.safeBody = safeJson(body);
     throw err;
   }
@@ -189,7 +191,10 @@ function assertSandboxStatusContract(body) {
   }
 }
 
-async function initiate({ orderReference, amount, currency, msisdn, callbackUrl, fetchImpl = global.fetch }) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function initiate({ orderReference, amount, currency, msisdn, callbackUrl, idempotencyRef = null, fetchImpl: rawFetch = global.fetch }) {
+  const fetchImpl = withTimeout(rawFetch, undefined, { provider: 'mtn_momo', operation: 'initiate' });
   const c = config();
   const payer = normalizeMsisdn(msisdn);
   if (!payer) {
@@ -199,9 +204,11 @@ async function initiate({ orderReference, amount, currency, msisdn, callbackUrl,
   }
 
   const token = await getAccessToken(fetchImpl);
-  const externalTransactionId = crypto.randomUUID();
+  // Référence déterministe (id de la tentative persistée) : un rejeu ne peut pas créer un second RequestToPay.
+  const externalTransactionId = UUID_RE.test(String(idempotencyRef || '')) ? String(idempotencyRef) : crypto.randomUUID();
   const money = providerMoney(c, amount, currency);
   const sandbox = isSandboxTransport(c);
+  const send = async () => {
   const res = await fetchImpl(c.requestToPayUrl, {
     method: 'POST',
     headers: {
@@ -229,6 +236,17 @@ async function initiate({ orderReference, amount, currency, msisdn, callbackUrl,
     const err = new Error(`MTN MoMo: RequestToPay attendu 202, reçu ${res.status}`);
     err.code = 'mtn_momo_request_not_accepted';
     throw err;
+  }
+  };
+  try {
+    await send();
+  } catch (err) {
+    // Effet possiblement présent malgré la panne : relire par X-Reference-Id AVANT toute relance.
+    if (!isUncertainCreate(err)) throw err;
+    let seen = false;
+    try { await getStatus({ externalTransactionId, fetchImpl }); seen = true; } catch (_) { seen = false; }
+    if (!seen) throw err;
+    log.warn({ reference_id: externalTransactionId }, '[MTN-MOMO-CG] RequestToPay récupéré par relecture après réponse perdue');
   }
 
   log.info({

@@ -142,7 +142,7 @@ async function reconcile(market,actor,reference,database=db,options={}){
       'financial_closed_by=COALESCE(EXCLUDED.financial_closed_by,international_n1_reconciliations.financial_closed_by),'+
       'financial_close_proof_ref=COALESCE(EXCLUDED.financial_close_proof_ref,international_n1_reconciliations.financial_close_proof_ref),reconciled_at=now()',
       [s.id,snapshot,format(freight??0),format(arrival),format(local??0),String(actor.id),
-        freight!==null,format(customsAmount??0),format(customsFee),format(documented),close,String(actor.id),closeProof]);
+        freight!==null,format(customsAmount??0),format(customsFee),format(documented),close,close?String(actor.id):null,closeProof]);
     return {reference:s.reference,status:close?'closed':'partial',idempotent:false,
       documented_total_kmf:format(documented),missing,allocation_rows:0,
       freight_kmf:freight===null?null:format(freight),

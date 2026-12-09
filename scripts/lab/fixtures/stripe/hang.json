@@ -1,0 +1,11 @@
+{
+  "description": "stripe : ne répond jamais",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/v1/*",
+      "hang": true
+    }
+  ]
+}

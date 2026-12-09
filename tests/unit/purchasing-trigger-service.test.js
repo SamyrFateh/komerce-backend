@@ -13,7 +13,10 @@ jest.mock('../../utils/logger', () => {
   return { child: mk, forModule: mk, info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 });
 
+jest.mock('../../services/purchasing-retry-service', () => ({ hasRetryState: jest.fn(async () => false), recordFailure: jest.fn(async () => ({})), recordSuccess: jest.fn(async () => {}) }));
+
 const db = require('../../db');
+const retry = require('../../services/purchasing-retry-service');
 const { notifyText } = require('../../services/notification-service');
 const { triggerPurchasing } = require('../../services/purchasing-trigger-service');
 
@@ -127,7 +130,7 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     expect(notifyText).not.toHaveBeenCalled();
   });
 
-  it('produit manuel affecté au Hub → ligne ouverte Komerce dans le même flux d’achat standard', async () => {
+  it('produit manuel affecté au Hub sans identité réelle : aucun achat créé et alerte', async () => {
     const hubItem = { ...itemWithId, sku_id: 'sku-manual', procurement_supplier_id: 'hub-id' };
     db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [hubItem] });
     const hub = {
@@ -146,13 +149,11 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     const result = await triggerPurchasing('o1');
 
     expect(result.purchase_orders).toEqual([{
-      item: 'Sac Ali', status: 'line_opened', purchase_order_id: null,
-      purchase_line_id: 'hub-line-1',
+      item: 'Sac Ali', status: 'error',
+      error: 'Achat fournisseur refusé : identité commerciale exacte requise.',
     }]);
-    const insert = client.calls.find((sql) => /INSERT INTO purchase_lines/i.test(String(sql)));
-    expect(insert).toBeTruthy();
-    const params = client.query.mock.calls.find(([sql]) => /INSERT INTO purchase_lines/i.test(String(sql)))[1];
-    expect(params).toEqual(['oi1', 'hub-id', null, 'sku-manual', null, null, null, 2, null, null, 'DXB', null]);
+    expect(client.calls.some(sql => /INSERT INTO purchase_lines/i.test(String(sql)))).toBe(false);
+    expect(client.calls.some(sql => /INSERT INTO alerts/i.test(String(sql)))).toBe(true);
     expect(client.calls.some((sql) => /INSERT INTO purchase_orders/i.test(String(sql)))).toBe(false);
     expect(notifyText).not.toHaveBeenCalled();
   });
@@ -185,5 +186,49 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
 
     expect(result.purchase_orders[0]).toMatchObject({ status: 'error', error: 'boom' });
     expect(client.released).toBe(true);
+    // Lot B : l'echec alimente l'etat de relance, l'article en erreur n'est pas "settled".
+    expect(retry.recordFailure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orderId: 'o1', itemId: itemWithId.id, error: expect.objectContaining({ message: 'boom' }) }));
+    expect(retry.recordSuccess).not.toHaveBeenCalled();
+  });
+
+  it('Lot B : un article deja en relance ne recree pas purchasing_po_creation_failed, mais l\'etat est mis a jour', async () => {
+    retry.hasRetryState.mockResolvedValueOnce(true);
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [] },
+      { error: new Error('boom') },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    const result = await triggerPurchasing('o1');
+    expect(result.purchase_orders[0]).toMatchObject({ status: 'error' });
+    expect(client.calls.some((sql) => /INSERT INTO alerts/i.test(String(sql)))).toBe(false);
+    expect(retry.recordFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lot B : premier echec (sans etat) : l\'alerte est creee comme avant', async () => {
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [] },
+      { error: new Error('boom') },
+      { rows: [] },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    await triggerPurchasing('o1');
+    expect(client.calls.some((sql) => /INSERT INTO alerts/i.test(String(sql)))).toBe(true);
+  });
+
+  it('Lot B : un article couvert (rejeu) efface son etat de relance', async () => {
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [{ id: null, status: null, effective_quantity: 2 }] },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    const result = await triggerPurchasing('o1');
+    expect(result.purchase_orders[0].status).toBe('already_exists');
+    expect(retry.recordSuccess).toHaveBeenCalledWith(expect.anything(), itemWithId.id);
+    expect(retry.recordFailure).not.toHaveBeenCalled();
   });
 });

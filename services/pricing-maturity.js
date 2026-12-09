@@ -8,7 +8,7 @@
  * @outputs       order_maturity, maturity_watermark, disposition_event
  * @depends       db, services/cost-allocation/cost-types.js
  * @used-by       future pricing coverage gate
- * @db-read       customs_shipment_parcels, customs_shipments, order_item_cost_imputations, order_item_real_cost_allocations, order_items, orders, parcel_items, parcels, pricing_maturity_disposition_events
+ * @db-read       customs_shipment_parcels, customs_shipments, international_shipments, international_shipment_hub_units, international_shipment_relay_receipts, international_shipment_charges, international_n1_reconciliations, customs_shipment_fees, hub_physical_units, hub_box_effective_placements, hub_purchase_allocations, order_item_cost_imputations, order_item_real_cost_allocations, order_items, orders, parcel_items, parcels, pricing_maturity_disposition_events
  * @db-write      pricing_maturity_disposition_events
  * @db-txn        caller_managed_for_disposition_write
  * @doctrine      pricing_market_viability_maturity_watermark
@@ -445,7 +445,77 @@ async function getOrderMaturity(orderId, client = db) {
   `, [orderId]);
 
   if (!rows.length) return null;
-  return _evaluateEvidence(rows[0]);
+  const base = _evaluateEvidence(rows[0]);
+  if (!Number(rows[0].import_item_count)) return base;
+  return evaluateV44ShipmentMaturity(base, await loadV44ShipmentMaturity(orderId, client), rows[0]);
+}
+
+// Native V44 shipment evidence is a shipment-level fact, never an item allocation.
+async function loadV44ShipmentMaturity(orderId, client) {
+  const { rows } = await client.query(`
+    WITH physical AS (
+      SELECT oi.id AS item_id, oi.quantity AS ordered_qty, o.market_id, o.relais_id,
+             h.shipment_id, h.physical_unit_id AS box_id, SUM(e.quantity)::int AS placed_qty
+      FROM order_items oi JOIN orders o ON o.id=oi.order_id
+      JOIN hub_purchase_allocations a ON a.order_item_id=oi.id AND a.order_id=o.id
+      JOIN hub_box_effective_placements e ON e.allocation_id=a.id
+      JOIN international_shipment_hub_units h ON h.physical_unit_id=e.box_unit_id
+      WHERE oi.order_id=$1 AND oi.fulfillment_source='IMPORT'
+      GROUP BY oi.id,oi.quantity,o.market_id,o.relais_id,h.shipment_id,h.physical_unit_id
+    )
+    SELECT p.*, s.stage, (s.market_id=p.market_id AND b.market_id=p.market_id AND b.outcome_type IS NULL) AS scope_ok,
+      r.expected_qty, r.received_qty, r.incident_id, (r.relais_id=p.relais_id) AS relay_ok,
+      (r.proof_ref IS NOT NULL AND btrim(r.proof_ref)<>'') AS receipt_proven,
+      (cs.id IS NOT NULL AND cs.is_active AND cs.market_id=p.market_id AND cs.customs_paid_kmf IS NOT NULL) AS customs_known,
+      (s.freight_invoice_kmf IS NOT NULL AND s.freight_invoice_ref IS NOT NULL) AS freight_known,
+      (n.financial_closed_at IS NOT NULL AND n.financial_closed_by IS NOT NULL AND n.financial_close_proof_ref IS NOT NULL
+       AND n.freight_known IS TRUE AND n.financial_closed_at>=r.received_at
+       AND n.reconciled_at>=GREATEST(s.updated_at,cs.declared_at)
+       AND NOT EXISTS (SELECT 1 FROM international_shipment_charges ch WHERE ch.shipment_id=s.id AND ch.recorded_at>n.reconciled_at)
+       AND NOT EXISTS (SELECT 1 FROM customs_shipment_fees f WHERE f.shipment_id=cs.id AND f.recorded_at>n.reconciled_at)) AS financially_closed
+    FROM physical p JOIN international_shipments s ON s.id=p.shipment_id
+    JOIN hub_physical_units b ON b.id=p.box_id
+    LEFT JOIN international_shipment_relay_receipts r ON r.shipment_id=p.shipment_id AND r.order_item_id=p.item_id AND r.box_unit_id=p.box_id
+    LEFT JOIN customs_shipments cs ON cs.id=s.customs_shipment_id
+    LEFT JOIN international_n1_reconciliations n ON n.shipment_id=s.id
+    ORDER BY p.item_id,p.shipment_id,p.box_id`, [orderId]);
+  return rows;
+}
+function evaluateV44ShipmentMaturity(base, nativeRows, evidence) {
+  if (!nativeRows.length) return base;
+  const items = new Map(), keys = new Set();
+  let unique = true;
+  for (const r of nativeRows) {
+    const key = [r.item_id,r.shipment_id,r.box_id].join(':');
+    if (keys.has(key)) unique = false;
+    keys.add(key);
+    const item = items.get(r.item_id) || { expected:Number(r.ordered_qty), placed:0 };
+    if (item.expected!==Number(r.ordered_qty)) unique=false;
+    item.placed += Number(r.placed_qty);
+    items.set(r.item_id,item);
+  }
+  const full = unique && items.size===Number(evidence.import_item_count) &&
+    [...items.values()].every(i=>Number.isSafeInteger(i.expected)&&i.expected>0&&i.placed===i.expected) &&
+    nativeRows.every(r=>r.scope_ok===true&&Number.isSafeInteger(Number(r.placed_qty))&&Number(r.placed_qty)>0);
+  const receipt = full && nativeRows.every(r=>r.stage==='relay_received'&&r.relay_ok===true&&r.receipt_proven===true&&r.incident_id==null&&Number(r.expected_qty)===Number(r.placed_qty)&&Number(r.received_qty)===Number(r.placed_qty));
+  const customs = full && nativeRows.every(r=>r.customs_known===true);
+  const freight = full && nativeRows.every(r=>r.freight_known===true);
+  const closed = receipt && customs && freight && nativeRows.every(r=>r.financially_closed===true);
+  const details = {shipment_count:new Set(nativeRows.map(r=>r.shipment_id)).size,covered_import_items:items.size,full_lineage:full,receipt_matched:receipt,customs_known:customs,freight_known:freight,shipment_financial_close:closed,scope:'SHIPMENT_ONLY',item_cost_allocation_proven:false};
+  // Mixed legacy/native or incomplete lineage must remain fail-closed. A canonical
+  // shipment closure cannot stand in for the order-level amount/attribution proof.
+  const mixed = Number(evidence.shipment_count)>0;
+  const replaced = new Set(['import_items_linked_to_shipment','shipment_closed','customs_liquidated','freight_reconciled','customs_cost_reconciled']);
+  const criteria = (mixed ? base.criteria : base.criteria.filter(x=>!replaced.has(x.code))).concat([
+    criterion('v44_shipment_lineage',full&&!mixed,details),
+    criterion('v44_relay_receipt_matched',receipt,details),
+    criterion('v44_shipment_customs_known',customs,details),
+    criterion('v44_shipment_freight_known',freight,details),
+    criterion('v44_shipment_financially_closed',closed,details),
+    criterion('v44_order_cost_attribution_pending',false,{scope:'ORDER',reason:'SHIPMENT_COST_NOT_AN_ITEM_COST'})
+  ]);
+  const blocking=criteria.filter(x=>x.applicable&&!x.satisfied).map(x=>x.code);
+  return {...base,criteria,blocking_reasons:blocking,mature:false,maturity_status:base.disposition?.state===DISPOSITION_STATES.IRRECONCILABLE_DISPOSED?'IRRECONCILABLE_DISPOSED':'IMMATURE',watermark_passable:base.disposition?.state===DISPOSITION_STATES.IRRECONCILABLE_DISPOSED,disposition_effective:base.disposition?.state===DISPOSITION_STATES.IRRECONCILABLE_DISPOSED,v44_shipment_maturity:details};
 }
 
 async function getCurrentMaturityDisposition(orderId, client = db) {

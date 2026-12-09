@@ -86,6 +86,7 @@
     const d=c.departure;
     if(!H.canWrite||!d||!d.current()||!(H.markets||[]).includes(d.market))throw Error('Contexte de départ modifié.');
     const ref=String(d.reference||'').trim();
+    if(!existing)return {market:d.market,ref:'',code:String(d.code||'').trim()};// ouverture : référence générée par le serveur
     if(!/^[a-z0-9_.:-]{3,96}$/i.test(ref))throw Error('Référence de dossier simple requise (3 à 96 caractères).');
     const matches=(H.shipments||[]).filter(s=>s.market===d.market&&s.reference===ref);
     if(existing?matches.length!==1:matches.length!==0)throw Error(existing?'Dossier ouvert absent ou ambigu.':'Ce dossier existe déjà.');
@@ -139,7 +140,7 @@
   }
   const GESTURES = {
     'article-issue':(W,H,c,a,id)=>{const {l}=labelTarget(H,c,id);return [W.issueArticleLabels(l.market,id)];},
-    'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{reference:d.ref,hub_unit_ids:[]})];},
+    'shipment-open':(W,H,c)=>{const d=departure(H,c,false);return [W.shipmentOpen(d.market,{hub_unit_ids:[]})];},
     'shipment-attach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,false);return [W.boxAttach(d.market,d.unit,{shipment_reference:d.ref})];},
     'shipment-detach':async(W,H,c,a,id,b,send)=>{const d=await departureBox(W,H,c,send,true);return [W.boxDetach(d.market,d.unit)];},
     engage: (W, H, c, a, id) => {
@@ -215,11 +216,15 @@
   const has = a => Object.prototype.hasOwnProperty.call(GESTURES, a) || Object.prototype.hasOwnProperty.call(SELECTION, a);
   /** `deps` = { W (V43HubWriter), send (fetch), reread (relecture complète), hub (() => INIT._hub) }. */
   function configure(d) { deps = d; activeScan = null; }
+  /** Responsable de marché (H.exec, issu des capabilities effectives) : seuls les gestes d'expédition, et seulement sur un marché où `execution.parcel.ship` est détenue. */
+  const SHIP = new Set(['new-box', 'scan-unit', 'add-unit', 'scan-remove', 'remove-unit', 'verify-box', 'seal', 'shipment-open', 'shipment-attach', 'shipment-detach', 'identify-box', 'release-box']);
+  const marketOfUrl = url => (/\/market\/([^/]+)\//.exec(String(url)) || [])[1];
   async function run(a, id, b, c) {
     if (!deps) return c.tell('Geste indisponible : module non initialisé.', true);
     const H = deps.hub();
     const gate = GATE[a];
     if (!H || !(gate ? H.rights : H.canWrite)) return c.tell('Consultation : ce rôle ne peut pas écrire.', true);
+    if (H.exec && (!SHIP.has(a) || !H.exec.ship.length)) return c.tell('Geste non délégué à ce responsable de marché.', true);
     if (gate && H.rights[gate] === false) return c.tell(NOGRANT[gate], true);
     if (busy||deps.otherBusy?.()) return c.tell('Un envoi est déjà en cours.', true);
     busy = true; if (b) b.disabled = true;
@@ -227,7 +232,8 @@
       if(SELECTION[a]){try{await SELECTION[a](deps.W,H,c,id,deps.send);}catch(e){c.tell(e.message,true);}return;}
       let reqs;
       try { reqs = await GESTURES[a](deps.W, H, c, a, id, b, deps.send); } catch (e) { return c.tell(e.message, true); }
-      let written = false;
+      let written = false, generated = null;
+      if (H.exec && reqs.some(r => !H.exec.ship.includes(marketOfUrl(r.url)))) return c.tell('Marché hors des droits délégués (expédition).', true);
       for (const r of reqs) {
         const res = await deps.W.run(deps.send, r);
         if (!res.ok) {
@@ -236,9 +242,11 @@
           return c.tell((res.code ? res.code + ' · ' : '') + res.message, true);
         }
         written = true;
+        if (a === 'shipment-open' && res.data?.result?.reference) generated = String(res.data.result.reference);
       }
+      if (generated) c.generated = generated;
       const closed=a==='seal'?{...activeScan}:null;
-      const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
+      const departureReadback=a.startsWith('shipment-')?{market:c.departure.market,reference:generated||c.departure.reference,unit:a==='shipment-open'?null:(H.boxes||[]).find(x=>x.market===c.departure.market&&reqs[0].url===(a==='shipment-attach'?deps.W.boxAttach(x.market,x.id,{shipment_reference:c.departure.reference}):deps.W.boxDetach(x.market,x.id)).url)?.id}:null;
       if(closed)activeScan=null;
       const unreadable = message => {
         deps.invalidate?.(message);
@@ -264,7 +272,7 @@
           const confirmed=ship.length===1&&(a==='shipment-open'||(box.length===1&&(a==='shipment-attach'?box[0].shipment===d.reference&&box[0].shipmentStage==='hub_ready':box[0].shipment===null)));
           if(!confirmed)return unreadable('Enregistré par le serveur ; résultat du départ non confirmé par la relecture.');
         }
-        c.tell('Enregistré par le serveur ; lecture rafraîchie.');
+        c.tell(generated?'Expédition créée : '+generated+' (référence générée). Lecture rafraîchie.':'Enregistré par le serveur ; lecture rafraîchie.');
       } catch (e) { unreadable('Enregistré par le serveur ; relecture impossible.'); }
     } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
   }

@@ -74,3 +74,6 @@ playwright-report/
 # B1 — outillage k6 téléchargé/installe localement, jamais versionné ni servi
 public/boutique/k6/
 tools/boutique-k6/
+
+# Journal du laboratoire (faux services externes)
+lab-artifacts/

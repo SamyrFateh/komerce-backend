@@ -204,8 +204,9 @@ describe('C14 constitution du départ : ouverture sans garde attestée, scan ré
  const call=(a,h,c,send)=>G.GESTURES[a](W,h,c,a,'',null,send);
  const resolve=()=>jest.fn(async()=>({ok:true,status:200,json:async()=>({label:{target_type:'COMBOX',physical_unit_id:'BOX'}})}));
  test('ouvrir vide, ni transitaire, ni mode, ni attestation',()=>{
-  expect(call('shipment-open',H,ctx('EXP-2'))).toEqual([W.shipmentOpen('KM',{reference:'EXP-2',hub_unit_ids:[]})]);
-  expect(()=>call('shipment-open',H,ctx())).toThrow(/existe/);
+  // La référence est générée par le serveur : aucune référence n'est envoyée à l'ouverture.
+  expect(call('shipment-open',H,ctx(''))).toEqual([W.shipmentOpen('KM',{hub_unit_ids:[]})]);
+  expect(call('shipment-open',H,ctx('EXP-2'))[0].body).toEqual({hub_unit_ids:[]});
  });
  test('rattacher et retirer seulement le carton résolu du bon dossier',async()=>{
   const send=resolve();

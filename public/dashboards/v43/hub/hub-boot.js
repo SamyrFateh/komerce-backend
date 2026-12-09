@@ -75,7 +75,8 @@
     }
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     const other = document.getElementById('other-actions');
-    const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); };
+    const paint = () => { other.innerHTML = writeBlocked ? '' : window.V43HubViews.gestures(state._hub); other.querySelectorAll?.('[data-wform]').forEach(form => window.V43HubViews.syncPicks?.(form)); };
+    document.addEventListener('change', ev => { const form = ev.target.closest && ev.target.closest('[data-wform]'); if (form && other.contains?.(form)) window.V43HubViews.syncPicks?.(form); });
     const W = window.V43HubWriter;
     const split = v => String(v || '').split('|');
     // Les listes capturées par le moteur au démarrage sont resynchronisées en place (même référence).
@@ -119,6 +120,7 @@
       const form = b.closest('[data-wform]'), kind = b.getAttribute('data-w'), name = form.getAttribute('data-wform');
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const out = b.nextElementSibling;
+      if (window.V43HubViews.picksValid && !window.V43HubViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       otherBusy=true;
       try {
       b.disabled = true; out.textContent = 'Envoi en cours…';
@@ -360,7 +362,10 @@
       const h=state._hub;
       return (h.pos||[]).filter(p=>(h.markets||[]).includes(p.market)&&(selectedMarket==='ALL'||p.market===selectedMarket));
     }
-    const canReadAnomalies=()=>state._hub.rights?.po===true;
+    // Le signalement et la lecture d’incident restent autorisés au poste agent Hub
+    // (groupedGuard serveur), même sans droit d’engagement d’achat. L’arbitrage
+    // garde le grant purchase_commitment et l’autorité du serveur.
+    const canReadAnomalies=()=>state._hub.rights?.po===true||state._hub.canWrite===true;
     function canReportAnomalies(){return canReadAnomalies()&&state._hub.canWrite&&!state._context?.consultation;}
     function canResolveAnomalies(){return canReportAnomalies()&&state.actor==='direction'&&state._hub.rights?.commitment===true;}
     async function readAnomalyPo(po){
@@ -456,6 +461,7 @@
     }
     // C14 : montage dans les trois sections de constitution du départ, sans modifier
     // le moteur partagé Hub/Relais. Les seules écritures passent par G et W.
+    const departureNotice=new Map();// message de création (référence générée) conservé au remontage du poste
     const departureSelection=new Map(step==='G07'?[[marketRef,recipeShipment]]:[]);
     function mountDeparture(){
       const head=app.querySelector('.dispatch-head');
@@ -482,6 +488,7 @@
       function draw(){
         const h=V.departurePanel({...state._hub,canWrite:writable},market,selection);
         holder.innerHTML=h.create+h.nav;panels[0].innerHTML=h.current;panels[1].innerHTML=h.available;
+        const notice=departureNotice.get(market);const st=notice&&panels[1].querySelector('[data-c14-status]');if(st)st.textContent=notice;
         const select=holder.querySelector('[data-c14-select]');
         select.addEventListener('change',()=>{if(G.isBusy()||otherBusy){select.value=selection;return;}selection=select.value;departureSelection.set(market,selection);draw();});
       }
@@ -489,21 +496,24 @@
       async function runDeparture(ev){
         const b=ev.target.closest?.('[data-c14]');
         if(!b||!current()||!writable||!state._hub.canWrite||G.isBusy()||otherBusy)return;
-        const action=b.dataset.c14,create=action==='shipment-open';
-        const ref=String(create?holder.querySelector('[data-c14-reference]').value:selection).trim();
+        const action=b.dataset.c14,create=action==='shipment-open';departureNotice.delete(market);
+        const ref=create?'':String(selection).trim();
         const code=panels[1].querySelector('[data-c14-scan]')?.value||'';
         const fields=[...holder.querySelectorAll('input,select,button'),...panels[1].querySelectorAll('input,button')];
         fields.forEach(x=>x.disabled=true);
-        const context={market,reference:ref,code,current:()=>current()&&(create?holder.querySelector('[data-c14-reference]')?.value.trim()===ref:selection===ref&&panels[1].querySelector('[data-c14-scan]')?.value===code)};
-        let success=false;
+        const context={market,reference:ref,code,current:()=>current()&&(create||(selection===ref&&panels[1].querySelector('[data-c14-scan]')?.value===code))};
+        let success=false,lastMsg='';
         try{
-          await G.run(action,ref,b,{departure:context,tell:(msg,err)=>{
-            success=!err;
+          const run={departure:context,tell:(msg,err)=>{
+            success=!err;lastMsg=msg;
             if(current())panels[1].querySelector('[data-c14-status]').textContent=msg;
             else{const toast=document.getElementById('toast');if(toast){toast.textContent=msg;toast.className='toast'+(err?' bad':'');toast.style.display='block';}}
-          }});
-          if(success&&create&&selectedMarket===scope&&(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===ref)){
-            departureSelection.set(market,ref);const next=app.querySelector('[data-c14-select]');if(next&&Array.from(next.options).some(o=>o.value===ref)){next.value=ref;next.dispatchEvent(new Event('change'));}
+          }};
+          await G.run(action,ref,b,run);
+          const made=run.generated;
+          if(success&&create&&made&&selectedMarket===scope&&(state._hub.shipments||[]).some(s=>s.market===market&&s.reference===made)){
+            departureSelection.set(market,made);const next=app.querySelector('[data-c14-select]');if(next&&Array.from(next.options).some(o=>o.value===made)){next.value=made;next.dispatchEvent(new Event('change'));}
+            departureNotice.set(market,lastMsg);const status=app.querySelector('[data-c14-status]');if(status)status.textContent=lastMsg;
           }
         }finally{if(current())fields.forEach(x=>x.disabled=false);}
       }

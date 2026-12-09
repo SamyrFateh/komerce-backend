@@ -1,0 +1,14 @@
+{
+  "description": "Fournisseurs de notification en 503.",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "*",
+      "status": 503,
+      "body": {
+        "message": "Service Unavailable"
+      }
+    }
+  ]
+}

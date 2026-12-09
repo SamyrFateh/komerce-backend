@@ -234,3 +234,95 @@ body.kmc-shell-v4 .kmc-action-center {
     grid-template-columns: 1fr;
   }
 }
+
+/* Transaction UI: shared layout primitives for existing canonical form consumers.
+ * Do not change field values, hidden states, control names, or submission handlers. */
+body.kmc-shell-v4 :is(.kmc-journey-form, .kmc-purchase-allocation, .kmc-purchasing-confirm) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+body.kmc-shell-v4 :is(.kmc-journey-field, .kmc-purchase-allocation-field) {
+  min-width: 0;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+body.kmc-shell-v4 :is(.kmc-journey-field, .kmc-purchase-allocation-field) > :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+body.kmc-shell-v4 :is(.kmc-journey-form, .kmc-purchasing-confirm) :is(input,select,textarea,button):focus-visible {
+  outline: 2px solid var(--kmc-brand-gold-strong, #1d5cd6);
+  outline-offset: 2px;
+}
+body.kmc-shell-v4 :is(.kmc-journey-task-actions, .kmc-purchasing-confirm .kmc-workspace-section-actions) {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+body.kmc-shell-v4 :is(.kmc-journey-task-actions, .kmc-purchasing-confirm .kmc-workspace-section-actions) button {
+  max-width: 100%;
+  white-space: normal;
+  min-height: 40px;
+}
+body.kmc-shell-v4 :is(.kmc-journey-feedback, .kmc-purchasing-confirm [role="status"], .kmc-purchasing-confirm [role="alert"]) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  body.kmc-shell-v4 :is(.kmc-journey-field, .kmc-purchase-allocation-field) > :is(input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea),
+  body.kmc-shell-v4 :is(.kmc-journey-task-actions, .kmc-purchasing-confirm .kmc-workspace-section-actions) button {
+    min-height: 44px;
+  }
+}
+
+/* B4: the same canonical Finance form, in the standalone workspace. */
+body.kmc-shell-v4 [data-finance-supplier-settlement]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--kmc-layout-gap, 12px);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  align-items: start;
+}
+body.kmc-shell-v4 [data-finance-supplier-settlement] > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.kmc-shell-v4 [data-finance-supplier-settlement] :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--kmc-line-strong, #cbd5e1);
+  border-radius: 8px;
+  font: inherit;
+}
+body.kmc-shell-v4 [data-finance-supplier-settlement] > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+}
+body.kmc-shell-v4 [data-finance-supplier-settlement] :is(input, select, button):focus-visible {
+  outline: 2px solid var(--kmc-teal, #248a82);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  body.kmc-shell-v4 [data-finance-supplier-settlement]:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.kmc-shell-v4 [data-finance-supplier-settlement] :is(input, select, button) {
+    min-height: 44px;
+  }
+}

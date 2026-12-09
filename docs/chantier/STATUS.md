@@ -10,6 +10,26 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
+
+**Responsable : Opus.** Contrat statique RM5712, 48 capabilities couvertes, verrouillé en CI (#5713). Fiches pédagogiques RM01–RM10 (#5714 ; 16 capabilities sans écran V44 au départ).
+- **Décision propriétaire :** le responsable de marché doit pouvoir tout tester de bout en bout. Ces gestes sont une règle produit filtrée par capability déléguée, pas un mode formation (#5427 : 7563516473, 7563575474).
+- **FAIT :** #5715 (Hub : expédition, répartition, assignation de stock), #5716 (Relais : réception, confirmation du cash), #5717 (serveur : réception Hub au scan, code physique et session de retrait ouverts au `market_operator` qui détient la capability sur le marché de l’objet ; code de retrait toujours obligatoire), #5718 (front de ces gestes, plus Retenir / Libérer douane avec `hub.supervise`).
+- **FAIT (suite) :** #5720 et #5721 : aucune saisie libre d'identifiant dans V44, quel que soit le rôle (listes de choix lisibles ; seules exceptions, les codes lus au scanner et les codes client). #5722 : références des expéditions Hub (`EXP-AAAA-NNNN`) et des dossiers de douane (`CUS-AAAAMMJJ-XXXXXX`) générées par le serveur ; runners de recette G6 et V44-R1 adaptés, pas encore rejoués sur staging.
+- **Ouverts :** tir à blanc navigateur sur base réelle ; RM06 prix et économie, RM04 partenaires, politique cash et cas client RM09 toujours sans écran ; saisies sans source de lecture autorisée (référence de remplacement d'anomalie, emplacement à la réception) ; relais en saisie si `network.read` n'est pas délégué.
+- **Prochaine action :** tir à blanc local avec les comptes de test RM5712 (leur accorder `network.read` et les capabilities `execution.*`).
+
+## Pannes fournisseurs et paiements — 09/12/2026 (Opus, exécution Sonnet, revue Work sur #5427)
+
+**Responsable : Opus.** Plan A → C → B → D publié sur #5427 (7548690492).
+- **A — jamais d'effet double : FAIT.** #5685 (CJ : délai 15 s, relecture par `orderNumber`), #5689 (capture PayPal relue avant relance, MTN MoMo à référence déterministe, délai 15 s sur PayPal, MTN, Orange et KartaPay), #5691 (KartaPay/Orange : état `uncertain` au lieu de `failed`, jamais relancé, alerte, résolu par la notification ; migration 467).
+- **C — faux services externes : FAIT.** #5693 (`node -r ./scripts/lab/external-mocks`, refus par défaut, refus hors base locale, scénarios par `LAB_SCENARIO_<PRESTATAIRE>`).
+- **Ouverts :** (1) geste admin pour trancher un paiement `uncertain` : écran à arbitrer (proposition : Finance, double validation) ; (2) Orange : vérifier si leur notification renvoie le `pay_token`, sinon la relecture reste impossible ; (3) réponses simulées AliExpress, eBay et Allegro absentes (appels bloqués).
+- **B — relances d'achat bornées : FAIT.** #5696 (migration 468 : relances à 1, 5 et 15 min puis toutes les heures, jusqu'à min(72 h, départ prévu − délai fournisseur→Hub − marge Hub 48 h) ; alertes `purchasing_fallback_required` et `purchasing_order_blocked` à 96 h ; route du départ prévisionnel réservée à l'admin et à `hub.supervise`, auditée).
+- **D — santé des prestataires, tranche 1 : FAIT.** #5701 (migration 470 : compteurs horaires non bloquants, état vert/orange/rouge avec « depuis quand », alerte `provider_unavailable` une fois par épisode, `GET /api/admin/provider-health`, pause des relances quand le fournisseur est rouge).
+- **Ouverts (suite) :** délai fournisseur→Hub par défaut de 120 h à valider par le propriétaire ; champ « Départ prévisionnel » dans la vue Expéditions Direction Hub (GO 7550597079, raccordement Work) ; santé non mesurée pour statut, lecture et remboursement mobile money ni pour les notifications ; pause des relances limitée à CJ.
+- **Prochaine action :** sonde active légère, puis écran « Prestataires » (maquette V44 gelée, GO propriétaire requis).
+
 ## Laboratoire local, snapshot assaini et coordination — 08/12/2026 (Opus, revue Work)
 
 - **Snapshot assaini du staging : opérationnel.**

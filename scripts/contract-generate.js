@@ -309,6 +309,10 @@ const ROUTE_SCHEMA_MAP = [
   { prefix: '/api/health',              method: 'get',    schema: null },
   // LOT 4E — Canonical Sourcing Workspace (global central actions)
   { prefix: '/api/admin/workspaces/sourcing', method: 'get', schema: null },
+  { prefix: '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}', method: 'get', schema: null },
+  { prefix: '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy', method: 'post', schema: null },
+  { prefix: '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/approve', method: 'post', schema: null },
+  { prefix: '/api/admin/workspaces/sourcing/offer-continuity', method: 'get', schema: null },
   { prefix: '/api/admin/workspaces/sourcing/catalog-suppliers', method: 'get', schema: null },
   { prefix: '/api/admin/workspaces/sourcing/import-runs', method: 'get', schema: null },
   { prefix: '/api/admin/workspaces/sourcing/import-cockpit', method: 'get', schema: null },
@@ -778,6 +782,10 @@ const KNOWN_RESPONSES = {
   '/api/admin/workspaces/pricing/cost-components/{key}/toggle': { post: { fields: ['ok','action','result'], source: 'test' } },
   // LOT 4E — réponses Sourcing Workspace consommées par Canonical.
   '/api/admin/workspaces/sourcing': { get: { fields: ['scope','summary','portfolio','imports','candidates','suppliers','connectors','sources'], source: 'test' } },
+  '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}': { get: { fields: ['approved_current_observation','product_ref','sku','supplier_unit_ref','policy','observed_at','purchase_price','currency','stock_available','review_token','candidate_verdict','continuity'], source: 'service-read' } },
+  '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy': { post: { fields: ['ok','action','result'], source: 'route-read' } },
+  '/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/approve': { post: { fields: ['ok','action','result'], source: 'route-read' } },
+  '/api/admin/workspaces/sourcing/offer-continuity': { get: { fields: ['items','next_cursor','evaluated_at','scope','summary_scope','summary'], source: 'service-read' } },
   '/api/admin/workspaces/sourcing/catalog-suppliers': { get: { fields: ['id','name','system_key'], source: 'test' } },
   '/api/admin/workspaces/sourcing/import-runs': { get: { fields: ['runs'], source: 'test' } },
   '/api/admin/workspaces/sourcing/import-cockpit': { get: { fields: ['source_controls','lots','selected'], source: 'test' } },

@@ -33,7 +33,7 @@ const placementIdsOf=s=>s.placement.map(p=>p.placement_id);
 const V44=env.G6_V44_R1_ONLY==='1'&&MK.code==='KM'&&(DIRECT&&env.G6_CANONICAL_SCENARIO==='M01'||M06&&env.G6_DYNAMIC_FRESH_ORDER==='1');
 const BOXREF=V44?env.G6_CANONICAL_BOX_REF:M06?'G6-M06-COMBOX-'+REF:DIRECT?'G6-KOMBOX-'+REF:'KOM-BOX-SIM-STAGING-'+REF;
 const BOX=env.G6_CANONICAL_BOX_ID;
-const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
+let SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF;
 const HANDOVER_PROOF='[SIMULATED / STAGING ONLY] G6-M01-REMISE-TRANSITAIRE-'+REF;
 const FORWARDER='SIMULATED-STAGING-TRANSITAIRE-'+REF;
 const PROOF='[SIMULATED / STAGING ONLY] G6-M01-KOM-BOX-'+REF;
@@ -303,10 +303,12 @@ async function nativeDeparture(actor,before,placementIds){
  check(labels.length===1&&/^KQ1_[A-F0-9]{32}$/.test(labels[0].qr_value||''),'G6_SHIPMENT_V44_FINAL_LABEL');
  const qr=labels[0].qr_value;
  await nativeDossier(frame,page,'ship:'+group);
- await humanFill(page,frame.locator('[data-c14-reference]'),SHIPMENT);
+ check(await frame.locator('[data-c14-reference]').count()===0,'G6_SHIPMENT_V44_NO_REFERENCE_FIELD');
  const result=await gesture(actor,'open-shipment',API+'/boxes/shipment',frame.locator('[data-c14="shipment-open"]'),
-  b=>b?.reference===SHIPMENT&&Array.isArray(b.hub_unit_ids)&&b.hub_unit_ids.length===0&&Object.keys(b).length===2);
- check(result.result?.reference===SHIPMENT&&result.result?.stage==='hub_ready'&&result.result?.hub_units===0,'G6_SHIPMENT_V44_OPEN_RESPONSE');
+  b=>b&&b.reference===undefined&&Array.isArray(b.hub_unit_ids)&&b.hub_unit_ids.length===0&&Object.keys(b).length===1);
+ // La référence est générée par le serveur : lue dans la réponse, puis utilisée pour toute la suite.
+ SHIPMENT=String(result.result?.reference||'');
+ check(/^EXP-\d{4}-\d{4,}$/.test(SHIPMENT)&&result.result?.stage==='hub_ready'&&result.result?.hub_units===0,'G6_SHIPMENT_V44_OPEN_RESPONSE');
  const opened=await readback();report.after_open=opened;save();checkLink(opened,BOX,placementIds);
  check(opened.shipments.length===1&&opened.shipments[0].reference===SHIPMENT&&opened.shipments[0].stage==='hub_ready'&&opened.shipments[0].hub_draft===true&&opened.shipments[0].market_id===before.box[0].market_id&&opened.shipmentLinks.length===0&&opened.box[0].state==='PACKED'&&opened.shipmentEvents.length===1&&opened.shipmentEvents[0].event_type==='opened'&&opened.shipmentEvents[0].actor_id&&opened.shipmentEvents[0].payload?.hub_units?.length===0&&opened.parcelEvents.length===0,'G6_SHIPMENT_V44_EMPTY_OPEN_PG');
  const shipmentId=opened.shipments[0].id;report.shipment_id=shipmentId;report.ui_generation='v44-r0';save();

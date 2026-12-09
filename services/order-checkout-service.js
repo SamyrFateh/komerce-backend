@@ -79,6 +79,7 @@ const { resolveDisplaySnapshot } = require('./order-display-snapshot');
 const { runOrderPostCommitHooks } = require('./order-post-commit-hooks');
 const { claimCheckout, completeCheckout } = require('./order-checkout-idempotency');
 const { resolveCheckoutItems } = require('./order-checkout-item-resolution');
+const {checkQualifiedCheckout}=require('./checkout-qualified-supplier-guard');
 const { applyActiveMarketPricesToCheckoutItems } = require('./market-local-price-resolution-service');
 const { MarketCommercialPriceError } = require('./market-commercial-price-service');
 const { assertCentralCollectionAllowed, CASH_COLLECTION_ALLOWED_SQL } = require('./market-payment-collection-gate');
@@ -422,6 +423,11 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     // les lignes IMPORT. Les coûts internes fret/douane restent inchangés.
     // La validation du rail reste stricte : AIR_EXPRESS non commercialisable
     // ne doit jamais devenir une option autorisée par ce prix à zéro.
+    const qualifiedCheckout = await checkQualifiedCheckout({client,items});
+    if (!qualifiedCheckout.ok) {
+      await client.query('ROLLBACK');
+      return fail(qualifiedCheckout.status, qualifiedCheckout.body);
+    }
     const transport_price_kmf = 0;
     const transportPricingSnapshot = null;
     try {

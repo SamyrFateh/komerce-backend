@@ -14,15 +14,47 @@
   const chk = (n, l) => '<label class="field"><input type="checkbox" name="' + n + '"> ' + l + '</label>';
   const go = (k, l) => '<button type="button" class="btn" data-w="' + k + '">' + l + '</button><output data-w-out aria-live="polite"></output>';
   const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
+  /** Relais de la session de retrait : liste lue sur le marché (réf. + nom) ; saisie conservée seulement si la lecture n'est pas déléguée ; lecture en échec ou liste vide = message, pas de saisie. */
+  function relayField(R, markets) {
+    const lists = R.relays || {};
+    if (markets.some(c => lists[c] === null || lists[c] === undefined)) return inp('relais_id', 'Relais (identifiant)');
+    const rows = markets.flatMap(c => lists[c] && lists[c].rows ? lists[c].rows.map(r => opt(r.id, c + ' · ' + (r.name || 'Relais sans nom'))) : []);
+    const failed = markets.some(c => lists[c] && lists[c].error);
+    const empty = failed ? 'Lecture des relais impossible' : 'Aucun relais actif sur ce marché';
+    return '<label class="field">Relais<select name="relais_id" data-relays>' + (rows.join('') || opt('', empty)) + '</select></label>'
+      + (failed ? '<p role="alert">Lecture des relais impossible : réessayer plus tard.</p>' : '');
+  }
+
   /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
   function gestures(tab, R) {
-    if (!R.canScan) return '';
-    const sh = [], pk = [];
-    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
-    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
+    const ex = R.exec || null;
+    if (!R.canScan && !(ex && (ex.receive.length || ex.cash.length || ex.collect.length))) return '';
+    const inM = (cap, code) => R.canScan || (ex && ex[cap].includes(code));
+    if (tab === 'cash') {
+      if (R.canScan) return '';
+      const due = (R.orders || []).filter(o => o.cashPending === true && o.market && inM('cash', o.market)).map(o => opt(o.market + '|' + o.ref, o.market + ' · ' + o.ref));
+      return '<section class="card" data-v43-gestures><h2>Encaissement</h2><div data-wform="confirmCash"><label class="field">Commande à encaisser<select name="target">' + (due.join('') || opt('', 'Aucun encaissement attendu')) + '</select></label>'
+        + chk('cash_received', 'Espèces reçues et comptées') + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
+    }
+    if (tab === 'pickup' && !R.canScan) {
+      // Responsable de marché : session de retrait normale (open, scan par article, confirm), le code de retrait du client reste obligatoire.
+      if (!ex.collect.length) return '';
+      return '<section class="card" data-v43-gestures><h2>Session de retrait client</h2>'
+        + '<div data-wform="sessionOpen"><h3>Ouvrir la session (code ou QR du client)</h3><label class="field">Marché<select name="target">' + ex.collect.map(c => opt(c + '|', c)).join('') + '</select></label>'
+        + relayField(R, ex.collect) + inp('credential', 'Code de retrait du client') + go('sessionOpen', 'Ouvrir la session') + '</div>'
+        + '<div data-wform="sessionScan"><h3>Scanner un article</h3>' + inp('code', 'Code de l’article') + go('sessionScan', 'Valider le scan') + '</div>'
+        + '<div data-wform="sessionConfirm"><h3>Terminer</h3>' + go('sessionConfirm', 'Confirmer la remise') + go('sessionCancel', 'Quitter la session') + '</div></section>';
+    }
+    if (!R.canScan && !ex.receive.length) return '';
+    const sh = [], pk = [], bx = [];
+    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m && inM('receive', code)) for (const s of m.shipments) if (s.receivable) {
+      sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+      for (const b of (s.boxes || [])) if (b.ref) bx.push('<option value="' + E(b.ref) + '" data-scope="' + E(code + '|' + s.reference) + '">' + E(b.ref + (b.state ? ' · ' + b.state : '')) + '</option>');
+    }
+    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w && inM('receive', code)) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
     if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
       + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition (aucun bouton de maquette ; « Confirmer le contrôle de cette KOMBOX » = tri sans writer)</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
-      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
+      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + '<label class="field">KOMBOX (facultatif)<select name="box_reference" data-pick data-optional>' + opt('', 'Aucune KOMBOX précisée') + bx.join('') + '</select></label>' + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
       + chk('declare_unreceived', 'Déclarer non reçue') + chk('close_with_gap', 'Clôturer avec écart') + inp('proof_ref', 'Référence de preuve') + go('receiveShipment', 'Attester la réception') + '</div>'
       + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local (aucun bouton de maquette)</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
       + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
@@ -30,11 +62,32 @@
     return ''; // remise client : gestes portés par les boutons de la maquette (relay-boot.js) ; aucun formulaire manuel
   }
 
+  /** Expéditions lues par marché pour la consultation d'un sac : choix lisible, jamais de saisie libre. */
+  function lookupShipments(R) {
+    return Object.entries((R.kombox && R.kombox.markets) || {}).flatMap(([code, m]) => (m ? m.shipments : []).filter(x => x.reference)
+      .map(x => '<option value="' + E(x.reference) + '" data-market="' + E(code) + '">' + E(code + ' · ' + x.reference + (x.stage ? ' · ' + x.stage : '')) + '</option>')).join('');
+  }
+  /** Filtre les listes de choix selon l'expédition cible (data-scope) ou le marché (data-market) ; une valeur hors liste est ramenée à la valeur vide. */
+  function syncPicks(root) {
+    root.querySelectorAll('[data-wform]').forEach(form => {
+      const target = form.querySelector('select[name="target"]');
+      form.querySelectorAll('select[data-pick]').forEach(pick => {
+        [...pick.options].filter(o => o.dataset.scope !== undefined).forEach(o => { o.hidden = o.disabled = !target || o.dataset.scope !== target.value; });
+        if (pick.options[pick.selectedIndex]?.disabled) pick.value = '';
+      });
+    });
+    const market = root.querySelector('#v43LookupMarket'), ship = root.querySelector('#v43LookupShip');
+    if (market && ship) {
+      [...ship.options].filter(o => o.dataset.market !== undefined).forEach(o => { o.hidden = o.disabled = o.dataset.market !== market.value; });
+      if (ship.options[ship.selectedIndex]?.disabled) ship.value = '';
+    }
+  }
+  const picksValid = form => [...form.querySelectorAll('select[data-pick]')].every(pick => !pick.value || [...pick.options].some(o => o.value === pick.value && !o.disabled));
   function lookupForm(R) {
     if (!R.canScan) return '';
     return '<section class="card" id="v43LookupCard"><h2>Consulter un scan (lecture)</h2><p class="muted">Aucun état n’est modifié : le serveur indique le contenu attendu, sans attester la réception.</p>'
       + '<div class="row"><select id="v43LookupKind" aria-label="Type de scan"><option value="box">KOMBOX</option><option value="label">Étiquette article</option><option value="bag">Sac d’une expédition</option></select>'
-      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><input id="v43LookupShip" placeholder="Expédition (sac)" autocomplete="off">'
+      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><select id="v43LookupShip" aria-label="Expédition (sac)" data-pick data-optional><option value="">Aucune expédition (sac)</option>' + lookupShipments(R) + '</select>'
       + '<select id="v43LookupMarket" data-market-selector aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
       + '<button class="btn" data-do="v43-lookup">Consulter</button></div><div id="v43LookupOut" aria-live="polite"></div></section>';
   }
@@ -77,7 +130,7 @@
   let H = null;
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
-  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
-  const api = { page, other, tri, pickup, lookupOut, gestures };
+  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'cash' ? '' : tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
+  const api = { page, other, tri, pickup, lookupOut, gestures, syncPicks, picksValid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

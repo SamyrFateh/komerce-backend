@@ -18,6 +18,18 @@
     if (recipe && !['G09', 'G10'].includes(step)) { denied(); return; }
     const state = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
     if (state.denied) { denied(); return; }
+    // Bandeau du shell V44 : le libellé figé « Consultation · lecture seule » (réécrit à chaque navigation) ne s'applique pas à un responsable de marché qui détient des gestes d'exécution.
+    try {
+      const exec = state._relay?.exec;
+      const held = exec ? [...new Set(Object.values(exec).flat())].sort() : [];
+      const banner = window.parent !== window ? window.parent.document.getElementById('integrated-label') : null;
+      if (banner && held.length) {
+        const text = 'Gestes d’exécution délégués · ' + held.join(' + ');
+        const apply = () => { if (window.frameElement?.offsetParent && banner.textContent !== text) banner.textContent = text; };
+        apply();
+        new window.parent.MutationObserver(apply).observe(banner, { childList: true, characterData: true, subtree: true });
+      }
+    } catch { /* bandeau facultatif */ }
     if (recipe) {
       const { market, order } = recipe;
       const R = state._relay;
@@ -40,6 +52,8 @@
       ev.stopImmediatePropagation(); ev.preventDefault();
       const val = id => (document.getElementById(id) || {}).value || '';
       const out = document.getElementById('v43LookupOut');
+      const shipEl = document.getElementById('v43LookupShip');
+      if (shipEl && shipEl.value && shipEl.options && ![...shipEl.options].some(o => o.value === shipEl.value && !o.disabled && (o.dataset.market === undefined || o.dataset.market === val('v43LookupMarket')))) { if (out) out.textContent = 'Choisissez une expédition dans la liste.'; return; }
       let r;
       try { r = await window.V43RelayAdapter.lookup(fetchJson, state._relay, val('v43LookupKind'), { market: val('v43LookupMarket'), code: val('v43LookupCode'), shipment: val('v43LookupShip') }); } catch (e) { r = { unavailable: true }; }
       if (out) out.innerHTML = window.V43RelayViews.lookupOut(r);
@@ -64,7 +78,7 @@
       }
       const wasOpen = actionsTab === tab && other.querySelector?.('#v43OtherActions')?.open;
       actionsTab = tab;
-      other.innerHTML = operational ? window.V43RelayViews.other(tab, state._relay) : '';
+      other.innerHTML = operational || (tab === 'cash' && state._relay.exec?.cash?.length > 0) ? window.V43RelayViews.other(tab, state._relay) : '';
       if (embedded && tab === 'funds' && state._relay.canScan) {
         const link = document.createElement('a');
         link.className = 'btn';
@@ -76,7 +90,10 @@
       }
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
+      window.V43RelayViews.syncPicks?.(other);
     };
+    document.addEventListener('change', ev => { if (ev.target.closest?.('#other-actions')) window.V43RelayViews.syncPicks?.(other); if (ev.target.id === 'v43LookupMarket') window.V43RelayViews.syncPicks?.(document); });
+    let opSession = null; // Session de retrait du responsable de marché : identifiant et marché issus de la réponse serveur, en mémoire de page.
     let busy = false; // Verrou unique du poste, partagé par les formulaires et les boutons de maquette.
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     document.addEventListener('click', async ev => {
@@ -86,17 +103,40 @@
       const f = {}; form.querySelectorAll('[name]').forEach(i => { f[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
+      if (window.V43RelayViews.picksValid && !window.V43RelayViews.picksValid(form)) { out.textContent = 'Choisissez un élément dans la liste (aucune saisie libre).'; return; }
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      if (state._relay?.canScan !== true) { out.textContent = 'Poste en consultation.'; return; }
+      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
+      const sessionKind = ['sessionOpen', 'sessionScan', 'sessionConfirm', 'sessionCancel'].includes(kind);
+      // Session de retrait du responsable de marché : capability execution.parcel.collect du marché de la session ; le code du client reste exigé par le serveur.
+      const opMarket = kind === 'sessionOpen' ? mk : opSession?.market;
+      if (sessionKind) {
+        if (kind !== 'sessionOpen' && !opSession) { out.textContent = 'Ouvrir d’abord la session de retrait.'; return; }
+        if (state._relay?.canScan === true || !state._relay?.exec?.collect?.includes(opMarket)) { out.textContent = 'Poste en consultation.'; return; }
+        if (kind === 'sessionOpen' && opSession) { out.textContent = 'Une session est déjà ouverte : la confirmer ou la quitter.'; return; }
+        if (kind === 'sessionOpen' && (!f.relais_id || !f.credential)) { out.textContent = 'Relais et code de retrait requis.'; return; }
+        if (kind === 'sessionOpen' && state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)) { out.textContent = 'Relais absent de la lecture de ce marché.'; return; }
+        if (kind === 'sessionScan' && !f.code) { out.textContent = 'Saisir le code de l’article.'; return; }
+      } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = !mk && need && state._relay?.exec?.[need]?.length ? 'Aucune cible à traiter : la lecture serveur est vide.' : 'Poste en consultation.'; return; }
+      if (kind === 'confirmCash') {
+        if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
+        if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
+      }
       if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
-      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f) };
+      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref),
+        sessionOpen: () => W.sessionOpen({ credential: f.credential, relais_id: f.relais_id }), sessionScan: () => W.sessionScan(opSession.id, { code: f.code }),
+        sessionConfirm: () => W.sessionConfirm(opSession.id), sessionCancel: () => W.sessionCancel(opSession.id) };
       if (!Object.hasOwn(factory, kind)) return;
       const req = factory[kind]();
       busy = true; b.disabled = true; out.textContent = 'Envoi en cours…';
       try {
       const r = await W.run(fetch, req);
+      if (sessionKind) form.querySelectorAll('[name="credential"],[name="code"]').forEach(i => { i.value = ''; });
       if (uncertain(r)) { invalidate(true); return; }
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (kind === 'sessionOpen') {
+        if (!r.data || !r.data.sessionId) { invalidate(true); return; }
+        opSession = { id: r.data.sessionId, market: mk };
+      } else if (kind === 'sessionConfirm' || kind === 'sessionCancel') opSession = null;
       try { await reread(); }
       catch (e) { invalidate(); return; }
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message

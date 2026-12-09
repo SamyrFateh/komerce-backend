@@ -10,13 +10,13 @@ const fs = require('fs');
 const path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../../public/dashboards/v43/relay/relay-boot.js'), 'utf8');
 
-async function boot({ load, render = jest.fn(), lookup = jest.fn(), lookupOut = () => 'RESULT', embedded = false }) {
-  const app = { innerHTML: '', querySelector: () => null }, other = { innerHTML: '' }, post = jest.fn(), out = { innerHTML: '' }, listeners = [];
+async function boot({ load, render = jest.fn(), lookup = jest.fn(), lookupOut = () => 'RESULT', embedded = false, tab = null, ship = null }) {
+  const app = { innerHTML: '', querySelector: () => (tab ? { dataset: { id: tab }, closest: () => null } : null) }, other = { innerHTML: '' }, post = jest.fn(), out = { innerHTML: '' }, listeners = [];
   const win = { V43RelayAdapter: { load, lookup }, V43RelayViews: { lookupOut, other: () => 'OTHER' }, V43HubRender: render, parent: { postMessage: post } };
-  const doc = { currentScript: { dataset: { v44Embedded: String(embedded) } }, getElementById: id => (id === 'v43LookupOut' ? out : id === 'app' ? app : id === 'other-actions' ? other : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
+  const doc = { currentScript: { dataset: { v44Embedded: String(embedded) } }, getElementById: id => (id === 'v43LookupOut' ? out : id === 'v43LookupShip' && ship ? ship : id === 'app' ? app : id === 'other-actions' ? other : { value: 'KB' }), addEventListener: (t, f, c) => listeners.push({ t, f, c }) };
   new Function('window', 'document', 'fetch', 'console', 'location', 'MutationObserver', src)(win, doc, jest.fn(), { error() {} }, { origin: 'http://x' }, class { observe() {} });
   await new Promise(r => setImmediate(r));
-  return { html: app.innerHTML, render, post, out, listeners, lookup };
+  return { html: app.innerHTML, other, render, post, out, listeners, lookup };
 }
 test('refus : message neutre, aucun rendu', async () => {
   const r = await boot({ load: async () => ({ denied: true }) });
@@ -52,4 +52,31 @@ test('le poste embarqué rend le comptoir sans notification de disponibilité V4
   expect(r.render).toHaveBeenCalledWith({ actor: 'relay' });
   expect(r.post).not.toHaveBeenCalled();
   expect(src).toContain("link.href = '/admin#cash'");
+});
+
+test('« Autres actions » sur l\'onglet caisse : seulement avec execution.cash.confirm détenue (responsable de marché)', async () => {
+  const withCash = await boot({ load: async () => ({ actor: 'relay', _relay: { exec: { receive: [], cash: ['KM'] } }, relayTab: 'cash' }), tab: 'cash', embedded: true });
+  expect(withCash.other.innerHTML).toBe('OTHER');
+  const without = await boot({ load: async () => ({ actor: 'relay', _relay: { exec: { receive: ['KM'], cash: [] } }, relayTab: 'cash' }), tab: 'cash', embedded: true });
+  expect(without.other.innerHTML).toBe('');
+  const agent = await boot({ load: async () => ({ actor: 'relay', _relay: { canScan: true }, relayTab: 'cash' }), tab: 'cash', embedded: true });
+  expect(agent.other.innerHTML).toBe('');
+});
+
+test('session de retrait : le relais envoyé doit venir de la liste lue du marché (garde dans relay-boot)', () => {
+  expect(src).toContain("state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)");
+  expect(src).toContain('Relais absent de la lecture de ce marché.');
+});
+
+test('consultation d\'un sac : expédition hors liste ou d\'un autre marché refusée avant toute lecture ; choix valide transmis', async () => {
+  const ev = () => ({ target: { closest: () => ({}) }, stopImmediatePropagation: jest.fn(), preventDefault: jest.fn() });
+  const bad = await boot({ load: async () => ({ actor: 'relay', _relay: {} }), ship: { value: 'EXP-X', options: [{ value: 'EXP-1', disabled: false, dataset: { market: 'KB' } }] } });
+  await bad.listeners.find(x => x.t === 'click').f(ev());
+  expect(bad.lookup).not.toHaveBeenCalled(); expect(bad.out.textContent).toBe('Choisissez une expédition dans la liste.');
+  const other = await boot({ load: async () => ({ actor: 'relay', _relay: {} }), ship: { value: 'EXP-1', options: [{ value: 'EXP-1', disabled: false, dataset: { market: 'CM' } }] } });
+  await other.listeners.find(x => x.t === 'click').f(ev());
+  expect(other.lookup).not.toHaveBeenCalled();
+  const ok = await boot({ load: async () => ({ actor: 'relay', _relay: {} }), lookup: jest.fn(async () => ({ kind: 'bag' })), ship: { value: 'EXP-1', options: [{ value: 'EXP-1', disabled: false, dataset: { market: 'KB' } }] } });
+  await ok.listeners.find(x => x.t === 'click').f(ev());
+  expect(ok.lookup).toHaveBeenCalledWith(expect.any(Function), {}, 'KB', { market: 'KB', code: 'KB', shipment: 'EXP-1' });
 });

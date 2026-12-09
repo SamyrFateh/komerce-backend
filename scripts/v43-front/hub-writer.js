@@ -66,9 +66,13 @@
   const boxUnfill = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/unfill'), moveBody(f, false));
   const boxClose = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/close'), { box_reference_scan: s(f.box_reference_scan), weight_kg: s(f.weight_kg) === '' ? s(f.weight_kg) : Number(s(f.weight_kg).replace(',', '.')) });
   const boxAdvance = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/advance'), { box_qr_scan: s(f.box_qr_scan), label_applied_confirmed: f.label_applied_confirmed === true, to_state: s(f.to_state) });
-  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), reference: s(f.reference) });
+  const shipmentOpen = (m, f) => post(ops(m, 'boxes/shipment'), { hub_unit_ids: list(f.hub_unit_ids), ...(s(f.reference) ? { reference: s(f.reference) } : {}) });
   const boxAttach = (m, unit, f) => post(ops(m, 'boxes/' + e(s(unit)) + '/shipment'), { shipment_reference: s(f.shipment_reference) });
   const boxDetach = (m, unit) => post(ops(m, 'boxes/' + e(s(unit)) + '/detach'), {});
+  /** Routes serveur existantes (garde execution.distribution.run / execution.inventory.assign) ; aucune nouvelle route. */
+  const runDistribution = m => post(ops(m, 'distribution/run'), {});
+  const distributeOrder = (m, reference) => post(ops(m, 'orders/' + e(s(reference)) + '/distribute'), {});
+  const assignInventory = (m, itemId, parcelRef) => post(ops(m, 'inventory/items/' + e(s(itemId)) + '/assign'), { parcel_ref: s(parcelRef) });
   const boxKeys = new WeakMap();
   async function run(send, req) {
     let r;
@@ -85,6 +89,6 @@
     if (r.ok) return { ok: true, status: r.status, data: j };
     return { ok: false, status: r.status, code: j && j.code ? j.code : null, message: j && (j.error || j.message) ? String(j.error || j.message) : 'Refusé par le serveur (' + r.status + ').' };
   }
-  const api = { preparePo, submitPo, sentPo, authorize, confirmPo, simulateVendor, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readReceivable, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
+  const api = { runDistribution, distributeOrder, assignInventory, preparePo, submitPo, sentPo, authorize, confirmPo, simulateVendor, readAnomalies, reportAnomaly, resolveAnomaly, receivePackage, readReceivable, readSupply, readReceiptChecks, receiptCheck, supplierReturn, receiptQuality, physicalCode, issueArticleLabels, issueBoxLabel, printUrl, resolveLabel, createBox, boxFill, boxUnfill, boxClose, boxAdvance, shipmentOpen, boxAttach, boxDetach, run };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43HubWriter = api;
 })(typeof window !== 'undefined' ? window : globalThis);

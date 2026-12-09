@@ -85,7 +85,12 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await tab('Réception & tri');
+  await expect(app.locator('.scannerbar')).toBeVisible();
+  await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await button('phone-toggle').click();
+  await expect(frame.locator('#phoneScan')).toBeVisible();
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
   await scan('L1');
@@ -119,4 +124,51 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
     '/api/pickup/client-session/' + sid + '/scan',
     '/api/pickup/client-session/' + sid + '/confirm',
   ]);
+});
+
+test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écriture', async ({ page }) => {
+  const ref = 'KTEST01', writes = [];
+  const api = apiFromRows([{
+    ref, client: 'C1', name: 'Client Relais', rail: 'cash', paid: true, amount: 500,
+    facts: { ready: 0, handed: 1, total: 1 }, items: [{ name: 'Article test', qty: 1 }],
+  }], { relayName: 'Relais B', market: 'KM' });
+  await mountRelay(page, { api, relay: { ...RELAY, name: 'Relais B', market_code: 'KM' }, writes, v44: true });
+  await page.route(/\/api\/relay\/returns(?:\?.*)?$/, route => route.fulfill({ json: {
+    requests: [{ id: 'sav-1', order_reference: ref, product_name: 'Article test',
+      return_quantity: 1, return_reason: 'damaged', status: 'open' }],
+  } }));
+  await page.route(/\/api\/relay\/returns\/eligible\?/, route => route.fulfill({ json: {
+    order: { reference: ref }, items: [{ id: 'item-1', product_name: 'Article test', remaining_returnable: 1 }],
+  } }));
+  const frame = page.frameLocator('#integrated-host iframe');
+  await frame.getByRole('button', { name: 'Retours & SAV', exact: true }).click();
+  const sav = frame.locator('[data-v44-relay-sav]');
+  const root = sav.locator('[data-relay-return-requests]');
+  const create = root.locator('[data-relay-return-create]');
+  const intake = root.locator('[data-relay-return-intake]');
+  await expect(create).toBeHidden();
+  await expect(intake).toBeVisible();
+  await expect(root).toContainText('À examiner');
+  await root.locator('[data-relay-return-reference]').fill(ref);
+  await root.getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await expect(create).toBeVisible();
+  await create.getByRole('textbox', { name: 'Commentaire SAV' }).fill('Commentaire de contrôle');
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const form of [create, intake]) {
+      await expect(form).toHaveCSS('display', 'grid');
+      for (const input of await form.locator('input, select, textarea').all()) {
+        await expect(input).toHaveCSS('box-sizing', 'border-box');
+      }
+      const geometry = await form.evaluate(node => ({
+        inside: [...node.querySelectorAll('input, select, textarea, button')].every(control => {
+          const a = control.getBoundingClientRect(), b = node.getBoundingClientRect();
+          return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1 && a.height >= 40;
+        }),
+      }));
+      expect(geometry.inside).toBe(true);
+    }
+    await expect(create.getByRole('textbox', { name: 'Commentaire SAV' })).toHaveValue('Commentaire de contrôle');
+  }
+  expect(writes).toEqual([]);
 });

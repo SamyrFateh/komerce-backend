@@ -19,10 +19,25 @@ describe('M06 final mile: shared Chromium route, truthful direct-COMBOX physical
   expect(adapter).toContain("r.api_readback?.stage!=='hub_ready'||r.api_readback?.state!=='DISPATCHED'");
   expect(hub).toContain("(['M01','M03'].includes(env.G6_CANONICAL_SCENARIO)||M06&&V44&&env.GITHUB_RUN_ATTEMPT==='1')");
   expect(hub).toContain("if(V44)check(/^[A-Za-z0-9_.:-]{3,128}$/.test(BOXREF||''),'G6_SHIPMENT_V44_BOX_REFERENCE_REQUIRED');");
+  const vm=require('node:vm');
+  const declarations=['M06','DIRECT','V44','BOXREF'].map(key=>{
+   const line=hub.split(/\r?\n/).find(s=>s.startsWith('const '+key+'='));
+   expect(line).toBeDefined();return line;
+  }).join('\n');
+  function route(scenario,market,dynamic,v44){
+   const env={G6_CANONICAL_SCENARIO:scenario,G6_DYNAMIC_FRESH_ORDER:dynamic?'1':'0',G6_V44_R1_ONLY:v44?'1':'0',G6_CANONICAL_BOX_REF:'CANONICAL-BOX'};
+   return JSON.parse(vm.runInNewContext(declarations+'\nJSON.stringify({V44,BOXREF})',{env,MK:{code:market},REF:'ORDERREF'},{timeout:1000}));
+  }
+  expect(route('M01','KM',true,true)).toEqual({V44:true,BOXREF:'CANONICAL-BOX'});
+  expect(route('M06','KM',true,true)).toEqual({V44:true,BOXREF:'CANONICAL-BOX'});
+  expect(route('M06','KM',false,true)).toEqual({V44:false,BOXREF:'G6-M06-COMBOX-ORDERREF'});
+  expect(route('M06','KM',true,false)).toEqual({V44:false,BOXREF:'G6-M06-COMBOX-ORDERREF'});
+  expect(route('M06','CM',true,true)).toEqual({V44:false,BOXREF:'G6-M06-COMBOX-ORDERREF'});
+  expect(route('M03','KM',true,true)).toEqual({V44:false,BOXREF:'G6-KOMBOX-ORDERREF'});
   const runner=source('scripts/recette/v44-r1-m01-proof.js');
   expect(runner).toContain('G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref');
   expect(runner).toContain('G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER');
-  expect(hub).toContain("const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF");
+  expect(hub).toContain("let SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF");
   expect(hub).toContain('module.exports={readback,checkShipment,runtime,SC,sameSet,placementIdsOf}');
  });
  test('M06 direct COMBOX has 3 independent SCAN placements and no customer bag',()=>{

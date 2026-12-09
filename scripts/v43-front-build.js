@@ -123,7 +123,7 @@ for (const [from, to] of [['Données fictives · aucun accès au backend', 'Lect
 if (/Mode démonstration|Réinitialiser|fictives|<script|localStorage/.test(ecoBody)) throw new Error('prototype résiduel dans le corps ECO');
 const ecoPage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Prix &amp; économie V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/eco/eco.css"></head><body>' + ecoBody + '<div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/eco/eco-adapter.js"></script><script src="/dashboards/v43/eco/eco-reader.js"></script><script src="/dashboards/v43/eco/eco-reference.js"></script><script src="/dashboards/v43/eco/eco-views.js"></script><script src="/dashboards/v43/eco/eco-boot.js"></script></body></html>\n';
+  + '<script src="/dashboards/v43/eco/eco-adapter.js"></script><script src="/dashboards/v43/eco/eco-reader.js"></script><script src="/dashboards/v43/eco/eco-reference.js"></script><script src="/dashboards/v43/eco/eco-views.js"></script><script src="/dashboards/v43/eco/eco-pricing-actions.js"></script><script src="/dashboards/v43/eco/eco-boot.js"></script></body></html>\n';
 
 const { extractComponents } = require('./lib/v43-reference-components');
 const components = extractComponents(js, ast);
@@ -151,7 +151,7 @@ for (const [id, row] of Object.entries(coverage)) {
 // ---- Finance & comptabilité : page propre (tokens + feuille du shell V43), rendu et lectures propres à V43 : aucun calcul. ----
 const financePage = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — Finance &amp; comptabilité V43</title>'
   + '<link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body><main id="main"></main><div id="other-actions"></div>'
-  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
+  + '<script src="/dashboards/v43/v43-components.js"></script><script src="/dashboards/v43/finance/finance-adapter.js"></script><script src="/dashboards/v43/finance/finance-reference.js"></script><script src="/dashboards/v43/finance/finance-views.js"></script><script src="/dashboards/v43/finance/finance-invoice-actions.js"></script><script src="/dashboards/v43/finance/market-settlement-actions.js"></script><script src="/dashboards/v43/finance/custody-reversal-actions.js"></script><script src="/dashboards/v43/finance/cash-policy-actions.js"></script><script src="/js/g8-remboursements.js"></script><script src="/dashboards/v43/finance/finance-boot.js"></script></body></html>\n';
 
 // ---- Finance : rendu extrait de la référence (statements repris par nom + transformations bornées, manifeste de provenance). ----
 const { extractFinanceReference, extractFinanceFrame } = require('./lib/v43-finance-reference');
@@ -297,12 +297,12 @@ const writes = { 'hub/provenance.json': hubProvenance, 'action/provenance.json':
 writes['hub/v42-adapter.js'] = fs.readFileSync(path.join(V42, 'v42-adapter.js'));
 for (const f of ['hub-adapter.js', 'hub-boot.js', 'hub-views.js', 'hub-writer.js', 'hub-gestures.js']) writes['hub/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['relay-adapter.js', 'relay-reader.js', 'relay-writer.js', 'relay-session.js', 'relay-views.js', 'relay-boot.js']) writes['relay/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-invoice-actions.js', 'market-settlement-actions.js', 'custody-reversal-actions.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['finance-adapter.js', 'finance-views.js', 'finance-invoice-actions.js', 'market-settlement-actions.js', 'custody-reversal-actions.js', 'cash-policy-actions.js', 'finance-boot.js']) writes['finance/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['shipping-adapter.js', 'shipping-reader.js', 'shipping-writer.js', 'shipping-views.js', 'shipping-boot.js']) writes['shipping/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const id of ['pilot', 'commerce']) for (const f of [id + '-adapter.js', id + '-reader.js', id + '-views.js', id + '-boot.js']) writes[id + '/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['action-adapter.js', 'action-reader.js', 'action-views.js', 'action-boot.js']) writes['action/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 for (const f of ['ops-adapter.js', 'ops-reader.js', 'ops-views.js', 'ops-boot.js']) writes['ops/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
-for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
+for (const f of ['eco-adapter.js', 'eco-reader.js', 'eco-views.js', 'eco-pricing-actions.js', 'eco-boot.js']) writes['eco/' + f] = fs.readFileSync(path.join(__dirname, 'v43-front', f));
 // ---- B5 : générateur et artefacts par destination (section dédiée) ----
 const { extractB5 } = require('./lib/v43-b5-reference');
 const b5Outputs = extractB5(js, ast, sha256);
@@ -310,6 +310,7 @@ const htmlEsc = s => s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g
 function b5Page(id,title,subtitle){
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Komerce — '+htmlEsc(title)+'</title><link rel="stylesheet" href="/dashboards/v43/v43-tokens.css"><link rel="stylesheet" href="/dashboards/v43/v43.css"></head><body data-destination="'+id+'" data-title="'+htmlEsc(title)+'" data-subtitle="'+htmlEsc(subtitle)+'"><main id="main"></main>'
     + '<script src="/dashboards/v43/b5-adapter.js"></script><script src="/dashboards/v43/'+id+'/b5-reference.js"></script>'
+    + (id==='providers'?'<script src="/dashboards/v43/providers/partners-actions.js"></script>':'')
     + '<script src="/dashboards/v43/b5-boot.js"></script></body></html>\n';
 }
 for (const [id, value] of Object.entries(b5Outputs)) {
@@ -332,11 +333,15 @@ writes['purchase/index.html'] = '<!doctype html><html lang="fr"><head><meta char
   + '</head><body><main id="main"><div class="heading"><div class="grow"><h1>'+purchaseTitle[0]+'</h1><div class="sub">'+purchaseTitle[1]+'</div></div></div></main>'
   + '<script src="/dashboards/v43/purchase/purchase-boot.js"></script></body></html>\n';
 writes['purchase/purchase-boot.js'] = fs.readFileSync(path.join(__dirname,'v43-front','purchase-boot.js'));
+writes['providers/partners-actions.js']=fs.readFileSync(path.join(__dirname,'v43-front','partners-actions.js'));
 for (const f of ['b5-adapter.js','b5-boot.js','b5-legacy-frame.js']) writes[f] = fs.readFileSync(path.join(__dirname,'v43-front',f));
 
 // B4 Catalogue : candidat partiel, provenance distincte ; pas de déclaration extracted.
 Object.assign(writes, require('./lib/v43-catalog-build').buildCatalog({html,js,ast}));
 Object.assign(writes, require('./lib/v43-sourcing-build').buildSourcing({html,js,ast}));
+// RM10 : événements de structure du responsable de marché, script autonome sous Prix & économie (aucune dépendance au démarrage ECO).
+writes['eco/structure-actions.js'] = fs.readFileSync(path.join(__dirname, 'v43-front', 'structure-actions.js'));
+writes['eco/index.html'] = String(writes['eco/index.html']).replace('</body>', '<script src="/dashboards/v43/eco/structure-actions.js"></script></body>');
 const b4HeadingSource = '<div class="heading"><div class="grow"><h1>${pages[page][0]}</h1><div class="sub">${pages[page][1]}</div></div><span class="pill">${scopeName()}</span><span class="pill">${[\'pilot\',\'commerce\',\'cash\'].includes(page)?period:\'Maintenant\'}</span></div>';
 if (!js.includes(b4HeadingSource)) throw new Error('B4 : en-tête de référence absent');
 const b4Headings = Object.fromEntries(['stock','orders','clients'].map(id=>{

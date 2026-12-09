@@ -1,0 +1,16 @@
+{
+  "description": "orange-money : refus net",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "*",
+      "status": 200,
+      "body": {
+        "status": "FAILED",
+        "message": "DECLINED"
+      },
+      "bodyIncludes": "\"pay_token\""
+    }
+  ]
+}

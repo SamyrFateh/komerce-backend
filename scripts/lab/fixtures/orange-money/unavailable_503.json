@@ -1,0 +1,14 @@
+{
+  "description": "orange-money : 503 partout",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "*",
+      "status": 503,
+      "body": {
+        "error": "service_unavailable"
+      }
+    }
+  ]
+}

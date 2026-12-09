@@ -469,3 +469,18 @@ describe('cj-connector', () => {
     expect(silent.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });
+
+describe('cj-connector — sante prestataires (mesure passive)', () => {
+  test('l\'authentification CJ est mesuree sous cj/auth, sans cle ni URL', async () => {
+    const record = jest.fn();
+    jest.resetModules();
+    jest.doMock('../../services/provider-health-service', () => ({ recordCall: record }));
+    const fresh = require('../../services/suppliers/connectors/cj-connector');
+    fresh.resetTokenCacheForTests();
+    const fetchImpl = jest.fn(async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }));
+    await fresh.getAccessToken({ fetchImpl, env: { CJ_API_KEY: 'secret-key' } }).catch(() => {});
+    jest.dontMock('../../services/provider-health-service');
+    expect(record.mock.calls[0][0]).toMatchObject({ provider: 'cj', operation: 'auth', outcome: 'retry', errorKind: 'http_5xx' });
+    expect(JSON.stringify(record.mock.calls)).not.toMatch(/secret-key|cjdropshipping/);
+  });
+});

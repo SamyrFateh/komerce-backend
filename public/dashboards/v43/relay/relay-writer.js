@@ -26,7 +26,7 @@
     return { method: 'POST', url: ops(market, 'relay-shipments', ref, 'receive'), body };
   }
   const receiveParcel = (market, ref, f) => ({ method: 'POST', url: ops(market, 'parcels', ref, 'receive'), body: s(f.note) ? { reason: s(f.reason), note: s(f.note) } : { reason: s(f.reason) } });
-  const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential) } });
+  const sessionOpen = f => ({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: s(f.credential), ...(s(f.relais_id) ? { relais_id: s(f.relais_id) } : {}) } });
   const sessionScan = (id, f) => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/scan', body: { code: s(f.code) } });
   const sessionConfirm = id => ({ method: 'POST', url: '/api/pickup/client-session/' + e(s(id)) + '/confirm', body: {} });
   /** Relecture de l'état de session (GET, #5406 : compteurs par commande, aucun identifiant client). */

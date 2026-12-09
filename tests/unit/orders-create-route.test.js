@@ -36,12 +36,17 @@ const { makeClient: baseMakeClient, expectTransactionRolledBack } = require('../
 // Les fixtures positionnelles portent sur recipient/produit/commande.
 // La lecture lifecycle serveur reste simulée explicitement et ne décale pas
 // les réponses SQL ; les refus marché sont couverts par les tests dédiés.
-function makeClient(responses) {
+function makeClient(responses, { supplierPlatform = 'cj' } = {}) {
   const client = baseMakeClient(responses);
   const baseQuery = client.query;
   client.query = jest.fn((sql, ...args) => {
     if (/SELECT lifecycle_status, code, currency, minor_unit FROM markets/i.test(String(sql))) {
       return Promise.resolve({ rows: [{ lifecycle_status: 'ACTIVE', code: 'KM', currency: 'KMF', minor_unit: 0 }] });
+    }
+    // La garde reste réelle ; ces fixtures historiques représentent des imports API.
+    if (/SELECT p\.id AS product_id,p\.procurement_supplier_id/i.test(String(sql))) {
+      const [productId, skuId] = args[0];
+      return Promise.resolve({ rows: [{ product_id: productId, sku_id: skuId, assigned_platform: supplierPlatform }] });
     }
     return baseQuery(sql, ...args);
   });
@@ -328,6 +333,18 @@ describe('orders/create — recipient', () => {
     expect(res.status).toBe(201);
     const insertRecipientCall = client.calls.find(c => /INSERT INTO recipients/.test(c.sql));
     expect(insertRecipientCall).toBeUndefined();
+  });
+});
+
+describe('orders/create — qualification fournisseur', () => {
+  it('refuse une offre manuelle sans identité exacte avant écriture', async () => {
+    const client = makeClient([{ rows: [RELAIS] }, { rows: [{ id: 'recip-existing' }] }, { rows: [PRODUCT] }], { supplierPlatform: 'local' });
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/orders').send(validBody());
+    expect(res.status).toBe(409);
+    expect(res.body.reason).toBe('MANUAL_SUPPLIER_IDENTITY_REQUIRED');
+    expect(client.calls.some(c => /INSERT INTO orders/.test(c.sql))).toBe(false);
+    expectTransactionRolledBack(client);
   });
 });
 
@@ -1324,4 +1341,29 @@ describe('FA-22 — Idempotency-Key obligatoire à la création', () => {
     await expect(runOrderCheckout({ user: { id: 'u1' }, body: validBody() }))
       .rejects.toMatchObject({ code: 'idempotency_key_required', status: 400 });
   });
+});
+
+// M01 consolidation: when the snapshot flag is active, incomplete coverage is fatal.
+describe('checkout snapshot opt-in atomic guard — M01',()=>{
+  const withFlag=async(value,fn)=>{
+    const before=process.env.ORDER_COST_SNAPSHOT_ACTIVE;
+    try{process.env.ORDER_COST_SNAPSHOT_ACTIVE=value;return await fn();}
+    finally{if(before===undefined)delete process.env.ORDER_COST_SNAPSHOT_ACTIVE;else process.env.ORDER_COST_SNAPSHOT_ACTIVE=before;}
+  };
+  test('active flag rejects incomplete immutable snapshot',async()=>withFlag('true',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn().mockResolvedValue({rows:[{item_count:1,complete_count:0}]})};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).rejects.toMatchObject({code:'ORDER_COST_SNAPSHOT_INCOMPLETE'});
+  }));
+  test('active flag accepts complete snapshot',async()=>withFlag('true',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn().mockResolvedValue({rows:[{item_count:1,complete_count:1}]})};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).resolves.toBeUndefined();
+  }));
+  test('disabled flag preserves existing opt-out behavior',async()=>withFlag('false',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn()};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).resolves.toBeUndefined();
+    expect(client.query).not.toHaveBeenCalled();
+  }));
 });

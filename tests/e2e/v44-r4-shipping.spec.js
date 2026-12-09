@@ -10,6 +10,28 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { injectV44Bridge, v44Policy } = require('../../bootstrap/v44-front');
 
+async function checkPresentation(page, kind) {
+  const root = page.locator('[data-v44-transaction-forms]:visible');
+  const form = root.locator('[data-wform=' + kind + ']');
+  const field = form.locator('input:not([type=hidden]):not([type=checkbox])').first();
+  await expect(form).toBeVisible();
+  const original = page.viewportSize();
+  for (const width of [1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(form.locator('.v4-form')).toHaveCSS('display', 'grid');
+    await expect(field).toHaveCSS('box-sizing', 'border-box');
+    const bounds = await form.evaluate(node => ({
+      width: node.clientWidth, scroll: node.scrollWidth,
+      rootWidth: node.parentElement.clientWidth, rootScroll: node.parentElement.scrollWidth,
+    }));
+    expect(bounds.scroll).toBeLessThanOrEqual(bounds.width + 2);
+    expect(bounds.rootScroll).toBeLessThanOrEqual(bounds.rootWidth + 2);
+    expect((await field.boundingBox()).height).toBeGreaterThanOrEqual(width < 768 ? 44 : 40);
+  }
+  if (original) await page.setViewportSize(original);
+}
+
+
 for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
   const fromHub = role === 'agent_hub';
   const admin = role === 'admin';
@@ -22,12 +44,16 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     let reads = 0;
     const writes = [];
     const customsWrites = [];
-    let customsReference;
+    let customsReference; let createdCustoms = null;
     let paid;
     let stage = admin ? 'arrived' : 'forwarder_received';
 
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/dashboards/v44/bridge/transaction-forms.css')
+        return route.fulfill({ contentType: 'text/css', body: readFileSync(join(root, 'public', path)) });
+      if (path === '/dashboards/canonical/js/international-journey-panel.js')
+        return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
       if (path === '/' || path === '/admin') {
         return route.fulfill({
           contentType: 'text/html',
@@ -43,7 +69,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       }
       if (path === workspace) {
         reads++;
-        return route.fulfill({ json: { transit: { ready: [], in_transit: [] } } });
+        return route.fulfill({ json: { transit: { ready: [], in_transit: [] }, ...(createdCustoms ? { customs: { shipments: [{ reference: createdCustoms, is_active: true, status: 'open' }] } } : {}) } });
       }
       if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77' }] } });
       if (path === journey) {
@@ -52,6 +78,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       if (admin && [workspace + '/customs/shipments', journey + '/link-customs', journey + '/customs-amount', journey + '/transition'].includes(path)) {
         const body = route.request().postDataJSON();
         customsWrites.push(body);
+        if (path === workspace + '/customs/shipments') { createdCustoms = body.reference || 'CUS-20261205-ABC234'; return route.fulfill({ status: 201, json: { ok: true, result: { shipment: { reference: createdCustoms } } } }); }
         if (path.endsWith('/link-customs')) customsReference = body.customs_reference;
         if (path.endsWith('/customs-amount')) paid = Number(body.amount_kmf);
         if (path.endsWith('/transition')) stage = body.to_stage;
@@ -78,25 +105,31 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await page.getByRole('button', { name: 'En douane' }).click();
       await expect(page.getByRole('heading', { name: 'En douane', exact: true })).toBeVisible();
       await expect(page.locator('[data-v43-gestures]')).toHaveCount(0);
+      await checkPresentation(page, 'createCustoms');
       const submit = async (kind, fields) => {
         const form = page.locator('[data-wform=' + kind + ']');
-        for (const [field, value] of Object.entries(fields)) await form.locator('[name=' + field + ']').fill(value);
+        for (const [field, value] of Object.entries(fields)) {
+          const control = form.locator('[name=' + field + ']');
+          if (await control.evaluate(node => node.tagName) === 'SELECT') await control.selectOption(value); else await control.fill(value);
+        }
         await form.locator('[data-w=' + kind + ']').click();
       };
       const success = kind => expect(page.locator('[data-wform=' + kind + '] [data-w-out]'))
         .toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-      await submit('createCustoms', { customs_reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: '500' });
-      await success('createCustoms');
+      await expect(page.locator('[data-wform=createCustoms] [name=customs_reference]')).toHaveCount(0);
+      await submit('createCustoms', { shipment_date: '2026-12-05', cif_value_kmf: '500' });
+      await expect(page.locator('[data-wform=createCustoms] [data-w-out]'))
+        .toHaveText('Dossier de douane créé : CUS-20261205-ABC234 (référence générée). Lecture rafraîchie.');
       await submit('readJourney', { reference: 'INT-77' });
-      await submit('linkCustoms', { customs_reference: 'D-77', proof_ref: 'P-LIEN' });
-      await expect(page.getByText('Douane D-77 · Droits et taxes Non projeté')).toBeVisible();
+      await submit('linkCustoms', { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' });
+      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non projeté')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
-      await expect(page.getByText('Douane D-77 · Droits et taxes 0 KMF')).toBeVisible();
+      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes 0 KMF')).toBeVisible();
       await submit('transition', { proof_ref: 'P-MAINLEVEE' });
-      await expect(page.getByText('Dossier INT-77 · customs_released')).toBeVisible();
+      await expect(page.locator('[data-v44-stage="customs_released"]')).toHaveText('Mainlevée confirmée');
       expect(customsWrites).toEqual([
-        { reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
-        { customs_reference: 'D-77', proof_ref: 'P-LIEN' },
+        { shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
+        { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' },
         { amount_kmf: '0', proof_ref: 'P-DROITS' },
         { to_stage: 'customs_released', proof_ref: 'P-MAINLEVEE' },
       ]);
@@ -106,12 +139,14 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     await expect(page.locator('[data-wform=createCustoms]')).toHaveCount(0);
     const form = page.locator('[data-wform=boxScan]');
     const scan = form.locator('[data-w=boxScan]');
+    await checkPresentation(page, 'boxScan');
+    if (!fromHub) await expect(form.locator('[data-transition-fields="CARRIER_DEPARTED"]')).toBeHidden();
     if (fromHub) {
       await expect(form.locator('[name=reference]')).toHaveValue('INT-77');
       await expect(form.locator('[name=reference]')).toHaveAttribute('readonly', '');
       await expect(page.locator('[data-wform=confirmTransit]')).toHaveCount(0);
     } else {
-      await form.locator('[name=reference]').fill('INT-77');
+      await form.locator('[name=reference]').selectOption('INT-77');
     }
     await form.locator('[name=qr_code]').fill('KB-1');
     await form.locator('[name=confirmed]').check();
@@ -136,6 +171,10 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   const projection = () => ({ shipment: { reference: 'INT-77', stage, transport_mode: 'sea' }, box_journey: { boxes: [] } });
   await page.route('**/*', async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
+    if (path === '/dashboards/v44/bridge/transaction-forms.css')
+      return route.fulfill({ contentType: 'text/css', body: readFileSync(join(root, 'public', path)) });
+    if (path === '/dashboards/canonical/js/international-journey-panel.js')
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if (path === '/' || path === '/admin') return route.fulfill({ contentType: 'text/html',
       headers: { 'Content-Security-Policy': v44Policy(mockup) }, body: injectV44Bridge(mockup) });
     if (/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))
@@ -157,8 +196,10 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
   const form = kind => page.locator('[data-wform=' + kind + ']');
   const reader = form('readJourney');
-  await reader.locator('[name=reference]').fill('INT-77');
+  await reader.locator('[name=reference]').selectOption('INT-77');
   await reader.locator('[data-w=readJourney]').click();
+  // La liste propose déjà INT-77 : seule l'apparition du manifeste prouve que le dossier est lu et le formulaire redessiné.
+  await expect(page.locator('[aria-label="Manifeste des KomBox"]')).toBeVisible();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
   const submit = async (kind, fields) => {
     const f = form(kind);
@@ -201,6 +242,10 @@ test('prévol V44 Hub : acheminement local du seul dossier après mainlevée', a
   const writes=[];
   await page.route('**/*',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
+    if (path === '/dashboards/v44/bridge/transaction-forms.css')
+      return route.fulfill({ contentType: 'text/css', body: readFileSync(join(root, 'public', path)) });
+    if (path === '/dashboards/canonical/js/international-journey-panel.js')
+      return route.fulfill({ contentType: 'text/javascript', body: readFileSync(join(root, 'public', path)) });
     if(path==='/admin')return route.fulfill({contentType:'text/html',
       headers:{'Content-Security-Policy':v44Policy(mockup)},body:injectV44Bridge(mockup)});
     if(/^\/dashboards\/(v44\/bridge\/(?:r0|customs|transport)|v43\/shipping\/shipping-(adapter|writer|boot))\.js$/.test(path))

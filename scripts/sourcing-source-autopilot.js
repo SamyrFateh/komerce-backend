@@ -103,6 +103,12 @@ async function main(env = process.env, dependencies = {}) {
 
 if (require.main === module) {
   main()
+    .then(async outcome => {
+      if (outcome.task.kind === 'autopilot' && outcome.result.status !== 'disabled') {
+        const alerts = await require('../services/sourcing-qualified-continuity-alerts').run(db);
+        process.stdout.write(JSON.stringify({supplier_offer_continuity_alerts:alerts})+'\n');
+      }
+    })
     .catch((err) => {
       process.stderr.write(`${err?.stack || err}\n`);
       process.exitCode = 1;
