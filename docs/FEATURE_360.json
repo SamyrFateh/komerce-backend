@@ -6969,7 +6969,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 338,
+            "count": 339,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8599,6 +8599,11 @@
               {
                 "declared": "dashboards/v44/bridge/relay.js",
                 "resolvedPath": "public/dashboards/v44/bridge/relay.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v44/bridge/transaction-forms.css",
+                "resolvedPath": "public/dashboards/v44/bridge/transaction-forms.css",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10569,7 +10574,7 @@
             ]
           }
         },
-        "totalFiles": 714,
+        "totalFiles": 715,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

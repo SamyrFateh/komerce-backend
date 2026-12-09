@@ -606,8 +606,8 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 714 fichier(s) déclaré(s)
-  - dash : 338
+**Implementation** : 715 fichier(s) déclaré(s)
+  - dash : 339
   - middleware : 1
   - migrations : 3
   - routes : 29
