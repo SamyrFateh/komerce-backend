@@ -67,6 +67,7 @@ module.exports = {
       'scripts/stripe-golden-p4.js',
     ],
     services: [
+      'services/payment-qualified-supplier-guard.js',
       'services/payment-status-validator.js',
       'services/cash-reminder-service.js',
       'services/paypal-client.js',
@@ -136,6 +137,7 @@ module.exports = {
       'tests/e2e-api/payments.paypal-webhook-contract.e2e.test.js',
       'tests/e2e-api/payments.paypal-amount-currency.e2e.test.js',
       'tests/unit/payment-cash-confirm.test.js',
+      'tests/unit/payment-qualified-supplier-guard.test.js',
       'tests/unit/payment-paypal.test.js',
       'tests/unit/payment-paypal-known-logic-bugs.test.js',
       'tests/unit/payment-status-validator.test.js',

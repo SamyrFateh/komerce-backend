@@ -130,7 +130,7 @@ test('Direction Hub : lecture seule, aucune requête d’écriture au chargement
   expect(writes).toEqual([]);
 });
 
-test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant, Atelier multi-KOMBOX ouvrable', async ({ page }) => {
+test('Agent Hub : sous-titres côté agent, Scanner téléphone sans doublon, Atelier multi-KOMBOX ouvrable', async ({ page }) => {
   const writes = [];
   page.on('request', r => { if (new URL(r.url()).hostname === 'komerce.test' && r.method() !== 'GET') writes.push(r.method()); });
   await mount(page, 'agent_hub');
@@ -143,13 +143,14 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant
   await expect(scanner).toContainText('Scanner téléphone');
   await expect(scanner).toContainText('Scanner désactivé — aucun scan reçu.');
   await expect(scanner).toContainText('0 scan(s) accepté(s)');
-  await expect(page.locator('[data-hub-scanner-dock]')).toContainText('Scanner désactivé');
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeHidden();
   // Le panneau est au-dessus des filtres.
   const [scanBox, filterBox] = [await scanner.boundingBox(), await page.locator('.kmc-hub-po-v8-toolbar').boundingBox()];
   expect(scanBox.y).toBeLessThan(filterBox.y);
   if (process.env.HUB_V42_SHOTS) await page.screenshot({ path: path.join(SHOTS, 'agent-app.png') });
-  // Activation par le panneau ou par le bouton flottant, scan inconnu refusé sans mutation.
-  await page.locator('[data-hub-scanner-dock] [data-hub-scanner-toggle]:visible').click();
+  // Le scanner intégré reste accessible, sans commande flottante redondante.
+  await scanner.locator('[data-hub-scanner-toggle]:visible').click();
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeHidden();
   await expect(scanner).toContainText('Prêt à recevoir un scan');
   await scanner.getByPlaceholder('Scanner un QR…').fill('INCONNU-1');
   await scanner.getByPlaceholder('Scanner un QR…').press('Enter');
@@ -159,6 +160,9 @@ test('Agent Hub : sous-titres côté agent, Scanner téléphone, bouton flottant
   await page.locator('[data-hub-multi-kombox]').click();
   await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · CM');
   await expect(page.locator('.kmc-hub-po-v8-tabs')).toContainText('COMBOX · KM');
+  await expect(scanner).toBeHidden();
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+  await expect(page.locator('[data-hub-scanner-dock]')).toHaveCSS('position', 'static');
   expect(writes).toEqual([]);
 });
 
@@ -195,7 +199,7 @@ test('Transitaire V42 : vue partenaire, plein poste, en-tête compact, une seule
   await expect(page.locator('[data-transit-v42] h1')).toHaveText('Atlas Transit');
   await expect(page.locator('[data-transit-v42]')).toContainText('Partenaire externe');
   await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner téléphone');
-  await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+  await expect(page.locator('[data-hub-scanner-dock]')).toBeHidden();
   await expect(page.locator('[data-hub-focus-toggle]')).toContainText('Réafficher la navigation');
   await expect(page.locator('body')).toHaveClass(/kmc-hub-agent-focus/);
   await expect(page.locator('.kmc-hub-phase-header.is-compact [data-hub-phase]')).toHaveCount(6);

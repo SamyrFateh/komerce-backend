@@ -48,7 +48,8 @@ describe('build V43 déterministe', () => {
     for (const f of GENERATED) expect(fs.readFileSync(path.join(a, f)).equals(fs.readFileSync(path.join(b, f)))).toBe(true);
   });
   test('les fichiers commités sont exactement la sortie du builder', () => {
-    for (const f of GENERATED) expect(fs.readFileSync(path.join(V43, f)).equals(fs.readFileSync(path.join(a, f)))).toBe(true);
+    const divergent = GENERATED.filter(f => !fs.readFileSync(path.join(V43, f)).equals(fs.readFileSync(path.join(a, f))));
+    expect(divergent).toEqual([]); // liste exacte pour régénération, jamais de tolérance d'écart
   });
   test('Sourcing : pages natives identiques, panneau fermé, aucun asset historique statique', () => {
     const {assertNoCanonicalAssets}=require('../../scripts/lib/v43-sourcing-legacy-layout');

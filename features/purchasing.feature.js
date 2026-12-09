@@ -79,6 +79,8 @@ module.exports = {
 
   files: {
     services: [
+      'services/purchasing-qualified-confirmation.js',
+      'services/purchasing-qualified-manual-preflight.js',
       'services/suppliers/central-hub-supplier.js',
       'services/purchasing-order-detail.js',
       'services/purchasing-stage-notes.js',
@@ -133,6 +135,7 @@ module.exports = {
       'services/procurement-execution-context.js',
       'services/purchasing-grouped-service.js',
       'services/purchasing-engagement-service.js',
+      'services/purchasing-cj-grouped-execution.js',
       'services/hub-authorization-service.js',
       'services/purchasing-completion-service.js',
       'services/purchasing-retry-service.js',
@@ -161,7 +164,7 @@ module.exports = {
       'migrations/456_supplier_settlement_native_debit.sql',
       'migrations/458_hub_po_stage_notes.sql',
       'migrations/468_purchasing_bounded_retry.sql',
-      'migrations/469_provider_health.sql',
+      'migrations/470_provider_health.sql',
       'migrations/404_manual_purchase_executions.sql',
       'migrations/407_purchase_variance_decisions.sql',
     ],
@@ -228,6 +231,9 @@ module.exports = {
       'tests/unit/supplier-fulfillment-reconciliation.test.js',
       'tests/integration/supplier-execution-fulfillments-postgres.test.js',
       'tests/unit/purchasing-engagement-service.test.js',
+      'tests/unit/purchasing-cj-grouped-execution.test.js',
+      'tests/unit/purchasing-qualified-confirmation.test.js',
+      'tests/unit/purchasing-qualified-manual-preflight.test.js',
       'tests/unit/hub-h3-quantities.test.js',
       'tests/unit/hub-physical-identity.test.js',
       'tests/unit/hub-authorization-cumulative-cap.test.js',

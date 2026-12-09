@@ -46,6 +46,14 @@
     const [family, id, verb, leaf] = path.slice(API.length + 1).split('/').map(decodeURIComponent);
     const key = [method, family, id, verb, leaf].filter(Boolean).join(' ');
     const isPost = method === 'POST';
+    if (isPost && family === 'offer-continuity' && ref(id) && typeof verb === 'string' && verb.trim() && verb.length <= 300 && !['.','..'].includes(verb)) {
+      const read = '/offer-continuity/' + encodeURIComponent(id) + '/' + encodeURIComponent(verb);
+      if (leaf === 'policy') return { kind: 'offer_continuity', target: id, action: 'configure_offer_continuity_policy', proof: (r, body) =>
+        same(r.max_age_ms, body.max_age_ms) && same(r.renew_before_ms, body.renew_before_ms) && row(read, null, 'product_ref', id, { sku: verb, 'policy.max_age_ms': body.max_age_ms, 'policy.renew_before_ms': body.renew_before_ms }) };
+      if (leaf === 'approve') return { kind: 'offer_continuity', target: id, action: 'approve_supplier_offer', proof: (r, body) =>
+        r.approved === true && /^[a-f0-9]{64}$/.test(body.review_token || '') && row(read, null, 'product_ref', id, { sku: verb, approved_current_observation: true, review_token: body.review_token }) };
+      return null;
+    }
     if (key === 'POST imports' || key === 'POST import-runs replay') {
       return { kind: 'import', action: key === 'POST imports' ? 'import_catalog' : 'replay_import',
         proof: result => [
@@ -379,5 +387,5 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { canOperate, scopedFetch, toolDestination, mutationJournal };
-  else void mount(root, root.document);
+  else { root.KomerceSourcingOperationTools = { canOperate, scopedFetch, mutationJournal }; if (root.document.getElementById('sourcing-tools')) void mount(root, root.document); }
 })(typeof window !== 'undefined' ? window : globalThis);

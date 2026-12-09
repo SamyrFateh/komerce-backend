@@ -336,8 +336,13 @@ async function issueClientPickupCredential({ client, userId, relaisId, ttlMinute
   if (!units.length) throw new SessionError(409, 'PICKUP_SESSION_NO_ELIGIBLE_ORDER');
   // New credential => previous QR/code is revoked immediately (also after a partial pickup).
   await client.query(
-    `UPDATE pickup_client_sessions SET status='REVOKED', closed_at=now()
+    `UPDATE pickup_client_sessions SET status=CASE WHEN expires_at<=now() THEN 'EXPIRED' ELSE 'REVOKED' END, closed_at=now()
       WHERE user_id=$1 AND relais_id=$2 AND status IN ('ISSUED','OPEN')`, [userId, relaisId]);
+  // Releasing unconsumed scan reservations is the same operation as cancellation.
+  // Consumed sessions remain immutable: their labels cannot be scanned again.
+  await client.query(`DELETE FROM pickup_client_session_items i USING pickup_client_sessions s
+      WHERE i.session_id=s.id AND s.user_id=$1 AND s.relais_id=$2
+        AND s.status IN ('EXPIRED','REVOKED','CANCELLED')`, [userId, relaisId]);
   const token = 'KPS1_' + crypto.randomBytes(16).toString('hex').toUpperCase();
   const code = newCode();
   const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);

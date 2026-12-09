@@ -52,7 +52,8 @@ describeDb('forme regroupée — migration 266 et services (REAL_DB)', () => {
       await c.query(`SET search_path TO ${current}`);
       await c.query(`
         CREATE TABLE users (id uuid PRIMARY KEY);
-        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, deleted_at timestamptz);
+        -- Colonne system_key du contrat fournisseurs (migration 403), lue par le service canonique.
+        CREATE TABLE suppliers (id uuid PRIMARY KEY, name text, platform text, system_key text, deleted_at timestamptz);
         CREATE TABLE product_suppliers (id uuid PRIMARY KEY);
         CREATE TABLE product_skus (id uuid PRIMARY KEY);
         CREATE TABLE products (id uuid PRIMARY KEY, name text);

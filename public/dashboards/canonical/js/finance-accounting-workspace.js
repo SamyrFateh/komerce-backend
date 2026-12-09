@@ -501,6 +501,19 @@
     });
   }
 
+  // Presentation of documented codes only. The original codes remain visible,
+  // and all action guards continue to evaluate the raw server state.
+  const ACCOUNTING_DEPOSIT_LABELS = Object.freeze({
+    pending: 'En attente de vérification', verified: 'Vérifié', disputed: 'Contesté',
+  });
+  const ACCOUNTING_PAYMENT_LABELS = Object.freeze({
+    pending: 'En attente', paid: 'Payé', failed: 'Échec',
+    refunded: 'Remboursé', partially_paid: 'Partiellement payé',
+  });
+  function accountingCodeLabel(code, labels) {
+    return typeof code === 'string' && Object.hasOwn(labels, code) ? labels[code] + ' · ' + code : code;
+  }
+
   function renderDeposits(rootNode, ui, doc, payload, context) {
     const slot = createSection(rootNode, ui, 'Remises historiques', 'Anciennes remises vérifiées avant la garde canonique : elles ne déchargent pas l’agent et restent à régulariser par un transfert accepté avec preuve.', 'accounting-deposits');
     const rows = payload.deposits || [];
@@ -521,7 +534,7 @@
         formatKmf(row.amount_kmf),
         row.deposit_method,
         `${String(row.period_start || '').slice(0, 10)} → ${String(row.period_end || '').slice(0, 10)}`,
-        row.status,
+        accountingCodeLabel(row.status, ACCOUNTING_DEPOSIT_LABELS),
         formatDate(row.deposited_at),
       ].forEach(value => {
         const td = doc.createElement('td');
@@ -822,7 +835,7 @@
       const amount = row.payment_mode === 'stripe_eur' || row.payment_mode === 'paypal_eur'
         ? `${Number(row.total_eur || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`
         : formatKmf(row.total_kmf);
-      [amount, row.payment_mode, row.payment_status, formatDate(row.created_at), row.pdf_generated_at ? 'Disponible' : 'En attente'].forEach(value => {
+      [amount, row.payment_mode, accountingCodeLabel(row.payment_status, ACCOUNTING_PAYMENT_LABELS), formatDate(row.created_at), row.pdf_generated_at ? 'Disponible' : 'En attente'].forEach(value => {
         const td = doc.createElement('td');
         td.textContent = value || '—';
         tr.appendChild(td);

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-09T13:33:54.691Z",
+  "generatedAt": "2026-12-09T16:47:08.360Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 971,
-    "protected": 914,
+    "total": 975,
+    "protected": 918,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -3586,6 +3586,38 @@
     },
     {
       "key": "POST /api/admin/workspaces/sourcing/imports",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/approve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/offer-continuity",
       "level": "PROTECTED",
       "roles": [
         "admin",

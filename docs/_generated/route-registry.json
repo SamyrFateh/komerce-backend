@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-09T12:02:03.133Z",
+  "generatedAt": "2026-12-09T16:44:43.265Z",
   "generator": "scripts/gen-route-registry.js",
-  "count": 974,
+  "count": 978,
   "routes": [
     {
       "method": "GET",
@@ -4598,6 +4598,46 @@
       "fullPath": "/api/admin/workspaces/sourcing/imports",
       "mountPrefix": "/api/admin/workspaces/sourcing",
       "localPath": "/imports",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "GET",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity/:productRef/:sku",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/approve",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity/:productRef/:sku/approve",
+      "routeFile": "routes/admin-sourcing-workspace.js",
+      "mountedFrom": [
+        "bootstrap/api-routes.js"
+      ]
+    },
+    {
+      "method": "POST",
+      "fullPath": "/api/admin/workspaces/sourcing/offer-continuity/:productRef/:sku/policy",
+      "mountPrefix": "/api/admin/workspaces/sourcing",
+      "localPath": "/offer-continuity/:productRef/:sku/policy",
       "routeFile": "routes/admin-sourcing-workspace.js",
       "mountedFrom": [
         "bootstrap/api-routes.js"

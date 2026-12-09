@@ -101,22 +101,25 @@ async function importCatalog(body, userId, dispatchToConnector) {
   }
 
   if (['manual', 'csv'].includes(sourceType)) {
+    // Supplier catalogue ingestion is not an acquisition of owned stock.
+    // Never create a commercial source from the internal Hub coordinator.
+    if (!String(b.supplier_id || '').trim() && !supplierName) {
+      return { status: 422, body: { code: 'CATALOG_REAL_SUPPLIER_REQUIRED', error: 'Référencez le fournisseur réel avant d’importer son offre.' } };
+    }
     try {
       const supplier = await centralHubSupplier.resolveCatalogSupplier(db, {
         supplierId: b.supplier_id || null,
         supplierName,
       });
+      if (supplier.system_key === 'central_hub') {
+        return { status: 422, body: { code: 'CATALOG_REAL_SUPPLIER_REQUIRED', error: 'Le Hub coordonne les achats ; il ne constitue pas un fournisseur commercial.' } };
+      }
       operatingSupplierId = supplier.id;
       supplierName = supplier.name;
       b.supplier_id = supplier.id;
       b.supplier_name = supplier.name;
-      // The source contract variant comes from the resolved system identity,
-      // never from a browser-controlled supplier/source_kind field.
-      if (sourceType === 'manual' && supplier.system_key === 'central_hub') {
-        b.manual_source_kind = 'central_hub_manual';
-      } else {
-        delete b.manual_source_kind;
-      }
+      // Ingestion mode is independent of supplier identity and execution mode.
+      delete b.manual_source_kind;
     } catch (error) {
       return { status: error.status || 422, body: { error: error.message, code: error.code } };
     }
