@@ -77,6 +77,7 @@
       const details = other.querySelector?.('#v43OtherActions');
       if (wasOpen && details) details.open = true;
     };
+    let opSession = null; // Session de retrait du responsable de marché : identifiant et marché issus de la réponse serveur, en mémoire de page.
     let busy = false; // Verrou unique du poste, partagé par les formulaires et les boutons de maquette.
     // Gestes d'écriture : un envoi à la fois (bouton désactivé en vol), saisie conservée en cas de refus, message du serveur tel quel, relecture (GET) après 2xx, aucune mise à jour locale.
     document.addEventListener('click', async ev => {
@@ -87,21 +88,37 @@
       const [mk, ref] = String(f.target || '').split('|');
       const out = b.nextElementSibling;
       if (busy) { out.textContent = 'Un envoi est déjà en cours.'; return; }
-      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash' }[kind];
-      if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = 'Poste en consultation.'; return; }
+      const need = { receiveShipment: 'receive', receiveParcel: 'receive', confirmCash: 'cash', sessionOpen: 'collect' }[kind];
+      const sessionKind = ['sessionOpen', 'sessionScan', 'sessionConfirm', 'sessionCancel'].includes(kind);
+      // Session de retrait du responsable de marché : capability execution.parcel.collect du marché de la session ; le code du client reste exigé par le serveur.
+      const opMarket = kind === 'sessionOpen' ? mk : opSession?.market;
+      if (sessionKind) {
+        if (kind !== 'sessionOpen' && !opSession) { out.textContent = 'Ouvrir d’abord la session de retrait.'; return; }
+        if (state._relay?.canScan === true || !state._relay?.exec?.collect?.includes(opMarket)) { out.textContent = 'Poste en consultation.'; return; }
+        if (kind === 'sessionOpen' && opSession) { out.textContent = 'Une session est déjà ouverte : la confirmer ou la quitter.'; return; }
+        if (kind === 'sessionOpen' && (!f.relais_id || !f.credential)) { out.textContent = 'Relais et code de retrait requis.'; return; }
+        if (kind === 'sessionScan' && !f.code) { out.textContent = 'Saisir le code de l’article.'; return; }
+      } else if (state._relay?.canScan !== true && !(need && state._relay?.exec?.[need]?.includes(mk))) { out.textContent = 'Poste en consultation.'; return; }
       if (kind === 'confirmCash') {
         if (!f.cash_received) { out.textContent = 'Confirmer que les espèces sont reçues et comptées.'; return; }
         if (!(state._relay.orders || []).some(o => o.ref === ref && o.market === mk && o.cashPending === true)) { out.textContent = 'Commande absente de la lecture serveur.'; return; }
       }
       if (state._relay.receiptDraft || SES.active()) { out.textContent = finishCurrent(); return; }
-      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref) };
+      const factory = { receiveShipment: () => W.receiveShipment(mk, ref, f), receiveParcel: () => W.receiveParcel(mk, ref, f), confirmCash: () => W.confirmCash(mk, ref),
+        sessionOpen: () => W.sessionOpen({ credential: f.credential, relais_id: f.relais_id }), sessionScan: () => W.sessionScan(opSession.id, { code: f.code }),
+        sessionConfirm: () => W.sessionConfirm(opSession.id), sessionCancel: () => W.sessionCancel(opSession.id) };
       if (!Object.hasOwn(factory, kind)) return;
       const req = factory[kind]();
       busy = true; b.disabled = true; out.textContent = 'Envoi en cours…';
       try {
       const r = await W.run(fetch, req);
+      if (sessionKind) form.querySelectorAll('[name="credential"],[name="code"]').forEach(i => { i.value = ''; });
       if (uncertain(r)) { invalidate(true); return; }
       if (!r.ok) { out.textContent = (r.code ? r.code + ' · ' : '') + r.message; b.disabled = false; return; }
+      if (kind === 'sessionOpen') {
+        if (!r.data || !r.data.sessionId) { invalidate(true); return; }
+        opSession = { id: r.data.sessionId, market: mk };
+      } else if (kind === 'sessionConfirm' || kind === 'sessionCancel') opSession = null;
       try { await reread(); }
       catch (e) { invalidate(); return; }
       await new Promise(r => setTimeout(r, 0)); // laisse le MutationObserver resynchroniser « Autres actions » avant d'y poser le message

@@ -42,11 +42,11 @@ describe('adaptateur Hub V43', () => {
     const none = await loadWith(operator(['operations.read']), V42);
     expect(none._context.consultation).toBe(true);
     expect(none._hub.canWrite).toBe(false);
-    expect(none._hub.exec).toEqual({ ship: [], distribute: ['CM'], assign: [] });
+    expect(none._hub.exec).toEqual({ ship: [], distribute: ['CM'], assign: [], receive: [] });
     const full = await loadWith(operator(['execution.parcel.ship', 'execution.inventory.assign']), V42);
     expect(full._context.consultation).toBe(false);
     expect(full._hub.canWrite).toBe(true);
-    expect(full._hub.exec).toEqual({ ship: ['KM'], distribute: ['CM'], assign: ['KM'] });
+    expect(full._hub.exec).toEqual({ ship: ['KM'], distribute: ['CM'], assign: ['KM'], receive: [] });
     expect((await loadWith(caps('agent_hub', ['hub'], [{ market_code: 'KM', capabilities: [] }]), V42))._hub.exec).toBeUndefined();
     expect((await loadWith(caps('admin', ['hub']), V42))._hub.canWrite).toBe(false);
   });

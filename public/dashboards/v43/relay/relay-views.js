@@ -17,13 +17,22 @@
   /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
   function gestures(tab, R) {
     const ex = R.exec || null;
-    if (!R.canScan && !(ex && (ex.receive.length || ex.cash.length))) return '';
+    if (!R.canScan && !(ex && (ex.receive.length || ex.cash.length || ex.collect.length))) return '';
     const inM = (cap, code) => R.canScan || (ex && ex[cap].includes(code));
     if (tab === 'cash') {
       if (R.canScan) return '';
       const due = (R.orders || []).filter(o => o.cashPending === true && o.market && inM('cash', o.market)).map(o => opt(o.market + '|' + o.ref, o.market + ' · ' + o.ref));
       return '<section class="card" data-v43-gestures><h2>Encaissement</h2><div data-wform="confirmCash"><label class="field">Commande à encaisser<select name="target">' + (due.join('') || opt('', 'Aucun encaissement attendu')) + '</select></label>'
         + chk('cash_received', 'Espèces reçues et comptées') + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
+    }
+    if (tab === 'pickup' && !R.canScan) {
+      // Responsable de marché : session de retrait normale (open, scan par article, confirm), le code de retrait du client reste obligatoire.
+      if (!ex.collect.length) return '';
+      return '<section class="card" data-v43-gestures><h2>Session de retrait client</h2>'
+        + '<div data-wform="sessionOpen"><h3>Ouvrir la session (code ou QR du client)</h3><label class="field">Marché<select name="target">' + ex.collect.map(c => opt(c + '|', c)).join('') + '</select></label>'
+        + inp('relais_id', 'Relais (identifiant)') + inp('credential', 'Code de retrait du client') + go('sessionOpen', 'Ouvrir la session') + '</div>'
+        + '<div data-wform="sessionScan"><h3>Scanner un article</h3>' + inp('code', 'Code de l’article') + go('sessionScan', 'Valider le scan') + '</div>'
+        + '<div data-wform="sessionConfirm"><h3>Terminer</h3>' + go('sessionConfirm', 'Confirmer la remise') + go('sessionCancel', 'Quitter la session') + '</div></section>';
     }
     if (!R.canScan && !ex.receive.length) return '';
     const sh = [], pk = [];

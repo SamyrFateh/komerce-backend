@@ -12,7 +12,7 @@
   const CONSULT = Object.freeze({ admin: true, agent_hub: false, market_operator: true });
   // Responsable de marché : les gestes d'exécution ne viennent PAS du rôle mais des capabilities effectives par marché
   // (session/capabilities -> markets[].capabilities). Aucune capability détenue sur un marché = consultation seule ici.
-  const EXEC = Object.freeze({ ship: 'execution.parcel.ship', distribute: 'execution.distribution.run', assign: 'execution.inventory.assign' });
+  const EXEC = Object.freeze({ ship: 'execution.parcel.ship', distribute: 'execution.distribution.run', assign: 'execution.inventory.assign', receive: 'execution.parcel.receive' });
   function execution($caps) {
     if ($caps.role !== 'market_operator') return null;
     const held = {};

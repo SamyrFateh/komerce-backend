@@ -57,7 +57,7 @@ async function boot({ exec, canWrite = exec ? exec.ship.length > 0 : true, runRe
   return { context, gestures, writer, hidden, section, click: () => click, app, mounted: () => mounted };
 }
 
-const exec = (over = {}) => ({ ship: [], distribute: [], assign: [], ...over });
+const exec = (over = {}) => ({ ship: [], distribute: [], assign: [], receive: [], ...over });
 
 describe('responsable de marché : gestes d\'expédition par capability', () => {
   test('avec execution.parcel.ship sur le marché courant : le geste d\'expédition part, l\'achat reste refusé', async () => {

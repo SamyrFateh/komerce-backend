@@ -15,7 +15,7 @@
   const ROLES = Object.freeze(['agent_relais', 'admin', 'market_operator']);
   const CONSULT = Object.freeze({ agent_relais: false, admin: true, market_operator: true });
   // Responsable de marché : gestes d'exécution relais déduits des capabilities effectives par marché (session/capabilities), jamais du rôle.
-  const EXEC = Object.freeze({ receive: 'execution.parcel.receive', cash: 'execution.cash.confirm' });
+  const EXEC = Object.freeze({ receive: 'execution.parcel.receive', cash: 'execution.cash.confirm', collect: 'execution.parcel.collect' });
   function execution($caps) {
     if ($caps.role !== 'market_operator') return null;
     const held = {};

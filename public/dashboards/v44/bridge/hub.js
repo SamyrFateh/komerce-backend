@@ -71,8 +71,8 @@
     const V = window.V43HubViews;
     const findPo = id => S._hub.pos.find(p => p.reference === id && marketOK(p.market));
     const message = result => (result.code ? result.code + ' · ' : '') + result.message;
-    // Responsable de marché : droits par capability effective (S._hub.exec), jamais par rôle. Les gestes d'achat, de réception
-    // et de codes physiques restent réservés à l'agent Hub (garde serveur par rôle) et ne lui sont pas offerts.
+    // Responsable de marché : droits par capability effective (S._hub.exec), jamais par rôle. Les gestes d'achat restent réservés
+    // à l'agent Hub ; la réception au scan et le code physique sont offerts par execution.parcel.receive (panneau data-v44-rmr).
     const operator = () => Boolean(S._hub?.exec);
     const SHIP_GESTURES = new Set(['new-box', 'scan-unit', 'add-unit', 'scan-remove', 'remove-unit', 'verify-box', 'seal',
       'shipment-open', 'shipment-attach', 'shipment-detach', 'identify-box', 'release-box']);
@@ -798,6 +798,77 @@
       });
       app.append(section);
     };
+    // Réception au scan et code physique : routes serveur existantes, offertes par execution.parcel.receive sur le marché courant.
+    // Le serveur re-prouve la capability sur le marché de la PO ; aucune PO hors du marché affiché n'est proposée.
+    let receiveBusy = false;
+    let receiveStale = false;
+    const receivePanel = () => {
+      if (!operator()) return;
+      const allowed = filter !== 'ALL' && marketOK(filter) && heldHere('receive');
+      const existing = app.querySelector('[data-v44-rmr]');
+      if (existing && existing.dataset.market === filter && existing.dataset.allowed === String(allowed)) return;
+      existing?.remove();
+      if (view !== 'board' || !allowed) return;
+      const pos = (S._hub.pos || []).filter(po => po.market === filter);
+      const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+      const options = pos.length ? pos.map(po => '<option value="' + escapeHtml(po.id) + '">' + escapeHtml(po.reference || po.id) + '</option>').join('')
+        : '<option value="">Aucune commande fournisseur lue</option>';
+      const section = document.createElement('section');
+      section.className = 'card';
+      section.dataset.v44Rmr = '';
+      Object.assign(section.dataset, { market: filter, allowed: String(allowed) });
+      section.innerHTML = '<h2>Réception et code physique · ' + filter + '</h2>' +
+        '<p><label>Commande fournisseur <select data-rmr-field="po">' + options + '</select></label></p>' +
+        '<p><label>Quantité reçue <input data-rmr-field="qty" type="number" min="1" step="1" value="1"></label> ' +
+        '<label>Variante (si commande regroupée) <input data-rmr-field="sku" maxlength="120"></label> ' +
+        '<label>Suivi transporteur <input data-rmr-field="tracking" maxlength="120"></label> ' +
+        '<button type="button" data-rmr="receive">Réceptionner au scan</button></p>' +
+        '<p><label>Code <input data-rmr-field="code" maxlength="200"></label> ' +
+        '<label>Type <select data-rmr-field="type"><option value="EAN_GTIN">EAN / GTIN</option><option value="SUPPLIER_BARCODE">Code-barres fournisseur</option><option value="KOM_LOT_LABEL">Étiquette lot Komerce</option></select></label> ' +
+        '<label>Preuve <input data-rmr-field="proof" maxlength="240"></label> ' +
+        '<button type="button" data-rmr="code">Confirmer le code physique</button></p>' +
+        '<p role="status" data-rmr-out></p>';
+      section.addEventListener('click', async event => {
+        const button = event.target.closest?.('[data-rmr]');
+        if (!button || receiveBusy || receiveStale) return;
+        const kind = button.dataset.rmr;
+        const market = section.dataset.market;
+        const value = name => (section.querySelector('[data-rmr-field="' + name + '"]')?.value || '').trim();
+        const say = (text, error) => { section.querySelector('[data-rmr-out]').textContent = text; report(text, error); };
+        if (market !== filter || !marketOK(market) || !S._hub.exec.receive.includes(market)) return say('Geste non délégué sur ce marché.', true);
+        const po = (S._hub.pos || []).find(row => row.market === market && String(row.id) === value('po'));
+        if (!po) return say('Commande fournisseur absente de la lecture du marché.', true);
+        let request;
+        if (kind === 'receive') {
+          const quantity = Number(value('qty'));
+          if (!Number.isInteger(quantity) || quantity < 1) return say('Quantité entière requise.', true);
+          request = W.receivePackage({ tracking_ref: value('tracking'),
+            contents: [{ purchase_order_id: po.id, quantity, ...(value('sku') ? { product_sku_id: value('sku') } : {}) }] });
+        } else if (kind === 'code') {
+          if (!value('code') || !value('sku') || !value('proof')) return say('Code, variante et preuve requis.', true);
+          request = W.physicalCode({ code: value('code'), code_type: value('type'), product_sku_id: value('sku'), purchase_order_id: po.id, proof_ref: value('proof') });
+        } else return;
+        receiveBusy = true;
+        button.disabled = true;
+        try {
+          const result = await W.run(fetch, request);
+          if (!result.ok) {
+            if (!result.status || result.status >= 500) receiveStale = true;
+            return say(message(result), true);
+          }
+          try { await reread(); } catch { receiveStale = true; return say('Enregistré par le serveur ; relecture impossible.', true); }
+          return report('Enregistré par le serveur ; lecture rafraîchie.');
+        } finally {
+          receiveBusy = false;
+          if (button.isConnected) button.disabled = false;
+        }
+      });
+      app.append(section);
+    };
+    if (operator()) {
+      new MutationObserver(receivePanel).observe(app, { childList: true });
+      receivePanel();
+    }
     if (operator()) {
       new MutationObserver(operatorPanel).observe(app, { childList: true });
       operatorPanel();
