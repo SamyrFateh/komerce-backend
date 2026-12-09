@@ -1911,7 +1911,7 @@
         "category": "services",
         "declared": "services/catalog-qualified-supplier-offer.js",
         "resolvedPath": "services/catalog-qualified-supplier-offer.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "catalog",
@@ -19208,7 +19208,7 @@
         "category": "services",
         "declared": "services/checkout-qualified-supplier-guard.js",
         "resolvedPath": "services/checkout-qualified-supplier-guard.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "orders",
@@ -20041,7 +20041,7 @@
         "category": "services",
         "declared": "services/payment-qualified-supplier-guard.js",
         "resolvedPath": "services/payment-qualified-supplier-guard.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "payments",
@@ -21168,14 +21168,14 @@
         "category": "services",
         "declared": "services/purchasing-qualified-confirmation.js",
         "resolvedPath": "services/purchasing-qualified-confirmation.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "purchasing",
         "category": "services",
         "declared": "services/purchasing-qualified-manual-preflight.js",
         "resolvedPath": "services/purchasing-qualified-manual-preflight.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "purchasing",
@@ -21474,6 +21474,13 @@
       {
         "feature": "purchasing",
         "category": "services",
+        "declared": "services/provider-health-service.js",
+        "resolvedPath": "services/provider-health-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
         "declared": "services/suppliers/cj-fulfillment-reader.js",
         "resolvedPath": "services/suppliers/cj-fulfillment-reader.js",
         "status": "resolved-in-technical-graph"
@@ -21553,7 +21560,7 @@
         "category": "services",
         "declared": "services/purchasing-cj-grouped-execution.js",
         "resolvedPath": "services/purchasing-cj-grouped-execution.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "purchasing",
@@ -21588,6 +21595,13 @@
         "category": "routes",
         "declared": "routes/purchasing.js",
         "resolvedPath": "routes/purchasing.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "routes",
+        "declared": "routes/admin-provider-health.js",
+        "resolvedPath": "routes/admin-provider-health.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -21714,6 +21728,13 @@
         "category": "migrations",
         "declared": "migrations/468_purchasing_bounded_retry.sql",
         "resolvedPath": "migrations/468_purchasing_bounded_retry.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "migrations",
+        "declared": "migrations/470_provider_health.sql",
+        "resolvedPath": "migrations/470_provider_health.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22211,6 +22232,20 @@
         "category": "tests",
         "declared": "tests/unit/purchasing-retry-service.test.js",
         "resolvedPath": "tests/unit/purchasing-retry-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/provider-health-service.test.js",
+        "resolvedPath": "tests/unit/provider-health-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/admin-provider-health-route.test.js",
+        "resolvedPath": "tests/unit/admin-provider-health-route.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -23660,35 +23695,35 @@
         "category": "services",
         "declared": "services/sourcing-offer-continuity.js",
         "resolvedPath": "services/sourcing-offer-continuity.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/sourcing-qualified-continuity-alerts.js",
         "resolvedPath": "services/sourcing-qualified-continuity-alerts.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/sourcing-qualified-continuity-read.js",
         "resolvedPath": "services/sourcing-qualified-continuity-read.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/sourcing-qualified-continuity-worklist.js",
         "resolvedPath": "services/sourcing-qualified-continuity-worklist.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
         "category": "services",
         "declared": "services/sourcing-qualified-continuity-write.js",
         "resolvedPath": "services/sourcing-qualified-continuity-write.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "sourcing",
@@ -44755,6 +44790,10 @@
                 "targetFile": "routes/purchasing.js"
               },
               {
+                "sourceFileId": "bootstrap/api-routes.js",
+                "targetFile": "routes/admin-provider-health.js"
+              },
+              {
                 "sourceFileId": "bootstrap/crons.js",
                 "targetFile": "services/purchasing-completion-service.js"
               },
@@ -52201,6 +52240,10 @@
               {
                 "sourceFileId": "routes/purchasing.js",
                 "targetFile": "middleware/auth.js"
+              },
+              {
+                "sourceFileId": "routes/admin-provider-health.js",
+                "targetFile": "middleware/auth.js"
               }
             ]
           }
@@ -52214,6 +52257,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "utils/rules.js"
+              },
               {
                 "sourceFileId": "services/purchasing-retry-service.js",
                 "targetFile": "utils/rules.js"
@@ -52478,6 +52525,14 @@
               {
                 "sourceFileId": "services/supplier-execution-persistence.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
+                "targetFile": "utils/logger.js"
               },
               {
                 "sourceFileId": "services/purchasing-cancel-service.js",
@@ -52834,6 +52889,10 @@
               },
               {
                 "sourceFileId": "services/purchasing-trigger-service.js",
+                "targetFile": "utils/alerts.js"
+              },
+              {
+                "sourceFileId": "services/provider-health-service.js",
                 "targetFile": "utils/alerts.js"
               },
               {
@@ -55617,6 +55676,11 @@
           "sourceFileId": "tests/integration/txg04-system.test.js",
           "kind": "require",
           "raw": "TARGET"
+        },
+        {
+          "sourceFileId": "tests/unit/mobile-money-providers.test.js",
+          "kind": "require",
+          "raw": "`../../services/mobile-money/${file}`"
         }
       ],
       "boutique": [
@@ -55629,7 +55693,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2702
+        "filesObserved": 2706
       },
       "boutique": {
         "filesObserved": 221,
@@ -60051,8 +60115,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 762,
-        "technicalNodesOwned": 762,
+        "technicalNodesTotal": 775,
+        "technicalNodesOwned": 775,
         "technicalOrphans": 0
       },
       "dash": {
@@ -60289,7 +60353,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> purchasing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 7 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 8 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
@@ -60451,7 +60515,7 @@
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",
         "ref": "scope:backend",
-        "msg": "41 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
+        "msg": "42 appel(s) require()/import() dynamique(s) non résolu(s) statiquement dans le scope backend (ex. tests/unit/modal-mobile-canonical.test.js: CSS_BUNDLES_PATH | tests/unit/canonical-purchasing-workspace-boundary.test.js: path.join(ROOT, WORKSPACE | tests/unit/v43-b5.test.js: path.join(V43,id,'b5-reference.js') — limitation du modèle statique O5, jamais inventé"
       },
       {
         "type": "DYNAMIC-LOCAL-DEPENDENCY-UNRESOLVED",

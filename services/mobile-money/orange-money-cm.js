@@ -134,7 +134,7 @@ async function getAccessToken(fetchImpl = global.fetch) {
  * le contrat Web Payment marchand : aucun montant/msisdn venant du frontend.
  */
 async function initiate({ orderReference, amount, currency, callbackUrl, returnUrl, cancelUrl, fetchImpl: rawFetch = global.fetch }) {
-  const fetchImpl = withTimeout(rawFetch);
+  const fetchImpl = withTimeout(rawFetch, undefined, { provider: 'orange_money', operation: 'initiate' });
   const c = config();
   // Échec d'authentification = aucune création possible : jamais « incertain ».
   const token = await getAccessToken(fetchImpl).catch((err) => { err.phase = 'auth'; throw err; });

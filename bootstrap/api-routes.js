@@ -260,6 +260,7 @@ function mountApiRoutesAfterStripeOwnedBlocks(app) {
     });
   });
   app.use('/api/purchasing', purchasingRouter);
+  app.use('/api/admin/provider-health', require('../routes/admin-provider-health'));
   app.use('/api/loyalty',    loyaltyRouter);
   app.use('/api/unsold',     unsoldRouter);
   app.use('/api/shared-carts/saved', sharedCartSavedRouter);

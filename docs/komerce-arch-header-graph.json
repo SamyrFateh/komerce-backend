@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 870,
-    "filesWithFullHeaders": 804,
-    "filesWithLiteHeaders": 66,
-    "filesWithAnyHeaders": 870,
+    "scannedCodeFiles": 883,
+    "filesWithFullHeaders": 807,
+    "filesWithLiteHeaders": 76,
+    "filesWithAnyHeaders": 883,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2266,
-    "edges": 11330,
-    "dbTables": 272,
-    "doctrines": 909,
+    "graphNodes": 2289,
+    "edges": 11436,
+    "dbTables": 276,
+    "doctrines": 915,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1051,
+    "unresolvedCodeEdges": 1064,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 103
+    "multiWriterTables": 105
   },
   "byDomain": {
     "infrastructure": 26,
@@ -36,37 +36,37 @@
     "auth": 15,
     "market-delegation": 48,
     "platform-ops": 2,
-    "catalog": 140,
+    "catalog": 141,
     "admin-dashboard": 39,
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 77,
-    "sourcing": 37,
+    "sourcing": 42,
     "logistics": 79,
     "boutique": 25,
     "checkout": 4,
     "shared-cart": 25,
     "account": 2,
-    "payment": 31,
+    "payment": 32,
     "shared-cart-modal": 7,
     "recommendations": 6,
     "auth-passkey": 7,
     "tracking": 1,
     "wallet": 3,
-    "orders": 45,
+    "orders": 46,
     "providers-services": 7,
     "customs": 8,
     "dashboard": 34,
     "loyalty": 3,
     "market-control-plane": 6,
     "settlement": 3,
+    "purchasing": 62,
     "business-rules": 1,
     "documents": 17,
     "auth-identity": 13,
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
-    "purchasing": 57,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -114,9 +114,9 @@
     "ui-behavior": 1,
     "state-store": 1,
     "schema": 1,
-    "route": 143,
+    "route": 144,
     "entrypoint": 1,
-    "service": 538,
+    "service": 550,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -128,9 +128,9 @@
   },
   "byCriticality": {
     "critical": 133,
-    "medium": 159,
-    "high": 501,
-    "low": 75,
+    "medium": 160,
+    "high": 502,
+    "low": 86,
     "unknown": 2
   },
   "nodes": [
@@ -7385,6 +7385,44 @@
       "version": "2026-10-d6"
     },
     {
+      "id": "routes/admin-provider-health.js",
+      "file": "routes/admin-provider-health.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "admin-provider-health-route",
+      "domain": "purchasing",
+      "layer": "route",
+      "criticality": "low",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "admin_request"
+      ],
+      "outputs": [
+        "provider_health_list",
+        "provider_health_detail"
+      ],
+      "depends": [
+        "middleware/auth.js",
+        "services/provider-health-service.js"
+      ],
+      "usedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "read_only_admin",
+        "no_pii_no_body"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
       "id": "routes/admin-providers-capabilities.js",
       "file": "routes/admin-providers-capabilities.js",
       "type": "file",
@@ -8282,6 +8320,12 @@
           "via": "incident-write-service",
           "tables": [
             "incidents"
+          ]
+        },
+        {
+          "via": "sourcing-qualified-continuity-write",
+          "tables": [
+            "supplier_offer_continuity_approvals"
           ]
         }
       ],
@@ -16061,6 +16105,32 @@
       "version": "2026-10"
     },
     {
+      "id": "services/catalog-qualified-supplier-offer.js",
+      "file": "services/catalog-qualified-supplier-offer.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "catalog-qualified-supplier-offer",
+      "domain": "catalog",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Qualification d'une offre fournisseur avant certification catalogue.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "catalog",
+        "sourcing"
+      ],
+      "version": null
+    },
+    {
       "id": "services/catalog-refinery-combined-proof.js",
       "file": "services/catalog-refinery-combined-proof.js",
       "type": "file-lite",
@@ -16801,6 +16871,36 @@
         "authorization"
       ],
       "version": "2026-12"
+    },
+    {
+      "id": "services/checkout-qualified-supplier-guard.js",
+      "file": "services/checkout-qualified-supplier-guard.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "checkout-qualified-supplier-guard",
+      "domain": "orders",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Contrôle préalable des offres manuelles avant écriture de commande.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "checkout",
+        "purchasing"
+      ],
+      "version": null
     },
     {
       "id": "services/client-360.js",
@@ -29721,6 +29821,34 @@
       "version": "2026-06"
     },
     {
+      "id": "services/payment-qualified-supplier-guard.js",
+      "file": "services/payment-qualified-supplier-guard.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "payment-qualified-supplier-guard",
+      "domain": "payment",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Revalidation de la qualification avant paiement.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "order_items"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "payments",
+        "checkout"
+      ],
+      "version": null
+    },
+    {
       "id": "services/payment-service.js",
       "file": "services/payment-service.js",
       "type": "file",
@@ -32418,6 +32546,62 @@
       "version": "2026-10"
     },
     {
+      "id": "services/provider-health-service.js",
+      "file": "services/provider-health-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "provider-health-service",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "provider_call_outcome",
+        "clock",
+        "db"
+      ],
+      "outputs": [
+        "provider_health_counters",
+        "provider_health_state",
+        "provider_red_alert"
+      ],
+      "depends": [
+        "db",
+        "utils/alerts.js",
+        "utils/rules.js",
+        "utils/logger.js"
+      ],
+      "usedBy": [
+        "services/suppliers/http-timeout.js",
+        "services/purchasing-retry-service.js",
+        "routes/admin-provider-health.js"
+      ],
+      "dbRead": [
+        "provider_health_state",
+        "provider_health_hourly"
+      ],
+      "dbWrite": [
+        "provider_health_state",
+        "provider_health_hourly",
+        "alerts"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "own_transaction"
+      ],
+      "doctrine": [
+        "passive_measure_only",
+        "best_effort_never_blocks_business_call",
+        "no_pii_no_body",
+        "alert_once_per_episode"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
       "id": "services/provider-status-mutation-service.js",
       "file": "services/provider-status-mutation-service.js",
       "type": "file",
@@ -32869,6 +33053,66 @@
       "version": "2026-09"
     },
     {
+      "id": "services/purchasing-cj-grouped-execution.js",
+      "file": "services/purchasing-cj-grouped-execution.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "grouped-cj-order-execution",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "frozen authorized grouped PO",
+        "exact purchase line",
+        "canonical readiness",
+        "server execution context"
+      ],
+      "outputs": [
+        "observed unpaid CJ order creation",
+        "durable native order identity"
+      ],
+      "depends": [
+        "services/purchasing-grouped-service.js",
+        "services/procurement-execution-context.js",
+        "services/suppliers/procurement-execution-boundary.js",
+        "services/supplier-execution-persistence.js",
+        "services/hub-authorization-service.js"
+      ],
+      "usedBy": [
+        "services/purchasing-engagement-service.js"
+      ],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_lines",
+        "orders",
+        "order_items",
+        "supplier_execution_orders",
+        "supplier_execution_events",
+        "purchase_order_authorizations"
+      ],
+      "dbWrite": [
+        "supplier_execution_orders",
+        "supplier_execution_order_lines",
+        "supplier_execution_events",
+        "purchase_orders"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "owns_transaction"
+      ],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
+        "docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "supplier-integration"
+      ],
+      "version": null
+    },
+    {
       "id": "services/purchasing-completion-service.js",
       "file": "services/purchasing-completion-service.js",
       "type": "file",
@@ -32966,6 +33210,10 @@
         "services/suppliers/provider-authority.js",
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/purchase-order-confirmation-boundary.js",
+        "services/procurement-execution-context.js",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/suppliers/procurement-execution-boundary.js",
+        "services/supplier-execution-persistence.js",
         "services/suppliers/execution-adapter-registry.js",
         "services/suppliers/supplier-fulfillment-adapter-contract.js",
         "utils/logger.js"
@@ -33176,6 +33424,56 @@
       "version": "2026-10"
     },
     {
+      "id": "services/purchasing-qualified-confirmation.js",
+      "file": "services/purchasing-qualified-confirmation.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "purchasing-qualified-confirmation",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Contrôle des confirmations manuelles contre les conditions de la PO.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
+      "id": "services/purchasing-qualified-manual-preflight.js",
+      "file": "services/purchasing-qualified-manual-preflight.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "purchasing-qualified-manual-preflight",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Contrôle de la préparation des groupes manuels contre leur identité et prix.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
       "id": "services/purchasing-retry-service.js",
       "file": "services/purchasing-retry-service.js",
       "type": "file",
@@ -33210,6 +33508,7 @@
       ],
       "dbRead": [
         "purchasing_retry_state",
+        "provider_health_state",
         "orders",
         "order_items",
         "international_shipments",
@@ -33226,6 +33525,7 @@
       ],
       "doctrine": [
         "bounded_retry",
+        "pause_retries_when_supplier_red",
         "no_new_purchase_path",
         "alert_once"
       ],
@@ -37026,6 +37326,32 @@
       "version": "2026-09"
     },
     {
+      "id": "services/sourcing-offer-continuity.js",
+      "file": "services/sourcing-offer-continuity.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "sourcing-offer-continuity",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Décision pure de continuité selon observation, politique et approbation.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "sourcing",
+        "catalog"
+      ],
+      "version": null
+    },
+    {
       "id": "services/sourcing-product-read-comparison.js",
       "file": "services/sourcing-product-read-comparison.js",
       "type": "file",
@@ -37124,6 +37450,136 @@
         "admin-dashboard"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "services/sourcing-qualified-continuity-alerts.js",
+      "file": "services/sourcing-qualified-continuity-alerts.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "sourcing-qualified-continuity-alerts",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Balayage de continuité et synchronisation via la frontière canonique des alertes.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "products",
+        "product_skus"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "sourcing",
+        "alerts"
+      ],
+      "version": null
+    },
+    {
+      "id": "services/sourcing-qualified-continuity-read.js",
+      "file": "services/sourcing-qualified-continuity-read.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "sourcing-qualified-continuity-read",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Lecture et évaluation de la dernière preuve et approbation fournisseur.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals",
+        "sourcing_observations",
+        "sourcing_captures",
+        "sourcing_resolution_bindings",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "sourcing",
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
+      "id": "services/sourcing-qualified-continuity-worklist.js",
+      "file": "services/sourcing-qualified-continuity-worklist.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "sourcing-qualified-continuity-worklist",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Liste paginée des offres nécessitant une action de continuité.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "sourcing",
+        "admin-dashboard"
+      ],
+      "version": null
+    },
+    {
+      "id": "services/sourcing-qualified-continuity-write.js",
+      "file": "services/sourcing-qualified-continuity-write.js",
+      "type": "file-lite",
+      "headerType": "lite",
+      "role": "sourcing-qualified-continuity-write",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "low",
+      "owner": "backend-core",
+      "purpose": "Configuration de la politique et approbation explicite liée à la preuve.",
+      "inputs": [],
+      "outputs": [],
+      "depends": [],
+      "usedBy": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers",
+        "sourcing_observations",
+        "sourcing_captures",
+        "sourcing_resolution_bindings",
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals"
+      ],
+      "dbWrite": [
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [],
+      "impactAreas": [
+        "sourcing",
+        "purchasing"
+      ],
+      "version": null
     },
     {
       "id": "services/sourcing-resolution-evidence.js",
@@ -39849,7 +40305,10 @@
         "retry|definitive classification",
         "uncertain-create flag"
       ],
-      "depends": [],
+      "depends": [
+        "services/provider-health-service.js (mesure passive",
+        "best-effort)"
+      ],
       "usedBy": [
         "services/suppliers/connectors/cj-connector.js",
         "services/suppliers/cj-fulfillment-adapter.js"
@@ -43147,6 +43606,11 @@
       "table": "wallets"
     },
     {
+      "id": "db:supplier_offer_continuity_approvals",
+      "type": "db-table",
+      "table": "supplier_offer_continuity_approvals"
+    },
+    {
       "id": "db:operator_market_scopes (revocations)",
       "type": "db-table",
       "table": "operator_market_scopes (revocations)"
@@ -43942,6 +44406,21 @@
       "table": "pricing_strategy_history"
     },
     {
+      "id": "db:provider_health_state",
+      "type": "db-table",
+      "table": "provider_health_state"
+    },
+    {
+      "id": "db:provider_health_hourly",
+      "type": "db-table",
+      "table": "provider_health_hourly"
+    },
+    {
+      "id": "db:supplier_execution_events",
+      "type": "db-table",
+      "table": "supplier_execution_events"
+    },
+    {
       "id": "db:relay_return_compensations",
       "type": "db-table",
       "table": "relay_return_compensations"
@@ -43955,11 +44434,6 @@
       "id": "db:supplier_execution_group_members",
       "type": "db-table",
       "table": "supplier_execution_group_members"
-    },
-    {
-      "id": "db:supplier_execution_events",
-      "type": "db-table",
-      "table": "supplier_execution_events"
     },
     {
       "id": "db:purchasing_retry_state",
@@ -44000,6 +44474,11 @@
       "id": "db:sourcing_resolution_decisions",
       "type": "db-table",
       "table": "sourcing_resolution_decisions"
+    },
+    {
+      "id": "db:supplier_offer_continuity_policies",
+      "type": "db-table",
+      "table": "supplier_offer_continuity_policies"
     },
     {
       "id": "db:sourcing_match_proposals",
@@ -44955,6 +45434,16 @@
       "id": "doctrine:product_ref_is_business_identity",
       "type": "doctrine",
       "doctrine": "product_ref_is_business_identity"
+    },
+    {
+      "id": "doctrine:read_only_admin",
+      "type": "doctrine",
+      "doctrine": "read_only_admin"
+    },
+    {
+      "id": "doctrine:no_pii_no_body",
+      "type": "doctrine",
+      "doctrine": "no_pii_no_body"
     },
     {
       "id": "doctrine:activation_is_not_authorization",
@@ -47862,6 +48351,21 @@
       "doctrine": "fail_closed_credentials"
     },
     {
+      "id": "doctrine:passive_measure_only",
+      "type": "doctrine",
+      "doctrine": "passive_measure_only"
+    },
+    {
+      "id": "doctrine:best_effort_never_blocks_business_call",
+      "type": "doctrine",
+      "doctrine": "best_effort_never_blocks_business_call"
+    },
+    {
+      "id": "doctrine:alert_once_per_episode",
+      "type": "doctrine",
+      "doctrine": "alert_once_per_episode"
+    },
+    {
       "id": "doctrine:lifecycle_owner_write_boundary",
       "type": "doctrine",
       "doctrine": "lifecycle_owner_write_boundary"
@@ -47897,6 +48401,11 @@
       "doctrine": "docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md"
     },
     {
+      "id": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
+      "type": "doctrine",
+      "doctrine": "docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md"
+    },
+    {
       "id": "doctrine:docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md",
       "type": "doctrine",
       "doctrine": "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
@@ -47905,6 +48414,11 @@
       "id": "doctrine:bounded_retry",
       "type": "doctrine",
       "doctrine": "bounded_retry"
+    },
+    {
+      "id": "doctrine:pause_retries_when_supplier_red",
+      "type": "doctrine",
+      "doctrine": "pause_retries_when_supplier_red"
     },
     {
       "id": "doctrine:no_new_purchase_path",
@@ -48310,11 +48824,6 @@
       "id": "doctrine:refund_original_payer",
       "type": "doctrine",
       "doctrine": "refund_original_payer"
-    },
-    {
-      "id": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
-      "type": "doctrine",
-      "doctrine": "docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md"
     },
     {
       "id": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_PAYMENT_FACT.md",
@@ -60605,6 +61114,42 @@
       "label": "market-authorization"
     },
     {
+      "from": "routes/admin-provider-health.js",
+      "to": "middleware/auth.js",
+      "type": "depends",
+      "label": "middleware/auth.js"
+    },
+    {
+      "from": "routes/admin-provider-health.js",
+      "to": "services/provider-health-service.js",
+      "type": "depends",
+      "label": "services/provider-health-service.js"
+    },
+    {
+      "from": "bootstrap/api-routes.js",
+      "to": "routes/admin-provider-health.js",
+      "type": "uses",
+      "label": "bootstrap/api-routes.js"
+    },
+    {
+      "from": "routes/admin-provider-health.js",
+      "to": "doctrine:read_only_admin",
+      "type": "doctrine",
+      "label": "read_only_admin"
+    },
+    {
+      "from": "routes/admin-provider-health.js",
+      "to": "doctrine:no_pii_no_body",
+      "type": "doctrine",
+      "label": "no_pii_no_body"
+    },
+    {
+      "from": "routes/admin-provider-health.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
       "from": "routes/admin-providers-capabilities.js",
       "to": "middleware/auth",
       "type": "depends",
@@ -62096,6 +62641,13 @@
       "type": "db-write-via",
       "label": "incidents",
       "via": "incident-write-service"
+    },
+    {
+      "from": "routes/admin/system.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-write-via",
+      "label": "supplier_offer_continuity_approvals",
+      "via": "sourcing-qualified-continuity-write"
     },
     {
       "from": "routes/admin/system.js",
@@ -74177,6 +74729,24 @@
       "label": "audit"
     },
     {
+      "from": "services/catalog-qualified-supplier-offer.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/catalog-qualified-supplier-offer.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
+      "from": "services/catalog-qualified-supplier-offer.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
       "from": "services/catalog-refinery-combined-proof.js",
       "to": "catalog",
       "type": "owned-by",
@@ -75485,6 +76055,42 @@
       "to": "impact:authorization",
       "type": "impact",
       "label": "authorization"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
     },
     {
       "from": "services/client-360.js",
@@ -97878,6 +98484,30 @@
       "label": "checkout"
     },
     {
+      "from": "services/payment-qualified-supplier-guard.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/payment-qualified-supplier-guard.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/payment-qualified-supplier-guard.js",
+      "to": "impact:payments",
+      "type": "impact",
+      "label": "payments"
+    },
+    {
+      "from": "services/payment-qualified-supplier-guard.js",
+      "to": "impact:checkout",
+      "type": "impact",
+      "label": "checkout"
+    },
+    {
       "from": "services/payment-service.js",
       "to": "db.js",
       "type": "depends",
@@ -102141,6 +102771,108 @@
       "label": "security"
     },
     {
+      "from": "services/provider-health-service.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "utils/alerts.js",
+      "type": "depends",
+      "label": "utils/alerts.js"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "utils/rules.js",
+      "type": "depends",
+      "label": "utils/rules.js"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger.js"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "services/provider-health-service.js",
+      "type": "uses",
+      "label": "services/suppliers/http-timeout.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "services/provider-health-service.js",
+      "type": "uses",
+      "label": "services/purchasing-retry-service.js"
+    },
+    {
+      "from": "routes/admin-provider-health.js",
+      "to": "services/provider-health-service.js",
+      "type": "uses",
+      "label": "routes/admin-provider-health.js"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "db:provider_health_state",
+      "type": "db-read",
+      "label": "provider_health_state"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "db:provider_health_hourly",
+      "type": "db-read",
+      "label": "provider_health_hourly"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "db:provider_health_state",
+      "type": "db-write",
+      "label": "provider_health_state"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "db:provider_health_hourly",
+      "type": "db-write",
+      "label": "provider_health_hourly"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "db:alerts",
+      "type": "db-write",
+      "label": "alerts"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "doctrine:passive_measure_only",
+      "type": "doctrine",
+      "label": "passive_measure_only"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "doctrine:best_effort_never_blocks_business_call",
+      "type": "doctrine",
+      "label": "best_effort_never_blocks_business_call"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "doctrine:no_pii_no_body",
+      "type": "doctrine",
+      "label": "no_pii_no_body"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "doctrine:alert_once_per_episode",
+      "type": "doctrine",
+      "label": "alert_once_per_episode"
+    },
+    {
+      "from": "services/provider-health-service.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
       "from": "services/provider-status-mutation-service.js",
       "to": "none (executor fourni par l'appelant)",
       "type": "depends",
@@ -102795,6 +103527,132 @@
       "label": "finance"
     },
     {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "services/purchasing-grouped-service.js",
+      "type": "depends",
+      "label": "services/purchasing-grouped-service.js"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "services/procurement-execution-context.js",
+      "type": "depends",
+      "label": "services/procurement-execution-context.js"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "services/suppliers/procurement-execution-boundary.js",
+      "type": "depends",
+      "label": "services/suppliers/procurement-execution-boundary.js"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "services/supplier-execution-persistence.js",
+      "type": "depends",
+      "label": "services/supplier-execution-persistence.js"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "services/hub-authorization-service.js",
+      "type": "depends",
+      "label": "services/hub-authorization-service.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/purchasing-cj-grouped-execution.js",
+      "type": "uses",
+      "label": "services/purchasing-engagement-service.js"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:purchase_lines",
+      "type": "db-read",
+      "label": "purchase_lines"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:supplier_execution_orders",
+      "type": "db-read",
+      "label": "supplier_execution_orders"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:supplier_execution_events",
+      "type": "db-read",
+      "label": "supplier_execution_events"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:purchase_order_authorizations",
+      "type": "db-read",
+      "label": "purchase_order_authorizations"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:supplier_execution_orders",
+      "type": "db-write",
+      "label": "supplier_execution_orders"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:supplier_execution_order_lines",
+      "type": "db-write",
+      "label": "supplier_execution_order_lines"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:supplier_execution_events",
+      "type": "db-write",
+      "label": "supplier_execution_events"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "db:purchase_orders",
+      "type": "db-write",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/purchasing-cj-grouped-execution.js",
+      "to": "impact:supplier-integration",
+      "type": "impact",
+      "label": "supplier-integration"
+    },
+    {
       "from": "services/purchasing-completion-service.js",
       "to": "db",
       "type": "depends",
@@ -103015,6 +103873,30 @@
       "to": "services/suppliers/purchase-order-confirmation-boundary.js",
       "type": "depends",
       "label": "services/suppliers/purchase-order-confirmation-boundary.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/procurement-execution-context.js",
+      "type": "depends",
+      "label": "services/procurement-execution-context.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/purchasing-cj-grouped-execution.js",
+      "type": "depends",
+      "label": "services/purchasing-cj-grouped-execution.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/suppliers/procurement-execution-boundary.js",
+      "type": "depends",
+      "label": "services/suppliers/procurement-execution-boundary.js"
+    },
+    {
+      "from": "services/purchasing-engagement-service.js",
+      "to": "services/supplier-execution-persistence.js",
+      "type": "depends",
+      "label": "services/supplier-execution-persistence.js"
     },
     {
       "from": "services/purchasing-engagement-service.js",
@@ -103485,6 +104367,30 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/purchasing-qualified-confirmation.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/purchasing-qualified-confirmation.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/purchasing-qualified-manual-preflight.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/purchasing-qualified-manual-preflight.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
       "from": "services/purchasing-retry-service.js",
       "to": "db",
       "type": "depends",
@@ -103540,6 +104446,12 @@
     },
     {
       "from": "services/purchasing-retry-service.js",
+      "to": "db:provider_health_state",
+      "type": "db-read",
+      "label": "provider_health_state"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
@@ -103585,6 +104497,12 @@
       "to": "doctrine:bounded_retry",
       "type": "doctrine",
       "label": "bounded_retry"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "doctrine:pause_retries_when_supplier_red",
+      "type": "doctrine",
+      "label": "pause_retries_when_supplier_red"
     },
     {
       "from": "services/purchasing-retry-service.js",
@@ -109804,6 +110722,24 @@
       "label": "supplier-import"
     },
     {
+      "from": "services/sourcing-offer-continuity.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-offer-continuity.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-offer-continuity.js",
+      "to": "impact:catalog",
+      "type": "impact",
+      "label": "catalog"
+    },
+    {
       "from": "services/sourcing-product-read-comparison.js",
       "to": "db.js",
       "type": "depends",
@@ -109952,6 +110888,204 @@
       "to": "impact:admin-dashboard",
       "type": "impact",
       "label": "admin-dashboard"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "impact:alerts",
+      "type": "impact",
+      "label": "alerts"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:supplier_offer_continuity_policies",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_policies"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_approvals"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:sourcing_observations",
+      "type": "db-read",
+      "label": "sourcing_observations"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:sourcing_captures",
+      "type": "db-read",
+      "label": "sourcing_captures"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:sourcing_resolution_bindings",
+      "type": "db-read",
+      "label": "sourcing_resolution_bindings"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:sourcing_observations",
+      "type": "db-read",
+      "label": "sourcing_observations"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:sourcing_captures",
+      "type": "db-read",
+      "label": "sourcing_captures"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:sourcing_resolution_bindings",
+      "type": "db-read",
+      "label": "sourcing_resolution_bindings"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:supplier_offer_continuity_policies",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_policies"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-read",
+      "label": "supplier_offer_continuity_approvals"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:supplier_offer_continuity_policies",
+      "type": "db-write",
+      "label": "supplier_offer_continuity_policies"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "db:supplier_offer_continuity_approvals",
+      "type": "db-write",
+      "label": "supplier_offer_continuity_approvals"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
     },
     {
       "from": "services/sourcing-shadow-resolution-service.js",
@@ -113788,6 +114922,18 @@
       "to": "impact:purchasing",
       "type": "impact",
       "label": "purchasing"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "services/provider-health-service.js (mesure passive",
+      "type": "depends",
+      "label": "services/provider-health-service.js (mesure passive"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "best-effort)",
+      "type": "depends",
+      "label": "best-effort)"
     },
     {
       "from": "services/suppliers/connectors/cj-connector.js",
@@ -118133,6 +119279,7 @@
         "routes/admin-pricing-matrices.js",
         "routes/admin-pricing-workspace.js",
         "routes/admin-product-360.js",
+        "routes/admin-provider-health.js",
         "routes/admin-providers-capabilities.js",
         "routes/admin-radar.js",
         "routes/admin-risk-provisions.js",
@@ -118828,6 +119975,7 @@
         "routes/admin-pricing-components.js",
         "routes/admin-pricing-matrices.js",
         "routes/admin-pricing-workspace.js",
+        "routes/admin-provider-health.js",
         "routes/admin-radar.js",
         "routes/admin-risk-provisions.js",
         "routes/admin-rules.js",
@@ -125683,6 +126831,40 @@
         "services/product-360.js"
       ]
     },
+    "routes/admin-provider-health.js": {
+      "role": "admin-provider-health-route",
+      "domain": "purchasing",
+      "criticality": "low",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "middleware/auth.js",
+        "services/provider-health-service.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/api-routes.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "read_only_admin",
+        "no_pii_no_body"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "mustCheck": [
+        "bootstrap/api-routes.js",
+        "doctrine:no_pii_no_body",
+        "doctrine:read_only_admin",
+        "impact:purchasing",
+        "middleware/auth.js",
+        "services/provider-health-service.js"
+      ]
+    },
     "routes/admin-providers-capabilities.js": {
       "role": "canonical-providers-capabilities-route",
       "domain": "admin-dashboard",
@@ -126558,6 +127740,12 @@
           "tables": [
             "incidents"
           ]
+        },
+        {
+          "via": "sourcing-qualified-continuity-write",
+          "tables": [
+            "supplier_offer_continuity_approvals"
+          ]
         }
       ],
       "doctrines": [
@@ -126583,6 +127771,7 @@
         "db:relais",
         "db:scan_events",
         "db:sms_log",
+        "db:supplier_offer_continuity_approvals",
         "db:users",
         "db:wallet_consumptions",
         "db:wallet_credit_lots",
@@ -134360,6 +135549,30 @@
         "services/catalog-approval.js"
       ]
     },
+    "services/catalog-qualified-supplier-offer.js": {
+      "role": "catalog-qualified-supplier-offer",
+      "domain": "catalog",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Qualification d'une offre fournisseur avant certification catalogue.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "catalog",
+        "sourcing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "impact:catalog",
+        "impact:sourcing"
+      ]
+    },
     "services/catalog-refinery-combined-proof.js": {
       "role": "catalog-refinery-combined-proof",
       "domain": "catalog",
@@ -135145,6 +136358,37 @@
         "impact:orders",
         "routes/admin-order-360.js",
         "services/order-checkout-idempotency.js"
+      ]
+    },
+    "services/checkout-qualified-supplier-guard.js": {
+      "role": "checkout-qualified-supplier-guard",
+      "domain": "orders",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Contrôle préalable des offres manuelles avant écriture de commande.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "checkout",
+        "purchasing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:product_skus",
+        "db:products",
+        "db:suppliers",
+        "impact:checkout",
+        "impact:purchasing"
       ]
     },
     "services/client-360.js": {
@@ -140334,6 +141578,7 @@
         "impact:purchasing",
         "routes/purchasing.js",
         "services/documents/pdf-renderer.js",
+        "services/purchasing-cj-grouped-execution.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-grouped-service.js",
         "services/supplier-payment-orchestrator.js"
@@ -148471,6 +149716,33 @@
         "utils/logger.js"
       ]
     },
+    "services/payment-qualified-supplier-guard.js": {
+      "role": "payment-qualified-supplier-guard",
+      "domain": "payment",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Revalidation de la qualification avant paiement.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "order_items"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "payments",
+        "checkout"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:order_items",
+        "impact:checkout",
+        "impact:payments"
+      ]
+    },
     "services/payment-service.js": {
       "role": "orders-payment-status-mutation-boundary",
       "domain": "orders",
@@ -150547,6 +151819,8 @@
         "impact:purchasing",
         "impact:supplier-integration",
         "services/provider-certification-overview.js",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/purchasing-engagement-service.js",
         "services/purchasing-trigger-service.js"
       ]
     },
@@ -151136,6 +152410,61 @@
         "services/sourcing-workspace.js"
       ]
     },
+    "services/provider-health-service.js": {
+      "role": "provider-health-service",
+      "domain": "purchasing",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db",
+        "utils/alerts.js",
+        "utils/rules.js",
+        "utils/logger.js"
+      ],
+      "directUsedBy": [
+        "services/suppliers/http-timeout.js",
+        "services/purchasing-retry-service.js",
+        "routes/admin-provider-health.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "provider_health_state",
+        "provider_health_hourly"
+      ],
+      "dbWrite": [
+        "provider_health_state",
+        "provider_health_hourly",
+        "alerts"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "passive_measure_only",
+        "best_effort_never_blocks_business_call",
+        "no_pii_no_body",
+        "alert_once_per_episode"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "mustCheck": [
+        "db:alerts",
+        "db:provider_health_hourly",
+        "db:provider_health_state",
+        "doctrine:alert_once_per_episode",
+        "doctrine:best_effort_never_blocks_business_call",
+        "doctrine:no_pii_no_body",
+        "doctrine:passive_measure_only",
+        "impact:purchasing",
+        "routes/admin-provider-health.js",
+        "services/purchasing-retry-service.js",
+        "services/suppliers/http-timeout.js",
+        "utils/alerts.js",
+        "utils/logger.js",
+        "utils/rules.js"
+      ]
+    },
     "services/provider-status-mutation-service.js": {
       "role": "providers-services-status-mutation-service",
       "domain": "providers-services",
@@ -151576,6 +152905,69 @@
         "services/suppliers/supplier-order-identity.js"
       ]
     },
+    "services/purchasing-cj-grouped-execution.js": {
+      "role": "grouped-cj-order-execution",
+      "domain": "purchasing",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "services/purchasing-grouped-service.js",
+        "services/procurement-execution-context.js",
+        "services/suppliers/procurement-execution-boundary.js",
+        "services/supplier-execution-persistence.js",
+        "services/hub-authorization-service.js"
+      ],
+      "directUsedBy": [
+        "services/purchasing-engagement-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "purchase_orders",
+        "purchase_lines",
+        "orders",
+        "order_items",
+        "supplier_execution_orders",
+        "supplier_execution_events",
+        "purchase_order_authorizations"
+      ],
+      "dbWrite": [
+        "supplier_execution_orders",
+        "supplier_execution_order_lines",
+        "supplier_execution_events",
+        "purchase_orders"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
+        "docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md"
+      ],
+      "impactAreas": [
+        "purchasing",
+        "supplier-integration"
+      ],
+      "mustCheck": [
+        "db:order_items",
+        "db:orders",
+        "db:purchase_lines",
+        "db:purchase_order_authorizations",
+        "db:purchase_orders",
+        "db:supplier_execution_events",
+        "db:supplier_execution_order_lines",
+        "db:supplier_execution_orders",
+        "doctrine:docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md",
+        "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
+        "impact:purchasing",
+        "impact:supplier-integration",
+        "services/hub-authorization-service.js",
+        "services/procurement-execution-context.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js",
+        "services/supplier-execution-persistence.js",
+        "services/suppliers/procurement-execution-boundary.js"
+      ]
+    },
     "services/purchasing-completion-service.js": {
       "role": "purchasing-order-completion-service",
       "domain": "purchasing",
@@ -151669,6 +153061,10 @@
         "services/suppliers/provider-authority.js",
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/purchase-order-confirmation-boundary.js",
+        "services/procurement-execution-context.js",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/suppliers/procurement-execution-boundary.js",
+        "services/supplier-execution-persistence.js",
         "services/suppliers/execution-adapter-registry.js",
         "services/suppliers/supplier-fulfillment-adapter-contract.js",
         "utils/logger.js"
@@ -151728,12 +153124,16 @@
         "services/hub-authorization-service.js",
         "services/hub-reference.js",
         "services/notification-service.js",
+        "services/procurement-execution-context.js",
         "services/purchase-line-snapshot.js",
+        "services/purchasing-cj-grouped-execution.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-grouped-service.js",
+        "services/supplier-execution-persistence.js",
         "services/supplier-shortage-service.js",
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/execution-adapter-registry.js",
+        "services/suppliers/procurement-execution-boundary.js",
         "services/suppliers/provider-authority.js",
         "services/suppliers/purchase-order-confirmation-boundary.js",
         "services/suppliers/supplier-fulfillment-adapter-contract.js",
@@ -151805,6 +153205,7 @@
         "services/hub-authorization-service.js",
         "services/purchase-line-snapshot.js",
         "services/purchasing-admin-service.js",
+        "services/purchasing-cj-grouped-execution.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-order-detail.js",
         "services/purchasing-trigger-service.js",
@@ -151917,6 +153318,50 @@
         "services/purchasing-grouped-service.js"
       ]
     },
+    "services/purchasing-qualified-confirmation.js": {
+      "role": "purchasing-qualified-confirmation",
+      "domain": "purchasing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Contrôle des confirmations manuelles contre les conditions de la PO.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "impact:purchasing"
+      ]
+    },
+    "services/purchasing-qualified-manual-preflight.js": {
+      "role": "purchasing-qualified-manual-preflight",
+      "domain": "purchasing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Contrôle de la préparation des groupes manuels contre leur identité et prix.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "impact:purchasing"
+      ]
+    },
     "services/purchasing-retry-service.js": {
       "role": "purchasing-retry-service",
       "domain": "purchasing",
@@ -151939,6 +153384,7 @@
       "ownedFiles": [],
       "dbRead": [
         "purchasing_retry_state",
+        "provider_health_state",
         "orders",
         "order_items",
         "international_shipments",
@@ -151952,6 +153398,7 @@
       "dbWriteVia": [],
       "doctrines": [
         "bounded_retry",
+        "pause_retries_when_supplier_red",
         "no_new_purchase_path",
         "alert_once"
       ],
@@ -151965,12 +153412,15 @@
         "db:order_items",
         "db:orders",
         "db:products",
+        "db:provider_health_state",
         "db:purchasing_retry_state",
         "db:suppliers",
         "doctrine:alert_once",
         "doctrine:bounded_retry",
         "doctrine:no_new_purchase_path",
+        "doctrine:pause_retries_when_supplier_red",
         "impact:purchasing",
+        "services/provider-health-service.js",
         "services/purchasing-trigger-service.js",
         "services/suppliers/http-timeout.js",
         "utils/alerts.js",
@@ -155792,6 +157242,30 @@
         "services/suppliers/catalog-import-orchestrator.js"
       ]
     },
+    "services/sourcing-offer-continuity.js": {
+      "role": "sourcing-offer-continuity",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Décision pure de continuité selon observation, politique et approbation.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "sourcing",
+        "catalog"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "impact:catalog",
+        "impact:sourcing"
+      ]
+    },
     "services/sourcing-product-read-comparison.js": {
       "role": "sourcing-product-read-comparison",
       "domain": "sourcing",
@@ -155884,6 +157358,147 @@
         "services/sourcing-source-autopilot.js",
         "services/sourcing-workspace.js",
         "services/suppliers/catalog-import-orchestrator.js"
+      ]
+    },
+    "services/sourcing-qualified-continuity-alerts.js": {
+      "role": "sourcing-qualified-continuity-alerts",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Balayage de continuité et synchronisation via la frontière canonique des alertes.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "product_skus"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "sourcing",
+        "alerts"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:product_skus",
+        "db:products",
+        "impact:alerts",
+        "impact:sourcing"
+      ]
+    },
+    "services/sourcing-qualified-continuity-read.js": {
+      "role": "sourcing-qualified-continuity-read",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Lecture et évaluation de la dernière preuve et approbation fournisseur.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals",
+        "sourcing_observations",
+        "sourcing_captures",
+        "sourcing_resolution_bindings",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "sourcing",
+        "purchasing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:sourcing_captures",
+        "db:sourcing_observations",
+        "db:sourcing_resolution_bindings",
+        "db:supplier_offer_continuity_approvals",
+        "db:supplier_offer_continuity_policies",
+        "db:suppliers",
+        "impact:purchasing",
+        "impact:sourcing"
+      ]
+    },
+    "services/sourcing-qualified-continuity-worklist.js": {
+      "role": "sourcing-qualified-continuity-worklist",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Liste paginée des offres nécessitant une action de continuité.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "sourcing",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:product_skus",
+        "db:products",
+        "db:suppliers",
+        "impact:admin-dashboard",
+        "impact:sourcing"
+      ]
+    },
+    "services/sourcing-qualified-continuity-write.js": {
+      "role": "sourcing-qualified-continuity-write",
+      "domain": "sourcing",
+      "criticality": "low",
+      "headerType": "lite",
+      "owner": "backend-core",
+      "purpose": "Configuration de la politique et approbation explicite liée à la preuve.",
+      "directDependsOn": [],
+      "directUsedBy": [],
+      "ownedFiles": [],
+      "dbRead": [
+        "products",
+        "product_skus",
+        "suppliers",
+        "sourcing_observations",
+        "sourcing_captures",
+        "sourcing_resolution_bindings",
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals"
+      ],
+      "dbWrite": [
+        "supplier_offer_continuity_policies",
+        "supplier_offer_continuity_approvals"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [],
+      "impactAreas": [
+        "sourcing",
+        "purchasing"
+      ],
+      "mustCheck": [
+        "backend-core",
+        "db:product_skus",
+        "db:products",
+        "db:sourcing_captures",
+        "db:sourcing_observations",
+        "db:sourcing_resolution_bindings",
+        "db:supplier_offer_continuity_approvals",
+        "db:supplier_offer_continuity_policies",
+        "db:suppliers",
+        "impact:purchasing",
+        "impact:sourcing"
       ]
     },
     "services/sourcing-resolution-evidence.js": {
@@ -156615,6 +158230,8 @@
         "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_EXECUTION_PERSISTENCE.md",
         "impact:purchasing",
         "impact:supplier-integration",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/purchasing-engagement-service.js",
         "services/purchasing-trigger-service.js"
       ]
     },
@@ -158484,7 +160101,10 @@
       "headerType": "full",
       "owner": null,
       "purpose": null,
-      "directDependsOn": [],
+      "directDependsOn": [
+        "services/provider-health-service.js (mesure passive",
+        "best-effort)"
+      ],
       "directUsedBy": [
         "services/suppliers/connectors/cj-connector.js",
         "services/suppliers/cj-fulfillment-adapter.js"
@@ -158503,6 +160123,7 @@
         "doctrine:no_silent_hang",
         "doctrine:retry_only_transient",
         "doctrine:uncertain_create_reads_back_before_retry",
+        "services/provider-health-service.js",
         "services/purchasing-retry-service.js",
         "services/suppliers/cj-fulfillment-adapter.js",
         "services/suppliers/connectors/cj-connector.js"
@@ -158774,6 +160395,8 @@
         "doctrine:docs/gaps/GAP_SUPPLIER_CONNECTIVITY_ALIGNMENT.md",
         "impact:purchasing",
         "impact:supplier-integration",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/purchasing-engagement-service.js",
         "services/purchasing-trigger-service.js",
         "services/suppliers/provider-capability-certifications.js",
         "services/suppliers/supplier-fulfillment-adapter-contract.js"
@@ -159874,6 +161497,7 @@
         "services/paypal-refund-authority.js",
         "services/pickup-authorization-service.js",
         "services/pickup-collection-service.js",
+        "services/provider-health-service.js",
         "services/purchasing-cancel-service.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-retry-service.js",
@@ -160667,6 +162291,7 @@
         "services/product-admin-service.js",
         "services/product-price-audit.js",
         "services/product-publication-guard.js",
+        "services/provider-health-service.js",
         "services/purchasing-admin-service.js",
         "services/purchasing-cancel-service.js",
         "services/purchasing-completion-service.js",
@@ -161249,6 +162874,7 @@
         "services/cost-allocation/canonical-margin-writer.js",
         "services/cost-allocation/product-margin-steering.js",
         "services/parcel-operations.js",
+        "services/provider-health-service.js",
         "services/purchasing-retry-service.js",
         "services/radar-queries.js",
         "services/signal-service.js",
@@ -161384,7 +163010,7 @@
     },
     {
       "table": "alerts",
-      "writerCount": 25,
+      "writerCount": 26,
       "writers": [
         "services/admin-order-refund.js",
         "services/cash-operations.js",
@@ -161401,6 +163027,7 @@
         "services/pickup-collection-service.js",
         "services/pickup-exceptional-collection-service.js",
         "services/product-publication-guard.js",
+        "services/provider-health-service.js",
         "services/purchasing-cancel-service.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-engagement-service.js",
@@ -161509,6 +163136,22 @@
       ]
     },
     {
+      "table": "supplier_execution_events",
+      "writerCount": 10,
+      "writers": [
+        "services/purchasing-cj-grouped-execution.js",
+        "services/supplier-execution-persistence.js",
+        "services/supplier-payment-orchestrator.js",
+        "services/supplier-payment-proof-persistence.js",
+        "services/supplier-payment-state.js",
+        "services/suppliers/cj-billing-history-reconciliation.js",
+        "services/suppliers/cj-payment-recovery.js",
+        "services/suppliers/cj-supplier-payment-runtime.js",
+        "services/suppliers/supplier-fulfillment-persistence.js",
+        "services/suppliers/supplier-fulfillment-runtime.js"
+      ]
+    },
+    {
       "table": "notification_log",
       "writerCount": 9,
       "writers": [
@@ -161536,21 +163179,6 @@
         "services/order-status-machine.js",
         "services/sav-replacement-order.js",
         "services/scan-engine.js"
-      ]
-    },
-    {
-      "table": "supplier_execution_events",
-      "writerCount": 9,
-      "writers": [
-        "services/supplier-execution-persistence.js",
-        "services/supplier-payment-orchestrator.js",
-        "services/supplier-payment-proof-persistence.js",
-        "services/supplier-payment-state.js",
-        "services/suppliers/cj-billing-history-reconciliation.js",
-        "services/suppliers/cj-payment-recovery.js",
-        "services/suppliers/cj-supplier-payment-runtime.js",
-        "services/suppliers/supplier-fulfillment-persistence.js",
-        "services/suppliers/supplier-fulfillment-runtime.js"
       ]
     },
     {
@@ -161607,6 +163235,19 @@
       ]
     },
     {
+      "table": "purchase_orders",
+      "writerCount": 7,
+      "writers": [
+        "services/g6-recipe-po-cancel-service.js",
+        "services/purchasing-admin-service.js",
+        "services/purchasing-cancel-service.js",
+        "services/purchasing-cj-grouped-execution.js",
+        "services/purchasing-completion-service.js",
+        "services/purchasing-engagement-service.js",
+        "services/purchasing-grouped-service.js"
+      ]
+    },
+    {
       "table": "refund_execution_intents",
       "writerCount": 7,
       "writers": [
@@ -161629,18 +163270,6 @@
         "services/parcel-shipment-handover.js",
         "services/relay-parcel-item-reconciliation.js",
         "utils/parcelSync.js"
-      ]
-    },
-    {
-      "table": "purchase_orders",
-      "writerCount": 6,
-      "writers": [
-        "services/g6-recipe-po-cancel-service.js",
-        "services/purchasing-admin-service.js",
-        "services/purchasing-cancel-service.js",
-        "services/purchasing-completion-service.js",
-        "services/purchasing-engagement-service.js",
-        "services/purchasing-grouped-service.js"
       ]
     },
     {
@@ -162397,6 +164026,22 @@
       "writers": [
         "services/suppliers/supplier-fulfillment-persistence.js",
         "services/suppliers/supplier-fulfillment-runtime.js"
+      ]
+    },
+    {
+      "table": "supplier_execution_order_lines",
+      "writerCount": 2,
+      "writers": [
+        "services/purchasing-cj-grouped-execution.js",
+        "services/supplier-execution-persistence.js"
+      ]
+    },
+    {
+      "table": "supplier_execution_orders",
+      "writerCount": 2,
+      "writers": [
+        "services/purchasing-cj-grouped-execution.js",
+        "services/supplier-execution-persistence.js"
       ]
     },
     {
@@ -164968,6 +166613,12 @@
       "label": "caller supplied db executor"
     },
     {
+      "from": "services/catalog-qualified-supplier-offer.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
       "from": "services/catalog-refinery-combined-proof.js",
       "to": "catalog",
       "type": "owned-by",
@@ -165077,6 +166728,12 @@
     },
     {
       "from": "services/central-hub-on-order.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/checkout-qualified-supplier-guard.js",
       "to": "backend-core",
       "type": "owned-by",
       "label": "backend-core"
@@ -166834,6 +168491,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/payment-qualified-supplier-guard.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
       "from": "services/payment-service.js",
       "to": "db.js",
       "type": "depends",
@@ -167128,6 +168791,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/provider-health-service.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
       "from": "services/provider-status-mutation-service.js",
       "to": "none (executor fourni par l'appelant)",
       "type": "depends",
@@ -167204,6 +168873,18 @@
       "to": "db.js",
       "type": "depends",
       "label": "db.js"
+    },
+    {
+      "from": "services/purchasing-qualified-confirmation.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/purchasing-qualified-manual-preflight.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
     },
     {
       "from": "services/purchasing-retry-service.js",
@@ -167752,6 +169433,12 @@
       "label": "node:crypto"
     },
     {
+      "from": "services/sourcing-offer-continuity.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
       "from": "services/sourcing-product-read-comparison.js",
       "to": "db.js",
       "type": "depends",
@@ -167768,6 +169455,30 @@
       "to": "db.js",
       "type": "depends",
       "label": "db.js"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-alerts.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-read.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-worklist.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
+    },
+    {
+      "from": "services/sourcing-qualified-continuity-write.js",
+      "to": "backend-core",
+      "type": "owned-by",
+      "label": "backend-core"
     },
     {
       "from": "services/sourcing-shadow-proof-service.js",
@@ -168200,6 +169911,18 @@
       "to": "services/suppliers/execution-adapter-registry.js",
       "type": "uses",
       "label": "GAP-5)"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "services/provider-health-service.js (mesure passive",
+      "type": "depends",
+      "label": "services/provider-health-service.js (mesure passive"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "best-effort)",
+      "type": "depends",
+      "label": "best-effort)"
     },
     {
       "from": "future XLSX/CSV template writers (M2b)",

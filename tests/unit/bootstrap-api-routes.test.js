@@ -29,7 +29,7 @@ const ROUTE_MODULE_NAMES = [
   'admin', 'admin-boutique-categories', 'admin-cost-components', 'admin-costing',
   'admin-customs-categories', 'admin-customs-shipments', 'admin-dashboard',
   'admin-finance-config', 'admin-loyalty', 'admin-pricing-components',
-  'admin-pricing-matrices', 'admin-radar', 'admin-risk-provisions', 'admin-rules',
+  'admin-pricing-matrices', 'admin-provider-health', 'admin-radar', 'admin-risk-provisions', 'admin-rules',
   // O7.3 (provider catalog) : mounté directement par bootstrap/api-routes.js
   // depuis ce lot (plus via routes/admin/index.js). Voir docs/O7_3_BOUNDARY_ANALYSIS.md.
   'admin/catalog-approval',
@@ -132,6 +132,7 @@ describe('bootstrap/api-routes', () => {
       // O7.3 (provider catalog) : mounté directement, plus via routes/admin/index.js.
       expect(app.use).toHaveBeenCalledWith('/api/admin', mockMarkers['admin/catalog-approval']);
       expect(app.use).toHaveBeenCalledWith('/api/admin/rules', mockMarkers['admin-rules']);
+      expect(app.use).toHaveBeenCalledWith('/api/admin/provider-health', mockMarkers['admin-provider-health']);
       expect(app.use).toHaveBeenCalledWith('/api/admin/radar', mockMarkers['admin-radar']);
       expect(app.use).toHaveBeenCalledWith('/api/admin/risk-provisions', mockMarkers['admin-risk-provisions']);
       expect(app.use).toHaveBeenCalledWith('/api/admin/dashboard', mockMarkers['admin-dashboard']);

@@ -194,7 +194,7 @@ function assertSandboxStatusContract(body) {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function initiate({ orderReference, amount, currency, msisdn, callbackUrl, idempotencyRef = null, fetchImpl: rawFetch = global.fetch }) {
-  const fetchImpl = withTimeout(rawFetch);
+  const fetchImpl = withTimeout(rawFetch, undefined, { provider: 'mtn_momo', operation: 'initiate' });
   const c = config();
   const payer = normalizeMsisdn(msisdn);
   if (!payer) {

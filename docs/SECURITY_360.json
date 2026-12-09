@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-09T12:31:38.636Z",
+  "generatedAt": "2026-12-09T16:47:08.360Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 973,
-    "protected": 916,
+    "total": 975,
+    "protected": 918,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -314,7 +314,77 @@
   ],
   "routes": [
     {
-      "key": "DELETE /api/admin/boutique-categories/{key}",
+      "key": "POST /api/admin/action-center/generate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/acknowledge",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/snooze",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/action-center/market/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/signals/{signalRef}/acknowledge",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/signals/{signalRef}/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/action-center/signals/{signalRef}/snooze",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/action-center",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/alerts",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -328,224 +398,7 @@
       ]
     },
     {
-      "key": "DELETE /api/admin/cost-components/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/customs-categories/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/customs-shipments/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/economic/charges/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/orders/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/partners/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/pricing-components/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/risk-provisions/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/signals/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/users/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/users/{id}/market-scopes/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/admin/workspaces/sourcing/sources/requests/{requestRef}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "DELETE /api/auth/me/pickup-authorization",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "DELETE /api/auth/passkey/credentials/{id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "DELETE /api/carriers/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/hub/box/{unit_id}/shipment",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "DELETE /api/market-delegation/markets/{marketCode}/team/{membershipId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "DELETE /api/market-delegation/markets/{marketCode}/team/invitations/{invitationId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "DELETE /api/markets/{code}/client-requests/{ref}/hub-share",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "DELETE /api/parcels/{id}/items/{item_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "DELETE /api/pricing/benchmarks/{category}/{cost_family}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/pricing/strategy/competitors/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/products/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/products/{id}/skus/{skuId}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/products/{id}/variants/{variantId}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/purchasing/po/{po_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/purchasing/suppliers/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "DELETE /api/shared-carts/saved/{sharedCartId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/action-center",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/action-center/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/alerts",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/boutique-categories",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/boutique-categories/{key}",
+      "key": "PUT /api/admin/boutique-categories/{key}/subcategories/{subKey}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -559,7 +412,70 @@
       ]
     },
     {
-      "key": "GET /api/admin/catalog/approval-queue",
+      "key": "POST /api/admin/boutique-categories/{key}/subcategories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/boutique-categories/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/boutique-categories/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/boutique-categories/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/boutique-categories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/boutique-categories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/approve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/media/{mediaId}/visual-fr-review",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/override",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/catalog/approval-queue/{id}/reject",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -567,6 +483,20 @@
     },
     {
       "key": "GET /api/admin/catalog/approval-queue/{id}/visual-fr-proof",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/catalog/approval-queue",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/communications/{id}/download",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -581,21 +511,21 @@
       ]
     },
     {
-      "key": "GET /api/admin/communications/{id}/download",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/cost-components",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
       "key": "GET /api/admin/cost-components/_meta",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/cost-components/{id}/toggle",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/cost-components/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -609,6 +539,41 @@
       ]
     },
     {
+      "key": "PUT /api/admin/cost-components/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/cost-components",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/cost-components",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/local-stock/receipt-lots/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/local-stock/receipt-lots/link",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/costing/local-stock/receipt-lots",
       "level": "PROTECTED",
       "roles": [
@@ -616,7 +581,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/costing/orders",
+      "key": "POST /api/admin/costing/monthly-fixed/{yearMonth}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/orders/{id}/lock-purchase",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -630,6 +602,27 @@
       ]
     },
     {
+      "key": "POST /api/admin/costing/orders/{orderId}/manual-costs/{costType}/correct",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/orders/{orderId}/manual-costs",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/orders/{orderId}/simulation-scope",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/costing/orders/{orderId}",
       "level": "PROTECTED",
       "roles": [
@@ -637,7 +630,21 @@
       ]
     },
     {
-      "key": "GET /api/admin/costing/products",
+      "key": "GET /api/admin/costing/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/parcels/{id}/allocate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/products/{productId}/sku-rail-selection",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -652,7 +659,21 @@
       ]
     },
     {
+      "key": "GET /api/admin/costing/products",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/costing/real-margin-shadow",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/costing/recalibration-apply",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -673,6 +694,13 @@
       ]
     },
     {
+      "key": "POST /api/admin/costing/shipments/{id}/allocate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/counts",
       "level": "PROTECTED",
       "roles": [
@@ -680,14 +708,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/customs",
+      "key": "PUT /api/admin/customs-categories/{key}/toggle",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/customs-categories",
+      "key": "DELETE /api/admin/customs-categories/{key}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -701,14 +729,28 @@
       ]
     },
     {
-      "key": "GET /api/admin/customs-shipments",
+      "key": "PUT /api/admin/customs-categories/{key}",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/customs-shipments/{id}",
+      "key": "GET /api/admin/customs-categories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/customs-categories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/customs-shipments/{id}/activate",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -722,6 +764,20 @@
       ]
     },
     {
+      "key": "POST /api/admin/customs-shipments/{id}/deactivate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/customs-shipments/{id}/declare",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/customs-shipments/{id}/fees",
       "level": "PROTECTED",
       "roles": [
@@ -729,7 +785,42 @@
       ]
     },
     {
-      "key": "GET /api/admin/customs-shipments/analytics",
+      "key": "POST /api/admin/customs-shipments/{id}/fees",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/customs-shipments/{id}/parcels/remove",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/customs-shipments/{id}/parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/customs-shipments/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/customs-shipments/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PATCH /api/admin/customs-shipments/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -737,6 +828,13 @@
     },
     {
       "key": "GET /api/admin/customs-shipments/analytics/trends",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/customs-shipments/analytics",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -757,14 +855,28 @@
       ]
     },
     {
-      "key": "GET /api/admin/dashboard",
+      "key": "GET /api/admin/customs-shipments",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/commerce",
+      "key": "POST /api/admin/customs-shipments",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/customs",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/dashboard/cache/clear",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -776,6 +888,13 @@
       "roles": [
         "admin",
         "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/dashboard/commerce",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -813,13 +932,6 @@
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/finance",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
       "key": "GET /api/admin/dashboard/finance/market/{marketCode}",
       "level": "PROTECTED",
       "roles": [
@@ -828,14 +940,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/logistics",
+      "key": "GET /api/admin/dashboard/finance",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/operations",
+      "key": "GET /api/admin/dashboard/logistics",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -850,7 +962,7 @@
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/orders",
+      "key": "GET /api/admin/dashboard/operations",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -872,7 +984,22 @@
       ]
     },
     {
+      "key": "GET /api/admin/dashboard/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/dashboard/reference/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/dashboard/unified/market/{marketCode}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -887,22 +1014,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/dashboard/unified/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/demo/orders/{orderId}/timeline",
+      "key": "GET /api/admin/dashboard",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/documents",
+      "key": "GET /api/admin/demo/orders/{orderId}/timeline",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -916,6 +1035,13 @@
       ]
     },
     {
+      "key": "POST /api/admin/documents/reconcile",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/documents/summary",
       "level": "PROTECTED",
       "roles": [
@@ -923,7 +1049,42 @@
       ]
     },
     {
+      "key": "GET /api/admin/documents",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/economic/charges/{id}/toggle",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/economic/charges/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/economic/charges/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/economic/charges",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/economic/charges",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -951,6 +1112,20 @@
       ]
     },
     {
+      "key": "POST /api/admin/economic/redistribute",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/economic/variables/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/economic/variables",
       "level": "PROTECTED",
       "roles": [
@@ -963,13 +1138,6 @@
       "roles": [
         "admin",
         "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/entities/clients",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
       ]
     },
     {
@@ -989,7 +1157,21 @@
       ]
     },
     {
+      "key": "GET /api/admin/entities/clients",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/entities/golden-upstream",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/entities/orders/{orderReference}/golden-evidence",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1001,13 +1183,6 @@
       "roles": [
         "admin",
         "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/entities/orders/{orderReference}/golden-evidence",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
       ]
     },
     {
@@ -1026,7 +1201,7 @@
       ]
     },
     {
-      "key": "GET /api/admin/finance-config",
+      "key": "POST /api/admin/finance-config/fx-observations/{id}/approve",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1040,7 +1215,28 @@
       ]
     },
     {
+      "key": "POST /api/admin/finance-config/fx-observations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/finance-config/schema",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/finance-config",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/finance-config",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1089,6 +1285,20 @@
       ]
     },
     {
+      "key": "POST /api/admin/loyalty/reward/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/loyalty/skip/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/loyalty/stats",
       "level": "PROTECTED",
       "roles": [
@@ -1103,10 +1313,47 @@
       ]
     },
     {
+      "key": "POST /api/admin/market-payment-accounts/{accountId}/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-payment-accounts/{accountId}/verify",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/market-payment-accounts/markets/{marketCode}",
       "level": "PROTECTED",
       "roles": [
         "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-payment-accounts/markets/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/{invoiceId}/payment",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/operations/{kind}/close",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
       ]
     },
     {
@@ -1118,7 +1365,15 @@
       ]
     },
     {
-      "key": "GET /api/admin/market-settlements/markets/{marketCode}/settlements",
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -1134,7 +1389,38 @@
       ]
     },
     {
-      "key": "GET /api/admin/markets",
+      "key": "POST /api/admin/market-settlements/markets/{marketCode}/settlements/ready",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "GET /api/admin/market-settlements/markets/{marketCode}/settlements",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/market-settlements/settlements/{settlementId}/paid",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/assignment/status",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1148,7 +1434,49 @@
       ]
     },
     {
+      "key": "POST /api/admin/markets/{marketCode}/delivery-attestations/{attestationId}/revoke",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/delivery-attestations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/markets/{marketCode}/exit-readiness",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/lifecycle",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets/{marketCode}/reprovision",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/markets/{marketCode}/storefront",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/markets/{marketCode}/transport-sale-rates/{rateKey}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1169,7 +1497,77 @@
       ]
     },
     {
-      "key": "GET /api/admin/orders",
+      "key": "GET /api/admin/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations/{reservationId}/authorize-cash",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations/{reservationId}/manual-mobile/{action}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/n27-remnant-reservations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations/{reservationId}/execute",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations/{reservationId}/reconcile",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/orders/{id}/refund",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/orders/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1211,7 +1609,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/partners",
+      "key": "GET /api/admin/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/partners/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -1227,6 +1632,14 @@
       ]
     },
     {
+      "key": "PUT /api/admin/partners/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
       "key": "GET /api/admin/partners/stats",
       "level": "PROTECTED",
       "roles": [
@@ -1235,7 +1648,30 @@
       ]
     },
     {
-      "key": "GET /api/admin/pricing-components",
+      "key": "GET /api/admin/partners",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/partners",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/pricing-components/{id}/toggle",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/pricing-components/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1249,7 +1685,42 @@
       ]
     },
     {
+      "key": "PUT /api/admin/pricing-components/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/pricing-components",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/pricing-components",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/pricing-matrices/dims/{category}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/pricing-matrices/dims",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/pricing-matrices/taxes/{category}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1263,6 +1734,20 @@
       ]
     },
     {
+      "key": "GET /api/admin/provider-health/{provider}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/provider-health",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "GET /api/admin/providers/capabilities",
       "level": "PROTECTED",
       "roles": [
@@ -1270,7 +1755,7 @@
       ]
     },
     {
-      "key": "GET /api/admin/radar",
+      "key": "POST /api/admin/purchasing/repair-ordered-without-pos",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1278,6 +1763,13 @@
     },
     {
       "key": "GET /api/admin/radar/alerts",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/radar/cache/invalidate",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1305,7 +1797,28 @@
       ]
     },
     {
-      "key": "GET /api/admin/risk-provisions",
+      "key": "GET /api/admin/radar",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/reset",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/risk-provisions/{id}/toggle",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/risk-provisions/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -1319,2788 +1832,14 @@
       ]
     },
     {
-      "key": "GET /api/admin/rules",
+      "key": "PUT /api/admin/risk-provisions/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "GET /api/admin/rules/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/rules/audit",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/shared-carts",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/shared-carts/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/signals",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/signals/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/simulator/journal",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/simulator/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/analysis",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/analysis/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/candidates",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/candidates/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/catalogs",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/config",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/connectors",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/products/{id}/variants",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/sourcing/synthesis",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/users",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/users/{id}/market-scopes",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/users/markets",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/actions",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/control/operation/{operationKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/losses/{lossId}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/receipt/operation/{operationKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/reversals",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/operation/{operationKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/review/operation/{operationKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/journal/{view}(summary|movements|documents|reconciliation)",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/catalog",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/catalog/products/{productRef}/quality",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/articles/{id}/pdf",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/articles/{id}/print",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/boxes/{id}/pdf",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/boxes/{id}/print",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/index",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/resolve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/bags/{bagRef}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan",
-      "level": "PROTECTED",
-      "roles": [
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve",
-      "level": "PROTECTED",
-      "roles": [
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/physical-code",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/receipt-checks",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/trace",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/cost-centers",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/charges",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/commercial-prices",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/corridor",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/cost-centers",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision-policy/history",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/economic-p0-audit",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activation-preview",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/structure-events",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/strategy",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/structure-events",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/admin/workspaces/pricing/structure-events/{eventId}/attributions",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/boutique-category-options",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/category-options",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-cockpit",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-passages",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-runs",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}/items/{supplierProductId}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}/population",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/offer-continuity",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/operation-actor",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/admin/workspaces/sourcing/sources/catalog",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "GET /api/agent/action-center",
-      "level": "PROTECTED",
-      "roles": [
-        "agent_hub",
-        "agent_relais",
-        "agent_transitaire"
-      ]
-    },
-    {
-      "key": "GET /api/auth/invoices",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/magic-link/validate",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/me",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/me/documents",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/me/documents/{id}/download",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/me/notifications",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/me/pickup-authorization",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/orders",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/auth/passkey/credentials",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/boutique/suggestions",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/carriers",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/cash/collections",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/cash/deposits",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/cash/reconciliation",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/cash/reconciliation/agents",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/cash/uncollected",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/categories",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client-requests",
-      "level": "PROTECTED",
-      "roles": [
-        "client",
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/client-requests/{ref}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client-requests/{ref}/attachments/{id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client/invoices",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client/magic-link/validate",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client/orders",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/client/tracking",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/dashboard/annulations-parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/clients",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/clients/detail",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/clients/list",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/finance",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/forecast",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/global",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/history",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/hub",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/hub-dubai",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/ops",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/payments",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/pilotage",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/pipeline",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/relais",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/retards",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/sales",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/dashboard/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/hub-dash/dashboard",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub-dash/dubai",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub-dash/orders/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub-dash/queue",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub-dash/validate/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/administration",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/auto-distribute",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/board",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator",
-        "agent_relais",
-        "finance",
-        "sourcing",
-        "support"
-      ]
-    },
-    {
-      "key": "GET /api/hub/client-requests",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "client"
-      ]
-    },
-    {
-      "key": "GET /api/hub/client-requests/{ref}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/client-requests/{ref}/attachments/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/director-todo",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/dossier",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/inventory/buffer",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/inventory/open-parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/inventory/order/{id}/dispatch",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/inventory/proposals",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/inventory/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/pending",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/physical-codes/resolve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/hub/search",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/stats/week",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/today",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/hub/trace",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/integrations/aliexpress/oauth/callback",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/integrations/aliexpress/oauth/start",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/integrations/aliexpress/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/invoices",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/invoices/{orderId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/invoices/{orderId}/download",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/invoices/{orderId}/json",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/local-stock/availability",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/local-stock/checkout-preview",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/logistics/labels/{shipment_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/logistics/manifest/{shipment_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/logistics/shipments",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/loyalty/me",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/loyalty/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/loyalty/tiers",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/loyalty/users",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/market-delegation/catalog/authorized-markets",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/central/team-matrix",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/cash-control-policy",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/cash-custody",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/catalog/exposure",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/client-cases/disputes",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/clients",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/clients/{clientPhone}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/config",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/cost-statement",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/customs-shipments",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/local-offer/physical-offers",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/local-offer/services",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/network/providers",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/network/relais",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/network/relais-agents",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/payment-accounts",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/performance",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/settlements",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/structure-events",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/markets/{marketCode}/team",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/market-delegation/session/capabilities",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/markets/{code}/client-requests",
-      "level": "PROTECTED",
-      "roles": [
-        "client",
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/markets/{code}/client-requests/{ref}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/markets/{marketCode}/local-stock",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/markets/{marketCode}/local-stock/receipts/{key}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/modules",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/modules/{type}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/modules/fabrics",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/modules/models",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/{id}/history",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/{id}/parcels",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/{id}/sub-orders",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/{ref}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/credits",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/orders/problems",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/orders/relais",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/orders/retrait/{token}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/parcels/{ref}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/parcels/{ref}/events",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/payments/config",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/payments/mobile-money/admin/pending",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/payments/mobile-money/availability",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/payments/mobile-money/transactions/{transactionId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/payments/rates",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/client-session/{id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/client-session/relays",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/exceptional-pickup/{orderId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/receipt/{orderId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/reveal-once/{orderId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pickup/status/{orderId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/pricing/benchmarks",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/benchmarks-gap",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/dashboard",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/rates",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/strategy",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/strategy/competitors",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/pricing/strategy/history",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/products",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/products/{id}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/products/{id}/detail",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/products/{id}/skus",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/products/{id}/skus/readiness",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/products/{id}/variants",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/products/categories",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/products/subcategories",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/providers-services/physical-offers/{id}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/providers-services/services/{id}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/purchasing",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/{order_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/authorizations/grants",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/open-lines",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/order/{order_id}/completeness",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/po/{po_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/po/{po_id}/anomalies",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/po/{po_id}/commitment-pdf",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/po/{po_id}/reconciliation",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/po/{po_id}/stage-notes/{stage}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/supplier-payments/{payment_id}/finance-settlements/{settlement_id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/purchasing/supplier-payments/{payment_id}/settlements",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/purchasing/supplier-payments/finance-queue",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/purchasing/suppliers",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/relais",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/relais/{id}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/relais/public",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/relay/dashboard",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/relay/incidents",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/relay/local-cash-refunds",
-      "level": "PROTECTED",
-      "roles": [
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/relay/orders",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/relay/orders/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/relay/returns",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/relay/returns/{id}/compensation-proposal",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/relay/returns/eligible",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/scan-terminal",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/scan-terminal/pickup/{sessionId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/scans/{order_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/scans/hub/pending",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/scans/hub/receivable",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "GET /api/shared-carts/{id}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/shared-carts/library",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/shared-carts/mine",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/shared-carts/public/{token}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/shares/{token}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/simulator/journal",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/simulator/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/tracking/{token}",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /api/transit",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/transit-dashboard",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/transitaire/history",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire"
-      ]
-    },
-    {
-      "key": "GET /api/transitaire/parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire"
-      ]
-    },
-    {
-      "key": "GET /api/transitaire/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire"
-      ]
-    },
-    {
-      "key": "GET /api/unsold",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/unsold/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/unsold/{id}/whatsapp",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/unsold/stats/summary",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "GET /api/v2/alerts",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/global",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/incidents",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/invoices",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/notifications",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/v2/notifications/stats",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/v2/orders",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/orders/{ref}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/orders/pending-cash",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/orders/ready-for-parcel",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{id}/orders",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{id}/scans",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{ref}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{ref}/detail",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{ref}/label",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/{ref}/timeline",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/alerts",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/critical",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/kpis",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/parcels/reconciliation",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/reconciliation",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/reconciliation/summary",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/v2/scan-events",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "GET /api/wallet",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /api/wallet/admin",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/wallet/admin/{userId}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /api/wallet/transactions",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "GET /health",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /health/detailed",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /health/metrics",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "GET /health/ready",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /health/version",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "GET /webhook/meta-whatsapp",
-      "level": "PUBLIC",
-      "roles": []
-    },
-    {
-      "key": "PATCH /api/admin/customs-shipments/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/admin/rules/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/admin/workspaces/pricing/market/{marketCode}/structure-charges/{chargeId}/description",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PATCH /api/admin/workspaces/sourcing/sources/{sourceRef}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "PATCH /api/admin/workspaces/sourcing/sources/requests/{requestRef}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
-      "key": "PATCH /api/carriers/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/carriers/customs/{parcel_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/logistics/shipments/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/orders/{id}/cost",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PATCH /api/orders/{id}/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "PATCH /api/orders/parcels/{parcelId}/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "PATCH /api/orders/sub-orders/{subId}/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub",
-        "agent_relais"
-      ]
-    },
-    {
-      "key": "PATCH /api/parcels/{id}/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_hub"
-      ]
-    },
-    {
-      "key": "PATCH /api/relay/orders/{id}/client-absent",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "agent_relais",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "PATCH /api/unsold/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/generate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/acknowledge",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/resolve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/market/{marketCode}/signals/{signalRef}/snooze",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/signals/{signalRef}/acknowledge",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/signals/{signalRef}/resolve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/action-center/signals/{signalRef}/snooze",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/boutique-categories",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/boutique-categories/{key}/subcategories",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/catalog/approval-queue/{id}/approve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/catalog/approval-queue/{id}/media/{mediaId}/visual-fr-review",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/catalog/approval-queue/{id}/override",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/catalog/approval-queue/{id}/reject",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/cost-components",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/cost-components/{id}/toggle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/local-stock/receipt-lots/close",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/local-stock/receipt-lots/link",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/monthly-fixed/{yearMonth}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/orders/{id}/lock-purchase",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/orders/{orderId}/manual-costs",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/orders/{orderId}/manual-costs/{costType}/correct",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/orders/{orderId}/simulation-scope",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/parcels/{id}/allocate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/products/{productId}/sku-rail-selection",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/recalibration-apply",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/costing/shipments/{id}/allocate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-categories",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/activate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/deactivate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/declare",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/fees",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/parcels",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/customs-shipments/{id}/parcels/remove",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/dashboard/cache/clear",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/documents/reconcile",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/economic/charges",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/economic/redistribute",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/finance-config/fx-observations",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/finance-config/fx-observations/{id}/approve",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/loyalty/reward/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/loyalty/skip/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-payment-accounts/{accountId}/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-payment-accounts/{accountId}/verify",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-payment-accounts/markets/{marketCode}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/{invoiceId}/payment",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/markets/{marketCode}/hub-invoices/operations/{kind}/close",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/markets/{marketCode}/settlements/operations/{action}/{operationKey}/close",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/markets/{marketCode}/settlements/ready",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/market-settlements/settlements/{settlementId}/paid",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "finance"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/assignment/replace-lead",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/assignment/status",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/delivery-attestations",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/delivery-attestations/{attestationId}/revoke",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/lifecycle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/markets/{marketCode}/reprovision",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations/{reservationId}/authorize-cash",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/local-refund-reservations/{reservationId}/manual-mobile/{action}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/n27-remnant-reservations",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations/{reservationId}/execute",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/items/{itemId}/refund-reservations/{reservationId}/reconcile",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/orders/{id}/refund",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/partners",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "POST /api/admin/pricing-components",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/purchasing/repair-ordered-without-pos",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/radar/cache/invalidate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/reset",
+      "key": "GET /api/admin/risk-provisions",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4115,6 +1854,34 @@
     },
     {
       "key": "POST /api/admin/rules/{key}/reset",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/rules/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PATCH /api/admin/rules/{key}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/rules/audit",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/rules",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4142,6 +1909,20 @@
       ]
     },
     {
+      "key": "GET /api/admin/shared-carts/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/shared-carts",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/signals/{id}/acknowledge",
       "level": "PROTECTED",
       "roles": [
@@ -4163,7 +1944,28 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/signals/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/signals/generate",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/signals/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/signals",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4177,6 +1979,13 @@
       ]
     },
     {
+      "key": "GET /api/admin/simulator/journal",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/simulator/start",
       "level": "PROTECTED",
       "roles": [
@@ -4184,7 +1993,28 @@
       ]
     },
     {
+      "key": "GET /api/admin/simulator/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/simulator/stop",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/analysis/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/analysis",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4233,7 +2063,28 @@
       ]
     },
     {
+      "key": "GET /api/admin/sourcing/candidates/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/sourcing/candidates/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/sourcing/candidates/scan-batch",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/candidates",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4247,7 +2098,63 @@
       ]
     },
     {
-      "key": "POST /api/admin/users",
+      "key": "GET /api/admin/sourcing/catalogs",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/config",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/connectors",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/products/{id}/variants",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/sourcing/products/{id}/variants",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/sourcing/products/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/sourcing/synthesis",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}/market-scopes/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/{id}/market-scopes",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4261,7 +2168,49 @@
       ]
     },
     {
+      "key": "PUT /api/admin/users/{id}/password",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/users/{id}/resend-invitation",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/admin/users/{id}/role",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/users/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4298,7 +2247,17 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/custody/losses",
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/actions",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/control/operation/{operationKey}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4318,7 +2277,37 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/deposits",
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/losses/{lossId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/custody/losses",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/receipt/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/custody/reversals",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4339,6 +2328,46 @@
     },
     {
       "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/deposits/{depositRef}/verify",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/deposits/review/operation/{operationKey}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/accounting/market/{marketCode}/deposits",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}/journal/{view}(summary|movements|documents|reconciliation)",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4428,6 +2457,16 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/accounting/market/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "finance",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/catalog/approval/{productRef}/approve",
       "level": "PROTECTED",
       "roles": [
@@ -4463,21 +2502,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/catalog/categories",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
       "key": "POST /api/admin/workspaces/catalog/categories/{key}/deactivate",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "POST /api/admin/workspaces/catalog/categories/{key}/subcategories",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4498,6 +2523,13 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/catalog/categories/{key}/subcategories",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/catalog/categories/{key}/update",
       "level": "PROTECTED",
       "roles": [
@@ -4505,7 +2537,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/catalog/products",
+      "key": "POST /api/admin/workspaces/catalog/categories",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4540,6 +2572,13 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/catalog/products/{productRef}/quality",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/catalog/products/{productRef}/recover-source-media",
       "level": "PROTECTED",
       "roles": [
@@ -4554,6 +2593,13 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/catalog/products",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/catalog/refinery/{productRef}/prepare-fr",
       "level": "PROTECTED",
       "roles": [
@@ -4561,11 +2607,10 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/bags",
+      "key": "GET /api/admin/workspaces/catalog",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_hub"
+        "admin"
       ]
     },
     {
@@ -4585,7 +2630,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes",
+      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/bags",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4657,6 +2702,14 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/operations/market/{marketCode}/boxes",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/distribution/run",
       "level": "PROTECTED",
       "roles": [
@@ -4681,7 +2734,55 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/articles/{id}/pdf",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/articles/{id}/print",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/boxes/{id}/pdf",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/boxes/{id}/print",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/labels/boxes/{unitId}/issue",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/index",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/labels/resolve",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -4729,10 +2830,45 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/bags/{bagRef}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/relay-shipments/{reference}/receive",
       "level": "PROTECTED",
       "roles": [
         "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay-shipments",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/boxes/scan",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/relay/labels/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/physical-code",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
       ]
     },
     {
@@ -4742,6 +2878,11 @@
         "admin",
         "agent_hub"
       ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/receipt-checks",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/admin/workspaces/operations/market/{marketCode}/supply/receipt-checks",
@@ -4760,14 +2901,29 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/competitors",
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply/trace",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}/supply",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/operations/market/{marketCode}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/competitors/{competitorRef}/deactivate",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/competitors/{competitorRef}/deactivate",
+      "key": "POST /api/admin/workspaces/pricing/competitors",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -4816,11 +2972,9 @@
       "roles": []
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/cost-components",
+      "key": "GET /api/admin/workspaces/pricing/cost-centers",
       "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
+      "roles": []
     },
     {
       "key": "POST /api/admin/workspaces/pricing/cost-components/{key}/toggle",
@@ -4833,11 +2987,33 @@
       "roles": []
     },
     {
+      "key": "POST /api/admin/workspaces/pricing/cost-components",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/flow",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/charges",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/commercial-prices",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/corridor",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-centers/commitments/{commitmentId}/movements",
@@ -4875,6 +3051,11 @@
       "roles": []
     },
     {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/cost-centers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/cost-components/{key}/reset",
       "level": "PROTECTED",
       "roles": []
@@ -4890,7 +3071,7 @@
       "roles": []
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/decision-policy",
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision-policy/history",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4900,7 +3081,17 @@
       "roles": []
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/price-observations",
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/decision-policy",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/decision",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/economic-p0-audit",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4910,17 +3101,22 @@
       "roles": []
     },
     {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/price-observations",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/forecast-preview",
       "level": "PROTECTED",
       "roles": []
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price",
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activate",
       "level": "PROTECTED",
       "roles": []
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activate",
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price/activation-preview",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4940,7 +3136,17 @@
       "roles": []
     },
     {
+      "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/products/{productRef}/local-price",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/simulate-impact",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PATCH /api/admin/workspaces/pricing/market/{marketCode}/structure-charges/{chargeId}/description",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4950,7 +3156,17 @@
       "roles": []
     },
     {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/market/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/market/{marketCode}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -4962,16 +3178,16 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/pricing/simulate-impact",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/admin/workspaces/pricing/simulate",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
-    },
-    {
-      "key": "POST /api/admin/workspaces/pricing/simulate-impact",
-      "level": "PROTECTED",
-      "roles": []
     },
     {
       "key": "POST /api/admin/workspaces/pricing/strategy/apply",
@@ -4981,12 +3197,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/pricing/structure-events",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "POST /api/admin/workspaces/pricing/structure-events/{eventId}/attributions",
+      "key": "GET /api/admin/workspaces/pricing/strategy",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -5007,13 +3218,34 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/customs/shipments",
+      "key": "GET /api/admin/workspaces/pricing/structure-events/{eventId}/attributions",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_hub",
-        "agent_transitaire",
-        "market_operator"
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/structure-events/{eventId}/attributions",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/admin/workspaces/pricing/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/admin/workspaces/pricing",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -5068,6 +3300,16 @@
     },
     {
       "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/customs/shipments/{reference}/update",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/customs/shipments",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5167,6 +3409,26 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}/international",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/parcels/{reference}/confirm-transit",
       "level": "PROTECTED",
       "roles": [
@@ -5174,6 +3436,32 @@
         "agent_hub",
         "agent_transitaire",
         "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/shipping-customs/market/{marketCode}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/boutique-category-options",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/candidates/{candidateRef}/category-options",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
       ]
     },
     {
@@ -5233,7 +3521,63 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/sourcing/catalog-suppliers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-cockpit",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-passages",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}/items/{supplierProductId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}/population",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-runs/{runRef}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/sourcing/import-runs/replay",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/import-runs",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5265,7 +3609,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/products/{productRef}/update",
+      "key": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5273,7 +3617,23 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/sources",
+      "key": "GET /api/admin/workspaces/sourcing/offer-continuity",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/operation-actor",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/products/{productRef}/update",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5313,14 +3673,6 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "sourcing"
-      ]
-    },
-    {
       "key": "POST /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials/revoke",
       "level": "PROTECTED",
       "roles": [
@@ -5337,7 +3689,23 @@
       ]
     },
     {
+      "key": "GET /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials/test",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/sourcing/sources/{sourceRef}/credentials",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5385,6 +3753,38 @@
       ]
     },
     {
+      "key": "PATCH /api/admin/workspaces/sourcing/sources/{sourceRef}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing/sources/catalog",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "DELETE /api/admin/workspaces/sourcing/sources/requests/{requestRef}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "PATCH /api/admin/workspaces/sourcing/sources/requests/{requestRef}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/admin/workspaces/sourcing/sources/requests",
       "level": "PROTECTED",
       "roles": [
@@ -5393,7 +3793,7 @@
       ]
     },
     {
-      "key": "POST /api/admin/workspaces/sourcing/suppliers",
+      "key": "POST /api/admin/workspaces/sourcing/sources",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5425,6 +3825,22 @@
       ]
     },
     {
+      "key": "POST /api/admin/workspaces/sourcing/suppliers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
+      "key": "GET /api/admin/workspaces/sourcing",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "sourcing"
+      ]
+    },
+    {
       "key": "POST /api/agent/action-center/{signalRef}/acknowledge",
       "level": "PROTECTED",
       "roles": [
@@ -5435,6 +3851,15 @@
     },
     {
       "key": "POST /api/agent/action-center/{signalRef}/snooze",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_hub",
+        "agent_relais",
+        "agent_transitaire"
+      ]
+    },
+    {
+      "key": "GET /api/agent/action-center",
       "level": "PROTECTED",
       "roles": [
         "agent_hub",
@@ -5463,6 +3888,11 @@
       "roles": []
     },
     {
+      "key": "GET /api/auth/invoices",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/auth/login",
       "level": "PUBLIC",
       "roles": []
@@ -5473,12 +3903,67 @@
       "roles": []
     },
     {
+      "key": "GET /api/auth/magic-link/validate",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
       "key": "POST /api/auth/magic-link",
       "level": "PUBLIC",
       "roles": []
     },
     {
+      "key": "GET /api/auth/me/documents/{id}/download",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/me/documents",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/auth/me/notifications/{id}/ack",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/me/notifications",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/auth/me/password",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/auth/me/pickup-authorization",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/me/pickup-authorization",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/auth/me/pickup-authorization",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/me",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/auth/me",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/orders",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5495,6 +3980,16 @@
     {
       "key": "POST /api/auth/otp/verify",
       "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/auth/passkey/credentials/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/auth/passkey/credentials",
+      "level": "PROTECTED",
       "roles": []
     },
     {
@@ -5553,6 +4048,40 @@
       "roles": []
     },
     {
+      "key": "GET /api/boutique/suggestions",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/carriers/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PATCH /api/carriers/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PATCH /api/carriers/customs/{parcel_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/carriers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/carriers",
       "level": "PROTECTED",
       "roles": [
@@ -5561,6 +4090,11 @@
     },
     {
       "key": "POST /api/cash/collect/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/cash/collections",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5584,11 +4118,40 @@
       ]
     },
     {
-      "key": "POST /api/client-requests",
+      "key": "GET /api/cash/deposits",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/cash/reconciliation/agents",
       "level": "PROTECTED",
       "roles": [
-        "client"
+        "admin"
       ]
+    },
+    {
+      "key": "GET /api/cash/reconciliation",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/cash/uncollected",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/categories",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/client-requests/{ref}/attachments/{id}",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/client-requests/{ref}/messages",
@@ -5596,9 +4159,194 @@
       "roles": []
     },
     {
+      "key": "GET /api/client-requests/{ref}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/client-requests",
+      "level": "PROTECTED",
+      "roles": [
+        "client",
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/client-requests",
+      "level": "PROTECTED",
+      "roles": [
+        "client"
+      ]
+    },
+    {
+      "key": "GET /api/client/invoices",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/client/magic-link/validate",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
       "key": "POST /api/client/magic-link",
       "level": "PUBLIC",
       "roles": []
+    },
+    {
+      "key": "GET /api/client/orders",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/client/tracking",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/dashboard/annulations-parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/clients/detail",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/clients/list",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/clients",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/finance",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/forecast",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/global",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/history",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/hub-dubai",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/hub",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/ops",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/payments",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/pilotage",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/pipeline",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/relais",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/retards",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/sales",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/dashboard/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/hub-dash/dashboard",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub-dash/dubai",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
     },
     {
       "key": "POST /api/hub-dash/orders/{id}/auto-prepare",
@@ -5660,6 +4408,15 @@
       ]
     },
     {
+      "key": "GET /api/hub-dash/orders/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/hub-dash/parcels/{id}/add-item",
       "level": "PROTECTED",
       "roles": [
@@ -5700,7 +4457,25 @@
       ]
     },
     {
-      "key": "POST /api/hub/auto-distribute",
+      "key": "GET /api/hub-dash/queue",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub-dash/validate/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub/administration",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5716,7 +4491,44 @@
       ]
     },
     {
+      "key": "GET /api/hub/auto-distribute",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "POST /api/hub/auto-distribute",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/hub/batch-scan",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/board",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator",
+        "agent_relais",
+        "finance",
+        "sourcing",
+        "support"
+      ]
+    },
+    {
+      "key": "DELETE /api/hub/box/{unit_id}/shipment",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5732,7 +4544,81 @@
       ]
     },
     {
+      "key": "GET /api/hub/client-requests/{ref}/attachments/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/hub/client-requests/{ref}/messages",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/client-requests/{ref}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/client-requests",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "client"
+      ]
+    },
+    {
+      "key": "GET /api/hub/director-todo",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/dossier",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub/inventory/buffer",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/inventory/open-parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/inventory/order/{id}/dispatch",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/inventory/proposals",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5764,6 +4650,14 @@
       ]
     },
     {
+      "key": "GET /api/hub/inventory/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/hub/move",
       "level": "PROTECTED",
       "roles": [
@@ -5788,6 +4682,15 @@
       ]
     },
     {
+      "key": "GET /api/hub/pending",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/hub/photo",
       "level": "PROTECTED",
       "roles": [
@@ -5797,6 +4700,14 @@
     },
     {
       "key": "POST /api/hub/physical-codes/confirm",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/hub/physical-codes/resolve",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -5828,6 +4739,42 @@
       ]
     },
     {
+      "key": "GET /api/hub/search",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub/stats/week",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub/today",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/hub/trace",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/hub/transition",
       "level": "PROTECTED",
       "roles": [
@@ -5852,7 +4799,86 @@
       ]
     },
     {
+      "key": "GET /api/integrations/aliexpress/oauth/callback",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
       "key": "POST /api/integrations/aliexpress/oauth/refresh",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/integrations/aliexpress/oauth/start",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/integrations/aliexpress/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/invoices/{orderId}/download",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/invoices/{orderId}/json",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/invoices/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/invoices",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/local-stock/availability",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/local-stock/checkout-preview",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/logistics/labels/{shipment_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/logistics/manifest/{shipment_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PATCH /api/logistics/shipments/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/logistics/shipments",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -5864,6 +4890,11 @@
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "GET /api/loyalty/me",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/loyalty/recalculate-all",
@@ -5880,12 +4911,55 @@
       ]
     },
     {
+      "key": "GET /api/loyalty/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/loyalty/tiers/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/loyalty/tiers",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/loyalty/users",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/market-delegation/catalog/authorized-markets",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/central/team-matrix",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/market-delegation/management/recovery/cancel",
       "level": "PROTECTED",
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations",
+      "key": "GET /api/market-delegation/markets/{marketCode}/cash-control-policy",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/cash-control-policy",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5895,12 +4969,82 @@
       "roles": []
     },
     {
+      "key": "POST /api/market-delegation/markets/{marketCode}/cash-custody/destinations",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/cash-custody",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/catalog/exposure/{productId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/catalog/exposure",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/market-delegation/markets/{marketCode}/catalog/review/{productId}/validate",
       "level": "PROTECTED",
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/network/providers",
+      "key": "PUT /api/market-delegation/markets/{marketCode}/client-cases/disputes/{disputeId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/client-cases/disputes",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/clients/{clientPhone}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/clients",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/config",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/cost-statement",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/customs-shipments",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/local-offer/physical-offers/{physicalOfferId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-offer/physical-offers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/local-offer/services/{serviceId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/local-offer/services",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5915,7 +5059,22 @@
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais",
+      "key": "PUT /api/market-delegation/markets/{marketCode}/network/providers/{providerId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/network/providers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/providers",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/network/relais-agents",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5925,17 +5084,42 @@
       "roles": []
     },
     {
-      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
       "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents/invite",
       "level": "PROTECTED",
       "roles": []
     },
     {
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/agents",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}/suspend",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/network/relais",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/market-delegation/markets/{marketCode}/network/relais",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/payment-accounts",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/performance",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5955,7 +5139,37 @@
       "roles": []
     },
     {
+      "key": "GET /api/market-delegation/markets/{marketCode}/settlements/operations/{action}/{operationKey}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/settlements",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/markets/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/market-delegation/markets/{marketCode}/structure-events",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/market-delegation/markets/{marketCode}/team/{membershipId}/capabilities",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/market-delegation/markets/{marketCode}/team/{membershipId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/market-delegation/markets/{marketCode}/team/invitations/{invitationId}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5965,12 +5179,32 @@
       "roles": []
     },
     {
+      "key": "GET /api/market-delegation/markets/{marketCode}/team",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/market-delegation/session/capabilities",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/market-delegation/team/invitations/{token}/accept",
       "level": "PROTECTED",
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-requests/{ref}/attachments/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{code}/client-requests/{ref}/close",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/markets/{code}/client-requests/{ref}/hub-share",
       "level": "PROTECTED",
       "roles": []
     },
@@ -5990,8 +5224,47 @@
       "roles": []
     },
     {
+      "key": "GET /api/markets/{code}/client-requests/{ref}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{code}/client-requests",
+      "level": "PROTECTED",
+      "roles": [
+        "client",
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{marketCode}/local-stock/receipts/{key}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/markets/{marketCode}/local-stock/receipts",
       "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/markets/{marketCode}/local-stock",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/modules/{type}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/modules/fabrics",
+      "level": "PUBLIC",
       "roles": []
     },
     {
@@ -6000,6 +5273,11 @@
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "GET /api/modules/models",
+      "level": "PUBLIC",
+      "roles": []
     },
     {
       "key": "POST /api/modules/models",
@@ -6014,7 +5292,12 @@
       "roles": []
     },
     {
-      "key": "POST /api/orders",
+      "key": "GET /api/modules",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "POST /api/orders/{id}/cancel-backorder",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6024,16 +5307,23 @@
       "roles": []
     },
     {
-      "key": "POST /api/orders/{id}/cancel-backorder",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
       "key": "POST /api/orders/{id}/close-g6-hub-recipe",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "PATCH /api/orders/{id}/cost",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/orders/{id}/history",
+      "level": "PROTECTED",
+      "roles": []
     },
     {
       "key": "POST /api/orders/{id}/local-relay-receipt",
@@ -6052,6 +5342,11 @@
       ]
     },
     {
+      "key": "GET /api/orders/{id}/parcels",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/orders/{id}/partial-ship",
       "level": "PROTECTED",
       "roles": [
@@ -6068,9 +5363,51 @@
       ]
     },
     {
+      "key": "PATCH /api/orders/{id}/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/orders/{id}/sub-orders",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/orders/{ref}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/orders/credits",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "PATCH /api/orders/parcels/{parcelId}/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
       "key": "POST /api/orders/preview",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "GET /api/orders/problems",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/orders/quote-pdf",
@@ -6078,7 +5415,39 @@
       "roles": []
     },
     {
-      "key": "POST /api/parcels",
+      "key": "GET /api/orders/relais",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/orders/retrait/{token}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "PATCH /api/orders/sub-orders/{subId}/status",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/orders",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/orders",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/parcels/{id}/items/{item_id}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6087,6 +5456,14 @@
     },
     {
       "key": "POST /api/parcels/{id}/items",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "PATCH /api/parcels/{id}/status",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6112,6 +5489,24 @@
       ]
     },
     {
+      "key": "GET /api/parcels/{ref}/events",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/parcels/{ref}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
       "key": "POST /api/parcels/bootstrap/{orderId}",
       "level": "PROTECTED",
       "roles": [
@@ -6128,12 +5523,44 @@
       ]
     },
     {
+      "key": "GET /api/parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/payments/cash/confirm",
       "level": "PROTECTED",
       "roles": [
         "admin",
         "agent_relais"
       ]
+    },
+    {
+      "key": "GET /api/payments/config",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/payments/mobile-money/admin/pending",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/payments/mobile-money/availability",
+      "level": "PUBLIC",
+      "roles": []
     },
     {
       "key": "POST /api/payments/mobile-money/callback/{provider}/{transactionId}",
@@ -6147,6 +5574,11 @@
     },
     {
       "key": "POST /api/payments/mobile-money/transactions/{transactionId}/refresh",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/payments/mobile-money/transactions/{transactionId}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6176,6 +5608,11 @@
       "roles": []
     },
     {
+      "key": "GET /api/payments/rates",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/payments/stripe/intent",
       "level": "PROTECTED",
       "roles": []
@@ -6201,12 +5638,22 @@
       "roles": []
     },
     {
+      "key": "GET /api/pickup/client-session/{id}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/pickup/client-session/credential",
       "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "POST /api/pickup/client-session/open",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/client-session/relays",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6226,7 +5673,17 @@
       "roles": []
     },
     {
+      "key": "GET /api/pickup/exceptional-pickup/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/pickup/pay-cash/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/receipt/{orderId}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6238,9 +5695,61 @@
       ]
     },
     {
+      "key": "GET /api/pickup/reveal-once/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/pickup/status/{orderId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/pickup/verify/{orderId}",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "PUT /api/pricing/apply-all",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/pricing/apply-price/{product_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/pricing/benchmarks-gap",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/pricing/benchmarks/{category}/{cost_family}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/pricing/benchmarks",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/pricing/benchmarks",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
     },
     {
       "key": "POST /api/pricing/calculate",
@@ -6257,6 +5766,13 @@
       ]
     },
     {
+      "key": "GET /api/pricing/dashboard",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/pricing/flow",
       "level": "PROTECTED",
       "roles": [
@@ -6264,7 +5780,14 @@
       ]
     },
     {
-      "key": "POST /api/pricing/recommend",
+      "key": "GET /api/pricing/rates",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/pricing/rates",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6278,7 +5801,28 @@
       ]
     },
     {
+      "key": "POST /api/pricing/recommend",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/pricing/strategy/apply",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/pricing/strategy/competitors/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/pricing/strategy/competitors",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6292,11 +5836,23 @@
       ]
     },
     {
-      "key": "POST /api/products",
+      "key": "GET /api/pricing/strategy/history",
       "level": "PROTECTED",
       "roles": [
         "admin"
       ]
+    },
+    {
+      "key": "GET /api/pricing/strategy",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/{id}/detail",
+      "level": "PUBLIC",
+      "roles": []
     },
     {
       "key": "POST /api/products/{id}/image",
@@ -6313,7 +5869,90 @@
       ]
     },
     {
+      "key": "DELETE /api/products/{id}/skus/{skuId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/{id}/skus/readiness",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/{id}/skus",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/products/{id}/skus",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/products/{id}/variants/{variantId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/{id}/variants",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "PUT /api/products/{id}/variants",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "DELETE /api/products/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/{id}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "PUT /api/products/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/products/categories",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/products/subcategories",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/products",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "POST /api/products",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6322,6 +5961,16 @@
     {
       "key": "POST /api/providers-services/inquiries",
       "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/providers-services/physical-offers/{id}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/providers-services/services/{id}",
+      "level": "PUBLIC",
       "roles": []
     },
     {
@@ -6339,7 +5988,7 @@
       ]
     },
     {
-      "key": "POST /api/purchasing/authorizations/grants",
+      "key": "GET /api/purchasing/{order_id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6353,11 +6002,17 @@
       ]
     },
     {
-      "key": "POST /api/purchasing/lines",
+      "key": "GET /api/purchasing/authorizations/grants",
       "level": "PROTECTED",
       "roles": [
-        "admin",
-        "agent_hub"
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/purchasing/authorizations/grants",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -6385,7 +6040,38 @@
       ]
     },
     {
+      "key": "POST /api/purchasing/lines",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/open-lines",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/order/{order_id}/completeness",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/{po_id}/anomalies/{incident_id}/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/po/{po_id}/anomalies",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6424,6 +6110,14 @@
       ]
     },
     {
+      "key": "GET /api/purchasing/po/{po_id}/commitment-pdf",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/{po_id}/confirm",
       "level": "PROTECTED",
       "roles": [
@@ -6456,7 +6150,23 @@
       ]
     },
     {
+      "key": "GET /api/purchasing/po/{po_id}/reconciliation",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/{po_id}/sent",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/po/{po_id}/stage-notes/{stage}",
       "level": "PROTECTED",
       "roles": [
         "admin",
@@ -6488,6 +6198,21 @@
       ]
     },
     {
+      "key": "DELETE /api/purchasing/po/{po_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/po/{po_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/po/prepare",
       "level": "PROTECTED",
       "roles": [
@@ -6496,7 +6221,7 @@
       ]
     },
     {
-      "key": "POST /api/purchasing/supplier-payments/{payment_id}/finance-settlements",
+      "key": "GET /api/purchasing/supplier-payments/{payment_id}/finance-settlements/{settlement_id}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6506,9 +6231,49 @@
       "roles": []
     },
     {
+      "key": "POST /api/purchasing/supplier-payments/{payment_id}/finance-settlements",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/purchasing/supplier-payments/{payment_id}/settlements",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/purchasing/supplier-payments/{payment_id}/settlements",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "GET /api/purchasing/supplier-payments/finance-queue",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/purchasing/suppliers/{id}/map",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "DELETE /api/purchasing/suppliers/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/purchasing/suppliers",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
     },
     {
       "key": "POST /api/purchasing/suppliers",
@@ -6519,11 +6284,59 @@
       ]
     },
     {
-      "key": "POST /api/purchasing/suppliers/{id}/map",
+      "key": "GET /api/purchasing",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/relais/{id}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/relais/public",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/relais",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
+      "key": "GET /api/relay/dashboard",
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub"
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/incidents",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/local-cash-refunds",
+      "level": "PROTECTED",
+      "roles": [
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "PATCH /api/relay/orders/{id}/client-absent",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
       ]
     },
     {
@@ -6568,11 +6381,28 @@
       ]
     },
     {
-      "key": "POST /api/relay/returns",
+      "key": "GET /api/relay/orders/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_relais"
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/relay/returns/{id}/compensation-proposal",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -6580,6 +6410,14 @@
       "level": "PROTECTED",
       "roles": [
         "admin"
+      ]
+    },
+    {
+      "key": "GET /api/relay/returns/eligible",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
       ]
     },
     {
@@ -6598,9 +6436,20 @@
       ]
     },
     {
-      "key": "POST /api/scan-terminal",
+      "key": "GET /api/relay/returns",
       "level": "PROTECTED",
-      "roles": []
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "POST /api/relay/returns",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_relais"
+      ]
     },
     {
       "key": "POST /api/scan-terminal/logout",
@@ -6613,9 +6462,26 @@
       "roles": []
     },
     {
-      "key": "POST /api/scans",
+      "key": "GET /api/scan-terminal/pickup/{sessionId}",
       "level": "PROTECTED",
       "roles": []
+    },
+    {
+      "key": "GET /api/scan-terminal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "POST /api/scan-terminal",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/scans/{order_id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
     },
     {
       "key": "POST /api/scans/collect",
@@ -6623,6 +6489,22 @@
       "roles": [
         "admin",
         "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/scans/hub/pending",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
+      ]
+    },
+    {
+      "key": "GET /api/scans/hub/receivable",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub"
       ]
     },
     {
@@ -6650,12 +6532,22 @@
       ]
     },
     {
+      "key": "POST /api/scans",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/shared-carts/{id}/cancel",
       "level": "PROTECTED",
       "roles": []
     },
     {
       "key": "POST /api/shared-carts/{id}/close",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/shared-carts/{id}",
       "level": "PROTECTED",
       "roles": []
     },
@@ -6670,8 +6562,33 @@
       "roles": []
     },
     {
+      "key": "GET /api/shared-carts/library",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/shared-carts/mine",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/shared-carts/public/{token}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "DELETE /api/shared-carts/saved/{sharedCartId}",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
       "key": "POST /api/shared-carts/save",
       "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/shares/{token}",
+      "level": "PUBLIC",
       "roles": []
     },
     {
@@ -6687,7 +6604,21 @@
       ]
     },
     {
+      "key": "GET /api/simulator/journal",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/simulator/start",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/simulator/status",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6706,7 +6637,19 @@
       "roles": []
     },
     {
+      "key": "GET /api/tracking/{token}",
+      "level": "PUBLIC",
+      "roles": []
+    },
+    {
       "key": "POST /api/transit-dashboard/{ref}/transit",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/transit-dashboard",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6720,6 +6663,24 @@
       ]
     },
     {
+      "key": "GET /api/transitaire/history",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire"
+      ]
+    },
+    {
+      "key": "GET /api/transitaire/parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire"
+      ]
+    },
+    {
       "key": "POST /api/transitaire/ship",
       "level": "PROTECTED",
       "roles": [
@@ -6729,7 +6690,45 @@
       ]
     },
     {
+      "key": "GET /api/transitaire/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire"
+      ]
+    },
+    {
+      "key": "GET /api/transit",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/unsold/{id}/resolve",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/unsold/{id}/whatsapp",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/unsold/{id}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "PATCH /api/unsold/{id}",
       "level": "PROTECTED",
       "roles": [
         "admin"
@@ -6743,12 +6742,78 @@
       ]
     },
     {
+      "key": "GET /api/unsold/stats/summary",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "GET /api/unsold",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "market_operator"
+      ]
+    },
+    {
       "key": "POST /api/v2/alerts/{id}/acknowledge",
       "level": "PROTECTED",
       "roles": [
         "admin",
         "agent_hub",
         "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/alerts",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/global",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/incidents",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/invoices",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/notifications/stats",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/v2/notifications",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -6769,12 +6834,181 @@
       ]
     },
     {
+      "key": "GET /api/v2/orders/{ref}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/orders/pending-cash",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/orders/ready-for-parcel",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{id}/orders",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{id}/scans",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{ref}/detail",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{ref}/label",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
       "key": "POST /api/v2/parcels/{ref}/scan",
       "level": "PROTECTED",
       "roles": [
         "admin",
         "agent_hub",
         "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{ref}/timeline",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/{ref}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/alerts",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/critical",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/kpis",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels/reconciliation",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/parcels",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/reconciliation/summary",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/reconciliation",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/v2/scan-events",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_relais"
+      ]
+    },
+    {
+      "key": "GET /api/wallet/admin/{userId}",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
       ]
     },
     {
@@ -6799,6 +7033,13 @@
       ]
     },
     {
+      "key": "GET /api/wallet/admin",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "POST /api/wallet/apply",
       "level": "PROTECTED",
       "roles": []
@@ -6809,280 +7050,53 @@
       "roles": []
     },
     {
-      "key": "POST /webhook/meta-whatsapp",
+      "key": "GET /api/wallet/transactions",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /api/wallet",
+      "level": "PROTECTED",
+      "roles": []
+    },
+    {
+      "key": "GET /health/detailed",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /health/metrics",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /health/ready",
       "level": "PUBLIC",
       "roles": []
     },
     {
-      "key": "PUT /api/admin/boutique-categories/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/boutique-categories/{key}/subcategories/{subKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/cost-components/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/customs-categories/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/customs-categories/{key}/toggle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/economic/charges/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/economic/charges/{id}/toggle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/economic/variables/{key}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/finance-config",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/markets/{marketCode}/storefront",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/markets/{marketCode}/transport-sale-rates/{rateKey}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/partners/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin",
-        "market_operator"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/pricing-components/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/pricing-components/{id}/toggle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/pricing-matrices/dims/{category}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/pricing-matrices/taxes/{category}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/risk-provisions/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/risk-provisions/{id}/toggle",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/sourcing/candidates/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/sourcing/products/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/sourcing/products/{id}/variants",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/users/{id}/password",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/admin/users/{id}/role",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/auth/me",
-      "level": "PROTECTED",
+      "key": "GET /health/version",
+      "level": "PUBLIC",
       "roles": []
     },
     {
-      "key": "PUT /api/auth/me/password",
-      "level": "PROTECTED",
+      "key": "GET /health",
+      "level": "PUBLIC",
       "roles": []
     },
     {
-      "key": "PUT /api/auth/me/pickup-authorization",
-      "level": "PROTECTED",
+      "key": "GET /webhook/meta-whatsapp",
+      "level": "PUBLIC",
       "roles": []
     },
     {
-      "key": "PUT /api/loyalty/tiers/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/cash-control-policy",
-      "level": "PROTECTED",
+      "key": "POST /webhook/meta-whatsapp",
+      "level": "PUBLIC",
       "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/catalog/exposure/{productId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/client-cases/disputes/{disputeId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/local-offer/physical-offers/{physicalOfferId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/local-offer/services/{serviceId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/network/providers/{providerId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/network/relais/{relaisId}",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/market-delegation/markets/{marketCode}/team/{membershipId}/capabilities",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/markets/{marketCode}/local-stock/{productId}/exposure",
-      "level": "PROTECTED",
-      "roles": []
-    },
-    {
-      "key": "PUT /api/pricing/apply-all",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/pricing/apply-price/{product_id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/pricing/benchmarks",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/pricing/rates",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/products/{id}",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
-    },
-    {
-      "key": "PUT /api/products/{id}/variants",
-      "level": "PROTECTED",
-      "roles": [
-        "admin"
-      ]
     }
   ]
 }

@@ -123,6 +123,7 @@ module.exports = {
       'services/suppliers/cj-supplier-payment-runtime.js',
       'services/suppliers/cj-fulfillment-adapter.js',
       'services/suppliers/http-timeout.js',
+      'services/provider-health-service.js',
       'services/suppliers/cj-fulfillment-reader.js',
       'services/suppliers/supplier-fulfillment-persistence.js',
       'services/suppliers/supplier-fulfillment-runtime.js',
@@ -142,6 +143,7 @@ module.exports = {
     ],
     routes: [
       'routes/purchasing.js',
+      'routes/admin-provider-health.js',
     ],
     migrations: [
       'migrations/411_hub_purchase_commitment_pdf.sql',
@@ -162,6 +164,7 @@ module.exports = {
       'migrations/456_supplier_settlement_native_debit.sql',
       'migrations/458_hub_po_stage_notes.sql',
       'migrations/468_purchasing_bounded_retry.sql',
+      'migrations/470_provider_health.sql',
       'migrations/404_manual_purchase_executions.sql',
       'migrations/407_purchase_variance_decisions.sql',
     ],
@@ -237,6 +240,8 @@ module.exports = {
       'tests/unit/hub-authorization-variance-decision.test.js',
       'tests/unit/purchasing-completion-service.test.js',
       'tests/unit/purchasing-retry-service.test.js',
+      'tests/unit/provider-health-service.test.js',
+      'tests/unit/admin-provider-health-route.test.js',
       'tests/unit/supplier-shortage-refund.test.js',
       'tests/unit/auto-parcel-closed-short.test.js',
       'tests/unit/purchasing-grouped-service.test.js',

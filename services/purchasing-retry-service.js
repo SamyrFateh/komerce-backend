@@ -8,10 +8,10 @@
  * @outputs       retry_state, purchasing_fallback_required_alert, purchasing_order_blocked_alert
  * @depends       db, utils/alerts.js, utils/rules.js, services/suppliers/http-timeout.js, services/purchasing-trigger-service.js, utils/logger.js
  * @used-by       bootstrap/crons.js, services/purchasing-trigger-service.js
- * @db-read       purchasing_retry_state, orders, order_items, international_shipments, products, suppliers
+ * @db-read       purchasing_retry_state, provider_health_state, orders, order_items, international_shipments, products, suppliers
  * @db-write      purchasing_retry_state, alerts
  * @db-txn        compatible_with_caller
- * @doctrine      bounded_retry, no_new_purchase_path, alert_once
+ * @doctrine      bounded_retry, pause_retries_when_supplier_red, no_new_purchase_path, alert_once
  * @impact-areas  purchasing
  */
 'use strict';
@@ -71,6 +71,13 @@ const DEPARTURE_SQL = `(SELECT MIN(s.planned_departure_at) FROM international_sh
    WHERE s.market_id = o.market_id AND s.stage = 'hub_ready' AND s.planned_departure_at IS NOT NULL)`;
 const TRANSIT_SQL = (productRef) => `(SELECT sup.hub_transit_hours FROM products p
    JOIN suppliers sup ON sup.id = p.procurement_supplier_id WHERE p.id = ${productRef})`;
+// Pause : fournisseur rouge (sante prestataires) => pas de relance a ce passage. L'echeance ne bouge pas ;
+// a l'echeance, claimStops applique le repli comme avant (aucune condition de sante sur l'arret).
+const PAUSED_SUPPLIER_SQL = `NOT EXISTS (SELECT 1 FROM order_items oi
+            JOIN products p ON p.id = oi.product_id
+            JOIN suppliers sup ON sup.id = p.procurement_supplier_id
+            JOIN provider_health_state h ON h.provider = sup.platform AND h.status = 'red'
+           WHERE oi.id = purchasing_retry_state.order_item_id)`;
 const LEASE_MS = 5 * 60000;
 
 function realDeps() {
@@ -201,6 +208,7 @@ async function runDueRetries(overrides = {}) {
      WHERE order_item_id IN (
        SELECT order_item_id FROM purchasing_retry_state
         WHERE stopped_at IS NULL AND last_outcome = 'retry' AND next_retry_at <= $1 AND deadline_at > $1
+          AND ${PAUSED_SUPPLIER_SQL}
         ORDER BY next_retry_at LIMIT ${BATCH_LIMIT} FOR UPDATE SKIP LOCKED)
        AND stopped_at IS NULL
      RETURNING order_id, order_item_id`, [now, new Date(now.getTime() + LEASE_MS)]);
