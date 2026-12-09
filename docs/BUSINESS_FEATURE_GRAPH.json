@@ -18078,9 +18078,23 @@
       },
       {
         "feature": "market-delegation",
+        "category": "scripts",
+        "declared": "scripts/recette/rm5712-local-seed.js",
+        "resolvedPath": "scripts/recette/rm5712-local-seed.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
         "category": "docs",
         "declared": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
         "resolvedPath": "docs/recette/RM5712_PARTNER_SEED_CONTRACT.json",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "market-delegation",
+        "category": "docs",
+        "declared": "docs/recette/RM5712_DRY_RUN_REPORT.md",
+        "resolvedPath": "docs/recette/RM5712_DRY_RUN_REPORT.md",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -47678,6 +47692,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/user-mutation-service.js"
+              },
+              {
                 "sourceFileId": "services/market-delegation-network-service.js",
                 "targetFile": "services/user-mutation-service.js"
               },
@@ -47710,6 +47728,18 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/boutique-taxonomy-admin.js"
+              },
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/product-admin-service.js"
+              },
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/catalog-product-mutation-service.js"
+              },
               {
                 "sourceFileId": "services/market-delegation-catalog-service.js",
                 "targetFile": "services/catalog-market-exposure-service.js"
@@ -47844,6 +47874,14 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/target-identity.js"
+              },
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "db.js"
+              },
               {
                 "sourceFileId": "middleware/require-market-delegated-role.js",
                 "targetFile": "db.js"
@@ -48012,6 +48050,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/relais-mutation-service.js"
+              },
               {
                 "sourceFileId": "services/market-delegation-network-service.js",
                 "targetFile": "services/relais-mutation-service.js"
@@ -55745,7 +55787,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2709
+        "filesObserved": 2710
       },
       "boutique": {
         "filesObserved": 221,
