@@ -296,7 +296,7 @@ test('C19 non-reçu déclaré : tableau de scans vide explicite, portée KOMBOX 
   await tab(page,'Réception & tri');
   await page.locator("#v43OtherActions > summary").click();
   const f=page.locator('[data-wform="receiveShipment"]');
-  await f.locator('[name=box_reference]').fill('KB-TEST-1');
+  await f.locator('[name=box_reference]').selectOption('KB-TEST-1');
   await f.locator('[name=declare_unreceived]').check();
   await f.locator('[name=proof_ref]').fill('BORD-1');
   await f.locator('[data-w=receiveShipment]').click();

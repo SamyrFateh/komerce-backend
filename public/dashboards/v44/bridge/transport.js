@@ -60,7 +60,7 @@
     }
     const hub = state.role !== 'agent_transitaire';
     const carrier = state.role !== 'agent_hub';
-    const rows = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + ' · ' + stageLabel(row.stage)]);
+    const rows = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : '')]);
     const noJourney = reference ? false : !rows.length;
     const ref = () => reference ? input('reference', 'Dossier international', 'required readonly value="' + escape(reference) + '"')
       : pick('reference', 'Dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', state.journey?.shipment.reference) +

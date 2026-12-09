@@ -44,7 +44,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
     let reads = 0;
     const writes = [];
     const customsWrites = [];
-    let customsReference;
+    let customsReference; let createdCustoms = null;
     let paid;
     let stage = admin ? 'arrived' : 'forwarder_received';
 
@@ -69,7 +69,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       }
       if (path === workspace) {
         reads++;
-        return route.fulfill({ json: { transit: { ready: [], in_transit: [] } } });
+        return route.fulfill({ json: { transit: { ready: [], in_transit: [] }, ...(createdCustoms ? { customs: { shipments: [{ reference: createdCustoms, is_active: true, status: 'open' }] } } : {}) } });
       }
       if (path === workspace + '/international') return route.fulfill({ json: { shipments: [{ reference: 'INT-77' }] } });
       if (path === journey) {
@@ -78,6 +78,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       if (admin && [workspace + '/customs/shipments', journey + '/link-customs', journey + '/customs-amount', journey + '/transition'].includes(path)) {
         const body = route.request().postDataJSON();
         customsWrites.push(body);
+        if (path === workspace + '/customs/shipments') createdCustoms = body.reference;
         if (path.endsWith('/link-customs')) customsReference = body.customs_reference;
         if (path.endsWith('/customs-amount')) paid = Number(body.amount_kmf);
         if (path.endsWith('/transition')) stage = body.to_stage;
@@ -107,7 +108,10 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await checkPresentation(page, 'createCustoms');
       const submit = async (kind, fields) => {
         const form = page.locator('[data-wform=' + kind + ']');
-        for (const [field, value] of Object.entries(fields)) await form.locator('[name=' + field + ']').fill(value);
+        for (const [field, value] of Object.entries(fields)) {
+          const control = form.locator('[name=' + field + ']');
+          if (await control.evaluate(node => node.tagName) === 'SELECT') await control.selectOption(value); else await control.fill(value);
+        }
         await form.locator('[data-w=' + kind + ']').click();
       };
       const success = kind => expect(page.locator('[data-wform=' + kind + '] [data-w-out]'))
@@ -140,7 +144,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       await expect(form.locator('[name=reference]')).toHaveAttribute('readonly', '');
       await expect(page.locator('[data-wform=confirmTransit]')).toHaveCount(0);
     } else {
-      await form.locator('[name=reference]').fill('INT-77');
+      await form.locator('[name=reference]').selectOption('INT-77');
     }
     await form.locator('[name=qr_code]').fill('KB-1');
     await form.locator('[name=confirmed]').check();
@@ -190,7 +194,7 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   await page.getByRole('button', { name: 'Manifestes & preuves' }).click();
   const form = kind => page.locator('[data-wform=' + kind + ']');
   const reader = form('readJourney');
-  await reader.locator('[name=reference]').fill('INT-77');
+  await reader.locator('[name=reference]').selectOption('INT-77');
   await reader.locator('[data-w=readJourney]').click();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
   const submit = async (kind, fields) => {

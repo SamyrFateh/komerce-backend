@@ -40,7 +40,7 @@
     const dossier = input('customs_reference', 'Référence douane', 'required');
     const amount = 'type="number" min="0" step="any" required';
     const reference = hidden('reference', shipment?.reference);
-    const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + ' · ' + stageLabel(row.stage)]);
+    const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : '')]);
     let controls = box('readJourney', 'Dossier international',
       pick('reference', 'Dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
         (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
