@@ -577,6 +577,8 @@ test.describe('Achats fournisseurs — espace canonique', () => {
     await expect(execution.locator('[data-purchasing-execution-block="payments"]')).toContainText('19.9900 USD');
     await expect(execution.locator('[data-purchasing-execution-block="payments"]')).toContainText('ambiguous');
     await expect(execution.locator('[data-purchasing-execution-block="payments"]')).toContainText('unverified');
+    await expect(execution.locator('[data-purchasing-execution-block="payments"] .kmc-execution-label')).toHaveText(['Résultat ambigu', 'Non vérifié']);
+    await expect(execution.locator('[data-purchasing-execution-block="payments"] .kmc-execution-code')).toHaveText(['ambiguous', 'unverified']);
     await expect(execution.locator('[data-purchasing-execution-block="proofs"]')).toContainText('billingHistory');
     await expect(execution.locator('[data-purchasing-execution-block="events"]')).toContainText('unknown');
     await expect(execution).not.toContainText('OK');
