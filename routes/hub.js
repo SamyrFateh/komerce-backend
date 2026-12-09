@@ -50,8 +50,17 @@ const boxShipment = require('../services/hub-box-shipment-service');
 const physicalCodes = require('../services/hub-physical-codes');
 const { listAuthorizedMarketsForCapability } = require('../services/market-delegation-service');
 const uploadHub = require('../middleware/upload-hub');
+const { marketOperatorObjectScope, marketsOfPurchaseOrders } = require('../middleware/market-operator-object-scope');
 
 const hubAuth = [authenticate, requireRole(['admin', 'agent_hub'])];
+// market_operator : confirmation de code physique uniquement avec execution.parcel.receive sur le marché de la PO.
+const physicalCodeConfirmAuth = [
+  authenticate,
+  marketOperatorObjectScope('execution.parcel.receive', async (req) => ({
+    markets: await marketsOfPurchaseOrders([req.body && req.body.purchase_order_id].filter(Boolean)),
+  })),
+  requireRole(['admin', 'agent_hub', 'market_operator']),
+];
 const attachOperationsReadMarkets = attachAuthorizedMarketsForCapability('operations.read', { audit: false });
 
 function attachHubReadAuthority(req, res, next) {
@@ -100,7 +109,7 @@ router.get('/physical-codes/resolve', ...hubAuth, async (req, res, next) => {
 
 // L'agent confirme la référence imprimée ET la preuve visuelle de variante.
 // La transaction protège l'apprentissage concurrent d'un code physique.
-router.post('/physical-codes/confirm', ...hubAuth, async (req, res, next) => {
+router.post('/physical-codes/confirm', ...physicalCodeConfirmAuth, async (req, res, next) => {
   let client;
   try {
     // Périmètre issu de la session : admin et Hub central non restreints ; un agent_hub porteur de délégations

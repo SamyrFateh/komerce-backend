@@ -556,6 +556,19 @@ router.post('/customer-regenerate/:orderId', authenticate, async (req, res, next
 // Le client obtient son justificatif ; l'agent relais ouvre, scanne chaque article, confirme.
 const pickupSession = require('../services/verify-qr-collection');
 const UUID_RE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const { marketOperatorObjectScope, marketOfRelais } = require('../middleware/market-operator-object-scope');
+// market_operator : execution.parcel.collect sur le marché du relais (corps pour open, session pour :id).
+// Le rôle de compatibilité agent_relais n'ouvre RIEN de plus : le code/QR de retrait reste exigé par le cœur de session.
+const sessionOpenScope = marketOperatorObjectScope('execution.parcel.collect', async (req) => {
+  const relaisId = req.body && req.body.relais_id;
+  return { markets: await marketOfRelais(relaisId), relaisId };
+}, { compatRole: 'agent_relais' });
+const sessionIdScope = marketOperatorObjectScope('execution.parcel.collect', async (req) => {
+  if (!UUID_RE.test(String(req.params.id || ''))) return { markets: null };
+  const { rows } = await require('../db').query('SELECT relais_id FROM pickup_client_sessions WHERE id=$1::uuid', [req.params.id]);
+  const relaisId = rows[0] && rows[0].relais_id;
+  return { markets: relaisId ? await marketOfRelais(relaisId) : null, relaisId };
+}, { compatRole: 'agent_relais' });
 const sessionReply = (res, r) => { res.set('Cache-Control', 'private, no-store'); return res.status(r.status).json(r.body); };
 
 router.get('/client-session/relays', authenticate, async (req, res, next) => {
@@ -568,33 +581,33 @@ router.post('/client-session/credential', authenticate, async (req, res, next) =
     sessionReply(res, await pickupSession.issueClientSessionCredential({ user: req.user, relaisId }));
   } catch (err) { next(err); }
 });
-router.post('/client-session/open', authenticate, requireRelaisOrAdmin, (req, res, next) => require('../middleware/rate-limit').pickupSessionOpenLimiter(req, res, next), async (req, res, next) => {
+router.post('/client-session/open', authenticate, sessionOpenScope, requireRelaisOrAdmin, (req, res, next) => require('../middleware/rate-limit').pickupSessionOpenLimiter(req, res, next), async (req, res, next) => {
   try {
     sessionReply(res, await pickupSession.openClientSession({
       credential: req.body?.credential, agent: req.user }));
   } catch (err) { next(err); }
 });
-router.get('/client-session/:id', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+router.get('/client-session/:id', authenticate, sessionIdScope, requireRelaisOrAdmin, async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   try {
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
     sessionReply(res, await pickupSession.readClientSession({ sessionId: req.params.id, agent: req.user }));
   } catch (err) { next(err); }
 });
-router.post('/client-session/:id/scan', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+router.post('/client-session/:id/scan', authenticate, sessionIdScope, requireRelaisOrAdmin, async (req, res, next) => {
   try {
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
     sessionReply(res, await pickupSession.scanClientSessionItem({
       sessionId: req.params.id, agent: req.user, code: req.body?.code }));
   } catch (err) { next(err); }
 });
-router.post('/client-session/:id/confirm', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+router.post('/client-session/:id/confirm', authenticate, sessionIdScope, requireRelaisOrAdmin, async (req, res, next) => {
   try {
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
     sessionReply(res, await pickupSession.confirmClientSession({ sessionId: req.params.id, agent: req.user }));
   } catch (err) { next(err); }
 });
-router.post('/client-session/:id/cancel', authenticate, requireRelaisOrAdmin, async (req, res, next) => {
+router.post('/client-session/:id/cancel', authenticate, sessionIdScope, requireRelaisOrAdmin, async (req, res, next) => {
   try {
     if (!UUID_RE.test(req.params.id)) return res.status(400).json({ code: 'PICKUP_SESSION_ID_INVALID' });
     sessionReply(res, await pickupSession.cancelClientSession({ sessionId: req.params.id, agent: req.user }));
