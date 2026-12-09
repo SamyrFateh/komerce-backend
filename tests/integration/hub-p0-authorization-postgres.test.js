@@ -59,10 +59,18 @@ if (!process.env.DATABASE_URL) {
     expect(res.body.chain).toEqual([]);
   });
 
-  test('agent_hub passe la garde de préparation de PO ; market_operator reçoit 403', async () => {
-    const ok = await request(app).post('/api/purchasing/po/prepare').set(...bearer(agentHub)).send({});
-    expect(ok.status).not.toBe(403);
-    expect(ok.status).not.toBe(401);
+  test('préparation PO : agent sans grant refusé ; responsable Hub habilité ; market_operator refusé', async () => {
+    const noGrant = await request(app).post('/api/purchasing/po/prepare').set(...bearer(agentHub)).send({});
+    expect(noGrant.status).toBe(403);
+    expect(noGrant.body.code).toBe('HUB_PURCHASE_OWNER_REQUIRED');
+    const auth = require('../../services/hub-authorization-service');
+    await auth.grant({ userId: agentHub.id, authorizationType: 'purchase_commitment', actor: admin });
+    try {
+      const ok = await request(app).post('/api/purchasing/po/prepare').set(...bearer(agentHub)).send({});
+      expect(ok.status).toBe(400); // garde franchie, requête volontairement incomplète
+    } finally {
+      await auth.revoke({ userId: agentHub.id, authorizationType: 'purchase_commitment', actor: admin });
+    }
     const denied = await request(app).post('/api/purchasing/po/prepare').set(...bearer(operator)).send({});
     expect(denied.status).toBe(403);
     const sentDenied = await request(app).post(`/api/purchasing/po/${nil}/sent`).set(...bearer(operator)).send({ channel: 'email' });
