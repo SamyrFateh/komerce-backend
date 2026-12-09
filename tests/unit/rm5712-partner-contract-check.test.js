@@ -1,4 +1,10 @@
 'use strict';
+
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ */
 // Verrou CI du contrat partenaire RM #5712 : toute capability du registre doit être
 // couverte par exactement un atelier (aucune inconnue, aucun doublon). Statique, sans base ni réseau.
 const { execFileSync } = require('child_process');
