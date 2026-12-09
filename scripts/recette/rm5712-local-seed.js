@@ -6,7 +6,7 @@
  * @owner backend-core
  * @purpose Seed LOCAL (base jetable uniquement) de la recette partenaire Responsable de marché RM5712 : produits P01-P04, comptes, délégations.
  * @db-read markets, capability_registry, users, products, market_operating_assignments
- * @db-write none
+ * @db-write users
  * @db-write-via:market-delegation-service market_operating_assignments, assignment_capability_ceiling, assignment_memberships, membership_capabilities
  * @db-write-via:user-mutation-service users
  * @db-write-via:product-admin-service products
@@ -26,6 +26,7 @@ const bcrypt = require('bcryptjs');
 const KNOWN_STAGING_FINGERPRINTS = ['8acbf99fef010c23eac7d252'];
 const VAULT = path.join(__dirname, '..', '..', 'lab-artifacts', 'rm5712-accounts.json');
 const NS = 'RM5712';
+const CLIENT_PHONE = '+2693250001'; // numéro fictif de recette ; à autoriser côté faux service : AUTHKEY_ALLOWED_PHONES=+2693250001
 const MARKETS = ['KM', 'CM', 'CG'];
 
 function assertLocalTarget() {
@@ -86,7 +87,9 @@ async function main() {
 
   const adminId = await ensureUser(db, vault, 'centre', { fullName: 'RM5712 Centre', email: 'rm5712.centre@rm5712.local', role: 'admin', phone: null, currency: 'EUR' });
   const hubId = await ensureUser(db, vault, 'hub', { fullName: 'RM5712 Agent Hub', email: 'rm5712.hub@rm5712.local', role: 'agent_hub', phone: null, currency: 'KMF' });
-  const clientId = await ensureUser(db, vault, 'client', { fullName: 'RM5712 Client Test', email: 'rm5712.client@rm5712.local', role: 'client', phone: null, currency: 'KMF' });
+  const clientId = await ensureUser(db, vault, 'client', { fullName: 'RM5712 Client Test', email: 'rm5712.client@rm5712.local', role: 'client', phone: CLIENT_PHONE, currency: 'KMF' });
+  // J01 : le client se connecte par OTP (code reçu par le faux service de messages, jamais affiché) ; son numéro doit donc être porté par le compte.
+  await db.query(`UPDATE users SET phone=$2, whatsapp_phone=$2 WHERE id=$1 AND email LIKE '%@rm5712.local' AND phone IS DISTINCT FROM $2`, [clientId, CLIENT_PHONE]);
 
   const { rows: reg } = await db.query('SELECT capability, amount_bearing FROM capability_registry');
   const amountBearing = new Set(reg.filter(r => r.amount_bearing).map(r => r.capability));
@@ -179,6 +182,17 @@ async function main() {
         if (v.status && v.status >= 400) report.gaps.push(`variantes ${f.key} : ${JSON.stringify(v.body).slice(0, 120)}`);
       }
     } catch (e) { report.gaps.push(`produit ${f.key} : ${e.message}`); }
+  }
+
+  // J01 : P02 doit être visible sur la fiche publique du marché (image canonique + unité vendable ; exposition et prix local sont posés par le responsable dans J01).
+  const p02 = report.products.find(pr => pr.key === 'RM5712-P02');
+  if (p02) {
+    try {
+      const res = await pa.updateProduct(db, p02.id, { stock: 50 }, { id: adminId });
+      if (res.status >= 400) report.gaps.push(`visibilité P02 stock : ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
+      const img = await pa.setMainImage(db, p02.id, 'https://res.cloudinary.com/rm5712-demo/image/upload/p02.jpg');
+      if (img.status >= 400) report.gaps.push(`visibilité P02 image : ${img.status} ${JSON.stringify(img.body).slice(0, 200)}`);
+    } catch (e) { report.gaps.push('visibilité P02 : ' + e.message); }
   }
 
   // Publication brouillon -> actif (service canonique, gardes de publication incluses) pour que le catalogue marché les voie.

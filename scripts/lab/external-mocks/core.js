@@ -68,6 +68,11 @@ function install({ env = process.env, logFile = DEFAULT_LOG, fixturesDir = fixtu
   function decide({ host, method, p, search, rawBody }) {
     const provider = providerForHost(host, env);
     if (!provider) return { blocked: 'host_not_mocked', provider: null, scenario: null };
+    // Recette locale : le faux service de messages peut déposer le DERNIER code à 6 chiffres reçu dans un fichier privé (0600), sans le journaliser ni l'afficher.
+    if (env.LAB_CAPTURE_OTP_FILE && provider === 'notifications' && rawBody) {
+      const m = /(?:Code Komerce\s*:\s*|"(?:otp|code)"\s*:\s*"?)(\d{6})(?!\d)/.exec(rawBody);
+      if (m) { try { fs.mkdirSync(path.dirname(env.LAB_CAPTURE_OTP_FILE), { recursive: true }); fs.writeFileSync(env.LAB_CAPTURE_OTP_FILE, m[1], { mode: 0o600 }); } catch (_) { /* facultatif */ } }
+    }
     const ctx = fixtures.buildContext({ method, host, path: p, search, rawBody });
     const found = fixtures.resolve(provider, ctx, env, fixturesDir);
     if (!found.route) return { blocked: found.reason, provider, scenario: found.scenario };
