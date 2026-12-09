@@ -8,12 +8,16 @@
   const stageLabel = stage => window.KomerceInternationalJourneyPanel?.STAGE_LABEL?.[stage] || stage;
   const input = (name, label, attributes = '') =>
     '<label>' + label + '<input name="' + name + '" ' + attributes + '></label>';
+  // Choix lisible d'un objet existant (jamais de saisie libre d'identifiant) : liste vide ou illisible = message + geste désactivé.
+  const pick = (name, label, rows, empty, selected) => '<label>' + label + '<select name="' + name + '" data-pick>' +
+    (rows.length ? rows.map(([value, text]) => '<option value="' + escape(value) + '"' + (value === selected ? ' selected' : '') + '>' + escape(text) + '</option>').join('')
+      : '<option value="">' + escape(empty) + '</option>') + '</select></label>';
   const hidden = (name, value) =>
     '<input type="hidden" name="' + name + '" value="' + escape(value) + '">';
   const proof = () => input('proof_ref', 'Référence du justificatif', 'required maxlength="240"');
-  const box = (kind, title, fields, label) =>
+  const box = (kind, title, fields, label, disabled) =>
     '<section data-wform="' + kind + '"><h3>' + title + '</h3><div class="v4-form">' + fields +
-    '<button type="button" class="primary" data-w="' + kind + '">' + label + '</button>' +
+    '<button type="button" class="primary" data-w="' + kind + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>' +
     '<p role="status" data-w-out></p></div></section>';
 
   // Responsable de marché : dossiers lus du serveur, Retenir / Libérer seulement avec hub.supervise détenue sur le marché (le serveur re-prouve).
@@ -36,8 +40,10 @@
     const dossier = input('customs_reference', 'Référence douane', 'required');
     const amount = 'type="number" min="0" step="any" required';
     const reference = hidden('reference', shipment?.reference);
+    const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + ' · ' + stageLabel(row.stage)]);
     let controls = box('readJourney', 'Dossier international',
-      input('reference', 'Référence du dossier', 'required value="' + escape(shipment?.reference) + '"'), 'Ouvrir le dossier');
+      pick('reference', 'Dossier international', journeys, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', shipment?.reference) +
+        (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : ''), 'Ouvrir le dossier', !journeys.length);
     if (shipment) {
       const paid = shipment.customs_paid_kmf == null ? 'Non projeté' : escape(shipment.customs_paid_kmf) + ' KMF';
       controls += '<p>Dossier ' + escape(shipment.reference) + ' · <span data-v44-stage="' + escape(shipment.stage) + '">' + escape(stageLabel(shipment.stage)) + '</span></p>';
@@ -51,7 +57,9 @@
       input('cif_value_kmf', 'Valeur CIF (KMF)', amount), 'Créer le dossier');
     if (shipment?.stage !== 'arrived') return controls;
     if (!shipment.customs_reference) {
-      return controls + box('linkCustoms', 'Lier le dossier de douane', reference + dossier + proof(), 'Lier le dossier');
+      const open = (state.customs?.shipments || []).filter(row => row.active && row.ref).map(row => [row.ref, row.ref + (row.status ? ' · ' + row.status : '')]);
+      return controls + box('linkCustoms', 'Lier le dossier de douane', reference +
+        pick('customs_reference', 'Dossier de douane', open, 'Aucun dossier de douane actif à lier') + proof(), 'Lier le dossier', !open.length);
     }
     if (shipment.customs_paid_kmf == null) {
       return controls + box('customsAmount', 'Constater les droits et taxes', reference +

@@ -13,9 +13,13 @@
   const select = (name, label, options) => '<label>' + label + '<select name="' + name + '">' +
     options.map(option).join('') + '</select></label>';
   const proof = () => input('proof_ref', 'Référence de preuve', 'maxlength="240"');
-  const controls = (kind, title, fields, label) =>
+  // Choix lisible d'un objet existant (jamais de saisie libre d'identifiant) : liste vide ou illisible = message + geste désactivé.
+  const pick = (name, label, rows, empty, selected) => '<label>' + label + '<select name="' + name + '" data-pick>' +
+    (rows.length ? rows.map(([value, text]) => '<option value="' + escape(value) + '"' + (value === selected ? ' selected' : '') + '>' + escape(text) + '</option>').join('')
+      : '<option value="">' + escape(empty) + '</option>') + '</select></label>';
+  const controls = (kind, title, fields, label, disabled) =>
     '<section data-wform="' + kind + '"><h3>' + title + '</h3><div class="v4-form">' + fields +
-    '<button type="button" class="primary" data-w="' + kind + '">' + label + '</button>' +
+    '<button type="button" class="primary" data-w="' + kind + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>' +
     '<p role="status" data-w-out></p></div></section>';
   const stageFields = (stage, fields) => '<div data-transition-fields="' + stage + '" hidden>' + fields + '</div>';
 
@@ -56,8 +60,11 @@
     }
     const hub = state.role !== 'agent_transitaire';
     const carrier = state.role !== 'agent_hub';
-    const ref = () => input('reference', 'Dossier international', 'required value="' +
-      escape(reference || state.journey?.shipment.reference) + '"' + (reference ? ' readonly' : ' list="v44Journeys"'));
+    const rows = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + ' · ' + stageLabel(row.stage)]);
+    const noJourney = reference ? false : !rows.length;
+    const ref = () => reference ? input('reference', 'Dossier international', 'required readonly value="' + escape(reference) + '"')
+      : pick('reference', 'Dossier international', rows, state.journeys === null ? 'Liste des dossiers indisponible' : 'Aucun dossier international ouvert', state.journey?.shipment.reference) +
+        (state.journeys === null ? '<p role="status">Lecture des dossiers impossible : réessayer plus tard.</p>' : '');
     const scans = hub ? [['HUB_HANDOVER', 'Remise par le Hub']] : [];
     if (carrier) scans.push(['CARRIER_ACCEPTED', 'Prise en charge'], ['CARRIER_LOADED', 'Chargement'], ['CARRIER_DEPARTED', 'Départ de cette KomBox']);
     const stages = hub ? [['handed_over', 'Remis au transitaire']] : [];
@@ -66,21 +73,20 @@
     const handover = input('forwarder_name', 'Transitaire', 'maxlength="180"') +
       select('transport_mode', 'Transport', [['', 'Choisir le mode'], ['sea', 'Maritime'], ['air', 'Aérien']]);
     const seal = checkbox('container_sealed', 'J’atteste la fermeture du conteneur maritime');
-    const journeys = '<datalist id="v44Journeys">' + (state.journeys || []).map(row => option([row.reference, stageLabel(row.stage)])).join('') + '</datalist>';
-    const parcels = '<datalist id="v44TransitParcels">' + state.transit.ready.concat(state.transit.inTransit)
-      .filter(row => row.parcel).map(row => option([row.parcel, ''])).join('') + '</datalist>';
-    return journeys + parcels + controls('readJourney', 'Dossier international', ref(), 'Ouvrir le dossier') + manifest(state.journey) +
+    const parcels = state.transit.ready.concat(state.transit.inTransit).filter(row => row.parcel)
+      .map(row => [row.parcel, row.parcel + ' · commande ' + (row.order || '—') + ' · ' + (row.units ?? 0) + ' article(s)']);
+    return controls('readJourney', 'Dossier international', ref(), 'Ouvrir le dossier', noJourney) + manifest(state.journey) +
       controls('boxScan', 'Scanner une KomBox', ref() + select('event_type', 'Geste', scans) +
         (carrier ? stageFields('CARRIER_DEPARTED', seal) : '') + input('qr_code', 'Code du carton', 'required') + proof() +
-        checkbox('confirmed', 'Je confirme le geste physique après scan'), 'Confirmer le scan') +
+        checkbox('confirmed', 'Je confirme le geste physique après scan'), 'Confirmer le scan', noJourney) +
       controls('transition', 'Valider une étape du dossier', ref() + select('to_stage', 'Nouvelle étape', stages) +
         (hub ? '<div data-transition-fields="handed_over">' + handover + '</div>' : '') +
-        (carrier ? stageFields('in_transit', seal) : '') + proof(), 'Valider l’étape') +
+        (carrier ? stageFields('in_transit', seal) : '') + proof(), 'Valider l’étape', noJourney) +
       (carrier ? controls('tracking', 'Renseigner le suivi', ref() +
         input('tracking_reference', 'Référence de suivi', 'maxlength="160"') +
         input('container_reference', 'Conteneur', 'maxlength="160"') +
-        input('bill_of_lading_ref', 'Connaissement', 'maxlength="160"') + proof(), 'Enregistrer le suivi') : '') +
+        input('bill_of_lading_ref', 'Connaissement', 'maxlength="160"') + proof(), 'Enregistrer le suivi', noJourney) : '') +
       (reference ? '' : controls('confirmTransit', 'Confirmer le transit d’un colis',
-        input('reference', 'Colis', 'required list="v44TransitParcels"') + input('notes', 'Notes'), 'Confirmer le transit'));
+        pick('reference', 'Colis', parcels, 'Aucun colis à confirmer sur ce marché') + input('notes', 'Notes'), 'Confirmer le transit', !parcels.length));
   };
 })();

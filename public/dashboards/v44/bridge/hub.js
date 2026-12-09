@@ -860,7 +860,7 @@
       section.innerHTML = '<h2>Réception et code physique · ' + filter + '</h2>' +
         '<p><label>Commande fournisseur <select data-rmr-field="po">' + options + '</select></label></p>' +
         '<p><label>Quantité reçue <input data-rmr-field="qty" type="number" min="1" step="1" value="1"></label> ' +
-        '<label>Variante (si commande regroupée) <input data-rmr-field="sku" maxlength="120"></label> ' +
+        '<label>Variante (si commande regroupée) <select data-rmr-field="sku"></select></label> ' +
         '<label>Suivi transporteur <input data-rmr-field="tracking" maxlength="120"></label> ' +
         '<button type="button" data-rmr="receive">Réceptionner au scan</button></p>' +
         '<p><label>Code <input data-rmr-field="code" maxlength="200"></label> ' +
@@ -868,6 +868,17 @@
         '<label>Preuve <input data-rmr-field="proof" maxlength="240"></label> ' +
         '<button type="button" data-rmr="code">Confirmer le code physique</button></p>' +
         '<p role="status" data-rmr-out></p>';
+      // Variantes : lignes de la PO choisie (lecture du dossier) ; liste vide = aucune variante proposée, le code physique est refusé.
+      const paintSkus = () => {
+        const select = section.querySelector('[data-rmr-field="sku"]');
+        const chosen = (S._hub.pos || []).find(row => row.market === filter && String(row.id) === section.querySelector('[data-rmr-field="po"]').value);
+        const seen = new Set();
+        const lines = (chosen?.lines || []).filter(line => line.sku && !seen.has(line.sku) && seen.add(line.sku));
+        select.innerHTML = '<option value="">' + (lines.length ? 'Aucune (commande non regroupée)' : 'Aucune variante lue pour cette commande') + '</option>' +
+          lines.map(line => '<option value="' + escapeHtml(line.sku) + '">' + escapeHtml((line.product || 'Variante') + (line.order ? ' · commande ' + line.order : '')) + '</option>').join('');
+      };
+      section.querySelector('[data-rmr-field="po"]').addEventListener('change', paintSkus);
+      paintSkus();
       section.addEventListener('click', async event => {
         const button = event.target.closest?.('[data-rmr]');
         if (!button || receiveBusy || receiveStale) return;
@@ -880,12 +891,14 @@
         if (!po) return say('Commande fournisseur absente de la lecture du marché.', true);
         let request;
         if (kind === 'receive') {
+          if (value('sku') && !(po.lines || []).some(line => line.sku === value('sku'))) return say('Variante absente de la lecture de cette commande.', true);
           const quantity = Number(value('qty'));
           if (!Number.isInteger(quantity) || quantity < 1) return say('Quantité entière requise.', true);
           request = W.receivePackage({ tracking_ref: value('tracking'),
             contents: [{ purchase_order_id: po.id, quantity, ...(value('sku') ? { product_sku_id: value('sku') } : {}) }] });
         } else if (kind === 'code') {
           if (!value('code') || !value('sku') || !value('proof')) return say('Code, variante et preuve requis.', true);
+          if (!(po.lines || []).some(line => line.sku === value('sku'))) return say('Variante absente de la lecture de cette commande.', true);
           request = W.physicalCode({ code: value('code'), code_type: value('type'), product_sku_id: value('sku'), purchase_order_id: po.id, proof_ref: value('proof') });
         } else return;
         receiveBusy = true;

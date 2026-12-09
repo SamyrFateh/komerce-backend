@@ -46,12 +46,15 @@
         + '<div data-wform="sessionConfirm"><h3>Terminer</h3>' + go('sessionConfirm', 'Confirmer la remise') + go('sessionCancel', 'Quitter la session') + '</div></section>';
     }
     if (!R.canScan && !ex.receive.length) return '';
-    const sh = [], pk = [];
-    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m && inM('receive', code)) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+    const sh = [], pk = [], bx = [];
+    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m && inM('receive', code)) for (const s of m.shipments) if (s.receivable) {
+      sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+      for (const b of (s.boxes || [])) if (b.ref) bx.push('<option value="' + E(b.ref) + '" data-scope="' + E(code + '|' + s.reference) + '">' + E(b.ref + (b.state ? ' · ' + b.state : '')) + '</option>');
+    }
     for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w && inM('receive', code)) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
     if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
       + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition (aucun bouton de maquette ; « Confirmer le contrôle de cette KOMBOX » = tri sans writer)</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
-      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
+      + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + '<label class="field">KOMBOX (facultatif)<select name="box_reference" data-pick data-optional>' + opt('', 'Aucune KOMBOX précisée') + bx.join('') + '</select></label>' + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
       + chk('declare_unreceived', 'Déclarer non reçue') + chk('close_with_gap', 'Clôturer avec écart') + inp('proof_ref', 'Référence de preuve') + go('receiveShipment', 'Attester la réception') + '</div>'
       + '<div data-wform="receiveParcel"><h3>Réceptionner un colis local (aucun bouton de maquette)</h3><label class="field">Colis<select name="target">' + (pk.join('') || opt('', 'Aucun colis attendu')) + '</select></label>'
       + '<label class="field">Motif de confirmation manuelle<select name="reason">' + opt('manual_entry', 'Saisie manuelle volontaire') + opt('scanner_unavailable', 'Scanner indisponible') + opt('label_unreadable', 'Étiquette illisible') + opt('offline', 'Hors ligne') + opt('other', 'Autre (précisez)') + '</select></label>'
@@ -59,11 +62,32 @@
     return ''; // remise client : gestes portés par les boutons de la maquette (relay-boot.js) ; aucun formulaire manuel
   }
 
+  /** Expéditions lues par marché pour la consultation d'un sac : choix lisible, jamais de saisie libre. */
+  function lookupShipments(R) {
+    return Object.entries((R.kombox && R.kombox.markets) || {}).flatMap(([code, m]) => (m ? m.shipments : []).filter(x => x.reference)
+      .map(x => '<option value="' + E(x.reference) + '" data-market="' + E(code) + '">' + E(code + ' · ' + x.reference + (x.stage ? ' · ' + x.stage : '')) + '</option>')).join('');
+  }
+  /** Filtre les listes de choix selon l'expédition cible (data-scope) ou le marché (data-market) ; une valeur hors liste est ramenée à la valeur vide. */
+  function syncPicks(root) {
+    root.querySelectorAll('[data-wform]').forEach(form => {
+      const target = form.querySelector('select[name="target"]');
+      form.querySelectorAll('select[data-pick]').forEach(pick => {
+        [...pick.options].filter(o => o.dataset.scope !== undefined).forEach(o => { o.hidden = o.disabled = !target || o.dataset.scope !== target.value; });
+        if (pick.options[pick.selectedIndex]?.disabled) pick.value = '';
+      });
+    });
+    const market = root.querySelector('#v43LookupMarket'), ship = root.querySelector('#v43LookupShip');
+    if (market && ship) {
+      [...ship.options].filter(o => o.dataset.market !== undefined).forEach(o => { o.hidden = o.disabled = o.dataset.market !== market.value; });
+      if (ship.options[ship.selectedIndex]?.disabled) ship.value = '';
+    }
+  }
+  const picksValid = form => [...form.querySelectorAll('select[data-pick]')].every(pick => !pick.value || [...pick.options].some(o => o.value === pick.value && !o.disabled));
   function lookupForm(R) {
     if (!R.canScan) return '';
     return '<section class="card" id="v43LookupCard"><h2>Consulter un scan (lecture)</h2><p class="muted">Aucun état n’est modifié : le serveur indique le contenu attendu, sans attester la réception.</p>'
       + '<div class="row"><select id="v43LookupKind" aria-label="Type de scan"><option value="box">KOMBOX</option><option value="label">Étiquette article</option><option value="bag">Sac d’une expédition</option></select>'
-      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><input id="v43LookupShip" placeholder="Expédition (sac)" autocomplete="off">'
+      + '<input id="v43LookupCode" placeholder="Code scanné" autocomplete="off"><select id="v43LookupShip" aria-label="Expédition (sac)" data-pick data-optional><option value="">Aucune expédition (sac)</option>' + lookupShipments(R) + '</select>'
       + '<select id="v43LookupMarket" data-market-selector aria-label="Marché">' + (R.marketCodes || []).map(c => '<option>' + E(c) + '</option>').join('') + '</select>'
       + '<button class="btn" data-do="v43-lookup">Consulter</button></div><div id="v43LookupOut" aria-live="polite"></div></section>';
   }
@@ -107,6 +131,6 @@
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
   function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'cash' ? '' : tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
-  const api = { page, other, tri, pickup, lookupOut, gestures };
+  const api = { page, other, tri, pickup, lookupOut, gestures, syncPicks, picksValid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);
