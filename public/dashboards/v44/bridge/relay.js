@@ -189,8 +189,10 @@
         if (!details.open || slot.childElementCount) return;
         renderer(slot, ui, document, {
           fetch: (url, options) => {
-            const path = new URL(url, location.origin);
-            if (path.origin !== location.origin || !/^\/api\/relay\/returns(?:\/|$)/.test(path.pathname))
+            // srcdoc has the embedding document's effective origin, not location.origin.
+            if (window.origin === 'null') throw new Error('Origine SAV indisponible.');
+            const path = new URL(url, window.origin);
+            if (path.origin !== window.origin || !/^\/api\/relay\/returns(?:\/|$)/.test(path.pathname))
               throw new Error('Action SAV hors périmètre.');
             return fetch(path.pathname + path.search, { ...options, credentials: 'same-origin' });
           },
