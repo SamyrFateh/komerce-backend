@@ -162,6 +162,7 @@ module.exports = {
       'routes/admin-sourcing-workspace.js',
     ],
     tests: [
+      'tests/unit/sourcing-offer-continuity.test.js',
       'tests/unit/sourcing-scanner.test.js',
       'tests/unit/sourcing-candidate-enrichment-mode.test.js',
       'tests/integration/sourcing-candidate-arbitration-real-db.test.js',

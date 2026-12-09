@@ -436,6 +436,7 @@ module.exports = {
       'tests/unit/catalog-cj-certified-500-materialize.test.js',
       'tests/unit/catalog-e2e-712-acceptance.test.js',
       'tests/unit/catalog-certification.test.js',
+      'tests/unit/catalog-qualified-supplier-offer.test.js',
       'tests/unit/catalog-712-transfer.test.js',
       'tests/unit/aliexpress-native-sku-identity.test.js',
       'tests/unit/aliexpress-promote-authority-regression.test.js',
