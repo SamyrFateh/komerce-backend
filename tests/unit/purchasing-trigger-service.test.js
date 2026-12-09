@@ -127,7 +127,7 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     expect(notifyText).not.toHaveBeenCalled();
   });
 
-  it('produit manuel affecté au Hub → ligne ouverte Komerce dans le même flux d’achat standard', async () => {
+  it('produit manuel affecté au Hub sans identité réelle : aucun achat créé et alerte', async () => {
     const hubItem = { ...itemWithId, sku_id: 'sku-manual', procurement_supplier_id: 'hub-id' };
     db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [hubItem] });
     const hub = {
@@ -146,13 +146,11 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     const result = await triggerPurchasing('o1');
 
     expect(result.purchase_orders).toEqual([{
-      item: 'Sac Ali', status: 'line_opened', purchase_order_id: null,
-      purchase_line_id: 'hub-line-1',
+      item: 'Sac Ali', status: 'error',
+      error: 'Achat fournisseur refusé : identité commerciale exacte requise.',
     }]);
-    const insert = client.calls.find((sql) => /INSERT INTO purchase_lines/i.test(String(sql)));
-    expect(insert).toBeTruthy();
-    const params = client.query.mock.calls.find(([sql]) => /INSERT INTO purchase_lines/i.test(String(sql)))[1];
-    expect(params).toEqual(['oi1', 'hub-id', null, 'sku-manual', null, null, null, 2, null, null, 'DXB', null]);
+    expect(client.calls.some(sql => /INSERT INTO purchase_lines/i.test(String(sql)))).toBe(false);
+    expect(client.calls.some(sql => /INSERT INTO alerts/i.test(String(sql)))).toBe(true);
     expect(client.calls.some((sql) => /INSERT INTO purchase_orders/i.test(String(sql)))).toBe(false);
     expect(notifyText).not.toHaveBeenCalled();
   });
