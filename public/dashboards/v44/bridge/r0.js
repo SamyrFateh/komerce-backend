@@ -11,6 +11,7 @@
   if (window.parent !== window) {
     const liveHub = document.currentScript.dataset.liveHub === 'true';
     const liveRelay = document.currentScript.dataset.liveRelay === 'true';
+    if (liveHub || liveRelay) document.documentElement.dataset.v44PhysicalPost = liveHub ? 'hub' : 'relay';
     document.documentElement.style.visibility = 'hidden';
     if (liveHub) {
       try { window.localStorage.removeItem('komerce-hub-v43-comptoir-local'); } catch { /* Storage may be disabled. */ }
@@ -203,6 +204,7 @@
         const dependencies = ['relay-writer', 'relay-session', 'relay-adapter']
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>')
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
@@ -268,6 +270,7 @@
       });
     }
 
+    let journeyLabels;
     let shippingContracts;
     let transportAsset;
     function loadShippingAssets(customs) {
@@ -276,7 +279,8 @@
       const controls = customs
         ? (customsAsset ||= loadScript('/dashboards/v44/bridge/customs.js'))
         : (transportAsset ||= loadScript('/dashboards/v44/bridge/transport.js'));
-      return Promise.all([shippingContracts, controls]);
+      journeyLabels ||= loadScript('/dashboards/canonical/js/international-journey-panel.js');
+      return Promise.all([shippingContracts, controls, journeyLabels]);
     }
 
     let customsAsset;
