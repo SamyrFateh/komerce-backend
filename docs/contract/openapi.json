@@ -7,7 +7,7 @@
   },
   "x-contract-debt": {
     "unknown_responses": 122,
-    "total_routes": 891,
+    "total_routes": 895,
     "note": "Voir docs/contract/DEBT.md pour la liste des routes UNKNOWN à couvrir"
   },
   "paths": {
@@ -14939,6 +14939,256 @@
                       "x-observed": true
                     },
                     "result": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "approved_current_observation": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "product_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "sku": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "supplier_unit_ref": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "policy": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "observed_at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "purchase_price": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "currency": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "stock_available": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "review_token": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "candidate_verdict": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "continuity": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/policy",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "action": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "result": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/approve": {
+      "post": {
+        "summary": "POST /api/admin/workspaces/sourcing/offer-continuity/{productRef}/{sku}/approve",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "parameters": [
+          {
+            "name": "productRef",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "route-read",
+                  "description": "Champs observés (source: route-read)",
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "action": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "result": {
+                      "type": "string",
+                      "x-observed": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests — rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/admin/workspaces/sourcing/offer-continuity": {
+      "get": {
+        "summary": "GET /api/admin/workspaces/sourcing/offer-continuity",
+        "x-route-file": "routes/admin-sourcing-workspace.js",
+        "responses": {
+          "200": {
+            "description": "Succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "x-contract-status": "service-read",
+                  "description": "Champs observés (source: service-read)",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "next_cursor": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "evaluated_at": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "scope": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "summary_scope": {
+                      "type": "string",
+                      "x-observed": true
+                    },
+                    "summary": {
                       "type": "string",
                       "x-observed": true
                     }

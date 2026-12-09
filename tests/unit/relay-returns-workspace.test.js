@@ -41,22 +41,51 @@ test('Schéma : type SAV borné, quantité positive, un dossier actif par ligne'
   expect(SCHEMA).toContain("status IN ('open', 'processing')");
 });
 
-test('V44 garde le SAV canonique dans le relais authentifié et monte seulement à la demande',()=>{
+describe('V44 garde le SAV canonique dans le relais authentifié', () => {
+ const vm = require('vm');
  const bridge=fs.readFileSync(path.join(__dirname,'../../public/dashboards/v44/bridge/relay.js'),'utf8');
- const guard=bridge.indexOf("if (!state._relay.canScan || !state._relay.relaisId");
- const mount=bridge.indexOf("KomerceCanonicalOperationsWorkspace?.renderRelayReturnRequests");
- expect(guard).toBeGreaterThan(-1);
- expect(mount).toBeGreaterThan(guard);
- expect(bridge).toContain("if (!details.open || slot.childElementCount) return;");
- expect(bridge).toContain("renderer(slot, ui, document");
- expect(bridge).toContain("path.origin !== location.origin");
- expect(bridge).toContain("credentials: 'same-origin'");
- expect(bridge).not.toContain('/api/wallet');
- // The adapter refuses unrelated endpoints; exercise the actual regexp literal.
- const pattern=bridge.slice(bridge.indexOf("path.origin !== location.origin"),bridge.indexOf("throw new Error('Action SAV hors périmètre.')"));
- expect(pattern).toContain("api\\/relay\\/returns");
- const guardFn=new Function('path','location','return '+pattern.trim().replace(/\)\s*$/,''));
- expect(guardFn(new URL('https://test.invalid/api/relay/returns/eligible?reference=K1'),{origin:'https://test.invalid'})).toBe(false);
- expect(guardFn(new URL('https://test.invalid/api/wallet'),{origin:'https://test.invalid'})).toBe(true);
- expect(guardFn(new URL('https://foreign.invalid/api/relay/returns'),{origin:'https://test.invalid'})).toBe(true);
+ function harness({tab='desk',origin='https://test.invalid',parentOrigin='https://test.invalid'}={}) {
+   const fetch = jest.fn().mockResolvedValue({ok:true});
+   const renderer = jest.fn();
+   const slot = { replaceWith: jest.fn() };
+   const state = {_relay:{canScan:true,relaisId:'relay-1',marketCodes:['KM'],orders:[],names:{},label:'Relais 1'},v43:{cash:[]},_product:{}};
+   const nav=[['desk','Comptoir'],['pickup','Remise']];
+   const select={replaceChildren:jest.fn(),disabled:false};
+   const ctx={window:{origin,parent:{location:{origin:parentOrigin}},frameElement:{dataset:{hubMarket:'KM'}},
+      V43RelaySession:{active:()=>false,view:()=>null},KomerceCanonicalOperationsWorkspace:{renderRelayReturnRequests:renderer},
+      KomerceCanonicalUI:{Section:()=>{},DataTable:()=>{}},V43HubGestures:{has:()=>false}},
+      S:{},v43Tabs:nav,render:jest.fn(),action:jest.fn(),relayPage:()=>'',v43Nav:()=>'',relayOrdersPanel:null,v43Rows:null,
+      v43Cash:()=>'',v43Paid:null,v43Facts:null,v43Funds:null,v43History:null,v43AssistPanel:null,pickupClientDemo:null,
+      relayBoxes:null,relayScope:null,filter:null,save:null,dirSeed:null,v43Names:{},product:{},processPhoneScan:null,
+      scannerEnabled:false,app:{querySelector:s=>s==='[data-v44-relay-sav]'?slot:null,querySelectorAll:()=>[]},
+      $:()=>select,Option:function(){},document:{},fetch,URL,esc:String,btn:()=>'',tell:jest.fn()};
+   vm.runInNewContext(bridge,ctx);
+   return {ctx,state,nav,renderer,fetch};
+ }
+ test.each([{canScan:false},{relaisId:null},{marketCodes:['KM','CM']},{marketCodes:['CM']}])('refuse avant navigation ou montage si affectation invalide %j',overrides=>{
+   const h=harness();Object.assign(h.state._relay,overrides);
+   expect(()=>h.ctx.window.KomerceV44Relay(h.state)).toThrow('Affectation relais indisponible');
+   expect(h.renderer).not.toHaveBeenCalled();expect(h.nav).toEqual([['desk','Comptoir'],['pickup','Remise']]);
+   expect(h.fetch).not.toHaveBeenCalled();
+ });
+ test('monte seulement en ouvrant l’onglet SAV, sans remonter au simple rafraîchissement',async()=>{
+   const h=harness();
+   const api=h.ctx.window.KomerceV44Relay(h.state);
+   expect(h.renderer).not.toHaveBeenCalled();
+   h.ctx.action('v43-tab','sav');
+   expect(h.renderer).toHaveBeenCalledTimes(1);
+   api.refresh();expect(h.renderer).toHaveBeenCalledTimes(1);
+   const scoped=h.renderer.mock.calls[0][3].fetch;
+   await scoped('/api/relay/returns/eligible?reference=K1',{method:'GET'});
+   expect(h.fetch).toHaveBeenCalledWith('https://test.invalid/api/relay/returns/eligible?reference=K1',expect.objectContaining({credentials:'same-origin'}));
+   await expect(scoped('/api/wallet',{method:'GET'})).rejects.toThrow('Action SAV hors périmètre');
+   await expect(scoped('https://foreign.invalid/api/relay/returns',{method:'GET'})).rejects.toThrow('Action SAV hors périmètre');
+   expect(h.fetch).toHaveBeenCalledTimes(1);
+ });
+ test('refuse une iframe hors origine même pour une route SAV',async()=>{
+   const h=harness({origin:'https://foreign.invalid'});
+   h.ctx.window.KomerceV44Relay(h.state);h.ctx.action('v43-tab','sav');
+   await expect(h.renderer.mock.calls[0][3].fetch('/api/relay/returns',{method:'GET'})).rejects.toThrow('Action SAV hors périmètre');
+   expect(h.fetch).not.toHaveBeenCalled();
+ });
 });

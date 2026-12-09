@@ -462,4 +462,25 @@ router.post('/suppliers/:partnerRef/activate', async (req, res, next) => {
   catch (err) { handleError(err, res, next); }
 });
 
+
+const offerContinuity=require('../services/sourcing-qualified-continuity-write');
+router.get('/offer-continuity/:productRef/:sku', async(req,res,next)=>{
+ try {res.set('Cache-Control','private, no-store');res.json(await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'review',actor:req.user}));}
+ catch(e){handleError(e,res,next);}
+});
+router.post('/offer-continuity/:productRef/:sku/policy', async(req,res,next)=>{
+ try {sendAction(res,'configure_offer_continuity_policy',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'policy',body:req.body,actor:req.user}));}
+ catch(e){handleError(e,res,next);}
+});
+router.post('/offer-continuity/:productRef/:sku/approve', async(req,res,next)=>{
+ try {sendAction(res,'approve_supplier_offer',await offerContinuity.operate({productRef:req.params.productRef,sku:req.params.sku,action:'approve',body:req.body,actor:req.user}));}
+ catch(e){handleError(e,res,next);}
+});
+
+const offerContinuityWorklist=require('../services/sourcing-qualified-continuity-worklist');
+router.get('/offer-continuity', async(req,res,next)=>{
+ try {res.set('Cache-Control','private, no-store');res.json(await offerContinuityWorklist.list(req.query));}
+ catch(e){handleError(e,res,next);}
+});
+
 module.exports = router;

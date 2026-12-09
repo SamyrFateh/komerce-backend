@@ -160,10 +160,20 @@ describe('routes/payments', () => {
     test('un rôle privilégié (admin) peut créer un intent pour une commande qui n\'est pas la sienne', async () => {
       mockUser = { id: 'admin-1', role: 'admin' };
       mockDbQuery.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: 'other-user', payment_mode: 'stripe_eur', payment_status: 'pending' }] });
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
       mockCreateStripeIntent.mockResolvedValueOnce({ client_secret: 'sec_1' });
       const res = await request(buildApp()).post('/api/payments/stripe/intent').send({ order_reference: 'KOM-001' });
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ client_secret: 'sec_1' });
+    });
+
+    test('refuse un intent sur une commande sans article et ne contacte pas Stripe', async () => {
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: 'user-1', payment_mode: 'stripe_eur', payment_status: 'pending' }] });
+      mockDbQuery.mockResolvedValueOnce({ rows: [] });
+      const res = await request(buildApp()).post('/api/payments/stripe/intent').send({ order_reference: 'KOM-001' });
+      expect(res.status).toBe(409);
+      expect(res.body.reason).toBe('ORDER_ITEMS_REQUIRED');
+      expect(mockCreateStripeIntent).not.toHaveBeenCalled();
     });
 
     test('400 si la commande n\'utilise pas Stripe', async () => {
@@ -182,6 +192,7 @@ describe('routes/payments', () => {
 
     test('délègue à createStripeIntent et renvoie le résultat', async () => {
       mockDbQuery.mockResolvedValueOnce({ rows: [{ id: 'o1', user_id: 'user-1', payment_mode: 'stripe_eur', payment_status: 'pending' }] });
+      mockDbQuery.mockResolvedValueOnce({ rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] });
       mockCreateStripeIntent.mockResolvedValueOnce({ client_secret: 'sec_ok', amount_eur: '10.00' });
       const res = await request(buildApp()).post('/api/payments/stripe/intent').send({ order_reference: 'KOM-001' });
       expect(res.status).toBe(200);

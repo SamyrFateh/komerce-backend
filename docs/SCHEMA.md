@@ -1123,3 +1123,25 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 Colonnes ajoutées (intended_migration_schema, nullables) : `international_shipments.planned_departure_at` (départ prévu saisi par Direction Hub/admin au stade `hub_ready`, audité par l'événement `planned_departure_set`) et `suppliers.hub_transit_hours` (délai fournisseur→Hub propre au fournisseur ; défaut dans `business_rules` PURCHASING_SUPPLIER_TO_HUB_DEFAULT_HOURS, marge Hub PURCHASING_HUB_MARGIN_HOURS). La migration étend aussi les contraintes `international_shipment_events` avec l'événement `planned_departure_set` (sans preuve exigée).
 <!-- /schema-pending -->
+
+
+### Continuité des offres fournisseurs (migration 469, schéma visé non attesté live)
+
+<!-- schema-pending
+object: supplier_offer_continuity_policies
+kind: table
+migration: 469
+section: ### 4.10 Sourcing et fournisseurs
+role: Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz.
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+<!-- schema-pending
+object: supplier_offer_continuity_approvals
+kind: table
+migration: 469
+section: ### 4.10 Sourcing et fournisseurs
+role: Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC).
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+
+Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.

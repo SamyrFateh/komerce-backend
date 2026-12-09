@@ -1296,7 +1296,7 @@
 .kmc-hub-scanner-last.is-error{border-color:#d6a64b;background:#fff8e9}
 .kmc-hub-scanner-dock{position:static;display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;max-width:100%;box-sizing:border-box;width:fit-content;margin:0 0 12px auto;padding:8px 10px 8px 14px;border:1px solid #dbe4eb;border-radius:8px;background:#fff}
 /* A visible inline scanner is authoritative for presentation. Keep the existing fallback when the inline panel is hidden. */
-.kmc-hub-scanner:not([hidden]) + .kmc-hub-scanner-dock{display:none!important}
+.kmc-hub-scanner:not([hidden]) + .kmc-hub-scanner-dock{display:none}
 .kmc-hub-scanner{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
 .kmc-hub-scanner :is(button,input):focus-visible,.kmc-hub-scanner-dock button:focus-visible{outline:2px solid var(--kmc-brand-gold-strong,#1d5cd6);outline-offset:2px}
 @media(max-width:760px){.kmc-hub-scanner-controls{width:100%}.kmc-hub-scanner :is(button,input),.kmc-hub-scanner-dock button{min-height:44px}}
@@ -1306,7 +1306,7 @@
 .kmc-hub-po-visual .kmc-hub-po-v8-board[hidden],.kmc-hub-po-visual .kmc-hub-po-v8-chrome [hidden]{display:none}
 .kmc-hub-app.is-v42-chrome{position:relative}
 .kmc-hub-app.is-v42-chrome>.kmc-hub-focus-toggle{position:absolute;top:2px;right:4px;z-index:5;min-height:30px;padding:0 10px;font-size:12px;background:transparent;border:1px solid #cbd7e1;border-bottom-width:1px;box-shadow:none;border-radius:7px;color:#62768a}
-.kmc-hub-scanner[hidden]{display:none!important}
+.kmc-hub-scanner[hidden][hidden]{display:none}
 
 /* Phase D / V42 — poste Transitaire : vue partenaire. */
 .kmc-transit-v42{min-width:0}

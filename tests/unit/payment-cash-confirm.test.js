@@ -23,10 +23,15 @@ const { makeClient: makeBaseClient } = require('../integration/test-harness/mock
 // Les tests de façade ne consomment pas une entrée de script DB pour le nouveau
 // journal cash_collections ajouté au chemin référence ; la boundary elle-même a
 // sa suite dédiée. On conserve néanmoins l'appel dans client.calls.
-function makeClient(script = []) {
+function makeClient(script = [], { qualifiedItems = { rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] } } = {}) {
   const client = makeBaseClient(script);
   const baseQuery = client.query;
   client.query = jest.fn(async (sql, params = []) => {
+    // Stock déjà acquis : la garde lit ses vraies données.
+    if (/SELECT product_id,sku_id AS _resolved_sku_id,quantity,fulfillment_source AS _fulfillment_source/i.test(String(sql))) {
+      client.calls.push({ sql, params });
+      return qualifiedItems;
+    }
     if (/INSERT\s+INTO\s+cash_collections/i.test(String(sql))) {
       client.calls.push({ sql, params });
       return { rows: [], rowCount: 1 };
@@ -159,6 +164,18 @@ describe('confirmCashByReference', () => {
 
     expect(result.status).toBe(403);
     expect(result.body.error).toMatch(/Configuration agent incomplète/);
+  });
+
+  test('refuse un encaissement sans article avant tout visa et sans cycle paiement', async () => {
+    const client = makeClient([{ rows: [ORDER] }], { qualifiedItems: { rows: [] } });
+    const result = await confirmCashByReference({
+      cashRefCode: 'CASH-001', actor: { id: 1, role: 'admin' }, triggerPurchasing, db: makeDb(client),
+    });
+    expect(result.status).toBe(409);
+    expect(mockPrepareCashConfirmation).not.toHaveBeenCalled();
+    expect(mockConfirmPaymentCycle).not.toHaveBeenCalled();
+    const { expectTransactionRolledBack } = require('../integration/test-harness/mock-db');
+    expectTransactionRolledBack(client);
   });
 
   test('202 au premier visa DUAL sans exécuter le cycle paiement', async () => {

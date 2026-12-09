@@ -64,7 +64,7 @@
     }
     // Droits d'écriture des achats : lus du serveur (GET /api/hub/administration -> viewer_grants), jamais figés ; null = non lus (le serveur tranche et son refus s'affiche tel quel).
     const $g = $adm && $adm.viewer_grants ? $adm.viewer_grants : null;
-    const rights = { po: $caps.role === 'admin' || $caps.role === 'agent_hub', commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
+    const rights = { po: $caps.role === 'admin' || ($caps.role === 'agent_hub' && $g?.purchase_commitment === true), commitment: $g ? $g.purchase_commitment === true : null, payment: $g ? $g.supplier_payment === true : null };
     return { canWrite: CONSULT[$caps.role] === false, rights, markets: [...new Set(($caps.markets || []).map($m => $m.market_code))].sort(), pos, boxes, fillable, shipments, anomalyLines };
   }
   const BOARD_READERS=Object.freeze(['agent_relais','finance','sourcing','support']);
