@@ -58,7 +58,7 @@ const FORBIDDEN_SQL_LIST = FORBIDDEN_SKU_PROVIDERS.map((p) => `'${p}'`).join(', 
  * (provider NULL : produit sans SKU exact),
  * provider non interdit. `excludeSql` retire un fournisseur/une association (simulation de désactivation).
  */
-function eligibleSourceFromWhereSql({ productSql, providerSql = 'NULL', excludeSql = null }) {
+function eligibleSourceFromWhereSql({ productSql, providerSql = 'NULL', excludeSql = null, identitySql = null, requiredSupplierSql = null }) {
   return `
     FROM product_suppliers ps
     JOIN suppliers s ON s.id = ps.supplier_id
@@ -68,6 +68,8 @@ function eligibleSourceFromWhereSql({ productSql, providerSql = 'NULL', excludeS
      AND (s.owner_scope IS NULL OR s.system_key = 'central_hub')
      AND ((${providerSql}) IS NULL OR lower(s.platform) = lower(${providerSql}))
      AND lower(COALESCE(${providerSql}, '')) NOT IN (${FORBIDDEN_SQL_LIST})
+     ${requiredSupplierSql ? `AND s.id::text = (${requiredSupplierSql}) AND s.system_key IS DISTINCT FROM 'central_hub'` : ''}
+     ${identitySql ? `AND (lower(COALESCE(${providerSql}, '')) NOT IN ('local','whatsapp') OR (s.system_key IS DISTINCT FROM 'central_hub' AND s.id::text = (${identitySql}->'payload'->>'supplier_id')))` : ''}
      ${excludeSql ? `AND NOT (${excludeSql})` : ''}`;
 }
 
@@ -83,6 +85,7 @@ function skuSourceResolvedSql(skuAlias) {
     OR ${hasEligibleSourceSql({
       productSql: `${skuAlias}.product_id`,
       providerSql: `${skuAlias}.supplier_order_identity->>'provider'`,
+      identitySql: `${skuAlias}.supplier_order_identity`,
     })}
   )`;
 }
@@ -91,17 +94,20 @@ function skuSourceResolvedSql(skuAlias) {
  * Résolution unique. Retourne { status, mapping, candidates }.
  * Plus haute priorité (plus petit nombre) ; égalité en tête = AMBIGUOUS (refus, jamais de choix arbitraire).
  */
-async function resolveSupplierSource(client, { productId, provider = null, assignedSupplierId = null }) {
+async function resolveSupplierSource(client, { productId, provider = null, assignedSupplierId = null, requiredSupplierId = null }) {
   if (provider && isForbiddenSkuProvider(provider)) {
     return { status: SOURCE_STATUS.FORBIDDEN_PROVIDER, mapping: null, candidates: [] };
   }
+  if (requiredSupplierId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requiredSupplierId)) {
+    return { status: SOURCE_STATUS.UNRESOLVED, mapping: null, candidates: [] };
+  }
   const { rows } = await client.query(`
-    SELECT ps.*, s.name AS supplier_name, s.platform, s.auto_order, s.contact_phone,
+    SELECT ps.*, s.name AS supplier_name, s.system_key, s.platform, s.auto_order, s.contact_phone,
            s.account_id, s.api_key_enc, s.api_secret_enc, s.lead_time_days
-    ${eligibleSourceFromWhereSql({ productSql: '$1::uuid', providerSql: '$2::text' })}
-    ORDER BY ps.priority ASC, ps.created_at ASC, ps.id ASC`, [productId, provider]);
+    ${eligibleSourceFromWhereSql({ productSql: '$1::uuid', providerSql: '$2::text', requiredSupplierSql: requiredSupplierId !== null ? '$3::text' : null })}
+    ORDER BY ps.priority ASC, ps.created_at ASC, ps.id ASC`, requiredSupplierId !== null ? [productId, provider, requiredSupplierId.toLowerCase()] : [productId, provider]);
   if (!rows.length) {
-    if (!assignedSupplierId) return { status: SOURCE_STATUS.UNRESOLVED, mapping: null, candidates: [] };
+    if (requiredSupplierId !== null || !assignedSupplierId) return { status: SOURCE_STATUS.UNRESOLVED, mapping: null, candidates: [] };
     const { rows: [assigned] } = await client.query(`
       SELECT NULL::uuid AS id, s.id AS supplier_id,
              s.name AS supplier_name, s.platform, s.auto_order, s.system_key,

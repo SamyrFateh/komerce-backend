@@ -20,6 +20,7 @@ const {
   createUser,
   createTestRelais,
   createPendingOrder,
+  createLegacyProduct,
   cleanup,
   cleanupBusinessFixtures,
 } = require('../integration/test-harness/seed-helpers.EXTENDED');
@@ -106,6 +107,20 @@ describeE2E('Stripe P3 — public intent API + DB persistence', ({ db }) => {
       metadata: { ...payload.metadata },
     }));
 
+    // Une commande sans article doit rester impayable : aucun appel PSP.
+    const empty = await request(app)
+      .post('/api/payments/stripe/intent')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ order_reference: order.reference });
+    expect(empty.status).toBe(409);
+    expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
+    expect(mockStripeClient.paymentIntents.retrieve).not.toHaveBeenCalled();
+    const { rows: [unpaid] } = await db.query('SELECT stripe_payment_id FROM orders WHERE id=$1', [order.id]);
+    expect(unpaid.stripe_payment_id).toBeNull();
+
+    // Fixture commerciale existante en stock local : pas d'achat fournisseur à engager.
+    const product = await createLegacyProduct({ price_kmf: 24500, price_eur: 49.90, stock: 5 });
+    await db.query("INSERT INTO order_items(order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,1,24500,'LOCAL_STOCK')", [order.id, product.id]);
     const first = await request(app)
       .post('/api/payments/stripe/intent')
       .set('Authorization', `Bearer ${token}`)

@@ -3017,19 +3017,6 @@
       'Ouvrir un dossier, signaler une anomalie ou attester séparément la reprise physique. Aucun paiement automatique.');
     slot.setAttribute('data-relay-return-requests', '');
 
-    // The V44 srcdoc sandbox intentionally disallows native form submission.
-    // Reuse the same validated action on explicit button activation; no sandbox expansion.
-    const embedded = context.embedded === true;
-    function bindSubmit(form, button, handler) {
-      form.addEventListener('submit', handler);
-      if (embedded) {
-        button.type = 'button';
-        button.addEventListener('click', event => {
-          if (!button.disabled && form.reportValidity()) return handler(event);
-        });
-      }
-    }
-
     const notice = text(doc, 'p', 'kmc-workspace-note',
       'La reprise est une preuve de dépôt, pas une décision de remboursement. Les articles repris restent isolés de la vente.');
     slot.appendChild(notice);
@@ -3046,7 +3033,10 @@
     reference.setAttribute('data-relay-return-reference', '');
     searchForm.appendChild(reference);
     const lookup = text(doc, 'button', 'kmc-workspace-action', 'Rechercher');
-    lookup.type = 'submit';
+    // KOMERCE_SAV_EMBEDDED_LOOKUP: V44 is sandboxed without native form submission.
+    const embeddedLookup = context.embedded === true;
+    lookup.type = embeddedLookup ? 'button' : 'submit';
+    lookup.setAttribute('data-relay-return-search', '');
     searchForm.appendChild(lookup);
     slot.appendChild(searchForm);
 
@@ -3084,7 +3074,8 @@
     note.placeholder = 'Commentaire complémentaire (obligatoire pour Autre)';
     note.setAttribute('aria-label', 'Commentaire SAV');
     const create = text(doc, 'button', 'kmc-workspace-action', 'Ouvrir le dossier SAV');
-    create.type = 'submit';
+    // KOMERCE_SAV_EMBEDDED_WRITES: explicit gestures in sandbox, native validity preserved.
+    create.type = embeddedLookup ? 'button' : 'submit';
     create.setAttribute('data-relay-return-submit', '');
     for (const [caption, control] of [
       ['Article', product], ['Quantité', qty], ['Motif', reason], ['Commentaire', note],
@@ -3155,7 +3146,7 @@
       intake.appendChild(label);
     }
     const intakeSubmit = text(doc, 'button', 'kmc-workspace-action', 'Confirmer la réception');
-    intakeSubmit.type = 'submit';
+    intakeSubmit.type = embeddedLookup ? 'button' : 'submit';
     intakeSubmit.setAttribute('data-relay-intake-submit', '');
     intake.appendChild(intakeSubmit);
     slot.appendChild(intake);
@@ -3211,8 +3202,9 @@
       } catch (error) { result.textContent = 'Liste SAV indisponible : ' + error.message; }
     }
 
-    bindSubmit(intake, intakeSubmit, async event => {
+    const runIntake = async event => {
       event.preventDefault();
+      if (intakeSubmit.disabled) return;
       if (!intakeRequest.value) return;
       const evidence = intakeNote.value.trim();
       if (evidence.length < 10) {
@@ -3241,10 +3233,15 @@
       } finally {
         intakeSubmit.disabled = false;
       }
+    };
+    intake.addEventListener('submit', runIntake);
+    if (embeddedLookup) intakeSubmit.addEventListener('click', event => {
+      if (!intakeSubmit.disabled && intake.reportValidity()) void runIntake(event);
     });
 
-    bindSubmit(searchForm, lookup, async event => {
+    const runLookup = async event => {
       event.preventDefault();
+      if (lookup.disabled) return;
       selection.hidden = true;
       order = null;
       items = [];
@@ -3271,7 +3268,18 @@
         }
       } catch (error) { result.textContent = error.message; }
       finally { lookup.disabled = false; }
-    });
+    };
+    searchForm.addEventListener('submit', runLookup);
+    if (embeddedLookup) {
+      const activateLookup = event => {
+        event.preventDefault();
+        if (!lookup.disabled && reference.reportValidity()) void runLookup(event);
+      };
+      lookup.addEventListener('click', activateLookup);
+      reference.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) activateLookup(event);
+      });
+    }
 
     remark.addEventListener('click', async () => {
       const chosen = items.find(item => item.id === product.value);
@@ -3296,8 +3304,9 @@
       } finally { remark.disabled = false; }
     });
 
-    bindSubmit(selection, create, async event => {
+    const runCreate = async event => {
       event.preventDefault();
+      if (create.disabled) return;
       const chosen = items.find(item => item.id === product.value);
       if (!order || !chosen) return;
       const count = Number(qty.value);
@@ -3325,6 +3334,10 @@
         await loadRequests();
       } catch (error) { result.textContent = error.message; }
       finally { create.disabled = false; }
+    };
+    selection.addEventListener('submit', runCreate);
+    if (embeddedLookup) create.addEventListener('click', event => {
+      if (!create.disabled && selection.reportValidity()) void runCreate(event);
     });
 
     loadRequests().catch(() => {});

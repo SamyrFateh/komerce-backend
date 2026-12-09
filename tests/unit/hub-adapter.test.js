@@ -59,10 +59,10 @@ describe('droits d\'autorisation lus du serveur (jamais figés)', () => {
     let V = V42(); let s = await withAdm(caps('agent_hub', ['hub']), g(true, false), V);
     expect(s._hub.rights).toEqual({ po: true, commitment: true, payment: false }); expect(V.load.mock.calls[0][1].actors.agent_hub).toBe('direction');
     V = V42(); s = await withAdm(caps('agent_hub', ['hub']), g(false, false), V);
-    expect(s._hub.rights).toEqual({ po: true, commitment: false, payment: false }); expect(V.load.mock.calls[0][1].actors.agent_hub).toBe('amina');
+    expect(s._hub.rights).toEqual({ po: false, commitment: false, payment: false }); expect(V.load.mock.calls[0][1].actors.agent_hub).toBe('amina');
     V = V42(); s = await withAdm(caps('admin', ['hub']), g(false, false), V);
     expect(s._hub.rights.po).toBe(true); expect(V.load.mock.calls[0][1].actors.admin).toBe('direction');
-    s = await withAdm(caps('agent_hub', ['hub']), new Error('500'), V42()); expect(s._hub.rights).toEqual({ po: true, commitment: null, payment: null });
+    s = await withAdm(caps('agent_hub', ['hub']), new Error('500'), V42()); expect(s._hub.rights).toEqual({ po: false, commitment: null, payment: null });
     s = await withAdm(caps('market_operator', ['hub']), g(true, true), V42()); expect(s._hub.rights.po).toBe(false);
   });
   test('contrat : la lecture existante expose viewer_grants (service et route)', () => {

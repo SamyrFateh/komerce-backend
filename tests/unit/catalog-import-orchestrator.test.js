@@ -85,9 +85,10 @@ function makeV2Product(overrides = {}) {
 describe('importCatalog', () => {
   beforeEach(() => {
     pricingEngine.loadGlobalConfig.mockResolvedValue(CONFIG);
+    centralHubSupplier.resolveCatalogSupplier.mockReset();
     centralHubSupplier.resolveCatalogSupplier.mockResolvedValue({
-      id: 'central-hub-id', name: 'Fournisseur central Hub', platform: 'local',
-      owner_scope: 'hub', system_key: 'central_hub', auto_order: false,
+      id: '11111111-1111-4111-8111-111111111111', name: 'Acme', platform: 'local',
+      owner_scope: null, system_key: null, auto_order: false,
       is_active: true, deleted_at: null,
     });
     require('../../utils/rules').invalidateCache();
@@ -95,7 +96,7 @@ describe('importCatalog', () => {
 
   // ── Validation ──────────────────────────────────────────────────────────
 
-  test('une saisie manuelle sans vendeur connu se rattache au fournisseur central Hub', async () => {
+  test('refuse le Hub comme fournisseur commercial avant le dispatch', async () => {
     jest.clearAllMocks();
     centralHubSupplier.resolveCatalogSupplier.mockResolvedValue({
       id: 'central-hub-id', name: 'Fournisseur central Hub', platform: 'local',
@@ -108,19 +109,30 @@ describe('importCatalog', () => {
     expect(centralHubSupplier.resolveCatalogSupplier).toHaveBeenCalledWith(db, {
       supplierId: '11111111-1111-4111-8111-111111111111', supplierName: '',
     });
-    expect(result.status).toBe(400);
-    expect(result.body.error).toMatch(/Aucun produit valide/);
-    expect(dispatch.mock.calls[0][0]).toMatchObject({ manual_source_kind: 'central_hub_manual' });
+    expect(result).toMatchObject({ status: 422, body: { code: 'CATALOG_REAL_SUPPLIER_REQUIRED' } });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(db.query).not.toHaveBeenCalled();
   });
 
-  test('un CSV sans vendeur connu est rattaché au Fournisseur central Hub', async () => {
-    const dispatch = jest.fn().mockRejectedValue(new Error('CSV absent'));
+  test('refuse un CSV sans référence du vendeur avant toute écriture', async () => {
+    jest.clearAllMocks();
+    const dispatch = jest.fn();
     const result = await importCatalog({ source_type: 'csv' }, 1, dispatch);
+    expect(result).toMatchObject({ status: 422, body: { code: 'CATALOG_REAL_SUPPLIER_REQUIRED' } });
+    expect(centralHubSupplier.resolveCatalogSupplier).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('un import manuel utilise la fiche du vendeur réel, jamais une identité Hub injectée', async () => {
+    const dispatch = jest.fn().mockResolvedValue({ products: [], invalid: [] });
+    const result = await importCatalog({ supplier_name: 'Acme', source_type: 'manual', manual_source_kind: 'central_hub_manual' }, 1, dispatch);
     expect(result.status).toBe(400);
-    expect(result.body.error).toBe('CSV absent');
-    expect(centralHubSupplier.resolveCatalogSupplier).toHaveBeenCalledWith(db, {
-      supplierId: null, supplierName: '',
-    });
+    expect(result.body.error).toMatch(/Aucun produit valide/);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      supplier_id: '11111111-1111-4111-8111-111111111111', supplier_name: 'Acme',
+    }));
+    expect(dispatch.mock.calls[0][0]).not.toHaveProperty('manual_source_kind');
   });
 
   test('rejette un source_type inconnu', async () => {
@@ -835,6 +847,12 @@ describe('importCatalog — événements par produit (télémétrie best-effort)
   beforeEach(() => {
     jest.clearAllMocks();
     pricingEngine.loadGlobalConfig.mockResolvedValue(CONFIG);
+    centralHubSupplier.resolveCatalogSupplier.mockReset();
+    centralHubSupplier.resolveCatalogSupplier.mockResolvedValue({
+      id: '11111111-1111-4111-8111-111111111111', name: 'Acme', platform: 'local',
+      owner_scope: null, system_key: null, auto_order: false,
+      is_active: true, deleted_at: null,
+    });
     require('../../utils/rules').invalidateCache();
   });
   afterEach(() => jest.restoreAllMocks());

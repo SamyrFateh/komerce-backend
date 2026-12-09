@@ -89,6 +89,7 @@ module.exports = {
       'middleware/require-sourcing-global-authority.js',
     ],
     migrations: [
+      'migrations/469_qualified_supplier_offer_continuity.sql',
       'migrations/041_sourcing_candidates.sql',
       'migrations/076_sourcing_candidates_unique.sql',
       'migrations/088_sourcing_standalone_fixes.sql',
@@ -116,6 +117,11 @@ module.exports = {
       'scripts/sourcing-source-autopilot.js',
     ],
     services: [
+      'services/sourcing-offer-continuity.js',
+      'services/sourcing-qualified-continuity-alerts.js',
+      'services/sourcing-qualified-continuity-read.js',
+      'services/sourcing-qualified-continuity-worklist.js',
+      'services/sourcing-qualified-continuity-write.js',
       'services/supplier-commercial-category-mapping.js',
       'services/sourcing-candidate-import-service.js',
       'services/sourcing-observation-shadow-plan.js',
@@ -156,6 +162,7 @@ module.exports = {
       'routes/admin-sourcing-workspace.js',
     ],
     tests: [
+      'tests/unit/sourcing-offer-continuity.test.js',
       'tests/unit/sourcing-scanner.test.js',
       'tests/unit/sourcing-candidate-enrichment-mode.test.js',
       'tests/integration/sourcing-candidate-arbitration-real-db.test.js',
@@ -223,6 +230,8 @@ module.exports = {
 
   db: {
     tables: [
+      'supplier_offer_continuity_policies: RW!',
+      'supplier_offer_continuity_approvals: RW!',
       'sourcing_candidates: RW!',
       'sourcing_candidate_events: RW!',
       'sourcing_sources: RW!',
@@ -318,6 +327,8 @@ module.exports = {
       { fn: 'collectCatalogProductReadCutoverTrial', file: 'services/catalog-product-read-cutover-trial.js' },
     ],
     consumes: [
+      'notifications (émission et synchronisation des alertes de continuité qualifiée via utils/alerts.js)',
+      'supplier-connectivity (validation de l’identité fournisseur canonique lors des lectures et approbations de continuité)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',
       'catalog (connecteurs fournisseur, catalog-import-orchestrator, catalog-enrichment, ' +
         'supplier-catalog-scanner pour le scan pricing, catalog-candidate-product-service pour créer le brouillon products, ' +

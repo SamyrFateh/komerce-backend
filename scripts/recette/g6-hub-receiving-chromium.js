@@ -77,7 +77,26 @@ async function physical(reference){
  const r=await db.query('SELECT id,reference,unit_type::text unit_type,state::text state FROM hub_physical_units WHERE reference=$1',[reference]);
  return r.rows;
 }
-// M01/KM is certified against the frozen V44, never the legacy Hub page.
+async function fillV44ReceiptQuantity(page,panel,quantity){
+ check(Number.isSafeInteger(quantity)&&quantity>0,'G6_RECEIPT_V44_QUANTITY_INVALID');
+ const row=panel.locator('[data-quality-row="0"]');
+ check(await row.count()===1,'G6_RECEIPT_V44_UI_LINE_COUNT');
+ if(quantity===1){
+  const radio=row.locator('input[value="good"]');
+  check(await radio.count()===1,'G6_RECEIPT_V44_SINGLE_QUALITY_CONTROL');
+  await humanCheck(page,radio);
+  check(await radio.isChecked(),'G6_RECEIPT_V44_SINGLE_QUALITY_DRIFT');
+ }else{
+  const good=row.locator('[data-quality-good]'),bad=row.locator('[data-quality-bad]');
+  const confirmed=panel.locator('[data-quality-proof="0"] [data-quality-confirmed]');
+  check(await good.count()===1&&await bad.count()===1&&await confirmed.count()===1,'G6_RECEIPT_V44_MULTI_QUALITY_CONTROL');
+  await humanFill(page,good,String(quantity));
+  await humanFill(page,bad,'0');
+  await humanCheck(page,confirmed);
+  check(await good.inputValue()===String(quantity)&&await bad.inputValue()==='0'&&await confirmed.isChecked(),'G6_RECEIPT_V44_MULTI_QUALITY_DRIFT');
+ }
+}
+// M01/M06 is exercised against frozen V44, never the legacy Hub page.
 async function openV44Receipt(page,before,proof,reference,{quantity=1,onPreflight=()=>{}}={}){
  check(Number.isSafeInteger(quantity)&&quantity>0,'G6_RECEIPT_V44_QUANTITY_INVALID');
  const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
@@ -123,7 +142,7 @@ async function openV44Receipt(page,before,proof,reference,{quantity=1,onPrefligh
  await button.waitFor({state:'visible',timeout:25000});
  check(await panel.locator('[data-quality-row]').count()===1,'G6_RECEIPT_V44_UI_LINE_COUNT');
  await humanFill(page,panel.locator('[data-quality-reference]'),reference);
- await humanCheck(page,panel.locator('[data-quality-row="0"] input[value="good"]'));
+ await fillV44ReceiptQuantity(page,panel,quantity);
  await humanSelect(page,panel.locator('[data-quality-mode]'),'MANUAL');
  await humanFill(page,panel.locator('[data-quality-code]'),proof);
  await humanCheck(page,panel.locator('[data-quality-physical]'));

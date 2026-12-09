@@ -141,8 +141,8 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
     order: { reference: ref }, items: [{ id: 'item-1', product_name: 'Article test', remaining_returnable: 1 }],
   } }));
   const frame = page.frameLocator('#integrated-host iframe');
+  await frame.getByRole('button', { name: 'Retours & SAV', exact: true }).click();
   const sav = frame.locator('[data-v44-relay-sav]');
-  await sav.locator('summary').click();
   const root = sav.locator('[data-relay-return-requests]');
   const create = root.locator('[data-relay-return-create]');
   const intake = root.locator('[data-relay-return-intake]');

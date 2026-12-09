@@ -8,15 +8,8 @@ const {adjustStock}=require('../../services/product-stock-service');
 
 const ROOT=path.join(__dirname,'../..');
 describe('M03 — source manual Hub sold on order',()=>{
- test('source contract requires exact manual SKU, stock zero, active Hub and imported candidate',()=>{
-   const sql=centralHubOnOrderSql('product','unit');
-   expect(sql).toContain("unit.source='MANUAL'");
-   expect(sql).toContain('unit.stock=0');
-   expect(sql).toContain('unit.supplier_order_identity IS NULL');
-   expect(sql).toContain("hub.system_key='central_hub'");
-   expect(sql).toContain("hub_sc.state='imported_to_catalog'");
-   expect(sql).toContain("hub_sc.normalized_source_contract->>'source_kind'='central_hub_manual'");
-   expect(sql).toContain('hub_sc.supplier_id=product.procurement_supplier_id');
+ test('legacy unidentified central Hub stock-zero promise is retired',()=>{
+   expect(centralHubOnOrderSql('product','unit')).toBe('(FALSE)');
    expect(()=>centralHubOnOrderSql('p); DROP TABLE orders;--','k')).toThrow('CENTRAL_HUB_SQL_ALIAS_INVALID');
  });
  test('checkout authority refuses unverified or absent SKU',async()=>{
@@ -25,17 +18,16 @@ describe('M03 — source manual Hub sold on order',()=>{
    expect(await isCentralHubOnOrderSku(db,'p',null)).toBe(false);
    expect(db.query).toHaveBeenCalledTimes(1);
  });
- test('only a true database verdict qualifies, with bound product and SKU ids',async()=>{
-   const db={query:jest.fn().mockResolvedValue({rows:[{eligible:true}]})};
-   expect(await isCentralHubOnOrderSku(db,'p-hub','sku-manual')).toBe(true);
+ test('checkout asks the database for the retired predicate with bound ids',async()=>{
+   const db={query:jest.fn().mockResolvedValue({rows:[{eligible:false}]})};
+   expect(await isCentralHubOnOrderSku(db,'p-hub','sku-manual')).toBe(false);
+   expect(db.query.mock.calls[0][0]).toContain('SELECT (FALSE) AS eligible');
    expect(db.query.mock.calls[0][1]).toEqual(['p-hub','sku-manual']);
  });
- test('public catalog allows verified Hub zero-stock SKU without relaxing third-party stock',()=>{
+ test('public catalog preserves the positive-stock and unsafe-SKU guards',()=>{
    const sql=sellableCatalogUnitSql('p');
    expect(sql).toContain('sellable_sku.stock > 0');
-   expect(sql).toContain('sellable_sku.stock=0');
-   expect(sql).toContain("sellable_sku.source='MANUAL'");
-   expect(sql).toContain("hub.system_key='central_hub'");
+   expect(sql).toContain('(FALSE)');
    expect(sql).toContain('unsafe_sku.stock > 0');
  });
  test('stock writer never debits or restores a flagged on-order import',async()=>{

@@ -22,6 +22,14 @@ describeDb('runner Hub V1 — marché et arrêt à l’étape N', () => {
     expect(report.verdict).toBe('PARTIAL_STOP_AFTER_STEP_PASS');
     expect(report.steps.map((s) => s.status)).toEqual(['PASS', 'PASS']);
     expect(report.checks.all_13_steps_pass).toBe(false);
+    const approved = await db.query(`SELECT a.supplier_id, a.product_sku_id, o.normalized, o.principal_ref
+      FROM supplier_offer_continuity_approvals a JOIN sourcing_observations o ON o.observation_id=a.observation_id
+      WHERE a.product_sku_id=ANY($1::uuid[])`, [[report.fixture.skus.A, report.fixture.skus.B]]);
+    expect(approved.rows).toHaveLength(2);
+    for (const row of approved.rows) {
+      expect(row.normalized.supplier_order_identity.payload.supplier_id).toBe(row.supplier_id);
+      expect(row.principal_ref).toContain(run);
+    }
     const { rows } = await db.query('SELECT count(*)::int AS n FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id JOIN orders o ON o.id=oi.order_id WHERE o.reference LIKE $1', [`E2E-HUB-V1-${run}-%`]);
     expect(rows[0].n).toBe(0); // aucune préparation PO : réservée à l'UI
   });
