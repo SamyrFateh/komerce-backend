@@ -36,21 +36,73 @@ function sameOptions(a, b) {
   const kx = Object.keys(x).sort(), ky = Object.keys(y).sort();
   return kx.length === ky.length && kx.every((key, i) => key === ky[i] && x[key] === y[key]);
 }
-function inspectOne(media, review, { runtime = process.env.KOMERCE_ENV } = {}) {
+// Read-only replay of EXISTING staging automation evidence in a dedicated local
+// test database. No review writer or deployment is enabled by this opt-in.
+// The SQL predicate also checks the actual PostgreSQL endpoint and TEST lineage.
+// Configuration is server-owned; HTTP inputs cannot select this environment.
+function localVisualReplayTarget(env = process.env) {
+  if (env.NODE_ENV !== 'test' || env.KOMERCE_ENV !== 'test' ||
+      env.KOMERCE_LOCAL_VISUAL_REPLAY !== '1' ||
+      env.KOMERCE_DISABLE_CRONS !== 'true' ||
+      env.KOMERCE_SKIP_STARTUP_MIGRATIONS !== 'true' ||
+      env.KOMERCE_SKIP_BOOT_ENSURE !== 'true' ||
+      Object.keys(env).some(key => key.startsWith('RAILWAY_') && env[key])) return null;
+  try {
+    const database = new URL(env.DATABASE_URL);
+    const frontend = new URL(env.FRONTEND_URL);
+    const databaseName = database.pathname.slice(1);
+    if (!['postgres:', 'postgresql:'].includes(database.protocol) ||
+        database.hostname !== '127.0.0.1' || !database.port ||
+        !/^komerce_[a-z0-9_]+_test$/.test(databaseName) ||
+        database.search || database.hash ||
+        frontend.protocol !== 'http:' || frontend.hostname !== '127.0.0.1' ||
+        !frontend.port || frontend.username || frontend.password ||
+        frontend.pathname !== '/' || frontend.search || frontend.hash) return null;
+    return { databaseName, port: Number(database.port) };
+  } catch {
+    return null;
+  }
+}
+
+function localVisualReplaySql(productIdColumn, env = process.env) {
+  if (!/^[a-z_][a-z0-9_]*\.(id|product_id)$/i.test(productIdColumn)) {
+    throw new Error('LOCAL_VISUAL_REPLAY_INVALID_PRODUCT_COLUMN');
+  }
+  const target = localVisualReplayTarget(env);
+  if (!target) return 'FALSE';
+  // Only a positively identified TEST candidate in the actual loopback test DB.
+  // Never let an automation record qualify a normal sourcing candidate.
+  return `COALESCE((
+    current_database() = '${target.databaseName}'
+    AND inet_server_addr() = '127.0.0.1'::inet
+    AND inet_server_port() = ${target.port}
+    AND EXISTS (
+      SELECT 1 FROM sourcing_candidates replay_candidate
+       WHERE replay_candidate.product_id=${productIdColumn}
+         AND replay_candidate.state='imported_to_catalog'
+         AND UPPER(replay_candidate.scan_result->>'sourcing_decision')='TEST'
+    )
+  ), FALSE)`;
+}
+
+function inspectOne(media, review, { runtime = process.env.KOMERCE_ENV, localReplayEligible = false } = {}) {
   const sourceId = media?.supplier_media_id ?? media?.source_media_id;
   const result = { source_media_id: sourceId || null, state: STATES.NOT_INSPECTED, ready: false };
   if (!nonempty(sourceId) || !nonempty(media?.url) || !/^https:\/\//i.test(media.url)) {
     return { ...result, state: STATES.BLOCKED_UNREADABLE_OR_UNSUPPORTED, reason: 'SOURCE_MEDIA_IDENTITY_OR_URL_MISSING' };
   }
   if (!review) return { ...result, reason: 'VISUAL_REVIEW_MISSING' };
-  // Automated staging evidence is deliberately NOT a human signature. It is
-  // unusable if the same data is ever read outside the explicit staging runtime.
+  // Automation is never a human signature. Only the explicit staging runtime
+  // or a DB-proven local TEST replay may consume a persisted automation proof.
   if (String(review.reviewed_by || '').startsWith('automation:github-actions:')) {
-    if (runtime !== 'staging' || !/^automation:github-actions:\d{5,20}:[0-9a-f-]{36}$/i.test(review.reviewed_by)) {
+    const localReplay = runtime === 'test' && localReplayEligible === true &&
+      localVisualReplayTarget() !== null;
+    if ((runtime !== 'staging' && !localReplay) || !/^automation:github-actions:\d{5,20}:[0-9a-f-]{36}$/i.test(review.reviewed_by)) {
       return { ...result, reason: 'AUTOMATED_REVIEW_STAGING_ONLY' };
     }
     result.execution_mode = 'AUTOMATED_STAGING';
     result.human_attestation = false;
+    if (localReplay) result.replayed_locally = true;
   }
   // Review MUST refer to the same media and exact original URL. A changed supplier
   // image, however subtle, invalidates the review automatically.
@@ -114,4 +166,4 @@ function inspectMediaSet(media, reviews = []) {
   return { ready, code: ready ? 'VISUAL_FR_REVIEWED' : 'VISUAL_FR_REVIEW_PENDING', results };
 }
 
-module.exports = { STATES, inspectOne, inspectMediaSet };
+module.exports = { STATES, inspectOne, inspectMediaSet, localVisualReplayTarget, localVisualReplaySql };
