@@ -4,6 +4,8 @@
 
   window.KomerceV44Relay = function connect(state) {
     const initialMarket = window.frameElement.dataset.hubMarket;
+    if (!state._relay.canScan || !state._relay.relaisId || state._relay.marketCodes.length !== 1 ||
+        state._relay.marketCodes[0] !== initialMarket) throw new Error('Affectation relais indisponible.');
     const session = window.V43RelaySession;
     const nativeRender = render;
     const nativeAction = action;
@@ -57,9 +59,6 @@
     const shipments = () => state._relay.kombox?.markets[initialMarket]?.shipments || [];
     const received = box => box.orders.length > 0 && box.orders.every(order =>
       order.items.length > 0 && order.items.every(item => item.received != null));
-
-    if (!state._relay.canScan || !state._relay.relaisId || state._relay.marketCodes.length !== 1 ||
-        state._relay.marketCodes[0] !== initialMarket) throw new Error('Affectation relais indisponible.');
 
     function pickup() {
       const current = session.view();
