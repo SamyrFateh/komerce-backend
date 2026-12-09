@@ -95,7 +95,7 @@
     };
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
-    v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
+    v43Funds = () => status('Ma caisse', '<div data-v44-relay-cash></div>');
     v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(row.amount))));
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
@@ -134,8 +134,12 @@
     }
 
     render = function () {
+      const previousCash = tab() === 'funds' ? app.querySelector('[data-v44-relay-cash]') : null;
       project();
       nativeRender();
+      const cashRoot = tab() === 'funds' ? app.querySelector('[data-v44-relay-cash]') : null;
+      if (cashRoot && previousCash) cashRoot.replaceWith(previousCash);
+      else if (cashRoot) window.frameElement.dispatchEvent(new window.parent.CustomEvent('v44-relay-cash', {detail:cashRoot,bubbles:true}));
       if (physical()) {
         const nav = app.querySelector('.v43-nav');
         const scanner = app.querySelector('.scannerbar');
@@ -193,6 +197,7 @@
     };
 
     action = (name, id, button) => {
+      if (window.frameElement.dataset.v44CashBusy === 'true') return tell('Une déclaration est en cours.', true);
       if (window.V43HubGestures.has(name)) {
         const order = orders().find(row => row.ref === id);
         if (name === 'v43-confirm-cash' && (tab() !== 'cash' || id !== v43SelectedOrder || !order || order.cashPending !== true || order.paid ||

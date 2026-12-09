@@ -479,7 +479,7 @@
         .map(row => ({ label: `${row.label} · ${DESTINATION_KIND_LABELS[row.kind] || row.kind} (destination finale, ${row.currency})`, body: { destination_id: row.id }, currency: row.currency }));
       const target = pickOne(context, 'À qui remettre ? (numéro)', [...recipients, ...destinations]);
       if (!target) return;
-      const defaultCurrency = target.currency || 'XAF';
+      const defaultCurrency = target.currency || (context.relayDeclarationOnly ? payload.scope.currency : 'XAF');
       const currency = (context.prompt('Devise du montant', defaultCurrency) || '').trim().toUpperCase();
       if (!currency) return;
       const amount = context.prompt(`Montant annoncé (${currency})`);
@@ -937,13 +937,40 @@
     return context.reload();
   }
 
+  // Comptoir relais : aucune revue, réception ou décision centrale dans Ma caisse.
+  // La garde pivot n'est pas une somme locale en XAF/DJF/etc. Ne pas l'afficher comme telle.
+  function renderRelayCash(root, ui, doc, payload, context) {
+    const currency = payload.scope.currency;
+    const custody = payload.custody;
+    const slot = createSection(root, ui, 'Ma garde', 'Une déclaration ne décharge pas le détenteur avant acceptation.', 'relay-cash-holding');
+    const holder = custody.holders.find(row => String(row.holder_id) === String(context.user.id));
+    slot.appendChild(text(doc, 'p', '', currency === 'KMF' ? 'Espèces détenues : ' + formatKmf(payload.summary?.held_kmf) : 'Solde de garde en devise du marché : non projeté.'));
+    if (holder) slot.appendChild(text(doc, 'p', 'muted', [holder.over_ceiling ? 'Plafond dépassé' : '', holder.overdue ? 'Délai dépassé' : ''].filter(Boolean).join(' · ')));
+    renderDepositCreation(root, ui, doc, payload, context);
+    const history = createSection(root, ui, 'Mes remises déclarées', 'État attesté par le serveur.', 'relay-cash-transfers');
+    ui.DataTable.render(history, {
+      columns: [{key:'deposit_ref',label:'Remise'},{key:'recipient',label:'Destinataire'},{key:'amount',label:'Montant annoncé'},{key:'state',label:'État'}],
+      rows: custody.transfers.filter(row => String(row.remitter_id) === String(context.user.id)).map(row => ({
+        deposit_ref: row.deposit_ref, recipient: row.recipient_name || row.destination_label || '—',
+        amount: row.declared_currency === currency && row.declared_amount != null ? new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(row.declared_amount))+' '+currency : 'Non projeté',
+        state: STATE_LABELS[row.state] || row.state,
+      })), emptyText:'Aucune remise déclarée.',
+    });
+    const legacy = createSection(root, ui, 'Remises historiques', 'À régulariser selon la garde canonique.');
+    ui.DataTable.render(legacy, {
+      columns:[{key:'deposit_ref',label:'Référence'},{key:'status',label:'Statut'}],
+      rows:payload.deposits.map(row=>({deposit_ref:row.deposit_ref,status:row.status})), emptyText:'Aucune remise historique.',
+    });
+  }
+
   // Adaptation de présentation : mêmes sections/actions canoniques, sans
   // réintroduire le shell historique ni ses lectures automatiques.
-  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, recoveryOptions, onBusyChange=()=>{}}) {
+  async function mountCustodyActions({root, document:doc, fetch:fetchFn, marketCode, confirm, prompt, onCentralDecision, recoveryOptions, relayDeclarationOnly=false, onBusyChange=()=>{}}) {
+    if(relayDeclarationOnly && !recoveryOptions) throw Error('Reprise persistante requise pour Ma caisse.');
     const url = endpointFor(marketCode);
     const identity={}; root.__cashIdentity=identity;
     const current=()=>root.__cashIdentity===identity&&root.isConnected!==false;
-    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,onCentralDecision,secureCash:true,requiresRecovery:Boolean(recoveryOptions),current,pending:false,blocked:false,actions:{},user:{}};
+    const context={root,document:doc,marketCode,fetch:fetchFn,confirm,prompt,onCentralDecision,secureCash:true,relayDeclarationOnly,requiresRecovery:Boolean(recoveryOptions),current,pending:false,blocked:false,actions:{},user:{}};
     const controls=()=>Array.from(root.querySelectorAll('[data-workspace-action]'));
     context.lock=value=>{
       controls().forEach(b=>{b.disabled=value;});
@@ -973,6 +1000,7 @@
     };
     context.authorizeDeclaration=async(op={})=>{
       const a=await jsonRequest(fetchFn,url+'/custody/actions');
+      if(relayDeclarationOnly && (op.type || a?.actor?.role!=='agent_relais'))throw Error('Seule la déclaration du relais est autorisée.');
       const capability=op.type==='receipt'?'receive':['control','verify','dispute'].includes(op.type)?'review':'declare';
       if(!current()||a?.market!==marketCode||a.actor?.id!==context.user.id||a.actor?.role!==context.user.role||a.actions?.[capability]!==true)throw Error('Autorité du geste de garde modifiée.');
     };
@@ -986,21 +1014,27 @@
          !Array.isArray(payload.custody?.transfers)||!Array.isArray(payload.custody?.holders)||!Array.isArray(payload.deposits))
         throw Error('Périmètre de garde non projeté.');
       if(context.user.id && (context.user.id!==authority.actor.id || context.user.role!==authority.actor.role))throw Error('Session de garde modifiée.');
+      if(relayDeclarationOnly && (authority.actor.role!=='agent_relais' || payload.scope.relay_scoped!==true || !/^[A-Z]{3}$/.test(payload.scope.currency||'')))throw Error('Périmètre Ma caisse non projeté.');
       context.user=authority.actor;
       let saved=null,central=false,storageError=null;
       if(recoveryOptions){
         try{
           if(!context.recovery)context.recovery=declarationRecovery({...recoveryOptions,fetch:fetchFn,actor:authority.actor.id,market:marketCode});
           saved=context.recovery.load();central=context.recovery.centralPending();
+          if(relayDeclarationOnly && saved?.type){saved=null;throw Error('Un geste de garde hors déclaration reste à résoudre avec Finance.');}
         }catch(e){storageError=e.message;}
         context.blocked=Boolean(saved||central||storageError||readOnly);
       }
-      context.actions=(readOnly||context.blocked)?{declare:false,receive:false,review:false,loss:false}:authority.actions;
+      const allowed=relayDeclarationOnly?{declare:authority.actions.declare,receive:false,review:false,loss:false}:authority.actions;
+      context.actions=(readOnly||context.blocked)?{declare:false,receive:false,review:false,loss:false}:allowed;
       root.replaceChildren();
       const feedback=text(doc,'p','v4-status',message);feedback.setAttribute('data-workspace-feedback','');feedback.setAttribute('role','status');root.appendChild(feedback);
-      renderDepositCreation(root,ui,doc,payload,context);
-      renderDeposits(root,ui,doc,payload,context);
-      renderCustody(root,ui,doc,payload,context);
+      if(relayDeclarationOnly) renderRelayCash(root,ui,doc,payload,context);
+      else {
+        renderDepositCreation(root,ui,doc,payload,context);
+        renderDeposits(root,ui,doc,payload,context);
+        renderCustody(root,ui,doc,payload,context);
+      }
       root.querySelectorAll('.kmc-workspace-table').forEach(n=>{n.className='table';});
       root.querySelectorAll('.kmc-workspace-table-wrap').forEach(n=>{n.className='sheet';});
       root.querySelectorAll('.kmc-workspace-empty').forEach(n=>{n.className='muted';});
