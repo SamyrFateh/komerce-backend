@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 343,
+            "count": 345,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8032,6 +8032,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "dashboards/v43/clients/clients-case-actions.js",
+                "resolvedPath": "public/dashboards/v43/clients/clients-case-actions.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "dashboards/v43/clients/index.html",
                 "resolvedPath": "public/dashboards/v43/clients/index.html",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8144,6 +8149,11 @@
               {
                 "declared": "dashboards/v43/eco/provenance.json",
                 "resolvedPath": "public/dashboards/v43/eco/provenance.json",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/eco/structure-actions.js",
+                "resolvedPath": "public/dashboards/v43/eco/structure-actions.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -9124,7 +9134,7 @@
             ]
           },
           "tests": {
-            "count": 297,
+            "count": 299,
             "files": [
               {
                 "declared": "playwright.config.js",
@@ -9364,6 +9374,11 @@
               {
                 "declared": "tests/e2e/v43-stock.spec.js",
                 "resolvedPath": "tests/e2e/v43-stock.spec.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/e2e/v44-rm-case-structure.spec.js",
+                "resolvedPath": "tests/e2e/v44-rm-case-structure.spec.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10602,6 +10617,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/v44-rm-case-structure-screens.test.js",
+                "resolvedPath": "tests/unit/v44-rm-case-structure-screens.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/v44-rm-partners-cash-screens.test.js",
                 "resolvedPath": "tests/unit/v44-rm-partners-cash-screens.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -10614,7 +10634,7 @@
             ]
           }
         },
-        "totalFiles": 721,
+        "totalFiles": 725,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
