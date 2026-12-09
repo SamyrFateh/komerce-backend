@@ -65,7 +65,7 @@ jobs:
           const out = 'v44-mobile-proof';
           fs.mkdirSync(out,{recursive:true});
           const report = {sha:expected, run_id:process.env.GITHUB_RUN_ID, business_actions:false,
-            browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[]};
+            browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[]};
           const profiles = [
             ['admin','ADMIN',['orders','hub','shipping','relay']],
             ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
@@ -90,6 +90,19 @@ jobs:
               if(f===page.mainFrame()) continue;
               await f.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>{});
             }
+          }
+          async function waitVisibleFrameContent(page) {
+            // A navigation can mount an iframe before its async reader has rendered.
+            // Wait boundedly for actual rendered text, retaining an empty frame as a finding.
+            await Promise.all(page.frames().filter(f=>f!==page.mainFrame()).map(async f=>{
+              try {
+                if(!(await (await f.frameElement()).isVisible()))return;
+                await f.waitForFunction(()=>{
+                  const main=document.querySelector('#main,#app,main')||document.body;
+                  return !!main?.getClientRects().length && !!main.innerText.trim();
+                },null,{timeout:8000});
+              } catch { /* inspectSurface reports any still empty or inaccessible frame. */ }
+            }));
           }
           async function measure(page) {
             const top=await page.evaluate(()=>({
@@ -121,6 +134,7 @@ jobs:
           }
           async function capture(page,name,meta) {
             await settle(page);
+            await waitVisibleFrameContent(page);
             await page.screenshot({path:out+'/'+name+'.png',animations:'disabled',timeout:15000});
             const data=await measure(page);
             report.captures.push({name,...meta,...data});
@@ -217,9 +231,10 @@ jobs:
             for(const frame of page.frames()){
               try{
                 if(frame!==page.mainFrame() && !(await (await frame.frameElement()).isVisible()))continue;
-                const data=await frame.evaluate(()=>{
+                const data=await frame.evaluate(isShell=>{
                   const visible=el=>!!el.getClientRects().length && getComputedStyle(el).visibility!=='hidden' && getComputedStyle(el).display!=='none';
-                  const main=document.querySelector('#main,#app,main')||document.body;
+                  const stage=document.querySelector('#integrated-stage');
+                  const main=isShell&&stage&&visible(stage)?stage:document.querySelector('#main,#app,main')||document.body;
                   const anchors=[...main.querySelectorAll('a[href]')].filter(visible).map(el=>{
                     const raw=el.getAttribute('href');
                     try{
@@ -231,16 +246,19 @@ jobs:
                     const r=el.getBoundingClientRect();
                     return {width:Math.round(r.width),height:Math.round(r.height),type:el.type||el.tagName.toLowerCase()};
                   });
-                  return {path:location.pathname,body:main.innerText.trim().length,
+                  return {path:location.pathname,shell:isShell,visible:visible(main),body:main.innerText.trim().length,
                     pending:[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
                     anchors,controls};
-                });
+                },frame===page.mainFrame());
                 docs.push(data);
               }catch{report.unproven.push({role,target,width,code:'VISIBLE_FRAME_NOT_INSPECTABLE'});}
             }
             const safeHtmlRoutes=new Set(['/admin','/admin/pilotage','/admin/commerce','/admin/operations','/admin/orders','/admin/clients','/admin/action-center','/admin/finance','/admin/workspaces/operations','/admin/workspaces/shipping-customs','/admin/workspaces/catalog','/admin/workspaces/accounting','/admin/workspaces/sourcing','/admin/workspaces/purchasing','/admin/workspaces/pricing','/admin/hub','/admin/relais-live']);
             for(const doc of docs){
-              if(!doc.body)report.failures.push({role,target,width,code:'EMPTY_VISIBLE_SURFACE',path:doc.path});
+              // The shell may intentionally contain only an iframe (orders/mobile)
+              // or an integrated stage. A nonempty embedded reader is not an empty shell.
+              if(!doc.body&&(!doc.shell||!docs.some(other=>!other.shell&&other.visible&&other.body)))
+                report.failures.push({role,target,width,code:'EMPTY_VISIBLE_SURFACE',path:doc.path});
               if(doc.pending)report.failures.push({role,target,width,code:'UNCONNECTED_SURFACE',path:doc.path});
               if(width<768)for(const control of doc.controls)if(!['checkbox','radio','hidden'].includes(control.type)&&(control.height<44||control.width<44))report.failures.push({role,target,width,code:'FORM_TOUCH_TARGET_TOO_SMALL',path:doc.path,...control});
               for(const link of doc.anchors){
@@ -325,10 +343,19 @@ jobs:
                     await market.selectOption('KM');
                   }
                   const inventory=[...new Set([...targets,...groups.flatMap(group=>group.keys.map(item=>item.key))])];
+                  for(const width of [390,900,1440])for(const target of inventory)
+                    report.expectedCells.push({role,target,width});
                   for(const width of [390,900,1440]){
                     const mobile=width<768;
-                    await page.setViewportSize({width,height:mobile?844:900});
-                    await page.locator(mobile?'.km-mobile-bar':'nav[aria-label="Navigation principale"]').waitFor({state:'visible',timeout:12000});
+                    try {
+                      await page.setViewportSize({width,height:mobile?844:900});
+                      // V44's desktop landmark is an aside#nav, not a nav element.
+                      await page.locator(mobile?'.km-mobile-bar':'#nav[aria-label="Navigation principale"]').waitFor({state:'visible',timeout:12000});
+                    } catch(e) {
+                      report.failures.push({role,width,code:'VIEWPORT_NAV_FAILED',message:String(e.message).slice(0,240)});
+                      await page.screenshot({path:out+'/'+role+'-'+width+'-nav-failed.png',timeout:15000}).catch(()=>{});
+                      continue;
+                    }
                     for(const target of inventory){
                       const name=role+'-'+width+'-'+target;
                       try{
@@ -357,7 +384,8 @@ jobs:
               }
             } finally {await browser.close();}
             const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
-            for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.captures.some(item=>item.role==='admin'&&item.destination===key&&item.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_MISSING'});
+            for(const cell of report.expectedCells)if(!report.captures.some(item=>item.role===cell.role&&item.destination===cell.target&&item.width===cell.width))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
+            for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.expectedCells.some(cell=>cell.role==='admin'&&cell.target===key&&cell.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_NOT_IN_INVENTORY'});
             report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
             report.coverage = {
               captured:[...captured].sort(),
