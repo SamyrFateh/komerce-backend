@@ -36,12 +36,17 @@ const { makeClient: baseMakeClient, expectTransactionRolledBack } = require('../
 // Les fixtures positionnelles portent sur recipient/produit/commande.
 // La lecture lifecycle serveur reste simulée explicitement et ne décale pas
 // les réponses SQL ; les refus marché sont couverts par les tests dédiés.
-function makeClient(responses) {
+function makeClient(responses, { supplierPlatform = 'cj' } = {}) {
   const client = baseMakeClient(responses);
   const baseQuery = client.query;
   client.query = jest.fn((sql, ...args) => {
     if (/SELECT lifecycle_status, code, currency, minor_unit FROM markets/i.test(String(sql))) {
       return Promise.resolve({ rows: [{ lifecycle_status: 'ACTIVE', code: 'KM', currency: 'KMF', minor_unit: 0 }] });
+    }
+    // La garde reste réelle ; ces fixtures historiques représentent des imports API.
+    if (/SELECT p\.id AS product_id,p\.procurement_supplier_id/i.test(String(sql))) {
+      const [productId, skuId] = args[0];
+      return Promise.resolve({ rows: [{ product_id: productId, sku_id: skuId, assigned_platform: supplierPlatform }] });
     }
     return baseQuery(sql, ...args);
   });
@@ -328,6 +333,18 @@ describe('orders/create — recipient', () => {
     expect(res.status).toBe(201);
     const insertRecipientCall = client.calls.find(c => /INSERT INTO recipients/.test(c.sql));
     expect(insertRecipientCall).toBeUndefined();
+  });
+});
+
+describe('orders/create — qualification fournisseur', () => {
+  it('refuse une offre manuelle sans identité exacte avant écriture', async () => {
+    const client = makeClient([{ rows: [RELAIS] }, { rows: [{ id: 'recip-existing' }] }, { rows: [PRODUCT] }], { supplierPlatform: 'local' });
+    db.getClient.mockResolvedValue(client);
+    const res = await request(app).post('/api/orders').send(validBody());
+    expect(res.status).toBe(409);
+    expect(res.body.reason).toBe('MANUAL_SUPPLIER_IDENTITY_REQUIRED');
+    expect(client.calls.some(c => /INSERT INTO orders/.test(c.sql))).toBe(false);
+    expectTransactionRolledBack(client);
   });
 });
 

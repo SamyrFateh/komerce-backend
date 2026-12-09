@@ -206,6 +206,7 @@ module.exports = {
       'tests/unit/orders-aggregator-route.test.js',
       'tests/unit/orders-cancel-route.test.js',
       'tests/unit/orders-create-route.test.js',
+      'tests/unit/checkout-qualified-supplier-guard.test.js',
       'tests/unit/order-checkout-idempotency.test.js',
       'tests/unit/v43-checkout-observation.test.js',
       'tests/integration/checkout-idempotency-postgres.test.js',
