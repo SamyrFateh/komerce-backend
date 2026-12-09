@@ -2523,7 +2523,7 @@ Meta Graph monté : oui.
 | customs | catalog | data-read | 1 | **DECLARED_AND_OBSERVED** |
 | customs | documents | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | customs | economic-engine | static-code, data-write | 13 | **DECLARED_AND_OBSERVED** |
-| customs | infrastructure | static-code | 10 | **DECLARED_AND_OBSERVED** |
+| customs | infrastructure | static-code | 11 | **DECLARED_AND_OBSERVED** |
 | customs | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | customs | market | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | customs | orders | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
@@ -2647,7 +2647,7 @@ Meta Graph monté : oui.
 | logistics | documents | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | logistics | economic-engine | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | incident-management | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
-| logistics | infrastructure | static-code | 132 | **DECLARED_AND_OBSERVED** |
+| logistics | infrastructure | static-code | 133 | **DECLARED_AND_OBSERVED** |
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
