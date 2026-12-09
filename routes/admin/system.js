@@ -12,6 +12,7 @@
  * @db-write      basket_items, baskets, invoices, order_items, order_status_history, orders, parcel_items, parcels, partners, products, relais, scan_events, sms_log, wallet_consumptions, wallet_credit_lots, wallet_transactions, wallets
  * @db-write-via:user-mutation-service users
  * @db-write-via:incident-write-service incidents
+ * @db-write-via:sourcing-qualified-continuity-write supplier_offer_continuity_approvals
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change
  * @impact-areas  dashboard, admin-dashboard
@@ -34,6 +35,7 @@ const { admin } = require('../../validators');
 const log = require('../../utils/logger').child({ module: 'admin/system' });
 const { deleteOrderCascade } = require('./delete-order-cascade');
 const { repairOrderedWithoutPurchaseOrders } = require('../../services/repair-ordered-without-purchase-orders');
+const { purgeLocalFactoryApprovals } = require('../../services/sourcing-qualified-continuity-write');
 
 const guard = [authenticate, requireRole(['admin'])];
 // The remote global reset is owned exclusively by the pinned staging workflow.
@@ -166,6 +168,9 @@ router.post('/reset', ...guard, validate(admin.reset), requireLocalMaintenance, 
       }
 
       if (mode === 'factory') {
+        // Les approbations sont liées aux SKU que ce factory reset local détruit.
+        // Passer par leur propriétaire, dans la même transaction, avant les FK utilisateurs/SKU.
+        report.deleted.supplier_offer_continuity_approvals = await purgeLocalFactoryApprovals(client, { mode, actor: req.user });
         // Faits Hub append-only (décisions de la directrice, immuables par trigger) : seule la remise à zéro d'usine les emporte.
         try {
           await client.query('SAVEPOINT sp_factory_hub_facts');

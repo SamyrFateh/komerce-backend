@@ -159,10 +159,12 @@ async function ensureUser(db, { run, role, label, i, relaisId = null }) {
 }
 
 async function seedCanonicalUnit(db, { run, key, productId, supplierSku, unitRef, identity, price, currency }) {
-  const sourceId = `api:whatsapp:${SCOPE}-${run}`;
+  const provider = identity.provider;
+  const sourceId = `api:${provider}:${SCOPE}-${run}`;
+  const principalRef = `${SCOPE}-${run}-${key}`;
   await db.query(
     `INSERT INTO sourcing_sources(source_id,adapter_type,acquisition,continuity,status)
-     VALUES ($1,'whatsapp','pull','recurring','active') ON CONFLICT (source_id) DO NOTHING`, [sourceId]);
+     VALUES ($1,$2,'pull','recurring','active') ON CONFLICT (source_id) DO NOTHING`, [sourceId, provider]);
   const { rows: [imp] } = await db.query(
     `INSERT INTO supplier_catalog_imports(supplier_name,source_type,total_items,notes)
      VALUES ($1,'api',1,$2) RETURNING id`, [`${SCOPE}-${run}-${key}`, `${SCOPE} fixture canonique ${run}`]);
@@ -175,9 +177,9 @@ async function seedCanonicalUnit(db, { run, key, productId, supplierSku, unitRef
     `INSERT INTO sourcing_captures(source_id,status,completed_at,stats) VALUES ($1,'complete',NOW(),$2::jsonb) RETURNING capture_id`,
     [sourceId, JSON.stringify({ import_id: imp.id })]);
   const obs = async (grain, ref, parent, normalized) => (await db.query(
-    `INSERT INTO sourcing_observations(capture_id,grain,source_ref,parent_observation_id,observed_at,normalized,raw_fragment)
-     VALUES ($1,$2,$3,$4,NOW(),$5::jsonb,'{}'::jsonb) RETURNING observation_id`,
-    [cap.capture_id, grain, ref, parent, JSON.stringify(normalized)])).rows[0].observation_id;
+    `INSERT INTO sourcing_observations(capture_id,grain,source_ref,parent_observation_id,observed_at,normalized,raw_fragment,principal_ref)
+     VALUES ($1,$2,$3,$4,NOW(),$5::jsonb,'{}'::jsonb,$6) RETURNING observation_id`,
+    [cap.capture_id, grain, ref, parent, JSON.stringify(normalized), principalRef])).rows[0].observation_id;
   const po = await obs('product', productRef, null, { title: `${SCOPE}-${run}-${key}` });
   const oo = await obs('offer', `${productRef}-offer`, po, { purchase_price: price, currency });
   const uo = await obs('unit', unitRef, oo, {
@@ -249,7 +251,11 @@ async function seedFixture(db, run, services, { officialStaging = false, marketC
     let p = (await db.query('SELECT id FROM products WHERE product_ref=$1', [ref])).rows[0];
     const skuCode = `${SCOPE}-${run}-SKU-${label}`;
     const supplierSku = `E2E-${run}-${label}`; const unitRef = `${supplierSku}-U`;
-    const identity = { provider: 'whatsapp', version: 1, payload: { supplier_sku: supplierSku } };
+    // A/B: offres WhatsApp exactes, à qualifier avant checkout. C: ancien cas API sans mapping,
+    // conservé uniquement pour prouver le traitement historique « Sourcing requis ».
+    const identity = supplierLabel
+      ? { provider: 'whatsapp', version: 1, payload: { supplier_sku: supplierSku, supplier_id: manifest.suppliers[supplierLabel] } }
+      : { provider: 'noon', version: 1, payload: { supplier_sku: supplierSku } };
     if (!p) {
       p = { id: uuid() };
       await db.query(
@@ -264,6 +270,15 @@ async function seedFixture(db, run, services, { officialStaging = false, marketC
         await db.query(
           `INSERT INTO product_suppliers(id,product_id,supplier_id,supplier_sku,supplier_price_aed,priority,is_active) VALUES ($1,$2,$3,$4,42,1,true)`,
           [uuid(), p.id, manifest.suppliers[supplierLabel], supplierSku]);
+        // Politique et approbation explicites de la seule offre de recette nouvellement créée.
+        // Ne pas approuver automatiquement une observation historique lors d'une reprise.
+        const continuity = require('../../services/sourcing-qualified-continuity-write');
+        const target = { productRef: ref, sku: skuCode, actor: adminActor };
+        await continuity.operate({ ...target, action: 'policy', body: { max_age_ms: 86400000, renew_before_ms: 3600000 } });
+        const review = await continuity.operate({ ...target, action: 'review' });
+        await continuity.operate({ ...target, action: 'approve', body: { review_token: review.review_token } });
+        const approved = await continuity.operate({ ...target, action: 'review' });
+        if (!approved.approved_current_observation || !approved.continuity?.sellable) throw Error('HUB_V1_FIXTURE_OFFER_NOT_QUALIFIED');
       }
       await priceKit.activatePrice(db, { marketId: m.id, productId: p.id, amount: 10000, currency: m.currency, skipAttestationSeed: officialStaging });
       // Code-barres fournisseur confirmé : preuve de scan à la préparation des sacs.

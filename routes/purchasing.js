@@ -81,6 +81,19 @@ const {hasDashboardGlobalAuthority}=require('../middleware/require-dashboard-glo
 const guard = [authenticate, requireRole(['admin'])];
 // Le Hub constitue et suit ses PO regroupées (mission #3247) ; le reste des achats reste réservé à l'admin.
 const groupedGuard = [authenticate, requireRole(['admin', 'agent_hub'])];
+// Le grant d'engagement existant identifie le responsable des achats Hub.
+// Administration centrale: conserver la voie de maintenance existante.
+async function requireHubPurchaseOwner(req,res,next) {
+  try {
+    if (req.user?.role === 'admin') return next();
+    if (req.user?.role !== 'agent_hub' || !req.user.id ||
+        !await hubAuth.hasGrant(db, req.user.id, 'purchase_commitment')) {
+      return res.status(403).json({code:'HUB_PURCHASE_OWNER_REQUIRED',error:'Achat reserve au responsable Hub.'});
+    }
+    return next();
+  } catch (error) { return next(error); }
+}
+const purchaseOwnerGuard = [...groupedGuard, requireHubPurchaseOwner];
 
 // ─── GET /api/purchasing — pipeline sourcing en cours ────────────────────────
 
@@ -184,18 +197,18 @@ router.get('/po/:po_id/commitment-pdf', ...groupedGuard, async (req, res, next) 
   } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/po/prepare', ...groupedGuard, async (req, res, next) => {
+router.post('/po/prepare', ...purchaseOwnerGuard, async (req, res, next) => {
   try {
     res.status(201).json(await grouped.preparePurchaseOrder(req.body || {}, { actor: req.user }));
   } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/po/:po_id/attach', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/attach', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await grouped.attachDraftLines(req.params.po_id, (req.body || {}).line_ids)); }
   catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/po/:po_id/detach', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/detach', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await grouped.detachLines(req.params.po_id, (req.body || {}).line_ids)); } catch (err) { groupedError(err, res, next); }
 });
 
@@ -205,26 +218,26 @@ router.post('/po/:po_id/cancel-g6-recipe', ...guard, async (req,res,next)=>{
   catch(err){next(err);} // error-handler journalise code métier, SQLSTATE et contrainte.
 });
 
-router.post('/po/:po_id/discard', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/discard', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await grouped.discardPurchaseOrder(req.params.po_id)); } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/lines/:id/cancel', ...groupedGuard, async (req, res, next) => {
+router.post('/lines/:id/cancel', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await grouped.cancelLine(req.params.id, (req.body || {}).reason)); } catch (err) { groupedError(err, res, next); }
 });
 
 // PR 5 — engagement : soumission, confirmation par PO (reliquat), clôture de ligne, création manuelle de ligne.
-router.post('/po/:po_id/submit', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/submit', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await engagement.submitPurchaseOrder(req.params.po_id, { actor: req.user, ...(req.body?.simulated === true ? { body: { simulated: true } } : {}) })); } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/po/:po_id/sent', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/sent', ...purchaseOwnerGuard, async (req, res, next) => {
   try {
     res.json(await engagement.recordPurchaseOrderSent(req.params.po_id, req.body || {}, { actor: req.user }));
   } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/po/:po_id/confirm', ...groupedGuard, async (req, res, next) => {
+router.post('/po/:po_id/confirm', ...purchaseOwnerGuard, async (req, res, next) => {
   try {
     res.json(await engagement.confirmGroupedPurchaseOrder(req.params.po_id, req.body || {}, { actor: req.user }));
   } catch (err) { groupedError(err, res, next); }
@@ -268,15 +281,15 @@ router.post('/po/:po_id/variance-decision', ...groupedGuard, async (req, res, ne
   } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/lines', ...groupedGuard, async (req, res, next) => {
+router.post('/lines', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.status(201).json(await engagement.createManualLine(req.body || {}, { actor: req.user })); } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/lines/:id/change-supplier', ...groupedGuard, async (req, res, next) => {
+router.post('/lines/:id/change-supplier', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.status(201).json(await engagement.changeLineSupplier(req.params.id, req.body || {}, { actor: req.user })); } catch (err) { groupedError(err, res, next); }
 });
 
-router.post('/lines/:id/settle', ...groupedGuard, async (req, res, next) => {
+router.post('/lines/:id/settle', ...purchaseOwnerGuard, async (req, res, next) => {
   try { res.json(await engagement.settleLine(req.params.id, req.body || {}, { actor: req.user })); } catch (err) { groupedError(err, res, next); }
 });
 

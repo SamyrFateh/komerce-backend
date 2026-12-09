@@ -64,6 +64,7 @@ const ENTRIES = [
   R('supplier_catalog_imports', 'imports catalogue'), R('supplier_catalog_sync_checkpoints', 'imports catalogue'),
   R('sourcing_candidates', 'sourcing'), R('sourcing_observations', 'sourcing'), R('sourcing_candidate_events', 'sourcing'),
   R('sourcing_canonical_entities', 'sourcing'),
+  V('supplier_offer_continuity_approvals', 'preuves de qualification liées aux SKU et observations sourcing ; conservées en activity'),
   R('sourcing_canonical_entity_refs', 'sourcing'), R('products', 'catalogue produits (reconstruit par API)'),
   R('catalog_product_quality_notes', 'observations SAV et qualité historisées, purgées avec les produits de recette'),
   V('economic_sku_rail_selection_events', 'retraits versionnes des variantes de recette, purges avec leurs SKU hors mode activity'),
@@ -151,6 +152,7 @@ supplier_execution_groups supplier_payment_settlements unsold_items`.split(/\s+/
   F('supplier_commercial_category_mappings', 'mappings categories fournisseur'),
   F('fabrics', 'modules couture : tissus', true), F('garment_models', 'modules couture : modeles', true),
   F('sourcing_sources', 'registre des sources'), F('sourcing_source_provides', 'capacites des sources'),
+  F('supplier_offer_continuity_policies', 'conditions de continuité négociées par fournisseur, configuration protégée'),
   F('sourcing_source_execution_modes', 'modes d execution des sources'), F('sourcing_commercial_principals', 'principaux commerciaux'),
   F('sourcing_source_principal_refs', 'references principaux'), F('sourcing_merge_policies', 'politiques de fusion'),
   F('sourcing_provider_control_events', 'controle fournisseur sourcing'), F('sourcing_source_requests', 'demandes de sources', true),
@@ -218,7 +220,7 @@ const ACTIVITY_PRESERVED_GROUPS = Object.freeze({
   sourcing: `supplier_catalog_imports supplier_catalog_sync_checkpoints supplier_catalog_import_rejections import_runtime_runs
     import_runtime_item_events sourcing_candidates sourcing_observations sourcing_candidate_events sourcing_canonical_entities
     sourcing_canonical_entity_refs sourcing_captures sourcing_candidate_observations sourcing_identity_constraints sourcing_match_proposals
-    sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions`,
+    sourcing_observation_evidence sourcing_resolution_bindings sourcing_resolution_decisions supplier_offer_continuity_approvals`,
   divers: 'inquiries demo_kpr_backup_20261024 demo_kpr_exposure_backup_20261024',
 });
 const ACTIVITY_PRESERVED = Object.freeze(new Set(

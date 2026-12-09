@@ -1,0 +1,20 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { centralHubOnOrderSql, isCentralHubOnOrderSku } = require('../../services/central-hub-on-order');
+const { fetchProducts } = require('../../services/suppliers/connectors/manual-connector');
+const { evaluateCatalogProductCertification } = require('../../services/catalog-certification');
+const { remotePreflightRequirement, PREFLIGHT_REQUIREMENT } = require('../../services/suppliers/provider-authority');
+const { requireSupplierMoney } = require('../../services/purchase-line-snapshot');
+(async()=>{
+ let n=0; const ok=(name,fn)=>{fn();console.log('[VERT] '+name);n++;};
+ ok('Legacy central Hub non vendable',()=>assert.equal(centralHubOnOrderSql('p','k'),'(FALSE)'));
+ assert.equal(await isCentralHubOnOrderSku({query:async(sql)=>{assert.match(sql,/SELECT \(FALSE\)/);return {rows:[{eligible:false}]};}},'p','k'),false);console.log('[VERT] Appel checkout ne reconnaît plus la dérogation');n++;
+ ok('Connecteur rejette vendeur inconnu',()=>{const r=fetchProducts({supplier_name:'Fournisseur central Hub',source_kind:'central_hub_manual',items:[{product_name:'Lampe',currency:'EUR'}]});assert.equal(r.products.length,0);assert.match(r.invalid[0].errors.join(' '),/CATALOG_REAL_SUPPLIER_REQUIRED/);});
+ ok('Source manuelle réelle reste importable',()=>{const r=fetchProducts({supplier_name:'Grossiste de recette',items:[{product_name:'Lampe de recette',supplier_product_id:'LAMPE-01',purchase_price:10,currency:'EUR',stock_available:3}]});assert.equal(r.products.length,1,JSON.stringify(r.invalid));});
+ ok('Ancien contrat Hub non certifiable',()=>{const r=evaluateCatalogProductCertification({source_supplier_system_key:'central_hub',normalized_source_contract:{source_kind:'central_hub_manual',schema_version:'2'}},{publicationGuard:()=>({ok:true})});assert.equal(r.certified,false);assert(r.reasons.includes('catalog_real_supplier_required'));});
+ ok('Contrat Hub rejeté même si fournisseur mal relié',()=>{const r=evaluateCatalogProductCertification({normalized_source_contract:{source_kind:'central_hub_manual',schema_version:'2'}},{publicationGuard:()=>({ok:true})});assert(r.reasons.includes('catalog_real_supplier_required'));});
+ ok('Fournisseur local sans API reconnu',()=>assert.equal(remotePreflightRequirement('local'),PREFLIGHT_REQUIREMENT.NOT_REQUIRED));
+ ok('Coût d’achat absent refusé',()=>assert.throws(()=>requireSupplierMoney({supplier_unit_price:null,supplier_currency:'EUR'}),/SUPPLIER_MONEY_UNAVAILABLE/));
+ ok('Coût d’achat connu conservé',()=>assert.deepEqual(requireSupplierMoney({supplier_unit_price:10,supplier_currency:'EUR'}),{amount:10,currency:'EUR'}));
+ console.log('QUALIFICATION_GUARDS_TESTS_PASS='+n);
+})().catch(e=>{console.error(e);process.exitCode=1;});

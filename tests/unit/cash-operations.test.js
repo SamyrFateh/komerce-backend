@@ -16,7 +16,21 @@
 
 'use strict';
 
-const { makeClient } = require('../integration/test-harness/mock-db');
+const { makeClient: makeBaseClient } = require('../integration/test-harness/mock-db');
+
+// Commandes de stock déjà acquis ; la garde de paiement n'est pas mockée.
+function makeClient(script, { qualifiedItems = { rows: [{ product_id: 'p-stock', _resolved_sku_id: null, quantity: 1, _fulfillment_source: 'LOCAL_STOCK' }] } } = {}) {
+  const client = makeBaseClient(script);
+  const baseQuery = client.query;
+  client.query = jest.fn(async (sql, params = []) => {
+    if (/SELECT product_id,sku_id AS _resolved_sku_id,quantity,fulfillment_source AS _fulfillment_source/i.test(String(sql))) {
+      client.calls.push({ sql, params });
+      return qualifiedItems;
+    }
+    return baseQuery(sql, params);
+  });
+  return client;
+}
 
 jest.mock('../../utils/logger', () => ({
   child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),

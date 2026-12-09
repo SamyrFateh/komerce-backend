@@ -360,7 +360,10 @@
       const h=state._hub;
       return (h.pos||[]).filter(p=>(h.markets||[]).includes(p.market)&&(selectedMarket==='ALL'||p.market===selectedMarket));
     }
-    const canReadAnomalies=()=>state._hub.rights?.po===true;
+    // Le signalement et la lecture d’incident restent autorisés au poste agent Hub
+    // (groupedGuard serveur), même sans droit d’engagement d’achat. L’arbitrage
+    // garde le grant purchase_commitment et l’autorité du serveur.
+    const canReadAnomalies=()=>state._hub.rights?.po===true||state._hub.canWrite===true;
     function canReportAnomalies(){return canReadAnomalies()&&state._hub.canWrite&&!state._context?.consultation;}
     function canResolveAnomalies(){return canReportAnomalies()&&state.actor==='direction'&&state._hub.rights?.commitment===true;}
     async function readAnomalyPo(po){

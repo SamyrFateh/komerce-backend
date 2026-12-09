@@ -79,6 +79,8 @@ module.exports = {
 
   files: {
     services: [
+      'services/purchasing-qualified-confirmation.js',
+      'services/purchasing-qualified-manual-preflight.js',
       'services/suppliers/central-hub-supplier.js',
       'services/purchasing-order-detail.js',
       'services/purchasing-stage-notes.js',
@@ -132,6 +134,7 @@ module.exports = {
       'services/procurement-execution-context.js',
       'services/purchasing-grouped-service.js',
       'services/purchasing-engagement-service.js',
+      'services/purchasing-cj-grouped-execution.js',
       'services/hub-authorization-service.js',
       'services/purchasing-completion-service.js',
       'services/purchasing-retry-service.js',
@@ -225,6 +228,9 @@ module.exports = {
       'tests/unit/supplier-fulfillment-reconciliation.test.js',
       'tests/integration/supplier-execution-fulfillments-postgres.test.js',
       'tests/unit/purchasing-engagement-service.test.js',
+      'tests/unit/purchasing-cj-grouped-execution.test.js',
+      'tests/unit/purchasing-qualified-confirmation.test.js',
+      'tests/unit/purchasing-qualified-manual-preflight.test.js',
       'tests/unit/hub-h3-quantities.test.js',
       'tests/unit/hub-physical-identity.test.js',
       'tests/unit/hub-authorization-cumulative-cap.test.js',

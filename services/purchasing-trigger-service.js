@@ -56,10 +56,16 @@ async function notifyAdminNoSupplier(order, item) {
 // ambiguë ou provider interdit → erreur explicite, jamais de choix arbitraire.
 async function loadSupplierMapping(client, item, exactSku) {
   const provider = exactSku?.supplier_order_identity?.provider || null;
+  const knownManualSupplier = ['local','whatsapp'].includes(provider);
+  const requiredSupplierId = knownManualSupplier ? exactSku.supplier_order_identity.payload?.supplier_id : null;
+  if (knownManualSupplier && (typeof requiredSupplierId !== 'string' || !requiredSupplierId.trim())) {
+    throw Object.assign(new Error('Identité du fournisseur réel absente de l’unité vendue.'), {code:'PURCHASE_QUALIFIED_SUPPLIER_REQUIRED'});
+  }
   const res = await resolveSupplierSource(client, {
     productId: item.product_id,
     provider,
     assignedSupplierId: item.procurement_supplier_id || null,
+    requiredSupplierId,
   });
   if (res.status === SOURCE_STATUS.RESOLVED) return res.mapping;
   if (res.status === SOURCE_STATUS.UNRESOLVED) return null;
@@ -125,14 +131,13 @@ async function settleRetryState(client, orderId, items, results) {
  * inconnu, exigé à la confirmation). Rejeu idempotent : un article déjà couvert n'est jamais racheté.
  */
 function buildOpenSnapshot(ps, exactSku, canonicalMoney) {
-  if (ps?.system_key === 'central_hub' && (!exactSku || exactSku.manualCatalogSku)) {
-    return buildManualCatalogPurchaseTarget(ps, exactSku);
+  if (ps?.system_key === 'central_hub' || exactSku?.manualCatalogSku) {
+    throw Object.assign(new Error('Achat fournisseur refusé : identité commerciale exacte requise.'), { code: 'PURCHASE_QUALIFIED_SUPPLIER_REQUIRED' });
   }
   if (exactSku && canonicalMoney) {
     return { ...buildPurchaseTarget(ps, exactSku, canonicalMoney), productSkuId: exactSku.id };
   }
-  let money = null;
-  try { money = requireSupplierMoney({ supplier_unit_price: Number(ps.supplier_price_aed), supplier_currency: 'AED' }); } catch { money = null; }
+  const money = requireSupplierMoney({ supplier_unit_price: Number(ps.supplier_price_aed), supplier_currency: 'AED' });
   return {
     purchaseTarget: ps, money, unitPriceAed: money ? money.amount : null,
     supplierUnitRef: null, supplierOrderIdentity: null, productSkuId: null,

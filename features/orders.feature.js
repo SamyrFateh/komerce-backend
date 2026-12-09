@@ -61,6 +61,7 @@ module.exports = {
       'utils/orderParcelLinkRules.js',
     ],
     services: [
+      'services/checkout-qualified-supplier-guard.js',
       'services/order-service.js',
       'services/order-delivery-wave-service.js',
       'services/order-read-authorization.js',
@@ -205,6 +206,7 @@ module.exports = {
       'tests/unit/orders-aggregator-route.test.js',
       'tests/unit/orders-cancel-route.test.js',
       'tests/unit/orders-create-route.test.js',
+      'tests/unit/checkout-qualified-supplier-guard.test.js',
       'tests/unit/order-checkout-idempotency.test.js',
       'tests/unit/v43-checkout-observation.test.js',
       'tests/integration/checkout-idempotency-postgres.test.js',
@@ -231,6 +233,7 @@ module.exports = {
   // services/purchasing-cancel-service.js, propriétaire du lifecycle PO.
   db: {
     tables: [
+      'suppliers: R',
       'customs_history: W',
       'disputes: W',
       'order_comments: W',
@@ -347,6 +350,8 @@ module.exports = {
       { fn: 'makeInput', file: 'public/boutique/js/b-checkout.js' },
     ],
     consumes: [
+      'sourcing (lecture de la continuité qualifiée de l’offre avant checkout, sans écriture Sourcing)',
+      'supplier-connectivity (identité fournisseur et contrôle de disponibilité canonique avant checkout)',
       'dashboard (RCT1 canonical projection reuses dashboard-orders LIFECYCLE read-only contract; service dashboard-rct1-orders.js -> services/dashboard-orders.js)',
       'market-control-plane (destination relais actif : marché de rattachement et disponibilité du relais validés au checkout ; attestation transporteur non requise)',
       'market-delegation (order-read-authorization.js consulte operations.read pour borner les détails de commande au marché délégué ; aucune capability ou identité reçue du client n’est une preuve)',

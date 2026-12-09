@@ -19,6 +19,7 @@
 
 const db = require('../db');
 const core = require('./sourcing-canonical-commercial-projection-core');
+const {evaluateOfferContinuity}=require('./sourcing-offer-continuity');
 
 const UNIT_IDENTITY_FIELDS = Object.freeze(['supplier_unit_ref', 'supplier_sku', 'supplier_variant_id']);
 const UNIT_STATE_FIELDS = Object.freeze([
@@ -26,7 +27,7 @@ const UNIT_STATE_FIELDS = Object.freeze([
   'stock_available', 'availability', 'is_active', 'supplier_order_identity',
 ]);
 
-function buildCanonicalUnitProjection(rows = [], refs = []) {
+function buildCanonicalUnitProjection(rows = [], refs = [], continuityContext = null) {
   if (!rows.length) return null;
   const first = rows[0];
   const externalRefs = refs.length ? refs : core.identityRefs(rows, UNIT_IDENTITY_FIELDS);
@@ -57,6 +58,8 @@ function buildCanonicalUnitProjection(rows = [], refs = []) {
     last_observation_delta: core.observationDelta(rows, UNIT_STATE_FIELDS),
     observation_count: rows.length,
     observed_at: latest?.observed_at || null,
+    // Read-only verdict; callers must provide the approved facts and policy.
+    ...(continuityContext ? {continuity:evaluateOfferContinuity({...continuityContext,observation:latest})} : {}),
     provenance: core.provenance(rows),
     commandability: {
       capability_identified: identityDeterministic,

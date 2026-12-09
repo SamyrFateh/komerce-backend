@@ -21,6 +21,10 @@ const mockReadiness = jest.fn();
 jest.mock('../../services/suppliers/canonical-unit-purchasing-gate', () => ({
   evaluateCanonicalProcurementReadiness: (...a) => mockReadiness(...a),
 }));
+const mockReadContinuity = jest.fn();
+jest.mock('../../services/sourcing-qualified-continuity-read', () => ({
+  readQualifiedContinuity: (...args) => mockReadContinuity(...args),
+}));
 const mockRegistry = {};
 jest.mock('../../services/suppliers/execution-adapter-registry', () => ({ EXECUTION_ADAPTER_REGISTRY: mockRegistry }));
 const mockVerify = jest.fn();
@@ -125,9 +129,12 @@ describe('garde-fous communs', () => {
 describe('submitPurchaseOrder', () => {
   it('PO simulée : ni notification admin, ni URL WhatsApp fournisseur', async () => {
     process.env.ADMIN_PHONE = '+225111111111';
+    const identity = { provider: 'whatsapp', version: 1, payload: { supplier_id: uuid(3), supplier_sku: 'SKU' } };
+    mockReadiness.mockResolvedValueOnce({ ready: true, supplier_unit_ref: 'U1', identity, canonical_unit_id: uuid(6), money: { unit_price: 10, currency: 'USD' } });
+    mockReadContinuity.mockResolvedValueOnce({ sellable: true });
     scripted([
       [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ trigger_mode: 'whatsapp' })] }],
-      [/FROM purchase_lines pl/, { rows: [submitLine({ simulation_scope: 'E2E-HUB-V1', supplier_order_identity: { provider: 'whatsapp', version: 1, payload: { supplier_sku: 'FAKE-1' } } })] }],
+      [/FROM purchase_lines pl/, { rows: [submitLine({ simulation_scope: 'E2E-HUB-V1', supplier_order_identity: identity })] }],
       [/FROM suppliers/, { rows: [{ name: 'Fictif', platform: 'whatsapp', contact_phone: '+971500000000' }] }],
       [/SELECT trigger_mode/, { rows: [{ trigger_mode: 'whatsapp' }] }],
     ]);
@@ -135,7 +142,8 @@ describe('submitPurchaseOrder', () => {
     const out = await engagement.submitPurchaseOrder(PO);
     expect(out.notification).toMatchObject({ channel: 'simulation_no_notification', wa_url: null });
     expect(mockNotifyText).not.toHaveBeenCalled();
-    expect(mockReadiness).not.toHaveBeenCalled();
+    expect(mockReadiness).toHaveBeenCalledWith(expect.objectContaining({ soldIdentity: identity, quantity: 2 }));
+    expect(mockReadContinuity).toHaveBeenCalledWith(expect.objectContaining({ supplierId: uuid(3), canonicalUnitId: uuid(6) }));
   });
 
   it('PO manuelle Hub : la référence vendeur reste à renseigner dans le flux standard', async () => {
@@ -358,7 +366,7 @@ describe('confirmGroupedPurchaseOrder — garde-fous', () => {
     expect(x.calls.some(c => /UPDATE purchase_lines/.test(c.sql))).toBe(false);
   });
 
-  it('M03 manuel : prix fictif saisi + EUR et vendeur simulé, devise persistée atomiquement sans inventer le prix devis', async () => {
+  it('M03 historique : la confirmation sans vendeur qualifié est refusée sans réécrire le devis', async () => {
     const { calls } = scripted([
       [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, { rows: [poRow({ status: 'notified', trigger_mode: 'manual' })] }],
       [/FROM purchase_lines\s+WHERE purchase_order_id/, { rows: [{
@@ -366,19 +374,15 @@ describe('confirmGroupedPurchaseOrder — garde-fous', () => {
         supplier_order_identity: null, supplier_unit_ref: 'MANUAL-CENTRAL', supplier_id: uuid(3),
       }] }],
       [/purchase_line_received_quantity/, { rows: [{ received: 0 }] }],
+      [/SELECT id, platform, system_key FROM suppliers/, { rows: [{ id: uuid(3), platform: 'local', system_key: 'central_hub' }] }],
     ]);
     db.query.mockResolvedValue({ rows: [{ id: PO, status: 'confirmed' }] });
-    await engagement.confirmGroupedPurchaseOrder(PO, {
+    await expect(engagement.confirmGroupedPurchaseOrder(PO, {
       purchase_proof_ref: 'SIM-STAGING-PROOF', seller_label: 'SIM-STAGING-VENDOR',
       lines: [{ purchase_line_id: L1, confirmed_quantity: 1, confirmed_unit_price: 10, confirmed_currency: 'eur' }],
-    }, { actor: { id: uuid(8) } });
-    const up = calls.find(c => /UPDATE purchase_lines/.test(c.sql));
-    expect(up.sql).toContain('confirmed_currency = COALESCE(confirmed_currency, $4)');
-    expect(up.sql).not.toMatch(/SET[\s\S]*supplier_currency\s*=/);
-    expect(up.params).toEqual([L1, 1, 10, 'EUR']);
-    const vendor = calls.find(c => /INSERT INTO manual_purchase_executions/.test(c.sql));
-    expect(vendor.params).toEqual([PO,L1,null,'SIM-STAGING-VENDOR','other',1,10,'EUR','SIM-STAGING-PROOF',null,uuid(8)]);
-    expect(calls.some(c => /SET\s+supplier_unit_price\s*=/.test(c.sql))).toBe(false);
+    }, { actor: { id: uuid(8) } })).rejects.toMatchObject({ status: 409, code: 'MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN' });
+    expect(calls.some(c => /UPDATE purchase_lines|UPDATE purchase_orders|INSERT INTO manual_purchase_executions/.test(c.sql))).toBe(false);
+    expect(calls.some(c => /^ROLLBACK/.test(c.sql))).toBe(true);
   });
 
   it('HB-05 : confirmation inférieure à la quantité déjà reçue → 409 CONFIRMED_QUANTITY_BELOW_RECEIVED, sans écriture', async () => {
@@ -674,24 +678,22 @@ describe('G6 vendor simulation — backend boundaries', () => {
        [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, {rows:[poRow({status:'notified',trigger_mode:'manual'})]}],
        [/ORDER BY o\.created_at, pl\.id/, {rows:[{simulation_scope:'G6-BUYER',reference:'KM06-TEST'}]}],
        [/SELECT system_key FROM suppliers WHERE id=\$1/, {rows:[{system_key:'central_hub'}]}],
+       [/SELECT id, platform, system_key FROM suppliers/, {rows:[{id:uuid(3),platform:'local',system_key:'central_hub'}]}],
        [/SELECT sent_at, sent_channel, sent_note, sent_by, supplier_order_id/, {rows:[sent]}],
        [/FROM purchase_lines\s+WHERE purchase_order_id/, {rows:[{id:L1,quantity:3,
         supplier_unit_price:null,supplier_currency:null,confirmed_currency:null,
         supplier_order_identity:null,supplier_id:uuid(3)}]}],
        [/purchase_line_received_quantity/, {rows:[{received:0}]}],
       ]);
-    it('accepts the real Chromium allocations on a G6 central_hub PO without fabricating supplier send',async()=>{
+    it('refuses historical G6 central Hub multi-seller allocations without qualified vendor',async()=>{
       const old=process.env.KOMERCE_ENV;process.env.KOMERCE_ENV='staging';
       try{
        const {calls}=setup();
        db.query.mockResolvedValue({rows:[{id:PO,status:'confirmed'}]});
-       await engagement.confirmGroupedPurchaseOrder(PO,inputs,{actor:{id:uuid(8)}});
-       const inserted=calls.filter(x=>/INSERT INTO manual_purchase_executions/.test(x.sql));
-       expect(inserted).toHaveLength(2);
-       expect(inserted.map(x=>x.params[5])).toEqual([1,2]);
-       expect(inserted.map(x=>x.params[6])).toEqual([10,20]);
-       expect(calls.some(x=>/UPDATE purchase_orders/.test(x.sql))).toBe(true);
-       expect(calls.some(x=>/record-sent|\/sent$/.test(x.sql))).toBe(false);
+       await expect(engagement.confirmGroupedPurchaseOrder(PO,inputs,{actor:{id:uuid(8)}})).rejects.toMatchObject({
+        status:409,code:'MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN'});
+       expect(calls.some(x=>/INSERT INTO manual_purchase_executions|UPDATE purchase_lines|UPDATE purchase_orders/.test(x.sql))).toBe(false);
+       expect(calls.some(x=>/^ROLLBACK/.test(x.sql))).toBe(true);
       }finally{if(old===undefined)delete process.env.KOMERCE_ENV;else process.env.KOMERCE_ENV=old;}
     });
     it('refuses a central Hub purchase if an external supplier-send was previously declared',async()=>{
