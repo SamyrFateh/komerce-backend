@@ -127,6 +127,18 @@ describe('garde-fous communs', () => {
 });
 
 describe('submitPurchaseOrder', () => {
+  it('PO WhatsApp simulée non qualifiée : refus avant envoi et aucune notification', async () => {
+    process.env.ADMIN_PHONE = '+225111111111';
+    const {calls} = scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, {rows:[poRow({trigger_mode:'whatsapp'})]}],
+      [/FROM purchase_lines pl/, {rows:[submitLine({simulation_scope:'E2E-HUB-V1', supplier_order_identity:{provider:'whatsapp',version:1,payload:{supplier_sku:'FAKE-1'}}})]}],
+    ]);
+    await expect(engagement.submitPurchaseOrder(PO)).rejects.toMatchObject({status:409,code:'PURCHASE_ORDER_SUBMIT_REFUSED',verdicts:[expect.objectContaining({ready:false,reason:'MANUAL_SUPPLIER_IDENTITY_MISMATCH'})]});
+    expect(mockNotifyText).not.toHaveBeenCalled();
+    expect(mockReadiness).not.toHaveBeenCalled();
+    expect(calls.some(c=>/UPDATE purchase_orders SET status/.test(c.sql))).toBe(false);
+  });
+
   it('PO simulée : ni notification admin, ni URL WhatsApp fournisseur', async () => {
     process.env.ADMIN_PHONE = '+225111111111';
     const identity = { provider: 'whatsapp', version: 1, payload: { supplier_id: uuid(3), supplier_sku: 'SKU' } };
@@ -383,6 +395,26 @@ describe('confirmGroupedPurchaseOrder — garde-fous', () => {
     }, { actor: { id: uuid(8) } })).rejects.toMatchObject({ status: 409, code: 'MANUAL_CONFIRM_CENTRAL_HUB_FORBIDDEN' });
     expect(calls.some(c => /UPDATE purchase_lines|UPDATE purchase_orders|INSERT INTO manual_purchase_executions/.test(c.sql))).toBe(false);
     expect(calls.some(c => /^ROLLBACK/.test(c.sql))).toBe(true);
+  });
+
+  it('M03 qualifié : coût EUR figé et vendeur référencé persistés atomiquement', async () => {
+    const sid=uuid(3),identity={provider:'local',version:1,payload:{supplier_id:sid,reference:'U1'}};
+    const {calls}=scripted([
+      [/FROM purchase_orders WHERE id = \$1 FOR UPDATE/, {rows:[poRow({status:'notified',trigger_mode:'manual'})]}],
+      [/FROM purchase_lines\s+WHERE purchase_order_id/, {rows:[{id:L1,quantity:1,supplier_unit_price:'10.0000',supplier_currency:'EUR',confirmed_currency:null,supplier_order_identity:identity,supplier_unit_ref:'U1',supplier_sku:'SKU',supplier_id:sid,product_sku_id:uuid(5)}]}],
+      [/purchase_line_received_quantity/, {rows:[{received:0}]}],
+      [/SELECT id, system_key FROM suppliers WHERE id = ANY/, {rows:[{id:sid,system_key:null}]}],
+      [/SELECT id, platform, system_key FROM suppliers WHERE id=\$1/, {rows:[{id:sid,platform:'local',system_key:null}]}],
+    ]);
+    db.query.mockResolvedValue({rows:[{id:PO,status:'confirmed'}]});
+    await engagement.confirmGroupedPurchaseOrder(PO,{purchase_proof_ref:'SIM-STAGING-PROOF',seller_supplier_id:sid,channel:'in_person',lines:[{purchase_line_id:L1,confirmed_quantity:1,confirmed_unit_price:10,confirmed_currency:'eur'}]},{actor:{id:uuid(8)}});
+    const up=calls.find(c=>/UPDATE purchase_lines/.test(c.sql));
+    expect(up.sql).toContain('confirmed_currency = COALESCE(confirmed_currency, $4)');
+    expect(up.sql).not.toMatch(/SET[\s\S]*supplier_currency\s*=/);
+    expect(up.params).toEqual([L1,1,10,null]);
+    const vendor=calls.find(c=>/INSERT INTO manual_purchase_executions/.test(c.sql));
+    expect(vendor.params).toEqual([PO,L1,sid,null,'in_person',1,10,'EUR','SIM-STAGING-PROOF',null,uuid(8)]);
+    expect(calls.some(c=>/SET\s+supplier_unit_price\s*=/.test(c.sql))).toBe(false);
   });
 
   it('HB-05 : confirmation inférieure à la quantité déjà reçue → 409 CONFIRMED_QUANTITY_BELOW_RECEIVED, sans écriture', async () => {

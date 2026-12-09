@@ -104,3 +104,17 @@ test('le coût réel d’un transport aérien peut être constaté sans réparti
   const r=await reconcile(market,admin,'KM-EXP-1',fixture().database);
   expect(r.documented_total_kmf).toBe('173.68');
 });
+
+// M01 consolidation: migration 361 requires all three closure fields or none.
+test('partial N1 does not populate any financial closure field',async()=>{
+  const x=fixture();
+  await reconcile(market,admin,'KM-EXP-1',x.database);
+  const insert=x.queries.find(q=>q.q.startsWith('INSERT INTO international_n1_reconciliations'));
+  expect(insert.params.slice(10,13)).toEqual([false,null,null]);
+});
+test('closed N1 carries both actor and proof',async()=>{
+  const x=fixture({stage:'relay_received'});
+  await reconcile(market,admin,'KM-EXP-1',x.database,{close:true,proof_ref:'CLOSE-M01-TEST',complete_attested:true});
+  const insert=x.queries.find(q=>q.q.startsWith('INSERT INTO international_n1_reconciliations'));
+  expect(insert.params.slice(10,13)).toEqual([true,admin.id,'CLOSE-M01-TEST']);
+});
