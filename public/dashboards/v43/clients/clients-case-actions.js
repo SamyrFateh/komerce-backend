@@ -62,6 +62,10 @@
   if (typeof document !== 'undefined' && root.document === document && /\/dashboards\/v43\/clients\//.test(root.location ? root.location.pathname : '')) {
     (async () => {
       try {
+        // Attend le verdict de la page Clients : refusée ou sans contenu, aucune lecture supplémentaire.
+        const main = document.getElementById('main'); let waited = 0;
+        while (main && !main.textContent.trim() && waited < 5000) { await new Promise(res => setTimeout(res, 50)); waited += 50; }
+        if (!main || !main.textContent.trim() || /Accès indisponible/.test(main.textContent)) return;
         const r = await root.fetch('/api/market-delegation/session/capabilities', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
         if (!r.ok) return; const caps = await r.json(); if (!marketsOf(caps).length) return;
         const host = document.createElement('div'); host.id = 'rm-client-case'; document.body.appendChild(host);

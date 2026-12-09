@@ -169,3 +169,46 @@ describe('journal', () => {
     expect(Object.keys(readLog()[0]).sort()).toEqual(['blocked', 'hang', 'host', 'method', 'path', 'provider', 'scenario', 'status', 'ts']);
   });
 });
+
+describe('capture OTP opt-in (recette locale)', () => {
+  const body = JSON.stringify({ text: 'Code Komerce : 482913' });
+  const send = () => fetch('https://authkey.io/restapi/requestjson.php', { method: 'POST', body });
+
+  test('désactivée par défaut : aucun fichier de capture', async () => {
+    const capture = path.join(tmp, 'otp');
+    installWith();
+    await send();
+    expect(fs.existsSync(capture)).toBe(false);
+  });
+
+  test('activée : fichier 0600, code absent du journal et de la sortie', async () => {
+    const capture = path.join(tmp, 'cap', 'otp');
+    const out = jest.spyOn(process.stdout, 'write');
+    const err = jest.spyOn(process.stderr, 'write');
+    installWith({ LAB_CAPTURE_OTP_FILE: capture });
+    await send();
+    expect(fs.readFileSync(capture, 'utf8')).toBe('482913');
+    expect(fs.statSync(capture).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(logFile, 'utf8')).not.toContain('482913');
+    expect([...out.mock.calls, ...err.mock.calls].flat().join('')).not.toContain('482913');
+    out.mockRestore(); err.mockRestore();
+  });
+
+  test('seul le fournisseur notifications est capturé', async () => {
+    const capture = path.join(tmp, 'otp');
+    installWith({ LAB_CAPTURE_OTP_FILE: capture });
+    await fetch('https://api.stripe.com/v1/payment_intents', { method: 'POST', body });
+    expect(fs.existsSync(capture)).toBe(false);
+  });
+
+  test('garde anti-staging : installation refusée, rien capturé', () => {
+    const capture = path.join(tmp, 'otp');
+    expect(() => core.install({ env: { DATABASE_URL: 'postgres://u:p@db.example.com:5432/x', NODE_ENV: 'test', LAB_CAPTURE_OTP_FILE: capture }, logFile })).toThrow(/REFUSED/);
+    expect(fs.existsSync(capture)).toBe(false);
+  });
+
+  test('le dossier de capture lab-artifacts/ n’est pas versionné', () => {
+    const ignore = fs.readFileSync(path.join(__dirname, '..', '..', '.gitignore'), 'utf8').split('\n');
+    expect(ignore).toContain('lab-artifacts/');
+  });
+});

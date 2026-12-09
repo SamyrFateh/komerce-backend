@@ -29,6 +29,8 @@
     const adapter = window.V43HubAdapter;
     const load = () => adapter.load(fetchJson, window.V42Adapter);
     let blocked = true;
+    let bannerText = '';
+    let bannerObserver = null;
     let requested = null;
     let hydrated = false;
 
@@ -44,6 +46,21 @@
       replaceObject(v37Details, fresh._upstream.details);
       S = fresh;
       hubConsultation = fresh._context.consultation;
+      // Bandeau du shell : « Consultation · lecture seule » est le libellé figé de la maquette (réécrit à chaque navigation) ; un responsable
+      // de marché qui détient des gestes d'exécution sur ce Hub n'est pas en consultation seule (le serveur reste l'autorité de chaque geste).
+      try {
+        const held = fresh._hub.exec ? [...new Set(Object.values(fresh._hub.exec).flat())].sort() : [];
+        const banner = window.parent.document.getElementById('integrated-label');
+        if (banner && held.length) {
+          bannerText = 'Gestes d’exécution délégués · ' + held.join(' + ');
+          const apply = () => { if (window.frameElement?.offsetParent && banner.textContent !== bannerText) banner.textContent = bannerText; };
+          apply();
+          if (!bannerObserver) {
+            bannerObserver = new window.parent.MutationObserver(apply);
+            bannerObserver.observe(banner, { childList: true, characterData: true, subtree: true });
+          }
+        }
+      } catch { /* bandeau facultatif */ }
       applyScope(requested || filter);
       if (!hydrated) {
         integratedHubScope = 'server|' + fresh.actor + '|' + filter;
