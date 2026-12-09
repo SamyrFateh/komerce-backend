@@ -1,0 +1,31 @@
+{
+  "description": "stripe : refus net",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/v1/payment_intents",
+      "status": 402,
+      "body": {
+        "error": {
+          "type": "card_error",
+          "code": "card_declined",
+          "decline_code": "generic_decline",
+          "message": "Your card was declined."
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/refunds",
+      "status": 402,
+      "body": {
+        "error": {
+          "type": "card_error",
+          "code": "card_declined",
+          "message": "Your card was declined."
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "description": "La variante demandée n’existe pas chez CJ (autre vid).",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/query",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "pid": "{{query.pid}}",
+          "productNameEn": "Lab product {{query.pid}}",
+          "productSku": "{{query.pid}}-SKU",
+          "bigImage": "https://cf.cjdropshipping.com/lab.jpg",
+          "sellPrice": "6.6",
+          "categoryName": "Lab > Test > Product",
+          "productKeyEn": "Size",
+          "productWeight": 100,
+          "description": "<p>Lab</p>",
+          "variants": [
+            {
+              "vid": "{{query.pid}}-VID-OTHER",
+              "pid": "{{query.pid}}",
+              "variantNameEn": "Lab OTHER",
+              "variantSku": "{{query.pid}}-SKU-OTHER",
+              "variantKey": "Lab",
+              "variantSellPrice": 6.6,
+              "variantWeight": 100
+            }
+          ]
+        },
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/stock/getInventoryByPid",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "inventories": [
+            {
+              "countryCode": "CN",
+              "totalInventory": 100,
+              "cjInventory": 100,
+              "factoryInventory": 0
+            }
+          ],
+          "variantInventories": [
+            {
+              "vid": "{{query.pid}}-VID-OTHER",
+              "inventory": [
+                {
+                  "countryCode": "CN",
+                  "totalInventory": 100,
+                  "cjInventory": 100,
+                  "factoryInventory": 0
+                }
+              ]
+            }
+          ]
+        },
+        "requestId": "lab-cj"
+      }
+    }
+  ]
+}
