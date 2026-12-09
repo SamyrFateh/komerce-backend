@@ -57,6 +57,10 @@
     admin: 'admin', market_operator: 'multi', agent_hub: 'agent', agent_relais: 'relay',
     agent_transitaire: 'transit', finance: 'financeGroup', sourcing: 'sourcing', support: 'support',
   };
+  const transactionStyles = document.createElement('link');
+  transactionStyles.rel = 'stylesheet';
+  transactionStyles.href = '/dashboards/v44/bridge/transaction-forms.css';
+  document.head.append(transactionStyles);
   const curtain = document.getElementById('v44-r0-curtain');
   const main = document.getElementById('main');
 
@@ -212,7 +216,10 @@
           '<script src="/dashboards/v43/hub/' + name + '.js"></script>').join('') +
           '<script src="/dashboards/canonical/js/purchasing-workspace.js"></script>' +
           '<script src="/dashboards/v44/bridge/hub.js"></script>' : '';
-      return decodeModule(source).replace('<script>', dependencies +
+      const documentHtml = live ? decodeModule(source).replace('</head>',
+        '<link rel="stylesheet" href="/dashboards/canonical/css/purchasing-workspace.css">' +
+        '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>') : decodeModule(source);
+      return documentHtml.replace('<script>', dependencies +
         '<script src="/dashboards/v44/bridge/r0.js" data-live-hub="' + Boolean(live) + '"></script><script>');
     };
     const workspaces = {
@@ -543,6 +550,7 @@
         status.textContent = 'Chargement des expéditions…';
         root.append(status);
         const code = market;
+        root.dataset.v44TransactionForms = '';
         shippingPanels.set(panelKey, root);
         loadShippingAssets(customs)
           .then(() => window.V43ShippingBoot.mount({
