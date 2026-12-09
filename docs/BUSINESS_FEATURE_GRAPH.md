@@ -223,8 +223,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - services: 48
 - routes: 29
 - migrations: 3
-- dash: 341
-- tests: 295
+- dash: 345
+- tests: 302
 - tables owned (lifecycle): 3 — `customs_shipment_holds`, `order_incidents`, `partners`
 - tables written: 21
 - interfaces exposed: 107
@@ -462,8 +462,8 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 
 - migrations: 24
 - config: 1
-- scripts: 1
-- docs: 1
+- scripts: 2
+- docs: 2
 - middleware: 5
 - services: 25
 - routes: 18
@@ -2460,7 +2460,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2709 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2718 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2691,14 +2691,14 @@ Meta Graph monté : oui.
 | market-control-plane | payments | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-control-plane | sourcing | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | market-delegation | auth | static-code | 19 | **DECLARED_AND_OBSERVED** |
-| market-delegation | auth-identity | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
-| market-delegation | catalog | static-code, data-read | 7 | **DECLARED_AND_OBSERVED** |
+| market-delegation | auth-identity | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
+| market-delegation | catalog | static-code, data-read | 10 | **DECLARED_AND_OBSERVED** |
 | market-delegation | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 35 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 37 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
-| market-delegation | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
+| market-delegation | logistics | static-code, data-read | 5 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-autonomy | static-code, data-read | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market-control-plane | static-code | 2 | **DECLARED_AND_OBSERVED** |
