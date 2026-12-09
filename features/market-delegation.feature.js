@@ -153,6 +153,7 @@ module.exports = {
       'middleware/require-market-delegated-role.js',
       'middleware/require-market-execution-capability.js',
       'middleware/require-market-delegated-capability.js',
+      'middleware/market-operator-object-scope.js',
     ],
     services: [
       'services/capability-registry.js',

@@ -18113,6 +18113,13 @@
       },
       {
         "feature": "market-delegation",
+        "category": "middleware",
+        "declared": "middleware/market-operator-object-scope.js",
+        "resolvedPath": "middleware/market-operator-object-scope.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "market-delegation",
         "category": "services",
         "declared": "services/capability-registry.js",
         "resolvedPath": "services/capability-registry.js",
@@ -46132,8 +46139,16 @@
                 "targetFile": "middleware/require-market-delegated-capability.js"
               },
               {
+                "sourceFileId": "routes/scans.js",
+                "targetFile": "middleware/market-operator-object-scope.js"
+              },
+              {
                 "sourceFileId": "routes/scan-terminal.js",
                 "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "routes/pickup-secret.js",
+                "targetFile": "middleware/market-operator-object-scope.js"
               },
               {
                 "sourceFileId": "routes/hub.js",
@@ -46150,6 +46165,10 @@
               {
                 "sourceFileId": "routes/hub.js",
                 "targetFile": "services/market-delegation-service.js"
+              },
+              {
+                "sourceFileId": "routes/hub.js",
+                "targetFile": "middleware/market-operator-object-scope.js"
               },
               {
                 "sourceFileId": "tests/unit/market-transport-sale-rate-command.test.js",
@@ -47827,6 +47846,10 @@
               },
               {
                 "sourceFileId": "middleware/require-market-delegated-capability.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "middleware/market-operator-object-scope.js",
                 "targetFile": "db.js"
               },
               {
@@ -55714,7 +55737,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2708
+        "filesObserved": 2709
       },
       "boutique": {
         "filesObserved": 221,
@@ -60136,8 +60159,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 775,
-        "technicalNodesOwned": 775,
+        "technicalNodesTotal": 776,
+        "technicalNodesOwned": 776,
         "technicalOrphans": 0
       },
       "dash": {

@@ -1711,10 +1711,10 @@ _Détails complets (fichiers, tables, interfaces) : voir docs/FEATURE_360.json �
 
 **Architectural debt** : _aucune_
 
-**Implementation** : 131 fichier(s) déclaré(s)
+**Implementation** : 132 fichier(s) déclaré(s)
   - config : 1
   - docs : 1
-  - middleware : 4
+  - middleware : 5
   - migrations : 24
   - routes : 18
   - scripts : 1

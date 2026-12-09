@@ -13,19 +13,19 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 883,
-    "filesWithFullHeaders": 807,
+    "scannedCodeFiles": 884,
+    "filesWithFullHeaders": 808,
     "filesWithLiteHeaders": 76,
-    "filesWithAnyHeaders": 883,
+    "filesWithAnyHeaders": 884,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2290,
-    "edges": 11450,
+    "graphNodes": 2293,
+    "edges": 11470,
     "dbTables": 277,
-    "doctrines": 915,
+    "doctrines": 917,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1064,
+    "unresolvedCodeEdges": 1065,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 105
   },
@@ -34,7 +34,7 @@
     "bootstrap": 2,
     "notification": 22,
     "auth": 15,
-    "market-delegation": 48,
+    "market-delegation": 49,
     "platform-ops": 2,
     "catalog": 141,
     "admin-dashboard": 39,
@@ -86,7 +86,7 @@
     "cron": 1,
     "composition-root": 1,
     "manual-test": 1,
-    "middleware": 28,
+    "middleware": 29,
     "ui-bootstrap": 4,
     "ui-component": 42,
     "ui-enhancer": 3,
@@ -129,7 +129,7 @@
   "byCriticality": {
     "critical": 133,
     "medium": 160,
-    "high": 502,
+    "high": 503,
     "low": 86,
     "unknown": 2
   },
@@ -950,6 +950,60 @@
         "dashboard"
       ],
       "version": "2026-09"
+    },
+    {
+      "id": "middleware/market-operator-object-scope.js",
+      "file": "middleware/market-operator-object-scope.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "market-operator-object-scope",
+      "domain": "market-delegation",
+      "layer": "middleware",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "authenticated user",
+        "exact execution capability",
+        "object resolver (PO / relais / session)"
+      ],
+      "outputs": [
+        "req.marketExecution (market_operator only) ; 403 si capability absente ou objet hors marché"
+      ],
+      "depends": [
+        "db.js",
+        "middleware/require-market-delegated-capability.js"
+      ],
+      "usedBy": [
+        "routes/scans.js",
+        "routes/hub.js",
+        "routes/pickup-secret.js"
+      ],
+      "dbRead": [
+        "purchase_orders",
+        "relais",
+        "pickup_client_sessions",
+        "markets",
+        "assignment_memberships",
+        "membership_capabilities"
+      ],
+      "dbWrite": [
+        "market_delegation_audit"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "execution_is_explicit_capability",
+        "market_scope_from_object_not_client",
+        "roles_natifs_inchanges"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "hub",
+        "pickup",
+        "authorization"
+      ],
+      "version": "2026-12-a1"
     },
     {
       "id": "middleware/rate-limit.js",
@@ -12455,6 +12509,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "pickup_client_sessions",
         "pickup_print_tokens",
         "pickup_reveal_codes",
         "products",
@@ -43215,6 +43270,41 @@
       "table": "users"
     },
     {
+      "id": "db:purchase_orders",
+      "type": "db-table",
+      "table": "purchase_orders"
+    },
+    {
+      "id": "db:relais",
+      "type": "db-table",
+      "table": "relais"
+    },
+    {
+      "id": "db:pickup_client_sessions",
+      "type": "db-table",
+      "table": "pickup_client_sessions"
+    },
+    {
+      "id": "db:markets",
+      "type": "db-table",
+      "table": "markets"
+    },
+    {
+      "id": "db:assignment_memberships",
+      "type": "db-table",
+      "table": "assignment_memberships"
+    },
+    {
+      "id": "db:membership_capabilities",
+      "type": "db-table",
+      "table": "membership_capabilities"
+    },
+    {
+      "id": "db:market_delegation_audit",
+      "type": "db-table",
+      "table": "market_delegation_audit"
+    },
+    {
       "id": "db:catalog_global_access_grants",
       "type": "db-table",
       "table": "catalog_global_access_grants"
@@ -43230,34 +43320,14 @@
       "table": "decision_signal_global_access_grants"
     },
     {
-      "id": "db:markets",
-      "type": "db-table",
-      "table": "markets"
-    },
-    {
       "id": "db:market_operating_assignments",
       "type": "db-table",
       "table": "market_operating_assignments"
     },
     {
-      "id": "db:assignment_memberships",
-      "type": "db-table",
-      "table": "assignment_memberships"
-    },
-    {
-      "id": "db:membership_capabilities",
-      "type": "db-table",
-      "table": "membership_capabilities"
-    },
-    {
       "id": "db:assignment_capability_ceiling",
       "type": "db-table",
       "table": "assignment_capability_ceiling"
-    },
-    {
-      "id": "db:market_delegation_audit",
-      "type": "db-table",
-      "table": "market_delegation_audit"
     },
     {
       "id": "db:operator_market_scopes",
@@ -43323,11 +43393,6 @@
       "id": "db:purchase_lines",
       "type": "db-table",
       "table": "purchase_lines"
-    },
-    {
-      "id": "db:relais",
-      "type": "db-table",
-      "table": "relais"
     },
     {
       "id": "db:supplier_execution_payments",
@@ -43433,11 +43498,6 @@
       "id": "db:hub_box_bags",
       "type": "db-table",
       "table": "hub_box_bags"
-    },
-    {
-      "id": "db:purchase_orders",
-      "type": "db-table",
-      "table": "purchase_orders"
     },
     {
       "id": "db:hub_scan_labels",
@@ -43843,11 +43903,6 @@
       "id": "db:disputes; catalog-product-quality-service catalog_product_quality_notes; relay-product-return-intake-service relay_product_return_receipts",
       "type": "db-table",
       "table": "disputes; catalog-product-quality-service catalog_product_quality_notes; relay-product-return-intake-service relay_product_return_receipts"
-    },
-    {
-      "id": "db:pickup_client_sessions",
-      "type": "db-table",
-      "table": "pickup_client_sessions"
     },
     {
       "id": "db:pickup_client_session_items",
@@ -44625,6 +44680,21 @@
       "doctrine": "public_static_serves_app_assets_only"
     },
     {
+      "id": "doctrine:execution_is_explicit_capability",
+      "type": "doctrine",
+      "doctrine": "execution_is_explicit_capability"
+    },
+    {
+      "id": "doctrine:market_scope_from_object_not_client",
+      "type": "doctrine",
+      "doctrine": "market_scope_from_object_not_client"
+    },
+    {
+      "id": "doctrine:roles_natifs_inchanges",
+      "type": "doctrine",
+      "doctrine": "roles_natifs_inchanges"
+    },
+    {
       "id": "doctrine:no_live_payments",
       "type": "doctrine",
       "doctrine": "no_live_payments"
@@ -44703,11 +44773,6 @@
       "id": "doctrine:canonical_role_guard_remains_explicit",
       "type": "doctrine",
       "doctrine": "canonical_role_guard_remains_explicit"
-    },
-    {
-      "id": "doctrine:execution_is_explicit_capability",
-      "type": "doctrine",
-      "doctrine": "execution_is_explicit_capability"
     },
     {
       "id": "doctrine:native_role_bypass_must_be_explicit",
@@ -49210,14 +49275,24 @@
       "area": "security"
     },
     {
-      "id": "impact:catalog",
+      "id": "impact:hub",
       "type": "impact-area",
-      "area": "catalog"
+      "area": "hub"
+    },
+    {
+      "id": "impact:pickup",
+      "type": "impact-area",
+      "area": "pickup"
     },
     {
       "id": "impact:authorization",
       "type": "impact-area",
       "area": "authorization"
+    },
+    {
+      "id": "impact:catalog",
+      "type": "impact-area",
+      "area": "catalog"
     },
     {
       "id": "impact:market-authorization",
@@ -49263,11 +49338,6 @@
       "id": "impact:logistics",
       "type": "impact-area",
       "area": "logistics"
-    },
-    {
-      "id": "impact:hub",
-      "type": "impact-area",
-      "area": "hub"
     },
     {
       "id": "impact:quality",
@@ -49633,11 +49703,6 @@
       "id": "impact:mon-komerce",
       "type": "impact-area",
       "area": "mon-komerce"
-    },
-    {
-      "id": "impact:pickup",
-      "type": "impact-area",
-      "area": "pickup"
     },
     {
       "id": "impact:boutique-home",
@@ -51747,6 +51812,120 @@
       "to": "impact:dashboard",
       "type": "impact",
       "label": "dashboard"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "middleware/require-market-delegated-capability.js",
+      "type": "depends",
+      "label": "middleware/require-market-delegated-capability.js"
+    },
+    {
+      "from": "routes/scans.js",
+      "to": "middleware/market-operator-object-scope.js",
+      "type": "uses",
+      "label": "routes/scans.js"
+    },
+    {
+      "from": "routes/hub.js",
+      "to": "middleware/market-operator-object-scope.js",
+      "type": "uses",
+      "label": "routes/hub.js"
+    },
+    {
+      "from": "routes/pickup-secret.js",
+      "to": "middleware/market-operator-object-scope.js",
+      "type": "uses",
+      "label": "routes/pickup-secret.js"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:purchase_orders",
+      "type": "db-read",
+      "label": "purchase_orders"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:relais",
+      "type": "db-read",
+      "label": "relais"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-read",
+      "label": "pickup_client_sessions"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:markets",
+      "type": "db-read",
+      "label": "markets"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:assignment_memberships",
+      "type": "db-read",
+      "label": "assignment_memberships"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:membership_capabilities",
+      "type": "db-read",
+      "label": "membership_capabilities"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db:market_delegation_audit",
+      "type": "db-write",
+      "label": "market_delegation_audit"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "doctrine:execution_is_explicit_capability",
+      "type": "doctrine",
+      "label": "execution_is_explicit_capability"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "doctrine:market_scope_from_object_not_client",
+      "type": "doctrine",
+      "label": "market_scope_from_object_not_client"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "doctrine:roles_natifs_inchanges",
+      "type": "doctrine",
+      "label": "roles_natifs_inchanges"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "impact:market-delegation",
+      "type": "impact",
+      "label": "market-delegation"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "impact:hub",
+      "type": "impact",
+      "label": "hub"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "impact:pickup",
+      "type": "impact",
+      "label": "pickup"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "impact:authorization",
+      "type": "impact",
+      "label": "authorization"
     },
     {
       "from": "middleware/rate-limit.js",
@@ -68797,6 +68976,12 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
+    },
+    {
+      "from": "routes/pickup-secret.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-read",
+      "label": "pickup_client_sessions"
     },
     {
       "from": "routes/pickup-secret.js",
@@ -120314,6 +120499,67 @@
         "server.js"
       ]
     },
+    "middleware/market-operator-object-scope.js": {
+      "role": "market-operator-object-scope",
+      "domain": "market-delegation",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js",
+        "middleware/require-market-delegated-capability.js"
+      ],
+      "directUsedBy": [
+        "routes/scans.js",
+        "routes/hub.js",
+        "routes/pickup-secret.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "purchase_orders",
+        "relais",
+        "pickup_client_sessions",
+        "markets",
+        "assignment_memberships",
+        "membership_capabilities"
+      ],
+      "dbWrite": [
+        "market_delegation_audit"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "execution_is_explicit_capability",
+        "market_scope_from_object_not_client",
+        "roles_natifs_inchanges"
+      ],
+      "impactAreas": [
+        "market-delegation",
+        "hub",
+        "pickup",
+        "authorization"
+      ],
+      "mustCheck": [
+        "db:assignment_memberships",
+        "db:market_delegation_audit",
+        "db:markets",
+        "db:membership_capabilities",
+        "db:pickup_client_sessions",
+        "db:purchase_orders",
+        "db:relais",
+        "doctrine:execution_is_explicit_capability",
+        "doctrine:market_scope_from_object_not_client",
+        "doctrine:roles_natifs_inchanges",
+        "impact:authorization",
+        "impact:hub",
+        "impact:market-delegation",
+        "impact:pickup",
+        "middleware/require-market-delegated-capability.js",
+        "routes/hub.js",
+        "routes/pickup-secret.js",
+        "routes/scans.js"
+      ]
+    },
     "middleware/rate-limit.js": {
       "role": "auth-rate-limit",
       "domain": "infrastructure",
@@ -120570,6 +120816,7 @@
         "impact:authorization",
         "impact:market-delegation",
         "impact:pricing",
+        "middleware/market-operator-object-scope.js",
         "routes/admin-pricing-workspace.js",
         "routes/admin/partners.js",
         "routes/hub-dashboard.js",
@@ -129370,6 +129617,7 @@
         "impact:logistics",
         "impact:market",
         "middleware/auth.js",
+        "middleware/market-operator-object-scope.js",
         "middleware/require-market-delegated-capability.js",
         "middleware/require-market-delegated-role.js",
         "middleware/validate.js",
@@ -131928,6 +132176,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "pickup_client_sessions",
         "pickup_print_tokens",
         "pickup_reveal_codes",
         "products",
@@ -131956,6 +132205,7 @@
         "bootstrap/api-routes.js",
         "db:order_items",
         "db:orders",
+        "db:pickup_client_sessions",
         "db:pickup_print_tokens",
         "db:pickup_reveal_codes",
         "db:products",
@@ -131964,6 +132214,7 @@
         "doctrine:resolve_before_behavior_change",
         "impact:logistics",
         "middleware/auth.js",
+        "middleware/market-operator-object-scope.js",
         "services/confirm-pickup-cash-payment.js",
         "services/loyalty-service.js",
         "services/order-mutation-service.js",
@@ -132495,6 +132746,7 @@
         "doctrine:resolve_before_behavior_change",
         "impact:logistics",
         "middleware/auth.js",
+        "middleware/market-operator-object-scope.js",
         "middleware/validate.js",
         "services/hub-operations.js",
         "services/hub-receivable.js",
@@ -163391,6 +163643,18 @@
       ]
     },
     {
+      "table": "market_delegation_audit",
+      "writerCount": 6,
+      "writers": [
+        "middleware/market-operator-object-scope.js",
+        "middleware/require-market-delegated-capability.js",
+        "middleware/require-market-execution-capability.js",
+        "services/cash-deposit-service.js",
+        "services/market-delegation-service.js",
+        "services/market-transport-sale-rate-command.js"
+      ]
+    },
+    {
       "table": "parcel_events",
       "writerCount": 6,
       "writers": [
@@ -163482,17 +163746,6 @@
         "routes/invoices.js",
         "services/invoice-service.js",
         "services/order-payment-confirmation.js"
-      ]
-    },
-    {
-      "table": "market_delegation_audit",
-      "writerCount": 5,
-      "writers": [
-        "middleware/require-market-delegated-capability.js",
-        "middleware/require-market-execution-capability.js",
-        "services/cash-deposit-service.js",
-        "services/market-delegation-service.js",
-        "services/market-transport-sale-rate-command.js"
       ]
     },
     {
@@ -164299,6 +164552,12 @@
       "to": "middleware/auth.js",
       "type": "uses",
       "label": "routes/shared-cart-refund-admin.js"
+    },
+    {
+      "from": "middleware/market-operator-object-scope.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
     },
     {
       "from": "middleware/require-catalog-global-authority.js",
