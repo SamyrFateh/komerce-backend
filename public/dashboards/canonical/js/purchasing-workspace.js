@@ -720,6 +720,33 @@
     return value ? 'Oui' : 'Non';
   }
 
+  // Display only: the exact persisted code remains visible and available for reconciliation.
+  // Never infer a provider outcome or a real debit from a translated label.
+  const EXECUTION_STATUS_LABELS = Object.freeze({
+    prepared: 'Préparé', requested: 'Demande transmise', succeeded: 'Réussi',
+    ambiguous: 'Résultat ambigu', rejected: 'Rejeté', observed: 'Observé',
+  });
+  const RECONCILIATION_LABELS = Object.freeze({
+    pending: 'En attente de rapprochement', matched: 'Rapproché',
+    mismatched: 'Écart constaté', unverified: 'Non vérifié',
+  });
+  const SETTLEMENT_KIND_LABELS = Object.freeze({
+    payment: 'Débit', goods_refund: 'Remboursement marchandise',
+    fee_refund: 'Remboursement frais', other_refund: 'Autre remboursement',
+  });
+  function displayCode(code, labels) {
+    return typeof code === 'string' && Object.hasOwn(labels, code)
+      ? { label: labels[code], code } : code;
+  }
+  function executionCell(doc, value) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, 'code')) return td(doc, value);
+    const cell = td(doc, '');
+    cell.textContent = '';
+    cell.appendChild(text(doc, 'span', 'kmc-execution-label', value.label));
+    cell.appendChild(text(doc, 'small', 'kmc-execution-code', value.code));
+    return cell;
+  }
+
   function renderExecutionTable(doc, parent, title, columns, rows, values, dataName) {
     if (!rows.length) return;
     const block = doc.createElement('div');
@@ -732,7 +759,7 @@
     const tbody = doc.createElement('tbody');
     rows.forEach((row) => {
       const tr = doc.createElement('tr');
-      values(row).forEach((value) => tr.appendChild(td(doc, value)));
+      values(row).forEach((value) => tr.appendChild(executionCell(doc, value)));
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
@@ -778,7 +805,7 @@
         if (!rows.length) historySlot.appendChild(text(doc, 'p', '', 'Aucun règlement consigné.'));
         renderExecutionTable(doc, historySlot, 'Règlements consignés',
           ['Nature', 'Dette fournisseur', 'Débit hors frais', 'Frais', 'Justificatif'], rows,
-          (row) => [row.kind, formatExactAmount(row.amount_currency, row.currency),
+          (row) => [displayCode(row.kind, SETTLEMENT_KIND_LABELS), formatExactAmount(row.amount_currency, row.currency),
             formatExactAmount(row.debit_amount ?? row.amount_kmf, row.debit_currency ?? 'KMF'), formatExactAmount(row.fee_amount ?? row.fees_kmf, row.fee_currency ?? 'KMF'), row.proof_ref],
           'settlements');
       } catch (error) {
@@ -837,7 +864,7 @@
       doc,
       'p',
       'kmc-workspace-subtitle',
-      'Faits persistés par Purchasing : ordres, liens, paiements, preuves et événements. Les statuts sont affichés sans interprétation locale.'
+      'Faits persistés par Achats : ordres, liens, paiements, preuves et événements. Les libellés des états connus accompagnent les codes d’origine, sans interprétation locale.'
     ));
 
     // État bloquant fourni par le serveur (api_ambiguous_blocked) : affiché tel quel, jamais inféré ici.
@@ -894,8 +921,8 @@
         row.payment_ref || row.payment_execution_key,
         formatExactAmount(row.expected_amount, row.currency),
         formatExactAmount(row.observed_amount, row.currency),
-        row.status,
-        row.reconciliation_status,
+        displayCode(row.status, EXECUTION_STATUS_LABELS),
+        displayCode(row.reconciliation_status, RECONCILIATION_LABELS),
         formatBoolean(row.real_debit_verified),
       ],
       'payments');
@@ -921,7 +948,7 @@
     renderExecutionTable(doc, section, 'Événements d’exécution',
       ['Provider', 'Opération', 'Résultat', 'Request ID', 'Code provider', 'Créé'],
       events,
-      (row) => [row.provider, row.operation, row.outcome, row.provider_request_id, row.provider_code, row.created_at],
+      (row) => [row.provider, row.operation, displayCode(row.outcome, EXECUTION_STATUS_LABELS), row.provider_request_id, row.provider_code, row.created_at],
       'events');
 
     slot.appendChild(section);
