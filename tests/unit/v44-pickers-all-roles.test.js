@@ -1,3 +1,10 @@
+/**
+ * @test-kind unit
+ * @test-runner jest
+ * @test-requires none
+ * @brief V44 : aucune saisie libre d'identifiant (Hub, Relais, garde d'expédition), listes de choix lisibles filtrées par PO / expédition / marché.
+ * @komerce-arch v43-front
+ */
 'use strict';
 const fs = require('fs');
 const path = require('path');
