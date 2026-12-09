@@ -16,10 +16,19 @@
   const opt = (v, l) => '<option value="' + E(v) + '">' + E(l) + '</option>';
   /** Gestes d'écriture (lot C) : blocs dont les envois passent par V43RelayWriter (W.*) ; garde, refus et relecture = serveur (voir relay-boot.js). Aucune balise form (CSP). */
   function gestures(tab, R) {
-    if (!R.canScan) return '';
+    const ex = R.exec || null;
+    if (!R.canScan && !(ex && (ex.receive.length || ex.cash.length))) return '';
+    const inM = (cap, code) => R.canScan || (ex && ex[cap].includes(code));
+    if (tab === 'cash') {
+      if (R.canScan) return '';
+      const due = (R.orders || []).filter(o => o.cashPending === true && o.market && inM('cash', o.market)).map(o => opt(o.market + '|' + o.ref, o.market + ' · ' + o.ref));
+      return '<section class="card" data-v43-gestures><h2>Encaissement</h2><div data-wform="confirmCash"><label class="field">Commande à encaisser<select name="target">' + (due.join('') || opt('', 'Aucun encaissement attendu')) + '</select></label>'
+        + chk('cash_received', 'Espèces reçues et comptées') + go('confirmCash', 'Confirmer l’encaissement') + '</div></section>';
+    }
+    if (!R.canScan && !ex.receive.length) return '';
     const sh = [], pk = [];
-    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
-    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
+    for (const [code, m] of Object.entries((R.kombox && R.kombox.markets) || {})) if (m && inM('receive', code)) for (const s of m.shipments) if (s.receivable) sh.push(opt(code + '|' + s.reference, code + ' · ' + s.reference));
+    for (const [code, w] of Object.entries((R.workspace && R.workspace.markets) || {})) if (w && inM('receive', code)) for (const p of (w.incoming || [])) pk.push(opt(code + '|' + p.ref, code + ' · ' + p.ref));
     if (tab === 'tri') return '<section class="card" data-v43-gestures><h2>Gestes de réception</h2>'
       + '<div data-wform="receiveShipment"><h3>Attester la réception d’une expédition (aucun bouton de maquette ; « Confirmer le contrôle de cette KOMBOX » = tri sans writer)</h3><label class="field">Expédition<select name="target">' + (sh.join('') || opt('', 'Aucune expédition à réceptionner')) + '</select></label>'
       + '<label class="field">Étiquettes scannées (une par ligne)<textarea name="scanned_labels" rows="3"></textarea></label>' + inp('box_reference', 'KOMBOX (référence)') + chk('confirm_whole_shipment', 'Confirmer toute l’expédition')
@@ -77,7 +86,7 @@
   let H = null;
   function page(tab, R, h) { H = h; const ref = root.V43RelayReference(root.V43RelayReader.make(R, h, tab)); return ref.page(); }
   /** « Autres actions » (hors #main) : fonctions réelles sans équivalent dans la maquette (consultation d'un scan, détail V35 des expéditions et des colis). */
-  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
+  function other(tab, R, h) { h = h || H; const g = gestures(tab, R); return '<details class="card" id="v43OtherActions"><summary><b>Autres actions</b></summary>' + (tab === 'cash' ? '' : tab === 'tri' ? tri(R, h) : pickup(R, h)) + g + '</details>'; }
   const api = { page, other, tri, pickup, lookupOut, gestures };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelayViews = api;
 })(typeof window !== 'undefined' ? window : globalThis);

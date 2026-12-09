@@ -14,6 +14,16 @@
   const NP = 'Non projeté';
   const ROLES = Object.freeze(['agent_relais', 'admin', 'market_operator']);
   const CONSULT = Object.freeze({ agent_relais: false, admin: true, market_operator: true });
+  // Responsable de marché : gestes d'exécution relais déduits des capabilities effectives par marché (session/capabilities), jamais du rôle.
+  const EXEC = Object.freeze({ receive: 'execution.parcel.receive', cash: 'execution.cash.confirm' });
+  function execution($caps) {
+    if ($caps.role !== 'market_operator') return null;
+    const held = {};
+    for (const [key, capability] of Object.entries(EXEC)) {
+      held[key] = [...new Set(($caps.markets || []).filter($m => ($m.capabilities || []).includes(capability)).map($m => $m.market_code))].sort();
+    }
+    return held;
+  }
   const safe = s => String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24);
   const money = (amount, currency) => (amount == null || !currency ? null : { amount, currency });
 
@@ -81,7 +91,7 @@
       _product: product, _upstream: { orders: [], details: {} }, _session: { label: null }, _markets: [],
       _context: { consultation: CONSULT[$caps.role] !== false, market: 'KM' },
       _relay: { orders: rows, names, label, currency: currencies.size === 1 ? [...currencies][0] : null, cashLabel, cashCount: kpi ? kpi.cash_a_encaisser : null,
-        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, marketCodes: marketCodes($caps), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
+        custody: guard, reads: { collections: !!$col, deposits: !!$dep, incidents: !!$inc, dashboard: !!$dash }, kombox, workspace, role: $caps.role, ...(execution($caps) ? { exec: execution($caps) } : {}), marketCodes: marketCodes($caps), canScan: $caps.role === 'agent_relais', relaisId: $caps.relay ? $caps.relay.relais_id : null } };
   }
 
   /** Lectures existantes. Un refus de la garde cash (rôle sans finance.read) n'est pas une erreur : « Non projeté ». */
