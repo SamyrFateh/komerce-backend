@@ -1,0 +1,685 @@
+'use strict';
+/**
+ * @e2e rm5712-partner-dry-run.spec.js
+ * @feature recette
+ * @brief Tir à blanc LOCAL RM5712 (responsable de marché) : fiches RM01-RM10 et parcours J01-J06, un test par ligne vérifiable.
+ * @requires Base locale seedée par scripts/recette/rm5712-local-seed.js + app locale V44 (voir docs/recette/RM5712_DRY_RUN_REPORT.md).
+ * Hors suites CI par défaut : lancé uniquement via playwright.rm5712-dry-run.config.js (refuse toute cible non locale).
+ * Aucun défaut n'est corrigé ni adouci ici : un test rouge = un KO produit à lire dans le rapport.
+ */
+const fs = require('fs');
+const path = require('path');
+const { test, expect, request: pwRequest, chromium } = require('@playwright/test');
+
+const BASE = process.env.RM5712_BASE_URL || 'http://localhost:3912';
+if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) throw new Error('RM5712_LOCAL_TARGET_ONLY');
+const VAULT = path.join(__dirname, '..', '..', 'lab-artifacts', 'rm5712-accounts.json');
+const OUT = path.join(__dirname, '..', '..', 'test-results', 'rm5712-dry-run');
+const VERDICTS = path.join(OUT, 'verdicts.jsonl');
+const ROOT = path.join(__dirname, '..', '..');
+const MD = '/api/market-delegation';
+const WS = '/api/admin/workspaces';
+
+const vault = JSON.parse(fs.readFileSync(VAULT, 'utf8'));
+const A = {}; // acteurs : { req }
+let browser; let page; let shot = 0;
+const notes = [];
+const note = t => notes.push(String(t));
+const RUN = process.env.RM5712_RUN || (process.env.RM5712_RUN = Date.now().toString(36));
+
+async function actor(key) {
+  // Session mise en cache (storageState) : le worker redémarre après chaque KO et le limiteur de connexion du serveur est actif.
+  fs.mkdirSync(OUT, { recursive: true });
+  const f = path.join(OUT, `.session-${key}.json`);
+  const mk = st => pwRequest.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE }, ...(st ? { storageState: st } : {}) });
+  if (fs.existsSync(f)) {
+    const c = await mk(f);
+    if ((await c.get('/api/auth/me', { failOnStatusCode: false })).ok()) return c;
+    await c.dispose();
+  }
+  const ctx = await mk();
+  const r = await ctx.post('/api/auth/login', { data: { email: vault[key].email, password: vault[key].password } });
+  if (!r.ok()) {
+    if (key === 'client') return ctx; // login mot de passe refusé pour un client : contexte anonyme
+    throw new Error(`LOGIN_${key}_${r.status()}`);
+  }
+  await ctx.storageState({ path: f });
+  return ctx;
+}
+async function http(who, method, url, data) {
+  const r = await A[who].fetch(url, { method, data, headers: data ? { 'content-type': 'application/json' } : {}, failOnStatusCode: false });
+  let json = null; try { json = await r.json(); } catch { json = null; }
+  return { status: r.status(), json, code: json && (json.code || json.error_code), msg: json && (json.error || json.message) };
+}
+const brief = r => `${r.status}${r.code ? ' ' + r.code : ''}${r.msg ? ' « ' + String(r.msg).slice(0, 90) + ' »' : ''}`;
+function front(needle) {
+  const hits = [];
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p); else if (/\.(js|html)$/.test(e.name) && fs.readFileSync(p, 'utf8').includes(needle)) hits.push(path.relative(ROOT, p));
+  } };
+  for (const d of ['public/dashboards/v43', 'public/dashboards/v44']) if (fs.existsSync(path.join(ROOT, d))) walk(path.join(ROOT, d));
+  hits.push(...(fs.readFileSync(path.join(ROOT, 'docs/recette/v44/Komerce_V44_maquette.html'), 'utf8').includes(needle) ? ['docs/recette/v44/Komerce_V44_maquette.html'] : []));
+  return hits;
+}
+const DOMAINS = ['decision', 'operations', 'offer', 'records', 'management', 'administration'];
+async function allMenu() {
+  const set = new Set();
+  for (const d of DOMAINS) {
+    await page.evaluate(x => { if (typeof kmOpenDomain === 'function') kmOpenDomain(x); }, d);
+    await page.waitForTimeout(250);
+    (await page.evaluate(() => [...document.querySelectorAll('[onclick^="changePage"]')].filter(e => e.offsetParent !== null).map(e => e.getAttribute('onclick').match(/'(.*)'/)[1]))).forEach(x => set.add(x));
+  }
+  return set;
+}
+const menuHas = async d => (await allMenu()).has(d);
+async function ui(dest) {
+  const menu = await menuHas(dest); // d'abord : parcourir les domaines peut changer la page affichée
+  await page.evaluate(d => { if (typeof changePage === 'function') changePage(d); }, dest);
+  await page.waitForTimeout(1800);
+  const text = await page.evaluate(() => document.body.innerText);
+  const hash = await page.evaluate(() => location.hash);
+  return { menu, text, hash };
+}
+
+test.beforeAll(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  /* verdicts.jsonl est purgé par la commande de lancement (le worker redémarre après chaque échec) */
+  for (const k of ['manager_KM', 'manager_CM', 'manager_CG', 'lecteur_KM', 'adjoint_KM', 'hub', 'relais_KM', 'client']) A[k] = await actor(k);
+  browser = await chromium.launch();
+  const bctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState: path.join(OUT, '.session-manager_KM.json') });
+  page = await bctx.newPage();
+  await page.goto(BASE + '/admin#page=pilot&market=KM&period=30');
+  await page.waitForTimeout(3500);
+  if (!/\/admin/.test(page.url())) throw new Error('UI_SESSION_manager_KM_NOT_ESTABLISHED ' + page.url());
+});
+test.afterAll(async () => { await browser?.close(); for (const c of Object.values(A)) await c.dispose(); });
+test.beforeEach(() => { notes.length = 0; });
+test.afterEach(async ({}, info) => {
+  const id = info.title.split(' ')[0];
+  if (/^(RM\d\d|J\d\d|PRE)/.test(id) && page) {
+    try { shot++; await page.screenshot({ path: path.join(OUT, `${String(shot).padStart(3, '0')}-${id}.png`) }); } catch { /* capture facultative */ }
+  }
+  fs.appendFileSync(VERDICTS, JSON.stringify({ id, status: info.status, note: notes.join(' | ').slice(0, 600), error: info.error ? String(info.error.message).split('\n')[0].slice(0, 300) : null }) + '\n');
+});
+
+// ───────────── PRÉVOL ─────────────
+test('PRE-01 cible locale, empreinte base, rôle effectif, périmètre de session', async () => {
+  const { computeDbFingerprint } = require('../../services/target-identity');
+  const db = require('../../db');
+  const fp = await computeDbFingerprint(db);
+  expect(fp.fingerprint).not.toBe('8acbf99fef010c23eac7d252');
+  expect(new URL(process.env.DATABASE_URL).hostname).toMatch(/^(localhost|127\.0\.0\.1)$/);
+  note('empreinte ' + fp.fingerprint + ' base ' + fp.database);
+  const h = await http('manager_KM', 'GET', '/api/health');
+  note('env serveur ' + (h.json && h.json.env));
+  const caps = await http('manager_KM', 'GET', MD + '/session/capabilities');
+  expect(caps.status).toBe(200);
+  expect(caps.json.role).toBe('market_operator');
+  expect(caps.json.central).toBe(false);
+  expect(caps.json.markets.map(m => m.market_code)).toEqual(['KM']);
+  note('capabilities KM détenues : ' + caps.json.markets[0].capabilities.length);
+});
+
+// ───────────── RM01 ─────────────
+test('RM01-01 dashboard.market.read VISIBILITÉ : Pilotage KM', async () => {
+  const r = await http('manager_KM', 'GET', '/api/admin/dashboard/commerce/market/KM');
+  expect(r.status).toBe(200);
+  expect(r.json.scope.market.code).toBe('KM');
+  const p = await ui('pilot');
+  expect(p.menu).toBe(true);
+  expect(p.text).toMatch(/Situation du marché|Pilotage/);
+  expect(p.text).toMatch(/KM/);
+});
+test('RM01-02 decision_signal.manage ACTION : menu Alertes et garde acceptée', async () => {
+  const p = await ui('action');
+  expect(p.menu).toBe(true);
+  const r = await http('manager_KM', 'POST', '/api/admin/action-center/market/KM/signals/RM5712-INCONNU/acknowledge', {});
+  note('acknowledge signal inconnu : ' + brief(r));
+  expect([403, 401]).not.toContain(r.status); // la garde droit est passée ; 404 attendu (signal inexistant)
+});
+test('RM01-I1 interdit : lecteur seul, aucune prise en charge (API directe)', async () => {
+  const r = await http('lecteur_KM', 'POST', '/api/admin/action-center/market/KM/signals/RM5712-INCONNU/acknowledge', {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+  expect(r.code).toBe('MARKET_CAPABILITY_REQUIRED');
+});
+test('RM01-I2 interdit : dashboard CM et CG depuis KM (G1)', async () => {
+  for (const m of ['CM', 'CG']) {
+    const r = await http('manager_KM', 'GET', `/api/admin/dashboard/commerce/market/${m}`);
+    note(m + ' ' + brief(r));
+    expect(r.status).toBe(403);
+    expect(r.code).toBe('MARKET_MEMBERSHIP_REQUIRED');
+  }
+});
+test('RM01-I3 marché inconnu 404 / code mal formé 400', async () => {
+  const a = await http('manager_KM', 'GET', '/api/admin/dashboard/commerce/market/ZZ');
+  const b = await http('manager_KM', 'GET', '/api/admin/dashboard/commerce/market/1');
+  note('ZZ ' + brief(a) + ' ; 1 ' + brief(b));
+  expect(a.status).toBe(404);
+  expect(b.status).toBe(400);
+});
+
+// ───────────── RM02 ─────────────
+test('RM02-01 market_config.read VISIBILITÉ : configuration KM', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/config');
+  expect(r.status).toBe(200);
+  expect(r.json.market_code).toBe('KM');
+  const p = await ui('settings');
+  note('menu Paramètres présent : ' + p.menu);
+  expect(p.menu).toBe(true);
+});
+test('RM02-02 market_config.update INTERDIT : aucune écriture, non délégable', async () => {
+  const w = await http('manager_KM', 'PUT', MD + '/markets/KM/config', { name: 'X' });
+  note('PUT config : ' + brief(w));
+  expect([404, 405, 403]).toContain(w.status);
+  const caps = (await http('manager_KM', 'GET', MD + '/session/capabilities')).json.markets[0].capabilities;
+  expect(caps).not.toContain('market_config.update');
+});
+test('RM02-03 market.create INTERDIT : POST /api/admin/markets (G4)', async () => {
+  const r = await http('manager_KM', 'POST', '/api/admin/markets', { code: 'ZZ', name: 'Zz', currency: 'EUR' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM02-I3 config CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/CM/config');
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+
+// ───────────── RM03 ─────────────
+async function teamMembers() { const t = await http('manager_KM', 'GET', MD + '/markets/KM/team'); return t.json.members || t.json.memberships || t.json.team || []; }
+async function findInvitationId() { const t = await http('manager_KM', 'GET', MD + '/markets/KM/team'); const inv = (t.json.invitations || []).find(i => String(i.email).includes(`rm5712.invite.${RUN}@`)); return inv && inv.id; }
+async function findRelaisId() { const l = await http('manager_KM', 'GET', MD + '/markets/KM/network/relais'); const arr = Array.isArray(l.json) ? l.json : (l.json.relais || []); const r = arr.find(x => x.name === 'RM5712 Relais ' + RUN); return r && r.id; }
+async function p02Ref() { const db = require('../../db'); const { rows: [pr] } = await db.query(`SELECT product_ref FROM products WHERE name LIKE '%(RM5712-P02)'`); return pr.product_ref; }
+test('RM03-01 team.read VISIBILITÉ : liste équipe KM', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/team');
+  expect(r.status).toBe(200);
+  const members = r.json.members || r.json.memberships || r.json.team || [];
+  note('membres : ' + members.length + ' ; clés : ' + Object.keys(r.json).join(','));
+  expect(members.length).toBeGreaterThan(0);
+  const p = await ui('users');
+  note('menu Utilisateurs (partenaire) : ' + p.menu);
+  const p2 = await ui('markets');
+  expect(p2.menu).toBe(true);
+});
+test('RM03-02 team.invite ACTION : inviter un collègue', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/KM/team/invitations', { email: `rm5712.invite.${RUN}@rm5712.local`, capabilities: ['catalog.read'] });
+  note(brief(r));
+  expect(r.status).toBe(201);
+  const t = await http('manager_KM', 'GET', MD + '/markets/KM/team');
+  expect(JSON.stringify(t.json)).toContain(`rm5712.invite.${RUN}@`);
+});
+test('RM03-03 team.grant ACTION : modifier les droits d\'un membre', async () => {
+  const hubMembership = (await teamMembers()).find(m => /rm5712\.hub@/i.test(JSON.stringify(m)));
+  expect(hubMembership, 'membre Hub introuvable dans la liste équipe').toBeTruthy();
+  const cur = hubMembership.capabilities || hubMembership.active_capabilities || [];
+  const names = cur.map(c => (typeof c === 'string' ? c : c.capability));
+  const r = await http('manager_KM', 'PUT', `${MD}/markets/KM/team/${hubMembership.id || hubMembership.membership_id}/capabilities`, { capabilities: [...new Set([...names, 'operations.read'])] });
+  note(brief(r));
+  expect(r.status).toBe(200);
+});
+test('RM03-04 team.revoke ACTION : annuler l\'invitation', async () => {
+  const invitationId = await findInvitationId();
+  expect(invitationId, 'invitation introuvable dans la liste équipe').toBeTruthy();
+  const r = await http('manager_KM', 'DELETE', `${MD}/markets/KM/team/invitations/${invitationId}`);
+  note(brief(r));
+  expect(r.status).toBe(200);
+});
+test('RM03-05 user.role.set INTERDIT : absent des droits du partenaire', async () => {
+  const caps = (await http('manager_KM', 'GET', MD + '/session/capabilities')).json.markets[0].capabilities;
+  expect(caps).not.toContain('user.role.set');
+});
+test('RM03-I1 team-matrix centrale (G4)', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/central/team-matrix');
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM03-I2 market_id interdit dans le corps', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/KM/team/invitations', { email: 'x@rm5712.local', market_id: 'x', capabilities: [] });
+  note(brief(r));
+  expect(r.status).toBe(400);
+  expect(r.code).toBe('MARKET_ID_FORBIDDEN');
+});
+test('RM03-I3 invitation sur CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/CM/team/invitations', { email: 'x@rm5712.local', capabilities: [] });
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM03-I4 À VÉRIFIER levé : attribuer un droit non détenu (adjoint donne finance.act)', async () => {
+  const t = await http('manager_KM', 'GET', MD + '/markets/KM/team');
+  const members = t.json.members || t.json.memberships || t.json.team || [];
+  const lec = members.find(m => /rm5712\.lecteur\.km@/i.test(JSON.stringify(m)));
+  expect(lec, 'lecteur introuvable').toBeTruthy();
+  const cur = (lec.capabilities || lec.active_capabilities || []).map(c => (typeof c === 'string' ? c : c.capability));
+  const r = await http('adjoint_KM', 'PUT', `${MD}/markets/KM/team/${lec.id || lec.membership_id}/capabilities`, { capabilities: [...cur, 'finance.act'] });
+  note('statut réel observé : ' + brief(r));
+  expect([400, 403, 409, 422, 500]).toContain(r.status); // observation : le geste ne doit pas réussir
+  expect(r.status).not.toBe(500);
+});
+
+// ───────────── RM04 ─────────────
+test('RM04-01 network.read VISIBILITÉ : relais KM', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/network/relais');
+  expect(r.status).toBe(200);
+  const p = await http('manager_KM', 'GET', MD + '/markets/KM/network/providers');
+  note('providers ' + p.status);
+  expect(p.status).toBe(200);
+  const u = await ui('markets');
+  expect(u.menu).toBe(true);
+});
+test('RM04-02 network.create ACTION : créer un relais', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/KM/network/relais', { name: 'RM5712 Relais ' + RUN, phone: '+2693222222', address: 'Rue fictive', zone: 'Moroni', island_code: 'MORONI' });
+  note(brief(r));
+  expect(r.status).toBe(201);
+  const relaisId = r.json.relais.id;
+  const l = await http('manager_KM', 'GET', MD + '/markets/KM/network/relais');
+  expect(JSON.stringify(l.json)).toContain(relaisId);
+});
+test('RM04-03 network.update ACTION : modifier le relais', async () => {
+  const relaisId = await findRelaisId();
+  expect(relaisId).toBeTruthy();
+  const r = await http('manager_KM', 'PUT', `${MD}/markets/KM/network/relais/${relaisId}`, { hours: '09:00-17:00' });
+  note(brief(r));
+  expect(r.status).toBe(200);
+});
+test('RM04-04 network.suspend ACTION : suspendre puis réactiver', async () => {
+  const relaisId = await findRelaisId();
+  expect(relaisId).toBeTruthy();
+  const s = await http('manager_KM', 'POST', `${MD}/markets/KM/network/relais/${relaisId}/suspend`, {});
+  note('suspend ' + brief(s));
+  expect(s.status).toBe(200);
+  const a = await http('manager_KM', 'POST', `${MD}/markets/KM/network/relais/${relaisId}/activate`, {});
+  note('activate ' + brief(a));
+  expect(a.status).toBe(200);
+});
+test('RM04-05 provider.manage ACTION : créer un prestataire', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/KM/network/providers', { name: 'RM5712 Prestataire ' + RUN, provider_type: 'TRANSPORT', phone: '+2693333333', address: 'Rue fictive', zone: 'Moroni', island_code: 'MORONI' });
+  note(brief(r));
+  expect([200, 201]).toContain(r.status);
+});
+test('RM04-06 partners.read NON RACCORDÉ', async () => {
+  const hits = front('/api/admin/partners');
+  note('occurrences front : ' + hits.length);
+  expect(hits).toEqual([]);
+  const r = await http('manager_KM', 'GET', '/api/admin/partners');
+  note('route serveur : ' + brief(r));
+  expect(r.status).not.toBe(404);
+});
+test('RM04-07 partners.manage NON RACCORDÉ', async () => {
+  const hits = front('admin/partners');
+  expect(hits).toEqual([]);
+  const r = await http('manager_KM', 'POST', '/api/admin/partners', { name: 'x', partner_type: 'relais', country_code: 'KM' });
+  note('route serveur : ' + brief(r));
+  expect(r.status).not.toBe(404);
+});
+test('RM04-I1 relais sur CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'POST', MD + '/markets/CM/network/relais', { name: 'x', phone: '+2370000', address: 'x' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+  expect(r.code).toBe('MARKET_MEMBERSHIP_REQUIRED');
+});
+test('RM04-I2 partenaires d\'un pays non responsable', async () => {
+  const r = await http('manager_KM', 'POST', '/api/admin/partners', { name: 'x', partner_type: 'relais', country_code: 'CM' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM04-I3 rattacher un agent sans team.grant (G2)', async () => {
+  const relaisId = await findRelaisId();
+  const inv = await http('lecteur_KM', 'POST', `${MD}/markets/KM/network/relais/${relaisId}/agents/invite`, { email: 'x@rm5712.local' });
+  note('route invite (lecteur) : ' + brief(inv));
+  const r = await http('lecteur_KM', 'POST', `${MD}/markets/KM/network/relais/${relaisId}/agents`, { user_id: '00000000-0000-4000-8000-000000000000' });
+  note('route rattachement (lecteur) : ' + brief(r));
+  expect(r.status).toBe(403);
+});
+
+// ───────────── RM05 ─────────────
+test('RM05-01 catalog.read VISIBILITÉ : produits du marché', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/catalog/exposure');
+  expect(r.status).toBe(200);
+  note('résumé ' + JSON.stringify(r.json.summary));
+  const all = JSON.stringify(r.json);
+  const p01 = all.includes('RM5712-P01');
+  note('P01 visible dans la lecture marché : ' + p01);
+  const u = await ui('catalog');
+  expect(u.menu).toBe(true);
+  expect(p01, 'les produits RM5712 actifs ne sont pas visibles du responsable de marché').toBe(true);
+});
+test('RM05-02 catalog.expose ACTION : valider puis publier P01', async () => {
+  const db = require('../../db');
+  const { rows: [pr] } = await db.query(`SELECT id FROM products WHERE name LIKE '%(RM5712-P01)'`);
+  expect(pr).toBeTruthy();
+  const v = await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
+  note('validate ' + brief(v));
+  const e = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
+  note('expose ' + brief(e));
+  expect([v.status, e.status].every(s => s < 400)).toBe(true);
+});
+test('RM05-I1 publier sur CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'PUT', `${MD}/markets/CM/catalog/exposure/00000000-0000-4000-8000-000000000000`, { commercial_exposure: 'ENABLED' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM05-I2 P04 non exposé : absent de la vente et sans exposition', async () => {
+  const db = require('../../db');
+  const { rows: [pr] } = await db.query(`SELECT id FROM products WHERE name LIKE '%(RM5712-P04)'`);
+  const { rows } = await db.query(`SELECT commercial_exposure FROM product_market_exposure pme JOIN markets m ON m.id=pme.market_id WHERE pme.product_id=$1 AND m.code='KM'`, [pr.id]);
+  note('lignes exposition P04/KM : ' + JSON.stringify(rows));
+  expect(rows.every(x => x.commercial_exposure !== 'ENABLED')).toBe(true);
+  const pub = await http('client', 'GET', '/api/products?limit=200');
+  note('catalogue public ' + pub.status);
+  expect(JSON.stringify(pub.json || '')).not.toContain('RM5712-P04');
+});
+test('RM05-I3 lecteur sans catalog.expose (G2)', async () => {
+  const r = await http('lecteur_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/00000000-0000-4000-8000-000000000000`, { commercial_exposure: 'ENABLED' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+  expect(r.code).toBe('MARKET_CAPABILITY_REQUIRED');
+});
+
+// ───────────── RM06 ─────────────
+test('RM06-01 pricing.read VISIBILITÉ : prix et aperçu moteur', async () => {
+  const db = require('../../db');
+  const p02ref = await p02Ref();
+  const r = await http('manager_KM', 'GET', WS + '/pricing/market/KM/commercial-prices');
+  expect(r.status).toBe(200);
+  const pv = await http('manager_KM', 'POST', `${WS}/pricing/market/KM/products/${p02ref}/local-price/price-preview`, { amount: 9000, reason: 'RM5712 tir à blanc' });
+  note('aperçu : ' + brief(pv) + ' ' + JSON.stringify(pv.json).slice(0, 160));
+  expect(pv.status).toBeLessThan(500);
+  const u = await ui('eco');
+  expect(u.menu).toBe(true);
+});
+test('RM06-02 pricing.decide ACTION : décision de prix P02', async () => {
+  const p02ref = await p02Ref();
+  const r = await http('manager_KM', 'POST', `${WS}/pricing/market/KM/products/${p02ref}/local-price`, { amount: 9000, reason: 'RM5712 tir à blanc' });
+  note(brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
+  expect(r.status).toBeLessThan(400);
+});
+test('RM06-03 pricing.activate ACTION : publier le prix P02', async () => {
+  const p02ref = await p02Ref();
+  const r = await http('manager_KM', 'POST', `${WS}/pricing/market/KM/products/${p02ref}/local-price/activate`, { amount: 9000, reason: 'RM5712 tir à blanc' });
+  note(brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
+  expect(r.status).toBeLessThan(400);
+});
+test('RM06-04 local_offer.manage ACTION : offres locales / stock local', async () => {
+  const a = await http('manager_KM', 'GET', MD + '/markets/KM/local-offer/physical-offers');
+  const b = await http('manager_KM', 'GET', MD + '/markets/KM/local-offer/services');
+  note('physical-offers ' + a.status + ' services ' + b.status);
+  expect(a.status).toBe(200);
+  expect(b.status).toBe(200);
+});
+for (const [n, cap, needle, call] of [
+  ['05', 'pricing.simulate', 'forecast-preview', ['POST', `/products/X/forecast-preview`]],
+  ['06', 'pricing.cost_component.update', 'cost-components', ['POST', `/cost-components/K/update`]],
+  ['07', 'pricing.cost_component.reset', 'cost-components', ['POST', `/cost-components/K/reset`]],
+  ['08', 'pricing.policy.set', 'decision-policy', ['POST', `/decision-policy`]],
+  ['09', 'market.observation.record', 'price-observations', ['POST', `/price-observations`]],
+]) {
+  test(`RM06-${n} ${cap} NON RACCORDÉ`, async () => {
+    const hits = front(needle);
+    note('occurrences front « ' + needle + ' » : ' + hits.length);
+    expect(hits).toEqual([]);
+    const r = await http('manager_KM', call[0], `${WS}/pricing/market/KM${call[1]}`, {});
+    note('route serveur : ' + brief(r));
+    expect(r.status === 404 && !r.code, 'route absente du serveur').toBe(false); // un 404 métier (objet inconnu) prouve que la route existe
+  });
+}
+test('RM06-I1 prix sur CM depuis KM (G1)', async () => {
+  const p02ref = await p02Ref();
+  const r = await http('manager_KM', 'POST', `${WS}/pricing/market/CM/products/${p02ref}/local-price`, { amount: 1, reason: 'RM5712 tir à blanc' });
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM06-I2 politique de prix sans pricing.policy.set (G2)', async () => {
+  const r = await http('lecteur_KM', 'POST', `${WS}/pricing/market/KM/decision-policy`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+  expect(r.code).toBe('MARKET_CAPABILITY_REQUIRED');
+});
+
+// ───────────── RM07 ─────────────
+test('RM07-01 client.read VISIBILITÉ : clients du marché', async () => {
+  const r = await http('manager_KM', 'GET', '/api/admin/entities/clients/market/KM');
+  note(brief(r));
+  expect(r.status).toBe(200);
+  const u = await ui('clients');
+  expect(u.menu).toBe(true);
+});
+test('RM07-02 cash.custody.receive DÉPENDANCE : aucune remise déclarée', async () => {
+  const r = await http('manager_KM', 'GET', `${WS}/accounting/market/KM/custody/actions`);
+  note('actions garde cash : ' + brief(r) + ' ' + JSON.stringify(r.json).slice(0, 140));
+  expect(r.status).toBe(200);
+  const u = await ui('cash');
+  expect(u.menu).toBe(true);
+  expect(u.text).not.toMatch(/Enregistrer la réception/); // aucun bouton sans remise destinée au partenaire
+});
+test('RM07-03 cash_control.policy.manage NON RACCORDÉ', async () => {
+  const hits = front('cash-control');
+  note('occurrences front : ' + hits.length);
+  expect(hits).toEqual([]);
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/cash-control-policy');
+  note('route serveur : ' + brief(r));
+  expect(r.status).not.toBe(404);
+});
+test('RM07-04 execution.cash.confirm NON RACCORDÉ : Suivi des relais en consultation', async () => {
+  const u = await ui('relay');
+  note('texte consultation : ' + /Poste en consultation/.test(u.text));
+  expect(u.text).toMatch(/consultation/i);
+  const hits = front('confirm-cash');
+  note('fichiers front mentionnant confirm-cash : ' + hits.join(', '));
+  expect(hits).toEqual([]);
+});
+test('RM07-I1 liste globale des clients (G4)', async () => {
+  const r = await http('manager_KM', 'GET', '/api/admin/entities/clients');
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM07-I2 clients CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'GET', '/api/admin/entities/clients/market/CM');
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+
+// ───────────── RM08 ─────────────
+test('RM08-01 operations.read VISIBILITÉ : supervision, Hub, relais, invendus', async () => {
+  const seen = [];
+  for (const d of ['ops', 'hub', 'relay', 'stock']) { const u = await ui(d); seen.push(`${d}:${u.menu}`); expect(u.menu, d).toBe(true); }
+  note(seen.join(' '));
+  const un = await http('manager_KM', 'GET', '/api/unsold?market=KM');
+  note('unsold ' + un.status);
+});
+test('RM08-02 hub.supervise VISIBILITÉ : Suivi des relais KM', async () => {
+  const r = await http('manager_KM', 'GET', '/api/relay-dashboard?market=KM');
+  note('relay-dashboard ' + brief(r));
+  const u = await ui('relay');
+  expect(u.menu).toBe(true);
+  expect(r.status).toBeLessThan(500);
+});
+test('RM08-03 logistics.read VISIBILITÉ : menu Expéditions & douane', async () => {
+  const u = await ui('shipping');
+  note('entrée « Expéditions & douane » visible au responsable : ' + u.menu + ' (la fiche annonce transitaire seulement)');
+  expect(u.menu, 'la fiche RM5712 dit que la page Expéditions n\'est offerte qu\'au transitaire').toBe(false);
+});
+for (const [n, cap, needle] of [
+  ['04', 'execution.distribution.run', 'distribution'], ['05', 'execution.parcel.ship', 'parcels/'], ['06', 'execution.inventory.assign', 'inventory/items'],
+  ['07', 'execution.parcel.receive', '/receive'], ['08', 'execution.parcel.collect', '/collect'],
+]) {
+  test(`RM08-${n} ${cap} NON RACCORDÉ : Hub/Relais en consultation`, async () => {
+    const u = await ui(['04', '05', '06'].includes(n) ? 'hub' : 'relay');
+    note('mention consultation à l\'écran : ' + /consultation/i.test(u.text));
+    expect(u.text).toMatch(/consultation/i);
+    expect(await page.locator('button:visible', { hasText: /Expédier|Réceptionner|Remettre|Affecter/ }).count()).toBe(0);
+  });
+}
+test('RM08-09 execution.transit.confirm INTERDIT (G4)', async () => {
+  const r = await http('manager_KM', 'POST', `${WS}/shipping-customs/market/KM/parcels/RM5712-X/confirm-transit`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM08-I2 résoudre un invendu (G4)', async () => {
+  const r = await http('manager_KM', 'POST', '/api/unsold/00000000-0000-4000-8000-000000000000/resolve', {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM08-I3 colis / commande de CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'GET', `${WS}/shipping-customs/market/CM`);
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM08-I4 À VÉRIFIER levé : le serveur admet un geste execution.* du responsable détenteur', async () => {
+  const r = await http('manager_KM', 'POST', `${WS}/operations/market/KM/parcels/RM5712-X/collect`, {});
+  note('collect colis inexistant : ' + brief(r));
+  expect(r.status).not.toBe(500);
+  expect([403, 401]).not.toContain(r.status); // observation : garde franchie = écart serveur/écran confirmé
+});
+
+// ───────────── RM09 ─────────────
+test('RM09-01 client.case.handle NON RACCORDÉ', async () => {
+  const hits = front('client-cases');
+  note('occurrences front : ' + hits.length);
+  expect(hits).toEqual([]);
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/client-cases/disputes');
+  note('route serveur : ' + brief(r));
+  expect(r.status).not.toBe(404);
+});
+test('RM09-I1 litige sans client.case.handle (G2)', async () => {
+  const r = await http('lecteur_KM', 'PUT', `${MD}/markets/KM/client-cases/disputes/00000000-0000-4000-8000-000000000000`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+  expect(r.code).toBe('MARKET_CAPABILITY_REQUIRED');
+});
+test('RM09-I2 litige CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'PUT', `${MD}/markets/CM/client-cases/disputes/00000000-0000-4000-8000-000000000000`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+
+// ───────────── RM10 ─────────────
+test('RM10-01 finance.read VISIBILITÉ : Finance & comptabilité KM', async () => {
+  const r = await http('manager_KM', 'GET', `${WS}/accounting/market/KM`);
+  note(brief(r));
+  expect(r.status).toBe(200);
+  const u = await ui('cash');
+  expect(u.menu).toBe(true);
+});
+test('RM10-02 finance.act ACTION : règlements de marché', async () => {
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/settlements');
+  note('liste règlements ' + brief(r));
+  expect(r.status).toBe(200);
+  const q = await http('manager_KM', 'POST', `${MD}/markets/KM/settlements/00000000-0000-4000-8000-000000000000/request`, {});
+  note('demande règlement inexistant : ' + brief(q));
+  expect([401, 403]).not.toContain(q.status);
+});
+test('RM10-03 settlement.receive DÉPENDANCE : aucun règlement payé par le centre', async () => {
+  const r = await http('manager_KM', 'POST', `${MD}/markets/KM/settlements/00000000-0000-4000-8000-000000000000/receive`, {});
+  note(brief(r));
+  expect([401, 403]).not.toContain(r.status);
+  expect(r.status).toBeLessThan(500);
+});
+test('RM10-04 structure.event.record NON RACCORDÉ', async () => {
+  const hits = front('structure-events');
+  note('occurrences front : ' + hits.length);
+  expect(hits).toEqual([]);
+  const r = await http('manager_KM', 'GET', MD + '/markets/KM/structure-events');
+  note('route serveur : ' + brief(r));
+  expect(r.status).not.toBe(404);
+});
+test('RM10-05 group_cost.allocate INTERDIT : non délégable', async () => {
+  const caps = (await http('manager_KM', 'GET', MD + '/session/capabilities')).json.markets[0].capabilities;
+  expect(caps).not.toContain('group_cost.allocate');
+});
+test('RM10-06 dashboard.global.read INTERDIT : non délégable, pas de vue globale', async () => {
+  const caps = (await http('manager_KM', 'GET', MD + '/session/capabilities')).json.markets[0].capabilities;
+  expect(caps).not.toContain('dashboard.global.read');
+  const r = await http('manager_KM', 'GET', '/api/admin/dashboard/commerce/global');
+  note('vue globale : ' + brief(r));
+  expect([400, 403, 404]).toContain(r.status);
+});
+test('RM10-I1 perte de garde (G4)', async () => {
+  const r = await http('manager_KM', 'POST', `${WS}/accounting/market/KM/custody/losses`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+test('RM10-I3 règlement CM depuis KM (G1)', async () => {
+  const r = await http('manager_KM', 'POST', `${MD}/markets/CM/settlements/00000000-0000-4000-8000-000000000000/request`, {});
+  note(brief(r));
+  expect(r.status).toBe(403);
+});
+
+// ───────────── Hors contrat (classement) ─────────────
+test('RM00-01 écrans hors contrat : menus annoncés par la fiche vs menus servis', async () => {
+  const wanted = { users: 'Utilisateurs', settings: 'Paramètres', providers: 'Certifications', docs: 'Aide', communications: 'Communications', markets: 'Mon marché', stock: 'Stock local', action: 'Alertes' };
+  const out = [];
+  for (const [d, label] of Object.entries(wanted)) out.push(`${d}(${label}):${await menuHas(d)}`);
+  note(out.join(' '));
+  const label = await page.evaluate(() => document.body.innerText.match(/Responsable [A-Z]{2}(?: \+ [A-Z]{2})*/)?.[0] || '');
+  note('bandeau profil affiché : « ' + label + ' » (compte KM seul)');
+  expect(label).toBe('Responsable KM');
+});
+
+// ───────────── Parcours J ─────────────
+test('J05 cloisonnement KM/CM/CG : URL et API directes, deux sens', async () => {
+  const bad = [];
+  const cases = [['manager_KM', 'CM'], ['manager_KM', 'CG'], ['manager_CM', 'KM'], ['manager_CM', 'CG'], ['manager_CG', 'KM'], ['manager_CG', 'CM']];
+  for (const [who, m] of cases) for (const url of [`/api/admin/dashboard/commerce/market/${m}`, `${MD}/markets/${m}/team`, `${MD}/markets/${m}/catalog/exposure`, `${WS}/pricing/market/${m}`, `${WS}/accounting/market/${m}`]) {
+    const r = await http(who, 'GET', url);
+    if (r.status !== 403) bad.push(`${who} ${url} -> ${r.status}`);
+  }
+  note(bad.length ? bad.join(' ; ') : '30 lectures croisées refusées (403)');
+  // URL directe dans le navigateur : le hash CM ne doit pas afficher de données CM
+  await page.goto(BASE + '/admin#page=pilot&market=CM&period=30');
+  await page.waitForTimeout(3000);
+  const t = await page.evaluate(() => document.body.innerText);
+  note('navigateur #market=CM : ' + (/CM · Cameroun|Cameroun · XAF/.test(t) ? 'données CM AFFICHÉES' : 'pas de données CM'));
+  expect(bad).toEqual([]);
+  expect(t).not.toMatch(/Cameroun · XAF/);
+  await page.goto(BASE + '/admin#page=pilot&market=KM&period=30');
+});
+test('J04 produit non exposé P04 et interdictions', async () => {
+  const db = require('../../db');
+  const { rows: [pr] } = await db.query(`SELECT id FROM products WHERE name LIKE '%(RM5712-P04)'`);
+  const r = await http('lecteur_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
+  note('lecteur tente d\'exposer P04 : ' + brief(r));
+  expect(r.status).toBe(403);
+});
+test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> finance', async () => {
+  const steps = [];
+  const db = require('../../db');
+  const { rows: [pr] } = await db.query(`SELECT id, product_ref FROM products WHERE name LIKE '%(RM5712-P02)'`);
+  const v = await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
+  steps.push('valider P02 ' + v.status);
+  const e = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
+  steps.push('exposer P02 ' + e.status);
+  const pub = await http('client', 'GET', `/api/products/${pr.id}`);
+  steps.push('fiche publique P02 ' + pub.status);
+  const price = await db.query(`SELECT count(*)::int AS n FROM product_market_prices WHERE product_id=$1`, [pr.id]).catch(() => ({ rows: [{ n: 'table?' }] }));
+  steps.push('prix local en base ' + price.rows[0].n);
+  const o = await http('client', 'POST', '/api/orders', { items: [{ product_id: pr.id, quantity: 1 }], market: 'KM', payment_mode: 'cash_relais' });
+  steps.push('commande client ' + brief(o));
+  note(steps.join(' | '));
+  expect(o.status, 'commande client P02 : ' + steps.join(' | ')).toBeLessThan(400);
+});
+test('J02 vente sur stock local P01', async () => {
+  const db = require('../../db');
+  const { rows: [pr] } = await db.query(`SELECT id, stock FROM products WHERE name LIKE '%(RM5712-P01)'`);
+  note('stock P01 en base : ' + pr.stock);
+  const r = await http('client', 'GET', `/api/local-stock/availability?product_id=${pr.id}&market=KM`);
+  note('disponibilité locale : ' + brief(r) + ' ' + JSON.stringify(r.json).slice(0, 140));
+  expect(r.status).toBe(200);
+});
+test('J03 incident de disponibilité P03 et escalade', async () => {
+  const r = await http('manager_KM', 'GET', '/api/admin/action-center/market/KM');
+  note('centre d\'alertes ' + brief(r) + ' ' + JSON.stringify(r.json).slice(0, 160));
+  expect(r.status).toBe(200);
+  const sig = JSON.stringify(r.json);
+  expect(sig, 'aucun signal de disponibilité P03 : pas de déclencheur d\'incident seedable par service canonique').toContain('RM5712-P03');
+});
+test('J06 réception, remise et suivi par le relais (acteur relais)', async () => {
+  const caps = await http('relais_KM', 'GET', MD + '/session/capabilities');
+  note('session relais : ' + brief(caps) + ' relay=' + JSON.stringify(caps.json && caps.json.relay).slice(0, 120));
+  expect(caps.status).toBe(200);
+  const r = await http('relais_KM', 'POST', `${WS}/operations/market/KM/parcels/RM5712-X/receive`, {});
+  note('réception colis inexistant par agent relais : ' + brief(r));
+  expect([401, 403]).not.toContain(r.status);
+  expect(caps.json.relay, 'agent relais sans relais rattaché dans la projection de session').toBeTruthy();
+});

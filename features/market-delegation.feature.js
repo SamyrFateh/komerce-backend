@@ -144,9 +144,11 @@ module.exports = {
     ],
     scripts: [
       'scripts/recette/rm5712-partner-contract-check.js',
+      'scripts/recette/rm5712-local-seed.js',
     ],
     docs: [
       'docs/recette/RM5712_PARTNER_SEED_CONTRACT.json',
+      'docs/recette/RM5712_DRY_RUN_REPORT.md',
     ],
     middleware: [
       'middleware/deny-transitaire-hub.js',
