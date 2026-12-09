@@ -29,6 +29,11 @@ const file = 'finance/finance-boot.js', cfg = finCfg, deniedText = 'Finance non 
     const r = await boot(file, cfg(async () => ({ denied: false, scope: 'GROUP', market: 'KM', period: '2026-11-01', periods: ['2026-11-01'] }), views));
     expect(views.render).toHaveBeenCalled(); expect(r.parent.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: expect.stringMatching(/^km-v43-/) }), 'http://x');
   });
+  test('RM07 : politique de caisse montée une fois pour le marché courant avec les capabilities de la session', async () => {
+    const mount = jest.fn(async () => null); const caps = { markets: [{ market_code: 'KM', capabilities: ['cash_control.policy.manage'] }] };
+    await boot(file, { ...cfg(async () => ({ denied: false, scope: 'GROUP', market: 'KM', caps, period: '2026-11-01', periods: ['2026-11-01'] })), extra: { V44CashPolicyActions: { mount } } });
+    expect(mount).toHaveBeenCalledWith(expect.objectContaining({ market: 'KM', caps })); expect(mount).toHaveBeenCalledTimes(1);
+  });
   test('lectures GET same-origin ; stockage délégué exclusivement aux cinq reprises financières, jamais lu ni écrit par le boot', () => {
     const t = read(file);
     expect(t).toMatch(/credentials: 'same-origin'/);
