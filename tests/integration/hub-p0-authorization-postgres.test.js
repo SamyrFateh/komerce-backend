@@ -64,12 +64,12 @@ if (!process.env.DATABASE_URL) {
     expect(noGrant.status).toBe(403);
     expect(noGrant.body.code).toBe('HUB_PURCHASE_OWNER_REQUIRED');
     const auth = require('../../services/hub-authorization-service');
-    await auth.grant({ userId: agentHub.id, authorizationType: 'purchase_commitment', actor: admin });
+    const grant = await auth.grant({ userId: agentHub.id, authorizationType: 'purchase_commitment', actor: admin });
     try {
       const ok = await request(app).post('/api/purchasing/po/prepare').set(...bearer(agentHub)).send({});
       expect(ok.status).toBe(400); // garde franchie, requête volontairement incomplète
     } finally {
-      await auth.revoke({ userId: agentHub.id, authorizationType: 'purchase_commitment', actor: admin });
+      await auth.revoke({ grantId: grant.id, reason: 'Fin du test d’habilitation', actor: admin });
     }
     const denied = await request(app).post('/api/purchasing/po/prepare').set(...bearer(operator)).send({});
     expect(denied.status).toBe(403);
