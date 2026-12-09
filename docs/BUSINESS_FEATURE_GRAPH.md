@@ -81,7 +81,7 @@ _"cross-repo" ailleurs dans ce document = cross-scope (frontière de gouvernance
 
 | Dépôt | Manifests découverts | Manifests connectés | Nœuds techniques | Owned | Orphelins |
 |---|---|---|---|---|---|
-| backend | 36 | 36 | 775 | 775 | 0 |
+| backend | 36 | 36 | 776 | 776 | 0 |
 | dash | 3 | 3 | N/A | N/A | N/A |
 | boutique | 16 | 16 | 108 | 108 | 0 |
 
@@ -464,7 +464,7 @@ _dash_ : pas de Technical Architecture Graph propre au dépôt dash dans ce pipe
 - config: 1
 - scripts: 1
 - docs: 1
-- middleware: 4
+- middleware: 5
 - services: 25
 - routes: 18
 - tests: 57
@@ -2460,7 +2460,7 @@ Meta Graph monté : oui.
 
 ### Coverage par scope
 
-- backend : 2708 fichier(s) `.js`/`.mjs` observés (canal A)
+- backend : 2709 fichier(s) `.js`/`.mjs` observés (canal A)
 - boutique : 221 fichier(s) observés, dont 15 sous manifest non-canonique (canonicalFeature=null)
 - dash : 79 fichier(s) observés
   - _dash static-string local dependency file coverage: COMPLETE (fichiers .js déclarés, résolus)_
@@ -2651,7 +2651,7 @@ Meta Graph monté : oui.
 | logistics | local-stock | data-read | 2 | **DECLARED_AND_OBSERVED** |
 | logistics | loyalty | static-code | 3 | **DECLARED_AND_OBSERVED** |
 | logistics | market | static-code | 3 | **DECLARED_AND_OBSERVED** |
-| logistics | market-delegation | static-code | 9 | **DECLARED_AND_OBSERVED** |
+| logistics | market-delegation | static-code | 12 | **DECLARED_AND_OBSERVED** |
 | logistics | notifications | static-code | 17 | **DECLARED_AND_OBSERVED** |
 | logistics | orders | static-code, data-write, data-read | 51 | **DECLARED_AND_OBSERVED** |
 | logistics | payments | static-code | 2 | **DECLARED_AND_OBSERVED** |
@@ -2696,7 +2696,7 @@ Meta Graph monté : oui.
 | market-delegation | dashboard | static-code | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | decision-signals | static-code | 2 | **DECLARED_AND_OBSERVED** |
 | market-delegation | economic-engine | static-code, data-read | 6 | **DECLARED_AND_OBSERVED** |
-| market-delegation | infrastructure | static-code | 34 | **DECLARED_AND_OBSERVED** |
+| market-delegation | infrastructure | static-code | 35 | **DECLARED_AND_OBSERVED** |
 | market-delegation | local-stock | static-code | 1 | **DECLARED_AND_OBSERVED** |
 | market-delegation | logistics | static-code, data-read | 4 | **DECLARED_AND_OBSERVED** |
 | market-delegation | market | static-code, data-read | 9 | **DECLARED_AND_OBSERVED** |

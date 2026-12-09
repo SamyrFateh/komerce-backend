@@ -8,7 +8,7 @@
  * @outputs       response_or_domain_result, side_effects
  * @depends       db.js, middleware/auth.js, services/*, services/order-mutation-service.js
  * @used-by       bootstrap/api-routes.js
- * @db-read       order_items, orders, pickup_print_tokens, pickup_reveal_codes, products, relais, users
+ * @db-read       order_items, orders, pickup_client_sessions, pickup_print_tokens, pickup_reveal_codes, products, relais, users
  * @db-write      pickup_print_tokens, pickup_reveal_codes
  * @db-write-via:order-mutation-service orders
  * @db-txn        resolve_before_behavior_change

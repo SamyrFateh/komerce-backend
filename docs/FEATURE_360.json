@@ -25125,11 +25125,16 @@
             ]
           },
           "middleware": {
-            "count": 4,
+            "count": 5,
             "files": [
               {
                 "declared": "middleware/deny-transitaire-hub.js",
                 "resolvedPath": "middleware/deny-transitaire-hub.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
+                "declared": "middleware/market-operator-object-scope.js",
+                "resolvedPath": "middleware/market-operator-object-scope.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -25800,7 +25805,7 @@
             ]
           }
         },
-        "totalFiles": 131,
+        "totalFiles": 132,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
