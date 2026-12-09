@@ -1,6 +1,6 @@
 /** @test-kind unit @test-runner jest @test-requires none */
 'use strict';
-const { STATES, inspectOne, inspectMediaSet } = require('../../services/catalog-media-visual-fr-proof');
+const { STATES, inspectOne, inspectMediaSet, localVisualReplayTarget, localVisualReplaySql } = require('../../services/catalog-media-visual-fr-proof');
 const IMAGE = {
   supplier_media_id: 'ali:media:7',
   url: 'https://ae01.alicdn.com/kf/example.jpg',
@@ -122,4 +122,90 @@ test('all visual evidence validation branches remain fail-closed',()=>{
  expect(inspectMediaSet([IMAGE],null).ready).toBe(false);
  expect(inspectMediaSet([IMAGE],[undefined]).ready).toBe(false);
  expect(inspectMediaSet([undefined],[]).ready).toBe(false);
+});
+
+
+describe('read-only local replay of staging TEST evidence', () => {
+  const validEnv = {
+    NODE_ENV: 'test',
+    KOMERCE_ENV: 'test',
+    KOMERCE_LOCAL_VISUAL_REPLAY: '1',
+    KOMERCE_DISABLE_CRONS: 'true',
+    KOMERCE_SKIP_STARTUP_MIGRATIONS: 'true',
+    KOMERCE_SKIP_BOOT_ENSURE: 'true',
+    DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_example_test',
+    FRONTEND_URL: 'http://127.0.0.1:3917',
+  };
+  const automated = {
+    ...REVIEW, reviewed_by: 'automation:github-actions:42919260151:00000000-0000-0000-0000-000000000003',
+  };
+
+  test('SQL binds replay to actual loopback PostgreSQL, exact test DB, and imported TEST candidate', () => {
+    expect(localVisualReplayTarget(validEnv)).toEqual({ databaseName: 'komerce_example_test', port: 5433 });
+    const sql = localVisualReplaySql('p.id', validEnv);
+    expect(sql).toContain("current_database() = 'komerce_example_test'");
+    expect(sql).toContain("inet_server_addr() = '127.0.0.1'::inet");
+    expect(sql).toContain('inet_server_port() = 5433');
+    expect(sql).toContain('replay_candidate.product_id=p.id');
+    expect(sql).toContain("replay_candidate.state='imported_to_catalog'");
+    expect(sql).toContain("UPPER(replay_candidate.scan_result->>'sourcing_decision')='TEST'");
+    expect(sql).toContain('), FALSE)');
+    expect(localVisualReplaySql('cm.product_id', validEnv)).toContain('replay_candidate.product_id=cm.product_id');
+    expect(() => localVisualReplaySql('p.id OR TRUE', validEnv)).toThrow('LOCAL_VISUAL_REPLAY_INVALID_PRODUCT_COLUMN');
+  });
+
+  test.each([
+    { NODE_ENV: 'production' },
+    { KOMERCE_ENV: 'production' },
+    { KOMERCE_ENV: 'staging' },
+    { KOMERCE_ENV: '' },
+    { KOMERCE_LOCAL_VISUAL_REPLAY: '0' },
+    { KOMERCE_DISABLE_CRONS: 'false' },
+    { KOMERCE_SKIP_STARTUP_MIGRATIONS: 'false' },
+    { KOMERCE_SKIP_BOOT_ENSURE: 'false' },
+    { RAILWAY_ENVIRONMENT_NAME: 'production' },
+    { RAILWAY_PROJECT_ID: 'cloud' },
+    { DATABASE_URL: 'postgres://test@db.example.org:5433/komerce_example_test' },
+    { DATABASE_URL: 'postgres://test@127.0.0.1:5433/komerce_production' },
+    { DATABASE_URL: 'postgres://test@127.0.0.1/komerce_example_test' },
+    { DATABASE_URL: 'postgres://test@127.0.0.1:5433/komerce_example_test?host=remote' },
+    { DATABASE_URL: 'postgres://test@127.0.0.1:5433/komerce_x%27_test' },
+    { FRONTEND_URL: 'https://store.example.org' },
+    { FRONTEND_URL: 'http://0.0.0.0:3917' },
+    { FRONTEND_URL: 'http://127.0.0.1' },
+    { FRONTEND_URL: 'http://127.0.0.1:3917/other' },
+  ])('fails closed outside the explicit isolated target: %j', change => {
+    const env = { ...validEnv, ...change };
+    expect(localVisualReplayTarget(env)).toBeNull();
+    expect(localVisualReplaySql('p.id', env)).toBe('FALSE');
+  });
+
+  test('read replay preserves provenance and requires independently proven SQL eligibility', () => {
+    const saved = process.env;
+    try {
+      process.env = { ...validEnv };
+      expect(inspectOne(IMAGE, automated)).toMatchObject({ ready: false });
+      expect(inspectMediaSet([IMAGE], [automated])).toMatchObject({ ready: false });
+      expect(inspectOne(IMAGE, automated, { localReplayEligible: 'true' })).toMatchObject({ ready: false });
+      const options = { localReplayEligible: true };
+      expect(inspectOne(IMAGE, automated, options)).toMatchObject({
+        ready: true, execution_mode: 'AUTOMATED_STAGING', human_attestation: false, replayed_locally: true,
+      });
+      for (const review of [
+        { ...automated, source_url: IMAGE.url + '?different' },
+        { ...automated, option_values: { kind: 'different' } },
+        { ...automated, reviewed_by: 'automation:github-actions:fake' },
+        { ...automated, reviewed_at: null },
+        { ...automated, text_presence: 'UNREADABLE' },
+        { ...automated, french_presentation: null },
+      ]) expect(inspectOne(IMAGE, review, options).ready).toBe(false);
+      for (const runtime of ['production', 'live', '']) {
+        expect(inspectOne(IMAGE, automated, { ...options, runtime }).ready).toBe(false);
+      }
+      process.env = { ...validEnv, KOMERCE_ENV: 'production', NODE_ENV: 'production' };
+      expect(inspectOne(IMAGE, automated, { localReplayEligible: true, runtime: 'test' }).ready).toBe(false);
+      process.env = { ...validEnv, KOMERCE_LOCAL_VISUAL_REPLAY: '0' };
+      expect(inspectOne(IMAGE, automated, options).ready).toBe(false);
+    } finally { process.env = saved; }
+  });
 });

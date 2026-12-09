@@ -20,6 +20,7 @@
 
 const { skuSourceResolvedSql } = require('./supplier-source-resolution');
 const { centralHubOnOrderSql } = require('./central-hub-on-order');
+const { localVisualReplaySql } = require('./catalog-media-visual-fr-proof');
 
 const PUBLIC_CATALOG_EXCLUDED_REF_PREFIXES = Object.freeze([
   'SHOWCASE-V2-',
@@ -232,6 +233,10 @@ function sellableCatalogUnitSql(alias = 'p') {
  * without a Sourcing lineage retain their existing visibility rules.
  */
 function sourceVisualFrPublicReadySql(a) {
+  const localReplay = localVisualReplaySql(a + '.id');
+  const automatedReviewAllowed = process.env.KOMERCE_ENV === 'staging' ? 'TRUE' :
+    localReplay === 'FALSE' ? 'FALSE' : `(${localReplay} AND
+      vrev.reviewed_by ~* '^automation:github-actions:[0-9]{5,20}:[0-9a-f-]{36}$')`;
   return `NOT EXISTS (
     SELECT 1 FROM sourcing_candidates src
     WHERE src.product_id=${a}.id AND src.state='imported_to_catalog'
@@ -248,7 +253,7 @@ function sourceVisualFrPublicReadySql(a) {
             AND COALESCE(vrev.option_values,'{}'::jsonb)=COALESCE(vm.option_values,'{}'::jsonb)
             AND NULLIF(BTRIM(vrev.reviewed_by),'') IS NOT NULL
             AND (vrev.reviewed_by NOT LIKE 'automation:github-actions:%'
-                 OR ${process.env.KOMERCE_ENV === 'staging' ? 'TRUE' : 'FALSE'})
+                 OR ${automatedReviewAllowed})
             AND vrev.reviewed_at IS NOT NULL
             AND (
               vrev.text_presence='NONE'
