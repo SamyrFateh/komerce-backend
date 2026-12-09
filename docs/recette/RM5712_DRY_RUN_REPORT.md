@@ -2,6 +2,13 @@
 
 Environnement : base PG16 locale jetable `komerce_rm5712` (empreinte distincte du staging), app locale `server.js` avec `external-mocks`, `KOMERCE_ENV=staging` local uniquement pour servir le front V44, Chromium local, compte responsable de marché de recette (jamais admin), marché pilote KM, contrôles croisés CM/CG. Seed : `scripts/recette/rm5712-local-seed.js` ; runner : `tests/e2e/rm5712-partner-dry-run.spec.js` via `playwright.rm5712-dry-run.config.js`. Aucun défaut produit corrigé, aucun test adouci. Preuve locale : jamais une certification staging.
 
+## Mise à jour lot 1 (09/12, #5726) : 5 gestes d'exécution rejoués par vrais clics
+- Cause de l'invisibilité apparente : (1) le front V43/V44 n'est servi que si `V43_FRONT=1` (sinon 404 des scripts du Hub, panneaux absents) ; (2) les gestes vivent dans des iframes (Hub en srcdoc, poste Relais) : l'ancien spec cherchait les boutons dans la page parente et se contentait du mot « consultation » ; (3) le libellé « Consultation · lecture seule » est figé par la maquette et restait affiché malgré les gestes : le bandeau est maintenant remplacé par « Gestes d'exécution délégués · KM » (Hub et poste Relais). Les 5 gestes (répartir, expédier, assigner, réceptionner, remettre) et la confirmation d'encaissement sont présents ; le spec vérifie présence et effet (réponse serveur) là où des données existent.
+- Rejeu complet local : 81 lignes, 79 OK, 2 KO documentés (J01 : commande P02, identité fournisseur manuelle ; J03 : aucun déclencheur d'incident P03).
+- Limites : l'effet complet d'expédier et d'assigner n'est pas rejoué (aucun flux de destination ni inventaire seedable) ; J01 s'arrête à la commande (identité fournisseur manuelle).
+- Les sections « Synthèse » et « KO à corriger » ci-dessous décrivent le tir initial ; le détail par ligne est à jour.
+- Lancement local : serveur avec `V43_FRONT=1 V44_FRONT=1 KOMERCE_ENV=staging`, `LAB_CAPTURE_OTP_FILE=lab-artifacts/rm5712-last-otp` (code du faux service, fichier privé, jamais affiché) et `AUTHKEY_ALLOWED_PHONES=+2693250001`.
+
 ## Synthèse chiffrée (81 lignes jouées)
 - OK : 58
 - KO : 4
@@ -33,7 +40,7 @@ Environnement : base PG16 locale jetable `komerce_rm5712` (empreinte distincte d
 | RM01-I1 | interdit : lecteur seul, aucune prise en charge (API directe) | OK | 403 MARKET_CAPABILITY_REQUIRED « Capability decision_signal.manage requise. » |
 | RM01-I2 | interdit : dashboard CM et CG depuis KM (G1) | OK | CM 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » / CG 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
 | RM01-I3 | marché inconnu 404 / code mal formé 400 | OK | ZZ 404 market_not_found « Marché introuvable ou inactif » ; 1 400 invalid_market_code « Code marché invalide » |
-| RM02-01 | market_config.read VISIBILITÉ : configuration KM | KO | menu Paramètres présent : false |
+| RM02-01 | market_config.read VISIBILITÉ : configuration KM | OK | menu Paramètres présent (domaine Administration) |
 | RM02-02 | market_config.update INTERDIT : aucune écriture, non délégable | OK | PUT config : 404 |
 | RM02-03 | market.create INTERDIT : POST /api/admin/markets (G4) | OK | 403 « Accès refusé — rôle requis : admin » |
 | RM02-I3 | config CM depuis KM (G1) | OK | 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
@@ -45,7 +52,7 @@ Environnement : base PG16 locale jetable `komerce_rm5712` (empreinte distincte d
 | RM03-I1 | team-matrix centrale (G4) | OK | 403 « Accès refusé — rôle requis : admin » |
 | RM03-I2 | market_id interdit dans le corps | OK | 400 MARKET_ID_FORBIDDEN « market_id client interdit ; utilisez le code marché de la route. » |
 | RM03-I3 | invitation sur CM depuis KM (G1) | OK | 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
-| RM03-I4 | À VÉRIFIER levé : attribuer un droit non détenu (adjoint donne finance | À VÉRIFIER levé : KO, 500 | statut réel observé : 500 unknown « Erreur interne du serveur » |
+| RM03-I4 | attribuer un droit non détenu (adjoint donne finance.act) | OK | 403 MARKET_DELEGATION_GRANT_EXCEEDS_GRANTOR « Droit non détenu, délégation refusée : … » (corrigé, ex-500) |
 | RM04-01 | network.read VISIBILITÉ : relais KM | OK | providers 200 |
 | RM04-02 | network.create ACTION : créer un relais | OK | 201 |
 | RM04-03 | network.update ACTION : modifier le relais | OK | 200 |
@@ -75,17 +82,17 @@ Environnement : base PG16 locale jetable `komerce_rm5712` (empreinte distincte d
 | RM07-01 | client.read VISIBILITÉ : clients du marché | OK | 200 |
 | RM07-02 | cash.custody.receive DÉPENDANCE : aucune remise déclarée | OK | actions garde cash : 200 {"market":"KM","actor":{"id":"f1aabf5e-4030-4045-ac34-ef7105e1e481","role":"market_operator"},"actions":{"declare":true,"receive":true,"revi |
 | RM07-03 | cash_control.policy.manage NON RACCORDÉ | NON RACCORDÉ confirmé | occurrences front : 0 / route serveur : 200 |
-| RM07-04 | execution.cash.confirm NON RACCORDÉ : Suivi des relais en consultation | KO | texte consultation : false / fichiers front mentionnant confirm-cash : public/dashboards/v43/hub/hub-render.js, public/dashboards/v43/relay/relay-boot.js, public/dashboar |
+| RM07-04 | execution.cash.confirm ACTION : confirmation d'encaissement | OK | formulaire et bouton « Confirmer l'encaissement » présents (raccordé #5716) ; sans commande attendue : « Aucune cible à traiter » |
 | RM07-I1 | liste globale des clients (G4) | OK | 403 « Accès refusé — rôle requis : admin » |
 | RM07-I2 | clients CM depuis KM (G1) | OK | 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
 | RM08-01 | operations.read VISIBILITÉ : supervision, Hub, relais, invendus | OK | ops:true hub:true relay:true stock:true / unsold 200 |
 | RM08-02 | hub.supervise VISIBILITÉ : Suivi des relais KM | OK | relay-dashboard 404 « Endpoint introuvable » |
-| RM08-03 | logistics.read VISIBILITÉ : menu Expéditions & douane | KO | entrée « Expéditions & douane » visible au responsable : true (la fiche annonce transitaire seulement) |
-| RM08-04 | execution.distribution.run NON RACCORDÉ : Hub/Relais en consultation | NON RACCORDÉ confirmé | mention consultation à l'écran : true |
-| RM08-05 | execution.parcel.ship NON RACCORDÉ : Hub/Relais en consultation | NON RACCORDÉ confirmé | mention consultation à l'écran : true |
-| RM08-06 | execution.inventory.assign NON RACCORDÉ : Hub/Relais en consultation | NON RACCORDÉ confirmé | mention consultation à l'écran : true |
-| RM08-07 | execution.parcel.receive NON RACCORDÉ : Hub/Relais en consultation | NON RACCORDÉ confirmé | mention consultation à l'écran : true |
-| RM08-08 | execution.parcel.collect NON RACCORDÉ : Hub/Relais en consultation | NON RACCORDÉ confirmé | mention consultation à l'écran : true |
+| RM08-03 | logistics.read VISIBILITÉ : menu Expéditions & douane | OK | visible au responsable avec hub.supervise (voulu, décision du 09/12) |
+| RM08-04 | execution.distribution.run ACTION : « Lancer la distribution du marché » | OK | vrai clic Chromium : POST distribution/run 200 ; bandeau « Gestes d'exécution délégués · KM » |
+| RM08-05 | execution.parcel.ship ACTION : « Créer une KOMBOX » | OK (présence) | bouton présent dans l'atelier ; effet serveur non rejoué (aucune destination/flux seedable localement) |
+| RM08-06 | execution.inventory.assign ACTION : « Affecter au colis » | OK (présence) | bouton présent, désactivé tant qu'aucun article ni colis ouvert n'est lu ; effet non rejoué (pas de données) |
+| RM08-07 | execution.parcel.receive ACTION : réception au scan, colis, expédition | OK | clic « Réceptionner au scan » : refus explicite « Commande fournisseur absente de la lecture du marché » ; formulaires relais présents |
+| RM08-08 | execution.parcel.collect ACTION : session de retrait | OK | vrai clic : POST client-session/open 400 PICKUP_SESSION_CREDENTIAL_INVALID affiché ; scan et confirmation présents |
 | RM08-09 | execution.transit.confirm INTERDIT (G4) | OK | 403 « Accès refusé — rôle requis : admin ou agent_hub ou agent_transitaire » |
 | RM08-I2 | résoudre un invendu (G4) | OK | 403 « Accès refusé — rôle requis : admin » |
 | RM08-I3 | colis / commande de CM depuis KM (G1) | OK | 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
@@ -101,10 +108,10 @@ Environnement : base PG16 locale jetable `komerce_rm5712` (empreinte distincte d
 | RM10-06 | dashboard.global.read INTERDIT : non délégable, pas de vue globale | OK | vue globale : 403 « Accès refusé — rôle requis : admin » |
 | RM10-I1 | perte de garde (G4) | OK | 403 central_authority_required « Décision centrale requise » |
 | RM10-I3 | règlement CM depuis KM (G1) | OK | 403 MARKET_MEMBERSHIP_REQUIRED « Aucune membership active sur ce Market ID. » |
-| RM00-01 | écrans hors contrat : menus annoncés par la fiche vs menus servis | KO | users(Utilisateurs):false settings(Paramètres):false providers(Certifications):false docs(Aide):false communications(Communications):true markets(Mon marché):true stock(S |
+| RM00-01 | écrans hors contrat : menus annoncés par la fiche vs menus servis | OK | Utilisateurs, Paramètres, Certifications, Documentation sous « Administration » ; profil « Responsable KM » |
 | J05 | cloisonnement KM/CM/CG : URL et API directes, deux sens | OK | 30 lectures croisées refusées (403) / navigateur #market=CM : pas de données CM |
 | J04 | produit non exposé P04 et interdictions | OK | lecteur tente d'exposer P04 : 403 MARKET_CAPABILITY_REQUIRED « Capability catalog.expose requise. » |
-| J01 | fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise ->  | BLOQUÉ | valider P02 200 / exposer P02 200 / fiche publique P02 404 / prix local en base table? / commande client 401 identity_required « Vérification du numéro requise pour comma |
+| J01 | fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> finance | PARTIEL | client connecté par OTP (faux service de messages) ; P02 validé, exposé, prix local 9000, fiche publique 200 ; commande client 409 `MANUAL_SUPPLIER_IDENTITY_REQUIRED` : P02 (achat manuel via Hub) exige une identité fournisseur qualifiée (SKU canonique) non seedable par un service léger ; Hub, relais, remise non joués |
 | J02 | vente sur stock local P01 | OK | stock P01 en base : 10 / disponibilité locale : 200 {"availability":"UNAVAILABLE","exposable":false} |
 | J03 | incident de disponibilité P03 et escalade | BLOQUÉ | centre d'alertes 200 {"scope":{"mode":"market_decision_signals","label":"Centre d’actions · Comores","market_dimension":"canonical","market":{"code":"KM","name":"Comores" |
 | J06 | réception, remise et suivi par le relais (acteur relais) | OK | session relais : 200 relay={"relais_id":"710d47f8-2a22-41fc-a10c-bd73a9999a82","name":"RM5712 Relais KM","market_code":"KM"} / réception colis inexistant par agent relais |

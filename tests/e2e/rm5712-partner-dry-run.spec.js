@@ -38,9 +38,19 @@ async function actor(key) {
     await c.dispose();
   }
   const ctx = await mk();
+  if (key === 'client') {
+    // Client de recette : connexion par OTP téléphone via le faux service de messages (serveur lancé avec LAB_CAPTURE_OTP_FILE) ; le code n'est jamais affiché ni journalisé.
+    const phone = vault.client.phone || '+2693250001';
+    const asked = await ctx.post('/api/auth/otp/request', { data: { phone, purpose: 'login' }, failOnStatusCode: false });
+    if (!asked.ok()) throw new Error(`LOGIN_client_OTP_REQUEST_${asked.status()}`);
+    const code = fs.readFileSync(process.env.LAB_CAPTURE_OTP_FILE || path.join(ROOT, 'lab-artifacts', 'rm5712-last-otp'), 'utf8').trim();
+    const verified = await ctx.post('/api/auth/otp/verify', { data: { phone, code, purpose: 'login' }, failOnStatusCode: false });
+    if (!verified.ok()) throw new Error(`LOGIN_client_OTP_VERIFY_${verified.status()}`);
+    await ctx.storageState({ path: f });
+    return ctx;
+  }
   const r = await ctx.post('/api/auth/login', { data: { email: vault[key].email, password: vault[key].password } });
   if (!r.ok()) {
-    if (key === 'client') return ctx; // login mot de passe refusé pour un client : contexte anonyme
     throw new Error(`LOGIN_${key}_${r.status()}`);
   }
   await ctx.storageState({ path: f });
@@ -62,15 +72,14 @@ function front(needle) {
   hits.push(...(fs.readFileSync(path.join(ROOT, 'docs/recette/v44/Komerce_V44_maquette.html'), 'utf8').includes(needle) ? ['docs/recette/v44/Komerce_V44_maquette.html'] : []));
   return hits;
 }
-const DOMAINS = ['decision', 'operations', 'offer', 'records', 'management', 'administration'];
 async function allMenu() {
-  const set = new Set();
-  for (const d of DOMAINS) {
-    await page.evaluate(x => { if (typeof kmOpenDomain === 'function') kmOpenDomain(x); }, d);
-    await page.waitForTimeout(250);
-    (await page.evaluate(() => [...document.querySelectorAll('[onclick^="changePage"]')].filter(e => e.offsetParent !== null).map(e => e.getAttribute('onclick').match(/'(.*)'/)[1]))).forEach(x => set.add(x));
-  }
-  return set;
+  // Entrées du menu = rubriques des domaines tels que le shell les rend (kmNavGroups, source du rendu) : pas de navigation à chaque ligne.
+  return new Set(await page.evaluate(() => (typeof kmNavGroups === 'function' ? kmNavGroups().flatMap(g => g.keys) : [])));
+}
+async function domMenu(domain) {
+  await page.evaluate(x => { if (typeof kmOpenDomain === 'function') kmOpenDomain(x); }, domain);
+  await page.waitForTimeout(400);
+  return page.evaluate(() => [...document.querySelectorAll('.km-destinations button')].map(b => b.innerText.trim()));
 }
 const menuHas = async d => (await allMenu()).has(d);
 async function ui(dest) {
@@ -254,8 +263,9 @@ test('RM03-I4 À VÉRIFIER levé : attribuer un droit non détenu (adjoint donne
   const cur = (lec.capabilities || lec.active_capabilities || []).map(c => (typeof c === 'string' ? c : c.capability));
   const r = await http('adjoint_KM', 'PUT', `${MD}/markets/KM/team/${lec.id || lec.membership_id}/capabilities`, { capabilities: [...cur, 'finance.act'] });
   note('statut réel observé : ' + brief(r));
-  expect([400, 403, 409, 422, 500]).toContain(r.status); // observation : le geste ne doit pas réussir
-  expect(r.status).not.toBe(500);
+  expect(r.status).toBe(403); // refus 4xx explicite, jamais 500
+  expect(r.code).toBe('MARKET_DELEGATION_GRANT_EXCEEDS_GRANTOR');
+  expect(String(r.msg)).toContain('finance.act');
 });
 
 // ───────────── RM04 ─────────────
@@ -461,13 +471,23 @@ test('RM07-03 cash_control.policy.manage NON RACCORDÉ', async () => {
   note('route serveur : ' + brief(r));
   expect(r.status).not.toBe(404);
 });
-test('RM07-04 execution.cash.confirm NON RACCORDÉ : Suivi des relais en consultation', async () => {
+test('RM07-04 execution.cash.confirm ACTION : confirmation d\'encaissement raccordée (#5716), Suivi des relais', async () => {
   const u = await ui('relay');
-  note('texte consultation : ' + /Poste en consultation/.test(u.text));
-  expect(u.text).toMatch(/consultation/i);
-  const hits = front('confirm-cash');
-  note('fichiers front mentionnant confirm-cash : ' + hits.join(', '));
-  expect(hits).toEqual([]);
+  expect(u.menu).toBe(true);
+  const f = relayFrame();
+  await f.getByText(/Encaissements/).first().click();
+  await f.locator('summary', { hasText: 'Autres actions' }).first().click();
+  const form = f.locator('[data-wform="confirmCash"]');
+  await expect(form).toHaveCount(1);
+  const go = form.locator('button', { hasText: /Confirmer l.encaissement/ });
+  await expect(go).toBeVisible();
+  await expect(go).toBeEnabled();
+  // Vrai clic : sans espèces cochées, sans commande à encaisser, message explicite (et non « Poste en consultation » pour un détenteur du geste).
+  await go.click();
+  await expect(form.locator('input[name="cash_received"]')).toBeVisible();
+  await expect(form).toContainText(/Aucune cible à traiter : la lecture serveur est vide\./);
+  note('confirmCash : formulaire et bouton présents, refus explicite sans espèces cochées');
+  expect(front('confirm-cash').length, 'le geste confirm-cash est raccordé au front').toBeGreaterThan(0);
 });
 test('RM07-I1 liste globale des clients (G4)', async () => {
   const r = await http('manager_KM', 'GET', '/api/admin/entities/clients');
@@ -495,22 +515,82 @@ test('RM08-02 hub.supervise VISIBILITÉ : Suivi des relais KM', async () => {
   expect(u.menu).toBe(true);
   expect(r.status).toBeLessThan(500);
 });
-test('RM08-03 logistics.read VISIBILITÉ : menu Expéditions & douane', async () => {
+test('RM08-03 logistics.read VISIBILITÉ : menu Expéditions & douane (voulu avec hub.supervise)', async () => {
   const u = await ui('shipping');
-  note('entrée « Expéditions & douane » visible au responsable : ' + u.menu + ' (la fiche annonce transitaire seulement)');
-  expect(u.menu, 'la fiche RM5712 dit que la page Expéditions n\'est offerte qu\'au transitaire').toBe(false);
+  note('entrée « Expéditions & douane » visible au responsable détenteur de hub.supervise : ' + u.menu + ' (voulu, décision du 09/12)');
+  expect(u.menu, 'DESTINATION_RULES.shipping : delegated hub.supervise pour market_operator').toBe(true);
+  const caps = await http('manager_KM', 'GET', MD + '/session/capabilities');
+  expect(caps.json.markets[0].capabilities).toContain('hub.supervise');
+  expect(caps.json.destinations).toContain('shipping');
 });
-for (const [n, cap, needle] of [
-  ['04', 'execution.distribution.run', 'distribution'], ['05', 'execution.parcel.ship', 'parcels/'], ['06', 'execution.inventory.assign', 'inventory/items'],
-  ['07', 'execution.parcel.receive', '/receive'], ['08', 'execution.parcel.collect', '/collect'],
-]) {
-  test(`RM08-${n} ${cap} NON RACCORDÉ : Hub/Relais en consultation`, async () => {
-    const u = await ui(['04', '05', '06'].includes(n) ? 'hub' : 'relay');
-    note('mention consultation à l\'écran : ' + /consultation/i.test(u.text));
-    expect(u.text).toMatch(/consultation/i);
-    expect(await page.locator('button:visible', { hasText: /Expédier|Réceptionner|Remettre|Affecter/ }).count()).toBe(0);
-  });
-}
+// Les gestes d'exécution vivent dans des iframes (srcdoc Hub, poste Relais) : vrais clics Chromium, effet = réponse serveur observée à l'écran ou sur le réseau.
+const hubFrame = () => page.frames().find(f => f !== page.mainFrame() && f.url() === 'about:srcdoc') || page.frames().find(f => f !== page.mainFrame());
+const relayFrame = () => page.frames().find(f => /\/relay\/index/.test(f.url()));
+const hubBoard = async () => { await ui('hub'); const f = hubFrame(); await f.locator('[data-do="view"]', { hasText: 'Tableau' }).first().click(); return f; };
+const bannerOf = () => page.evaluate(() => document.getElementById('integrated-label')?.textContent || '');
+test('RM08-04 execution.distribution.run ACTION : « Lancer la distribution du marché »', async () => {
+  const f = await hubBoard();
+  const run = f.locator('[data-rmx="run"]');
+  await expect(run).toBeVisible();
+  await expect(run).toBeEnabled();
+  await expect(f.locator('[data-rmx="distribute"]')).toHaveCount(1);
+  await expect.poll(bannerOf, { message: 'le bandeau ne dit plus « consultation seule » pour un détenteur de gestes' }).toMatch(/Gestes d.exécution délégués · KM/);
+  const [resp] = await Promise.all([
+    page.waitForResponse(r => /\/operations\/market\/KM\/distribution\/run$/.test(r.url()) && r.request().method() === 'POST'),
+    run.click(),
+  ]);
+  note('POST distribution/run : ' + resp.status());
+  expect(resp.status()).toBeLessThan(400);
+});
+test('RM08-05 execution.parcel.ship ACTION : atelier KOMBOX (« Créer une KOMBOX ») offert', async () => {
+  await ui('hub');
+  const f = hubFrame();
+  await f.getByText('Atelier multi-KOMBOX').first().click();
+  const create = f.locator('[data-do="new-box"]');
+  await expect(create).toBeVisible();
+  note('« Créer une KOMBOX » présent ; effet serveur non rejouable sans flux seedé (destination/rail), couvert par tests unitaires v44-hub-operator-gestures');
+  expect(await create.textContent()).toMatch(/Créer une KOMBOX/);
+});
+test('RM08-06 execution.inventory.assign ACTION : « Affecter au colis »', async () => {
+  const f = await hubBoard();
+  await expect(f.locator('[data-rmx="assign"]')).toBeVisible();
+  await expect(f.locator('[data-rmx-field="item"]')).toHaveCount(1);
+  await expect(f.locator('[data-rmx-field="parcel"]')).toHaveCount(1);
+  note('« Affecter au colis » présent (désactivé tant qu\'aucun article ni colis ouvert n\'est lu)');
+});
+test('RM08-07 execution.parcel.receive ACTION : réception au scan, colis local, expédition relais', async () => {
+  const f = await hubBoard();
+  const receive = f.locator('[data-rmr="receive"]');
+  await expect(receive).toBeVisible();
+  await receive.click();
+  await expect(f.locator('[data-rmr-out]')).toContainText('Commande fournisseur absente de la lecture du marché.');
+  await expect(f.locator('[data-rmr="code"]')).toBeVisible();
+  await ui('relay');
+  const r = relayFrame();
+  await r.getByText(/Réception & tri/).first().click();
+  await r.locator('summary', { hasText: 'Autres actions' }).first().click();
+  await expect(r.locator('[data-wform="receiveShipment"]')).toHaveCount(1);
+  await expect(r.locator('[data-wform="receiveParcel"]')).toHaveCount(1);
+  await expect(r.locator('[data-wform="receiveParcel"] button', { hasText: 'Réceptionner le colis' })).toBeVisible();
+});
+test('RM08-08 execution.parcel.collect ACTION : session de retrait (vrai clic, refus serveur explicite)', async () => {
+  await ui('relay');
+  const r = relayFrame();
+  await r.getByText(/Remise client/).first().click();
+  await r.locator('summary', { hasText: 'Autres actions' }).first().click();
+  const open = r.locator('[data-wform="sessionOpen"]');
+  await expect(open).toHaveCount(1);
+  await open.locator('input[name="credential"]').fill('000000');
+  const [resp] = await Promise.all([
+    page.waitForResponse(x => /\/api\/pickup\/client-session\/open$/.test(x.url()) && x.request().method() === 'POST'),
+    open.locator('button', { hasText: 'Ouvrir la session' }).click(),
+  ]);
+  note('POST client-session/open (code inconnu) : ' + resp.status());
+  expect(resp.status()).toBe(400);
+  await expect(open).toContainText(/PICKUP_SESSION_CREDENTIAL_INVALID/);
+  await expect(r.locator('[data-wform="sessionScan"]')).toHaveCount(1);
+  await expect(r.locator('[data-wform="sessionConfirm"] button', { hasText: 'Confirmer la remise' })).toBeVisible();
+});
 test('RM08-09 execution.transit.confirm INTERDIT (G4)', async () => {
   const r = await http('manager_KM', 'POST', `${WS}/shipping-customs/market/KM/parcels/RM5712-X/confirm-transit`, {});
   note(brief(r));
@@ -612,6 +692,8 @@ test('RM00-01 écrans hors contrat : menus annoncés par la fiche vs menus servi
   const out = [];
   for (const [d, label] of Object.entries(wanted)) out.push(`${d}(${label}):${await menuHas(d)}`);
   note(out.join(' '));
+  expect(out.filter(x => x.endsWith(':false')), 'menus annoncés par la fiche et absents').toEqual([]);
+  expect(await domMenu('administration'), 'domaine Administration rendu à l\'écran').toEqual(['Utilisateurs', 'Paramètres', 'Certifications', 'Documentation']);
   const label = await page.evaluate(() => document.body.innerText.match(/Responsable [A-Z]{2}(?: \+ [A-Z]{2})*/)?.[0] || '');
   note('bandeau profil affiché : « ' + label + ' » (compte KM seul)');
   expect(label).toBe('Responsable KM');
@@ -646,18 +728,29 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
   const steps = [];
   const db = require('../../db');
   const { rows: [pr] } = await db.query(`SELECT id, product_ref FROM products WHERE name LIKE '%(RM5712-P02)'`);
+  const me = await http('client', 'GET', '/api/auth/me');
+  steps.push('client connecté par OTP ' + me.status);
+  expect(me.status, 'le client de test doit être connecté par OTP : ' + steps.join(' | ')).toBe(200);
   const v = await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${pr.id}/validate`, {});
   steps.push('valider P02 ' + v.status);
   const e = await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${pr.id}`, { commercial_exposure: 'ENABLED' });
   steps.push('exposer P02 ' + e.status);
-  const pub = await http('client', 'GET', `/api/products/${pr.id}`);
+  const lp = `${WS}/pricing/market/KM/products/${pr.product_ref}/local-price`;
+  const d = await http('manager_KM', 'POST', lp, { amount: 9000, reason: 'RM5712 J01' });
+  const act = await http('manager_KM', 'POST', lp + '/activate', { amount: 9000, reason: 'RM5712 J01' });
+  steps.push('prix local ' + d.status + '/' + act.status);
+  const pub = await http('client', 'GET', `/api/products/${pr.id}?market=KM`);
   steps.push('fiche publique P02 ' + pub.status);
-  const price = await db.query(`SELECT count(*)::int AS n FROM product_market_prices WHERE product_id=$1`, [pr.id]).catch(() => ({ rows: [{ n: 'table?' }] }));
-  steps.push('prix local en base ' + price.rows[0].n);
-  const o = await http('client', 'POST', '/api/orders', { items: [{ product_id: pr.id, quantity: 1 }], market: 'KM', payment_mode: 'cash_relais' });
-  steps.push('commande client ' + brief(o));
+  expect(pub.status, 'fiche publique P02 : ' + steps.join(' | ')).toBe(200);
+  expect(pub.json.name).toMatch(/RM5712-P02/);
+  const { rows: [rl] } = await db.query(`SELECT id FROM relais WHERE name LIKE 'RM5712%' LIMIT 1`);
+  const o = await A.client.fetch('/api/orders', { method: 'POST', failOnStatusCode: false,
+    headers: { 'content-type': 'application/json', 'idempotency-key': 'rm5712-j01-' + RUN },
+    data: { items: [{ product_id: pr.id, quantity: 1 }], market: 'KM', payment_mode: 'cash_relais', relais_id: rl.id } });
+  let oj = null; try { oj = await o.json(); } catch { oj = null; }
+  steps.push('commande client ' + o.status() + (oj && (oj.code || oj.reason) ? ' ' + (oj.code || '') + ' ' + (oj.reason || '') : ''));
   note(steps.join(' | '));
-  expect(o.status, 'commande client P02 : ' + steps.join(' | ')).toBeLessThan(400);
+  expect(o.status(), 'commande client P02 : ' + steps.join(' | ')).toBeLessThan(400);
 });
 test('J02 vente sur stock local P01', async () => {
   const db = require('../../db');

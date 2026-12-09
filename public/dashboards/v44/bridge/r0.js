@@ -132,6 +132,16 @@
     });
     allowedMarkets = () => scopes.slice();
     kmNavAllowed = key => destinations.includes(key);
+    // Responsable de marché : la maquette gelée range Paramètres, Utilisateurs et Certifications sous « Gestion » sans les y lister, et
+    // n'offre qu'« Aide ». Ces rubriques, déjà autorisées par les capabilities effectives (lecture), sont listées sous un domaine unique.
+    const adminPages = ['users', 'settings', 'providers', 'docs'];
+    const baseDomainOf = kmDomainOf;
+    kmDomainOf = () => (isMarketRole() && adminPages.includes(page) ? 'administration' : baseDomainOf());
+    const baseNavGroups = kmNavGroups;
+    kmNavGroups = () => baseNavGroups().map(group => (group.id === 'administration' && group.keys.some(key => key !== 'docs')
+      ? { ...group, label: 'Administration' } : group));
+    // Libellé du profil : les marchés réellement délégués au compte (jamais le profil figé « CM + CG » de la maquette).
+    if (caps.role === 'market_operator' && codes.length) roles[profile] = 'Responsable ' + codes.join(' + ');
     market = scopes[0];
     page = caps.role === 'agent_relais' && destinations.includes('relay') ? 'relay' : destinations[0];
     tab = '';
