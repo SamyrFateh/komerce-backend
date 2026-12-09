@@ -49,13 +49,15 @@ test('V44 garde le SAV canonique dans le relais authentifié et monte seulement 
  expect(mount).toBeGreaterThan(guard);
  expect(bridge).toContain("if (!details.open || slot.childElementCount) return;");
  expect(bridge).toContain("renderer(slot, ui, document");
- expect(bridge).toContain("path.origin !== location.origin");
+ expect(bridge).toContain("path.origin !== window.origin");
+ expect(bridge).toContain("new URL(url, window.origin)");
+ expect(bridge).toContain("window.origin === 'null'");
  expect(bridge).toContain("credentials: 'same-origin'");
  expect(bridge).not.toContain('/api/wallet');
  // The adapter refuses unrelated endpoints; exercise the actual regexp literal.
- const pattern=bridge.slice(bridge.indexOf("path.origin !== location.origin"),bridge.indexOf("throw new Error('Action SAV hors périmètre.')"));
+ const pattern=bridge.slice(bridge.indexOf("path.origin !== window.origin"),bridge.indexOf("throw new Error('Action SAV hors périmètre.')"));
  expect(pattern).toContain("api\\/relay\\/returns");
- const guardFn=new Function('path','location','return '+pattern.trim().replace(/\)\s*$/,''));
+ const guardFn=new Function('path','window','return '+pattern.trim().replace(/\)\s*$/,''));
  expect(guardFn(new URL('https://test.invalid/api/relay/returns/eligible?reference=K1'),{origin:'https://test.invalid'})).toBe(false);
  expect(guardFn(new URL('https://test.invalid/api/wallet'),{origin:'https://test.invalid'})).toBe(true);
  expect(guardFn(new URL('https://foreign.invalid/api/relay/returns'),{origin:'https://test.invalid'})).toBe(true);
