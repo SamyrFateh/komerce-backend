@@ -215,3 +215,10 @@
 .kmc-purchasing-detail-fold > summary { cursor: pointer; padding: .9rem 1rem; background: #f5f8fd; color: #163b71; font-weight: 650; }
 .kmc-purchasing-detail-fold > summary:focus-visible { outline: 2px solid #3671d5; outline-offset: -2px; }
 .kmc-purchasing-detail-fold > .kmc-purchasing-execution { padding: 1rem; }
+
+/* Execution history: exact provider codes stay visible below known labels. */
+.kmc-purchasing-execution-block { min-width: 0; max-width: 100%; }
+.kmc-purchasing-execution-block .kmc-workspace-table-wrap { max-width: 100%; min-width: 0; overflow-x: auto; }
+.kmc-purchasing-execution-table :is(th, td) { vertical-align: top; }
+.kmc-purchasing-execution-table .kmc-execution-label { display: block; font-weight: 600; }
+.kmc-purchasing-execution-table .kmc-execution-code { display: block; margin-top: 3px; font-size: .75rem; color: var(--kmc-muted, #68788a); overflow-wrap: anywhere; }
