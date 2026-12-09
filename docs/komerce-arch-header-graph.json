@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2293,
-    "edges": 11469,
+    "edges": 11470,
     "dbTables": 277,
     "doctrines": 917,
     "impactAreas": 215,
@@ -12509,6 +12509,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "pickup_client_sessions",
         "pickup_print_tokens",
         "pickup_reveal_codes",
         "products",
@@ -68975,6 +68976,12 @@
       "to": "db:orders",
       "type": "db-read",
       "label": "orders"
+    },
+    {
+      "from": "routes/pickup-secret.js",
+      "to": "db:pickup_client_sessions",
+      "type": "db-read",
+      "label": "pickup_client_sessions"
     },
     {
       "from": "routes/pickup-secret.js",
@@ -132169,6 +132176,7 @@
       "dbRead": [
         "order_items",
         "orders",
+        "pickup_client_sessions",
         "pickup_print_tokens",
         "pickup_reveal_codes",
         "products",
@@ -132197,6 +132205,7 @@
         "bootstrap/api-routes.js",
         "db:order_items",
         "db:orders",
+        "db:pickup_client_sessions",
         "db:pickup_print_tokens",
         "db:pickup_reveal_codes",
         "db:products",

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T16:47:08.360Z",
+  "generatedAt": "2026-12-09T19:52:57.157Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
     "total": 975,
@@ -4703,7 +4703,8 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub"
+        "agent_hub",
+        "market_operator"
       ]
     },
     {
@@ -6512,7 +6513,8 @@
       "level": "PROTECTED",
       "roles": [
         "admin",
-        "agent_hub"
+        "agent_hub",
+        "market_operator"
       ]
     },
     {
