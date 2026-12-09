@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Recette partenaire Responsable de marché (#5712) — 09/12/2026 (Opus, exécution Sonnet)
+
+**Responsable : Opus.** Contrat statique RM5712, 48 capabilities couvertes, verrouillé en CI (#5713). Fiches pédagogiques RM01–RM10 (#5714 ; 16 capabilities sans écran V44 au départ).
+- **Décision propriétaire :** le responsable de marché doit pouvoir tout tester de bout en bout. Ces gestes sont une règle produit filtrée par capability déléguée, pas un mode formation (#5427 : 7563516473, 7563575474).
+- **FAIT :** #5715 (Hub : expédition, répartition, assignation de stock), #5716 (Relais : réception, confirmation du cash), #5717 (serveur : réception Hub au scan, code physique et session de retrait ouverts au `market_operator` qui détient la capability sur le marché de l’objet ; code de retrait toujours obligatoire), #5718 (front de ces gestes, plus Retenir / Libérer douane avec `hub.supervise`).
+- **Ouverts :** ergonomie (saisie libre des identifiants commande, article, colis et relais, sans liste de choix) à corriger avant les partenaires ; tir à blanc navigateur sur base réelle ; RM06 prix et économie, RM04 partenaires, politique cash et cas client RM09 toujours sans écran.
+- **Prochaine action :** listes de choix à la place des saisies libres, puis tir à blanc local avec les comptes de test RM5712.
+
 ## Pannes fournisseurs et paiements — 09/12/2026 (Opus, exécution Sonnet, revue Work sur #5427)
 
 **Responsable : Opus.** Plan A → C → B → D publié sur #5427 (7548690492).
