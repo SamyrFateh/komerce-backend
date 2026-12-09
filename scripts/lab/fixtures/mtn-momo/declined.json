@@ -1,0 +1,15 @@
+{
+  "description": "mtn-momo : refus net",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/collection/v1_0/requesttopay/*",
+      "status": 200,
+      "body": {
+        "status": "FAILED",
+        "reason": "PAYER_REJECTED"
+      }
+    }
+  ]
+}

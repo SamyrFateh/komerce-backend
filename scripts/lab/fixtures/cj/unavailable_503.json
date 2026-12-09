@@ -1,0 +1,17 @@
+{
+  "description": "CJ répond 503 partout.",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/api2.0/v1/*",
+      "status": 503,
+      "body": {
+        "result": false,
+        "code": 503,
+        "message": "Service Unavailable",
+        "requestId": "lab-cj"
+      }
+    }
+  ]
+}

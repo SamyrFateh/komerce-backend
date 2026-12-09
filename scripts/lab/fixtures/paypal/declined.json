@@ -1,0 +1,21 @@
+{
+  "description": "paypal : refus net",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "re:^/v2/checkout/orders/[^/]+/capture$",
+      "status": 422,
+      "body": {
+        "name": "UNPROCESSABLE_ENTITY",
+        "message": "The requested action could not be performed.",
+        "details": [
+          {
+            "issue": "INSTRUMENT_DECLINED",
+            "description": "The instrument presented was declined."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "description": "CJ répond 429 sur produit et commande (le jeton reste servi).",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "*",
+      "path": "/api2.0/v1/product/*",
+      "status": 429,
+      "body": {
+        "result": false,
+        "code": 429,
+        "message": "Too Many Requests",
+        "requestId": "lab-cj"
+      }
+    },
+    {
+      "method": "*",
+      "path": "/api2.0/v1/shopping/*",
+      "status": 429,
+      "body": {
+        "result": false,
+        "code": 429,
+        "message": "Too Many Requests",
+        "requestId": "lab-cj"
+      }
+    }
+  ]
+}

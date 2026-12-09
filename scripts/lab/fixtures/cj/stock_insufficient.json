@@ -1,0 +1,40 @@
+{
+  "description": "Variante trouvée, stock CJ à 0.",
+  "extends": "nominal",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api2.0/v1/product/stock/getInventoryByPid",
+      "status": 200,
+      "body": {
+        "code": 200,
+        "result": true,
+        "message": "Success",
+        "data": {
+          "inventories": [
+            {
+              "countryCode": "CN",
+              "totalInventory": 0,
+              "cjInventory": 0,
+              "factoryInventory": 0
+            }
+          ],
+          "variantInventories": [
+            {
+              "vid": "{{query.pid}}-VID-1",
+              "inventory": [
+                {
+                  "countryCode": "CN",
+                  "totalInventory": 0,
+                  "cjInventory": 0,
+                  "factoryInventory": 0
+                }
+              ]
+            }
+          ]
+        },
+        "requestId": "lab-cj"
+      }
+    }
+  ]
+}
