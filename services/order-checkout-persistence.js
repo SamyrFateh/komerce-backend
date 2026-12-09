@@ -11,7 +11,7 @@
  *                services/order-payment-confirmation.js, services/customs-classification.js,
  *                services/order-cost-snapshot.js
  * @used-by       services/order-checkout-service.js
- * @db-read       orders
+ * @db-read       orders, order_items, order_item_cost_imputations
  * @db-write      order_items, order_status_history, orders
  * @db-txn        participant (reçoit le client transactionnel de l'appelant, ne BEGIN/COMMIT/ROLLBACK jamais lui-même)
  * @doctrine      docs/doctrine/DOCTRINE_FULFILLMENT_MIXTE.md, resolve_before_behavior_change
@@ -313,11 +313,29 @@ async function completeWalletFullPayment(client, { order, user, relais }) {
 
 // ─── PHASE B — Snapshot economique fige (P3 doctrine) ────────────────
 async function lockCostSnapshot(client, order) {
+  const required = String(process.env.ORDER_COST_SNAPSHOT_ACTIVE || '').toLowerCase() === 'true';
   try {
     const orderCostSnapshot = require('./order-cost-snapshot');
-    await orderCostSnapshot.lockEstimatedCostsForOrder(order.id, client, { source: 'pricing-engine' });
+    const result = await orderCostSnapshot.lockEstimatedCostsForOrder(order.id, client, { source: 'pricing-engine' });
+    if (!required) return result;
+    // With the opt-in flag active, a checkout must not commit an incomplete
+    // immutable snapshot. The caller owns rollback of order, stock and wallet.
+    const { rows: [coverage] } = await client.query(`SELECT COUNT(*)::int AS item_count,
+      COUNT(*) FILTER (WHERE imp.id IS NOT NULL AND imp.cost_breakdown IS NOT NULL
+        AND imp.estimated_landed_relay_cost_kmf IS NOT NULL
+        AND imp.estimated_business_variable_cost_kmf IS NOT NULL
+        AND imp.estimated_business_complete_cost_kmf IS NOT NULL)::int AS complete_count
+      FROM order_items oi LEFT JOIN order_item_cost_imputations imp ON imp.order_item_id=oi.id AND imp.order_id=oi.order_id
+      WHERE oi.order_id=$1`, [order.id]);
+    if (!coverage || Number(coverage.item_count) <= 0 || Number(coverage.item_count) !== Number(coverage.complete_count)) {
+      const err = new Error('ORDER_COST_SNAPSHOT_INCOMPLETE');
+      err.code = 'ORDER_COST_SNAPSHOT_INCOMPLETE';
+      throw err;
+    }
+    return result;
   } catch (snapErr) {
     log.error('[ORDER-CREATE] cost snapshot failed for', order.reference, snapErr.message);
+    if (required) throw snapErr;
   }
 }
 

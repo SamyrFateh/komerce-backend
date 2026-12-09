@@ -1342,3 +1342,28 @@ describe('FA-22 — Idempotency-Key obligatoire à la création', () => {
       .rejects.toMatchObject({ code: 'idempotency_key_required', status: 400 });
   });
 });
+
+// M01 consolidation: when the snapshot flag is active, incomplete coverage is fatal.
+describe('checkout snapshot opt-in atomic guard — M01',()=>{
+  const withFlag=async(value,fn)=>{
+    const before=process.env.ORDER_COST_SNAPSHOT_ACTIVE;
+    try{process.env.ORDER_COST_SNAPSHOT_ACTIVE=value;return await fn();}
+    finally{if(before===undefined)delete process.env.ORDER_COST_SNAPSHOT_ACTIVE;else process.env.ORDER_COST_SNAPSHOT_ACTIVE=before;}
+  };
+  test('active flag rejects incomplete immutable snapshot',async()=>withFlag('true',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn().mockResolvedValue({rows:[{item_count:1,complete_count:0}]})};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).rejects.toMatchObject({code:'ORDER_COST_SNAPSHOT_INCOMPLETE'});
+  }));
+  test('active flag accepts complete snapshot',async()=>withFlag('true',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn().mockResolvedValue({rows:[{item_count:1,complete_count:1}]})};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).resolves.toBeUndefined();
+  }));
+  test('disabled flag preserves existing opt-out behavior',async()=>withFlag('false',async()=>{
+    const {lockCostSnapshot}=require('../../services/order-checkout-persistence');
+    const client={query:jest.fn()};
+    await expect(lockCostSnapshot(client,{id:'order-1',reference:'UNIT-M01'})).resolves.toBeUndefined();
+    expect(client.query).not.toHaveBeenCalled();
+  }));
+});
