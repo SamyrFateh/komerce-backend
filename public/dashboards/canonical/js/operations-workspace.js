@@ -3017,6 +3017,19 @@
       'Ouvrir un dossier, signaler une anomalie ou attester séparément la reprise physique. Aucun paiement automatique.');
     slot.setAttribute('data-relay-return-requests', '');
 
+    // The V44 srcdoc sandbox intentionally disallows native form submission.
+    // Reuse the same validated action on explicit button activation; no sandbox expansion.
+    const embedded = context.embedded === true;
+    function bindSubmit(form, button, handler) {
+      form.addEventListener('submit', handler);
+      if (embedded) {
+        button.type = 'button';
+        button.addEventListener('click', event => {
+          if (!button.disabled && form.reportValidity()) return handler(event);
+        });
+      }
+    }
+
     const notice = text(doc, 'p', 'kmc-workspace-note',
       'La reprise est une preuve de dépôt, pas une décision de remboursement. Les articles repris restent isolés de la vente.');
     slot.appendChild(notice);
@@ -3198,7 +3211,7 @@
       } catch (error) { result.textContent = 'Liste SAV indisponible : ' + error.message; }
     }
 
-    intake.addEventListener('submit', async event => {
+    bindSubmit(intake, intakeSubmit, async event => {
       event.preventDefault();
       if (!intakeRequest.value) return;
       const evidence = intakeNote.value.trim();
@@ -3230,7 +3243,7 @@
       }
     });
 
-    searchForm.addEventListener('submit', async event => {
+    bindSubmit(searchForm, lookup, async event => {
       event.preventDefault();
       selection.hidden = true;
       order = null;
@@ -3283,7 +3296,7 @@
       } finally { remark.disabled = false; }
     });
 
-    selection.addEventListener('submit', async event => {
+    bindSubmit(selection, create, async event => {
       event.preventDefault();
       const chosen = items.find(item => item.id === product.value);
       if (!order || !chosen) return;
