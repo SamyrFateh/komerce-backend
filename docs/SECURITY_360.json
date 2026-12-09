@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-09T09:14:18.556Z",
+  "generatedAt": "2026-12-09T12:31:38.636Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 972,
-    "protected": 915,
+    "total": 973,
+    "protected": 916,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -5118,6 +5118,16 @@
     },
     {
       "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/link-customs",
+      "level": "PROTECTED",
+      "roles": [
+        "admin",
+        "agent_hub",
+        "agent_transitaire",
+        "market_operator"
+      ]
+    },
+    {
+      "key": "POST /api/admin/workspaces/shipping-customs/market/{marketCode}/international/{reference}/planned-departure",
       "level": "PROTECTED",
       "roles": [
         "admin",

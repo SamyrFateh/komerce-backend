@@ -6,10 +6,10 @@
  * @criticality   medium
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/notification-service.js, services/hub-reference.js, services/purchase-line-snapshot.js, services/purchasing-grouped-service.js, services/supplier-source-resolution.js, services/supplier-execution-persistence.js, services/suppliers/supplier-order-identity.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/procurement-execution-boundary.js, services/suppliers/execution-adapter-registry.js, utils/logger.js
+ * @depends       db, services/notification-service.js, services/hub-reference.js, services/purchase-line-snapshot.js, services/purchasing-grouped-service.js, services/supplier-source-resolution.js, services/supplier-execution-persistence.js, services/suppliers/supplier-order-identity.js, services/suppliers/canonical-unit-purchasing-gate.js, services/suppliers/procurement-execution-boundary.js, services/suppliers/execution-adapter-registry.js, services/purchasing-retry-service.js, utils/logger.js
  * @used-by       routes/cash.js, routes/purchasing.js
  * @db-read       order_items, orders, product_skus, product_suppliers, products, purchase_lines, suppliers
- * @db-write      alerts, purchase_lines
+ * @db-write      alerts, purchase_lines, purchasing_retry_state
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md, docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md, docs/doctrine/DOCTRINE_CANONICAL_UNIT_PURCHASING.md
  * @impact-areas  purchasing, supplier-integration
@@ -32,6 +32,7 @@ const {
 } = require('./purchase-line-snapshot');
 const { resolveSupplierSource, SOURCE_STATUS } = require('./supplier-source-resolution');
 const { shared: { assertCommercialPurchaseItem, commercialRead } } = require('./purchasing-grouped-service');
+const { hasRetryState, recordFailure, recordSuccess } = require('./purchasing-retry-service');
 const log = require('../utils/logger').child({ module: 'purchasing-trigger' });
 
 async function notifyAdminNoSupplier(order, item) {
@@ -76,7 +77,16 @@ async function loadSupplierMapping(client, item, exactSku) {
 async function alertItemFailure(client, orderId, item, savepointIdx, itemErr) {
   await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}`).catch(() => {});
   log.error({ err: itemErr, order_id: orderId, product_id: item.product_id, sku_id: item.sku_id || null }, '[PURCHASING] Erreur création ligne achat');
+  // Lot B : une relance qui echoue ne recree pas l'alerte (une seule au premier echec).
+  let alreadyAlerted = false;
   try {
+    await client.query(`SAVEPOINT po_item_${savepointIdx}_known`);
+    alreadyAlerted = await hasRetryState(client, item.id);
+    await client.query(`RELEASE SAVEPOINT po_item_${savepointIdx}_known`);
+  } catch (_) {
+    await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}_known`).catch(() => {});
+  }
+  if (!alreadyAlerted) try {
     await client.query(`SAVEPOINT po_item_${savepointIdx}_alert`);
     await createAlert(client, {
       type: 'purchasing_po_creation_failed', entityType: 'order', entityId: orderId, severity: 'medium',
@@ -87,6 +97,29 @@ async function alertItemFailure(client, orderId, item, savepointIdx, itemErr) {
   } catch (alertErr) {
     await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}_alert`).catch(() => {});
     log.error(`[PURCHASING] alert insert failed for ${item.product_name}:`, alertErr.message);
+  }
+  // Lot B : etat de relance borne (best-effort, jamais bloquant pour le flux d'achat).
+  try {
+    await client.query(`SAVEPOINT po_item_${savepointIdx}_retry`);
+    await recordFailure(client, { orderId, itemId: item.id, productId: item.product_id, error: itemErr });
+    await client.query(`RELEASE SAVEPOINT po_item_${savepointIdx}_retry`);
+  } catch (retryErr) {
+    await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}_retry`).catch(() => {});
+    log.error({ err: retryErr }, '[PURCHASING] etat de relance non enregistre');
+  }
+}
+
+// Lot B : tout article non en erreur sur ce passage n'a plus d'etat de relance a suivre.
+async function settleRetryState(client, orderId, items, results) {
+  try {
+    await client.query('SAVEPOINT po_retry_settle');
+    for (let i = 0; i < items.length; i += 1) {
+      if (results[i] && results[i].status !== 'error') await recordSuccess(client, items[i].id);
+    }
+    await client.query('RELEASE SAVEPOINT po_retry_settle');
+  } catch (err) {
+    await client.query('ROLLBACK TO SAVEPOINT po_retry_settle').catch(() => {});
+    log.error({ err, order_id: orderId }, '[PURCHASING] nettoyage etat de relance echoue');
   }
 }
 
@@ -208,6 +241,7 @@ async function triggerPurchasing(orderId, options = {}) {
         results.push({ item: item.product_name, status: 'error', error: itemErr.message });
       }
     }
+    await settleRetryState(client, orderId, items, results);
     await client.query('COMMIT');
   } catch (globalErr) {
     releaseErr = releaseErr || globalErr;

@@ -85,7 +85,12 @@ test('la V44 reçoit la KomBox et remet la commande payée via V35', async ({ pa
   await cash.click();
   await expect(toast).toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
   await tab('Réception & tri');
+  await expect(app.locator('.scannerbar')).toBeVisible();
+  await expect(app.locator('.scannerbar')).toHaveCSS('position', 'static');
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await button('phone-toggle').click();
+  await expect(frame.locator('#phoneScan')).toBeVisible();
+  await expect(frame.locator('#scanDock')).toBeHidden();
   await scan('KB-TEST-1');
   await expect(toast).toContainText('KOMBOX reconnue');
   await scan('L1');

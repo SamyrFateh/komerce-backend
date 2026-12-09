@@ -48,7 +48,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
       const frozen = readFileSync(path.join(__dirname, '../../../docs/recette/v44/Komerce_V44_maquette.html'));
       return r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': v44Policy(frozen), 'x-admin-generation': 'v44-r0' }, body: injectV44Bridge(frozen) });
     }
-    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
+    if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transaction-forms.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     // V44 mounts the canonical SAV workspace in the relay iframe; serve its actual scripts.
     if (v44 && ['/dashboards/canonical/js/primitives.js', '/dashboards/canonical/js/operations-workspace.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });

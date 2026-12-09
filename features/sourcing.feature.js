@@ -89,7 +89,7 @@ module.exports = {
       'middleware/require-sourcing-global-authority.js',
     ],
     migrations: [
-      'migrations/467_qualified_supplier_offer_continuity.sql',
+      'migrations/469_qualified_supplier_offer_continuity.sql',
       'migrations/041_sourcing_candidates.sql',
       'migrations/076_sourcing_candidates_unique.sql',
       'migrations/088_sourcing_standalone_fixes.sql',

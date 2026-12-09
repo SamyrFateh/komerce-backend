@@ -60,6 +60,9 @@ jest.mock('../../services/fx-public-reference-feed', () => ({
 }));
 
 const mockSweepStalledOrders = jest.fn();
+const mockRunDueRetries = jest.fn();
+jest.mock('../../services/purchasing-retry-service', () => ({ runDueRetries: (...a) => mockRunDueRetries(...a) }));
+
 jest.mock('../../services/purchasing-completion-service', () => ({
   sweepStalledOrders: (...args) => mockSweepStalledOrders(...args),
 }));
@@ -543,6 +546,18 @@ describe('bootstrap/crons', () => {
       mockSweepStalledOrders.mockRejectedValueOnce(new Error('boom'));
       await jest.advanceTimersByTimeAsync(1000);
       expect(mockSweepStalledOrders).toHaveBeenCalledTimes(2);
+      expect(mockLog.error).toHaveBeenCalled();
+    });
+
+    test('Lot B : la passe de relances d\'achat tourne a intervalle, ne se chevauche pas et avale les erreurs', async () => {
+      mockRunDueRetries.mockResolvedValue({ stopped: 0, blocked: 0, retried: 2, errors: 0 });
+      crons.startPurchasingRetryCron({ intervalMs: 1000, initialDelayMs: 10 });
+      await jest.advanceTimersByTimeAsync(20);
+      expect(mockRunDueRetries).toHaveBeenCalledTimes(1);
+      expect(mockLog.info).toHaveBeenCalledWith({ stopped: 0, blocked: 0, retried: 2, errors: 0 }, 'Purchasing retry pass');
+      mockRunDueRetries.mockRejectedValueOnce(new Error('boom'));
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(mockRunDueRetries).toHaveBeenCalledTimes(2);
       expect(mockLog.error).toHaveBeenCalled();
     });
 

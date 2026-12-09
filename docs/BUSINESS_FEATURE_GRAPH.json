@@ -5871,6 +5871,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v44/bridge/transaction-forms.css",
+        "resolvedPath": "public/dashboards/v44/bridge/transaction-forms.css",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v44/bridge/customs.js",
         "resolvedPath": "public/dashboards/v44/bridge/customs.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -21392,7 +21399,7 @@
         "category": "services",
         "declared": "services/suppliers/http-timeout.js",
         "resolvedPath": "services/suppliers/http-timeout.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "purchasing",
@@ -21483,6 +21490,13 @@
         "category": "services",
         "declared": "services/purchasing-completion-service.js",
         "resolvedPath": "services/purchasing-completion-service.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "purchasing",
+        "category": "services",
+        "declared": "services/purchasing-retry-service.js",
+        "resolvedPath": "services/purchasing-retry-service.js",
         "status": "resolved-in-technical-graph"
       },
       {
@@ -21616,6 +21630,13 @@
         "category": "migrations",
         "declared": "migrations/458_hub_po_stage_notes.sql",
         "resolvedPath": "migrations/458_hub_po_stage_notes.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "migrations",
+        "declared": "migrations/468_purchasing_bounded_retry.sql",
+        "resolvedPath": "migrations/468_purchasing_bounded_retry.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -22085,6 +22106,13 @@
         "category": "tests",
         "declared": "tests/unit/purchasing-completion-service.test.js",
         "resolvedPath": "tests/unit/purchasing-completion-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "purchasing",
+        "category": "tests",
+        "declared": "tests/unit/purchasing-retry-service.test.js",
+        "resolvedPath": "tests/unit/purchasing-retry-service.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -34172,6 +34200,12 @@
       },
       {
         "from": "purchasing",
+        "to": "business-rules",
+        "raw": "business-rules (lecture : délai fournisseur→Hub par défaut et marge Hub des relances d'achat bornées, via utils/rules getRuleNumber)",
+        "resolved": true
+      },
+      {
+        "from": "purchasing",
         "to": "auth",
         "raw": "auth (garde admin)",
         "resolved": true
@@ -44542,6 +44576,10 @@
                 "targetFile": "services/purchasing-completion-service.js"
               },
               {
+                "sourceFileId": "bootstrap/crons.js",
+                "targetFile": "services/purchasing-retry-service.js"
+              },
+              {
                 "sourceFileId": "scripts/recette/staging-e2e-provision.js",
                 "targetFile": "services/hub-authorization-service.js"
               },
@@ -51931,6 +51969,22 @@
       },
       {
         "from": "purchasing",
+        "to": "business-rules",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "services/purchasing-retry-service.js",
+                "targetFile": "utils/rules.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "DECLARED_AND_OBSERVED"
+      },
+      {
+        "from": "purchasing",
         "to": "catalog",
         "channels": [
           {
@@ -52235,6 +52289,14 @@
               },
               {
                 "sourceFileId": "services/purchasing-completion-service.js",
+                "targetFile": "utils/logger.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-retry-service.js",
+                "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-retry-service.js",
                 "targetFile": "utils/logger.js"
               },
               {
@@ -52548,6 +52610,10 @@
               },
               {
                 "sourceFileId": "services/purchasing-completion-service.js",
+                "targetFile": "utils/alerts.js"
+              },
+              {
+                "sourceFileId": "services/purchasing-retry-service.js",
                 "targetFile": "utils/alerts.js"
               },
               {
@@ -55259,7 +55325,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2680
+        "filesObserved": 2682
       },
       "boutique": {
         "filesObserved": 221,
@@ -59654,8 +59720,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 760,
-        "technicalNodesOwned": 760,
+        "technicalNodesTotal": 762,
+        "technicalNodesOwned": 762,
         "technicalOrphans": 0
       },
       "dash": {
@@ -59892,7 +59958,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "infrastructure -> purchasing",
-        "msg": "dépendance cross-feature observée (canal: static-code, 6 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 7 preuve(s)) sans contract.consumes déclaré chez \"infrastructure\" vers \"purchasing\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
