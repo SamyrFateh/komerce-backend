@@ -755,14 +755,52 @@
       section.className = 'card';
       section.dataset.v44Rmx = '';
       Object.assign(section.dataset, { market: filter, distribute: String(distribute), assign: String(assign) });
+      const loading = '<option value="">Lecture en cours…</option>';
       section.innerHTML = '<h2>Distribution et affectation · ' + filter + '</h2>' +
         (distribute ? '<p><button type="button" data-rmx="run">Lancer la distribution du marché</button></p>' +
-          '<p><label>Commande <input data-rmx-field="order" maxlength="120"></label> ' +
-          '<button type="button" data-rmx="distribute">Distribuer cette commande</button></p>' : '') +
-        (assign ? '<p><label>Article d’inventaire <input data-rmx-field="item" maxlength="120"></label> ' +
-          '<label>Colis <input data-rmx-field="parcel" maxlength="120"></label> ' +
-          '<button type="button" data-rmx="assign">Affecter au colis</button></p>' : '') +
+          '<p><label>Commande à répartir <select data-rmx-field="order">' + loading + '</select></label> ' +
+          '<button type="button" data-rmx="distribute" disabled>Distribuer cette commande</button></p>' : '') +
+        (assign ? '<p><label>Article d’inventaire <select data-rmx-field="item">' + loading + '</select></label> ' +
+          '<label>Colis ouvert <select data-rmx-field="parcel">' + loading + '</select></label> ' +
+          '<button type="button" data-rmx="assign" disabled>Affecter au colis</button></p>' : '') +
         '<p role="status" data-rmx-out></p>';
+      // Listes de choix : lecture existante du dossier Opérations du marché (GET workspace, operations.read) ; jamais d'identifiant brut affiché seul.
+      let choices = { order: new Set(), item: new Set(), parcel: new Set() };
+      const fillChoices = async () => {
+        const market = section.dataset.market;
+        const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+        const paint = (name, rows, empty) => {
+          const select = section.querySelector('[data-rmx-field="' + name + '"]');
+          if (select) select.innerHTML = rows.length ? rows.map(row => '<option value="' + esc(row.value) + '">' + esc(row.label) + '</option>').join('') : '<option value="">' + esc(empty) + '</option>';
+          choices[name] = new Set(rows.map(row => row.value));
+        };
+        const toggle = (kind, enabled) => { const button = section.querySelector('[data-rmx="' + kind + '"]'); if (button) button.disabled = !enabled; };
+        const out = section.querySelector('[data-rmx-out]');
+        let work;
+        try {
+          work = await fetchJson('/api/admin/workspaces/operations/market/' + encodeURIComponent(market));
+          if (work?.scope?.code !== market || !Array.isArray(work.distribution?.unassigned) || !Array.isArray(work.inventory?.items) || !Array.isArray(work.inventory?.open_parcels)) throw new Error('Lecture du marché incohérente.');
+        } catch (error) {
+          if (app.querySelector('[data-v44-rmx]') !== section) return;
+          const text = 'Lecture des listes impossible : ' + (error?.message || 'erreur inconnue') + '.';
+          for (const name of ['order', 'item', 'parcel']) paint(name, [], 'Liste indisponible');
+          toggle('distribute', false); toggle('assign', false);
+          if (out) out.textContent = text;
+          return report(text, true);
+        }
+        if (app.querySelector('[data-v44-rmx]') !== section) return;
+        const orders = work.distribution.unassigned.filter(row => row?.reference).map(row => ({ value: row.reference,
+          label: row.reference + ' · ' + (row.client_name || 'client non renseigné') + ' · ' + (row.item_count ?? 0) + ' article(s)' }));
+        const items = work.inventory.items.filter(row => row?.item_id).map(row => ({ value: row.item_id,
+          label: (row.product_name || 'Article') + ' · commande ' + (row.order_ref || '—') + ' · ' + (row.status || '') }));
+        const parcels = work.inventory.open_parcels.filter(row => row?.reference).map(row => ({ value: row.reference,
+          label: row.reference + ' · commande ' + (row.order_ref || '—') + ' · ' + (row.item_count ?? 0) + ' article(s)' }));
+        paint('order', orders, 'Aucune commande à répartir sur ce marché');
+        paint('item', items, 'Aucun article d’inventaire à affecter sur ce marché');
+        paint('parcel', parcels, 'Aucun colis ouvert sur ce marché');
+        toggle('distribute', orders.length > 0); toggle('assign', items.length > 0 && parcels.length > 0);
+        if (out) out.textContent = '';
+      };
       section.addEventListener('click', async event => {
         const button = event.target.closest?.('[data-rmx]');
         if (!button || operatorBusy || operatorStale) return;
@@ -775,10 +813,10 @@
         let request;
         if (kind === 'run') request = W.runDistribution(market);
         else if (kind === 'distribute') {
-          if (!value('order')) return say('Référence de commande requise.', true);
+          if (!choices.order.has(value('order'))) return say('Commande absente de la lecture du marché.', true);
           request = W.distributeOrder(market, value('order'));
         } else if (kind === 'assign') {
-          if (!value('item') || !value('parcel')) return say('Article et colis requis.', true);
+          if (!choices.item.has(value('item')) || !choices.parcel.has(value('parcel'))) return say('Article ou colis absent de la lecture du marché.', true);
           request = W.assignInventory(market, value('item'), value('parcel'));
         } else return;
         operatorBusy = true;
@@ -790,13 +828,15 @@
             return say(message(result), true);
           }
           try { await reread(); } catch { operatorStale = true; return say('Enregistré par le serveur ; relecture impossible.', true); }
+          await fillChoices();
           return report('Enregistré par le serveur ; lecture rafraîchie.');
         } finally {
           operatorBusy = false;
-          if (button.isConnected) button.disabled = false;
+          if (button.isConnected) button.disabled = kind === 'distribute' ? !choices.order.size : kind === 'assign' ? !(choices.item.size && choices.parcel.size) : false;
         }
       });
       app.append(section);
+      void fillChoices();
     };
     // Réception au scan et code physique : routes serveur existantes, offertes par execution.parcel.receive sur le marché courant.
     // Le serveur re-prouve la capability sur le marché de la PO ; aucune PO hors du marché affiché n'est proposée.

@@ -62,3 +62,8 @@ test('« Autres actions » sur l\'onglet caisse : seulement avec execution.cash.
   const agent = await boot({ load: async () => ({ actor: 'relay', _relay: { canScan: true }, relayTab: 'cash' }), tab: 'cash', embedded: true });
   expect(agent.other.innerHTML).toBe('');
 });
+
+test('session de retrait : le relais envoyé doit venir de la liste lue du marché (garde dans relay-boot)', () => {
+  expect(src).toContain("state._relay?.relays?.[mk] && !state._relay.relays[mk].rows?.some(r => r.id === f.relais_id)");
+  expect(src).toContain('Relais absent de la lecture de ce marché.');
+});

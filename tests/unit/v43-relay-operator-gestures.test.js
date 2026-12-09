@@ -103,3 +103,55 @@ describe('Comptoir relais : envoi par capability', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('session de retrait : relais choisi dans une liste lue (network.read)', () => {
+  const withRelays = relays => ({ ...relayState({ receive: [], cash: [], collect: ['KM'] }), relays });
+  const net = (over = {}) => ({ market: { code: 'KM' }, relais: [{ id: 'r-1', name: 'Relais Moroni', is_active: true }, { id: 'r-2', name: 'Fermé', is_active: false }], ...over });
+  const caps = (capabilities) => ({ role: 'market_operator', destinations: ['relay'], markets: [{ market_code: 'KM', capabilities }], relay: null });
+  const loadRelays = async (capabilities, fetchJson) => {
+    const real = await adapter.load(async url => {
+      if (url.includes('network/relais')) return fetchJson(url);
+      if (url.includes('session/capabilities')) return caps(capabilities);
+      if (url.startsWith('/api/relay/orders')) return { orders: [] };
+      return null;
+    }, undefined);
+    return real._relay.relays;
+  };
+  test('liste lue sur la route réseau du marché : relais actifs seulement, nom humain, valeur = identifiant', async () => {
+    const seen = [];
+    const relays = await loadRelays(['execution.parcel.collect', 'network.read'], async url => { seen.push(url); return net(); });
+    expect(seen).toEqual(['/api/market-delegation/markets/KM/network/relais']);
+    expect(relays.KM.rows).toEqual([{ id: 'r-1', name: 'Relais Moroni' }]);
+    const html = Views.gestures('pickup', withRelays(relays));
+    expect(html).toContain('<select name="relais_id"');
+    expect(html).toContain('value="r-1"');
+    expect(html).toContain('KM · Relais Moroni');
+  });
+  test('marché incohérent ou erreur de lecture : message, aucune saisie libre', async () => {
+    const bad = await loadRelays(['execution.parcel.collect', 'network.read'], async () => net({ market: { code: 'CM' } }));
+    expect(bad.KM).toEqual({ error: true });
+    const html = Views.gestures('pickup', withRelays(bad));
+    expect(html).toContain('Lecture des relais impossible');
+    expect(html).not.toContain('<input name="relais_id"');
+    const boom = await loadRelays(['execution.parcel.collect', 'network.read'], async () => { throw Object.assign(new Error('x'), { status: 500 }); });
+    expect(boom.KM).toEqual({ error: true });
+  });
+  test('liste vide : message clair', () => {
+    expect(Views.gestures('pickup', withRelays({ KM: { rows: [] } }))).toContain('Aucun relais actif sur ce marché');
+  });
+  test('network.read non détenue : lecture non tentée, saisie conservée (point ouvert)', async () => {
+    const seen = [];
+    const relays = await loadRelays(['execution.parcel.collect'], async url => { seen.push(url); return net(); });
+    expect(seen).toEqual([]);
+    expect(relays.KM).toBeNull();
+    expect(Views.gestures('pickup', withRelays(relays))).toContain('<input name="relais_id"');
+  });
+  test('envoi : relais choisi transmis ; relais hors liste du marché refusé', async () => {
+    const relay = withRelays({ KM: { rows: [{ id: 'r-1', name: 'Relais Moroni' }] } });
+    const ok = await click({ relay, kind: 'sessionOpen', target: 'KM|', fields: { relais_id: 'r-1', credential: 'ABC' } });
+    expect(ok.calls[0].body).toEqual({ credential: 'ABC', relais_id: 'r-1' });
+    const ko = await click({ relay, kind: 'sessionOpen', target: 'KM|', fields: { relais_id: 'r-9', credential: 'ABC' } });
+    expect(ko.calls).toHaveLength(0);
+    expect(ko.out.textContent).toBe('Relais absent de la lecture de ce marché.');
+  });
+});
