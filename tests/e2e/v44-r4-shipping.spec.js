@@ -196,6 +196,8 @@ test('prévol transport maritime V44 : tous les gestes transitaire et payloads a
   const reader = form('readJourney');
   await reader.locator('[name=reference]').selectOption('INT-77');
   await reader.locator('[data-w=readJourney]').click();
+  // La liste propose déjà INT-77 : seule l'apparition du manifeste prouve que le dossier est lu et le formulaire redessiné.
+  await expect(page.locator('[aria-label="Manifeste des KomBox"]')).toBeVisible();
   await expect(form('boxScan').locator('[name=reference]')).toHaveValue('INT-77');
   const submit = async (kind, fields) => {
     const f = form(kind);

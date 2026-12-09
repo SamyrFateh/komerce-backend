@@ -16,7 +16,8 @@ Total output lines: 292
 - **Décision propriétaire :** le responsable de marché doit pouvoir tout tester de bout en bout. Ces gestes sont une règle produit filtrée par capability déléguée, pas un mode formation (#5427 : 7563516473, 7563575474).
 - **FAIT :** #5715 (Hub : expédition, répartition, assignation de stock), #5716 (Relais : réception, confirmation du cash), #5717 (serveur : réception Hub au scan, code physique et session de retrait ouverts au `market_operator` qui détient la capability sur le marché de l’objet ; code de retrait toujours obligatoire), #5718 (front de ces gestes, plus Retenir / Libérer douane avec `hub.supervise`).
 - **Ouverts :** ergonomie (saisie libre des identifiants commande, article, colis et relais, sans liste de choix) à corriger avant les partenaires ; tir à blanc navigateur sur base réelle ; RM06 prix et économie, RM04 partenaires, politique cash et cas client RM09 toujours sans écran.
-- **Prochaine action :** listes de choix à la place des saisies libres, puis tir à blanc local avec les comptes de test RM5712.
+- **En cours (Sonnet) :** #5720 fusionnée (responsable de marché) ; #5721 en revue (tous rôles : Hub, Relais, Expéditions, douane ; specs E2E adaptées, course du manifeste corrigée). Points ouverts de #5721 : relais hors délégation, référence de réception de remplacement, emplacement, créations de référence, `#search` de `hub-render.js`.
+- **Prochaine action :** revue Opus de #5721, puis tir à blanc local avec les comptes de test RM5712.
 
 ## Pannes fournisseurs et paiements — 09/12/2026 (Opus, exécution Sonnet, revue Work sur #5427)
 
