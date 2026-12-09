@@ -10,6 +10,14 @@ Total output lines: 292
 > **Seul tableau de coordination actif** pour ChatGPT/GPT, Sonnet et Opus. Il remplace les journaux de tâches historiques ; il ne remplace ni le code, ni les données live, ni `AGENTS.md`, ni les cartes Feature First, ni les checks GitHub.
 > La PR et ses checks font foi pour l'état du code. Un nom d'agent n'est pas une preuve d'exécution.
 
+## Pannes fournisseurs et paiements — 09/12/2026 (Opus, exécution Sonnet, revue Work sur #5427)
+
+**Responsable : Opus.** Plan A → C → B → D publié sur #5427 (7548690492).
+- **A — jamais d'effet double : FAIT.** #5685 (CJ : délai 15 s, relecture par `orderNumber`), #5689 (capture PayPal relue avant relance, MTN MoMo à référence déterministe, délai 15 s sur PayPal, MTN, Orange et KartaPay), #5691 (KartaPay/Orange : état `uncertain` au lieu de `failed`, jamais relancé, alerte, résolu par la notification ; migration 467).
+- **C — faux services externes : FAIT.** #5693 (`node -r ./scripts/lab/external-mocks`, refus par défaut, refus hors base locale, scénarios par `LAB_SCENARIO_<PRESTATAIRE>`).
+- **Ouverts :** (1) geste admin pour trancher un paiement `uncertain` : écran à arbitrer (proposition : Finance, double validation) ; (2) Orange : vérifier si leur notification renvoie le `pay_token`, sinon la relecture reste impossible ; (3) réponses simulées AliExpress, eBay et Allegro absentes (appels bloqués).
+- **Prochaine action :** B — relances bornées à 72 h et échéance calée sur l'expédition (migration : départ prévu, délai fournisseur→Hub ; champ écran Direction Hub à attribuer), puis D — santé des prestataires.
+
 ## Laboratoire local, snapshot assaini et coordination — 08/12/2026 (Opus, revue Work)
 
 - **Snapshot assaini du staging : opérationnel.**
