@@ -1,9 +1,14 @@
+/** @komerce-arch-lite
+ * @role sourcing-qualified-continuity-alerts
+ * @domain sourcing
+ * @layer service
+ * @owner backend-core
+ * @purpose Balayage de continuité et synchronisation via la frontière canonique des alertes.
+ * @db-read products, product_skus
+ * @db-write none
+ * @impact-areas sourcing, alerts
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-supplier-continuity-alert-sweep
-// @domain sourcing
-// @db-read alerts, products, product_skus, canonical continuity worklist
-// @db-write-via alerts-persistence-boundary alerts
 const {listPage}=require('./sourcing-qualified-continuity-worklist');
 const {createAlert,syncContinuityAlert}=require('../utils/alerts');
 const TYPE='supplier_offer_continuity';

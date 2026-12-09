@@ -1,8 +1,14 @@
+/** @komerce-arch-lite
+ * @role purchasing-qualified-confirmation
+ * @domain purchasing
+ * @layer service
+ * @owner backend-core
+ * @purpose Contrôle des confirmations manuelles contre les conditions de la PO.
+ * @db-read none
+ * @db-write none
+ * @impact-areas purchasing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-manual-purchase-confirmation-snapshot-guard
-// @domain purchasing
-// @db-read none; @db-write none
 const human = p => ['local','whatsapp'].includes(p);
 const channels = new Set(['in_person','phone','whatsapp','email','other']);
 const money4 = n => Math.round(Number(n)*10000)/10000;

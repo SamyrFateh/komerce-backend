@@ -1115,3 +1115,25 @@ Migration 463 (`intended_migration_schema`) : `hub_scan_label_box_scans` devient
 
 `finance_operation_closures` conserve la clé terminale d’une opération, sans mutation monétaire : clé primaire `(namespace, operation_key)`, acteur `actor_id` (FK `users`), marché `market_id` (FK `markets`), affectation `assignment_id` (FK `market_operating_assignments`), action, requête JSON objet, `closed_at` et `outcome` (`CLOSED` ou `RECORDED`, ce dernier réservé aux factures Hub). Les contraintes bornent les combinaisons namespace/action, les clés et leur périmètre ; les FK sont restrictives. Le trigger `guard_finance_operation_closure` interdit UPDATE et DELETE. Schéma additif visé, non attesté live ; vérifier après déploiement. Aucun nouveau mouvement financier créé par cette migration.
 <!-- /schema-pending -->
+
+
+### Continuité des offres fournisseurs (migration 467, schéma visé non attesté live)
+
+<!-- schema-pending
+object: supplier_offer_continuity_policies
+kind: table
+migration: 467
+section: ### 4.10 Sourcing et fournisseurs
+role: Politique explicite de fraîcheur par fournisseur ; supplier_id UUID PK/FK suppliers, max_age_ms bigint positif borné à MAX_SAFE_INTEGER, renew_before_ms bigint entre zéro inclus et max_age_ms exclu, configured_by FK users et configured_at timestamptz.
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+<!-- schema-pending
+object: supplier_offer_continuity_approvals
+kind: table
+migration: 467
+section: ### 4.10 Sourcing et fournisseurs
+role: Approbations explicites rattachées au SKU, fournisseur, unité canonique et observation via FK ; id UUID PK, approved_by FK users, approved_at timestamptz ; index (product_sku_id, supplier_id, approved_at DESC, id DESC).
+consumers: Sourcing, qualification checkout/paiement/achats.
+-->
+
+Migration additive : appliquer avant activation des lecteurs/écrivains de continuité. Vérifier les objets sur le dump live avant promotion ; aucune donnée historique requalifiée par la migration. Pour un rollback applicatif, conserver ces preuves et tables, sans DROP automatique.

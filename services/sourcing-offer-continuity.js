@@ -1,8 +1,14 @@
+/** @komerce-arch-lite
+ * @role sourcing-offer-continuity
+ * @domain sourcing
+ * @layer service
+ * @owner backend-core
+ * @purpose Décision pure de continuité selon observation, politique et approbation.
+ * @db-read none
+ * @db-write none
+ * @impact-areas sourcing, catalog
+ */
 'use strict';
-// @komerce-arch-lite
-// @role sourcing-offer-continuity-decision
-// @domain sourcing
-// @db-read none; @db-write none
 const {normalizeIdentity,identitiesMatch}=require('./suppliers/supplier-order-identity');
 const STATE=Object.freeze({VALID:'VALID',RENEW:'RENEW',SUSPENDED:'SUSPENDED'});
 const time=v=>v instanceof Date?v.getTime():typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(v)?Date.parse(v):NaN;

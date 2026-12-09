@@ -1,9 +1,14 @@
+/** @komerce-arch-lite
+ * @role sourcing-qualified-continuity-read
+ * @domain sourcing
+ * @layer service
+ * @owner backend-core
+ * @purpose Lecture et évaluation de la dernière preuve et approbation fournisseur.
+ * @db-read supplier_offer_continuity_policies, supplier_offer_continuity_approvals, sourcing_observations, sourcing_captures, sourcing_resolution_bindings, suppliers
+ * @db-write none
+ * @impact-areas sourcing, purchasing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-supplier-continuity-read
-// @domain sourcing
-// @db-read supplier_offer_continuity_policies, supplier_offer_continuity_approvals, sourcing_observations, sourcing_captures, sourcing_resolution_bindings, suppliers
-// @db-write none
 const {evaluateOfferContinuity}=require('./sourcing-offer-continuity');
 const {identitiesMatch}=require('./suppliers/supplier-order-identity');
 const stop=reason=>({state:'SUSPENDED',sellable:false,alert:true,reason});

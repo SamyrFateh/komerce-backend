@@ -1,9 +1,14 @@
+/** @komerce-arch-lite
+ * @role sourcing-qualified-continuity-worklist
+ * @domain sourcing
+ * @layer service
+ * @owner backend-core
+ * @purpose Liste paginée des offres nécessitant une action de continuité.
+ * @db-read products, product_skus, suppliers
+ * @db-write none
+ * @impact-areas sourcing, admin-dashboard
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-supplier-continuity-worklist
-// @domain sourcing
-// @db-read products, product_skus, suppliers, sourcing observations and approvals
-// @db-write none
 const db=require('../db');
 const {loadScope,review}=require('./sourcing-qualified-continuity-write');
 const fail=(code,status=400)=>Object.assign(Error(code),{code,status});

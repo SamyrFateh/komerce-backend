@@ -1,9 +1,14 @@
+/** @komerce-arch-lite
+ * @role checkout-qualified-supplier-guard
+ * @domain orders
+ * @layer service
+ * @owner backend-core
+ * @purpose Contrôle préalable des offres manuelles avant écriture de commande.
+ * @db-read products, product_skus, suppliers
+ * @db-write none
+ * @impact-areas checkout, purchasing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-human-supplier-checkout-guard
-// @domain orders
-// @db-read product_skus, products, suppliers, sourcing canonical readiness and continuity
-// @db-write none
 const {resolveSupplierSource,SOURCE_STATUS}=require('./supplier-source-resolution');
 const {evaluateCanonicalProcurementReadiness}=require('./suppliers/canonical-unit-purchasing-gate');
 const {readQualifiedContinuity}=require('./sourcing-qualified-continuity-read');

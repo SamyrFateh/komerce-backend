@@ -1,9 +1,14 @@
+/** @komerce-arch-lite
+ * @role sourcing-qualified-continuity-write
+ * @domain sourcing
+ * @layer service
+ * @owner backend-core
+ * @purpose Configuration de la politique et approbation explicite liée à la preuve.
+ * @db-read products, product_skus, suppliers, sourcing_observations, sourcing_captures, sourcing_resolution_bindings, supplier_offer_continuity_policies, supplier_offer_continuity_approvals
+ * @db-write supplier_offer_continuity_policies, supplier_offer_continuity_approvals
+ * @impact-areas sourcing, purchasing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-supplier-continuity-approval
-// @domain sourcing
-// @db-read products, product_skus, suppliers, sourcing_observations, sourcing_captures, sourcing_resolution_bindings, supplier_offer_continuity_policies
-// @db-write supplier_offer_continuity_policies, supplier_offer_continuity_approvals
 const {createHash}=require('node:crypto');
 const db=require('../db');
 const {resolveSupplierSource,SOURCE_STATUS}=require('./supplier-source-resolution');

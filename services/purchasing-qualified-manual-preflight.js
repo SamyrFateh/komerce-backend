@@ -1,8 +1,14 @@
+/** @komerce-arch-lite
+ * @role purchasing-qualified-manual-preflight
+ * @domain purchasing
+ * @layer service
+ * @owner backend-core
+ * @purpose Contrôle de la préparation des groupes manuels contre leur identité et prix.
+ * @db-read none
+ * @db-write none
+ * @impact-areas purchasing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualified-manual-purchase-preflight
-// @domain purchasing
-// @db-read canonical unit and supplier mapping via injected readiness; @db-write none
 const {normalizeIdentity,identitiesMatch}=require('./suppliers/supplier-order-identity');
 const isHumanProvider=provider=>['local','whatsapp'].includes(provider);
 const fail=reason=>({ready:false,status:'MANUAL_QUALIFIED_PRECHECK_REFUSED',reason});

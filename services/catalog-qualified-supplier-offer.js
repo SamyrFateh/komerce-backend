@@ -1,8 +1,14 @@
+/** @komerce-arch-lite
+ * @role catalog-qualified-supplier-offer
+ * @domain catalog
+ * @layer service
+ * @owner backend-core
+ * @purpose Qualification d'une offre fournisseur avant certification catalogue.
+ * @db-read none
+ * @db-write none
+ * @impact-areas catalog, sourcing
+ */
 'use strict';
-// @komerce-arch-lite
-// @role qualification of supplier offer before catalogue certification
-// @domain catalog / sourcing
-// @db-read none; @db-write none
 const {normalizeIdentity}=require('./suppliers/supplier-order-identity');
 const {isSupportedProvider}=require('./suppliers/provider-authority');
 const present=v=>typeof v==='string'&&v.trim().length>0;
