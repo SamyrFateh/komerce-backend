@@ -6158,6 +6158,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/finance/cash-policy-actions.js",
+        "resolvedPath": "public/dashboards/v43/finance/cash-policy-actions.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/finance/finance-invoice-actions.js",
         "resolvedPath": "public/dashboards/v43/finance/finance-invoice-actions.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -6685,6 +6692,13 @@
         "category": "dash",
         "declared": "dashboards/v43/providers/b5-reference.js",
         "resolvedPath": "public/dashboards/v43/providers/b5-reference.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
+        "declared": "dashboards/v43/providers/partners-actions.js",
+        "resolvedPath": "public/dashboards/v43/providers/partners-actions.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -8335,6 +8349,13 @@
       {
         "feature": "dashboard",
         "category": "tests",
+        "declared": "tests/unit/v44-rm-partners-cash-screens.test.js",
+        "resolvedPath": "tests/unit/v44-rm-partners-cash-screens.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
         "declared": "tests/unit/v43-finance-boot.test.js",
         "resolvedPath": "tests/unit/v43-finance-boot.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -8351,6 +8372,13 @@
         "category": "tests",
         "declared": "tests/e2e/v43-eco.spec.js",
         "resolvedPath": "tests/e2e/v43-eco.spec.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "tests",
+        "declared": "tests/e2e/v44-rm-partners-cash.spec.js",
+        "resolvedPath": "tests/e2e/v44-rm-partners-cash.spec.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -55787,7 +55815,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2710
+        "filesObserved": 2714
       },
       "boutique": {
         "filesObserved": 221,
