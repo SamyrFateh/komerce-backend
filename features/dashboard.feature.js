@@ -610,6 +610,7 @@ module.exports = {
       'dashboards/v43/eco/eco-views.js',
       'dashboards/v43/eco/eco-pricing-actions.js',
       'dashboards/v43/eco/eco-boot.js',
+      'dashboards/v43/eco/structure-actions.js',
       'dashboards/v43/finance/index.html',
       'dashboards/v43/finance/finance-adapter.js',
       'dashboards/v43/finance/custody-reversal-actions.js',
@@ -678,6 +679,7 @@ module.exports = {
       'dashboards/v43/orders/provenance.json',
       'dashboards/v43/clients/index.html',
       'dashboards/v43/clients/provenance.json',
+      'dashboards/v43/clients/clients-case-actions.js',
       'dashboards/v43/records/records-read.js',
       'dashboards/v43/records/records-reference.js',
       // B5 : sources servies du générateur
@@ -785,7 +787,6 @@ module.exports = {
       'dashboards/canonical/js/pricing-product-focus.js',
       'dashboards/canonical/js/action-center.js',
       'dashboards/canonical/js/client-index.js',
-      'dashboards/canonical/js/supplier-360.js',
 
       // ── Legacy 1 — admin actuel, gelé maintenance corrective ──────
       'dashboards/admin/index.html',
@@ -950,6 +951,8 @@ module.exports = {
       'tests/unit/v43-boot-harness.js',
       'tests/e2e/v43-eco.spec.js',
       'tests/e2e/v44-rm06-pricing.spec.js',
+      'tests/unit/v44-rm-case-structure-screens.test.js',
+      'tests/e2e/v44-rm-case-structure.spec.js',
       'tests/unit/v44-rm-partners-cash-screens.test.js',
       'tests/e2e/v44-rm-partners-cash.spec.js',
       'tests/e2e/v43-finance.spec.js',
