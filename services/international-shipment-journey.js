@@ -209,6 +209,30 @@ async function updateTracking(market,actor,reference,body={},database=db){
     return {reference:s.reference,tracking_reference:next[0],estimated_arrival_at:nextEta};
   });
 }
+// Depart previsionnel (Direction Hub / admin) : modifiable tant que le dossier est hub_ready, date future, change trace en evenement.
+async function setPlannedDeparture(market,actor,reference,body={},database=db,now=()=>new Date()){
+  marketOk(market);actorOk(actor,['admin','agent_hub']);
+  const raw=body.planned_departure_at;
+  if(raw===undefined)fail(400,'JOURNEY_PLANNED_DEPARTURE_REQUIRED','Date de départ prévue requise (null pour effacer)');
+  let next=null;
+  if(raw!==null){
+    const ms=typeof raw==='string'?Date.parse(raw):NaN;
+    if(!Number.isFinite(ms))fail(400,'JOURNEY_INVALID_DATE','Date ISO requise');
+    if(ms<=now().getTime())fail(400,'JOURNEY_PLANNED_DEPARTURE_PAST','La date de départ prévue doit être future');
+    next=new Date(ms);
+  }
+  return transact(database,async client=>{
+    const s=await get(client,market,reference,true);
+    if(s.stage!=='hub_ready')fail(409,'JOURNEY_PLANNED_DEPARTURE_STAGE','Départ prévu modifiable uniquement au stade hub_ready');
+    const prev=s.planned_departure_at?new Date(s.planned_departure_at).toISOString():null;
+    const nextIso=next?next.toISOString():null;
+    await client.query('UPDATE international_shipments SET planned_departure_at=$3,updated_at=now() WHERE id=$1 AND market_id=$2',[s.id,market.id,next]);
+    await client.query(
+      "INSERT INTO international_shipment_events(shipment_id,event_type,from_stage,to_stage,proof_ref,actor_id,payload) VALUES ($1,'planned_departure_set',$2,$2,NULL,$3,$4::jsonb)",
+      [s.id,s.stage,String(actor.id),JSON.stringify({from:prev,to:nextIso})]);
+    return {reference:s.reference,planned_departure_at:nextIso};
+  });
+}
 async function recordFreight(market,actor,reference,body={},database=db){
   marketOk(market);actorOk(actor,['admin']);
   const amount=number(body.amount_kmf,'amount_kmf');
@@ -419,5 +443,5 @@ async function detail(market,reference,database=db){
     customs_reference:customs?.customs_reference??null,customs_paid_kmf:customs?.customs_paid_kmf??null,
     customs_status:customs?.customs_status??null},hub_units:[...boxes.values()],box_journey,events:events.rows,charges:charges.rows};
 }
-module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
+module.exports={STAGES,STAGE_ROLES,FEE_TYPES,JourneyError,open,transition,updateTracking,setPlannedDeparture,recordFreight,linkCustoms,declareCustoms,recordCost,list,detail,deriveBoxStatus,summarizeBoxes,loadBoxJourney,
   _internals:{ref,date,number,actorOk}};

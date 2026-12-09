@@ -13,7 +13,10 @@ jest.mock('../../utils/logger', () => {
   return { child: mk, forModule: mk, info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 });
 
+jest.mock('../../services/purchasing-retry-service', () => ({ recordFailure: jest.fn(async () => ({})), recordSuccess: jest.fn(async () => {}) }));
+
 const db = require('../../db');
+const retry = require('../../services/purchasing-retry-service');
 const { notifyText } = require('../../services/notification-service');
 const { triggerPurchasing } = require('../../services/purchasing-trigger-service');
 
@@ -185,5 +188,21 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
 
     expect(result.purchase_orders[0]).toMatchObject({ status: 'error', error: 'boom' });
     expect(client.released).toBe(true);
+    // Lot B : l'echec alimente l'etat de relance, l'article en erreur n'est pas "settled".
+    expect(retry.recordFailure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orderId: 'o1', itemId: itemWithId.id, error: expect.objectContaining({ message: 'boom' }) }));
+    expect(retry.recordSuccess).not.toHaveBeenCalled();
+  });
+
+  it('Lot B : un article couvert (rejeu) efface son etat de relance', async () => {
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [{ id: null, status: null, effective_quantity: 2 }] },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    const result = await triggerPurchasing('o1');
+    expect(result.purchase_orders[0].status).toBe('already_exists');
+    expect(retry.recordSuccess).toHaveBeenCalledWith(expect.anything(), itemWithId.id);
+    expect(retry.recordFailure).not.toHaveBeenCalled();
   });
 });

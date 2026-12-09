@@ -89,7 +89,7 @@ jest.mock('../../services/international-n1-reconciliation',()=>({
 }));
 // International transport stages remain separate from customs writes.
 const mockJourneyList=jest.fn(),mockJourneyDetail=jest.fn(),mockJourneyDeclareCustoms=jest.fn();
-const mockJourneyTransition=jest.fn(),mockJourneyTracking=jest.fn();
+const mockJourneyTransition=jest.fn(),mockJourneyTracking=jest.fn(),mockJourneyPlannedDeparture=jest.fn();
 const mockJourneyFreight=jest.fn(),mockJourneyCustoms=jest.fn(),mockJourneyCost=jest.fn();
 jest.mock('../../services/international-shipment-journey',()=>({
   JourneyError:class JourneyError extends Error{
@@ -100,6 +100,7 @@ jest.mock('../../services/international-shipment-journey',()=>({
   declareCustoms:(...args)=>mockJourneyDeclareCustoms(...args),
   transition:(...args)=>mockJourneyTransition(...args),
   updateTracking:(...args)=>mockJourneyTracking(...args),
+  setPlannedDeparture:(...args)=>mockJourneyPlannedDeparture(...args),
   recordFreight:(...args)=>mockJourneyFreight(...args),
   linkCustoms:(...args)=>mockJourneyCustoms(...args),
   recordCost:(...args)=>mockJourneyCost(...args),
@@ -450,6 +451,21 @@ describe('Hub central : transit sans membership sur marché ACTIF (doctrine #343
     mockUserRole = 'agent_transitaire';
     expect((await request(app()).post(`${base}/KM/international/INT-1/transition`).send({ to_stage: 'forwarder_received', proof_ref: 'P' })).status).toBe(200);
     expect((await request(app()).post(`${base}/KM/international/INT-1/tracking`).send({ proof_ref: 'P', tracking_reference: 'T' })).status).toBe(200);
+  });
+  test('depart previsionnel : agent_hub et admin autorises, agent_transitaire refuse (403), service non appele', async () => {
+    mockJourneyPlannedDeparture.mockResolvedValue({ reference: 'INT-1', planned_departure_at: null });
+    for (const role of ['agent_hub', 'admin']) {
+      mockUserRole = role;
+      mockGrantedMarketCodes = new Set(['CM']);
+      const r = await request(app()).post(`${base}/${role === 'admin' ? 'CM' : 'KM'}/international/INT-1/planned-departure`).send({ planned_departure_at: null });
+      expect(r.status).toBe(200);
+    }
+    expect(mockJourneyPlannedDeparture).toHaveBeenCalledTimes(2);
+    expect(mockJourneyPlannedDeparture).toHaveBeenCalledWith(expect.objectContaining({ code: 'KM' }), expect.objectContaining({ role: 'agent_hub' }), 'INT-1', { planned_departure_at: null });
+    mockJourneyPlannedDeparture.mockClear();
+    mockUserRole = 'agent_transitaire';
+    expect((await request(app()).post(`${base}/KM/international/INT-1/planned-departure`).send({ planned_departure_at: null })).status).toBe(403);
+    expect(mockJourneyPlannedDeparture).not.toHaveBeenCalled();
   });
   test.each(['agent_hub', 'agent_transitaire'])('%s : aucun droit douane/couts/cloture ajoute', async role => {
     mockUserRole = role;

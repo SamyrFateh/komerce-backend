@@ -13,21 +13,21 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 869,
-    "filesWithFullHeaders": 802,
+    "scannedCodeFiles": 870,
+    "filesWithFullHeaders": 804,
     "filesWithLiteHeaders": 66,
-    "filesWithAnyHeaders": 868,
+    "filesWithAnyHeaders": 870,
     "filesWithoutHeaders": 0,
-    "filesWithMisplacedHeaders": 1,
+    "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2257,
-    "edges": 11302,
-    "dbTables": 271,
-    "doctrines": 903,
+    "graphNodes": 2266,
+    "edges": 11330,
+    "dbTables": 272,
+    "doctrines": 909,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1050,
+    "unresolvedCodeEdges": 1051,
     "dbWriteViaOverlapWarnings": 13,
-    "multiWriterTables": 102
+    "multiWriterTables": 103
   },
   "byDomain": {
     "infrastructure": 26,
@@ -66,7 +66,7 @@
     "operations": 11,
     "inventory": 2,
     "local-stock": 4,
-    "purchasing": 55,
+    "purchasing": 57,
     "unsold-resolution": 1,
     "notifications": 2,
     "external-provider-contracts": 1,
@@ -116,7 +116,7 @@
     "schema": 1,
     "route": 143,
     "entrypoint": 1,
-    "service": 536,
+    "service": 538,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -128,8 +128,8 @@
   },
   "byCriticality": {
     "critical": 133,
-    "medium": 158,
-    "high": 500,
+    "medium": 159,
+    "high": 501,
     "low": 75,
     "unknown": 2
   },
@@ -275,6 +275,7 @@
         "continuous_decision_signals"
       ],
       "depends": [
+        "services/purchasing-retry-service.js",
         "services/economic-sku-rail-selection.js",
         "services/fx-public-reference-feed.js",
         "services/outbox-worker.js",
@@ -33175,6 +33176,65 @@
       "version": "2026-10"
     },
     {
+      "id": "services/purchasing-retry-service.js",
+      "file": "services/purchasing-retry-service.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "purchasing-retry-service",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "failed_purchase_item",
+        "clock",
+        "db"
+      ],
+      "outputs": [
+        "retry_state",
+        "purchasing_fallback_required_alert",
+        "purchasing_order_blocked_alert"
+      ],
+      "depends": [
+        "db",
+        "utils/alerts.js",
+        "utils/rules.js",
+        "services/suppliers/http-timeout.js",
+        "services/purchasing-trigger-service.js",
+        "utils/logger.js"
+      ],
+      "usedBy": [
+        "bootstrap/crons.js",
+        "services/purchasing-trigger-service.js"
+      ],
+      "dbRead": [
+        "purchasing_retry_state",
+        "orders",
+        "order_items",
+        "international_shipments",
+        "products",
+        "suppliers"
+      ],
+      "dbWrite": [
+        "purchasing_retry_state",
+        "alerts"
+      ],
+      "dbWriteVia": [],
+      "dbTxn": [
+        "compatible_with_caller"
+      ],
+      "doctrine": [
+        "bounded_retry",
+        "no_new_purchase_path",
+        "alert_once"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "version": null
+    },
+    {
       "id": "services/purchasing-stage-notes.js",
       "file": "services/purchasing-stage-notes.js",
       "type": "file",
@@ -33250,6 +33310,7 @@
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/procurement-execution-boundary.js",
         "services/suppliers/execution-adapter-registry.js",
+        "services/purchasing-retry-service.js",
         "utils/logger.js"
       ],
       "usedBy": [
@@ -33267,7 +33328,8 @@
       ],
       "dbWrite": [
         "alerts",
-        "purchase_lines"
+        "purchase_lines",
+        "purchasing_retry_state"
       ],
       "dbWriteVia": [],
       "dbTxn": [
@@ -39767,6 +39829,44 @@
       "version": "2026-09"
     },
     {
+      "id": "services/suppliers/http-timeout.js",
+      "file": "services/suppliers/http-timeout.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "supplier-http-timeout-policy",
+      "domain": "purchasing",
+      "layer": "service",
+      "criticality": "high",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "fetch implementation",
+        "timeout ms",
+        "supplier call error"
+      ],
+      "outputs": [
+        "bounded fetch",
+        "retry|definitive classification",
+        "uncertain-create flag"
+      ],
+      "depends": [],
+      "usedBy": [
+        "services/suppliers/connectors/cj-connector.js",
+        "services/suppliers/cj-fulfillment-adapter.js"
+      ],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "no_silent_hang",
+        "retry_only_transient",
+        "uncertain_create_reads_back_before_retry"
+      ],
+      "impactAreas": [],
+      "version": null
+    },
+    {
       "id": "services/suppliers/internal-managed-template-model.js",
       "file": "services/suppliers/internal-managed-template-model.js",
       "type": "file",
@@ -43862,6 +43962,11 @@
       "table": "supplier_execution_events"
     },
     {
+      "id": "db:purchasing_retry_state",
+      "type": "db-table",
+      "table": "purchasing_retry_state"
+    },
+    {
       "id": "db:purchase_order_stage_notes",
       "type": "db-table",
       "table": "purchase_order_stage_notes"
@@ -47797,6 +47902,21 @@
       "doctrine": "docs/recette/responsable-hub-v35/CARTOGRAPHIE_DELTA_V42.md"
     },
     {
+      "id": "doctrine:bounded_retry",
+      "type": "doctrine",
+      "doctrine": "bounded_retry"
+    },
+    {
+      "id": "doctrine:no_new_purchase_path",
+      "type": "doctrine",
+      "doctrine": "no_new_purchase_path"
+    },
+    {
+      "id": "doctrine:alert_once",
+      "type": "doctrine",
+      "doctrine": "alert_once"
+    },
+    {
       "id": "doctrine:notes_are_not_business_transitions",
       "type": "doctrine",
       "doctrine": "notes_are_not_business_transitions"
@@ -48330,6 +48450,21 @@
       "id": "doctrine:explicit_railway_dataset",
       "type": "doctrine",
       "doctrine": "explicit_railway_dataset"
+    },
+    {
+      "id": "doctrine:no_silent_hang",
+      "type": "doctrine",
+      "doctrine": "no_silent_hang"
+    },
+    {
+      "id": "doctrine:retry_only_transient",
+      "type": "doctrine",
+      "doctrine": "retry_only_transient"
+    },
+    {
+      "id": "doctrine:uncertain_create_reads_back_before_retry",
+      "type": "doctrine",
+      "doctrine": "uncertain_create_reads_back_before_retry"
     },
     {
       "id": "doctrine:docs/doctrine/DOCTRINE_INTERNAL_MANAGED_CATALOG.md",
@@ -49842,6 +49977,12 @@
       "to": "impact:bootstrap",
       "type": "impact",
       "label": "bootstrap"
+    },
+    {
+      "from": "bootstrap/crons.js",
+      "to": "services/purchasing-retry-service.js",
+      "type": "depends",
+      "label": "services/purchasing-retry-service.js"
     },
     {
       "from": "bootstrap/crons.js",
@@ -103344,6 +103485,126 @@
       "label": "admin-dashboard"
     },
     {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "utils/alerts.js",
+      "type": "depends",
+      "label": "utils/alerts.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "utils/rules.js",
+      "type": "depends",
+      "label": "utils/rules.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "services/suppliers/http-timeout.js",
+      "type": "depends",
+      "label": "services/suppliers/http-timeout.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "services/purchasing-trigger-service.js",
+      "type": "depends",
+      "label": "services/purchasing-trigger-service.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "utils/logger.js",
+      "type": "depends",
+      "label": "utils/logger.js"
+    },
+    {
+      "from": "bootstrap/crons.js",
+      "to": "services/purchasing-retry-service.js",
+      "type": "uses",
+      "label": "bootstrap/crons.js"
+    },
+    {
+      "from": "services/purchasing-trigger-service.js",
+      "to": "services/purchasing-retry-service.js",
+      "type": "uses",
+      "label": "services/purchasing-trigger-service.js"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:purchasing_retry_state",
+      "type": "db-read",
+      "label": "purchasing_retry_state"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:orders",
+      "type": "db-read",
+      "label": "orders"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:order_items",
+      "type": "db-read",
+      "label": "order_items"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:international_shipments",
+      "type": "db-read",
+      "label": "international_shipments"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:purchasing_retry_state",
+      "type": "db-write",
+      "label": "purchasing_retry_state"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db:alerts",
+      "type": "db-write",
+      "label": "alerts"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "doctrine:bounded_retry",
+      "type": "doctrine",
+      "label": "bounded_retry"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "doctrine:no_new_purchase_path",
+      "type": "doctrine",
+      "label": "no_new_purchase_path"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "doctrine:alert_once",
+      "type": "doctrine",
+      "label": "alert_once"
+    },
+    {
+      "from": "services/purchasing-retry-service.js",
+      "to": "impact:purchasing",
+      "type": "impact",
+      "label": "purchasing"
+    },
+    {
       "from": "services/purchasing-stage-notes.js",
       "to": "db.js",
       "type": "depends",
@@ -103459,6 +103720,12 @@
     },
     {
       "from": "services/purchasing-trigger-service.js",
+      "to": "services/purchasing-retry-service.js",
+      "type": "depends",
+      "label": "services/purchasing-retry-service.js"
+    },
+    {
+      "from": "services/purchasing-trigger-service.js",
       "to": "utils/logger.js",
       "type": "depends",
       "label": "utils/logger.js"
@@ -103528,6 +103795,12 @@
       "to": "db:purchase_lines",
       "type": "db-write",
       "label": "purchase_lines"
+    },
+    {
+      "from": "services/purchasing-trigger-service.js",
+      "to": "db:purchasing_retry_state",
+      "type": "db-write",
+      "label": "purchasing_retry_state"
     },
     {
       "from": "services/purchasing-trigger-service.js",
@@ -113517,6 +113790,36 @@
       "label": "purchasing"
     },
     {
+      "from": "services/suppliers/connectors/cj-connector.js",
+      "to": "services/suppliers/http-timeout.js",
+      "type": "uses",
+      "label": "services/suppliers/connectors/cj-connector.js"
+    },
+    {
+      "from": "services/suppliers/cj-fulfillment-adapter.js",
+      "to": "services/suppliers/http-timeout.js",
+      "type": "uses",
+      "label": "services/suppliers/cj-fulfillment-adapter.js"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "doctrine:no_silent_hang",
+      "type": "doctrine",
+      "label": "no_silent_hang"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "doctrine:retry_only_transient",
+      "type": "doctrine",
+      "label": "retry_only_transient"
+    },
+    {
+      "from": "services/suppliers/http-timeout.js",
+      "to": "doctrine:uncertain_create_reads_back_before_retry",
+      "type": "doctrine",
+      "label": "uncertain_create_reads_back_before_retry"
+    },
+    {
       "from": "future XLSX/CSV template writers (M2b)",
       "to": "services/suppliers/internal-managed-template-model.js",
       "type": "uses",
@@ -117983,6 +118286,7 @@
       "owner": null,
       "purpose": null,
       "directDependsOn": [
+        "services/purchasing-retry-service.js",
         "services/economic-sku-rail-selection.js",
         "services/fx-public-reference-feed.js",
         "services/outbox-worker.js",
@@ -118058,6 +118362,7 @@
         "services/order-financial-closure-signal.js",
         "services/outbox-worker.js",
         "services/purchasing-completion-service.js",
+        "services/purchasing-retry-service.js",
         "utils/logger.js",
         "utils/rules.js"
       ]
@@ -151612,6 +151917,67 @@
         "services/purchasing-grouped-service.js"
       ]
     },
+    "services/purchasing-retry-service.js": {
+      "role": "purchasing-retry-service",
+      "domain": "purchasing",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db",
+        "utils/alerts.js",
+        "utils/rules.js",
+        "services/suppliers/http-timeout.js",
+        "services/purchasing-trigger-service.js",
+        "utils/logger.js"
+      ],
+      "directUsedBy": [
+        "bootstrap/crons.js",
+        "services/purchasing-trigger-service.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "purchasing_retry_state",
+        "orders",
+        "order_items",
+        "international_shipments",
+        "products",
+        "suppliers"
+      ],
+      "dbWrite": [
+        "purchasing_retry_state",
+        "alerts"
+      ],
+      "dbWriteVia": [],
+      "doctrines": [
+        "bounded_retry",
+        "no_new_purchase_path",
+        "alert_once"
+      ],
+      "impactAreas": [
+        "purchasing"
+      ],
+      "mustCheck": [
+        "bootstrap/crons.js",
+        "db:alerts",
+        "db:international_shipments",
+        "db:order_items",
+        "db:orders",
+        "db:products",
+        "db:purchasing_retry_state",
+        "db:suppliers",
+        "doctrine:alert_once",
+        "doctrine:bounded_retry",
+        "doctrine:no_new_purchase_path",
+        "impact:purchasing",
+        "services/purchasing-trigger-service.js",
+        "services/suppliers/http-timeout.js",
+        "utils/alerts.js",
+        "utils/logger.js",
+        "utils/rules.js"
+      ]
+    },
     "services/purchasing-stage-notes.js": {
       "role": "purchasing-stage-notes",
       "domain": "purchasing",
@@ -151669,6 +152035,7 @@
         "services/suppliers/canonical-unit-purchasing-gate.js",
         "services/suppliers/procurement-execution-boundary.js",
         "services/suppliers/execution-adapter-registry.js",
+        "services/purchasing-retry-service.js",
         "utils/logger.js"
       ],
       "directUsedBy": [
@@ -151687,7 +152054,8 @@
       ],
       "dbWrite": [
         "alerts",
-        "purchase_lines"
+        "purchase_lines",
+        "purchasing_retry_state"
       ],
       "dbWriteVia": [],
       "doctrines": [
@@ -151708,6 +152076,7 @@
         "db:product_suppliers",
         "db:products",
         "db:purchase_lines",
+        "db:purchasing_retry_state",
         "db:suppliers",
         "doctrine:docs/doctrine/DOCTRINE_CANONICAL_UNIT_PURCHASING.md",
         "doctrine:docs/doctrine/DOCTRINE_PROCUREMENT_FULFILLMENT.md",
@@ -151724,6 +152093,7 @@
         "services/purchase-line-snapshot.js",
         "services/purchasing-canonical-money.js",
         "services/purchasing-grouped-service.js",
+        "services/purchasing-retry-service.js",
         "services/sav-replacement-order.js",
         "services/supplier-execution-persistence.js",
         "services/supplier-source-resolution.js",
@@ -157376,6 +157746,7 @@
         "services/suppliers/cj-supplier-payment-runtime.js",
         "services/suppliers/connectors/cj-connector.js",
         "services/suppliers/execution-adapter-registry.js",
+        "services/suppliers/http-timeout.js",
         "services/suppliers/supplier-fulfillment-readiness.js"
       ]
     },
@@ -157774,6 +158145,7 @@
         "services/suppliers/cj-catalog-index.js",
         "services/suppliers/cj-fulfillment-adapter.js",
         "services/suppliers/cj-supplier-payment-runtime.js",
+        "services/suppliers/http-timeout.js",
         "services/suppliers/normalized-product.js"
       ]
     },
@@ -158103,6 +158475,37 @@
         "services/suppliers/aliexpress-fulfillment-adapter.js",
         "services/suppliers/allegro-fulfillment-adapter.js",
         "services/suppliers/cj-fulfillment-adapter.js"
+      ]
+    },
+    "services/suppliers/http-timeout.js": {
+      "role": "supplier-http-timeout-policy",
+      "domain": "purchasing",
+      "criticality": "high",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [],
+      "directUsedBy": [
+        "services/suppliers/connectors/cj-connector.js",
+        "services/suppliers/cj-fulfillment-adapter.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "no_silent_hang",
+        "retry_only_transient",
+        "uncertain_create_reads_back_before_retry"
+      ],
+      "impactAreas": [],
+      "mustCheck": [
+        "doctrine:no_silent_hang",
+        "doctrine:retry_only_transient",
+        "doctrine:uncertain_create_reads_back_before_retry",
+        "services/purchasing-retry-service.js",
+        "services/suppliers/cj-fulfillment-adapter.js",
+        "services/suppliers/connectors/cj-connector.js"
       ]
     },
     "services/suppliers/internal-managed-template-model.js": {
@@ -159473,6 +159876,7 @@
         "services/pickup-collection-service.js",
         "services/purchasing-cancel-service.js",
         "services/purchasing-completion-service.js",
+        "services/purchasing-retry-service.js",
         "services/stripe-refund-authority.js",
         "services/supplier-shortage-service.js"
       ]
@@ -160268,6 +160672,7 @@
         "services/purchasing-completion-service.js",
         "services/purchasing-engagement-service.js",
         "services/purchasing-grouped-service.js",
+        "services/purchasing-retry-service.js",
         "services/purchasing-trigger-service.js",
         "services/reconciliation-service.js",
         "services/refund-service.js",
@@ -160844,6 +161249,7 @@
         "services/cost-allocation/canonical-margin-writer.js",
         "services/cost-allocation/product-margin-steering.js",
         "services/parcel-operations.js",
+        "services/purchasing-retry-service.js",
         "services/radar-queries.js",
         "services/signal-service.js",
         "services/suppliers/catalog-import-orchestrator.js",
@@ -160978,7 +161384,7 @@
     },
     {
       "table": "alerts",
-      "writerCount": 24,
+      "writerCount": 25,
       "writers": [
         "services/admin-order-refund.js",
         "services/cash-operations.js",
@@ -160998,6 +161404,7 @@
         "services/purchasing-cancel-service.js",
         "services/purchasing-completion-service.js",
         "services/purchasing-engagement-service.js",
+        "services/purchasing-retry-service.js",
         "services/purchasing-trigger-service.js",
         "services/repair-ordered-without-purchase-orders.js",
         "services/scan-operations.js",
@@ -161926,6 +162333,14 @@
       "writers": [
         "services/provider-status-mutation-service.js",
         "services/providers-service.js"
+      ]
+    },
+    {
+      "table": "purchasing_retry_state",
+      "writerCount": 2,
+      "writers": [
+        "services/purchasing-retry-service.js",
+        "services/purchasing-trigger-service.js"
       ]
     },
     {
@@ -166791,6 +167206,12 @@
       "label": "db.js"
     },
     {
+      "from": "services/purchasing-retry-service.js",
+      "to": "db",
+      "type": "depends",
+      "label": "db"
+    },
+    {
       "from": "services/purchasing-stage-notes.js",
       "to": "db.js",
       "type": "depends",
@@ -168304,8 +168725,6 @@
     }
   ],
   "filesWithoutHeaders": [],
-  "filesWithMisplacedHeaders": [
-    "services/suppliers/http-timeout.js"
-  ],
+  "filesWithMisplacedHeaders": [],
   "liteWithoutOwner": []
 }

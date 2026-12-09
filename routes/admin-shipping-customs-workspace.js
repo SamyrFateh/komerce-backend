@@ -320,6 +320,13 @@ router.post('/market/:marketCode/international/:reference/tracking',
       return res.json({ok:true,result:await journey.updateTracking(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
     }catch(err){return journeyError(err,res,next);}
   });
+// Depart previsionnel : Direction Hub (agent_hub) et admin uniquement, stage hub_ready, date future, audite (evenement).
+router.post('/market/:marketCode/international/:reference/planned-departure',
+  requireRole(['admin','agent_hub']),async(req,res,next)=>{
+    try{
+      return res.json({ok:true,result:await journey.setPlannedDeparture(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
+    }catch(err){return journeyError(err,res,next);}
+  });
 router.post('/market/:marketCode/international/:reference/freight',requireCustomsAction,async(req,res,next)=>{
   try{
     return res.json({ok:true,result:await journey.recordFreight(req.workspaceMarket,actionActor(req),req.params.reference,req.body||{})});
