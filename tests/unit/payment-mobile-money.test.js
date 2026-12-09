@@ -205,6 +205,123 @@ describe('initiateMobileMoney', () => {
   });
 });
 
+describe('initiation sans réponse : état uncertain', () => {
+  const order = {
+    id: 'order-1', reference: 'K-CM-001', user_id: 'user-1',
+    payment_mode: 'mobile_money', payment_status: 'pending',
+    total_kmf: 10000, market_id: 'market-cm', relais_id: 'relay-cm',
+    fx_snapshot: { market: { currency: 'XAF', amount: 13334, amount_text: '13334', minor_unit: 0 } },
+    market_code: 'CM', market_currency: 'XAF', market_minor_unit: 0,
+  };
+  const providerRow = { provider: 'orange_money', currency: 'XAF', priority: 10, market_code: 'CM', market_currency: 'XAF', minor_unit: 0 };
+  const alerts = () => require('../../utils/alerts').createAlert;
+
+  function arrange(initiateError) {
+    mockAdapter.initiate.mockReset();
+    mockAdapter.initiate.mockRejectedValueOnce(initiateError);
+    alerts().mockReset();
+    alerts().mockResolvedValue(undefined);
+    mockDb.query.mockReset();
+    mockDb.query
+      .mockImplementationOnce(() => q([order]))
+      .mockImplementationOnce(() => q([providerRow]))
+      .mockImplementationOnce(() => q([])) // aucune tentative active
+      .mockImplementationOnce(() => q([{ id: '44444444-4444-4444-8444-444444444444', order_id: 'order-1', provider: 'orange_money', status: 'initiated' }]))
+      .mockImplementation(() => q([]));
+  }
+  const updates = () => mockDb.query.mock.calls.filter(([sql]) => String(sql).includes('UPDATE mobile_money_transactions'));
+
+  test('timeout : uncertain + alerte, jamais failed, un seul appel provider', async () => {
+    arrange(Object.assign(new Error('SUPPLIER_TIMEOUT:15000ms'), { code: 'SUPPLIER_TIMEOUT' }));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'mobile_money_initiation_uncertain' });
+    expect(updates()).toHaveLength(1);
+    expect(updates()[0][0]).toContain("'uncertain'");
+    expect(updates()[0][0]).not.toContain("'failed'");
+    expect(alerts()).toHaveBeenCalledWith(mockDb, expect.objectContaining({ type: 'mobile_money_initiation_uncertain' }));
+    expect(mockAdapter.initiate).toHaveBeenCalledTimes(1);
+  });
+
+  test('5xx (httpStatus KartaPay/Orange) : uncertain', async () => {
+    arrange(Object.assign(new Error('HTTP 503'), { code: 'orange_money_http_error', httpStatus: 503 }));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'mobile_money_initiation_uncertain' });
+    expect(updates()[0][0]).toContain("'uncertain'");
+  });
+
+  test('échec en phase auth (avant création) : failed, jamais uncertain', async () => {
+    arrange(Object.assign(new Error('SUPPLIER_TIMEOUT:15000ms'), { code: 'SUPPLIER_TIMEOUT', phase: 'auth' }));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'SUPPLIER_TIMEOUT' });
+    expect(updates()[0][0]).toContain("'failed'");
+    expect(alerts()).not.toHaveBeenCalled();
+  });
+
+  test('429 : failed, pas d alerte d incertitude', async () => {
+    arrange(Object.assign(new Error('HTTP 429'), { code: 'orange_money_http_error', httpStatus: 429 }));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'orange_money_http_error' });
+    expect(updates()[0][0]).toContain("'failed'");
+    expect(alerts()).not.toHaveBeenCalled();
+  });
+
+  test('4xx : failed', async () => {
+    arrange(Object.assign(new Error('HTTP 400'), { code: 'orange_money_http_error', httpStatus: 400 }));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'orange_money_http_error' });
+    expect(updates()[0][0]).toContain("'failed'");
+  });
+
+  test('nouvelle tentative refusée tant qu une tentative est uncertain', async () => {
+    mockAdapter.initiate.mockReset();
+    mockDb.query.mockReset();
+    mockDb.query
+      .mockImplementationOnce(() => q([order]))
+      .mockImplementationOnce(() => q([providerRow]))
+      .mockImplementationOnce(() => q([{ id: 'tx-u', status: 'uncertain' }]));
+    await expect(mobileMoney.initiateMobileMoney({ orderReference: 'K-CM-001' })).rejects.toMatchObject({ code: 'mobile_money_attempt_uncertain', statusCode: 409 });
+    expect(mockAdapter.initiate).not.toHaveBeenCalled();
+  });
+
+  test('callback : un provider confirmant le succès finalise une transaction uncertain', async () => {
+    const tx = { id: '55555555-5555-4555-8555-555555555555', order_id: 'order-1', market_id: 'market-cm', provider: 'orange_money', currency: 'XAF', minor_unit: 0, amount_minor: 13334, external_transaction_id: 'PAY-U', status: 'uncertain', order_reference: 'K-CM-001', payment_status: 'pending', provider_payload: {} };
+    mockDb.query.mockReset();
+    mockDb.query.mockImplementationOnce(() => q([tx])).mockImplementation(() => q([{ ...tx, status: 'succeeded' }]));
+    mockAdapter.getStatus.mockReset();
+    mockAdapter.getStatus.mockResolvedValueOnce({ status: 'succeeded', providerStatus: 'SUCCESSFUL', amount: 13334, currency: 'XAF', safePayload: {} });
+    const client = { query: jest.fn(), release: jest.fn() };
+    mockDb.getClient.mockResolvedValueOnce(client);
+    client.query
+      .mockImplementationOnce(() => q([]))
+      .mockImplementationOnce(() => q([tx]))
+      .mockImplementationOnce(() => q([]))
+      .mockImplementationOnce(() => q([]));
+    require('../../services/order-payment-confirmation').confirmPaymentCycle.mockResolvedValueOnce({ success: false, error: 'stop' });
+    await expect(mobileMoney.reconcileMobileMoneyTransaction(tx.id)).rejects.toMatchObject({ code: 'mobile_money_cycle_rejected' });
+    expect(client.query.mock.calls.some(([sql]) => String(sql).includes("SET status='succeeded'"))).toBe(true);
+  });
+
+  test('adoptExternalIdForUncertain ne touche que les tentatives uncertain sans id externe', async () => {
+    mockDb.query.mockReset();
+    mockDb.query.mockImplementationOnce(() => q([]));
+    await mobileMoney.adoptExternalIdForUncertain('tx-1', 'kp-1');
+    expect(String(mockDb.query.mock.calls[0][0])).toContain("external_transaction_id IS NULL AND status = 'uncertain'");
+    expect(mockDb.query.mock.calls[0][1]).toEqual(['tx-1', 'kp-1']);
+  });
+
+  test('callback : échec provider fait passer uncertain à failed ; sans id externe, reste uncertain', async () => {
+    const tx = { id: '66666666-6666-4666-8666-666666666666', order_id: 'order-1', market_id: 'market-cm', provider: 'orange_money', currency: 'XAF', minor_unit: 0, amount_minor: 13334, external_transaction_id: 'PAY-F', status: 'uncertain', order_reference: 'K-CM-001', provider_payload: {} };
+    mockDb.query.mockReset();
+    mockDb.query.mockImplementationOnce(() => q([tx])).mockImplementationOnce(() => q([{ ...tx, status: 'failed' }]));
+    mockAdapter.getStatus.mockReset();
+    mockAdapter.getStatus.mockResolvedValueOnce({ status: 'failed', providerStatus: 'FAILED', amount: 13334, currency: 'XAF', safePayload: {} });
+    const r = await mobileMoney.reconcileMobileMoneyTransaction(tx.id);
+    expect(r.transaction.status).toBe('failed');
+
+    mockDb.query.mockReset();
+    mockDb.query.mockImplementationOnce(() => q([{ ...tx, external_transaction_id: null }]));
+    mockAdapter.getStatus.mockClear();
+    const r2 = await mobileMoney.reconcileMobileMoneyTransaction(tx.id);
+    expect(r2.transaction.status).toBe('uncertain');
+    expect(mockAdapter.getStatus).not.toHaveBeenCalled();
+  });
+});
+
 describe('S5 Mobile Money ordering and replay', () => {
   const terminalTx = {
     id: '33333333-3333-4333-8333-333333333333', order_id: 'order-1', market_id: 'market-cm',

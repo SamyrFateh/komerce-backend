@@ -136,7 +136,8 @@ async function getAccessToken(fetchImpl = global.fetch) {
 async function initiate({ orderReference, amount, currency, callbackUrl, returnUrl, cancelUrl, fetchImpl: rawFetch = global.fetch }) {
   const fetchImpl = withTimeout(rawFetch);
   const c = config();
-  const token = await getAccessToken(fetchImpl);
+  // Échec d'authentification = aucune création possible : jamais « incertain ».
+  const token = await getAccessToken(fetchImpl).catch((err) => { err.phase = 'auth'; throw err; });
 
   const payload = {
     merchant_key: c.merchantKey,

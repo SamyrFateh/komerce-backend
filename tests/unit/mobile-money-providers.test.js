@@ -273,6 +273,19 @@ describe('KartaPay Comores adapter', () => {
     expect(kartapay.isConfigured()).toBe(false);
   });
 
+  test('KartaPay : clientId = id de tentative sans tirets', () => {
+    expect(kartapay.clientIdFromAttempt('11111111-1111-4111-8111-111111111111')).toBe('11111111111141118111111111111111');
+    expect(kartapay.clientIdFromAttempt('pas-un-uuid')).toBeNull();
+  });
+
+  test('KartaPay : échec du token => err.phase auth, aucun POST de création', async () => {
+    configureStaging();
+    const fetchImpl = jest.fn().mockRejectedValue(Object.assign(new Error('boom'), { code: 'ECONNRESET' }));
+    await expect(kartapay.initiate({ orderReference: 'K-KM-001', amount: 1475, currency: 'KMF', returnUrl: 'r', cancelUrl: 'c', fetchImpl }))
+      .rejects.toMatchObject({ phase: 'auth' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   test('crée un paiement KMF staging et renvoie le submitUrl sans exposer les secrets', async () => {
     configureStaging();
     const expectedClientId = kartapay._stableClientIdForTests('K-KM-001');
