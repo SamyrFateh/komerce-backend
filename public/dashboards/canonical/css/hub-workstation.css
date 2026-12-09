@@ -1285,23 +1285,28 @@
 .kmc-hub-scanner-head{display:grid;gap:2px;min-width:150px}
 .kmc-hub-scanner-head strong{font-size:15px;color:#183044}
 .kmc-hub-scanner-state,.kmc-hub-scanner-dock-state{font-size:12px;color:#62768a}
-.kmc-hub-scanner-controls{display:flex;align-items:center;gap:8px}
+.kmc-hub-scanner-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}
 .kmc-hub-scanner-btn{min-height:38px;padding:0 16px;border:1px solid #cbd7e1;border-radius:7px;background:#fff;color:#183044;font:inherit;font-weight:700;cursor:pointer}
 .kmc-hub-scanner-btn.is-primary{background:#1762a7;border-color:#1762a7;color:#fff}
-.kmc-hub-scanner-input{min-height:38px;padding:0 10px;border:1px solid #cbd7e1;border-radius:7px;font:inherit;min-width:220px}
+.kmc-hub-scanner-input{box-sizing:border-box;min-height:40px;padding:0 10px;border:1px solid #cbd7e1;border-radius:7px;font:inherit;min-width:0;max-width:100%;flex:1 1 12rem}
 .kmc-hub-scanner-caption{margin:0;flex:1 1 220px;font-size:12px;color:#62768a}
 .kmc-hub-scanner-last{display:flex;flex-direction:column;gap:2px;margin-top:12px;padding:10px 12px;border:1px solid #dbe4eb;border-radius:6px;background:#fff;font-size:12px;color:#183044}
 .kmc-hub-scanner-last strong{font-size:13px}
 .kmc-hub-scanner-last.is-ok{border-color:#a6cdae}
 .kmc-hub-scanner-last.is-error{border-color:#d6a64b;background:#fff8e9}
-.kmc-hub-scanner-dock{position:fixed;right:18px;bottom:18px;z-index:30;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border:1px solid #dbe4eb;border-radius:8px;background:#fff;box-shadow:0 6px 20px #18304426}
+.kmc-hub-scanner-dock{position:static;display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;max-width:100%;box-sizing:border-box;width:fit-content;margin:0 0 12px auto;padding:8px 10px 8px 14px;border:1px solid #dbe4eb;border-radius:8px;background:#fff}
+/* A visible inline scanner is authoritative for presentation. Keep the existing fallback when the inline panel is hidden. */
+.kmc-hub-scanner:not([hidden]) + .kmc-hub-scanner-dock{display:none!important}
+.kmc-hub-scanner{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.kmc-hub-scanner :is(button,input):focus-visible,.kmc-hub-scanner-dock button:focus-visible{outline:2px solid var(--kmc-brand-gold-strong,#1d5cd6);outline-offset:2px}
+@media(max-width:760px){.kmc-hub-scanner-controls{width:100%}.kmc-hub-scanner :is(button,input),.kmc-hub-scanner-dock button{min-height:44px}}
 .kmc-hub-scanner [hidden],.kmc-hub-scanner-dock [hidden]{display:none}
 .kmc-hub-scanner-host{display:contents}
 .kmc-hub-po-visual button.kmc-hub-multi-kombox{cursor:pointer}
 .kmc-hub-po-visual .kmc-hub-po-v8-board[hidden],.kmc-hub-po-visual .kmc-hub-po-v8-chrome [hidden]{display:none}
 .kmc-hub-app.is-v42-chrome{position:relative}
 .kmc-hub-app.is-v42-chrome>.kmc-hub-focus-toggle{position:absolute;top:2px;right:4px;z-index:5;min-height:30px;padding:0 10px;font-size:12px;background:transparent;border:1px solid #cbd7e1;border-bottom-width:1px;box-shadow:none;border-radius:7px;color:#62768a}
-.kmc-hub-scanner[hidden]{display:none}
+.kmc-hub-scanner[hidden]{display:none!important}
 
 /* Phase D / V42 — poste Transitaire : vue partenaire. */
 .kmc-transit-v42{min-width:0}

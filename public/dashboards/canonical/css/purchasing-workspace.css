@@ -69,8 +69,9 @@
   border-radius: 8px;
   font: inherit;
 }
-.kmc-purchase-allocations { display: grid; gap: .75rem; min-width: 0; margin: 1rem 0; }
-.kmc-purchase-allocation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; min-width: 0; margin: 0; padding: .9rem; border: 1px solid #d5e1f0; border-radius: .65rem; background: #fbfdff; }
+.kmc-purchase-allocations { display: grid; gap: .75rem; min-width: 0; max-width: 100%; margin: 1rem 0; }
+.kmc-purchase-allocations [data-purchase-allocation-rows] { display: grid; gap: .75rem; min-width: 0; }
+.kmc-purchase-allocation { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; min-width: 0; margin: 0; padding: .9rem; border: 1px solid #d5e1f0; border-radius: .65rem; background: #fbfdff; }
 .kmc-purchase-allocation legend { padding: 0 .35rem; color: #17365d; font-weight: 700; }
 .kmc-purchase-allocation-field { display: grid; gap: .3rem; min-width: 0; color: #42566f; font-size: .85rem; }
 .kmc-purchase-allocation-field input, .kmc-purchase-allocation-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.5rem; padding: .55rem .65rem; border: 1px solid #cbd5e1; border-radius: .45rem; background: #fff; color: #10233f; font: inherit; }
@@ -81,10 +82,15 @@
   width: 96px;
 }
 
+.kmc-purchasing-confirm { min-width: 0; max-width: 100%; }
 .kmc-purchasing-confirm input[type='text'] {
   width: min(100%, 360px);
   margin-top: 10px;
 }
+.kmc-purchasing-confirm > input[type='text'] { display: block; box-sizing: border-box; width: 100%; min-height: 40px; }
+.kmc-purchasing-confirm .kmc-purchase-allocation-field > :is(input, select) { width: 100%; min-width: 0; max-width: 100%; margin-top: 0; }
+.kmc-purchasing-confirm .kmc-workspace-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+.kmc-purchase-allocation legend { max-width: 100%; overflow-wrap: anywhere; }
 
 .kmc-purchasing-lines-table .kmc-workspace-action,
 .kmc-purchasing-po-table .kmc-workspace-action {

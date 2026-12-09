@@ -15,7 +15,7 @@ const { test, expect } = require('@playwright/test');
 const CANONICAL = path.join(__dirname, '..', '..', 'public', 'dashboards', 'canonical');
 const ORIGIN = 'http://komerce.test';
 const PAGE_PATH = '/admin/workspaces/purchasing';
-const CSS = ['base', 'canonical-theme-v2', 'canonical-shell-v4', 'canonical-legacy-theme-v1', 'operations-workspace', 'purchasing-workspace'];
+const CSS = ['base', 'canonical-theme-v2', 'canonical-shell-v4', 'canonical-legacy-theme-v1', 'operations-workspace', 'purchasing-workspace', 'komerce-layout-canon-v1'];
 
 const SUPPLIER = { id: '11111111-1111-4111-8111-111111111111', name: 'Allegro Pologne' };
 const HUB = 'HUB-001';
@@ -217,6 +217,36 @@ async function expectNoHorizontalOverflow(page) {
 const mutatingCalls = (api, suffix) => api.state.calls.filter((c) => c.key === `POST /api/purchasing${suffix}`);
 
 test.describe('Achats fournisseurs — espace canonique', () => {
+  test('allocations manuelles : champs lisibles dans un dossier étroit sans écriture', async ({ page }) => {
+    const api = createFakeApi();
+    const poId = 'cccccccc-cccc-4ccc-8ccc-000000000077';
+    api.state.pos.set(poId,{id:poId,status:'notified',procurement_hub_ref:HUB,trigger_mode:'manual'});
+    api.state.lines[0].purchase_order_id = poId;
+    await mountWorkspace(page,api,{search:'?po='+poId});
+    const form = page.locator('form[data-purchasing-confirm]');
+    await form.locator('[data-purchase-add-allocation]').click();
+    const allocation = form.locator('.kmc-purchase-allocation');
+    const vendor = allocation.locator('[data-purchase-execution-seller]');
+    await vendor.fill('Vendeur de recette');
+    for (const width of [880, 480, 300]) {
+      await form.evaluate((node, value) => { node.style.maxWidth = value + 'px'; }, width);
+      const geometry = await allocation.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const controls = [...node.querySelectorAll('input,select')].map(el => el.getBoundingClientRect());
+        return { width: node.clientWidth, scroll: node.scrollWidth,
+          inside: controls.every(rect => rect.left >= box.left - 1 && rect.right <= box.right + 1),
+          minimumHeight: Math.min(...controls.map(rect => rect.height)) };
+      });
+      expect(geometry.scroll).toBeLessThanOrEqual(geometry.width + 2);
+      expect(geometry.inside).toBe(true);
+      expect(geometry.minimumHeight).toBeGreaterThanOrEqual(40);
+      await expect(vendor).toHaveValue('Vendeur de recette');
+    }
+    await form.locator('[data-purchase-remove-allocation]').click();
+    await expect(allocation).toHaveCount(0);
+    expect(api.state.calls.filter(call => call.key.startsWith('POST '))).toEqual([]);
+  });
+
   for (const scenario of [
     {name:'G6-only',scopes:['G6-BUYER'],expected:true},
     {name:'commercial-only',scopes:[null],expected:false},
