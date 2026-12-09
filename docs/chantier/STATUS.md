@@ -16,7 +16,10 @@ Total output lines: 292
 - **A — jamais d'effet double : FAIT.** #5685 (CJ : délai 15 s, relecture par `orderNumber`), #5689 (capture PayPal relue avant relance, MTN MoMo à référence déterministe, délai 15 s sur PayPal, MTN, Orange et KartaPay), #5691 (KartaPay/Orange : état `uncertain` au lieu de `failed`, jamais relancé, alerte, résolu par la notification ; migration 467).
 - **C — faux services externes : FAIT.** #5693 (`node -r ./scripts/lab/external-mocks`, refus par défaut, refus hors base locale, scénarios par `LAB_SCENARIO_<PRESTATAIRE>`).
 - **Ouverts :** (1) geste admin pour trancher un paiement `uncertain` : écran à arbitrer (proposition : Finance, double validation) ; (2) Orange : vérifier si leur notification renvoie le `pay_token`, sinon la relecture reste impossible ; (3) réponses simulées AliExpress, eBay et Allegro absentes (appels bloqués).
-- **Prochaine action :** B — relances bornées à 72 h et échéance calée sur l'expédition (migration : départ prévu, délai fournisseur→Hub ; champ écran Direction Hub à attribuer), puis D — santé des prestataires.
+- **B — relances d'achat bornées : FAIT.** #5696 (migration 468 : relances à 1, 5 et 15 min puis toutes les heures, jusqu'à min(72 h, départ prévu − délai fournisseur→Hub − marge Hub 48 h) ; alertes `purchasing_fallback_required` et `purchasing_order_blocked` à 96 h ; route du départ prévisionnel réservée à l'admin et à `hub.supervise`, auditée).
+- **D — santé des prestataires, tranche 1 : FAIT.** #5701 (migration 470 : compteurs horaires non bloquants, état vert/orange/rouge avec « depuis quand », alerte `provider_unavailable` une fois par épisode, `GET /api/admin/provider-health`, pause des relances quand le fournisseur est rouge).
+- **Ouverts (suite) :** délai fournisseur→Hub par défaut de 120 h à valider par le propriétaire ; champ « Départ prévisionnel » dans la vue Expéditions Direction Hub (GO 7550597079, raccordement Work) ; santé non mesurée pour statut, lecture et remboursement mobile money ni pour les notifications ; pause des relances limitée à CJ.
+- **Prochaine action :** sonde active légère, puis écran « Prestataires » (maquette V44 gelée, GO propriétaire requis).
 
 ## Laboratoire local, snapshot assaini et coordination — 08/12/2026 (Opus, revue Work)
 
