@@ -29534,7 +29534,7 @@
             ]
           },
           "migrations": {
-            "count": 10,
+            "count": 11,
             "files": [
               {
                 "declared": "migrations/079_paypal_payment_mode.sql",
@@ -29584,6 +29584,11 @@
               {
                 "declared": "migrations/307_market_central_collection_modes.sql",
                 "resolvedPath": "migrations/307_market_central_collection_modes.sql",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "migrations/467_mobile_money_uncertain_status.sql",
+                "resolvedPath": "migrations/467_mobile_money_uncertain_status.sql",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
@@ -29989,7 +29994,7 @@
             ]
           }
         },
-        "totalFiles": 90,
+        "totalFiles": 91,
         "boutiqueManifest": "payment",
         "boutiqueFiles": {
           "count": 6,

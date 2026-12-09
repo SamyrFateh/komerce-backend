@@ -20221,6 +20221,13 @@
       {
         "feature": "payments",
         "category": "migrations",
+        "declared": "migrations/467_mobile_money_uncertain_status.sql",
+        "resolvedPath": "migrations/467_mobile_money_uncertain_status.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "payments",
+        "category": "migrations",
         "declared": "migrations/199_cash_confirmation_control.sql",
         "resolvedPath": "migrations/199_cash_confirmation_control.sql",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -50856,6 +50863,10 @@
               {
                 "sourceFileId": "services/payment-paypal.js",
                 "targetFile": "services/purchasing-trigger-service.js"
+              },
+              {
+                "sourceFileId": "services/payment-mobile-money.js",
+                "targetFile": "services/suppliers/http-timeout.js"
               },
               {
                 "sourceFileId": "services/payment-mobile-money.js",
