@@ -37,7 +37,7 @@ describe('M06 final mile: shared Chromium route, truthful direct-COMBOX physical
   const runner=source('scripts/recette/v44-r1-m01-proof.js');
   expect(runner).toContain('G6_CANONICAL_BOX_ID:box.box_id,G6_CANONICAL_BOX_REF:box.box_ref');
   expect(runner).toContain('G6_V44_R1_HUB_DEPARTURE_CHROMIUM_PG_PASS_NOT_HANDED_OVER');
-  expect(hub).toContain("const SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF");
+  expect(hub).toContain("let SHIPMENT=M06?'G6-M06-EXP-'+REF:'SIM-STAGING-EXP-'+REF");
   expect(hub).toContain('module.exports={readback,checkShipment,runtime,SC,sameSet,placementIdsOf}');
  });
  test('M06 direct COMBOX has 3 independent SCAN placements and no customer bag',()=>{
