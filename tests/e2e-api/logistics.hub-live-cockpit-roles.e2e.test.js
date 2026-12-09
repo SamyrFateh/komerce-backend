@@ -12,7 +12,7 @@
  * Features traversées  : purchasing, market-delegation
  *
  * Prouve (vraie base PostgreSQL de test, vraies routes, jetons par rôle) :
- * - l'agent Hub prépare/exécute mais ne peut autoriser ni l'engagement ni le paiement ;
+ * - l'agent Hub consulte et exécute la réception physique ; les gestes d'achat sont réservés au responsable habilité ;
  * - l'admin central ne gagne aucun pouvoir artificiel (pas de grant → 403) ;
  * - la responsable Hub (grants attribués par l'admin) autorise l'engagement PUIS, séparément, le paiement ;
  * - réception partielle 2/3 : FIFO sur la commande la plus ancienne, reliquat conservé, rejeu idempotent ;
@@ -52,7 +52,8 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
     const skuId = uuid(); const productId = uuid();
     await q(`INSERT INTO products(id,name,price_kmf,cost_kmf,volume_cm3,stock,price_aed,inventory_model) VALUES($1,$2,10000,3000,1000,0,100,'SKU')`, [productId, `Prod ${label} ${tag('p')}`]);
     const supplierSku = `${tag('s')}-${label}`;
-    const identity = { provider: 'whatsapp', version: 1, payload: { supplier_sku: supplierSku } };
+    // Même fixture logistique manuelle que la preuve PostgreSQL, sans commande externe.
+    const identity = { provider: 'noon', version: 1, payload: { supplier_sku: supplierSku } };
     await q(`INSERT INTO product_skus(id,product_id,sku,stock,is_active,source,supplier_sku,supplier_unit_ref,supplier_order_identity)
              VALUES($1,$2,$3,0,true,'SUPPLIER',$4,$5,$6::jsonb)`, [skuId, productId, `${tag('k')}-${label}`, supplierSku, `${supplierSku}-U`, JSON.stringify(identity)]);
     return { id: skuId, productId, supplierSku, identity: JSON.stringify(identity) };
@@ -97,7 +98,7 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
     relais = uuid();
     await q("INSERT INTO relais(id,name,agent_name,phone,address,market_id) VALUES($1,$2,'A','+2693000041','R',$3)", [relais, tag('relais'), fx.marketA.id]);
     supplier = uuid();
-    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'whatsapp',true)", [supplier, tag('fournisseur')]);
+    await q("INSERT INTO suppliers(id,name,platform,is_active) VALUES($1,$2,'noon',true)", [supplier, tag('fournisseur')]);
     skuA = await sku('A'); skuB = await sku('B');
     o101 = await order(tag('KOM-101'), 30, [{ sku: skuA, qty: 2 }, { sku: skuB, qty: 1 }]);
     o102 = await order(tag('KOM-102'), 20, [{ sku: skuA, qty: 1 }]);
@@ -158,13 +159,18 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
     expect(dir.body.cockpit.viewer).toMatchObject({ can_authorize_commitment: true, can_authorize_payment: true });
   });
 
-  test('2 — l\'agent prépare la PO (A: KOM-101 + KOM-102) ; le rejeu est refusé, aucune PO en double', async () => {
+  test('2 — agent refusé, responsable prépare la PO (A: KOM-101 + KOM-102) ; rejeu refusé, aucune PO en double', async () => {
     const lineIds = [o101.items[0].lineId, o102.items[0].lineId];
     const body = { supplier_id: supplier, procurement_hub_ref: 'DXB', line_ids: lineIds };
-    const first = await request(app).post('/api/purchasing/po/prepare').set(auth(agent)).send(body);
+    const denied = await request(app).post('/api/purchasing/po/prepare').set(auth(agent)).send(body);
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('HUB_PURCHASE_OWNER_REQUIRED');
+    const before = await q('SELECT count(*)::int AS n FROM purchase_orders WHERE market_id=$1 AND supplier_id=$2', [fx.marketA.id, supplier]);
+    expect(before.rows[0].n).toBe(0);
+    const first = await request(app).post('/api/purchasing/po/prepare').set(auth(directrice)).send(body);
     expect(first.status).toBe(201);
     poA = first.body.purchase_order.id;
-    const replay = await request(app).post('/api/purchasing/po/prepare').set(auth(agent)).send(body);
+    const replay = await request(app).post('/api/purchasing/po/prepare').set(auth(directrice)).send(body);
     expect(replay.status).toBe(409);
     expect(replay.body.code).toBe('PURCHASE_LINES_ALREADY_ATTACHED');
     const count = await q('SELECT count(*)::int AS n FROM purchase_orders WHERE market_id=$1 AND supplier_id=$2', [fx.marketA.id, supplier]);
@@ -186,7 +192,7 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
     expect(replay.status).toBe(200);
     expect(replay.body.idempotent_replay).toBe(true);
     // Contenu figé après validation.
-    const detach = await request(app).post(`/api/purchasing/po/${poA}/detach`).set(auth(agent)).send({ line_ids: [o102.items[0].lineId] });
+    const detach = await request(app).post(`/api/purchasing/po/${poA}/detach`).set(auth(directrice)).send({ line_ids: [o102.items[0].lineId] });
     expect(detach.status).toBe(409);
     expect(detach.body.code).toBe('PURCHASE_ORDER_COMMITMENT_FROZEN');
     // Paiement : refusé avant soumission, même pour la responsable.
@@ -195,9 +201,14 @@ describeE2E('E2E-HUB-COCKPIT — rôles et parcours HTTP', ({ db }) => {
     expect(early.body.code).toBe('PURCHASE_ORDER_NOT_SUBMITTED');
   });
 
-  test('4 — l\'agent soumet et enregistre l\'envoi ; PO approuvée ≠ payée ; paiement autorisé séparément par la responsable', async () => {
-    expect((await request(app).post(`/api/purchasing/po/${poA}/submit`).set(auth(agent)).send({})).status).toBe(200);
-    expect((await request(app).post(`/api/purchasing/po/${poA}/sent`).set(auth(agent)).send({ channel: 'whatsapp' })).status).toBe(200);
+  test('4 — responsable soumet et enregistre l\'envoi ; agent refusé ; PO approuvée ≠ payée', async () => {
+    for (const [action, body] of [['submit', {}], ['sent', {channel:'whatsapp'}]]) {
+      const denied = await request(app).post(`/api/purchasing/po/${poA}/${action}`).set(auth(agent)).send(body);
+      expect(denied.status).toBe(403);
+      expect(denied.body.code).toBe('HUB_PURCHASE_OWNER_REQUIRED');
+    }
+    expect((await request(app).post(`/api/purchasing/po/${poA}/submit`).set(auth(directrice)).send({})).status).toBe(200);
+    expect((await request(app).post(`/api/purchasing/po/${poA}/sent`).set(auth(directrice)).send({ channel: 'whatsapp' })).status).toBe(200);
     let po = (await supply(agent)).body.purchase_orders.find((p) => p.id === poA);
     expect(po.step.key).toBe('sent');
     expect(po.authorizations.commitment).toBeTruthy();
