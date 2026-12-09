@@ -42,7 +42,7 @@
   const releaseCustoms = (market, ref, f) => ({ method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments/' + encodeURIComponent(s(ref)) + '/release', body: s(f && f.note) ? { note: s(f.note) } : {} });
   const createCustoms = (market, f) => ({
     method: 'POST', url: WS + encodeURIComponent(s(market)) + '/customs/shipments',
-    body: { reference: s(f.customs_reference), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
+    body: { ...(s(f.customs_reference) ? { reference: s(f.customs_reference) } : {}), shipment_date: s(f.shipment_date), cif_value_kmf: Number(f.cif_value_kmf), parcel_refs: [] },
   });
   const linkCustoms = (market, ref, f) => ({
     method: 'POST', url: url(market, 'international', ref, 'link-customs'),

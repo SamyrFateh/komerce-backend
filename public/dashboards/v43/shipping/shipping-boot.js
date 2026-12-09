@@ -144,7 +144,8 @@ async function mountShipping({ main = document.getElementById('main'), market, e
         try {
           await reread(market, journeyRef);
           const again = (embedded ? main : document).querySelector('[data-wform="' + kind + '"] [data-w-out]');
-          if (again) again.textContent = 'Enregistré par le serveur ; lecture rafraîchie.';
+          const made = kind === 'createCustoms' ? r.data?.result?.shipment?.reference : null;
+          if (again) again.textContent = made ? 'Dossier de douane créé : ' + made + ' (référence générée). Lecture rafraîchie.' : 'Enregistré par le serveur ; lecture rafraîchie.';
         } catch (e) {
           recover(market, journeyRef, 'Enregistré par le serveur ; relecture impossible.');
         }

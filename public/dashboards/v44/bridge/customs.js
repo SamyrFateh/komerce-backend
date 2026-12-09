@@ -37,7 +37,6 @@
     if (state.role === 'market_operator') return supervision(state);
     if (!state.transit || state.role !== 'admin') return '<p>Consultation du dossier de douane.</p>';
     const shipment = state.journey?.shipment;
-    const dossier = input('customs_reference', 'Référence douane', 'required');
     const amount = 'type="number" min="0" step="any" required';
     const reference = hidden('reference', shipment?.reference);
     const journeys = (state.journeys || []).filter(row => row?.reference).map(row => [row.reference, row.reference + (row.stage ? ' · ' + stageLabel(row.stage) : '')]);
@@ -52,8 +51,8 @@
         '<li data-carrier-box="' + escape(box.reference) + '">' + escape(box.reference) + '</li>').join('') + '</ul>';
       if (shipment.customs_reference) controls += '<p>Douane ' + escape(shipment.customs_reference) + ' · Droits et taxes ' + paid + '</p>';
     }
-    controls += box('createCustoms', 'Créer un dossier de douane', dossier +
-      input('shipment_date', 'Date d’expédition', 'type="date" required') +
+    controls += box('createCustoms', 'Créer un dossier de douane',
+      '<p>La référence du dossier est générée par le serveur.</p>' + input('shipment_date', 'Date d’expédition', 'type="date" required') +
       input('cif_value_kmf', 'Valeur CIF (KMF)', amount), 'Créer le dossier');
     if (shipment?.stage !== 'arrived') return controls;
     if (!shipment.customs_reference) {

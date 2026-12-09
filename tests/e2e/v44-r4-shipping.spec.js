@@ -78,7 +78,7 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       if (admin && [workspace + '/customs/shipments', journey + '/link-customs', journey + '/customs-amount', journey + '/transition'].includes(path)) {
         const body = route.request().postDataJSON();
         customsWrites.push(body);
-        if (path === workspace + '/customs/shipments') createdCustoms = body.reference;
+        if (path === workspace + '/customs/shipments') { createdCustoms = body.reference || 'CUS-20261205-ABC234'; return route.fulfill({ status: 201, json: { ok: true, result: { shipment: { reference: createdCustoms } } } }); }
         if (path.endsWith('/link-customs')) customsReference = body.customs_reference;
         if (path.endsWith('/customs-amount')) paid = Number(body.amount_kmf);
         if (path.endsWith('/transition')) stage = body.to_stage;
@@ -116,18 +116,20 @@ for (const role of ['agent_transitaire', 'agent_hub', 'admin']) {
       };
       const success = kind => expect(page.locator('[data-wform=' + kind + '] [data-w-out]'))
         .toHaveText('Enregistré par le serveur ; lecture rafraîchie.');
-      await submit('createCustoms', { customs_reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: '500' });
-      await success('createCustoms');
+      await expect(page.locator('[data-wform=createCustoms] [name=customs_reference]')).toHaveCount(0);
+      await submit('createCustoms', { shipment_date: '2026-12-05', cif_value_kmf: '500' });
+      await expect(page.locator('[data-wform=createCustoms] [data-w-out]'))
+        .toHaveText('Dossier de douane créé : CUS-20261205-ABC234 (référence générée). Lecture rafraîchie.');
       await submit('readJourney', { reference: 'INT-77' });
-      await submit('linkCustoms', { customs_reference: 'D-77', proof_ref: 'P-LIEN' });
-      await expect(page.getByText('Douane D-77 · Droits et taxes Non projeté')).toBeVisible();
+      await submit('linkCustoms', { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' });
+      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes Non projeté')).toBeVisible();
       await submit('customsAmount', { amount_kmf: '0', proof_ref: 'P-DROITS' });
-      await expect(page.getByText('Douane D-77 · Droits et taxes 0 KMF')).toBeVisible();
+      await expect(page.getByText('Douane CUS-20261205-ABC234 · Droits et taxes 0 KMF')).toBeVisible();
       await submit('transition', { proof_ref: 'P-MAINLEVEE' });
       await expect(page.locator('[data-v44-stage="customs_released"]')).toHaveText('Mainlevée confirmée');
       expect(customsWrites).toEqual([
-        { reference: 'D-77', shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
-        { customs_reference: 'D-77', proof_ref: 'P-LIEN' },
+        { shipment_date: '2026-12-05', cif_value_kmf: 500, parcel_refs: [] },
+        { customs_reference: 'CUS-20261205-ABC234', proof_ref: 'P-LIEN' },
         { amount_kmf: '0', proof_ref: 'P-DROITS' },
         { to_stage: 'customs_released', proof_ref: 'P-MAINLEVEE' },
       ]);
