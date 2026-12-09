@@ -50,7 +50,7 @@ async function mountRelay(page, { role = 'agent_relais', api, relay = RELAY, mar
     }
     if (v44 && ['/dashboards/v44/bridge/r0.js', '/dashboards/v44/bridge/relay.js', '/dashboards/v44/bridge/transaction-forms.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     // V44 mounts the canonical SAV workspace in the relay iframe; serve its actual scripts.
-    if (v44 && ['/dashboards/canonical/js/primitives.js', '/dashboards/canonical/js/operations-workspace.js'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
+    if (v44 && ['/dashboards/canonical/js/primitives.js', '/dashboards/canonical/js/operations-workspace.js', '/dashboards/canonical/css/operations-workspace.css'].includes(u.pathname)) return r.fulfill({ path: path.join(V43, '..', u.pathname.slice('/dashboards/'.length)) });
     if (u.pathname.startsWith('/dashboards/v43/')) return r.fulfill({ path: path.join(V43, u.pathname.slice('/dashboards/v43/'.length)) });
     if (u.pathname.startsWith('/api/')) reads.push(u.pathname);
     if (v44 && u.pathname === '/api/auth/me') return r.fulfill({ json: { id: 'relay-actor', role } });
