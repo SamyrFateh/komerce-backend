@@ -131,11 +131,10 @@ async function authorizeV44Payment(browser,confirmed){
   const me=await director.page.request.get('/api/auth/me');
   check(me.ok(),'G6_V44_VENDOR_PAYMENT_IDENTITY');
   const actor=(await me.json()).id;
-  await humanFill(director.page,panel.locator('#v11PayAmount'),String(amount));
-  await humanFill(director.page,panel.locator('#v11PayProof'),proof);
+  const button=await require('./v44-r1-browser-controls').nativePaymentFields(director.page,panel,{amount,proof_ref:proof});
   const path='/api/purchasing/po/'+PO+'/authorize-payment';
   const pending=director.page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST',{timeout:25000});
-  await humanClick(director.page,panel.locator('[data-do="v11-pay"]'),{mutation:{path,statuses:[201]}});
+  await humanClick(director.page,button,{mutation:{path,statuses:[201]}});
   const response=await pending;
   check(response.status()===201&&director.blocked.length===0,'G6_V44_VENDOR_PAYMENT_HTTP');
   const result=await read(),auth=result.authorizations?.[0];

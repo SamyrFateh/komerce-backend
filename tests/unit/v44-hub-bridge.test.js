@@ -254,3 +254,59 @@ test('Hub preparation uses only the selected order, rechecks scope and opens the
   ]);
   expect(open).toHaveBeenCalledWith('PO-1');
 });
+
+test('unpriced manual PO reuses canonical multi-vendor purchase form in V44 and preserves active dossier binding', async () => {
+  const id = '030d87e1-ff8d-499d-9242-1def598a659c';
+  const line = '030d87e2-ff8d-499d-9242-1def598a659c';
+  const po = { id, status: 'notified', trigger_mode: 'manual', sent_at: null };
+  const detail = { purchase_order: po, lines: [{ line_id: line, market_code: 'KM', quantity: 3,
+    cancelled: false, confirmed_quantity: null, expected_unit_price: null, supplier_currency: null,
+    simulation_scope: 'G6-BUYER' }], g6_recipe: { eligible: true } };
+  const node = () => ({ dataset: {}, isConnected: true, children: [], setAttribute() {},
+    replaceChildren(...children) { this.children = children; }, querySelector() { return null; } });
+  const panel = node();
+  const writer = { run: jest.fn(async () => ({ ok: true, data: {} })) };
+  const form = jest.fn();
+  const load = jest.fn(async () => ({
+    actor: 'amina', _session: {}, _context: { consultation: false, market: 'KM' },
+    _hub: { canWrite: true, rights: { po: true }, markets: ['KM'],
+      pos: [{ id, reference: 'PO-1', market: 'KM', status: 'notified' }] },
+    _product: {}, _upstream: { orders: [], details: {} },
+  }));
+  let mount;
+  const app = { addEventListener() {}, querySelectorAll: () => [], querySelector: selector =>
+    selector === '.v12work, [data-r1="purchase"]' ? panel : ['[data-r1-aux]', '[data-v44-purchase-preparation]'].includes(selector) ? {} : null };
+  const context = {
+    window: { V43HubGestures: { configure: jest.fn(), isBusy: () => false }, V43HubWriter: writer,
+      V43HubViews: { purchaseActions: () => '' }, V43HubAdapter: { load }, V42Adapter: {},
+      KomerceCanonicalPurchasingWorkspace: { renderConfirmForm: form },
+      frameElement: { dataset: { hubMarket: 'KM' } }, addEventListener() {} },
+    MutationObserver: function (callback) { mount = callback; this.observe = jest.fn(); },
+    Option: function () {}, fetch: jest.fn(async () => ({ ok: true, json: async () => detail })),
+    document: { createElement: node, querySelectorAll: () => [] }, app,
+    product: {}, v36Orders: [], v37Details: {}, S: {}, tabs: [], view: 'board',
+    hubConsultation: false, filter: 'ALL', integratedHubScope: '', hubTabRestore() {}, hubTabAllowed: () => true,
+    render() {}, $: () => node(), dirSeed() {}, save() {}, action() {}, open() {}, tell: jest.fn(),
+    processPhoneScan() {}, marketOK: m => m === 'KM', activeByActor: {}, packFilter: 'ALL',
+  };
+  vm.runInNewContext(source, context);
+  await context.window.KomerceV44Hub();
+  context.view = 'PO-1'; mount();
+  await new Promise(resolve => setImmediate(resolve));
+  expect(form).toHaveBeenCalledTimes(1);
+  expect(form.mock.calls[0][2]).toBe(po);
+  expect(form.mock.calls[0][3]).toBe(detail.lines);
+  const c = form.mock.calls[0][4], button = { isConnected: true, disabled: true };
+  expect(c.embedded).toBe(true);
+  const spec = { url: '/api/purchasing/po/' + id + '/confirm', body: { simulated: true,
+    lines: [{ purchase_line_id: line, confirmed_quantity: 3 }] } };
+  context.view = 'PO-2';
+  await c.act(button, 'confirm', spec);
+  expect(writer.run).not.toHaveBeenCalled();
+  context.view = 'PO-1';
+  await c.act(button, 'confirm', { ...spec, body: { ...spec.body, simulated: false } });
+  expect(writer.run).not.toHaveBeenCalled();
+  await c.act(button, 'confirm', spec);
+  expect(writer.run).toHaveBeenCalledTimes(1);
+  expect(writer.run.mock.calls[0][1].body).toBe(spec.body);
+});

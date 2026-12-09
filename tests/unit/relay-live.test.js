@@ -42,3 +42,9 @@ test('Relais canonique : lecteur marché sans geste physique, signalement condit
   expect(src).toContain('!handed&&!marketReader()');
   expect(src).toContain("!marketReader()||item.id!=='remises'");
 });
+
+test('Relais live : le cash à encaisser est affiché dans la devise du marché, jamais le pivot KMF', () => {
+  expect(src).toContain('fmtCollectTotals(k.montant_cash_par_devise,k.cash_sans_montant_local)');
+  expect(src).toContain('data-relay-cash-pending=');
+  expect(src).not.toMatch(/montant_cash_pending/);
+});

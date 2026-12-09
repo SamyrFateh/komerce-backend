@@ -13,6 +13,8 @@ const fs=require('node:fs');
 const crypto=require('node:crypto');
 const RUN=/^[0-9]{8,20}$/;
 const TITLE='[staging-op] g6-m06-rehearsal-KM';
+const NATIVE_TITLE='[staging-op] g6-v44-m06-rehearsal-KM';
+const RESUME_TITLE='[staging-op] g6-v44-resume-KUUIL5C-M06-KM';
 const MODE='STAGING_REHEARSAL';
 const INPUT_KEYS=Object.freeze([
  'G6_M06_ACTUAL_PURCHASE_CAPTURE','G6_M06_PAYMENT_AUTHORIZATION_PROOF',
@@ -60,7 +62,7 @@ function assertRehearsalContext(env=process.env,event=readIssueEvent(env)){
     env.KOMERCE_TARGET_ENV!=='staging'||env.NODE_ENV!=='test'||
     env.G6_CANONICAL_SCENARIO!=='M06'||env.G6_TARGET_MARKET!=='KM'||
     env.EXPECTED_RAILWAY_ENVIRONMENT!=='staging'||!RUN.test(String(env.GITHUB_RUN_ID||''))||
-    event?.action!=='opened'||event.issue?.title!==TITLE||
+    event?.action!=='opened'||!(event.issue?.title===TITLE&&env.G6_V44_M06_NATIVE!=='1'||[NATIVE_TITLE,RESUME_TITLE].includes(event.issue?.title)&&env.G6_V44_M06_NATIVE==='1'&&env.GITHUB_RUN_ATTEMPT==='1'&&(event.issue.title===RESUME_TITLE?env.G6_V44_M06_RESUME_RUN==='47927116608':!env.G6_V44_M06_RESUME_RUN))||
     event.issue?.user?.login!==env.GITHUB_REPOSITORY_OWNER)
   fail('G6_M06_REHEARSAL_OWNER_STAGING_GUARD');
  return true;
@@ -95,5 +97,5 @@ if(require.main===module){
  try{console.log(JSON.stringify(emitRehearsalInputs()))}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={MODE,TITLE,INPUT_KEYS,buildM06RehearsalInputs,assertRehearsalContext,
+module.exports={MODE,TITLE,NATIVE_TITLE,RESUME_TITLE,INPUT_KEYS,buildM06RehearsalInputs,assertRehearsalContext,
  assertRehearsalInputs,emitRehearsalInputs};

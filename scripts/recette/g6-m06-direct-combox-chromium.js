@@ -23,7 +23,7 @@ const ID=env.G6_CANONICAL_ORDER_ID,REF=env.G6_CANONICAL_ORDER_REFERENCE,PO=env.G
 const OUT=path.resolve('test-results/g6-m06-direct-combox');
 const API='/api/admin/workspaces/operations/market/KM';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,SHA=/^[a-f0-9]{40}$/i;
-const BOXREF='G6-M06-COMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
+let BOXREF='G6-M06-COMBOX-'+String(REF||'').replace(/[^A-Z0-9-]/g,'-');
 let OBS=null;
 const report={schema:'komerce-g6-m06-direct-combox/1',scenario_id:'M06',market:'KM',
  order_id:ID||null,reference:REF||null,po_id:PO||null,box_reference:BOXREF,
@@ -158,6 +158,18 @@ async function main(){
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
   const actor=await login(browser,'E2E_AGENT_HUB_',{readOnly:true});
   try{
+   if(env.G6_V44_R1_ONLY==='1'){
+    // Keep M06's specific receipt and finance preconditions, share the exact
+    // native gesture and per-unit checkpoint from the nominal Golden.
+    const shared=require('./g6-hub-kombox-direct-chromium');
+    const result=await shared.nativeKombox(actor,[plan],checkpoint=>{
+     if(checkpoint.box_reference){BOXREF=checkpoint.box_reference;report.box_reference=BOXREF;report.box_id=checkpoint.box_id;}
+     report.ui_generation='v44-r0';
+     report.native_checkpoints??=[];report.native_checkpoints.push(checkpoint);save();
+    });
+    report.ui_gestures=result.events.map(e=>({action:e.key,method:'pointer click',http:e.http,...(e.ticket_count?{ticket_count:e.ticket_count}:{})}));
+    report.hardware_status='HARDWARE_NOT_PROVEN';save();
+   }else{
    let section=await openBoxes(actor.page);
    await humanFill(null,section.getByRole('textbox',{name:'Référence de la nouvelle COMBOX'}),BOXREF);
    await gesture(actor,'create-combox',API+'/boxes',section.locator('[data-workspace-action="create-box"]'),
@@ -221,6 +233,7 @@ async function main(){
     closeRow.locator('[data-workspace-action="close-box"]'),
     b=>b&&b.box_reference_scan===BOXREF&&Number(b.weight_kg)===1.5&&Object.keys(b).length===2);
    check(closed.state==='PACKED','G6_M06_COMBOX_CLOSE_RESPONSE_INVALID');
+   }
   }finally{await actor.ctx.close();}
   await runtime();
   const after=await readState();

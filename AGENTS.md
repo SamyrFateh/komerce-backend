@@ -248,6 +248,60 @@ npm run map:check
 - Les écritures du fichier partagé suivent le workflow Git et les gates ordinaires : version fraîche de `main`, modification ciblée, SHA/rebase, résolution explicite des conflits avant merge. Ne jamais écraser silencieusement une ligne écrite par Sonnet, GPT ou Opus.
 - La réservation de tâche est une règle de **coordination**, pas une nouvelle permission sur le code, les marchés, les paiements, les migrations ou les déploiements. `AGENTS.md` et les cartes restent prioritaires.
 
+## 7.0.1. Mise au point locale, coordination continue et handoff (décision propriétaire du 08/12/2026)
+
+**Mise au point locale, pas de CI de débogage.**
+- Développer et diagnostiquer en local. Deux bases possibles :
+  - une base reconstruite (`docs/db/railway-live-schema.sql` + `node scripts/ci-db-bootstrap.js`) ;
+  - le snapshot assaini du staging : issue propriétaire `[staging-op] lab-snapshot`, puis `scripts/lab/restore-snapshot.sh`.
+- Il est interdit de créer ou de relancer un workflow pour tester ou déboguer.
+- La CI officielle tourne une fois, sur le candidat consolidé. Required Verdict, la CI des PR et les migrations depuis zéro restent inchangés.
+- Une preuve locale ne vaut **jamais** certification : §0.3 (staging exclusivement) reste entière.
+- Les checkpoints et l'empreinte de base locale sont distincts du staging.
+- Un snapshot n'est jamais restauré par-dessus une campagne active.
+
+**Frontières externes.**
+- Les mocks se placent uniquement à la couche transport ou aux points d'injection existants (`context.fetchImpl`).
+- Ils servent des fixtures explicites et refusent par défaut tout appel inconnu.
+- Il est interdit de mocker le moteur métier, les droits, PostgreSQL ou les oracles.
+- Toute ouverture locale d'une garde dépend de l'empreinte d'une base non staging, jamais d'une simple variable d'environnement.
+
+**Coordination continue.**
+- Relire les nouveautés de l'issue de pilotage (#5427), les PR actives et `main` :
+  - au début de chaque intervention ;
+  - environ toutes les 5 minutes en session active, aux frontières d'étape ;
+  - avant d'éditer un fichier réservé ;
+  - avant tout commit ou merge.
+- Réserver explicitement les fichiers, publier chaque résultat significatif (SHA, tests, preuves, limites), signaler les blocages et libérer les réservations en fin d'intervention.
+- Ne jamais interrompre une transaction en cours ni lancer une CI pour se synchroniser.
+- `STATUS.md` porte l'état consolidé, #5427 la coordination opérationnelle. Aucun polling n'est garanti hors session active.
+
+**Handoff intégré.** Réutiliser les mécanismes existants : `agent:context --handoff` et la publication sur l'issue de pilotage. Aucun registre concurrent.
+- **Quand :** chaque agent lit le dernier handoff à l'ouverture et à la reprise. Il l'actualise à chaque jalon, avant un transfert ou un changement de périmètre, et avant la fin de session.
+- **Contenu minimal :**
+  - chantier, responsable et destinataire ;
+  - SHA de base et du candidat, branche/PR, worktree et modifications non publiées (sans secrets) ;
+  - fichiers réservés et libérés, faits acquis ;
+  - commandes de reproduction ;
+  - tests et preuves, en distinguant local, CI et staging (empreinte DB et checkpoints si pertinent) ;
+  - blocages, dépendances, prochain geste exact et actions interdites.
+- **Réception :** le receveur accuse réception, vérifie les changements intervenus et reprend au dernier checkpoint vérifié.
+
+**Convergence.**
+- En cas de chevauchement, geler seulement le fichier concerné et comparer base, SHA, diff et preuves.
+- Retenir un seul contrat canonique compatible avec les invariants et la maquette gelée. Désigner le responsable de la consolidation, rejouer localement les tests ciblés, puis publier la décision et le handoff.
+- Ne jamais écraser le travail concurrent ni affaiblir une garde ou une assertion.
+- L'arbitrage du propriétaire est réservé aux changements métier, aux risques financiers ou de sécurité et aux décisions irréversibles.
+
+**Publication de PR.**
+- Avant de créer ou d'éditer une PR, prévalider le corps avec `node scripts/pr-governance-check.js --title "<titre>" --body-file <fichier>`. Le corps doit contenir les sections `## Pourquoi / Why`, `## Quoi / What / Changes` et `## Tests / Vérification`.
+- Au rouge :
+  1. identifier le premier job/step et son message exact sur le SHA concerné ;
+  2. classer l'échec : gouvernance, infra, test ou métier ;
+  3. appliquer une correction minimale et une preuve ciblée.
+- Si les logs sont inaccessibles, demander le premier message au pair sur #5427 sans inventer de cause.
+- Relancer un job rejoue l'ancien ref de merge. Après une correction de `main`, mettre la branche à jour (`update-branch`).
+
 ## 7.1. Économie de tokens — contexte compilé obligatoire
 
 La doctrine détaillée est conservée dans `docs/doctrine/AGENT_TOKEN_ECONOMY.md`.

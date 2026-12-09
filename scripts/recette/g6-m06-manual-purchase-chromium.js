@@ -69,6 +69,7 @@ function verifyPrecondition(state){
   'G6_M06_MANUAL_PURCHASE_PRECONDITION_INVALID');
 }
 
+function purchaseActor(native){return native?['E2E_AGENT_HUB_','agent_hub']:['E2E_ADMIN_','admin'];}
 async function main(){
  let browser;
  try{
@@ -106,10 +107,19 @@ async function main(){
   report.real_world_purchase_certified=false;
   save();
   browser=await chromium.launch({headless:true});OBS=observe(browser,OUT);
-  const admin=await login(browser,'E2E_ADMIN_','admin');
+  const useV44=env.G6_V44_R1_ONLY==='1';
+  // Admin is intentionally consultation-only in the native Hub; use its actual writer role.
+  const admin=await login(browser,...purchaseActor(useV44));
   try{
-   await humanGoto(admin.page,BASE+'/admin/workspaces/purchasing?po='+encodeURIComponent(PO),{waitUntil:'domcontentloaded'});
-   const form=admin.page.locator('[data-purchasing-po="'+PO+'"] form[data-purchasing-confirm]');
+   let form;
+   if(useV44){
+    const panel=await require('./g6-hub-commitment-chromium').nativePo(admin.page);
+    form=panel.locator('[data-purchasing-po="'+PO+'"] form[data-purchasing-confirm]');
+    report.ui_generation='v44-r0';save();
+   }else{
+    await humanGoto(admin.page,BASE+'/admin/workspaces/purchasing?po='+encodeURIComponent(PO),{waitUntil:'domcontentloaded'});
+    form=admin.page.locator('[data-purchasing-po="'+PO+'"] form[data-purchasing-confirm]');
+   }
    await form.waitFor({state:'visible',timeout:30000});
    const quantities=form.locator('[data-confirmed-quantity]');
    const prices=form.locator('[data-confirmed-price]');
@@ -164,7 +174,12 @@ async function main(){
    check(allowed===1&&blocked===0,'G6_M06_MANUAL_PURCHASE_REQUEST_SCOPE_INVALID');
    check(response.status()===200,'G6_M06_MANUAL_PURCHASE_CONFIRM_HTTP_'+response.status());
    await admin.page.screenshot({path:path.join(OUT,'after-confirm.png')});
-   report.ui_gestures.push({page:'/admin/workspaces/purchasing',action:'confirm-po',method:'pointer click',http:response.status()});
+   if(useV44){
+    const rr=await admin.page.request.get('/api/purchasing/po/'+PO);check(rr.ok(),'G6_M06_MANUAL_PURCHASE_V44_READBACK_HTTP');
+    const d=await rr.json();check(d.purchase_order?.id===PO&&d.purchase_order.status==='confirmed'&&d.lines?.length===1&&d.lines[0].order_id===ID,'G6_M06_MANUAL_PURCHASE_V44_PO_SCOPE');
+    report.api_readback={po_id:PO,order_id:ID,status:'confirmed'};
+   }
+   report.ui_gestures.push({page:useV44?'/admin':'/admin/workspaces/purchasing',action:'confirm-po',method:'pointer click',http:response.status()});
   }finally{await admin.ctx.close();}
   await runtime();
   const {rows:after}=await db.query(`SELECT po.status::text AS po_status,

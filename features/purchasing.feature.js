@@ -120,6 +120,7 @@ module.exports = {
       'services/suppliers/cj-billing-history-reconciliation.js',
       'services/suppliers/cj-supplier-payment-runtime.js',
       'services/suppliers/cj-fulfillment-adapter.js',
+      'services/suppliers/http-timeout.js',
       'services/suppliers/cj-fulfillment-reader.js',
       'services/suppliers/supplier-fulfillment-persistence.js',
       'services/suppliers/supplier-fulfillment-runtime.js',

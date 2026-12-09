@@ -78,10 +78,11 @@ async function physical(reference){
  return r.rows;
 }
 // M01/KM is certified against the frozen V44, never the legacy Hub page.
-async function openV44Receipt(page,before,proof,reference){
+async function openV44Receipt(page,before,proof,reference,{quantity=1,onPreflight=()=>{}}={}){
+ check(Number.isSafeInteger(quantity)&&quantity>0,'G6_RECEIPT_V44_QUANTITY_INVALID');
  const response=await humanGoto(page,'/admin',{waitUntil:'domcontentloaded'});
  check(response?.headers()['x-admin-generation']==='v44-r0','G6_RECEIPT_V44_GENERATION_REQUIRED');
- report.ui_generation='v44-r0';save();
+
  const markets=page.locator('#market');
  // A single authorized market is implicit in V44; do not reveal or mutate a hidden select.
  const capsResponse=await page.request.get('/api/market-delegation/session/capabilities');
@@ -105,7 +106,7 @@ async function openV44Receipt(page,before,proof,reference){
  check(Array.isArray(pos),'G6_RECEIPT_V44_RECEIVABLE_SHAPE');
  const candidates=pos.filter(p=>p.purchase_order_id===PO);
  const lines=candidates.length===1&&Array.isArray(candidates[0].lines)?candidates[0].lines.filter(l=>l.remaining_quantity>0):[];
- check(lines.length===1&&lines[0].product_sku_id===before.product_sku_id&&lines[0].remaining_quantity===1,'G6_RECEIPT_V44_RECEIVABLE_LINE_MISMATCH');
+ check(lines.length===1&&lines[0].product_sku_id===before.product_sku_id&&lines[0].remaining_quantity===quantity,'G6_RECEIPT_V44_RECEIVABLE_LINE_MISMATCH');
  const domains=page.getByRole('navigation',{name:'Domaines'});
  await humanClick(page,domains.getByRole('button',{name:'Opérations',exact:true}));
  await humanClick(page,page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}));
@@ -126,7 +127,7 @@ async function openV44Receipt(page,before,proof,reference){
  await humanSelect(page,panel.locator('[data-quality-mode]'),'MANUAL');
  await humanFill(page,panel.locator('[data-quality-code]'),proof);
  await humanCheck(page,panel.locator('[data-quality-physical]'));
- report.v44_preflight={purchase_order_id:PO,po_reference:poRef,product_sku_id:before.product_sku_id,remaining:1};save();
+ onPreflight({purchase_order_id:PO,po_reference:poRef,product_sku_id:before.product_sku_id,remaining:quantity});
  return button;
 }
 async function main(){
@@ -176,7 +177,7 @@ async function main(){
      return route.abort('blockedbyclient');
    });
    if(useV44){
-     button=await openV44Receipt(actor.page,before,proof,reference);
+     button=await openV44Receipt(actor.page,before,proof,reference,{quantity:1,onPreflight:proof=>{report.ui_generation='v44-r0';report.v44_preflight=proof;save();}});
    }else{
      await humanGoto(actor.page,'/admin/hub-live?view=execute&market='+MK.code+'',{waitUntil:'domcontentloaded'});
      await humanClick(null,actor.page.getByRole('tab',{name:'Réceptions'}));
@@ -240,4 +241,4 @@ async function main(){
  }finally{if(OBS)await OBS.finish(!!process.exitCode).catch(()=>{});if(browser)await browser.close().catch(()=>{});await db.pool.end().catch(()=>{});console.log(JSON.stringify(report));}
 }
 if(require.main===module)main();
-module.exports={base};
+module.exports={base,openV44Receipt};

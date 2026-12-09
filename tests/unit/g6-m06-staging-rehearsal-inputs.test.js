@@ -86,3 +86,20 @@ describe('owner-only M06 staging rehearsal facts, never real supplier evidence',
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
  });
 });
+
+test('native continuation is owner-only and bound to the exact failed source run',()=>{
+ const {RESUME_TITLE}=require('../../scripts/recette/canonical/m06-staging-rehearsal-inputs');
+ const ev={...event,issue:{...event.issue,title:RESUME_TITLE}};
+ const env={...owner,...buildM06RehearsalInputs(RUN),G6_V44_M06_NATIVE:'1',G6_V44_M06_RESUME_RUN:'47927116608',GITHUB_RUN_ATTEMPT:'1'};
+ expect(assertRehearsalInputs(env,ev).simulation_only).toBe(true);
+ for(const delta of [{G6_V44_M06_RESUME_RUN:''},{G6_V44_M06_RESUME_RUN:'47924099844'},{GITHUB_RUN_ATTEMPT:'2'},{G6_V44_M06_NATIVE:'0'}])
+  expect(()=>assertRehearsalInputs({...env,...delta},ev)).toThrow('G6_M06_REHEARSAL_OWNER_STAGING_GUARD');
+});
+test('native purchase uses Hub writer, not consultation admin',()=>{
+ const source=fs.readFileSync(require.resolve('../../scripts/recette/g6-m06-manual-purchase-chromium.js'),'utf8');
+ const match=source.match(/function purchaseActor\(native\)\{return ([^;]+);\}/);
+ expect(match).not.toBeNull();
+ const actor=new Function('native','return '+match[1]);
+ expect(actor(true)).toEqual(['E2E_AGENT_HUB_','agent_hub']);
+ expect(actor(false)).toEqual(['E2E_ADMIN_','admin']);
+});

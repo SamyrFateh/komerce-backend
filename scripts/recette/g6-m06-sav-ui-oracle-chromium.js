@@ -52,17 +52,31 @@ async function main(){
    if(route.request().method()==='POST'){report.sav_create_post_count++;blocked.push(route.request().url());return route.abort('blockedbyclient')}
    return route.continue();
   });
-  await humanGoto(actor.page,'/admin/relais-live?view=execute&market=KM&focus=returns',{waitUntil:'domcontentloaded'});
-  const section=actor.page.locator('[data-relay-return-requests]');await section.waitFor({state:'visible',timeout:25000});
+  const native=env.G6_V44_R1_ONLY==='1';
+  let surface=actor.page;
+  if(native){
+   await require('./v44-r4-m01-checkpoint').navigateNative(actor.page,BASE+'/admin','G6_M06_SAV_NATIVE_REQUIRED');
+   surface=actor.page.frameLocator('#integrated-host iframe');
+   const sav=surface.locator('[data-v44-relay-sav]');
+   await sav.locator('summary').waitFor({state:'visible',timeout:25000});
+   await humanClick(actor.page,sav.locator('summary'));
+   report.ui_generation='v44-r0';save();
+  }else await humanGoto(actor.page,'/admin/relais-live?view=execute&market=KM&focus=returns',{waitUntil:'domcontentloaded'});
+  const section=surface.locator('[data-relay-return-requests]');await section.waitFor({state:'visible',timeout:25000});
   const lookup=section.locator('form[data-relay-return-lookup]');
   await humanFill(null,lookup.locator('[data-relay-return-reference]'),REF);
+  const eligible=actor.page.waitForResponse(response=>new URL(response.url()).pathname==='/api/relay/returns/eligible'&&
+   new URL(response.url()).searchParams.get('reference')===REF&&response.request().method()==='GET',{timeout:20000});
   await humanClick(null,lookup.locator('button[type="submit"]'));
+  const api=await eligible;check(api.ok(),'G6_M06_SAV_ELIGIBILITY_HTTP');
+  const data=await api.json(),items=(data.items||[]).filter(item=>item.remaining_returnable>0);
+  check(data.order?.reference===REF&&items.length===1&&items[0].id===ITEM&&Number(items[0].remaining_returnable)===3,'G6_M06_SAV_ELIGIBILITY_API_PG_DRIFT');
   const create=section.locator('form[data-relay-return-create]');await create.waitFor({state:'visible',timeout:20000});
   const selected=await create.locator('[data-relay-return-product]').inputValue();
   const qty=await create.locator('input[aria-label="Quantité concernée"]').inputValue();
-  check(selected===ITEM&&qty==='1'&&report.sav_create_post_count===0&&blocked.length===0,
+  check(selected===ITEM&&qty==='1'&&Number(await create.locator('input[aria-label="Quantité concernée"]').getAttribute('max'))===3&&report.sav_create_post_count===0&&blocked.length===0,
    'G6_M06_SAV_ORACLE_SCREEN_SCOPE_INVALID');
-  report.screen={page:'/admin/relais-live?focus=returns',eligible_item_id:selected,remaining_quantity:qty,
+  report.screen={page:native?'/admin':'/admin/relais-live?focus=returns',eligible_item_id:selected,remaining_quantity:3,default_requested_quantity:Number(qty),
    dossier_opened:false,physical_intake_performed:false};
   report.verdict='G6_M06_PICKUP_SAV_UI_ORACLES_CHROMIUM_PG_PASS';await runtime();save();
  }catch(e){report.error=fullError(e);save();process.exitCode=2}

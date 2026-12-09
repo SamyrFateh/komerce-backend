@@ -92,7 +92,7 @@ test.describe.serial('G6 P3 '+REF+' — Chromium Relais cash + Hub UI',()=>{
       expect(buyer).toMatch(/^[a-f0-9-]{36}$/);
       expect(orderId).toMatch(/^[a-f0-9-]{36}$/);
     }
-    if(V44)expect(CANONICAL&&!MULTI&&!M06&&MK.code==='KM'&&env.G6_CANONICAL_SCENARIO==='M01'&&
+    if(V44)expect(CANONICAL&&!MULTI&&MK.code==='KM'&&['M01','M06'].includes(env.G6_CANONICAL_SCENARIO)&&
       env.GITHUB_RUN_ATTEMPT==='1'&&REF!=='KZSJS56','G6_V44_HUB_FIRST_ATTEMPT_M01_KM_REQUIRED').toBe(true);
     const target=await require('../../scripts/recette/target-guard').confirmTarget({db,env});
     expect(target.confirmed).toBe(true);

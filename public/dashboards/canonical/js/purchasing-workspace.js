@@ -575,13 +575,17 @@
     const bar = doc.createElement('div');
     bar.className = 'kmc-workspace-section-actions';
     const submit = makeButton(doc, 'Enregistrer la confirmation', 'confirm-po');
-    submit.type = 'submit';
+    // V44 embeds this workspace in a sandbox without allow-forms. Keep native
+    // submit in the standalone workspace and use the same validated handler on
+    // explicit button activation in the embedded workspace (mouse or keyboard).
+    const embedded = context.embedded === true;
+    submit.type = embedded ? 'button' : 'submit';
     bar.appendChild(submit);
     form.appendChild(bar);
 
-    form.addEventListener('submit', (event) => {
+    const confirm = (event) => {
       event.preventDefault();
-      if (context.busy.has('confirm')) return;
+      if (submit.disabled || context.busy.has('confirm')) return;
       const payloadLines = [];
       for (const { line, qty, price, currency } of inputs) {
         const confirmed = Number(qty.value);
@@ -663,7 +667,9 @@
             : 'Confirmation enregistrée.';
         },
       });
-    });
+    };
+    form.addEventListener('submit', confirm);
+    if (embedded) submit.addEventListener('click', confirm);
     slot.appendChild(form);
   }
 
@@ -1263,5 +1269,5 @@
     return context.reload();
   }
 
-  return Object.freeze({ ENDPOINT, STATUS_LABELS, describeError, mount });
+  return Object.freeze({ ENDPOINT, STATUS_LABELS, describeError, mount, renderConfirmForm });
 });
