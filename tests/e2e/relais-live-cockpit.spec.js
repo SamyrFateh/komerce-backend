@@ -241,7 +241,7 @@ test.describe('Cockpit Relais — navigation canonique', () => {
    await expect(page.locator('[data-hub-phase="relay_receipt"]')).toHaveAttribute('aria-current','step');
    await expect(page.getByRole('heading',{name:'KOMBOX confiées au relais'})).toBeVisible();
    await expect(page.locator('[data-hub-scanner]')).toContainText('Scanner une KOMBOX arrivée');
-   await expect(page.locator('[data-hub-scanner-dock]')).toBeVisible();
+   await expect(page.locator('[data-hub-scanner-dock]')).toBeHidden();
    if(process.env.HUB_V42_SHOTS)await page.screenshot({path:require('path').join(__dirname,'..','..','docs','recette','responsable-hub-v35','fidelite-v42','relais-app.png')});
    expect(state.writes).toEqual([]);
  });
