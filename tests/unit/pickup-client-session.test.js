@@ -29,8 +29,8 @@ function fakeDb({ units, labels, skuCodes = {}, orders }) {
         const by = {}; items.filter(i => i.session_id === a[0]).forEach(i => { by[i.order_item_id] = (by[i.order_item_id] || 0) + 1; });
         return { rows: Object.entries(by).map(([order_item_id, n]) => ({ order_item_id, n })) };
       }
-      if (sql.includes("SET status='REVOKED'")) {
-        sessions.filter(s => s.user_id === a[0] && s.relais_id === a[1] && ['ISSUED', 'OPEN'].includes(s.status)).forEach(s => { s.status = 'REVOKED'; });
+      if (sql.includes("SET status=CASE WHEN expires_at<=now() THEN 'EXPIRED' ELSE 'REVOKED' END")) {
+        sessions.filter(s => s.user_id === a[0] && s.relais_id === a[1] && ['ISSUED', 'OPEN'].includes(s.status)).forEach(s => { s.status = new Date(s.expires_at) <= new Date() ? 'EXPIRED' : 'REVOKED'; s.closed_at = new Date(); });
         return { rows: [] };
       }
       if (sql.includes('INSERT INTO pickup_client_sessions')) {
@@ -55,6 +55,12 @@ function fakeDb({ units, labels, skuCodes = {}, orders }) {
         if (!s) return { rows: [] }; s.status = 'CONSUMED'; return { rows: [{ id: s.id }] };
       }
       if (sql.includes("SET status='CANCELLED', closed_at=now() WHERE id=$1")) { sessions.find(s => s.id === a[0]).status = 'CANCELLED'; return { rows: [] }; }
+      if (sql.includes('DELETE FROM pickup_client_session_items i USING pickup_client_sessions s')) {
+        if (!sql.includes('s.user_id=$1 AND s.relais_id=$2') || !sql.includes("s.status IN ('EXPIRED','REVOKED','CANCELLED')")) throw new Error('Unscoped release');
+        const abandoned = new Set(sessions.filter(s => s.user_id === a[0] && s.relais_id === a[1] && ['EXPIRED','REVOKED','CANCELLED'].includes(s.status)).map(s=>s.id));
+        items.splice(0,items.length,...items.filter(i=>!abandoned.has(i.session_id)));
+        return { rows: [] };
+      }
       if (sql.includes('DELETE FROM pickup_client_session_items')) { items.splice(0, items.length, ...items.filter(i => i.session_id !== a[0])); return { rows: [] }; }
       if (sql.includes('FROM hub_scan_labels l')) {
         const l = labels.find(x => (x.qr === a[0] || x.alias === a[0]) && x.relais_id === a[1]);
@@ -129,6 +135,21 @@ describe('V35 R3 — session de retrait client x relais par unité', () => {
     await expect(core.openClientPickupSession({ client: db.client, credential: fresh.token, agent })).resolves.toBeTruthy();
     db = setup(); c = await issued(db);
     await expect(core.openClientPickupSession({ client: db.client, credential: c.token, agent: { ...agent, relais_id: U.relay2 } })).rejects.toMatchObject({ code: 'PICKUP_SESSION_UNKNOWN' });
+  });
+
+  test.each([false,true])('rotation releases unconsumed labels, expired=%s, preserves consumed and other scopes',async expired=>{
+    const db=setup();const old=await open(db);
+    expect((await scan(db,old.sessionId,'AAAAAAA2')).refused).toBe(false);
+    if(expired)db.sessions[0].expires_at=new Date(Date.now()-1000);
+    db.sessions.push({id:'consumed',user_id:U.client,relais_id:U.relay,status:'CONSUMED'},
+      {id:'other-user',user_id:'other',relais_id:U.relay,status:'EXPIRED'},
+      {id:'other-relay',user_id:U.client,relais_id:U.relay2,status:'REVOKED'});
+    db.items.push(...['consumed','other-user','other-relay'].map(id=>({session_id:id,label_id:'preserve-'+id})));
+    const fresh=await open(db);
+    expect(db.sessions[0].status).toBe(expired?'EXPIRED':'REVOKED');
+    expect(db.items.map(i=>i.session_id)).toEqual(['consumed','other-user','other-relay']);
+    expect((await scan(db,fresh.sessionId,'AAAAAAA2')).refused).toBe(false);
+    expect(recordCanonicalCollection).not.toHaveBeenCalled();
   });
 
   test('aucune unité disponible (impayé) : pas de justificatif', async () => {

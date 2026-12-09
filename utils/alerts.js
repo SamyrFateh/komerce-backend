@@ -212,4 +212,23 @@ async function resolveRecipePurchaseOrderAlerts(q,{poId,orderIds,actorId}={}){
     )`,[poId,actorId,orderIds]);
   return result.rowCount||0;
 }
-module.exports = { createAlert, resolveRecipePurchaseOrderAlerts, mapSeverity, SEVERITY_MAP };
+// Single open alert per SKU; caller owns a transaction and the sweep advisory lock.
+async function syncContinuityAlert(q,{entityId,type,desired,create=createAlert}){
+ if(type!=='supplier_offer_continuity'||!entityId)throw new TypeError('Continuity alert scope required');
+ const {rows}=await q.query(`SELECT id,severity,title,description FROM alerts
+  WHERE type=$1 AND entity_type='product_sku' AND entity_id=$2 AND resolved_at IS NULL
+  ORDER BY created_at,id FOR UPDATE`,[type,entityId]);
+ if(!desired){
+  if(!rows.length)return 'unchanged';
+  await q.query(`UPDATE alerts SET resolved_at=NOW() WHERE id=ANY($1::uuid[]) AND resolved_at IS NULL`,[rows.map(r=>r.id)]);
+  return 'resolved';
+ }
+ if(!rows.length){await create(q,{...desired,type,entityType:'product_sku',entityId});return 'created';}
+ const [first,...duplicates]=rows;
+ if(duplicates.length)await q.query(`UPDATE alerts SET resolved_at=NOW() WHERE id=ANY($1::uuid[]) AND resolved_at IS NULL`,[duplicates.map(r=>r.id)]);
+ if(first.severity===desired.severity&&first.title===desired.title&&first.description===desired.description)return duplicates.length?'updated':'unchanged';
+ await q.query(`UPDATE alerts SET severity=$2,title=$3,description=$4 WHERE id=$1 AND resolved_at IS NULL`,[first.id,desired.severity,desired.title,desired.description]);
+ return 'updated';
+}
+
+module.exports = { createAlert, resolveRecipePurchaseOrderAlerts, mapSeverity, SEVERITY_MAP, syncContinuityAlert };

@@ -387,8 +387,10 @@
     // A manual purchase without a supplier quote needs actual prices, currencies and
     // seller allocations. Reuse the canonical purchase form, never synthesize its values.
     function manualCaptureRequired(detail) {
-      return detail.purchase_order.trigger_mode === 'manual' &&
-        detail.lines.some(line => line.expected_unit_price == null || !line.supplier_currency);
+      const po = detail.purchase_order;
+      const qualified = po.trigger_mode !== 'auto' && ['local','whatsapp'].includes(po.supplier_platform) && po.supplier_system_key !== 'central_hub';
+      return qualified || (po.trigger_mode === 'manual' &&
+        detail.lines.some(line => line.expected_unit_price == null || !line.supplier_currency));
     }
 
     function mountManualCapture(panel, po, detail, current, read) {

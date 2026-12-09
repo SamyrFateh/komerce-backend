@@ -7,6 +7,46 @@
     const session = window.V43RelaySession;
     const nativeRender = render;
     const nativeAction = action;
+    // KOMERCE_V44_SAV_TAB: extend the existing relay navigation, never the frozen mock.
+    const savRenderer = window.KomerceCanonicalOperationsWorkspace?.renderRelayReturnRequests;
+    const savUI = window.KomerceCanonicalUI;
+    if (!savRenderer || !savUI?.Section || !savUI?.DataTable) throw new Error('Espace SAV indisponible.');
+    const pickupIndex = v43Tabs.findIndex(([key]) => key === 'pickup');
+    if (pickupIndex < 0 || v43Tabs.some(([key]) => key === 'sav')) throw new Error('Navigation SAV incohérente.');
+    v43Tabs.splice(pickupIndex + 1, 0, ['sav', 'Retours & SAV']);
+    const nativeRelayPage = relayPage;
+    let savSlot = null, savWritePending = false;
+    relayPage = () => S.relayTab === 'sav'
+      ? v43Nav() + '<section class="card" data-v44-relay-sav></section>'
+      : nativeRelayPage();
+    function mountSav() {
+      const slot = app.querySelector('[data-v44-relay-sav]');
+      if (!slot) return;
+      if (savSlot) { slot.replaceWith(savSlot); return; }
+      savSlot = slot;
+      const scoped = {
+          fetch: (url, options) => {
+            // KOMERCE_SAV_SRCDOC_ORIGIN: location.origin is null in about:srcdoc.
+            const origin = window.parent.location.origin;
+            if (window.origin !== origin || !/^https?:\/\//.test(origin))
+              throw new Error('Action SAV hors périmètre.');
+            const path = new URL(url, origin);
+            if (path.origin !== origin || path.username || path.password || !/^\/api\/relay\/returns(?:\/|$)/.test(path.pathname))
+              throw new Error('Action SAV hors périmètre.');
+            return fetch(path.href, { ...options, credentials: 'same-origin' });
+          },
+      };
+      savRenderer(slot, savUI, document, {
+        embedded: true, // KOMERCE_SAV_EMBEDDED_LOOKUP
+        fetch: async (url, options) => {
+          const writing = String(options?.method || 'GET').toUpperCase() !== 'GET';
+          if (writing && (savWritePending || S.relayTab !== 'sav')) throw new Error('Terminez le geste SAV en cours.');
+          if (writing) savWritePending = true;
+          try { return await scoped.fetch(url, options); }
+          finally { if (writing) savWritePending = false; }
+        },
+      });
+    }
     const readActions = new Set(['v43-tab', 'v43-search', 'v43-clear', 'v43-client', 'v43-close-client',
       'v43-order', 'v43-cash-open', 'v43-back-client', 'relay-mini-order', 'relay-tab', 'phone-toggle', 'phone-resume']);
     const status = (title, body) => '<section class="card"><h2>' + title + '</h2>' + body + '</section>';
@@ -122,6 +162,11 @@
       } else {
         app.querySelector('.scannerbar')?.remove();
       }
+      const savTab = app.querySelector('[data-do="v43-tab"][data-id="sav"]');
+      if (savTab) {
+        if (tab() === 'sav') savTab.setAttribute('aria-current', 'page');
+        else savTab.removeAttribute('aria-current');
+      }
       const pickupTab = app.querySelector('[data-do="v43-tab"][data-id="pickup"]');
       if (pickupTab) pickupTab.textContent = 'Remise client (' + orders().filter(order => order.paid && order.facts.ready > 0).length + ')';
       app.querySelectorAll('.eyebrow').forEach(node => {
@@ -144,6 +189,8 @@
         if (button.dataset.do === 'v43-cash-open' && !orders().some(order => order.ref === button.dataset.id && order.cashPending === true)) { button.remove(); return; }
         if (!readActions.has(button.dataset.do) && !window.V43HubGestures.has(button.dataset.do)) button.remove();
       });
+      if (tab() === 'sav') mountSav();
+      else savSlot = null;
     };
 
     action = (name, id, button) => {
@@ -158,6 +205,15 @@
       if ((session.active() || state._relay.receiptDraft) && ['v43-tab', 'relay-tab'].includes(name) && id !== tab()) {
         return tell('Terminez ou quittez le contrôle en cours.', true);
       }
+      if (savWritePending && ['v43-tab', 'relay-tab'].includes(name) && id !== tab()) {
+        return tell('Terminez le geste SAV en cours.', true);
+      }
+      if (name === 'v43-tab' && id === 'sav') {
+        S.relayTab = 'sav';
+        scannerEnabled = false;
+        render();
+        return;
+      }
       if (name === 'phone-toggle' || name === 'phone-resume') {
         scannerEnabled = name === 'phone-resume' || !scannerEnabled;
         render();
@@ -171,32 +227,6 @@
     $('#actor').disabled = true;
     if ($('#market')) $('#market').disabled = true;
     render();
-    // Same canonical SAV workspace, scoped by the live relay session on the server.
-    // Keep it outside the mock's repaint loop; open on demand, no automatic writes.
-    const host = document.getElementById('other-actions');
-    const renderer = window.KomerceCanonicalOperationsWorkspace?.renderRelayReturnRequests;
-    const ui = window.KomerceCanonicalUI;
-    if (host && renderer && ui?.Section && ui?.DataTable) {
-      const details = document.createElement('details');
-      details.setAttribute('data-v44-relay-sav', '');
-      details.className = 'card';
-      const summary = document.createElement('summary');
-      summary.textContent = 'Retours & SAV';
-      const slot = document.createElement('div');
-      details.append(summary, slot);
-      host.replaceChildren(details);
-      details.addEventListener('toggle', () => {
-        if (!details.open || slot.childElementCount) return;
-        renderer(slot, ui, document, {
-          fetch: (url, options) => {
-            const path = new URL(url, location.origin);
-            if (path.origin !== location.origin || !/^\/api\/relay\/returns(?:\/|$)/.test(path.pathname))
-              throw new Error('Action SAV hors périmètre.');
-            return fetch(path.pathname + path.search, { ...options, credentials: 'same-origin' });
-          },
-        });
-      });
-    }
     return { refresh: () => render() };
   };
 })();

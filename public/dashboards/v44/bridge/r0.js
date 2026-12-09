@@ -342,6 +342,13 @@
             ? [row.candidate_ref, row.product_name, row.supplier_name, row.state]
             : [row.partner_ref, row.name, row.status ?? (typeof row.is_active === 'boolean' ? (row.is_active ? 'Actif' : 'Inactif') : null)]);
           root.innerHTML = slPanel(title, slTable(columns, values.map(values => values.map(value => esc(value ?? 'Non projeté')))));
+          if (!candidates) {
+            loadScript('/dashboards/v44/bridge/offer-continuity.js').then(() => window.KomerceSourcingOperationTools || loadScript('/dashboards/v43/sourcing/sourcing-tools.js')).then(() => loadScript('/dashboards/v44/bridge/offer-approval.js')).then(() => {
+              if (root.isConnected) return window.V44QualifiedOfferContinuity.mount(root);
+            }).catch(() => {
+              if (root.isConnected) { const note=document.createElement('p'); note.textContent='Surveillance des offres indisponible.'; root.append(note); }
+            });
+          }
         }).catch(() => {
           if (root.isConnected) status.textContent = 'Lecture Sourcing indisponible ou accès refusé.';
         });

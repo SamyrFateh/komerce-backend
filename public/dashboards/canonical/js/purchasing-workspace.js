@@ -402,6 +402,13 @@
     form.noValidate = true;
 
     const manual = po.trigger_mode !== 'auto';
+    const qualifiedManual = manual && ['local','whatsapp'].includes(po.supplier_platform) && po.supplier_system_key !== 'central_hub';
+    const legacyCentral = manual && po.supplier_system_key === 'central_hub';
+    if (qualifiedManual) {
+      form.setAttribute('data-qualified-manual-purchase', '');
+      form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Fournisseur référencé : ' + (po.supplier_name || 'Non renseigné') + ' · PO ' + (po.reference || shortId(po.id))));
+    }
+    if (legacyCentral) form.appendChild(text(doc, 'p', 'kmc-workspace-subtitle', 'Ancienne offre Hub central : fournisseur réel à qualifier avant tout nouvel achat.'));
     // Server-derived scope on every PO line: a G6 purchase MUST declare simulation.
     // A mixed/unknown scope never acquires simulated=true; the backend also rejects it.
     const activeScopes = new Set(lines.filter(line => !line.cancelled)
@@ -443,6 +450,11 @@
       price.min = '0';
       price.step = 'any';
       price.placeholder = line.expected_unit_price == null ? '' : String(line.expected_unit_price);
+      if (qualifiedManual) {
+        price.readOnly = true;
+        price.value = line.expected_unit_price == null ? '' : String(line.expected_unit_price);
+        if (line.supplier_currency) priceCell.appendChild(text(doc, 'span', '', line.supplier_currency));
+      }
       price.setAttribute('aria-label', `Prix confirmé ${line.order_reference || line.line_id}`);
       price.setAttribute('data-confirmed-price', '');
       priceCell.appendChild(price);
@@ -476,6 +488,7 @@
 
     let seller = null;
     let variance = null;
+    let qualifiedChannel = null;
     const executions = [];
     const proof = doc.createElement('input');
     if (manual) {
@@ -493,7 +506,23 @@
       seller.placeholder = 'Vendeur réel obligatoire : nom du magasin ou du vendeur (pas le Hub central)';
       seller.setAttribute('aria-label', 'Vendeur réel de l’achat manuel (obligatoire)');
       seller.setAttribute('data-purchase-seller-label', '');
-      form.appendChild(seller);
+      if (qualifiedManual) {
+        seller.value = po.supplier_name || '';
+        seller.readOnly = true;
+        const sellerField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Fournisseur référencé');
+        sellerField.appendChild(seller);
+        form.appendChild(sellerField);
+        qualifiedChannel = doc.createElement('select');
+        qualifiedChannel.required = true;
+        qualifiedChannel.setAttribute('aria-label', 'Canal réel de cet achat');
+        qualifiedChannel.setAttribute('data-qualified-purchase-channel', '');
+        [['','Choisir le canal réel'],['in_person','En personne'],['phone','Téléphone'],['whatsapp','WhatsApp'],['email','E-mail'],['other','Autre']].forEach(([value,label]) => {
+          const option = doc.createElement('option'); option.value = value; option.textContent = label; qualifiedChannel.appendChild(option);
+        });
+        qualifiedChannel.value = po.trigger_mode === 'whatsapp' ? 'whatsapp' : '';
+        const channelField = text(doc, 'label', 'kmc-purchase-allocation-field', 'Canal de l’achat (à vérifier)');
+        channelField.appendChild(qualifiedChannel); form.appendChild(channelField);
+      } else form.appendChild(seller);
       const allocationPanel = text(doc, 'section', 'kmc-purchase-allocations', 'Achats chez plusieurs vendeurs');
       const allocationField = (label, input) => {
         const wrap = text(doc, 'label', 'kmc-purchase-allocation-field', label);
@@ -563,13 +592,13 @@
       });
       allocationPanel.appendChild(allocationRows);
       allocationPanel.appendChild(addAllocation);
-      form.appendChild(allocationPanel);
+      if (!qualifiedManual) form.appendChild(allocationPanel);
       variance = doc.createElement('input');
       variance.type = 'text';
       variance.placeholder = 'Motif si le total justifié diffère du total confirmé (sinon laisser vide)';
       variance.setAttribute('aria-label', 'Motif d’écart de justification');
       variance.setAttribute('data-purchase-variance-reason', '');
-      form.appendChild(variance);
+      if (!qualifiedManual) form.appendChild(variance);
     }
 
     const bar = doc.createElement('div');
@@ -649,6 +678,14 @@
         setFeedback(context.root, 'Indiquez le vendeur réel (magasin ou fournisseur) avant de confirmer l’achat manuel.', 'critical');
         return;
       }
+      if (manual && payloadLines.some(l => l.confirmed_quantity > 0)) {
+        if (legacyCentral) {
+          setFeedback(context.root, 'Ancienne offre sans fournisseur référencé : confirmation normale impossible.', 'critical'); return;
+        }
+        if (qualifiedManual && (!po.supplier_id || !po.supplier_name || !qualifiedChannel.value || inputs.some(({line,qty}) => Number(qty.value)>0 && (!(Number(line.expected_unit_price)>0) || !line.supplier_currency || !line.supplier_unit_ref || !line.supplier_sku)))) {
+          setFeedback(context.root, 'Fournisseur, référence exacte, prix, devise et canal doivent être renseignés et conformes à la PO.', 'critical'); return;
+        }
+      }
       context.busy.add('confirm');
       submit.disabled = true;
       context.act(submit, 'confirm', {
@@ -657,7 +694,7 @@
           lines: payloadLines,
           ...(isG6Simulation ? { simulated: true } : {}),
           ...(ref.value.trim() ? { supplier_order_id: ref.value.trim() } : {}),
-          ...(manual ? { purchase_proof_ref: proof.value.trim(), ...(manualExecutions ? { executions: manualExecutions } : { seller_label: seller.value.trim() }) } : {}),
+          ...(manual ? { purchase_proof_ref: proof.value.trim(), ...(qualifiedManual ? { seller_supplier_id: po.supplier_id, seller_label: isG6Simulation ? 'SIMULATED-STAGING-FOURNISSEUR-' + po.id : seller.value.trim(), channel: qualifiedChannel.value } : manualExecutions ? { executions: manualExecutions } : { seller_label: seller.value.trim() }) } : {}),
           ...(manual && variance.value.trim() ? { variance_reason: variance.value.trim() } : {}),
         },
         successMessage: (result) => {

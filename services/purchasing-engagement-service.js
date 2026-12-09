@@ -53,6 +53,7 @@ const {
 const { shared } = require('./purchasing-grouped-service');
 const { assertCommitmentNotAuthorized, assertCommercialPurchaseItem, commercialRead } = shared;
 const { openSupplierShortage } = require('./supplier-shortage-service');
+const { validateQualifiedConfirmation } = require('./purchasing-qualified-confirmation');
 const log = require('../utils/logger').child({ module: 'purchasing-engagement' });
 
 const {
@@ -184,6 +185,9 @@ async function insertRemnant(client, line, quantity, actor) {
 
 // ─── Soumission ───────────────────────────────────────────────────────────────────────────────────
 
+const {checkQualifiedManualGroups,snapshotConflicts}=require('./purchasing-qualified-manual-preflight');
+const {readQualifiedContinuity}=require('./sourcing-qualified-continuity-read');
+
 function groupBySupplierUnitRef(lines) {
   const groups = new Map();
   for (const line of lines) {
@@ -202,6 +206,7 @@ function groupBySupplierUnitRef(lines) {
       });
     }
     const group = groups.get(key);
+    if(snapshotConflicts(group,line)) group.snapshot_conflict=true;
     group.quantity += Number(line.quantity);
     group.line_ids.push(line.id);
   }
@@ -373,6 +378,16 @@ async function submitPurchaseOrder(poId, { actor = null, context = {}, body = {}
     const { verdicts, readyByProvider } = po.trigger_mode === 'auto'
       ? await prepareGroups(client, groups, context)
       : manualVerdicts(groups);
+    // Human suppliers use the same exact-unit readiness, but never a remote API.
+    if (po.trigger_mode !== 'auto') {
+      const checked=await checkQualifiedManualGroups({groups,supplierId:po.supplier_id,evaluate:async g=>{
+        const readiness=await evaluateCanonicalProcurementReadiness({productSkuId:g.product_sku_id,quantity:g.quantity,soldIdentity:g.identity,query:client.query.bind(client),adapters:EXECUTION_ADAPTER_REGISTRY,context});
+        if(!readiness?.ready)return readiness;
+        const continuity=await readQualifiedContinuity({query:client.query.bind(client),group:g,supplierId:po.supplier_id,canonicalUnitId:readiness.canonical_unit_id});
+        return continuity.sellable?readiness:{ready:false,status:'MANUAL_CONTINUITY_REFUSED',reason:continuity.reason};
+      }});
+      for(const check of checked){const idx=verdicts.findIndex(v=>v.supplier_unit_ref===check.supplier_unit_ref);if(idx>=0)verdicts[idx]=check;}
+    }
     if (verdicts.every((v) => v.ready)) await buildProviderPayloads(readyByProvider, context, verdicts);
     if (verdicts.some((v) => !v.ready)) {
       throw fail(409, 'PURCHASE_ORDER_SUBMIT_REFUSED', 'Soumission refusée : préparation fournisseur non prête, la PO reste en brouillon', {
@@ -712,6 +727,12 @@ async function confirmGroupedPurchaseOrder(poId, body = {}, { actor = null, cont
     // A2/A2-bis : vendeur réel structuré, obligatoire à la confirmation d'un achat manuel, même transaction.
     const manualExecutions = (po.trigger_mode !== 'auto' && !allZero)
       ? await buildManualExecutions(client, lines, byId, body, manualProof) : null;
+    if (po.trigger_mode !== 'auto' && !allZero) {
+      const {rows:[supplier]} = await client.query('SELECT id, platform, system_key FROM suppliers WHERE id=$1', [po.supplier_id]);
+      const qualifiedConfirmation = validateQualifiedConfirmation({po,supplier,lines,byId,body,manualExecutions});
+      if (!qualifiedConfirmation.ok) throw fail(409, qualifiedConfirmation.reason,
+        'Achat manuel non conforme aux conditions de la PO. Conserver le justificatif et transmettre le dossier au responsable avant confirmation.');
+    }
     // Réconciliation fournisseur uniquement pour une PO API ; une PO manuelle enregistre la référence/preuve déclarée par le Hub.
     const verifiedRef = (allZero || po.trigger_mode !== 'auto')
       ? supplierOrderId
