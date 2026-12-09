@@ -204,7 +204,8 @@
         const dependencies = ['relay-writer', 'relay-session', 'relay-adapter']
           .map(name => '<script src="/dashboards/v43/relay/' + name + '.js"></script>').join('');
         return decodeModule(source)
-          .replace('</head>', '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>')
+          .replace('</head>', '<link rel="stylesheet" href="/dashboards/canonical/css/operations-workspace.css?v=261209-sav-layout">' +
+            '<link rel="stylesheet" href="/dashboards/v44/bridge/transaction-forms.css"></head>')
           .replace('<script>', '<script src="/dashboards/v44/bridge/r0.js" data-live-relay="true"></script><script>')
           .replace('</body>', '<div id="other-actions"></div>' + dependencies +
             '<script src="/dashboards/canonical/js/primitives.js"></script>' +
