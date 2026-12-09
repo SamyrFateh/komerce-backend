@@ -1,4 +1,4 @@
-name: V44 mobile Chromium visual proof
+name: V44 dashboard Chromium visual and navigation matrix
 on:
   issues:
     types: [opened]
@@ -22,7 +22,7 @@ jobs:
       (github.event.issue.user.login == github.repository_owner &&
       github.event.issue.title == '[staging-op] v44-mobile-readonly'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 45
     env:
       NODE_ENV: test
       KOMERCE_ENV: staging
@@ -41,6 +41,10 @@ jobs:
       E2E_AGENT_TRANSITAIRE_PASSWORD: ${{ secrets.E2E_AGENT_TRANSITAIRE_PASSWORD }}
       E2E_AGENT_RELAIS_EMAIL: ${{ secrets.E2E_AGENT_RELAIS_EMAIL }}
       E2E_AGENT_RELAIS_PASSWORD: ${{ secrets.E2E_AGENT_RELAIS_PASSWORD }}
+      E2E_SOURCING_EMAIL: ${{ secrets.E2E_SOURCING_EMAIL }}
+      E2E_SOURCING_PASSWORD: ${{ secrets.E2E_SOURCING_PASSWORD }}
+      E2E_FINANCE_EMAIL: ${{ secrets.E2E_FINANCE_EMAIL }}
+      E2E_FINANCE_PASSWORD: ${{ secrets.E2E_FINANCE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,17 +65,19 @@ jobs:
           const out = 'v44-mobile-proof';
           fs.mkdirSync(out,{recursive:true});
           const report = {sha:expected, run_id:process.env.GITHUB_RUN_ID, business_actions:false,
-            browser_write_methods_blocked:true, captures:[], failures:[]};
+            browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[]};
           const profiles = [
             ['admin','ADMIN',['orders','hub','shipping','relay']],
             ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
             ['agent_hub','AGENT_HUB',['hub']],
             ['agent_transitaire','AGENT_TRANSITAIRE',['shipping']],
             ['agent_relais','AGENT_RELAIS',['relay']],
+            ['sourcing','SOURCING',['sourcing']],
+            ['finance','FINANCE',['cash']],
           ];
           const expectedDestinations = [
             'pilot','commerce','action','ops','hub','shipping','relay','sourcing','catalog','stock',
-            'orders','clients','eco','cash','markets','users','settings','providers','docs',
+            'orders','clients','eco','cash','markets','users','settings','providers','docs','communications',
           ];
           async function version() {
             const r = await fetch(origin+'/health/version',{signal:AbortSignal.timeout(10000)});
@@ -130,7 +136,7 @@ jobs:
           async function setup(browser,role,key) {
             const email=process.env['E2E_'+key+'_EMAIL'],password=process.env['E2E_'+key+'_PASSWORD'];
             assert.ok(email&&password,'MISSING_FIXTURE_CREDENTIALS');
-            const ctx=await browser.newContext({baseURL:origin,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+            const ctx=await browser.newContext({baseURL:origin,viewport:{width:390,height:844},serviceWorkers:'block',deviceScaleFactor:1});
             const login=await ctx.request.post('/api/auth/login',{data:{email,password},headers:{Origin:origin}});
             assert.equal(login.status(),200,'LOGIN_FAILED');
             const response=await ctx.request.get('/api/market-delegation/session/capabilities');
@@ -142,7 +148,14 @@ jobs:
           async function open(ctx,role) {
             const page=await ctx.newPage();
             page.on('pageerror',()=>report.failures.push({role,code:'PAGE_ERROR'}));
-            await page.route('**/*',async route=>{
+            page.on('response',response=>{
+              const u=new URL(response.url());
+              if(u.origin!==origin || !['document','xhr','fetch','stylesheet','script'].includes(response.request().resourceType()))return;
+              const status=response.status();
+              report.requests.push({role,path:u.pathname,status});
+              if(status>=400)report.failures.push({role,code:'HTTP_ERROR',path:u.pathname,status});
+            });
+            await ctx.route('**/*',async route=>{
               const request=route.request(),url=new URL(request.url());
               if(!['GET','HEAD','OPTIONS'].includes(request.method())) {
                 report.failures.push({role,code:'BROWSER_WRITE_BLOCKED',method:request.method(),path:url.pathname});
@@ -179,9 +192,14 @@ jobs:
             await d.getByRole('button',{name:'Fermer',exact:true}).click();
             return groups;
           }
-          async function select(page,groups,key) {
+          async function select(page,groups,key,mobile=true) {
             const group=groups.find(g=>g.keys.some(k=>k.key===key));
             if(!group)return false;
+            if(!mobile){
+              await page.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:group.label,exact:true}).click();
+              await page.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:group.keys.find(k=>k.key===key).label,exact:true}).click();
+              return true;
+            }
             const d=await menu(page);
             // Identify the canonical group by its own summary, avoiding ambiguous global labels.
             const summaries=d.locator('summary');
@@ -192,6 +210,98 @@ jobs:
             await item.getByRole('button',{name:group.keys.find(k=>k.key===key).label,exact:true}).click();
             await d.waitFor({state:'hidden'});
             return true;
+          }
+          async function inspectSurface(page,role,target,width) {
+            // A rendered heading alone is not evidence of a wired destination.
+            const docs=[];
+            for(const frame of page.frames()){
+              try{
+                if(frame!==page.mainFrame() && !(await (await frame.frameElement()).isVisible()))continue;
+                const data=await frame.evaluate(()=>{
+                  const visible=el=>!!el.getClientRects().length && getComputedStyle(el).visibility!=='hidden' && getComputedStyle(el).display!=='none';
+                  const main=document.querySelector('#main,#app,main')||document.body;
+                  const anchors=[...main.querySelectorAll('a[href]')].filter(visible).map(el=>{
+                    const raw=el.getAttribute('href');
+                    try{
+                      const u=new URL(raw,document.baseURI);
+                      return {path:u.pathname,scheme:u.protocol,sameOrigin:u.origin===new URL(document.baseURI).origin,fragmentOnly:raw.startsWith('#'),hasQuery:!!u.search};
+                    }catch{return {invalid:true};}
+                  });
+                  const controls=[...main.querySelectorAll('form input,form select,form textarea,form button,.v4-form input,.v4-form select,.v4-form button')].filter(visible).map(el=>{
+                    const r=el.getBoundingClientRect();
+                    return {width:Math.round(r.width),height:Math.round(r.height),type:el.type||el.tagName.toLowerCase()};
+                  });
+                  return {path:location.pathname,body:main.innerText.trim().length,
+                    pending:[...main.querySelectorAll('[data-v44-pending],[role=status]')].filter(visible).some(el=>/^(En cours de raccordement|Poste Expéditions indisponible\.|Chargement des expéditions…)$/u.test(el.innerText.trim())),
+                    anchors,controls};
+                });
+                docs.push(data);
+              }catch{report.unproven.push({role,target,width,code:'VISIBLE_FRAME_NOT_INSPECTABLE'});}
+            }
+            const safeHtmlRoutes=new Set(['/admin','/admin/pilotage','/admin/commerce','/admin/operations','/admin/orders','/admin/clients','/admin/action-center','/admin/finance','/admin/workspaces/operations','/admin/workspaces/shipping-customs','/admin/workspaces/catalog','/admin/workspaces/accounting','/admin/workspaces/sourcing','/admin/workspaces/purchasing','/admin/workspaces/pricing','/admin/hub','/admin/relais-live']);
+            for(const doc of docs){
+              if(!doc.body)report.failures.push({role,target,width,code:'EMPTY_VISIBLE_SURFACE',path:doc.path});
+              if(doc.pending)report.failures.push({role,target,width,code:'UNCONNECTED_SURFACE',path:doc.path});
+              if(width<768)for(const control of doc.controls)if(!['checkbox','radio','hidden'].includes(control.type)&&(control.height<44||control.width<44))report.failures.push({role,target,width,code:'FORM_TOUCH_TARGET_TOO_SMALL',path:doc.path,...control});
+              for(const link of doc.anchors){
+                let verdict=link.invalid?'INVALID':'INVENTORIED_NOT_ACTIVATED';
+                if(link.sameOrigin&&!link.hasQuery&&!link.fragmentOnly&&safeHtmlRoutes.has(link.path)){
+                  let proof=report.links.find(r=>r.role===role&&r.path===link.path&&r.verdict==='HTTP_ROUTE_OK');
+                  if(!proof){
+                    const response=await page.request.get(link.path,{maxRedirects:0,timeout:8000});
+                    const status=response.status(),next=response.headers()['location'];
+                    const redirected=next?new URL(next,origin):null;
+                    if(status===200||([301,302,303,307,308].includes(status)&&redirected?.origin===origin&&safeHtmlRoutes.has(redirected.pathname)))proof={status};
+                    else report.failures.push({role,target,width,code:'LINK_HTTP_ERROR',path:link.path,status});
+                  }
+                  if(proof)verdict='HTTP_ROUTE_OK';
+                }
+                report.links.push({role,target,width,frame:doc.path,...link,verdict});
+                if(link.invalid||link.scheme==='javascript:')report.failures.push({role,target,width,code:'INVALID_LINK'});
+              }
+            }
+            return docs;
+          }
+          async function assertDestination(page,role,key,width) {
+            await page.waitForFunction(target=>typeof window.kmNavGroups==='function'&&page===target,key,{timeout:10000});
+            await settle(page);
+            report.navigation.push({role,target:key,width,verdict:'ROUTED'});
+          }
+          async function contextLinks(page,caps,groups,role,source,width,mobile) {
+            // Only the existing navigation contract is invoked; never click arbitrary
+            // buttons, links with undocumented GET semantics or mutation controls.
+            const candidates=[];
+            for(const frame of page.frames()){
+              try{
+                if(frame!==page.mainFrame()&&!(await (await frame.frameElement()).isVisible()))continue;
+                const rows=await frame.locator('[data-km-nav],.km-context-links button[onclick]').evaluateAll(nodes=>nodes
+                  .filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!el.disabled)
+                  .map(el=>({key:el.getAttribute('data-km-nav')||/^changePage\('([a-z]+)'\)$/.exec(el.getAttribute('onclick')||'')?.[1],
+                    hook:el.hasAttribute('data-km-nav')?'data':'context'})).filter(x=>x.key));
+                for(const row of rows)if(!candidates.some(c=>c.key===row.key&&c.hook===row.hook))candidates.push(row);
+              }catch{report.unproven.push({role,source,width,code:'CONTEXT_LINK_INVENTORY_UNAVAILABLE'});}
+            }
+            for(const {key,hook} of candidates){
+              if(!caps.destinations.includes(key)){report.failures.push({role,source,width,key,code:'UNAUTHORIZED_VISIBLE_CONTEXT_LINK'});continue;}
+              if(key===source)continue;
+              try{
+                const selector=hook==='data'?'[data-km-nav="'+key+'"]':'.km-context-links button[onclick="changePage(\''+key+'\')"]';
+                let link=null;
+                for(const frame of page.frames()){
+                  if(frame!==page.mainFrame()&&!(await (await frame.frameElement()).isVisible()))continue;
+                  const match=frame.locator(selector+':visible').first();
+                  if(await match.count()){link=match;break;}
+                }
+                if(!link)throw Error('CONTEXT_LINK_DISAPPEARED');
+                await link.click({timeout:5000});
+                await assertDestination(page,role,key,width);
+                report.links.push({role,source,target:key,width,hook,verdict:'CLICK_ROUTED'});
+              }catch{report.failures.push({role,source,width,key,code:'CONTEXT_LINK_FAILED'});}
+              finally{
+                if(!(await select(page,groups,source,mobile)))throw Error('SOURCE_RETURN_MISSING');
+                await assertDestination(page,role,source,width);
+              }
+            }
           }
           (async()=>{
             assert.match(expected, /^[0-9a-f]{40}$/, 'EXPECTED_EXACT_STAGING_SHA');
@@ -214,35 +324,32 @@ jobs:
                       await market.locator('option[value="KM"]:not([disabled])').count()) {
                     await market.selectOption('KM');
                   }
-                  const inventory = role==='admin'
-                    ? [...new Set([...targets,...groups.flatMap(group=>group.keys.map(item=>item.key))])]
-                    : targets;
-                  for(const target of inventory) {
-                    if(!(await select(page,groups,target))) {
-                      report.failures.push({role,target,code:'EXPECTED_DESTINATION_MISSING'});
-                      continue;
+                  const inventory=[...new Set([...targets,...groups.flatMap(group=>group.keys.map(item=>item.key))])];
+                  for(const width of [390,900,1440]){
+                    const mobile=width<768;
+                    await page.setViewportSize({width,height:mobile?844:900});
+                    await page.locator(mobile?'.km-mobile-bar':'nav[aria-label="Navigation principale"]').waitFor({state:'visible',timeout:12000});
+                    for(const target of inventory){
+                      const name=role+'-'+width+'-'+target;
+                      try{
+                        const requestStart=report.requests.length;
+                        if(!(await select(page,groups,target,mobile)))throw Error('EXPECTED_DESTINATION_MISSING');
+                        await assertDestination(page,role,target,width);
+                        if(role==='agent_hub'&&target==='hub'||role==='agent_relais'&&target==='relay'){
+                          const post=page.frameLocator('iframe[data-v44-mobile-post="'+target+'"]');
+                          await post.locator('#app').filter({hasText:/\S/}).waitFor({state:'visible',timeout:12000});
+                        }
+                        await capture(page,name,{role,mobile,destination:target,width});
+                        const docs=await inspectSurface(page,role,target,width);
+                        const entry=report.captures[report.captures.length-1];
+                        entry.surfaces=docs;
+                        entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
+                        if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
+                        await contextLinks(page,caps,groups,role,target,width,mobile);
+                        console.log('[CAPTURE] '+name);
+                      }catch(e){report.failures.push({role,target,width,code:'DESTINATION_PROOF_FAILED',message:String(e.message).slice(0,160)});console.log('[ROUGE] '+name);}
                     }
-                    if (role === 'agent_hub' && target === 'hub' || role === 'agent_relais' && target === 'relay') {
-                      const post = page.frameLocator('iframe[data-v44-mobile-post="'+target+'"]');
-                      const body = target === 'relay' ? post.getByRole('button',{name:'Scanner une étiquette',exact:true}) : post.locator('#app').filter({hasText:/\S/});
-                      try {
-                        await body.waitFor({state:'visible',timeout:12000});
-                      } catch {
-                        report.failures.push({role,target,code:'OPERATIONAL_POST_NOT_READY'});
-                      }
-                    }
-                    await capture(page,role+'-390-'+target,{role,mobile:true,destination:target});
-                  }
-                  if(role==='admin') {
-                    for(const width of [360,430,768,1024,1440]) {
-                      await page.setViewportSize({width,height:width>=768?900:844});
-                      await capture(page,role+'-'+width+'-resize',{role,mobile:width<768});
-                    }
-                    const desktop=await browser.newContext({baseURL:origin,viewport:{width:1440,height:900},storageState:await ctx.storageState()});
-                    try {
-                      const desk=await open(desktop,role);
-                      await capture(desk,role+'-1440-desktop',{role,mobile:false});
-                    } finally {await desktop.close();}
+                    await version();
                   }
                 } catch(e) {report.failures.push({role,code:'ROLE_PROOF_FAILED',message:String(e.message).slice(0,240)});}
                 finally {if(ctx)await ctx.close();}
@@ -250,6 +357,8 @@ jobs:
               }
             } finally {await browser.close();}
             const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
+            for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.captures.some(item=>item.role==='admin'&&item.destination===key&&item.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_MISSING'});
+            report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
             report.coverage = {
               captured:[...captured].sort(),
               missing:expectedDestinations.filter(key=>!captured.has(key)),
