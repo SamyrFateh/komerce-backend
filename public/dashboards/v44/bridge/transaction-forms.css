@@ -127,3 +127,62 @@
   box-sizing: border-box;
   max-width: 100%;
 }
+
+/* Embedded physical posts: keep scan controls in the document flow.
+ * The dock is a fallback only when the inline scanner can be used. */
+html[data-v44-physical-post] #app .scannerbar.scanner-compact {
+  position: static;
+  z-index: auto;
+  box-shadow: none;
+}
+html[data-v44-physical-post] #app .scannerbar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+html[data-v44-physical-post] #app .scannerbar .scanner-input {
+  min-width: 0;
+  flex: 1 1 12rem;
+  max-width: 100%;
+}
+html[data-v44-physical-post] #scanDock {
+  position: static;
+  inset: auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  margin: 12px auto;
+  box-shadow: none;
+}
+html[data-v44-physical-post] body:has(#app .scannerbar:not([hidden]) [data-do="phone-toggle"]:not([disabled])) #scanDock {
+  display: none;
+}
+html[data-v44-physical-post] #app .board.v21board {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+html[data-v44-physical-post] #app :is(.v21po-right, .v21facet, .dispatch-panel, .table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-v44-physical-post] #app .table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+[data-v44-transaction-forms] [data-carrier-box] > .v44-proof-event {
+  display: grid;
+  gap: 4px;
+  border-left: 2px solid var(--km-color-line, #dfe5ec);
+  padding: 8px 12px;
+  margin-top: 8px;
+  color: var(--km-color-muted, #68788a);
+  font-size: var(--km-font-12, 12px);
+}
+[data-v44-transaction-forms] .v44-proof-event > strong {
+  color: var(--km-color-ink, #182336);
+  font-size: var(--km-font-13, 13px);
+}
