@@ -555,3 +555,35 @@ describe('GET /api/products/:id/detail', () => {
     expect(response.body).toEqual({ error: 'DB indisponible', code: 'DB_DOWN' });
   });
 });
+
+
+test('la fiche acheteur accepte une preuve staging uniquement sur un candidat TEST local prouvé par SQL', () => {
+  const local = {
+    NODE_ENV: 'test', KOMERCE_ENV: 'test', KOMERCE_LOCAL_VISUAL_REPLAY: '1',
+    KOMERCE_DISABLE_CRONS: 'true', KOMERCE_SKIP_STARTUP_MIGRATIONS: 'true',
+    KOMERCE_SKIP_BOOT_ENSURE: 'true',
+    DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_example_test',
+    FRONTEND_URL: 'http://127.0.0.1:3917',
+  };
+  const media = {
+    id: 'media-1', source_media_id: 'CJ-1', url: 'https://supplier.example/1.jpg',
+    role: 'PRODUCT', option_values: { taille: 'M' },
+    review_source_media_id: 'CJ-1', review_source_url: 'https://supplier.example/1.jpg',
+    review_option_values: { taille: 'M' }, text_presence: 'NONE',
+    reviewed_by: 'automation:github-actions:42919260151:00000000-0000-0000-0000-000000000003',
+    reviewed_at: '2026-11-10T20:00:00Z',
+  };
+  const saved = process.env;
+  try {
+    process.env = { ...local };
+    expect(_buildCanonicalMedia([media], true)).toBeNull();
+    const proven = { ...media, local_visual_replay_eligible: true };
+    expect(_buildCanonicalMedia([proven], true)).toMatchObject([{ url: media.url }]);
+    expect(JSON.stringify(_buildCanonicalMedia([proven], true))).not.toContain('automation:github-actions');
+    expect(_buildCanonicalMedia([{ ...proven, review_source_url: media.url + '?changed' }], true)).toBeNull();
+    process.env = { ...local, NODE_ENV: 'production', KOMERCE_ENV: 'production' };
+    expect(_buildCanonicalMedia([proven], true)).toBeNull();
+    process.env = { ...local, KOMERCE_LOCAL_VISUAL_REPLAY: '0' };
+    expect(_buildCanonicalMedia([proven], true)).toBeNull();
+  } finally { process.env = saved; }
+});
