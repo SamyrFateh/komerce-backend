@@ -13,7 +13,7 @@ jest.mock('../../utils/logger', () => {
   return { child: mk, forModule: mk, info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 });
 
-jest.mock('../../services/purchasing-retry-service', () => ({ recordFailure: jest.fn(async () => ({})), recordSuccess: jest.fn(async () => {}) }));
+jest.mock('../../services/purchasing-retry-service', () => ({ hasRetryState: jest.fn(async () => false), recordFailure: jest.fn(async () => ({})), recordSuccess: jest.fn(async () => {}) }));
 
 const db = require('../../db');
 const retry = require('../../services/purchasing-retry-service');
@@ -191,6 +191,34 @@ describe('purchasing-trigger-service — triggerPurchasing (modèle unique : lig
     // Lot B : l'echec alimente l'etat de relance, l'article en erreur n'est pas "settled".
     expect(retry.recordFailure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ orderId: 'o1', itemId: itemWithId.id, error: expect.objectContaining({ message: 'boom' }) }));
     expect(retry.recordSuccess).not.toHaveBeenCalled();
+  });
+
+  it('Lot B : un article deja en relance ne recree pas purchasing_po_creation_failed, mais l\'etat est mis a jour', async () => {
+    retry.hasRetryState.mockResolvedValueOnce(true);
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [] },
+      { error: new Error('boom') },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    const result = await triggerPurchasing('o1');
+    expect(result.purchase_orders[0]).toMatchObject({ status: 'error' });
+    expect(client.calls.some((sql) => /INSERT INTO alerts/i.test(String(sql)))).toBe(false);
+    expect(retry.recordFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lot B : premier echec (sans etat) : l\'alerte est creee comme avant', async () => {
+    db.query.mockResolvedValueOnce({ rows: [order] }).mockResolvedValueOnce({ rows: [itemWithId] });
+    const client = makeClient([
+      { rows: [supplierRow()] },
+      { rows: [] },
+      { error: new Error('boom') },
+      { rows: [] },
+    ]);
+    db.getClient.mockResolvedValue(client);
+    await triggerPurchasing('o1');
+    expect(client.calls.some((sql) => /INSERT INTO alerts/i.test(String(sql)))).toBe(true);
   });
 
   it('Lot B : un article couvert (rejeu) efface son etat de relance', async () => {

@@ -117,6 +117,12 @@ async function recordFailure(client, { orderId, itemId, productId, error }, deps
   return { outcome, attempts, deadline, nextRetryAt };
 }
 
+/** Vrai si l'article a deja un etat de relance (donc deja alerte au premier echec). */
+async function hasRetryState(client, itemId) {
+  const { rows } = await client.query('SELECT 1 FROM purchasing_retry_state WHERE order_item_id = $1', [itemId]);
+  return rows.length > 0;
+}
+
 /** L'article est couvert : plus de relance a suivre. */
 async function recordSuccess(client, itemId) {
   await client.query('DELETE FROM purchasing_retry_state WHERE order_item_id = $1', [itemId]);
@@ -213,4 +219,4 @@ async function runDueRetries(overrides = {}) {
   return out;
 }
 
-module.exports = { recordFailure, recordSuccess, runDueRetries, refreshDeadlines, nextRetryDelayMs, computeDeadline, MAX_RETRY_WINDOW_MS, BLOCKED_AFTER_MS };
+module.exports = { hasRetryState, recordFailure, recordSuccess, runDueRetries, refreshDeadlines, nextRetryDelayMs, computeDeadline, MAX_RETRY_WINDOW_MS, BLOCKED_AFTER_MS };

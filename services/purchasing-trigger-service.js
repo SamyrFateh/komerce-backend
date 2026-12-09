@@ -32,7 +32,7 @@ const {
 } = require('./purchase-line-snapshot');
 const { resolveSupplierSource, SOURCE_STATUS } = require('./supplier-source-resolution');
 const { shared: { assertCommercialPurchaseItem, commercialRead } } = require('./purchasing-grouped-service');
-const { recordFailure, recordSuccess } = require('./purchasing-retry-service');
+const { hasRetryState, recordFailure, recordSuccess } = require('./purchasing-retry-service');
 const log = require('../utils/logger').child({ module: 'purchasing-trigger' });
 
 async function notifyAdminNoSupplier(order, item) {
@@ -71,7 +71,16 @@ async function loadSupplierMapping(client, item, exactSku) {
 async function alertItemFailure(client, orderId, item, savepointIdx, itemErr) {
   await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}`).catch(() => {});
   log.error({ err: itemErr, order_id: orderId, product_id: item.product_id, sku_id: item.sku_id || null }, '[PURCHASING] Erreur création ligne achat');
+  // Lot B : une relance qui echoue ne recree pas l'alerte (une seule au premier echec).
+  let alreadyAlerted = false;
   try {
+    await client.query(`SAVEPOINT po_item_${savepointIdx}_known`);
+    alreadyAlerted = await hasRetryState(client, item.id);
+    await client.query(`RELEASE SAVEPOINT po_item_${savepointIdx}_known`);
+  } catch (_) {
+    await client.query(`ROLLBACK TO SAVEPOINT po_item_${savepointIdx}_known`).catch(() => {});
+  }
+  if (!alreadyAlerted) try {
     await client.query(`SAVEPOINT po_item_${savepointIdx}_alert`);
     await createAlert(client, {
       type: 'purchasing_po_creation_failed', entityType: 'order', entityId: orderId, severity: 'medium',

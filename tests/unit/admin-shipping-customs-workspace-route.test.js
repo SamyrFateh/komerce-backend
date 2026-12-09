@@ -452,19 +452,20 @@ describe('Hub central : transit sans membership sur marché ACTIF (doctrine #343
     expect((await request(app()).post(`${base}/KM/international/INT-1/transition`).send({ to_stage: 'forwarder_received', proof_ref: 'P' })).status).toBe(200);
     expect((await request(app()).post(`${base}/KM/international/INT-1/tracking`).send({ proof_ref: 'P', tracking_reference: 'T' })).status).toBe(200);
   });
-  test('depart previsionnel : agent_hub et admin autorises, agent_transitaire refuse (403), service non appele', async () => {
+  test('depart previsionnel : admin ou hub.supervise prouve ; agent_hub sans hub.supervise et transitaire refuses (403)', async () => {
     mockJourneyPlannedDeparture.mockResolvedValue({ reference: 'INT-1', planned_departure_at: null });
-    for (const role of ['agent_hub', 'admin']) {
-      mockUserRole = role;
-      mockGrantedMarketCodes = new Set(['CM']);
-      const r = await request(app()).post(`${base}/${role === 'admin' ? 'CM' : 'KM'}/international/INT-1/planned-departure`).send({ planned_departure_at: null });
-      expect(r.status).toBe(200);
-    }
+    const post = (code) => request(app()).post(`${base}/${code}/international/INT-1/planned-departure`).send({ planned_departure_at: null });
+    mockUserRole = 'admin'; mockGrantedMarketCodes = new Set(['CM']);
+    expect((await post('CM')).status).toBe(200);
+    mockUserRole = 'agent_hub'; mockSuperviseMarketCodes = new Set(['CM']);
+    expect((await post('CM')).status).toBe(200);
     expect(mockJourneyPlannedDeparture).toHaveBeenCalledTimes(2);
-    expect(mockJourneyPlannedDeparture).toHaveBeenCalledWith(expect.objectContaining({ code: 'KM' }), expect.objectContaining({ role: 'agent_hub' }), 'INT-1', { planned_departure_at: null });
+    expect(mockJourneyPlannedDeparture).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'CM' }), expect.objectContaining({ role: 'agent_hub' }), 'INT-1', { planned_departure_at: null });
     mockJourneyPlannedDeparture.mockClear();
+    mockSuperviseMarketCodes = new Set();
+    expect((await post('CM')).status).toBe(403);
     mockUserRole = 'agent_transitaire';
-    expect((await request(app()).post(`${base}/KM/international/INT-1/planned-departure`).send({ planned_departure_at: null })).status).toBe(403);
+    expect((await post('CM')).status).toBe(403);
     expect(mockJourneyPlannedDeparture).not.toHaveBeenCalled();
   });
   test.each(['agent_hub', 'agent_transitaire'])('%s : aucun droit douane/couts/cloture ajoute', async role => {

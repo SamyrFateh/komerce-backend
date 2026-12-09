@@ -11,7 +11,7 @@ jest.mock('../../utils/logger', () => {
   return { child: mk };
 });
 
-const { recordFailure, recordSuccess, runDueRetries, nextRetryDelayMs, computeDeadline, MAX_RETRY_WINDOW_MS, BLOCKED_AFTER_MS } = require('../../services/purchasing-retry-service');
+const { hasRetryState, recordFailure, recordSuccess, runDueRetries, nextRetryDelayMs, computeDeadline, MAX_RETRY_WINDOW_MS, BLOCKED_AFTER_MS } = require('../../services/purchasing-retry-service');
 
 const H = 3600000;
 const T0 = new Date('2026-12-10T08:00:00Z');
@@ -74,6 +74,13 @@ describe('recordFailure', () => {
     const c = { query: jest.fn(async () => ({ rows: [] })) };
     await recordSuccess(c, 'i1');
     expect(sqlOf(c.query.mock.calls[0])).toMatch(/^DELETE FROM purchasing_retry_state/);
+  });
+});
+
+describe('hasRetryState', () => {
+  test('vrai si une ligne existe, faux sinon', async () => {
+    expect(await hasRetryState({ query: jest.fn(async () => ({ rows: [{ '?column?': 1 }] })) }, 'i1')).toBe(true);
+    expect(await hasRetryState({ query: jest.fn(async () => ({ rows: [] })) }, 'i1')).toBe(false);
   });
 });
 

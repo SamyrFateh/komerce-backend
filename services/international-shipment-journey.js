@@ -211,7 +211,7 @@ async function updateTracking(market,actor,reference,body={},database=db){
 }
 // Depart previsionnel (Direction Hub / admin) : modifiable tant que le dossier est hub_ready, date future, change trace en evenement.
 async function setPlannedDeparture(market,actor,reference,body={},database=db,now=()=>new Date()){
-  marketOk(market);actorOk(actor,['admin','agent_hub']);
+  marketOk(market);actorOk(actor,['admin','agent_hub','market_operator']);
   const raw=body.planned_departure_at;
   if(raw===undefined)fail(400,'JOURNEY_PLANNED_DEPARTURE_REQUIRED','Date de départ prévue requise (null pour effacer)');
   let next=null;
