@@ -21,7 +21,7 @@
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
     "graphNodes": 2293,
-    "edges": 11470,
+    "edges": 11472,
     "dbTables": 277,
     "doctrines": 917,
     "impactAreas": 215,
@@ -15405,7 +15405,9 @@
       "outputs": [],
       "depends": [],
       "usedBy": [],
-      "dbRead": [],
+      "dbRead": [
+        "sourcing_candidates"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "dbTxn": [],
@@ -28188,7 +28190,8 @@
         "orders",
         "order_delivery_waves",
         "relais",
-        "recipients"
+        "recipients",
+        "e2e_test_accounts"
       ],
       "dbWrite": [
         "order_delivery_waves"
@@ -73758,6 +73761,12 @@
     },
     {
       "from": "services/catalog-media-visual-fr-proof.js",
+      "to": "db:sourcing_candidates",
+      "type": "db-read",
+      "label": "sourcing_candidates"
+    },
+    {
+      "from": "services/catalog-media-visual-fr-proof.js",
       "to": "impact:catalog",
       "type": "impact",
       "label": "catalog"
@@ -96017,6 +96026,12 @@
       "to": "db:recipients",
       "type": "db-read",
       "label": "recipients"
+    },
+    {
+      "from": "services/order-delivery-wave-service.js",
+      "to": "db:e2e_test_accounts",
+      "type": "db-read",
+      "label": "e2e_test_accounts"
     },
     {
       "from": "services/order-delivery-wave-service.js",
@@ -135157,7 +135172,9 @@
       "directDependsOn": [],
       "directUsedBy": [],
       "ownedFiles": [],
-      "dbRead": [],
+      "dbRead": [
+        "sourcing_candidates"
+      ],
       "dbWrite": [],
       "dbWriteVia": [],
       "doctrines": [],
@@ -135167,6 +135184,7 @@
       ],
       "mustCheck": [
         "catalog",
+        "db:sourcing_candidates",
         "impact:catalog",
         "impact:sourcing"
       ]
@@ -148342,7 +148360,8 @@
         "orders",
         "order_delivery_waves",
         "relais",
-        "recipients"
+        "recipients",
+        "e2e_test_accounts"
       ],
       "dbWrite": [
         "order_delivery_waves"
@@ -148370,6 +148389,7 @@
         "G6"
       ],
       "mustCheck": [
+        "db:e2e_test_accounts",
         "db:order_delivery_waves",
         "db:orders",
         "db:recipients",

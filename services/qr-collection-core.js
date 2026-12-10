@@ -445,14 +445,7 @@ async function resolveScannedUnit(client, session, scan) {
   // Réservé aux SKU SANS aucun code physique (sinon l'un de ces codes reste exigé) ; le code de retrait du client reste exigé à l'ouverture de la session.
   const candidates = units.filter(u => u.fulfillment_source === 'LOCAL_STOCK' && u.remaining > 0);
   if (!candidates.length) return null;
-  const { rows: byParcel } = await client.query(
-    `SELECT DISTINCT pi.order_item_id FROM parcels p
-       JOIN parcel_items pi ON pi.parcel_id = p.id AND pi.qty_received > pi.qty_collected
-      WHERE UPPER(BTRIM(p.reference)) = $2 AND p.cancelled_at IS NULL AND p.status = 'available'
-        AND pi.order_item_id = ANY($1::uuid[])
-        AND NOT EXISTS (SELECT 1 FROM product_sku_physical_codes c
-                         JOIN order_items oi ON oi.sku_id = c.product_sku_id WHERE oi.id = pi.order_item_id)`,
-    [candidates.map(u => u.order_item_id), scan]);
+  const byParcel = await localParcelOrderItems(client, candidates.map(u => u.order_item_id), scan);
   const ok = new Set(byParcel.map(r => String(r.order_item_id)));
   const local = candidates.find(u => ok.has(String(u.order_item_id)));
   return local ? { unit: local, labelId: null } : null;
@@ -522,6 +515,19 @@ async function cancelClientPickupSession({ client, sessionId, agent }) {
   await client.query(`UPDATE pickup_client_sessions SET status='CANCELLED', closed_at=now() WHERE id=$1`, [session.id]);
   await client.query(`DELETE FROM pickup_client_session_items WHERE session_id=$1`, [session.id]); // no handover recorded
   return { sessionId: session.id, cancelled: true };
+}
+
+// Articles de stock local portés par le colis de référence `scan` (colis disponible, non annulé, unités restantes), sans aucun code physique SKU.
+async function localParcelOrderItems(client, orderItemIds, scan) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT pi.order_item_id FROM parcels p
+       JOIN parcel_items pi ON pi.parcel_id = p.id AND pi.qty_received > pi.qty_collected
+      WHERE UPPER(BTRIM(p.reference)) = $2 AND p.cancelled_at IS NULL AND p.status = 'available'
+        AND pi.order_item_id = ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM product_sku_physical_codes c
+                         JOIN order_items oi ON oi.sku_id = c.product_sku_id WHERE oi.id = pi.order_item_id)`,
+    [orderItemIds, scan]);
+  return rows;
 }
 
 module.exports = {
