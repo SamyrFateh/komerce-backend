@@ -28,6 +28,10 @@ jest.mock('../../middleware/require-sourcing-global-authority', () => ({
   },
 }));
 
+const mockOptions = jest.fn();
+jest.mock('../../services/sourcing-human-supplier-qualification-read', () => ({
+  readQualificationOptions: (...a) => mockOptions(...a),
+}));
 const mockQualify = jest.fn();
 jest.mock('../../services/sourcing-human-supplier-qualification', () => ({
   qualifyHumanSupplierUnit: (...a) => mockQualify(...a),
@@ -572,5 +576,15 @@ describe('POST /human-supplier-qualifications', () => {
   test('champ interne refusé (ex. product_id)', async () => {
     const res = await request(app()).post(url).field('product_id', 'x');
     expect(res.status).toBe(400);
+  });
+  test('GET options : droit absent 403 ; sinon relit côté serveur avec le fournisseur demandé', async () => {
+    mockSourcingAllowed = false;
+    expect((await request(app()).get(url + '/options')).status).toBe(403);
+    expect(mockOptions).not.toHaveBeenCalled();
+    mockSourcingAllowed = true;
+    mockOptions.mockResolvedValue({ scope: 'human_supplier_qualification', suppliers: [], units: [] });
+    const res = await request(app()).get(url + '/options?supplier_id=abc');
+    expect(res.status).toBe(200);
+    expect(mockOptions).toHaveBeenCalledWith({ supplier_id: 'abc' });
   });
 });
