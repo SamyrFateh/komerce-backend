@@ -67,7 +67,7 @@ const widths=rawWidths.length?allWidths.filter(n=>rawWidths.includes(String(n)))
 const out = local ? 'lab-artifacts/v44-mobile-ux-'+new Date().toISOString().replace(/[:.]/g,'-') : 'v44-mobile-proof';
 fs.mkdirSync(out,{recursive:true});
 const report = {sha:expected, environment:local?'local':'staging', run_id:process.env.GITHUB_RUN_ID, business_actions:false,
-  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[],orderReturns:[],terrain:[]};
+  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[],orderReturns:[],terrain:[],support:[]};
 const allProfiles = [
   ['admin','ADMIN',['orders','hub','shipping','relay']],
   ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
@@ -277,6 +277,52 @@ async function transportMobileProof(page,role,width) {
   assert.ok(await scan.locator('[data-w="boxScan"]').isVisible(),'TRANSPORT_NATIVE_GESTURE_MISSING');
   report.terrain.push({role,width,target:'shipping',verdict:'PASS',proof:'JUMP_TO_NATIVE_SCAN_NO_WRITE'});
   await page.evaluate(()=>window.scrollTo(0,0));
+}
+
+
+async function supportMobileProof(page,role,target,width) {
+  const item={role,target,width,verdict:'NOT_PROVEN'};
+  report.support.push(item);
+  if(target==='pilot'){
+    const frame=page.frameLocator('[data-v44-workspace="pilot"] iframe');
+    const metrics=frame.locator('.v4-pilot > .grid > button[data-km-metric]');
+    if(!await metrics.count()){item.reason='PILOT_PRIORITY_NOT_AVAILABLE';return;}
+    const rows=await metrics.evaluateAll(nodes=>nodes.map(el=>{
+      const r=el.getBoundingClientRect();
+      return {x:r.x,y:r.y,width:r.width,height:r.height,hasLabel:!!el.querySelector('.label')?.textContent.trim(),
+        hasValue:!!el.querySelector('.value')?.textContent.trim(),hasSource:!!el.querySelector('.muted')?.textContent.trim()};
+    }));
+    assert.ok(rows.every(row=>row.hasLabel&&row.hasValue&&row.hasSource&&row.height>=44),'PILOT_METRIC_INCOMPLETE');
+    assert.ok(rows.every((row,i)=>i===0||row.y>=rows[i-1].y+rows[i-1].height-2),'PILOT_PRIORITY_NOT_VERTICAL');
+    item.metrics=rows.length;
+  }else if(target==='cash'){
+    const frame=page.frameLocator('[data-v44-workspace="cash"] iframe');
+    const select=frame.getByRole('combobox',{name:'Rubrique financière',exact:true});
+    if(!await select.isVisible()){item.reason='FINANCE_NORMAL_TABS_NOT_AVAILABLE';return;}
+    const match=await select.evaluate(el=>{
+      const tabs=el.closest('[data-v44-finance-tabs]').nextElementSibling;
+      const native=[...tabs.querySelectorAll('button[data-tab]')];
+      return native.length===el.options.length&&native.every((b,i)=>b.dataset.tab===el.options[i].value&&
+        b.textContent.trim()===el.options[i].textContent.trim()&&b.classList.contains('on')===el.options[i].selected);
+    });
+    assert.ok(match,'FINANCE_TAB_PROJECTION_MISMATCH');
+    item.options=await select.locator('option').count();
+  }else if(target==='sourcing'){
+    const shell=page.locator('main [data-v44-sourcing]');
+    if(!await shell.isVisible()){item.reason='SOURCING_READER_NOT_AVAILABLE';return;}
+    const sources=shell.locator('.sl-source-grid > section.sl-source');
+    const list=shell.locator('table[data-v44-flat-list]');
+    if(await sources.count()){
+      const rows=await sources.evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
+      assert.ok(rows.every((row,i)=>i===0||row.y>=rows[i-1].y+rows[i-1].h-2),'SOURCING_SOURCES_NOT_VERTICAL');
+      item.sources=rows.length;
+    }else if(await list.count()){
+      item.lists=await list.count();
+    }else{
+      item.reason='NO_POPULATED_SOURCE_OR_CANDIDATE_LIST';return;
+    }
+  }else{item.reason='NOT_A_SUPPORT_SURFACE';return;}
+  item.verdict='PASS';
 }
 
 async function setup(browser,role,key) {
@@ -541,6 +587,7 @@ async function contextLinks(page,caps,groups,role,source,width,mobile) {
               if(local&&mobile&&target==='orders')await orderReturnProof(page,role,width);
               if(local&&mobile&&target==='relay'&&role==='agent_relais')await relayMobileProof(page,role,width);
               if(local&&mobile&&target==='shipping'&&role==='agent_transitaire')await transportMobileProof(page,role,width);
+              if(local&&mobile&&['pilot','cash','sourcing'].includes(target))await supportMobileProof(page,role,target,width);
               entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
               if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
               await contextLinks(page,caps,groups,role,target,width,mobile);
@@ -559,6 +606,7 @@ async function contextLinks(page,caps,groups,role,source,width,mobile) {
   const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
   for(const cell of report.expectedCells)if(!report.captures.some(item=>item.role===cell.role&&item.destination===cell.target&&item.width===cell.width))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
   if(report.scope.requested.includes('admin'))for(const key of expectedDestinations)for(const width of widths)if(!report.expectedCells.some(cell=>cell.role==='admin'&&cell.target===key&&cell.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_NOT_IN_INVENTORY'});
+  for(const entry of report.support)if(entry.verdict!=='PASS')report.unproven.push({role:entry.role,target:entry.target,width:entry.width,code:entry.reason||'SUPPORT_PRESENTATION_NOT_PROVEN'});
   report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
   report.coverage = {
     captured:[...captured].sort(),
