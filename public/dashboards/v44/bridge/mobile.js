@@ -75,12 +75,19 @@
       ['overview','passages'].includes(new URLSearchParams(search).get('v44_tab'));
   }
   const embeddedSourcingCss = `
-    #main > .sl-root > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) { display:none; }
-    #main > .sl-root > nav.tabs[aria-label="Rubriques Sourcing"] { display:none; }
+    /* Compact moves the reader's tabs INTO the heading after render.
+       Hide only duplicated copy and that exact navigation, never the header
+       as a whole when it contains unique context, actions or return controls. */
+    #main > .sl-root > .heading > div:has(> h1) > :is(h1,.sub):not(:has(button,a[href],input,select,textarea,[role=button])) { display:none; }
+    #main > .sl-root > nav.tabs[aria-label="Rubriques Sourcing"],
+    #main > .sl-root > .heading > nav.tabs[aria-label="Rubriques Sourcing"] { display:none; }
+    #main > .sl-root > .heading:not(:has(:is(button,a[href],input,select,textarea,[role=button],.pill):not(nav.tabs[aria-label="Rubriques Sourcing"] *))) {
+      min-height:0; margin:0; padding:0; gap:0;
+    }
   `;
   // Some canonical action panels are appended after main, not inside it.
   // Limit the mobile adapter to known reader roots; never wrap shell/nav tables.
-  const tableScopeSelector = 'main table, #app table, #other-actions table, #rm-client-case table';
+  const tableScopeSelector = 'main table, #app table, #other-actions table, #rm-client-case table, #rm-pricing-actions table, #rm-structure-actions table';
   const componentCss = `
 @media (max-width:767px) {
   html.km-mobile-components :is(main, #app) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
@@ -154,11 +161,11 @@
   }
   html.km-mobile-components :is(main, #app) :is(.table,table) { max-width:100%; }
   /* Preserve table semantics, every column and native row actions; scroll complex tables locally. */
-  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll {
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case, #rm-pricing-actions, #rm-structure-actions) .km-mobile-table-scroll {
     max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
   }
-  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll > table { width:100%; }
-  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case, #rm-pricing-actions, #rm-structure-actions) .km-mobile-table-scroll > table { width:100%; }
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case, #rm-pricing-actions, #rm-structure-actions) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
     min-width:34rem;
     overflow-wrap:normal;
     word-break:normal;
@@ -186,6 +193,30 @@
   }
   html.km-mobile-components :is(#other-actions,#rm-client-case) :is(button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea) {
     min-height:44px; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  /* ECO injects two authorized action readers as siblings of main. The
+     overview fit can be correct while these intrinsic-width forms/tables
+     enlarge the entire document. Give the same mobile geometry to both. */
+  html.km-mobile-components body > :is(#rm-pricing-actions,#rm-structure-actions) {
+    box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+    padding-inline:var(--km-space-md,12px); overflow-wrap:anywhere;
+  }
+  html.km-mobile-components body > :is(#rm-pricing-actions,#rm-structure-actions):empty { padding:0; }
+  html.km-mobile-components :is(#rm-pricing-actions,#rm-structure-actions) :is(.panel,section,form,label,fieldset,[data-rm-out]) {
+    box-sizing:border-box; min-width:0; max-width:100%;
+  }
+  html.km-mobile-components :is(#rm-pricing-actions,#rm-structure-actions) form:not([hidden]) {
+    display:grid; grid-template-columns:minmax(0,1fr);
+    gap:var(--km-space-sm,8px); align-items:start;
+  }
+  html.km-mobile-components :is(#rm-pricing-actions,#rm-structure-actions) form label {
+    min-width:0; width:100%; max-width:100%; overflow-wrap:anywhere;
+  }
+  html.km-mobile-components :is(#rm-pricing-actions,#rm-structure-actions) :is(select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea) {
+    box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px;
+  }
+  html.km-mobile-components :is(#rm-pricing-actions,#rm-structure-actions) button {
+    box-sizing:border-box; min-width:0; max-width:100%; min-height:44px; white-space:normal;
   }
   /* ECO is a reader with its own grid and value rows. Shrink the content,
      not the amounts or their semantics; wide tables still scroll locally. */
@@ -227,6 +258,11 @@
   const css = `
 /* D2: suppress only text already visible verbatim in the active reader. */
 body > main#main > .heading [data-v44-duplicate-copy] { display:none; }
+/* Keep the distinct market context visible until the scope contract is
+ * qualified; only remove unused heading height on the compact Ops shell. */
+body > main#main:has(> [data-v44-workspace="ops"]) > .heading:has([data-v44-duplicate-copy]) {
+  min-height:0; padding-block:var(--km-space-xs,4px); margin-block-end:var(--km-space-sm,8px);
+}
 /* Only suppress a redundant, non-interactive shell heading after the live
  * iframe has rendered its own heading. Keep reader controls and scope labels. */
 body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) {
