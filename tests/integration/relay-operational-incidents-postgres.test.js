@@ -143,4 +143,27 @@ if (!process.env.DATABASE_URL) {
     expect(later.incidents.map(x=>x.id)).not.toContain(localA);
   });
 
+  test('suivi #5795 : SQL réel, commande avant achat et cloisonnement de la révélation auditable',async()=>{
+    const actorId=id(),buyerId=id(),orderId=id(),productId=id(),itemId=id();
+    await db.query("INSERT INTO users(id,full_name,email,password_hash,role,relais_id) VALUES($1,$2,$3,'x','agent_relais',$4)",
+      [actorId,tag+' Agent',tag.toLowerCase()+'-agent@komerce.test',relayA]);
+    await db.query("INSERT INTO users(id,full_name,email,password_hash,role) VALUES($1,$2,$3,'x','client')",
+      [buyerId,tag+' Client Privé',tag.toLowerCase()+'-client@komerce.test']);
+    await db.query('INSERT INTO products(id,name,price_kmf,stock) VALUES($1,$2,1000,10)',[productId,tag+' Article suivi']);
+    await db.query("INSERT INTO orders(id,reference,relais_id,market_id,user_id,status,total_kmf,payment_status,payment_mode) VALUES($1,$2,$3,$4,$5,'pending',2000,'pending','cash_relais')",[orderId,tag+'-TRACK',relayA,marketId,buyerId]);
+    await db.query("INSERT INTO order_items(id,order_id,product_id,quantity,price_kmf,fulfillment_source) VALUES($1,$2,$3,2,1000,'LOCAL_STOCK')",[itemId,orderId,productId]);
+    const agent={id:actorId,role:'agent_relais',relais_id:relayA};
+    const out=await relay.getRelayTracking(agent,{reference:tag+'-TRACK'});
+    expect(out.orders).toHaveLength(1);
+    expect(out.orders[0]).toMatchObject({id:orderId,status:'pending',items:[{id:itemId,quantity:2,ready:0,handed:0}]});
+    expect(JSON.stringify(out)).not.toContain('Client Privé');
+    expect(JSON.stringify(out)).not.toContain(buyerId);
+    expect((await relay.getRelayTracking({...agent,relais_id:relayB},{reference:tag+'-TRACK'})).orders).toEqual([]);
+    expect(await relay.revealRelayTrackingIdentity({...agent,relais_id:relayB},orderId)).toBeNull();
+    const identity=await relay.revealRelayTrackingIdentity(agent,orderId);
+    expect(identity).toEqual({name:tag+' Client Privé',phone:null});
+    const {rows}=await db.query("SELECT action,payload_after FROM market_delegation_audit WHERE actor_user_id=$1 AND market_id=$2 AND action='RELAY_TRACKING_IDENTITY_REVEALED'",[actorId,marketId]);
+    expect(rows).toEqual([{action:'RELAY_TRACKING_IDENTITY_REVEALED',payload_after:{order_id:orderId,relais_id:relayA}}]);
+  });
+
 }

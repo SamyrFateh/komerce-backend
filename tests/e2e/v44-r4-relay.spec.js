@@ -172,3 +172,41 @@ test('SAV canonique V44 : recherche, reprise et formulaire lisibles sans écritu
   }
   expect(writes).toEqual([]);
 });
+
+test('V44 suivi par commande : données personnelles uniquement après demande et effacement',async({page})=>{
+  const writes=[],reads=[],ref='KTRACK01';
+  const api=apiFromRows([{ref,client:'C1',name:'Identité privée',rail:'cash',paid:true,amount:500,
+    facts:{ready:1,handed:0,total:3},items:[{name:'Article arrivé',qty:1},{name:'Article en attente',qty:2}]}],{relayName:'Relais B',market:'KM'});
+  await mountRelay(page,{api,relay:{...RELAY,name:'Relais B',market_code:'KM'},writes,reads,v44:true,
+    onWrite:async(method,path)=>path.endsWith('/identity')?{json:{name:'Identité privée',phone:'+2690000000'}}:{status:405,json:{error:'Écriture inattendue'}}});
+  const frame=page.frameLocator('#integrated-host iframe'),slot=frame.locator('[data-v44-relay-tracking]');
+  await expect(slot).toBeVisible();
+  const card=slot.locator('[data-tracking-order="'+ref+'"]');
+  await expect(card).toContainText('Disponibilité partielle');
+  expect(reads).not.toContain('/api/relay/orders');
+  expect(reads.some(p=>p.startsWith('/api/relay/orders/'))).toBe(false);
+  expect(writes).toEqual([]);
+  await expect(slot).not.toContainText('Identité privée');
+  await card.locator('summary').click();
+  await expect(card).toContainText('Article arrivé');
+  await expect(card).toContainText('Article en attente');
+  await card.getByRole('button',{name:'Consulter l’identité du client'}).click();
+  await expect(card).toContainText('Identité privée');
+  expect(writes.map(x=>x.path)).toEqual(['/api/relay/tracking/'+api.orders.orders[0].id+'/identity']);
+  await card.locator('summary').click();
+  await expect(card).not.toContainText('Identité privée');
+  await card.locator('summary').click();
+  await expect(card).not.toContainText('Identité privée');
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:900});
+    await expect(slot).toBeVisible();
+    expect(await slot.evaluate(node=>node.scrollWidth<=node.clientWidth+2)).toBe(true);
+  }
+  await frame.getByRole('button',{name:/^Encaissements/}).click();
+  await expect(frame.locator('[data-do="v43-cash-open"]')).toHaveCount(0);
+  await expect(frame.locator('#app')).toContainText('Encaissement à la commande');
+  expect(reads).toContain('/api/relay/orders');
+  await frame.getByRole('button',{name:'Suivi des commandes',exact:true}).click();
+  await expect(slot.locator('[data-tracking-order="'+ref+'"]')).toBeVisible();
+  await expect(slot).not.toContainText('Identité privée');
+});

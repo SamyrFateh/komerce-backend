@@ -6,10 +6,11 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/relay-collect-amount.js, services/order-reference-v2.js, utils/logger.js
+ * @depends       db, services/relay-collect-amount.js, services/order-reference-v2.js, services/market-delegation-service.js, utils/logger.js
  * @used-by       routes/relay-dashboard.js
  * @db-read       incidents, markets, order_comments, order_incidents, order_items, order_status_history, orders, products, recipients, relais, sms_log, users, parcels, parcel_items, order_reference_units
  * @db-write      none
+ * @db-write-via:market-delegation-service market_delegation_audit
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, market_operator_scoping (GAP-2)
  * @impact-areas  dashboard, admin-dashboard, market
@@ -49,6 +50,7 @@
 
 const { simulationClause } = require('./simulation-visibility');
 const { orderProjection, projectUnit } = require('./order-reference-v2');
+const { audit } = require('./market-delegation-service');
 const db  = require('../db');
 const { maskLast4 } = require('./pickup-secret-service');
 const { countRelayParcels } = require('./operations-relay-projection');
@@ -598,4 +600,27 @@ async function getRelayTracking(user, filters = {}, { includeSimulation = false 
   return { orders, limit: n, offset: start, has_more: rows.length > n };
 }
 
-module.exports = { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking };
+
+/** Explicit on-demand disclosure. The same relay and simulation boundary
+ *  applies before reading identity, and audit must succeed before disclosure.
+ *  Never return a user ID, email, secret, or full client dossier. */
+async function revealRelayTrackingIdentity(user, orderId, { includeSimulation = false } = {}) {
+  if (user?.role !== 'agent_relais' || !UUID_RE.test(String(user.relais_id || '')) || !UUID_RE.test(String(user.id || ''))) {
+    throw Object.assign(new Error('Relais non autorisé'), {status:403,code:'RELAY_TRACKING_SCOPE_REQUIRED'});
+  }
+  if (!UUID_RE.test(String(orderId || ''))) return null;
+  const { rows:[row] } = await db.query(`
+    SELECT o.id,o.market_id,o.relais_id,COALESCE(rc.full_name,u.full_name) AS name,
+           COALESCE(rc.phone,u.phone) AS phone
+      FROM orders o
+      LEFT JOIN recipients rc ON rc.id=o.recipient_id
+      LEFT JOIN users u ON u.id=o.user_id
+     WHERE o.id=$2 AND o.relais_id=$1 AND ${simulationClause('o',includeSimulation)}
+  `,[user.relais_id,orderId]);
+  if(!row)return null;
+  await audit(db,{actorUserId:user.id,marketId:row.market_id,
+    action:'RELAY_TRACKING_IDENTITY_REVEALED',after:{order_id:row.id,relais_id:row.relais_id}});
+  return {name:row.name || null,phone:row.phone || null};
+}
+
+module.exports = { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking, revealRelayTrackingIdentity };

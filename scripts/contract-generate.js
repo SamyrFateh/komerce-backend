@@ -2347,6 +2347,12 @@ const KNOWN_RESPONSES = {
   '/api/relay/orders': {
     get: { fields: ['orders'], source: 'route-read' }
   },
+  '/api/relay/tracking': {
+    get: { fields: ['orders','limit','offset','has_more'], source: 'test' }
+  },
+  '/api/relay/tracking/{id}/identity': {
+    post: { fields: ['name','phone'], source: 'test' }
+  },
   '/api/relay/orders/{id}': {
     get: { fields: ['order'], source: 'route-read' }
   },
