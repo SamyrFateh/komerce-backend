@@ -450,7 +450,10 @@
   function markFlatLists(doc) {
     for (const table of doc.querySelectorAll('main table,#app table')) {
       if (table.matches('[data-v44-mobile-order-list]') || table.parentElement.closest('table') ||
-          table.closest('form,[data-wform],[data-v44-transaction-forms]')) continue;
+          table.closest('form,[data-wform],[data-v44-transaction-forms]')) {
+        clearFlatTable(table);
+        continue;
+      }
       const head = table.tHead;
       const headerRow = head?.rows.length === 1 ? head.rows[0] : null;
       const headers = headerRow ? [...headerRow.cells].map(cell => cell.textContent.trim()) : [];
@@ -513,6 +516,7 @@
     border:0; border-radius:0; background:transparent; padding:0; margin:0;
     overflow:visible; min-width:0; max-width:100%;
   }
+  html.km-mobile-components.km-mobile-reader :is(main,#app) .km-mobile-table-scroll > table[data-v44-flat-list],
   html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] {
     display:grid; position:relative; width:100%; min-width:0; max-width:100%;
   }
@@ -525,17 +529,18 @@
     border-bottom:1px solid var(--km-color-line,#dfe5ec);
   }
   html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td {
-    display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:8px;
-    text-align:start; border:0; background:transparent; padding:0;
-    min-width:0; white-space:normal; overflow-wrap:anywhere; align-items:start;
+    display:block; text-align:start; border:0; background:transparent; padding:0;
+    min-width:0; white-space:normal; overflow-wrap:anywhere;
   }
   html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td::before {
-    content:attr(data-v44-flat-label); font-size:12px; color:var(--km-color-muted,#647581);
+    content:attr(data-v44-flat-label); font-size:12px;
+    font-weight:400; color:var(--km-color-muted,#647581); margin-inline-end:8px;
   }
   html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td:first-child {
     font-weight:700; font-size:15px;
   }
-  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] :is(button,a[href]) { min-height:44px; white-space:normal; }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] :is(button,a[href]) { min-height:44px; white-space:normal; max-width:100%; }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] a[href] { display:inline-flex; align-items:center; }
   /* Relais: native order/article hierarchy, not an additional wrapper card. */
   html.km-mobile-reader #app .relay-order-card:not(.v34-error,.v34-done) {
     border-radius:0; box-shadow:none; border-inline:0; padding:10px 0;
