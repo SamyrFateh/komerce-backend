@@ -47904,6 +47904,10 @@
             "channel": "static-code",
             "evidence": [
               {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/cost-component-admin-service.js"
+              },
+              {
                 "sourceFileId": "services/market-ready-to-sell-projection.js",
                 "targetFile": "services/pricing-market-corridor.js"
               },
@@ -48104,6 +48108,10 @@
           {
             "channel": "static-code",
             "evidence": [
+              {
+                "sourceFileId": "scripts/recette/rm5712-local-seed.js",
+                "targetFile": "services/local-stock-service.js"
+              },
               {
                 "sourceFileId": "services/market-delegation-local-stock-service.js",
                 "targetFile": "services/local-stock-service.js"
