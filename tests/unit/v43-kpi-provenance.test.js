@@ -103,3 +103,23 @@ describe('R-B2 : Pilotage et Commerce partagent le format monétaire exact du se
     expect(shared.fmt(value, unit)).toBeNull();
   });
 });
+
+
+describe('R-B4 : compteurs partagés, zéro réel et absence distingués', () => {
+  const pilot=require('../../scripts/v43-front/pilot-reader.js');
+  const commerce=require('../../scripts/v43-front/commerce-reader.js');
+  const shared=require('../../scripts/v43-front/kpi-money.js');
+  test.each([[0,'0'],['0','0'],['9007199254740993','9007199254740993'],[null,null],[undefined,null],['',null],[false,null],['NaN',null],[-1,null],[1.5,null]])('count(%s) = %s', (value,expected)=>expect(shared.count(value)).toBe(expected));
+  test('les deux lecteurs projettent le même contrat de compteur',()=>{
+    const h={esc:String}, base={role:'admin',market:'KM',period:'30 jours'};
+    const p=pilot.make({...base,kpis:{alerts:{value:0},delays:{value:''}}},h,'Comores');
+    expect(p.has('alerts')).toBe(true);
+    expect(p.metric('alerts')).toBe('0');
+    expect(p.has('delays')).toBe(false);
+    expect(p.metric('delays')).toBe('Non projeté');
+    const c=commerce.make({...base,kpis:{orders:'0'},buyers:{paid:false},products:[{name:'A',quantity:0},{name:'B',quantity:''}]},h,'Comores');
+    expect(c.metric('orders')).toBe('0');
+    expect(c.has('buyers')).toBe(false);
+    expect(c.assortment()).toEqual([['A','0','Non projeté'],['B','Non projeté','Non projeté']]);
+  });
+});
