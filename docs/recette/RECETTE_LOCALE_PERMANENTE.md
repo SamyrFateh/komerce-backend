@@ -33,3 +33,7 @@ Le plan ne fait aucune connexion. Le statut attend NODE_ENV=test, KOMERCE_ENV=te
 3. Branchement des adaptateurs locaux au moteur canonique avec gestion de session, ledger pré/postcommit, arrêt au premier KO et reprise ; les attestations staging ne sont pas affaiblies.
 4. Vrai parcours M06 V2 (14 étapes et références unitaires) puis couverture des 46 scénarios selon matrice ; distinguer la couverture du plan et les preuves exécutées.
 5. Tests ciblés du socle, tests de non-régression staging et validation Windows effective. Ne pas merger tant que M06 et reprise n'ont pas été prouvés.
+
+## Wrapper Windows (prévol seulement)
+
+Le wrapper versionné `scripts/recette/local/komerce.ps1` propose les commandes `plan M06`, `plan all` et `status -ExpectedSha <sha du serveur> -ExpectedFingerprint <empreinte approuvée>`. `status` utilise le coffre DPAPI existant et Node/PG déjà présents, sans modifier la configuration du serveur ni le pare-feu. Les pins sont explicites, jamais approuvés automatiquement depuis une réponse HTTP. Les protections TCP du runner sont distinctes du garde serveur. `test` et `resume` restent volontairement indisponibles. Le wrapper nécessite une validation Windows ; ne pas le présenter comme installé.
