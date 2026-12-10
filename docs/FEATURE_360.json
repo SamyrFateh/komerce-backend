@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 347,
+            "count": 348,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8254,6 +8254,11 @@
               {
                 "declared": "dashboards/v43/index.html",
                 "resolvedPath": "public/dashboards/v43/index.html",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "dashboards/v43/kpi-money.js",
+                "resolvedPath": "public/dashboards/v43/kpi-money.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10654,7 +10659,7 @@
             ]
           }
         },
-        "totalFiles": 729,
+        "totalFiles": 730,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
