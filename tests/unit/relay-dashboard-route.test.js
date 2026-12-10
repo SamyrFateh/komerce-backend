@@ -82,6 +82,7 @@ jest.mock('../../services/relay-dashboard-queries', () => ({
   getDashboardKPIs: jest.fn(),
   getOrders: jest.fn(),
   getOrderDetail: jest.fn(),
+  getRelayTracking: jest.fn(),
 }));
 
 const compensation = require('../../services/relay-return-compensation-service');
@@ -117,6 +118,32 @@ describe('routes/relay-dashboard', () => {
     mockUser = null;
     const res = await request(buildApp()).get('/api/relay-dashboard/dashboard');
     expect(res.status).toBe(401);
+  });
+
+  describe('GET /tracking (#5795)', () => {
+    test('lecture dédiée, privée, et pas de relais cible fourni par le client', async () => {
+      queries.getRelayTracking.mockResolvedValueOnce({orders:[],has_more:false});
+      const res = await request(buildApp()).get('/api/relay-dashboard/tracking?reference=ABC&limit=10&relais_id=other');
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('private, no-store');
+      expect(queries.getRelayTracking).toHaveBeenCalledWith(mockUser,
+        {reference:'ABC',status:undefined,limit:'10',offset:undefined},
+        {includeSimulation:expect.any(Boolean)});
+    });
+    test('refuse admin et client : aucun élargissement de rôle', async () => {
+      for (const role of ['admin','client','market_operator']) {
+        mockUser = {id:'other',role};
+        const res = await request(buildApp()).get('/api/relay-dashboard/tracking');
+        expect(res.status).toBe(403);
+      }
+      expect(queries.getRelayTracking).not.toHaveBeenCalled();
+    });
+    test('propage le refus du lecteur non affecté', async () => {
+      queries.getRelayTracking.mockRejectedValueOnce(Object.assign(new Error('Relais non autorisé'),{status:403,code:'RELAY_TRACKING_SCOPE_REQUIRED'}));
+      const res = await request(buildApp()).get('/api/relay-dashboard/tracking');
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('RELAY_TRACKING_SCOPE_REQUIRED');
+    });
   });
 
   describe('GET /dashboard', () => {
