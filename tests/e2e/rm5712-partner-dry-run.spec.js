@@ -856,7 +856,7 @@ test('J04 produit non exposé P04 et interdictions', async () => {
 });
 const frameWithText = async (pg, re) => { for (let i = 0; i < 20; i++) { for (const x of pg.frames()) { if (x === pg.mainFrame()) continue; const t = await x.evaluate(() => document.body.innerText).catch(() => ''); if (re.test(t)) return x; } await pg.waitForTimeout(500); } return null; };
 test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> finance', async () => {
-  test.setTimeout(240000);
+  test.setTimeout(480000);
   const db = require('../../db');
   const steps = []; const blocked = [];
   const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(`${name} : ${String(e.message).split('\n').slice(0, 3).join(' ⏎ ').replace(/\x1b\[[0-9;]*m/g, '').slice(0, 420)}`); steps.push(name + ' KO'); return null; } };
@@ -998,6 +998,182 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       expect(peers[0].status).toBe('draft');
       note('P02 PO exclusive relue en PG : '+peers[0].id);
       return peers[0];
+    });
+  }
+  // Parcours fournisseur humain : gestes natifs V44, une PO / une ligne / une commande.
+  // Les preuves sont fictives et le serveur tourne avec les mocks locaux ; aucun envoi fournisseur.
+  if (po) {
+    const runPurchase = await step('P02 engagement, confirmation humaine et autorisation de règlement (V44 + PG)', async () => {
+      const {rows:[line]} = await db.query("SELECT pl.id,pl.supplier_id,pl.product_sku_id,pl.quantity,pl.supplier_unit_price,pl.supplier_currency FROM purchase_lines pl JOIN order_items oi ON oi.id=pl.order_item_id WHERE pl.id=$1 AND pl.purchase_order_id=$2 AND oi.order_id=$3 AND oi.product_id=$4 AND pl.cancelled_at IS NULL",[po.line_id,po.id,p02Order.id,p02.id]);
+      expect(line).toBeTruthy();
+      expect(line.quantity).toBe(1);
+      const dbUrl = new URL(process.env.DATABASE_URL);
+      expect(['localhost','127.0.0.1']).toContain(dbUrl.hostname);
+      expect(dbUrl.pathname).toBe('/komerce_rm5712');
+      const director = await actor('hub_director');
+      const rights = await director.get('/api/hub/administration');
+      expect(rights.ok()).toBe(true);
+      const grants = (await rights.json()).viewer_grants;
+      expect(grants.purchase_commitment).toBe(true);
+      expect(grants.supplier_payment).toBe(true);
+      const me = await director.get('/api/auth/me');
+      expect(me.ok()).toBe(true);
+      const directorId = (await me.json()).id;
+      await director.dispose();
+      const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub_director.json')});
+      try {
+        const hp = await ctx.newPage();
+        hp.on('dialog',d=>d.accept());
+        const prefix = '/api/purchasing/po/'+po.id;
+        let allowed = null, writes = 0;
+        await hp.route('**/*', route => {
+          const req=route.request(), url=new URL(req.url());
+          if (url.origin!==BASE) return route.abort('blockedbyclient');
+          if (['GET','HEAD','OPTIONS'].includes(req.method())) return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          if (allowed && req.method()==='POST' && url.pathname===allowed.path && writes===0 && allowed.valid(body)) {
+            writes++;return route.continue();
+          }
+          return route.abort('blockedbyclient');
+        });
+        const post = async (tail, button, status, valid) => {
+          allowed={path:prefix+'/'+tail,valid}; writes=0;
+          try {
+            const [response]=await Promise.all([hp.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===allowed.path,{timeout:25000}),button.click()]);
+            const json=await response.json().catch(()=>({}));
+            expect(writes).toBe(1);
+            expect(response.status(), tail+' '+String(json.code||json.error||'')).toBe(status);
+            note('P02 '+tail+' HTTP '+response.status());
+            return json;
+          } finally {allowed=null;}
+        };
+        const open = async (payment=false) => {
+          const res=await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
+          expect(res.headers()['x-admin-generation']).toBe('v44-r0');
+          await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
+          await hp.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}).click();
+          const br=await hp.request.get('/api/hub/board?view=po');
+          expect(br.ok()).toBe(true);
+          const matches=(await br.json()).purchase_orders.filter(x=>x.id===po.id&&x.market==='KM');
+          expect(matches).toHaveLength(1);
+          const ref=JSON.stringify(matches[0].reference);
+          const frame=hp.frameLocator('iframe:visible');
+          const tab=frame.locator('[data-do="hub-tab-focus"][data-id='+ref+']');
+          const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+ref+']');
+          await tab.or(card).first().waitFor({state:'visible',timeout:20000});
+          if(await tab.isVisible()){if(await tab.getAttribute('aria-current')!=='page')await tab.click();}
+          else {await expect(card).toHaveCount(1);await card.click();}
+          await frame.locator('[data-do="hub-tab-focus"][aria-current="page"][data-id='+ref+']').waitFor();
+          if(payment) await frame.locator('#app [data-do="v14-purchase"][data-id='+ref+']').and(frame.getByRole('button',{name:'Achat · règlement à autoriser',exact:true})).click();
+          const panel=frame.locator('#app [data-r1="purchase"]');
+          await panel.waitFor({state:'visible',timeout:20000});
+          return panel;
+        };
+        const getAuth=async type=>(await db.query("SELECT decided_by,amount,currency,proof_ref,octet_length(commitment_pdf) AS pdf_bytes FROM purchase_order_authorizations WHERE purchase_order_id=$1 AND authorization_type=$2",[po.id,type])).rows;
+        const state=async()=> (await db.query("SELECT status::text AS status FROM purchase_orders WHERE id=$1",[po.id])).rows[0].status;
+        expect(await state()).toBe('draft');
+        expect(await getAuth('purchase_commitment')).toHaveLength(0);
+        let panel=await open();
+        const budget=panel.locator('input[name="amount"]');
+        const commitmentProof='RM5712-FICTIF-ENGAGEMENT-'+p02Order.reference;
+        // Devis exact de la fixture qualifiée RM5712-P02 : 12,50 EUR, quantité 1.
+        if(await budget.count()){
+          await budget.fill('12.5');
+          await panel.locator('input[name="currency"]').fill('EUR');
+        }
+        await panel.locator('#proof').fill(commitmentProof);
+        await post('authorize-commitment',panel.locator('[data-do="engage"]'),201,body=>body?.proof_ref===commitmentProof);
+        const commitment=await getAuth('purchase_commitment');
+        expect(commitment).toHaveLength(1);
+        expect(commitment[0].decided_by).toBe(directorId);
+        expect(commitment[0].proof_ref).toBe(commitmentProof);
+        expect(Number(commitment[0].amount)).toBeGreaterThan(0);
+        expect(Number(commitment[0].pdf_bytes)).toBeGreaterThan(500);
+        expect(await state()).toBe('draft');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-commitment.png')});
+        panel=await open();
+        await post('submit',panel.locator('[data-do="v4-launch"]'),200,body=>!body||typeof body==='object');
+        expect(await state()).toBe('notified');
+        panel=await open();
+        const form=panel.locator('[data-purchasing-po='+JSON.stringify(po.id)+'] form[data-purchasing-confirm][data-qualified-manual-purchase]');
+        await expect(form).toBeVisible({timeout:20000});
+        const row=form.locator('[data-purchasing-confirm-line='+JSON.stringify(line.id)+']');
+        await expect(row).toHaveCount(1);
+        await expect(form.locator('[data-purchase-seller-label]')).toHaveValue('RM5712 Fournisseur WhatsApp');
+        await row.locator('[data-confirmed-quantity]').fill('1');
+        await row.locator('[data-confirmed-price]').fill('12.5');
+        await row.locator('[data-confirmed-currency]').fill('EUR');
+        const receiptProof='RM5712-FICTIF-ACHAT-'+p02Order.reference;
+        await form.locator('[data-purchase-proof-ref]').fill(receiptProof);
+        await form.locator('[data-qualified-purchase-channel]').selectOption('whatsapp');
+        await post('confirm',form.locator('[data-workspace-action="confirm-po"]'),200,body=>body?.purchase_proof_ref===receiptProof&&body?.seller_supplier_id===line.supplier_id&&body?.channel==='whatsapp'&&body?.lines?.length===1&&body.lines[0].purchase_line_id===line.id&&body.lines[0].confirmed_quantity===1&&body.lines[0].confirmed_unit_price===12.5&&body.lines[0].confirmed_currency==='EUR');
+        expect(await state()).toBe('confirmed');
+        const {rows:exec}=await db.query("SELECT seller_supplier_id,channel,quantity,amount,currency,proof_ref FROM manual_purchase_executions WHERE purchase_order_id=$1",[po.id]);
+        expect(exec).toHaveLength(1);
+        expect(exec[0]).toMatchObject({seller_supplier_id:line.supplier_id,channel:'whatsapp',quantity:1,currency:'EUR',proof_ref:receiptProof});
+        expect(Number(exec[0].amount)).toBe(12.5);
+        await hp.screenshot({path:path.join(OUT,'J01-p02-human-purchase.png')});
+        panel=await open(true);
+        const paymentProof='RM5712-FICTIF-REGLEMENT-'+p02Order.reference;
+        const button=await require('../../scripts/recette/v44-r1-browser-controls').nativePaymentFields(hp,panel,{amount:12.5,proof_ref:paymentProof});
+        await post('authorize-payment',button,201,body=>body?.proof_ref===paymentProof&&Number(body?.amount)===12.5&&body?.currency==='EUR');
+        const paid=await getAuth('supplier_payment');
+        expect(paid).toHaveLength(1);
+        expect(paid[0]).toMatchObject({decided_by:directorId,currency:'EUR',proof_ref:paymentProof});
+        expect(Number(paid[0].amount)).toBe(12.5);
+        expect((await db.query('SELECT count(*)::int AS n FROM supplier_execution_payments WHERE purchase_order_id=$1',[po.id])).rows[0].n).toBe(0);
+        await hp.screenshot({path:path.join(OUT,'J01-p02-payment-authorization.png')});
+        return line;
+      } finally {await ctx.close();}
+    });
+    if(runPurchase) await step('P02 réception physique au Hub (V44 + PG)', async () => {
+      const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
+      try {
+        const hp=await ctx.newPage();
+        const res=await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
+        expect(res.headers()['x-admin-generation']).toBe('v44-r0');
+        const board=await hp.request.get('/api/hub/board?view=po');
+        expect(board.ok()).toBe(true);
+        const pos=(await board.json()).purchase_orders.filter(p=>p.id===po.id&&p.market==='KM');
+        expect(pos).toHaveLength(1);
+        const available=await hp.request.get('/api/scans/hub/receivable');
+        expect(available.ok()).toBe(true);
+        const lines=(await available.json()).purchase_orders.filter(p=>p.purchase_order_id===po.id).flatMap(p=>p.lines).filter(l=>l.remaining_quantity>0);
+        expect(lines).toHaveLength(1);
+        expect(lines[0].product_sku_id).toBe(runPurchase.product_sku_id);
+        expect(lines[0].remaining_quantity).toBe(1);
+        await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
+        await hp.getByRole('navigation',{name:'Rubriques du domaine'}).getByRole('button',{name:'Hub',exact:true}).click();
+        const frame=hp.frameLocator('iframe:visible'), ref=JSON.stringify(pos[0].reference);
+        await frame.getByRole('navigation',{name:'Dossiers ouverts'}).getByRole('button',{name:'Tableau',exact:true}).click();
+        const card=frame.locator('#app .board .ticket[data-do="open"][data-id='+ref+']');
+        await expect(card).toHaveCount(1,{timeout:20000});await card.click();
+        const panel=frame.locator('.receipt-work');
+        const proof='RM5712-FICTIF-RECEPTION-'+p02Order.reference, packageRef='RM5712-PACKAGE-'+po.id;
+        await panel.locator('[data-quality-reference]').fill(packageRef);
+        await panel.locator('[data-quality-row="0"] input[value="good"]').check();
+        await panel.locator('[data-quality-mode]').selectOption('MANUAL');
+        await panel.locator('[data-quality-code]').fill(proof);
+        await panel.locator('[data-quality-physical]').check();
+        let writes=0;
+        await hp.route('**/*',route=>{
+          const req=route.request(),url=new URL(req.url());
+          if(url.origin!==BASE)return route.abort('blockedbyclient');
+          if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
+          let body;try{body=req.postDataJSON()}catch(_){}
+          const item=body?.contents?.[0];
+          if(req.method()==='POST'&&url.pathname==='/api/scans/hub/receive'&&writes===0&&body?.reference===packageRef&&body?.contents?.length===1&&item.purchase_order_id===po.id&&item.product_sku_id===runPurchase.product_sku_id&&item.quantity===1&&item.evidence_method==='MANUAL'&&item.evidence_ref===proof){writes++;return route.continue();}
+          return route.abort('blockedbyclient');
+        });
+        const [response]=await Promise.all([hp.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/scans/hub/receive',{timeout:30000}),panel.locator('[data-do="receive-legacy"][data-id='+ref+']').click()]);
+        expect(writes).toBe(1);
+        expect(response.status()).toBeLessThan(300);
+        const {rows:alloc}=await db.query("SELECT a.id,a.quantity::int AS quantity,a.order_item_id,u.state::text AS state,p.removed_at FROM hub_purchase_allocations a JOIN hub_physical_unit_placements p ON p.allocation_id=a.id AND p.operation_type='RECEIVE' JOIN hub_physical_units u ON u.id=p.physical_unit_id JOIN order_items oi ON oi.id=a.order_item_id WHERE a.order_id=$1 AND oi.product_id=$2",[p02Order.id,p02.id]);
+        expect(alloc).toHaveLength(1);
+        expect(alloc[0]).toMatchObject({quantity:1,state:'RECEIVED',removed_at:null});
+        note('P02 réception physique et allocation exacte '+alloc[0].id);
+        await hp.screenshot({path:path.join(OUT,'J01-p02-hub-receipt.png')});
+      }finally{await ctx.close();}
     });
   }
   // Ne pas substituer P01 pour obtenir un vert J01.
