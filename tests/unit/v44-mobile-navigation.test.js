@@ -104,8 +104,8 @@ test('D2 operations cards wrap without removing state and drill-down controls', 
 
 
 test('D2.2 includes late-mounted canonical action tables without wrapping navigation', () => {
-  expect(tableScopeSelector.split(', ')).toEqual(['main table','#app table','#other-actions table','#rm-client-case table']);
-  expect(componentCss).toContain('#rm-client-case) .km-mobile-table-scroll');
+  expect(tableScopeSelector.split(', ')).toEqual(['main table','#app table','#other-actions table','#rm-client-case table','#rm-pricing-actions table','#rm-structure-actions table']);
+  expect(componentCss).toContain('#rm-client-case, #rm-pricing-actions, #rm-structure-actions) .km-mobile-table-scroll');
   expect(componentCss).toContain('#rm-client-case [data-rm-case] :is(th,td)');
   expect(componentCss).toContain('overflow-x:auto');
   expect(componentCss).not.toContain('overflow-x:hidden');
@@ -114,5 +114,22 @@ test('D2.2 economic cards and amount rows shrink without suppressing values or a
   expect(componentCss).toContain('.result-line,.sub,.row.spread');
   expect(componentCss).toContain('font-variant-numeric:tabular-nums');
   expect(componentCss).toContain('.overview-kpis,.metrics');
+  expect(componentCss).not.toContain('display:none');
+});
+
+
+test('D2.3 sourcing duplicate navigation remains scoped after compact relocates tabs', () => {
+  expect(embeddedSourcingCss).toContain('#main > .sl-root > nav.tabs[aria-label="Rubriques Sourcing"]');
+  expect(embeddedSourcingCss).toContain('#main > .sl-root > .heading > nav.tabs[aria-label="Rubriques Sourcing"]');
+  expect(embeddedSourcingCss).toContain('> div:has(> h1) > :is(h1,.sub)');
+  expect(embeddedSourcingCss).not.toContain('sl-back');
+});
+test('D2.3 ECO late-mounted actions and simulation tables fit without hiding inputs', () => {
+  expect(tableScopeSelector).toContain('#rm-pricing-actions table');
+  expect(tableScopeSelector).toContain('#rm-structure-actions table');
+  expect(componentCss).toContain('body > :is(#rm-pricing-actions,#rm-structure-actions)');
+  expect(componentCss).toContain(':is(#rm-pricing-actions,#rm-structure-actions) form:not([hidden])');
+  expect(componentCss).toContain('grid-template-columns:minmax(0,1fr)');
+  expect(componentCss).not.toContain('overflow-x:hidden');
   expect(componentCss).not.toContain('display:none');
 });
