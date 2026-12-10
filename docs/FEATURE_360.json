@@ -6979,7 +6979,7 @@
       "implementation": {
         "byCategory": {
           "dash": {
-            "count": 346,
+            "count": 345,
             "files": [
               {
                 "declared": "chart.umd.min.js",
@@ -8614,11 +8614,6 @@
               {
                 "declared": "dashboards/v44/bridge/hub.js",
                 "resolvedPath": "public/dashboards/v44/bridge/hub.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
-                "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -10649,7 +10644,7 @@
             ]
           }
         },
-        "totalFiles": 728,
+        "totalFiles": 727,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -37271,7 +37266,7 @@
             ]
           },
           "services": {
-            "count": 41,
+            "count": 40,
             "files": [
               {
                 "declared": "services/catalog-product-read-cutover-trial.js",
@@ -37371,11 +37366,6 @@
               {
                 "declared": "services/sourcing-golden-e2e-service.js",
                 "resolvedPath": "services/sourcing-golden-e2e-service.js",
-                "status": "resolved-in-technical-graph"
-              },
-              {
-                "declared": "services/sourcing-human-supplier-qualification-read.js",
-                "resolvedPath": "services/sourcing-human-supplier-qualification-read.js",
                 "status": "resolved-in-technical-graph"
               },
               {
@@ -37516,6 +37506,11 @@
               {
                 "declared": "tests/integration/sourcing-candidate-stock-zero-real-db.test.js",
                 "resolvedPath": "tests/integration/sourcing-candidate-stock-zero-real-db.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+                "resolvedPath": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37782,16 +37777,11 @@
                 "declared": "tests/unit/supplier-targeted-refresh-staging.test.js",
                 "resolvedPath": "tests/unit/supplier-targeted-refresh-staging.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
-              },
-              {
-                "declared": "tests/unit/v44-human-supplier-qualification.test.js",
-                "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
-                "status": "resolved-on-disk-out-of-arch-scan-scope"
               }
             ]
           }
         },
-        "totalFiles": 129,
+        "totalFiles": 128,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,

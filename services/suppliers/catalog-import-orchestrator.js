@@ -230,6 +230,8 @@ async function importCatalog(body, userId, dispatchToConnector) {
       supplierId: sourceType === 'api' ? supplierId : null,
       sourceFilename: b.source_filename || null,
       products,
+      // Fourni uniquement par un dispatcher serveur (jamais par le corps HTTP).
+      principalRef: connectorResult.principal_ref || null,
     });
   } catch (errShadow) {
     shadowIngestion = {

@@ -5927,13 +5927,6 @@
       {
         "feature": "dashboard",
         "category": "dash",
-        "declared": "dashboards/v44/bridge/human-supplier-qualification.js",
-        "resolvedPath": "public/dashboards/v44/bridge/human-supplier-qualification.js",
-        "status": "resolved-on-disk-out-of-arch-scan-scope"
-      },
-      {
-        "feature": "dashboard",
-        "category": "dash",
         "declared": "dashboards/v44/bridge/offer-continuity.js",
         "resolvedPath": "public/dashboards/v44/bridge/offer-continuity.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -24057,13 +24050,6 @@
       {
         "feature": "sourcing",
         "category": "services",
-        "declared": "services/sourcing-human-supplier-qualification-read.js",
-        "resolvedPath": "services/sourcing-human-supplier-qualification-read.js",
-        "status": "resolved-in-technical-graph"
-      },
-      {
-        "feature": "sourcing",
-        "category": "services",
         "declared": "services/sourcing-workspace.js",
         "resolvedPath": "services/sourcing-workspace.js",
         "status": "resolved-in-technical-graph"
@@ -24463,15 +24449,15 @@
       {
         "feature": "sourcing",
         "category": "tests",
-        "declared": "tests/unit/v44-human-supplier-qualification.test.js",
-        "resolvedPath": "tests/unit/v44-human-supplier-qualification.test.js",
+        "declared": "tests/unit/catalog-promotion-human-identity.test.js",
+        "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
         "feature": "sourcing",
         "category": "tests",
-        "declared": "tests/unit/catalog-promotion-human-identity.test.js",
-        "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
+        "declared": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+        "resolvedPath": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -55229,10 +55215,6 @@
                 "targetFile": "db.js"
               },
               {
-                "sourceFileId": "services/sourcing-human-supplier-qualification-read.js",
-                "targetFile": "db.js"
-              },
-              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "db.js"
               },
@@ -55325,6 +55307,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "tests/unit/sourcing-catalogue-handoff.test.js",
                 "targetFile": "db.js"
               },
@@ -55362,6 +55348,10 @@
             "evidence": [
               {
                 "sourceFileId": "tests/unit/sourcing-human-supplier-qualification.test.js",
+                "targetFile": "services/checkout-qualified-supplier-guard.js"
+              },
+              {
+                "sourceFileId": "tests/integration/sourcing-human-supplier-qualification-postgres.test.js",
                 "targetFile": "services/checkout-qualified-supplier-guard.js"
               }
             ]
@@ -56101,7 +56091,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2730
+        "filesObserved": 2728
       },
       "boutique": {
         "filesObserved": 221,
@@ -60608,8 +60598,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 779,
-        "technicalNodesOwned": 779,
+        "technicalNodesTotal": 778,
+        "technicalNodesOwned": 778,
         "technicalOrphans": 0
       },
       "dash": {
@@ -60951,7 +60941,7 @@
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "sourcing -> orders",
-        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
+        "msg": "dépendance cross-feature observée (canal: static-code, 2 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
