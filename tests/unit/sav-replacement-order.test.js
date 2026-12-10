@@ -46,3 +46,15 @@ test('un import sans source reste visible comme besoin en attente', async () => 
   triggerPurchasing.mockResolvedValue({ purchase_orders: [{ status: 'no_supplier' }] });
   await expect(startProcurement('new')).resolves.toBe('sourcing_pending');
 });
+
+test('V2: replacement requires an explicit physical lineage contract before any write', async () => {
+  const client = database('IMPORT');
+  client.query.mockResolvedValueOnce({ rows: [{ product_id: 'product', fulfillment_source: 'IMPORT', original_reference: 'KM-MO01-B7Q4X00' }] });
+  await expect(create({ client, dossier, receipt: { quantity: 2 }, actor })).rejects.toMatchObject({
+    code: 'COMPENSATION_RESHIP_V2_LINEAGE_REQUIRED', status: 409,
+  });
+  expect(client.query).toHaveBeenCalledTimes(1);
+  expect(requireOrderLocalStockAllocation).not.toHaveBeenCalled();
+  expect(transitionOrderStatus).not.toHaveBeenCalled();
+  expect(require('../../services/order-service').getUniqueRef).not.toHaveBeenCalled();
+});

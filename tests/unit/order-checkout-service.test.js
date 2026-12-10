@@ -58,7 +58,12 @@ describe('order-checkout-service — vagues temporaires staging', () => {
     expect(source).toContain('userId: user.id, recipientId: recipient_id, marketId: relais.market_id, relaisId: relais.id');
     expect(source).toContain('deliveryWaveId: waveRef ? waveRef.waveId : null');
     expect(source).toContain('marketCode: checkoutMarket.code');
-    expect(source).toContain('expectedUnits: items.reduce((total, item) => total + Number(item.quantity), 0)');
+    expect(source).toMatch(/expectedUnits: referenceV2Requested \? referenceV2\.checkoutUnitCount\(items\)\s*: items\.reduce\(\(total, item\) => total \+ Number\(item\.quantity\), 0\)/);
+    const v2Guard = source.indexOf('if (referenceV2Requested) {');
+    expect(v2Guard).toBeGreaterThan(verified);
+    expect(source.indexOf('referenceV2.checkoutUnitCount(items);', v2Guard)).toBeGreaterThan(v2Guard);
+    expect(v2Guard).toBeLessThan(waves);
+    expect(source).toContain('referenceV2UnitCount: referenceV2.checkoutUnitCount(items)');
   });
 
   test('deux checkouts simultanés ne peuvent pas créer deux destinataires pour le même compte/relais', () => {

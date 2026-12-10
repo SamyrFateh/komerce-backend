@@ -120,6 +120,7 @@ module.exports = {
       'markets: R',
       'product_market_exposure: R',
       'purchase_lines: R',
+      'order_reference_units: R', // Order 360 reads immutable commercial unit ordinals; Orders owns writes
       'purchase_orders: R',
       'product_market_price_drafts: R',  // technical-writer (campagne WRITER-NOT-OWNER, 2026-08) — idem, routes/admin/system.js uniquement (reset/seed-test) ; propriétaire réel : catalog
       'recipients: RW',

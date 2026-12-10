@@ -1367,3 +1367,19 @@ describe('checkout snapshot opt-in atomic guard — M01',()=>{
     expect(client.query).not.toHaveBeenCalled();
   }));
 });
+
+test.each(['KM-MO01-B7Q4X00','KLEGC6F'])('creation API projects V2 reference only when emitted by checkout: %s',async reference=>{
+  const isolated=express();isolated.use(express.json());
+  const runOrderCheckout=jest.fn().mockResolvedValue({ok:true,replayed:true,order:orderRow({reference}),creditApplied:0,relais:RELAIS});
+  try {
+    jest.isolateModules(()=>{
+      jest.doMock('../../services/order-checkout-service',()=>({runOrderCheckout}));
+      isolated.use('/api/orders',require('../../routes/orders/create'));
+    });
+    const res=await request(isolated).post('/api/orders').send(validBody());
+    expect(res.status).toBe(200);
+    expect(res.body.order.reference).toBe(reference);
+    if(reference.length===15)expect(res.body.order).toMatchObject({reference_version:2,short_reference:'B7Q4X00'});
+    else expect(res.body.order.short_reference).toBeUndefined();
+  }finally{jest.dontMock('../../services/order-checkout-service');}
+});

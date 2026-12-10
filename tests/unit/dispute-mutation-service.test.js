@@ -98,3 +98,22 @@ describe('dispute-mutation-service (orders write boundary)', () => {
     expect(source).not.toMatch(/SET[\s\S]*refund_eur\s*=/);
   });
 });
+
+test('V2 return list projects persisted sold-line references, not an assertion of returned units', async () => {
+  const db = executor();
+  db.query.mockResolvedValueOnce({ rows: [
+    { id: 'd1', type: 'product_return', order_reference: 'KM-MO01-B7Q4X00' },
+    { id: 'd2', type: 'product_return', order_reference: 'KLEGC6F' },
+  ] });
+  db.query.mockResolvedValueOnce({ rows: [{ dispute_id: 'd1', ordinal: 2 }, { dispute_id: 'd1', ordinal: 4 }] });
+  const result = await disputeMutation.listDisputesForMarket('market-km', db);
+  expect(result[0]).toMatchObject({ order_short_reference: 'B7Q4X00', order_reference_version: 2,
+    return_line_article_references: [
+      { article_reference: 'KM-MO01-B7Q4X02', article_short_reference: 'B7Q4X02' },
+      { article_reference: 'KM-MO01-B7Q4X04', article_short_reference: 'B7Q4X04' },
+    ] });
+  expect(result[1]).toEqual({ id: 'd2', type: 'product_return', order_reference: 'KLEGC6F' });
+  expect(db.query.mock.calls[1][0]).toContain('u.order_item_id=d.return_order_item_id');
+  expect(db.query.mock.calls[1][0]).toContain('o.market_id=$1');
+  expect(db.query.mock.calls[1][1]).toEqual(['market-km', ['d1']]);
+});

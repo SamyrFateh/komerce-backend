@@ -1045,6 +1045,25 @@ Ni le groupe ni la référence ne constituent une preuve de retrait : les secret
 <!-- /schema-pending -->
 
 
+<!-- schema-pending: order_reference_v2_cursors, order_reference_units, order_reference_unit_labels (migration 472, intended_migration_schema; non live avant déploiement) -->
+### Nomenclature de commande et d'unité V2 (migration 472 — intended_migration_schema)
+
+Candidat technique #5741 ; non activé, non certifié. Doctrine propriétaire #5740. Migration additive sans backfill. Les commandes K+6, V1 et G6 conservent leurs valeurs.
+
+| Table | Autorité / invariant |
+|---|---|
+| `order_reference_v2_cursors` | Owner Orders, curseur par marché/relais/lettre. Offset immuable et bijection sur 32⁴ codes ; incrément atomique d'une seule position, aucun reset/recyclage. |
+| `order_reference_units` | Owner Orders, réservation immuable d'un ordinal global 1..99 par unité vendue, lié à `order_items.id` et à son ordinal local. Aucune réception physique présumée. |
+| `order_reference_unit_labels` | Owner Orders, lien immuable unitaire vers une étiquette opaque ARTICLE réellement émise par le writer Hub ; FK et garde de l'allocation/commande/ligne/marché/relais. |
+| `order_reference_unit_receipts` | Migration 473, Owner Orders, liaison immuable d'un ordinal à l'attestation relais import ou au scan local réel. Réception import : couverture exacte vérifiée en fin de transaction, réception partielle manuelle sans identité refusée. |
+<!-- schema-pending: order_reference_unit_receipts (migration 473, intended_migration_schema; non live avant déploiement) -->
+Migration 474 : `pickup_client_session_items.reference_ordinal` référence une unité reçue V2 ; index unique par commande/ordinal, `collection_scan_id` lié au scan canonique de remise, gardes de session consommée et de quantités. Anciens retraits inchangés (colonnes NULL).
+
+Le format V2 est `KM-MO01-B7Q4X00` et `KM-MO01-B7Q4X01`, numéro court `B7Q4X00` ou `B7Q4X01` dérivé de la référence pleine sans deuxième identifiant généré. `orders.reference_v2_unit_count` est NULL pour les références historiques et fixe le total d'unités vendues (1..99) pour V2. La DB refuse les réaffectations de référence/portée, les réservations d'unités hors commande/quantité, les ordinaux doublés, les liaisons QR étrangères et une commande V2 sans couverture exacte ; le contrôle différé couvre aussi les ajouts tardifs de lignes. Le code interne des nouvelles vagues peut être lettre + ':' + jeton UUID hexadécimal (sans valeur commerciale) ; les codes V1 restent valides. Une vague déjà ouverte conserve sa lettre. Les QR et secrets de remise restent distincts.
+
+Le nouveau flag `KOMERCE_ORDER_REFERENCE_V2_ENABLED=1` est OFF par défaut ; le gate V1 `KOMERCE_ORDER_WAVES_ENABLED` et son isolation locale/staging restent nécessaires. Aucune activation automatique, aucun déploiement/migration live ni preuve métier revendiqués. Les raccordements lecteurs et écrans doivent être achevés, puis validés avant activation M06.
+<!-- /schema-pending -->
+
 <!-- schema-pending: hub_scan_labels (migration 427, intended_migration_schema; non live avant déploiement) -->
 ### Identités d'étiquettes QR opaques Hub–Relais (migration 427 — intended_migration_schema)
 

@@ -181,6 +181,18 @@
           li.append(repere, el(doc, 'span', 'kmc-relay-box-product', String(i.product || 'Article')),
             el(doc, 'b', 'kmc-relay-box-qty', expected===null?'Quantité non projetée':'× '+expected),
             el(doc, 'span', 'kmc-relay-box-state', state));
+          if (i.order_short_reference) {
+            const orderRef = el(doc, 'span', 'kmc-relay-box-state', 'Commande ' + i.order_short_reference);
+            orderRef.setAttribute('title', i.order_reference || '');
+            li.appendChild(orderRef);
+            for (const article of (i.article_references || [])) {
+              const unitRef = el(doc, 'span', 'kmc-relay-box-state', article.article_short_reference);
+              unitRef.setAttribute('title', article.article_reference || '');
+              unitRef.setAttribute('data-relay-article-reference', article.article_reference || '');
+              li.appendChild(unitRef);
+            }
+            if (i.article_references_complete !== true) li.appendChild(el(doc,'span','kmc-relay-box-state','Références physiques non intégralement projetées'));
+          }
           list.appendChild(li);
         });
         result.appendChild(list);

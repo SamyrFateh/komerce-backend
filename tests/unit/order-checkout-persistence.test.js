@@ -130,3 +130,16 @@ describe('insertOrderRow — estimation de coût inconnue', () => {
 test('expose la garde commune d’allocation locale pour les commandes de remplacement', () => {
   expect(require('../../services/order-checkout-persistence').requireOrderLocalStockAllocation).toEqual(expect.any(Function));
 });
+
+test('V2 freezes the reserved quantity in the INSERT and refuses mismatched totals before SQL',async()=>{
+  const client={query:jest.fn().mockResolvedValue({rows:[{id:'o1'}]})};
+  const reference='KM-MO01-B7Q4X00';
+  await expect(insertOrderRow(client,params({reference,referenceV2UnitCount:100}))).rejects.toThrow('ORDER_REFERENCE_V2_PERSISTENCE_CONTRACT_MISMATCH');
+  expect(client.query).not.toHaveBeenCalled();
+  await insertOrderRow(client,params({reference,referenceV2UnitCount:2}));
+  expect(client.query.mock.calls[0][0]).toContain('reference_v2_unit_count');
+  expect(client.query.mock.calls[0][1].at(-1)).toBe(2);
+  client.query.mockClear();
+  await expect(insertOrderItemsWithStock(client,{items:[{quantity:1}],order:{reference,reference_v2_unit_count:2},referenceV2Enabled:true})).rejects.toThrow('ORDER_REFERENCE_V2_UNIT_RESERVATION_INCOMPLETE');
+  expect(client.query).not.toHaveBeenCalled();
+});
