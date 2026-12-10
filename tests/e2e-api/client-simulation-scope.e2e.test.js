@@ -97,7 +97,7 @@ describeE2E('L2 — isolation de la recette par provenance', ({ db }) => {
 
   it('signaux colis : colis d’une commande simulée exclu ; colis réel, colis inconnu et signal sans entité conservés', async () => {
     const { rows } = await db.query(
-      `SELECT s.entity_id FROM (VALUES ('parcel', $1::text), ('parcel', $2::text), ('parcel', $3::text), ('system', 'x')) AS s(entity_type, entity_id)
+      `SELECT s.entity_id FROM (VALUES ('parcel', $1::text, NULL::uuid), ('parcel', $2::text, NULL::uuid), ('parcel', $3::text, NULL::uuid), ('system', 'x', NULL::uuid)) AS s(entity_type, entity_id, market_id)
        WHERE ${EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL}`, [simParcel, realParcel, orphanParcel]);
     const kept = rows.map(r => r.entity_id);
     expect(kept).not.toContain(simParcel);
