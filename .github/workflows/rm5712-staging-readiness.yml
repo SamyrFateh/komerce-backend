@@ -1,10 +1,11 @@
-name: RM5712 — staging readiness and isolated Chromium rehearsal
+name: RM5712 — isolated Chromium rehearsal
 
 # The existing local seed and spec mutate market-level policies and depend on a private OTP capture.
-# Never point those at the shared Railway database. The staging job is read-only.
+# Never point those at the shared Railway database. Existing owner-triggered inventory is separate.
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'tests/e2e/rm5712-partner-dry-run.spec.js'
       - 'scripts/recette/rm5712-*.js'
@@ -18,50 +19,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  staging-readiness:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/rm5712-staging-continuity' && github.event.pull_request.user.login == github.repository_owner
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    env:
-      NODE_ENV: test
-      KOMERCE_ENV: staging
-      KOMERCE_TARGET_ENV: staging
-      EXPECTED_RAILWAY_ENVIRONMENT: staging
-      STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
-      DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
-      PGOPTIONS: '-c default_transaction_read_only=on'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Confirm staging identity and inventory only RM5712 fixtures
-        shell: bash
-        run: |
-          set -euo pipefail
-          node scripts/recette/target-guard.js
-          node <<'NODE'
-          const db = require('./db');
-          (async () => {
-            try {
-              const ro = await db.query("SHOW default_transaction_read_only");
-              if (ro.rows[0].default_transaction_read_only !== 'on') throw Error('RM5712_PG_NOT_READ_ONLY');
-              const version = await fetch(process.env.STAGING_BASE_URL + '/health/version');
-              if (!version.ok) throw Error('RM5712_STAGING_VERSION_UNAVAILABLE');
-              const {commit} = await version.json();
-              const users = await db.query("SELECT role::text AS role,count(*)::int AS n FROM users WHERE lower(email) LIKE 'rm5712.%@rm5712.local' GROUP BY role ORDER BY role");
-              const products = await db.query("SELECT substring(name from 'RM5712-P0[1-4]') AS fixture,count(*)::int AS n FROM products WHERE name ~ '[(]RM5712-P0[1-4][)]$' GROUP BY 1 ORDER BY 1");
-              const relays = await db.query("SELECT count(*)::int AS n FROM relais WHERE name='RM5712 Relais KM'");
-              const orders = await db.query("SELECT count(DISTINCT o.id)::int AS n FROM orders o JOIN users u ON u.id=o.user_id JOIN order_items oi ON oi.order_id=o.id JOIN products p ON p.id=oi.product_id WHERE lower(u.email) LIKE 'rm5712.%@rm5712.local' AND p.name ~ '[(]RM5712-P0[1-4][)]$'");
-              console.log(JSON.stringify({scope:'STAGING_READ_ONLY',commit,users:users.rows,products:products.rows,relays:relays.rows[0].n,orders:orders.rows[0].n,external_effects:false},null,2));
-            } finally { await db.pool.end(); }
-          })().catch(e=>{console.error(e.message);process.exitCode=1;});
-          NODE
-
   isolated-rehearsal:
     # Same spec, same canonical writers, disposable PG16; never a staging certification.
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'work/rm5712-staging-continuity' && github.event.pull_request.user.login == github.repository_owner
@@ -174,10 +131,26 @@ jobs:
             } finally { await ctx.dispose(); }
           })().catch(e=>{console.error(e.message);process.exitCode=1;});
           NODE
-      - name: Install Chromium once
+      - name: Cache Chromium binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: rm5712-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium and required OS libraries
         run: npx playwright install --with-deps chromium
-      - name: Play the existing 81-test spec, real UI and PG
-        run: npx playwright test --config=playwright.rm5712-dry-run.config.js
+      - name: Run J01 only during development; full 81 with certification label
+        env:
+          FULL_CERTIFICATION: ${{ contains(github.event.pull_request.labels.*.name, 'rm5712-full-certification') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$FULL_CERTIFICATION" == "true" ]]; then
+            echo "RM5712_SCOPE=FULL_81"
+            npx playwright test --config=playwright.rm5712-dry-run.config.js
+          else
+            echo "RM5712_SCOPE=J01_ONLY_NOT_CERTIFICATION"
+            npx playwright test --config=playwright.rm5712-dry-run.config.js --grep '^J01 '
+          fi
       - name: Preserve verdicts and only synthetic screenshots
         if: always()
         uses: actions/upload-artifact@v4
