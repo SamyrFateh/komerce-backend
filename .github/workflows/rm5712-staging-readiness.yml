@@ -86,11 +86,11 @@ jobs:
       KOMERCE_ENV: staging
       KOMERCE_DISABLE_CRONS: 'true'
       DATABASE_URL: postgresql://komerce:komerce@127.0.0.1:5432/komerce_rm5712
-      RM5712_BASE_URL: http://127.0.0.1:3912
+      RM5712_BASE_URL: http://localhost:3912
       PORT: '3912'
       HOST: 127.0.0.1
-      FRONTEND_URL: http://127.0.0.1:3912
-      ALLOWED_ORIGINS: http://127.0.0.1:3912
+      FRONTEND_URL: http://localhost:3912
+      ALLOWED_ORIGINS: http://localhost:3912
       V43_FRONT: '1'
       V44_FRONT: '1'
       KOMERCE_GROUPED_PURCHASING: '1'
@@ -122,7 +122,7 @@ jobs:
       - name: Confirm disposable scope and syntax
         run: |
           test "$DATABASE_URL" = 'postgresql://komerce:komerce@127.0.0.1:5432/komerce_rm5712'
-          test "$RM5712_BASE_URL" = 'http://127.0.0.1:3912'
+          test "$RM5712_BASE_URL" = 'http://localhost:3912'
           test "$(git rev-parse --is-shallow-repository)" = false
           node --check tests/e2e/rm5712-partner-dry-run.spec.js
           node -e "if(require('./scripts/lab/external-mocks/guard').checkGuard(process.env))process.exit(1)"
@@ -144,6 +144,36 @@ jobs:
           echo 'RM5712_SERVER_NOT_READY'; exit 2
       - name: Qualify P02 with the existing catalogue chain
         run: node scripts/recette/rm5712-qualify-p02.js
+      - name: Verify actual secure cookie session before installing Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const {request} = require('@playwright/test');
+          (async () => {
+            const base = process.env.RM5712_BASE_URL;
+            if (base !== 'http://localhost:3912') throw Error('RM5712_AUTH_LOCALHOST_REQUIRED');
+            const vault = JSON.parse(fs.readFileSync('lab-artifacts/rm5712-accounts.json', 'utf8'));
+            const ctx = await request.newContext({baseURL:base,extraHTTPHeaders:{origin:base}});
+            try {
+              const login = await ctx.post('/api/auth/login',{data:{email:vault.manager_KM.email,password:vault.manager_KM.password},failOnStatusCode:false});
+              if (!login.ok()) throw Error('RM5712_AUTH_LOGIN_'+login.status());
+              const state = await ctx.storageState();
+              if (!state.cookies.some(c=>c.name==='__Host-kmrc_jwt'&&c.secure&&c.httpOnly)) throw Error('RM5712_AUTH_SECURE_COOKIE_MISSING');
+              const me = await ctx.get('/api/auth/me',{failOnStatusCode:false});
+              if (!me.ok()) throw Error('RM5712_AUTH_SESSION_'+me.status());
+              if ((await me.json()).role !== 'market_operator') throw Error('RM5712_AUTH_ROLE_MISMATCH');
+              const caps = await ctx.get('/api/market-delegation/session/capabilities',{failOnStatusCode:false});
+              if (!caps.ok()) throw Error('RM5712_AUTH_CAPABILITIES_'+caps.status());
+              const data = await caps.json();
+              if (data.role !== 'market_operator' || data.central !== false || JSON.stringify(data.markets.map(m=>m.market_code)) !== '["KM"]') throw Error('RM5712_AUTH_SCOPE_MISMATCH');
+              fs.mkdirSync('test-results/rm5712-dry-run',{recursive:true});
+              fs.writeFileSync('test-results/rm5712-dry-run/.session-manager_KM.json',JSON.stringify(state),{mode:0o600});
+              console.log('RM5712_AUTH_SECURE_COOKIE_AND_KM_CAPABILITIES_PASS');
+            } finally { await ctx.dispose(); }
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          NODE
       - name: Install Chromium once
         run: npx playwright install --with-deps chromium
       - name: Play the existing 81-test spec, real UI and PG
