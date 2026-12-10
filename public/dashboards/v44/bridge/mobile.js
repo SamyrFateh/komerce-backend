@@ -340,6 +340,90 @@
       }
     }
   }
+
+  // Presentation-only return context. Do not retain order/client data across
+  // documents or change canonical search, pagination, or market authority.
+  function recordListSignature(main) {
+    return JSON.stringify([
+      main.querySelector('#list-search')?.value || '',
+      main.querySelector('[data-record-tab].on')?.dataset.recordTab || '',
+      main.querySelector('nav[aria-label="Pagination des dossiers"]')?.textContent.trim() || '',
+      main.querySelector('.heading > .pill, .km-compact-hero > .pill')?.textContent.trim() || ''
+    ]);
+  }
+  function returnOrderAnchor(saved, signature, candidates) {
+    if (!saved || saved.signature !== signature || !saved.reference) return -1;
+    const matches = candidates.map((ref,i)=>ref===saved.reference?i:-1).filter(i=>i>=0);
+    return matches.length===1 ? matches[0] : -1;
+  }
+  function bindOrderReturn(doc) {
+    const win=doc.defaultView;
+    let saved=null, phase='', frame=0;
+    const main=()=>doc.getElementById('main');
+    const cancel=()=>{
+      if(frame)win.cancelAnimationFrame(frame);
+      frame=0; saved=null; phase='';
+    };
+    const click=event=>{
+      const root=main();
+      if(!root || !root.contains(event.target))return;
+      const button=event.target.closest('button');
+      if(!button || button.disabled)return;
+      const row=button.closest('[data-v44-mobile-order-list] tbody tr');
+      if(row&&button.hasAttribute('data-b4-open')&&root.querySelector('[data-record-results]')){
+        cancel();
+        saved={signature:recordListSignature(root),reference:row.cells[0]?.textContent.trim(),offset:row.getBoundingClientRect().top};
+        phase='opening';
+      }else if(button.dataset.recordCommand==='back'&&phase==='detail'){
+        phase='returning';
+      }else if(root.querySelector('[data-record-results]')&&
+        (button.hasAttribute('data-record-tab')||button.hasAttribute('data-record-command'))){
+        cancel();
+      }
+    };
+    const change=event=>{
+      if(event.target.matches('#list-search,[data-v44-mobile-order-filter],select[data-compact="market"]'))cancel();
+    };
+    const scope=event=>{
+      if(event.source===win.parent&&event.origin===doc.location.origin&&event.data?.type==='km-v43-records-market')cancel();
+    };
+    doc.addEventListener('click',click,true);
+    doc.addEventListener('input',change,true);
+    doc.addEventListener('change',change,true);
+    win.addEventListener('message',scope);
+    function refresh(){
+      const root=main();
+      if(!root)return;
+      const back=root.querySelector('[data-record-command="back"]');
+      const list=root.querySelector('[data-record-results]');
+      if(phase==='opening'&&back&&!list){
+        phase='detail';
+        win.scrollTo(0,0);
+      }else if(phase==='returning'&&list){
+        const rows=[...list.querySelectorAll('table[data-v44-mobile-order-list] tbody tr')];
+        if(!rows.length&&list.textContent.trim()==='Chargement…')return;
+        const index=returnOrderAnchor(saved,recordListSignature(root),rows.map(row=>row.cells[0]?.textContent.trim()));
+        const offset=saved?.offset;
+        cancel();
+        if(index<0)return;
+        const row=rows[index];
+        frame=win.requestAnimationFrame(()=>{
+          frame=0;
+          if(!row.isConnected)return;
+          win.scrollBy(0,row.getBoundingClientRect().top-offset);
+          row.querySelector('[data-b4-open]')?.focus({preventScroll:true});
+        });
+      }
+    }
+    return {refresh,dispose(){
+      cancel();
+      doc.removeEventListener('click',click,true);
+      doc.removeEventListener('input',change,true);
+      doc.removeEventListener('change',change,true);
+      win.removeEventListener('message',scope);
+    }};
+  }
+
   const mobileOrdersCss = `
 @media (max-width:767px) {
   html.km-mobile-components body[data-destination="orders"] { background:var(--km-color-surface,#fff); }
@@ -555,20 +639,20 @@
   html.km-mobile-reader #app .relay-order-card > .row > button { width:100%; min-height:44px; }
   /* A simple records detail is already a canonical page. No modal or cloned
      actions; keep its tab controls and give them a single wrapping row. */
-  html.km-mobile-reader main:has(> [data-record-command="back"]) > .panel {
+  html.km-mobile-reader main:has([data-record-command="back"]):not(:has([data-record-results])) > .panel {
     border:0; border-radius:0; box-shadow:none; padding:0; margin:10px 0;
   }
-  html.km-mobile-reader main:has(> [data-record-command="back"]) > h1 {
+  html.km-mobile-reader main:has([data-record-command="back"]):not(:has([data-record-results])) :is(h1,.km-compact-hero h1) {
     font-size:22px; line-height:1.15; margin:8px 0;
   }
-  html.km-mobile-reader main:has(> [data-record-command="back"]) > [data-record-command="back"] {
+  html.km-mobile-reader main:has([data-record-command="back"]):not(:has([data-record-results])) [data-record-command="back"] {
     min-height:44px; padding-inline:0; text-align:start;
   }
 }
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor };
     return;
   }
 
@@ -684,7 +768,20 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   html.km-mobile-physical #app :is(.row,.tabs,.scannerbar,.relay-tabs,.v43-order-tabs) { flex-wrap:wrap; gap:8px; min-width:0; }
   html.km-mobile-physical #app :is(.row,.tabs,.scannerbar) > * { min-width:0; max-width:100%; }
   html.km-mobile-physical #app :is(.card,.panel,.dispatch-meta) { min-width:0; overflow-wrap:anywhere; }
-  html.km-mobile-physical #app :is(.dispatch-grid,.v34-dossier-flow) { grid-template-columns:minmax(0,1fr); }
+  html.km-mobile-physical #app :is(.dispatch-grid,.v34-dossier-flow,.board) { grid-template-columns:minmax(0,1fr); }
+  /* Operational queues keep the native lane headings, counts, tickets and
+     selected/error states. A lane is a section, not another scroll panel. */
+  html.km-mobile-physical #app .board > .lane {
+    min-height:0; min-width:0; padding:8px 0; border:0; border-radius:0;
+    background:transparent; border-bottom:1px solid var(--km-color-line,#dfe5ec);
+  }
+  html.km-mobile-physical #app .board .ticket:not(.selected-row,[aria-selected="true"],[aria-current="page"]) {
+    border-inline:0; border-radius:0; box-shadow:none; margin:0; padding:10px 0;
+  }
+  html.km-mobile-physical #app .board .ticket .meta { flex-wrap:wrap; gap:4px 8px; }
+  html.km-mobile-physical #app :is(.scannerbar,.relay-tabs,.v43-order-tabs) { max-width:100%; overflow-wrap:anywhere; }
+  html.km-mobile-physical #app .scannerbar :is(button,input,select) { min-height:44px; }
+  html.km-mobile-physical #app .steps { grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr)); gap:8px; }
   html.km-mobile-physical #app :is(.scannerbar input,.scannerbar select) { width:100%; min-width:0; }
   html.km-mobile-physical #app [data-km-mobile-relay-scan] {
     display:flex; align-items:center; justify-content:center;
@@ -867,6 +964,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const binding = documents.get(doc);
       if (!binding) return;
       binding.observer.disconnect();
+      binding.orderReturn?.dispose();
       doc.querySelectorAll('table[data-v44-flat-list]').forEach(clearFlatTable);
       doc.querySelectorAll('[data-v44-mobile-order-filter]').forEach(node => node.remove());
       doc.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
@@ -893,6 +991,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       doc.documentElement.classList.add('km-mobile-components');
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
       if (reader) doc.documentElement.classList.add('km-mobile-reader');
+      const orderReturn = orders ? bindOrderReturn(doc) : null;
       function tables() {
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
           if (!table.isConnected || !table.parentElement || table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
@@ -906,7 +1005,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       function refreshPhysical() {
         if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
         tables();
-        if (orders) { mountOrderFilter(doc); markOrderIndex(doc); }
+        if (orders) { mountOrderFilter(doc); markOrderIndex(doc); orderReturn.refresh(); }
         if (reader) markFlatLists(doc);
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
@@ -923,7 +1022,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       }
       const observer = new MutationObserver(refreshPhysical);
       observer.observe(doc.body,{childList:true,subtree:true});
-      documents.set(doc,{style,observer});
+      documents.set(doc,{style,observer,orderReturn});
       refreshPhysical();
     }
     const presentationBindings = new Map();

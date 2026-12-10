@@ -47,7 +47,8 @@ async function attestTarget() {
   report.db_fingerprint=fp.fingerprint;
 }
 // SHA-only and SHA+roles remain valid. Optional widths=390,900,1440.
-const command = process.env.EXPECTED_DEPLOY_SHA.trim().split(/\r?\n/);
+const command = String(process.env.EXPECTED_DEPLOY_SHA||'').trim().split(/\r?\n/);
+assert.match(command[0],/^[0-9a-f]{40}$/,'EXPECTED_EXACT_RUNTIME_SHA');
 const options = Object.create(null);
 for (const line of command.slice(1)) {
   const match = /^(roles|widths)=([a-z0-9_,]+)$/.exec(line);
@@ -66,7 +67,7 @@ const widths=rawWidths.length?allWidths.filter(n=>rawWidths.includes(String(n)))
 const out = local ? 'lab-artifacts/v44-mobile-ux-'+new Date().toISOString().replace(/[:.]/g,'-') : 'v44-mobile-proof';
 fs.mkdirSync(out,{recursive:true});
 const report = {sha:expected, environment:local?'local':'staging', run_id:process.env.GITHUB_RUN_ID, business_actions:false,
-  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[]};
+  browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[],orderReturns:[]};
 const allProfiles = [
   ['admin','ADMIN',['orders','hub','shipping','relay']],
   ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
@@ -195,6 +196,40 @@ async function inspectMobileUx(page,role,target,width) {
   }
   if(target==='orders'&&!metrics.some(doc=>doc.tables.some(table=>table.orderIndex&&table.first)))report.unproven.push({role,target,width,code:'NO_POPULATED_ORDER_INDEX'});
   return metrics;
+}
+
+
+async function orderReturnProof(page,role,width) {
+  const selector='[data-v44-workspace="orders"] iframe';
+  const frame=page.frameLocator(selector);
+  const rows=frame.locator('table[data-v44-mobile-order-list] tbody tr:has(button[data-b4-open]:enabled)');
+  if(!await rows.count()){
+    report.unproven.push({role,width,target:'orders',code:'NO_OPENABLE_ORDER_FOR_RETURN'});
+    return;
+  }
+  const row=rows.last(), button=row.locator('button[data-b4-open]');
+  await button.scrollIntoViewIfNeeded();
+  const before=await row.evaluate(el=>({offset:el.getBoundingClientRect().top,
+    search:document.querySelector('#list-search')?.value,
+    tab:document.querySelector('[data-record-tab].on')?.dataset.recordTab,
+    pagination:document.querySelector('nav[aria-label="Pagination des dossiers"]')?.textContent.trim()}));
+  await button.click();
+  await frame.locator('[data-record-command="back"]').waitFor({state:'visible',timeout:12000});
+  await frame.getByRole('heading',{name:'Commande 360',exact:true}).waitFor({state:'visible',timeout:12000});
+  const detailScroll=await frame.locator('body').evaluate(()=>window.scrollY);
+  await frame.locator('[data-record-command="back"]').click();
+  await rows.last().waitFor({state:'visible',timeout:12000});
+  await frame.locator('table[data-v44-mobile-order-list] [data-b4-open]:focus').waitFor({timeout:5000});
+  const after=await frame.locator('table[data-v44-mobile-order-list] [data-b4-open]:focus').evaluate(el=>({
+    offset:el.closest('tr').getBoundingClientRect().top,
+    search:document.querySelector('#list-search')?.value,
+    tab:document.querySelector('[data-record-tab].on')?.dataset.recordTab,
+    pagination:document.querySelector('nav[aria-label="Pagination des dossiers"]')?.textContent.trim()}));
+  const pass=detailScroll<=2&&Math.abs(after.offset-before.offset)<=8&&
+    before.search===after.search&&before.tab===after.tab&&before.pagination===after.pagination;
+  // Do not export search input, references or identity values.
+  report.orderReturns.push({role,width,pass,detailScroll,offsetDelta:Math.abs(after.offset-before.offset)});
+  if(!pass)report.failures.push({role,width,target:'orders',code:'ORDER_RETURN_CONTEXT_LOST'});
 }
 
 async function setup(browser,role,key) {
@@ -455,7 +490,8 @@ async function contextLinks(page,caps,groups,role,source,width,mobile) {
               const docs=await inspectSurface(page,role,target,width);
               const entry=report.captures[report.captures.length-1];
               entry.surfaces=docs;
-            if(local&&mobile)entry.mobileUx=await inspectMobileUx(page,role,target,width);
+              if(local&&mobile)entry.mobileUx=await inspectMobileUx(page,role,target,width);
+              if(local&&mobile&&target==='orders')await orderReturnProof(page,role,width);
               entry.apiReads=report.requests.slice(requestStart).filter(r=>r.path.startsWith('/api/')&&r.status>=200&&r.status<300);
               if(!entry.apiReads.length)report.unproven.push({role,target,width,code:'NO_FRESH_API_READ_OBSERVED',reason:'May be a cached workspace; wiring not inferred.'});
               await contextLinks(page,caps,groups,role,target,width,mobile);

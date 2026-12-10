@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -242,4 +242,13 @@ test('V44-M common reader styles remain mobile opt-in, preserve states and nativ
   expect(mobileReaderCss).toContain('[data-record-command="back"]');
   expect(mobileReaderCss).not.toContain('display:none');
   expect(mobileReaderCss).not.toContain('overflow-x:hidden');
+});
+
+test('V44-M order return anchor fails closed on changed scope or ambiguous order',()=>{
+  const saved={signature:'scope-search-page',reference:'K000001',offset:80};
+  expect(returnOrderAnchor(saved,'scope-search-page',['K000002','K000001'])).toBe(1);
+  expect(returnOrderAnchor(saved,'new-scope',['K000001'])).toBe(-1);
+  expect(returnOrderAnchor(saved,'scope-search-page',['K000001','K000001'])).toBe(-1);
+  expect(returnOrderAnchor(saved,'scope-search-page',['K000002'])).toBe(-1);
+  expect(returnOrderAnchor(null,'scope-search-page',['K000001'])).toBe(-1);
 });
