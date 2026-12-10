@@ -68,6 +68,7 @@ test('index marché applique le scope avant agrégation et ne publie aucune UUID
   expect(sql).toContain('o.market_id = ANY($1::uuid[])');
   expect(sql).toContain('ORDER BY orders_valid DESC');
   expect(sql).toContain('LOWER(COALESCE(name');
+  expect(sql).toContain('LIMIT $3 OFFSET $4');
   expect(params).toEqual([[MARKET_ID], '%amina%', 10, 10]);
   expect(payload.scope).toEqual({ mode: 'market', market: { code: 'KM', name: 'Comores', currency: 'KMF' } });
   expect(payload.pagination).toEqual({ page: 2, page_size: 10, total: 1, total_pages: 1 });
@@ -82,6 +83,7 @@ test('index global sans résultat garde total_pages à zéro et paramètres stri
   const [sql, params] = db.query.mock.calls[0];
   expect(sql).not.toContain('market_id = ANY');
   expect(sql).toContain('ORDER BY last_order_at DESC');
+  expect(sql).toContain('LIMIT $1 OFFSET $2');
   expect(params).toEqual([25, 0]);
   expect(payload.scope).toEqual({ mode: 'global', market: null });
   expect(payload.pagination.total_pages).toBe(0);
