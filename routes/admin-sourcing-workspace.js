@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        authenticated_session, sourcing_global_grant, business_references, action_payloads
  * @outputs       global_sourcing_projection, sourcing_action_results, source_autopilot_switch_results, source_registry_results
- * @depends       services/sourcing-human-supplier-qualification.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
+ * @depends       services/sourcing-human-supplier-qualification.js, services/sourcing-human-supplier-qualification-read.js, middleware/auth.js, middleware/require-sourcing-global-authority.js, services/import-runtime-runs.js, services/import-lot-registry.js, services/sourcing-workspace.js, services/sourcing-integrity-service.js, services/sourcing-catalog-change-observation.js
  * @used-by       bootstrap/api-routes.js, canonical sourcing workspace
  * @db-read       none
  * @db-write      none
@@ -488,6 +488,11 @@ router.get('/offer-continuity', async(req,res,next)=>{
 const humanQualification = require('../services/sourcing-human-supplier-qualification');
 const productMediaStorage = require('../services/product-media-storage');
 const proofUpload = require('../middleware/upload');
+const humanQualificationRead = require('../services/sourcing-human-supplier-qualification-read');
+router.get('/human-supplier-qualifications/options', async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await humanQualificationRead.readQualificationOptions({ supplier_id: req.query.supplier_id })); }
+  catch (err) { handleError(err, res, next); }
+});
 const HUMAN_QUALIFICATION_FIELDS = ['supplier_id', 'product_ref', 'sku', 'supplier_price', 'currency', 'stock_available', 'note'];
 router.post('/human-supplier-qualifications', proofUpload.single('proof'), proofUpload.validateMagicBytes, async (req, res, next) => {
   let stored = null;
