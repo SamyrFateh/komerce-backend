@@ -87,3 +87,15 @@ test('index global sans résultat garde total_pages à zéro et paramètres stri
   expect(payload.pagination.total_pages).toBe(0);
   expect(payload.clients).toEqual([]);
 });
+
+
+test('index Clients : une page hors limite conserve le total du filtre serveur', async () => {
+  db.query.mockResolvedValue({ rows: [row({phone: null, total_count: 26})] });
+  const result = await service.listClients({page: 4, page_size: 10, search: 'Amina'}, {marketIds: [MARKET_ID]});
+  expect(result.pagination).toEqual({page: 4, page_size: 10, total: 26, total_pages: 3});
+  expect(result.clients).toEqual([]);
+  const [sql, params] = db.query.mock.calls[0];
+  expect(sql).toContain('SELECT COUNT(*)::int AS total_count FROM filtered');
+  expect(sql).toContain('FROM census LEFT JOIN paged ON TRUE');
+  expect(params).toEqual([[MARKET_ID], '%amina%', 10, 30]);
+});
