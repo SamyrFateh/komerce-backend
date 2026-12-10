@@ -45,7 +45,7 @@ async function getHealth(pathname){
  check(response.ok&&response.status===200,'LOCAL_HEALTH_HTTP_'+response.status);
  return response.json();
 }
-async function status(env=process.env){
+async function status(env=process.env,{diagnostic=false}={}){
  assertEnvironment(env);
  const {Client}=require('pg');
  const db=new Client({host:'127.0.0.1',port:5433,database:DATABASE,user:'postgres',
@@ -58,13 +58,28 @@ async function status(env=process.env){
   if(!health?.target?.db_fingerprint)health=await getHealth('/api/health');
   const local=await computeDbFingerprint(db);
   const {rows:[socket]}=await db.query("SELECT host(inet_server_addr()) AS host,inet_server_port() AS port,current_setting('transaction_read_only') AS ro");
-  return assertTarget({version,target:health.target,local,socket,expectedSha:env.KOMERCE_RECIPE_SHA,expectedFingerprint:env.KOMERCE_RECIPE_DB_FINGERPRINT});
+  const identity=assertTarget({version,target:health.target,local,socket,expectedSha:env.KOMERCE_RECIPE_SHA,expectedFingerprint:env.KOMERCE_RECIPE_DB_FINGERPRINT});
+  if(!diagnostic)return identity;
+  // Read the predicate from the exact running worktree, not the candidate runner branch.
+  const path=require('node:path');
+  const runtime=env.KOMERCE_RECIPE_RUNTIME;
+  check(typeof runtime==='string'&&path.isAbsolute(runtime)&&path.basename(runtime)==='komerce-runtime-main-'+identity.sha.slice(0,9),'LOCAL_PINNED_RUNTIME_REQUIRED');
+  const catalog=require(path.join(runtime,'services','catalog-public-view.js'));
+  const result=await require('./boutique-diagnostic').diagnose({db,catalog,getJson:async pathname=>{
+   check(/^\/api\/products(?:\?|\/[a-f0-9-]+\/detail\?)/i.test(pathname),'LOCAL_CATALOG_READ_PATH_FORBIDDEN');
+   const r=await fetch(BASE+pathname,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
+   return {status:r.status,body:r.ok?await r.json():null};
+  }});
+  const after=await getHealth('/health/version');
+  check(after.commit===identity.sha,'LOCAL_SHA_DRIFT');
+  return {...identity,...result};
  }finally{await db.end().catch(()=>{});}
 }
 async function main(args){
  if(args[0]==='plan'&&args.length===2)return plan(args[1]);
  if(args[0]==='status'&&args.length===1)return status();
- throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status');
+ if(args[0]==='diagnose'&&args.length===2&&args[1]==='M06')return status(process.env,{diagnostic:true});
+ throw Error('LOCAL_COMMAND_NOT_IMPLEMENTED: plan <scenario|all> | status | diagnose M06');
 }
 if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{
  // Do not log raw driver errors, credentials or response bodies.
