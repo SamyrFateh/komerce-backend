@@ -8,7 +8,30 @@
     : (typeof value === 'string' && value ? value : 'Non projeté');
   window.KomerceV44RelayAmountLabel = amountLabel;
 
-  window.KomerceV44Relay = function connect(state) {
+  // #5795 — projection pure, commande mère et lignes commerciales. Ne jamais
+  // attribuer une preuve physique à un ordinal sans preuve serveur unitaire.
+  const trackingLabels = Object.freeze({pending:'En attente',confirmed:'Confirmée',ordered:'Achat en cours',preparation:'En préparation',shipped:'Expédiée',in_transit:'En transit',available:'Disponible au relais',collected:'Remise effectuée',cancelled:'Annulée',refunded:'Remboursée'});
+  const trackingNumber = value => value == null || !Number.isSafeInteger(Number(value)) || Number(value)<0 ? null : Number(value);
+  function trackingFacts(order) {
+    const lines = Array.isArray(order.items) ? order.items : [];
+    const sum = key => !lines.length || lines.some(i=>trackingNumber(i[key])===null) ? null : lines.reduce((n,i)=>n+trackingNumber(i[key]),0);
+    return {total:sum('quantity'),ready:sum('ready'),handed:sum('handed'),received:sum('received')};
+  }
+  function trackingStatus(order) {
+    const f=trackingFacts(order);
+    if (['cancelled','refunded'].includes(order.status)) return trackingLabels[order.status];
+    if (f.total!=null && f.total>0 && f.handed===f.total) return 'Remise complète';
+    if (f.ready>0 && f.total!=null && f.handed!=null) return f.ready+f.handed===f.total ? 'Articles restants disponibles' : 'Disponibilité partielle';
+    if (f.handed>0) return 'Remise partielle';
+    if (order.payment_status==='pending') return 'Paiement attendu';
+    // Un état global ne prouve pas une disponibilité physique.
+    if (['available','collected'].includes(order.status)) return 'Situation physique à vérifier';
+    return trackingLabels[order.status] || 'Situation non projetée';
+  }
+  window.KomerceV44RelayTrackingFacts=trackingFacts;
+  window.KomerceV44RelayTrackingStatus=trackingStatus;
+
+  window.KomerceV44Relay = function connect(state, trackingAccess = null) {
     const initialMarket = window.frameElement.dataset.hubMarket;
     if (!state._relay.canScan || !state._relay.relaisId || state._relay.marketCodes.length !== 1 ||
         state._relay.marketCodes[0] !== initialMarket) throw new Error('Affectation relais indisponible.');
@@ -22,9 +45,15 @@
     const pickupIndex = v43Tabs.findIndex(([key]) => key === 'pickup');
     if (pickupIndex < 0 || v43Tabs.some(([key]) => key === 'sav')) throw new Error('Navigation SAV incohérente.');
     v43Tabs.splice(pickupIndex + 1, 0, ['sav', 'Retours & SAV']);
+    if (trackingAccess) {
+      // Accueil V44 devient une consultation par commande, pas une liste nominative.
+      v43Tabs.splice(v43Tabs.findIndex(([key])=>key==='desk'),1,['tracking','Suivi des commandes']);
+    }
     const nativeRelayPage = relayPage;
     let savSlot = null, savWritePending = false;
-    relayPage = () => S.relayTab === 'sav'
+    relayPage = () => S.relayTab === 'tracking'
+      ? v43Nav() + '<section class="card" data-v44-relay-tracking></section>'
+      : S.relayTab === 'sav'
       ? v43Nav() + '<section class="card" data-v44-relay-sav></section>'
       : nativeRelayPage();
     function mountSav() {
@@ -54,6 +83,68 @@
           finally { if (writing) savWritePending = false; }
         },
       });
+    }
+    let trackingSlot=null, trackingRevision=0, openingOperation=false;
+    const numberLabel=v=>trackingNumber(v)===null?'Non projeté':String(v);
+    function mountTracking() {
+      const slot=app.querySelector('[data-v44-relay-tracking]');
+      if (!slot) return;
+      if (trackingSlot) { slot.replaceWith(trackingSlot); return; }
+      trackingSlot=slot;
+      const make=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!=null)node.textContent=String(value);return node;};
+      const button=(label)=>{const b=make('button','btn',label);b.type='button';return b;};
+      const head=make('h1','title','Suivi des commandes');
+      const subtitle=make('p','muted',state._relay.label+' · Consultation par commande et article');
+      const form=make('form','row');
+      const input=make('input');input.type='search';input.maxLength=120;input.placeholder='Référence commande ou article';input.autocomplete='off';input.setAttribute('aria-label','Référence commande ou article');
+      const select=make('select');select.setAttribute('aria-label','État de commande');
+      for(const [value,label] of [['','Tous les états'],['pending','En attente'],['confirmed,ordered,preparation','Achats et préparation'],['shipped,in_transit','Acheminement'],['available','Disponible'],['collected','Remise effectuée'],['cancelled,refunded','Annulée ou remboursée']]){const opt=make('option','',label);opt.value=value;select.append(opt);}
+      const search=button('Rechercher');search.type='submit';form.append(input,select,search);
+      const summary=make('p','muted');summary.setAttribute('role','status');
+      const rows=make('div');const pager=make('div','row');const prev=button('Précédent'),next=button('Suivant');pager.append(prev,next);
+      slot.append(head,subtitle,form,summary,rows,pager);
+      let offset=0,reference='',status='';
+      const card=order=>{
+        const f=trackingFacts(order),article=make('article','relay-order-card');
+        article.dataset.trackingOrder=order.reference;
+        const detail=make('details');const heading=make('summary','row');
+        const title=make('div','grow');title.append(make('strong','code',order.reference),make('div','muted',[order.short_reference,order.created_at?new Date(order.created_at).toLocaleDateString('fr-FR'):null].filter(Boolean).join(' · ')));
+        const phase=make('span','state-tag',trackingStatus(order));heading.append(title,phase);
+        const metrics=make('div','relay-order-counts');
+        for(const [label,value] of [['Commandés',f.total],['Disponibles',f.ready],['Remis',f.handed]]){const metric=make('div');metric.append(make('strong','',numberLabel(value)),make('small','',label));metrics.append(metric);}
+        detail.append(heading,metrics,make('p','muted',order.payment_status==='paid'?'Paiement confirmé':order.payment_status==='pending'?'Paiement attendu':'Paiement : non projeté'));
+        if(Number(order.incidents_open)>0)detail.append(make('p','notice warn',String(order.incidents_open)+' incident(s) ouvert(s)'));
+        for(const item of order.items||[]){
+          const line=make('div','relay-order-unit v34-surface');line.dataset.trackingItem=item.id;
+          const meta=make('div','relay-unit-meta grow');meta.append(make('strong','',item.product||'Article non projeté'));
+          const refs=(item.article_references||[]).map(u=>u.article_short_reference).filter(Boolean);
+          if(refs.length)meta.append(make('small','muted',refs.join(' · ')));
+          meta.append(make('small','muted','Quantité '+numberLabel(item.quantity)+' · Expédiés '+numberLabel(item.shipped)+' · Reçus '+numberLabel(item.received)));
+          meta.append(make('small','muted','Disponibles '+numberLabel(item.ready)+' · Remis '+numberLabel(item.handed)));
+          line.append(meta);detail.append(line);
+        }
+        detail.append(make('p','muted','Identité du client protégée.'));
+        article.append(detail);return article;
+      };
+      async function load(){
+        const seq=++trackingRevision;
+        summary.textContent='Lecture des commandes…';rows.replaceChildren();prev.disabled=true;next.disabled=true;
+        try{
+          const q=new URLSearchParams({reference,status,limit:'30',offset:String(offset)});
+          const res=await fetch('/api/relay/tracking?'+q.toString(),{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+          if(!res.ok)throw Error('Lecture indisponible');
+          const data=await res.json();
+          if(seq!==trackingRevision||tab()!=='tracking'||trackingSlot!==slot)return;
+          if(!Array.isArray(data.orders)||data.offset!==offset||data.limit!==30||typeof data.has_more!=='boolean')throw Error('Lecture incohérente');
+          for(const order of data.orders)rows.append(card(order));
+          summary.textContent=data.orders.length?(offset+1)+'–'+(offset+data.orders.length)+' commandes affichées':'Aucune commande dans ce périmètre.';
+          prev.disabled=offset===0;next.disabled=!data.has_more;
+        }catch(e){if(seq===trackingRevision&&tab()==='tracking'&&trackingSlot===slot)summary.textContent='Suivi indisponible. Réessayez la recherche.';}
+      }
+      form.addEventListener('submit',ev=>{ev.preventDefault();reference=input.value.trim();status=select.value;offset=0;load();});
+      prev.addEventListener('click',()=>{offset=Math.max(0,offset-30);load();});
+      next.addEventListener('click',()=>{offset+=30;load();});
+      load();
     }
     const readActions = new Set(['v43-tab', 'v43-search', 'v43-clear', 'v43-client', 'v43-close-client',
       'v43-order', 'v43-cash-open', 'v43-back-client', 'relay-mini-order', 'relay-tab', 'phone-toggle', 'phone-resume']);
@@ -141,7 +232,7 @@
         btn('Quitter le contrôle', 'relay-receipt-cancel')));
     }
 
-    S = { ...state, relayTab: 'desk' };
+    S = { ...state, relayTab: trackingAccess ? 'tracking' : 'desk' };
     filter = initialMarket;
     save = () => {};
     dirSeed = () => {};
@@ -217,6 +308,13 @@
       });
       if (tab() === 'sav') mountSav();
       else savSlot = null;
+      if (tab() === 'tracking') {
+        // Ne pas afficher des compteurs opérationnels inconnus comme zéro.
+        const cash=app.querySelector('[data-do="v43-tab"][data-id="cash"]');
+        if(cash)cash.textContent='Encaissements';
+        if(pickupTab)pickupTab.textContent='Remise client';
+        mountTracking();
+      } else if(trackingSlot) { trackingRevision++;trackingSlot=null; }
     };
 
     action = (name, id, button) => {
@@ -233,6 +331,24 @@
       }
       if (savWritePending && ['v43-tab', 'relay-tab'].includes(name) && id !== tab()) {
         return tell('Terminez le geste SAV en cours.', true);
+      }
+      if (trackingAccess && name === 'v43-tab' && id !== tab() && v43Tabs.some(([key])=>key===id)) {
+        if(openingOperation)return;
+        if(id==='tracking'){
+          trackingAccess.clear();
+          S.relayTab='tracking';scannerEnabled=false;
+          v43Client=null;v43SelectedOrder=null;v43Query='';
+          render();return;
+        }
+        if(tab()==='tracking'){
+          openingOperation=true;
+          trackingRevision++;trackingSlot=null;
+          Promise.resolve(trackingAccess.load()).then(()=>{
+            S.relayTab=id;scannerEnabled=false;render();
+          }).catch(()=>{tell('Lecture du poste impossible. Réessayez.',true);render();})
+            .finally(()=>{openingOperation=false;});
+          return;
+        }
       }
       if (name === 'v43-tab' && id === 'sav') {
         S.relayTab = 'sav';
