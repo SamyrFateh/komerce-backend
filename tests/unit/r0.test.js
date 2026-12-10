@@ -66,3 +66,13 @@ test('le pont charge les composants canoniques avant leur montage, sans nouvelle
  expect(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js')).toBeGreaterThan(-1);
  expect(bridge.indexOf('/dashboards/v44/bridge/hub.js')).toBeGreaterThan(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js'));
 });
+
+test('onglet fournisseurs Sourcing : l’écran « Qualifier un fournisseur humain » est monté après la surveillance, sous autorité d’opération', () => {
+ const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+ const continuity = src.indexOf('V44QualifiedOfferContinuity.mount(root)');
+ const human = src.indexOf('/dashboards/v44/bridge/human-supplier-qualification.js');
+ expect(continuity).toBeGreaterThan(-1);
+ expect(human).toBeGreaterThan(continuity);
+ expect(src).toContain('V44HumanSupplierQualification.mount(root, { actor: user && user.actor })');
+ expect(src).toContain('V44QualifiedOfferApproval.authority');
+});
