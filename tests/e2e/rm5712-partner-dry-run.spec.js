@@ -859,7 +859,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
   test.setTimeout(240000);
   const db = require('../../db');
   const steps = []; const blocked = [];
-  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(`${name} : ${String(e.message).split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '').slice(0, 170)}`); steps.push(name + ' KO'); return null; } };
+  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(`${name} : ${String(e.message).split('\n').slice(0, 3).join(' ⏎ ').replace(/\x1b\[[0-9;]*m/g, '').slice(0, 420)}`); steps.push(name + ' KO'); return null; } };
   const me = await http('client', 'GET', '/api/auth/me');
   steps.push('client connecté par OTP ' + me.status);
   expect(me.status, 'client de test non connecté').toBe(200);
@@ -867,8 +867,9 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
   const p02 = await productRow('RM5712-P02');
   await step('P02 prix local actif', async () => { const m = await managerPrepare('RM5712-P02', 9000); expect(m.act.status).toBeLessThan(400); });
   await step('P02 exposition (clic Exposer)', async () => {
-    await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${p02.id}`, { commercial_exposure: 'DISABLED' });
+    // La validation marché active l'exposition : valider d'abord, puis désactiver, pour que « Exposer » soit le geste réel offert.
     await http('manager_KM', 'POST', `${MD}/markets/KM/catalog/review/${p02.id}/validate`, {});
+    await http('manager_KM', 'PUT', `${MD}/markets/KM/catalog/exposure/${p02.id}`, { commercial_exposure: 'DISABLED' });
     const f = await openV43('catalog', 'Marchés & prix');
     await f.locator('summary', { hasText: 'Autres actions' }).first().click();
     page.once('dialog', d => d.accept());
@@ -914,6 +915,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       await rpage.evaluate(() => changePage('relay')); await rpage.waitForTimeout(1500);
       const f = await frameWithText(rpage, /Remise client/); expect(f).toBeTruthy();
       await f.getByText(/Remise client/).first().click();
+      note('écran Remise client : ' + (await f.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400));
       await f.getByText('Préparer la remise').first().click();
       await f.locator('#pickupCode').fill(cred);
       const [o] = await Promise.all([rpage.waitForResponse(r => /client-session\/open$/.test(r.url()), { timeout: 20000 }), f.getByText('Vérifier le code').first().click()]);

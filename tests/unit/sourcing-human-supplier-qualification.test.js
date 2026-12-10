@@ -14,12 +14,13 @@ const input = { supplier_id: SUP, product_ref: 'PRD-1', sku: 'SKU-1', supplier_p
 const proof = { sha256: 'a'.repeat(64), url: 'https://ik.example/p.png', file_id: 'f1' };
 const unitRow = { product_id: 'p1', product_ref: 'PRD-1', name: 'Produit', sku_id: 's1', sku: 'SKU-1', supplier_sku: 'SKU-1', variant_combo: null, supplier_unit_ref: null, supplier_order_identity: null };
 
-function harness({ platform = 'whatsapp', unit = unitRow, mapping = { status: 'RESOLVED', mapping: { supplier_id: SUP } }, resolved, lastSha = null, obs } = {}) {
+function harness({ platform = 'whatsapp', unit = unitRow, mapping = { status: 'RESOLVED', mapping: { supplier_id: SUP } }, resolved, lastSha = null, obs, prior = null } = {}) {
   const calls = { import: [], link: [], apply: [], tx: [] };
   const client = { query: jest.fn(async (sql) => { calls.tx.push(String(sql).trim().split(/\s/)[0]); return { rows: [] }; }), release: jest.fn() };
   const q = jest.fn(async (sql) => {
     if (/FROM suppliers/.test(sql)) return { rows: [{ id: SUP, name: 'Fourn Humain', platform, system_key: null }] };
     if (/FROM products p JOIN product_skus/.test(sql)) return { rows: unit ? [unit] : [] };
+    if (/SELECT supplier_product_id, normalized_source_contract/.test(sql)) return { rows: prior ? [prior] : [] };
     if (/sourcing_candidate_events/.test(sql)) return { rows: lastSha ? [{ sha: lastSha }] : [] };
     return { rows: [] };
   });
@@ -110,4 +111,16 @@ describe('garde de commande (checkout qualifié)', () => {
     expect(out.ok).toBe(false);
     expect(out.body.reason).toBe('MANUAL_UNIT_IDENTITY_CHANGED');
   });
+});
+
+test('offre déjà constituée (import + promotion) : référence produit, unité, catégorie et médias conservés', async () => {
+  const media = [{ supplier_media_id: 'img1', url: 'https://ik.example/i.png', option_values: {}, role: 'PRODUCT' }];
+  const prior = { supplier_product_id: 'sp-1', contract: { supplier_product_id: 'sp-1', product_name: 'Demo bag', supplier_category: 'Travel bags', description: 'd', image_url: 'https://ik.example/i.png', media } };
+  const h = harness({ prior, unit: { ...unitRow, supplier_unit_ref: 'u-ref-1' } });
+  await svc.qualifyHumanSupplierUnit(input, proof, ACTOR, h.deps);
+  const p = h.calls.import[0].product;
+  expect(p).toMatchObject({ supplier_product_id: 'sp-1', product_name: 'Demo bag', supplier_category: 'Travel bags', media });
+  expect(p.sellable_units[0].supplier_unit_ref).toBe('u-ref-1');
+  expect(p.sellable_units[0].supplier_order_identity.payload.supplier_unit_ref).toBe('u-ref-1');
+  expect(h.calls.link[0].supplierProductId).toBe('sp-1');
 });
