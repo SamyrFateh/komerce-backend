@@ -58,6 +58,11 @@ module.exports = {
   ],
 
   files: {
+    migrations: [
+      'migrations/472_order_article_reference_v2.sql',
+      'migrations/473_order_reference_v2_relay_receipts.sql',
+      'migrations/474_order_reference_v2_pickup.sql',
+    ],
     utils: [
       'utils/orderParcelLinkRules.js',
     ],
@@ -188,6 +193,7 @@ module.exports = {
       'tests/unit/order-service.test.js',
       'tests/unit/order-delivery-wave-service.test.js',
       'tests/unit/order-reference-v2.test.js',
+      'tests/unit/pickup-client-session.test.js',
       'tests/integration/order-delivery-wave-migration-postgres.test.js',
       'tests/unit/orderParcelLinkRules.test.js',
       'tests/unit/orders-parcels-route.test.js',
@@ -248,6 +254,10 @@ module.exports = {
       'orders: RW!',  // OWNER (campagne WRITER-NOT-OWNER, 2026-08)
       'incidents: R',
       'international_shipment_relay_receipts: R',
+      'international_shipment_hub_units: R',
+      'hub_scan_label_box_scans: R',
+      'hub_scan_labels: R',
+      'hub_purchase_allocations: R',
       'relay_return_compensations: RW!', // Compensation SAV, décision unique (A1)
       'order_delivery_waves: RW!', // staging/isolated test, grouped by verified recipient ID
       'order_reference_v2_cursors: RW!', // immutable allocation cursor, no recycled roots

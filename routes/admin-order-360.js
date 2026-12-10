@@ -54,7 +54,7 @@ async function resolveOrderReference(req, res, next) {
     let lookup = req.params.orderReference;
     // A contextual short reference is explicit; without context, preserve
     // historical exact lookup (K+6 can overlap the short V2 alphabet).
-    const scoped = req.query.market_code !== undefined || req.query.relay_code !== undefined;
+    const scoped = req.query?.market_code !== undefined || req.query?.relay_code !== undefined;
     if (scoped && referenceV2.isShortReference(lookup)) {
       try {
         lookup = referenceV2.expandShortReference(lookup, {
