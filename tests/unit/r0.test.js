@@ -66,3 +66,12 @@ test('le pont charge les composants canoniques avant leur montage, sans nouvelle
  expect(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js')).toBeGreaterThan(-1);
  expect(bridge.indexOf('/dashboards/v44/bridge/hub.js')).toBeGreaterThan(bridge.indexOf('/dashboards/canonical/js/purchasing-workspace.js'));
 });
+
+test('page Utilisateurs : l’action « Accès Sourcing global » n’est montée que pour un admin, après le workspace', () => {
+ const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+ const replace = src.indexOf('main.replaceChildren(...(heading ? [heading] : []), host);');
+ const mount = src.indexOf("page === 'users' && caps.role === 'admin'");
+ expect(replace).toBeGreaterThan(-1);
+ expect(mount).toBeGreaterThan(replace);
+ expect(src).toContain('V44SourcingAccessAdmin.mount(accessHost)');
+});
