@@ -323,7 +323,8 @@ const payments = {
   cashConfirm: { body: Joi.object({ cash_ref_code: safeStr(50).required() }) },
 };
 
-const VALID_PARTNER_TYPES = ['relais', 'agent_hub', 'sourcing', 'personnalise', 'logistique'];
+// Valeurs de la contrainte DB chk_partners_partner_type (migration 088) + anciennes valeurs historiques conservées pour compatibilité.
+const VALID_PARTNER_TYPES = ['relais_simple', 'relais_showroom', 'partenaire_avance', 'atelier_couture', 'artisan_retouche', 'franchise_s5', 'relais', 'agent_hub', 'sourcing', 'personnalise', 'logistique'];
 const VALID_CURRENCIES    = ['KMF', 'EUR', 'USD', 'AED', 'CNY'];
 const VALID_ISLANDS       = ['Grande Comore', 'Anjouan', 'Mohéli', 'Mayotte'];
 
