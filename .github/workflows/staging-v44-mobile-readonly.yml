@@ -182,7 +182,7 @@ jobs:
               // Do not export arbitrary messages, tokens or user data.
               const urls=String(error.stack||'').match(/https?:\/\/[^\s)]+/g)||[];
               const source=urls.map(value=>{try{return new URL(value);}catch{return null;}})
-                .find(url=>url?.origin===origin);
+                .find(url=>url?.origin===origin && /^\/dashboards\/[a-zA-Z0-9_./-]+\.js(?::\d+){0,2}$/.test(url.pathname));
               const name=['Error','TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError'].includes(error.name)?error.name:'OtherError';
               report.failures.push({role,code:'PAGE_ERROR',name,source:source?.pathname.replace(/:\d+(?::\d+)?$/,'')||null});
             });
