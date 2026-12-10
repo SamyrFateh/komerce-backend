@@ -6,9 +6,9 @@
  * @criticality   high
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       db, services/relay-collect-amount.js, utils/logger.js
+ * @depends       db, services/relay-collect-amount.js, services/order-reference-v2.js, utils/logger.js
  * @used-by       routes/relay-dashboard.js
- * @db-read       incidents, markets, order_comments, order_incidents, order_items, order_status_history, orders, products, recipients, relais, sms_log, users, parcels, parcel_items
+ * @db-read       incidents, markets, order_comments, order_incidents, order_items, order_status_history, orders, products, recipients, relais, sms_log, users, parcels, parcel_items, order_reference_units
  * @db-write      none
  * @db-txn        resolve_before_behavior_change
  * @doctrine      resolve_before_behavior_change, market_operator_scoping (GAP-2)
@@ -48,6 +48,7 @@
  */
 
 const { simulationClause } = require('./simulation-visibility');
+const { orderProjection, projectUnit } = require('./order-reference-v2');
 const db  = require('../db');
 const { maskLast4 } = require('./pickup-secret-service');
 const { countRelayParcels } = require('./operations-relay-projection');
@@ -519,4 +520,82 @@ async function getOrderDetail(user, orderId, { authorizedMarkets = null } = {}) 
   };
 }
 
-module.exports = { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents };
+
+/** #5795 : projection dédiée au suivi du comptoir, sans jointure identité,
+ *  sans secret de retrait, ni prix d'achat. Les quantités sont des preuves
+ *  physiques par ligne, jamais une déduction du statut global de commande.
+ *  L'agent ne peut fournir aucun relais cible. Pagination par commande mère. */
+async function getRelayTracking(user, filters = {}, { includeSimulation = false } = {}) {
+  if (user?.role !== 'agent_relais' || !UUID_RE.test(String(user.relais_id || ''))) {
+    throw Object.assign(new Error('Relais non autorisé'), { status: 403, code: 'RELAY_TRACKING_SCOPE_REQUIRED' });
+  }
+  const { reference = '', status = '', limit = 30, offset = 0 } = filters;
+  const n = Number(limit), start = Number(offset);
+  if (typeof reference !== 'string' || reference.length > 120 || typeof status !== 'string' ||
+      status.length > 120 || !Number.isSafeInteger(n) || n < 1 || n > 100 ||
+      !Number.isSafeInteger(start) || start < 0 || start > 1000000) {
+    throw Object.assign(new Error('Filtres de suivi invalides'), { status: 400, code: 'RELAY_TRACKING_FILTER_INVALID' });
+  }
+  const statuses = status ? status.split(',').map(s => s.trim()) : [];
+  if (statuses.some(s => !/^[a-z_]{1,40}$/.test(s))) {
+    throw Object.assign(new Error('Statut de suivi invalide'), { status: 400, code: 'RELAY_TRACKING_FILTER_INVALID' });
+  }
+  const { rows } = await db.query(`
+    WITH page AS (
+      SELECT o.id, o.reference, o.status::text AS status, o.payment_status::text AS payment_status,
+             o.created_at, o.updated_at, o.relais_id,
+             ((SELECT COUNT(*)::int FROM order_incidents WHERE order_id=o.id AND status IN ('open','in_progress'))
+              + (SELECT COUNT(*)::int FROM incidents i WHERE ${incidentOrderIdSql}=o.id
+                 AND i.status IN ('open','investigating') AND i.client_impact IN ('delayed','partial_delivery','wrong_item','blocked'))) AS incidents_open
+        FROM orders o
+       WHERE o.relais_id=$1 AND ${simulationClause('o', includeSimulation)}
+         AND (cardinality($2::text[])=0 OR o.status::text=ANY($2::text[]))
+         AND ($3::text='' OR strpos(upper(o.reference),upper($3))>0 OR EXISTS (
+           SELECT 1 FROM order_reference_units u WHERE u.order_id=o.id
+             AND strpos(upper(left(o.reference,length(o.reference)-2)||lpad(u.ordinal::text,2,'0')),upper($3))>0
+         ))
+       ORDER BY o.created_at DESC,o.id DESC LIMIT $4 OFFSET $5
+    )
+    SELECT page.id,page.reference,page.status,page.payment_status,page.created_at,page.updated_at,page.incidents_open,
+           COALESCE(lines.items,'[]'::jsonb) AS items
+      FROM page
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(jsonb_build_object(
+          'id',oi.id,'product',p.name,'image_url',p.image_url,'quantity',oi.quantity,
+          'variant',oi.variant_combo,'fulfillment_source',oi.fulfillment_source,
+          'shipped',COALESCE(physical.shipped,0),'received',COALESCE(physical.received,0),
+          'ready',COALESCE(physical.ready,0),'handed',COALESCE(physical.handed,0),
+          'ordinals',COALESCE(refs.ordinals,'[]'::jsonb)
+        ) ORDER BY oi.created_at,oi.id) AS items
+          FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id
+          LEFT JOIN LATERAL (
+            SELECT SUM(pi.qty_shipped)::int AS shipped,SUM(pi.qty_received)::int AS received,
+                   SUM(CASE WHEN pa.status='available' THEN GREATEST(COALESCE(pi.qty_received,0)-COALESCE(pi.qty_collected,0),0) ELSE 0 END)::int AS ready,
+                   SUM(pi.qty_collected)::int AS handed
+              FROM parcel_items pi JOIN parcels pa ON pa.id=pi.parcel_id
+             WHERE pi.order_item_id=oi.id AND pa.order_id=page.id AND pa.relais_id=page.relais_id AND pa.cancelled_at IS NULL
+          ) physical ON true
+          LEFT JOIN LATERAL (
+            SELECT jsonb_agg(u.ordinal ORDER BY u.ordinal) AS ordinals
+              FROM order_reference_units u WHERE u.order_id=page.id AND u.order_item_id=oi.id
+          ) refs ON true
+         WHERE oi.order_id=page.id
+      ) lines ON true
+     ORDER BY page.created_at DESC,page.id DESC
+  `, [user.relais_id, statuses, reference.trim(), n + 1, start]);
+  const orders = rows.slice(0,n).map(row => ({
+    id: row.id, reference: row.reference, ...orderProjection(row.reference),
+    status: row.status, payment_status: row.payment_status, created_at: row.created_at,
+    updated_at: row.updated_at, incidents_open: row.incidents_open,
+    items: row.items.map(item => ({
+      id: item.id, product: item.product, image_url: item.image_url, variant: item.variant,
+      quantity: item.quantity, fulfillment_source: item.fulfillment_source,
+      shipped: item.shipped, received: item.received, ready: item.ready, handed: item.handed,
+      article_references: orderProjection(row.reference).reference_version === 2
+        ? item.ordinals.map(ordinal => projectUnit(row.reference, ordinal)) : [],
+    })),
+  }));
+  return { orders, limit: n, offset: start, has_more: rows.length > n };
+}
+
+module.exports = { getDashboardKPIs, getOrders, getOrderDetail, getRelayOperationalIncidents, getRelayTracking };
