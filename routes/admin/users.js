@@ -11,6 +11,7 @@
  * @db-read       orders, users
  * @db-write      order_status_history, recipients, scan_events, sms_log, wallet_transactions, wallets
  * @db-write-via:user-mutation-service users
+ * @db-write-via:sourcing-global-access-admin sourcing_global_access_grants
  * @db-write-via:market-scope-admin-service operator_market_scopes (revocations)
  * @db-write-via:market-operator-provisioning market_operating_assignments, assignment_memberships, membership_capabilities, operator_market_scopes
  * @db-write-via:incident-write-service incidents
@@ -672,6 +673,25 @@ router.delete('/users/:id', ...guard, async (req, res, next) => {
     log.info(`🗑️ Admin hard-deleted user ${user.email} by ${req.user.email}`);
     res.json({ success: true, message: `Utilisateur ${user.full_name} supprimé définitivement`, type: 'hard_delete', deleted: { id, email: user.email, full_name: user.full_name } });
   } catch(err) { next(err); }
+});
+
+// Accès Sourcing global (autorité distincte du rôle) : accordé / retiré par un admin, motif obligatoire, relu côté serveur.
+const sourcingAccess = require('../../services/sourcing-global-access-admin');
+function sourcingAccessError(err, res, next) {
+  if (err && err.status && err.code) return res.status(err.status).json({ error: err.message, code: err.code });
+  return next(err);
+}
+router.get('/users/sourcing-access', ...guard, async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await sourcingAccess.listEligible()); }
+  catch (err) { sourcingAccessError(err, res, next); }
+});
+router.post('/users/:id/sourcing-access', ...guard, async (req, res, next) => {
+  try { res.json({ ok: true, action: 'grant_sourcing_access', result: await sourcingAccess.grant({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+  catch (err) { sourcingAccessError(err, res, next); }
+});
+router.delete('/users/:id/sourcing-access', ...guard, async (req, res, next) => {
+  try { res.json({ ok: true, action: 'revoke_sourcing_access', result: await sourcingAccess.revoke({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+  catch (err) { sourcingAccessError(err, res, next); }
 });
 
 module.exports = router;

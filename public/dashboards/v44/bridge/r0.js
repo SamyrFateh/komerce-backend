@@ -506,6 +506,14 @@
       // demonstration payload and retain the V44 heading and role navigation.
       host.append(frame);
       main.replaceChildren(...(heading ? [heading] : []), host);
+      if (page === 'users' && caps.role === 'admin') {
+        // Accès Sourcing global : action admin sous la liste des identités (liste de choix, motif, relecture serveur).
+        const accessHost = document.createElement('div');
+        main.append(accessHost);
+        loadScript('/dashboards/v44/bridge/sourcing-access-admin.js')
+          .then(() => { if (accessHost.isConnected) return window.V44SourcingAccessAdmin.mount(accessHost); })
+          .catch(() => { accessHost.textContent = 'Accès Sourcing indisponible.'; });
+      }
       suppressProfilePreview();
       document.getElementById('market').hidden = config.localScope === true;
       document.getElementById('period').hidden = !config.period;
