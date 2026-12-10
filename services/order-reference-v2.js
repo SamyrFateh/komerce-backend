@@ -7,9 +7,9 @@
  * @inputs        caller_owned_checkout_or_receipt_transaction, verified_market_relay_wave, immutable_order_item, opaque_label
  * @outputs       unique_order_root, stable_unit_ordinals, contextual_short_reference
  * @depends       crypto
- * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js, services/relay-shipment-receipt.js, services/local-relay-receipt-service.js
- * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units
- * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_reference_unit_receipts
+ * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js, services/relay-shipment-receipt.js, services/local-relay-receipt-service.js, services/pickup-collection-recorder.js
+ * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units, pickup_client_sessions, pickup_client_session_items
+ * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_reference_unit_receipts, pickup_client_session_items
  * @db-txn        participant, never owns transaction
  * @doctrine      docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md
  * @impact-areas  orders, checkout, logistics, hub, relay
@@ -235,10 +235,29 @@ async function bindLocalReceiptUnits(client, { orderId, orderItemId, parentRefer
   return rows.sort((a,b)=>a.ordinal-b.ordinal).map(row=>projectUnit(parentReference,row.ordinal));
 }
 
+async function bindPickupCollectionProof(client, { order, sessionId, scanId, units }) {
+  if (!isOrderReference(order.reference) || !sessionId || !scanId || !Array.isArray(units) || !units.length) {
+    throw failure('PICKUP_V2_EXACT_UNIT_REQUIRED');
+  }
+  const {rows}=await client.query(
+    `UPDATE pickup_client_session_items i SET collection_scan_id=$3
+      FROM pickup_client_sessions s
+      WHERE i.session_id=$1 AND i.order_id=$2 AND i.session_id=s.id AND s.status='CONSUMED'
+        AND s.user_id=$4 AND s.relais_id=$5 AND i.reference_ordinal IS NOT NULL AND i.collection_scan_id IS NULL
+      RETURNING i.order_item_id,i.reference_ordinal`, [sessionId,order.id,scanId,order.user_id,order.relais_id]);
+  const expected=new Map();
+  for(const u of units) expected.set(String(u.order_item_id),(expected.get(String(u.order_item_id))||0)+u.quantity);
+  const actual=new Map();
+  for(const r of rows) actual.set(String(r.order_item_id),(actual.get(String(r.order_item_id))||0)+1);
+  if(actual.size!==expected.size || [...expected].some(([id,qty])=>actual.get(id)!==qty) ||
+    new Set(rows.map(r=>Number(r.reference_ordinal))).size!==rows.length) throw failure('PICKUP_V2_COLLECTION_PROOF_REQUIRED');
+  return rows.sort((a,b)=>a.reference_ordinal-b.reference_ordinal).map(r=>projectUnit(order.reference,r.reference_ordinal));
+}
+
 module.exports = {
   LETTERS, SYMBOLS, CAPACITY_PER_LETTER, MAX_UNITS, requested, parseReference,
   isOrderReference, isShortReference, orderProjection, waveDisplayCode, projectUnit,
   buildUnitReference, expandShortReference, checkoutUnitCount,
   encodeSlot, saturatedLetters, reserveRoot, reserveOrderUnits, bindHubLabel,
-  readHubLabelReference, bindImportReceiptUnits, bindLocalReceiptUnits,
+  readHubLabelReference, bindImportReceiptUnits, bindLocalReceiptUnits, bindPickupCollectionProof,
 };
