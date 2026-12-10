@@ -6,10 +6,9 @@
  * @owner backend-core
  * @purpose Seed LOCAL RM5712 (étape 2, serveur démarré) : qualifie P02 chez un fournisseur WhatsApp PAR LES ROUTES (écran V44 « Qualifier un fournisseur humain »), puis politique et approbation de continuité par les routes existantes.
  * @db-read products
- * @db-write sourcing_global_access_grants
  * @impact-areas recette, sourcing
  *
- * Seule écriture SQL : le grant d'autorité Sourcing globale du compte « centre » (writer canonique manquant, même précédent que staging-e2e-provision.js). Refus hors base locale.
+ * Aucune écriture SQL. Prérequis : le compte « centre » détient l'autorité Sourcing globale (aucune API d'administration des droits ne l'accorde : voir handoff #5427). Refus hors base locale.
  */
 'use strict';
 const fs = require('fs');
@@ -24,9 +23,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 async function main() {
   const db = require('../../db');
-  const { rows: [centre] } = await db.query('SELECT id FROM users WHERE email=$1', [vault.centre.email]);
-  await db.query(`INSERT INTO sourcing_global_access_grants (user_id, granted_by, reason) VALUES ($1,$1,'rm5712_local_seed')
-    ON CONFLICT (user_id) DO UPDATE SET revoked_at = NULL`, [centre.id]);
   const { rows: [p02] } = await db.query(`SELECT id, product_ref FROM products WHERE name LIKE '%(RM5712-P02)'`);
   await db.pool.end();
 
