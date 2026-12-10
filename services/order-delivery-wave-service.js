@@ -8,7 +8,7 @@
  * @outputs       unique_structured_order_reference, invisible_wave_id
  * @depends       services/relais-mutation-service.js, crypto
  * @used-by       services/order-checkout-service.js, services/pickup-collection-recorder.js
- * @db-read       orders, order_delivery_waves, relais, recipients
+ * @db-read       orders, order_delivery_waves, relais, recipients, e2e_test_accounts
  * @db-write      order_delivery_waves
  * @db-write-via:relais-mutation-service relais
  * @db-txn        participant (must use checkout / pickup transaction)
@@ -27,14 +27,56 @@ const MAX_WAVE_AGE_DAYS = 90;
 const MAX_RETRIES = 64;
 const MAX_ORDERS_PER_WAVE = 99;
 
+// Separate opt-in for the isolated local recipe. No production activation
+// and no change to staging's existing gate. The launcher owns the firewall;
+// the writer additionally verifies the actual PostgreSQL target.
+function localWaveTarget(env = process.env) {
+  if (env.KOMERCE_ORDER_WAVES_ENABLED !== '1' ||
+      env.KOMERCE_LOCAL_ORDER_WAVES_ENABLED !== '1' ||
+      env.NODE_ENV !== 'test' || env.KOMERCE_ENV !== 'test' ||
+      env.KOMERCE_DISABLE_CRONS !== 'true' ||
+      env.KOMERCE_SKIP_STARTUP_MIGRATIONS !== 'true' ||
+      env.KOMERCE_SKIP_BOOT_ENSURE !== 'true' ||
+      Object.keys(env).some(key => key.startsWith('RAILWAY_') && env[key])) return null;
+  try {
+    const database = new URL(env.DATABASE_URL);
+    const frontend = new URL(env.FRONTEND_URL);
+    const databaseName = database.pathname.slice(1);
+    if (!['postgres:', 'postgresql:'].includes(database.protocol) ||
+        database.hostname !== '127.0.0.1' || !database.port ||
+        !/^komerce_[a-z0-9_]+_test$/.test(databaseName) ||
+        database.search || database.hash ||
+        frontend.protocol !== 'http:' || frontend.hostname !== '127.0.0.1' ||
+        !frontend.port || frontend.username || frontend.password ||
+        frontend.pathname !== '/' || frontend.search || frontend.hash) return null;
+    return { databaseName, port: Number(database.port) };
+  } catch {
+    return null;
+  }
+}
+
 function wavesEnabled(env = process.env) {
   if (env.KOMERCE_ORDER_WAVES_ENABLED !== '1') return false;
-  if (env.KOMERCE_ENV !== 'staging') {
-    const error = new Error('ORDER_WAVES_STAGING_ONLY');
-    error.code = 'ORDER_WAVES_STAGING_ONLY';
-    throw error;
-  }
-  return true;
+  if (env.KOMERCE_ENV === 'staging' || localWaveTarget(env)) return true;
+  const error = new Error('ORDER_WAVES_STAGING_ONLY');
+  error.code = 'ORDER_WAVES_STAGING_ONLY';
+  throw error;
+}
+
+async function assertLocalWaveTarget(client, { userId = null } = {}) {
+  const target = localWaveTarget();
+  if (!target) throw new Error('ORDER_WAVES_LOCAL_TARGET_REQUIRED');
+  const { rows: [row] } = await client.query(
+    `SELECT COALESCE(current_database()=$1
+       AND inet_server_addr()='127.0.0.1'::inet
+       AND inet_server_port()=$2, FALSE) AS target_ok,
+       CASE WHEN $3::uuid IS NULL THEN TRUE ELSE EXISTS (
+         SELECT 1 FROM e2e_test_accounts e WHERE e.user_id=$3::uuid
+       ) END AS marked_buyer`,
+    [target.databaseName, target.port, userId]
+  );
+  if (row?.target_ok !== true) throw new Error('ORDER_WAVES_LOCAL_DB_MISMATCH');
+  if (row.marked_buyer !== true) throw new Error('ORDER_WAVES_LOCAL_TEST_BUYER_REQUIRED');
 }
 
 function randomFrom(alphabet, length) {
@@ -92,6 +134,10 @@ async function reserveWaveReference(client, { userId, recipientId, marketId, rel
   }
   if (!Number.isSafeInteger(expectedUnits) || expectedUnits < 1) throw new Error('ORDER_WAVE_UNITS_INVALID');
   validateMarketCode(marketCode);
+  if (process.env.KOMERCE_ORDER_WAVES_ENABLED === '1' && process.env.KOMERCE_ENV !== 'staging') {
+    wavesEnabled();
+    await assertLocalWaveTarget(client, { userId });
+  }
   const { rows: [relay] } = await client.query(
     'SELECT id FROM relais WHERE id = $1 AND market_id = $2 AND is_active = TRUE',
     [relaisId, marketId]
@@ -170,11 +216,15 @@ async function reserveWaveReference(client, { userId, recipientId, marketId, rel
 // y compris après un retrait partiel. Fermeture seulement quand plus rien n'est à remettre.
 async function closeWaveWhenFullyHandedOff(client, orderId) {
   if (!wavesEnabled()) return false;
+  const local = process.env.KOMERCE_ENV === 'test';
+  if (local) await assertLocalWaveTarget(client);
+  const localBuyerGuard = local ? 'AND EXISTS (SELECT 1 FROM e2e_test_accounts e WHERE e.user_id=o.user_id)' : '';
   const { rows } = await client.query(
     `UPDATE order_delivery_waves w
         SET closed_at=now(), close_reason='ALL_HANDED_OFF'
       FROM orders o
       WHERE o.id=$1 AND o.delivery_wave_id=w.id AND w.closed_at IS NULL
+        ${localBuyerGuard}
         AND NOT EXISTS (
           SELECT 1 FROM orders o2
            WHERE o2.delivery_wave_id=w.id
@@ -186,6 +236,6 @@ async function closeWaveWhenFullyHandedOff(client, orderId) {
 }
 
 module.exports = {
-  LETTERS, SYMBOLS, wavesEnabled, randomClientCode, buildReference, chooseLetter,
+  LETTERS, SYMBOLS, wavesEnabled, localWaveTarget, randomClientCode, buildReference, chooseLetter,
   reserveWaveReference, closeWaveWhenFullyHandedOff,
 };
