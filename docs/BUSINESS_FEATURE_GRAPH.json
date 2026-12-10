@@ -19362,7 +19362,7 @@
         "category": "services",
         "declared": "services/order-reference-v2.js",
         "resolvedPath": "services/order-reference-v2.js",
-        "status": "resolved-on-disk-no-header"
+        "status": "resolved-in-technical-graph"
       },
       {
         "feature": "orders",
@@ -24043,6 +24043,13 @@
       {
         "feature": "sourcing",
         "category": "services",
+        "declared": "services/sourcing-human-supplier-qualification.js",
+        "resolvedPath": "services/sourcing-human-supplier-qualification.js",
+        "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "sourcing",
+        "category": "services",
         "declared": "services/sourcing-workspace.js",
         "resolvedPath": "services/sourcing-workspace.js",
         "status": "resolved-in-technical-graph"
@@ -24430,6 +24437,20 @@
         "category": "tests",
         "declared": "tests/unit/sourcing-candidate-actions.test.js",
         "resolvedPath": "tests/unit/sourcing-candidate-actions.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/sourcing-human-supplier-qualification.test.js",
+        "resolvedPath": "tests/unit/sourcing-human-supplier-qualification.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "sourcing",
+        "category": "tests",
+        "declared": "tests/unit/catalog-promotion-human-identity.test.js",
+        "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -54838,6 +54859,18 @@
                 "targetFile": "services/catalog-promotion.js"
               },
               {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
+                "targetFile": "services/suppliers/catalog-import-orchestrator.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
+                "targetFile": "services/suppliers/normalized-product.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
+                "targetFile": "services/catalog-promotion.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "services/sourcing-import-dispatch.js"
               },
@@ -54890,6 +54923,10 @@
                 "targetFile": "services/sourcing-import-dispatch.js"
               },
               {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "services/product-media-storage.js"
+              },
+              {
                 "sourceFileId": "tests/unit/sourcing-scanner.test.js",
                 "targetFile": "services/suppliers/connectors/csv-connector.js"
               },
@@ -54915,6 +54952,10 @@
               },
               {
                 "sourceFileId": "tests/unit/sourcing-candidate-actions.test.js",
+                "targetFile": "services/catalog-promotion.js"
+              },
+              {
+                "sourceFileId": "tests/unit/catalog-promotion-human-identity.test.js",
                 "targetFile": "services/catalog-promotion.js"
               },
               {
@@ -55163,6 +55204,10 @@
                 "targetFile": "db.js"
               },
               {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
+                "targetFile": "db.js"
+              },
+              {
                 "sourceFileId": "services/sourcing-workspace.js",
                 "targetFile": "db.js"
               },
@@ -55197,6 +55242,10 @@
               {
                 "sourceFileId": "routes/sourcing-scanner.js",
                 "targetFile": "db.js"
+              },
+              {
+                "sourceFileId": "routes/admin-sourcing-workspace.js",
+                "targetFile": "middleware/upload.js"
               },
               {
                 "sourceFileId": "tests/unit/sourcing-scanner.test.js",
@@ -55281,6 +55330,22 @@
       },
       {
         "from": "sourcing",
+        "to": "orders",
+        "channels": [
+          {
+            "channel": "static-code",
+            "evidence": [
+              {
+                "sourceFileId": "tests/unit/sourcing-human-supplier-qualification.test.js",
+                "targetFile": "services/checkout-qualified-supplier-guard.js"
+              }
+            ]
+          }
+        ],
+        "conformanceStatus": "OBSERVED_UNDECLARED"
+      },
+      {
+        "from": "sourcing",
         "to": "purchasing",
         "channels": [
           {
@@ -55288,6 +55353,10 @@
             "evidence": [
               {
                 "sourceFileId": "services/sourcing-qualified-continuity-write.js",
+                "targetFile": "services/supplier-source-resolution.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "services/supplier-source-resolution.js"
               },
               {
@@ -55329,6 +55398,10 @@
               },
               {
                 "sourceFileId": "services/sourcing-canonical-unit-product-sku-resolution.js",
+                "targetFile": "services/suppliers/supplier-order-identity.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-human-supplier-qualification.js",
                 "targetFile": "services/suppliers/supplier-order-identity.js"
               }
             ]
@@ -56003,7 +56076,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2724
+        "filesObserved": 2727
       },
       "boutique": {
         "filesObserved": 221,
@@ -56039,7 +56112,7 @@
     "familySummary": {
       "PROJECTION": 0,
       "COMPOSITION_ROOT_WIRING": 17,
-      "NON_RUNTIME_TEST": 18,
+      "NON_RUNTIME_TEST": 19,
       "TECHNICAL_PRIMITIVE": 0,
       "BUSINESS_TRANSVERSAL_SERVICE": 0,
       "CROSS_FEATURE_DIRECT_IMPORT": 0,
@@ -56544,6 +56617,21 @@
         "exceptionReasons": []
       },
       {
+        "from": "sourcing",
+        "to": "orders",
+        "family": "NON_RUNTIME_TEST",
+        "evidenceRole": "TEST_ONLY",
+        "consumerKind": "business-feature",
+        "providerKind": "business-feature",
+        "channels": [
+          "static-code"
+        ],
+        "couplingObserved": "business-file-import",
+        "policy": "non-runtime-evidence",
+        "exceptionRequired": false,
+        "exceptionReasons": []
+      },
+      {
         "from": "supplier-connectivity",
         "to": "purchasing",
         "family": "NON_RUNTIME_TEST",
@@ -56584,7 +56672,7 @@
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-foundation|business-transversal|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|RUNTIME_AND_TEST|technical-foundation|business-feature|business-file-import": 2,
       "COMPOSITION_ROOT_WIRING|MIXED|technical-foundation|business-feature|business-file-import": 1,
-      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 6,
+      "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-feature|business-file-import": 7,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|business-transversal|business-file-import": 3,
       "NON_RUNTIME_TEST|TEST_ONLY|business-feature|unclassified|business-file-import": 1,
       "COMPOSITION_ROOT_WIRING|RUNTIME_ONLY|technical-transversal|business-feature|business-file-import": 3,
@@ -60495,8 +60583,8 @@
       "backend": {
         "manifestsDiscovered": 36,
         "manifestsConnected": 36,
-        "technicalNodesTotal": 776,
-        "technicalNodesOwned": 776,
+        "technicalNodesTotal": 778,
+        "technicalNodesOwned": 778,
         "technicalOrphans": 0
       },
       "dash": {
@@ -60837,6 +60925,11 @@
       },
       {
         "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
+        "ref": "sourcing -> orders",
+        "msg": "dépendance cross-feature observée (canal: static-code, 1 preuve(s)) sans contract.consumes déclaré chez \"sourcing\" vers \"orders\""
+      },
+      {
+        "type": "OBSERVED-UNDECLARED-FEATURE-DEPENDENCY",
         "ref": "supplier-connectivity -> purchasing",
         "msg": "dépendance cross-feature observée (canal: static-code, 5 preuve(s)) sans contract.consumes déclaré chez \"supplier-connectivity\" vers \"purchasing\""
       },
@@ -60956,9 +61049,9 @@
     "summary": {
       "signals": 6,
       "debt": 6,
-      "expectedTopology": 46,
+      "expectedTopology": 47,
       "generatorLimitations": 12,
-      "classifiedCandidates": 64
+      "classifiedCandidates": 65
     }
   }
 }

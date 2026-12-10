@@ -28129,7 +28129,7 @@
               {
                 "declared": "services/order-reference-v2.js",
                 "resolvedPath": "services/order-reference-v2.js",
-                "status": "resolved-on-disk-no-header"
+                "status": "resolved-in-technical-graph"
               },
               {
                 "declared": "services/order-service.js",
@@ -37266,7 +37266,7 @@
             ]
           },
           "services": {
-            "count": 39,
+            "count": 40,
             "files": [
               {
                 "declared": "services/catalog-product-read-cutover-trial.js",
@@ -37369,6 +37369,11 @@
                 "status": "resolved-in-technical-graph"
               },
               {
+                "declared": "services/sourcing-human-supplier-qualification.js",
+                "resolvedPath": "services/sourcing-human-supplier-qualification.js",
+                "status": "resolved-in-technical-graph"
+              },
+              {
                 "declared": "services/sourcing-integrity-service.js",
                 "resolvedPath": "services/sourcing-integrity-service.js",
                 "status": "resolved-in-technical-graph"
@@ -37466,7 +37471,7 @@
             ]
           },
           "tests": {
-            "count": 58,
+            "count": 60,
             "files": [
               {
                 "declared": "tests/integration/catalog-change-sku-identity-proof-real-db.test.js",
@@ -37546,6 +37551,11 @@
               {
                 "declared": "tests/unit/catalog-product-route-canary.test.js",
                 "resolvedPath": "tests/unit/catalog-product-route-canary.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
+                "declared": "tests/unit/catalog-promotion-human-identity.test.js",
+                "resolvedPath": "tests/unit/catalog-promotion-human-identity.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
@@ -37659,6 +37669,11 @@
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
               },
               {
+                "declared": "tests/unit/sourcing-human-supplier-qualification.test.js",
+                "resolvedPath": "tests/unit/sourcing-human-supplier-qualification.test.js",
+                "status": "resolved-on-disk-out-of-arch-scan-scope"
+              },
+              {
                 "declared": "tests/unit/sourcing-import-dispatch-connection.test.js",
                 "resolvedPath": "tests/unit/sourcing-import-dispatch-connection.test.js",
                 "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -37761,7 +37776,7 @@
             ]
           }
         },
-        "totalFiles": 124,
+        "totalFiles": 127,
         "boutiqueManifest": null,
         "boutiqueFiles": {
           "count": 0,
@@ -38486,9 +38501,14 @@
       },
       "technicalContext": {
         "technicalPrimitiveDependencies": 0,
-        "testOnlyRelations": 0,
+        "testOnlyRelations": 1,
         "compositionRootRelations": 0,
-        "details": []
+        "details": [
+          {
+            "to": "orders",
+            "family": "NON_RUNTIME_TEST"
+          }
+        ]
       },
       "boundaryHealth": {
         "status": "HEALTHY",
