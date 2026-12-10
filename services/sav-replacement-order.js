@@ -6,7 +6,7 @@
  * @criticality   high
  * @inputs        physically_received_return, exact_original_order_item, locked_decision
  * @outputs       zero_charge_order_in_existing_fulfillment_circuit
- * @depends       services/order-service.js, services/order-status-machine.js, services/order-checkout-persistence.js, services/purchasing-trigger-service.js
+ * @depends       services/order-service.js, services/order-status-machine.js, services/order-checkout-persistence.js, services/purchasing-trigger-service.js, services/order-reference-v2.js
  * @used-by       services/relay-return-compensation-service.js
  * @db-read       orders, order_items, relais
  * @db-write      orders, order_items
@@ -16,6 +16,8 @@
  * @version       2026-11
  */
 'use strict';
+
+const referenceV2 = require('./order-reference-v2');
 
 function blocked(code, message) {
   const error = new Error(message);
@@ -31,13 +33,20 @@ async function create({ client, dossier, receipt, actor }) {
   }
 
   const { rows: [source] } = await client.query(
-    `SELECT oi.product_id, oi.fulfillment_source
+    `SELECT oi.product_id, oi.fulfillment_source, o.reference AS original_reference
        FROM order_items oi JOIN orders o ON o.id = oi.order_id
        JOIN relais r ON r.id = o.relais_id AND r.market_id = o.market_id
       WHERE oi.id = $1 AND o.id = $2 AND o.payment_mode <> 'sav_replacement'`,
     [dossier.return_order_item_id, dossier.order_id]);
   if (!source || !['LOCAL_STOCK', 'IMPORT'].includes(source.fulfillment_source)) {
     blocked('COMPENSATION_RESHIP_ROUTE_UNAVAILABLE', 'Le circuit physique de la ligne d’origine est indisponible.');
+  }
+
+  // Doctrine §12.1: replacement lineage for V2 physical units requires a
+  // separate owner decision. Never silently create a legacy replacement or
+  // recycle an issued ordinal. The caller rolls back the compensation txn.
+  if (referenceV2.isOrderReference(source.original_reference)) {
+    blocked('COMPENSATION_RESHIP_V2_LINEAGE_REQUIRED', 'Remplacement V2 indisponible : filiation physique à qualifier.');
   }
 
   const reference = await require('./order-service').getUniqueRef(client);

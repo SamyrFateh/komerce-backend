@@ -2,6 +2,12 @@
 (function () {
   'use strict';
 
+  /** Montant {amount, currency} projeté par relay-adapter : devise réelle du marché, même format que cashLabel ; absent = « Non projeté », jamais « [object Object] ». */
+  const amountLabel = value => value && typeof value === 'object' && value.amount != null && value.currency
+    ? new Intl.NumberFormat('fr-FR').format(value.amount) + ' ' + value.currency
+    : (typeof value === 'string' && value ? value : 'Non projeté');
+  window.KomerceV44RelayAmountLabel = amountLabel;
+
   window.KomerceV44Relay = function connect(state) {
     const initialMarket = window.frameElement.dataset.hubMarket;
     if (!state._relay.canScan || !state._relay.relaisId || state._relay.marketCodes.length !== 1 ||
@@ -60,6 +66,16 @@
     const received = box => box.orders.length > 0 && box.orders.every(order =>
       order.items.length > 0 && order.items.every(item => item.received != null));
 
+    function localPickupUnits() {
+      const units = session.localUnits();
+      if (!units.length) return '';
+      return '<section><h3>Articles locaux · références unitaires</h3>' +
+        units.map(unit => '<div class="row"><span>' + esc(unit.ref) + '</span>' +
+          (unit.selected ? '<span>Attesté</span>' :
+            btn('Attester la remise de cette unité', 'pickup-attest-local', unit.ref, 'primary')) + '</div>').join('') +
+        '</section>';
+    }
+
     function pickup() {
       const current = session.view();
       if (current) {
@@ -68,7 +84,7 @@
           (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
           btn('Quitter la remise', 'pickup-cancel') + '</div>' +
           (ready ? '<p>' + session.refs().map(esc).join(' · ') + '</p><p>' + session.scanned() + ' / ' + session.total() +
-            ' scanné(s)</p>' + (session.total() > 0 && session.scanned() === session.total()
+            ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
@@ -96,11 +112,21 @@
     v43Paid = order => order.paid;
     v43Facts = order => ({ ...order.facts, atRelay: 0, transit: 0, waiting: 0, regularized: 0 });
     v43Funds = () => status('Caisse', '<a class="btn" href="/admin#cash" target="_blank" rel="noopener">Ouvrir la garde cash</a>');
-    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(row.amount))));
+    v43History = () => status('Historique', list(state.v43.cash.map(row => esc(row.ref) + ' · ' + esc(amountLabel(row.amount)))));
     v43AssistPanel = () => '';
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
     relayScope = box => S.boxes.includes(box);
+
+    function drawLocalReceipts() {
+      if (tab() !== 'tri' || state._relay.receiptDraft || session.active()) return;
+      const rows = state._relay.workspace?.markets[initialMarket]?.localReceiptPending;
+      const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non projeté') + '</p>' +
+        '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
+        '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
+        btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
+      app.insertAdjacentHTML('beforeend', status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>'));
+    }
 
     function drawReceipt() {
       const draft = state._relay.receiptDraft;
@@ -157,6 +183,7 @@
             if (node.textContent === '✓ Tri confirmé') node.textContent = 'Réception attestée';
           });
           drawReceipt();
+          drawLocalReceipts();
         }
       } else {
         app.querySelector('.scannerbar')?.remove();
@@ -174,11 +201,11 @@
       if (tab() === 'cash') {
         app.querySelectorAll('.v43-client[data-id]').forEach(button => {
           const order = orders().find(row => row.ref === button.dataset.id);
-          if (order) button.lastElementChild.textContent = order.amount;
+          if (order) button.lastElementChild.textContent = amountLabel(order.amount);
         });
         const amount = app.querySelector('.v43-amount strong');
         const selected = orders().find(order => order.ref === v43SelectedOrder);
-        if (amount && selected) amount.textContent = selected.amount;
+        if (amount && selected) amount.textContent = amountLabel(selected.amount);
         const metrics = app.querySelectorAll('.v42-head-metrics strong');
         if (metrics[1]) metrics[1].textContent = state._relay.cashLabel || 'Non projeté';
       }

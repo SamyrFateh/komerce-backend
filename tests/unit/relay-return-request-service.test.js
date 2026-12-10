@@ -8,9 +8,10 @@ const OTHER='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
 const ITEM='cccccccc-cccc-4ccc-cccc-cccccccccccc';
 const ORDER='dddddddd-dddd-4ddd-dddd-dddddddddddd';
 const USER='eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee';
+const MARKET='ffffffff-ffff-4fff-ffff-ffffffffffff';
 const agent = { id:USER, role:'agent_relais', relais_id:RELAY };
 
-function makeDb({ order=true, collected=2, requested=0, active=0, badItem=false }={}) {
+function makeDb({ order=true, collected=2, requested=0, active=0, badItem=false, simulated=false, signalFailure=false }={}) {
   const ops=[];
   const client={
     release:jest.fn(),
@@ -21,6 +22,20 @@ function makeDb({ order=true, collected=2, requested=0, active=0, badItem=false 
       if (/SELECT oi.id, oi.qty_collected/.test(sql))return {rows:badItem?[]:[{id:ITEM,qty_collected:collected}]};
       if (/COALESCE\(SUM\(return_quantity\)/.test(sql))return {rows:[{requested,active}]};
       if (/INSERT INTO disputes/.test(sql))return {rows:[{id:OTHER,order_id:ORDER,status:'open',return_order_item_id:ITEM,return_quantity:params[3]}]};
+      if (/FROM disputes d JOIN orders o/.test(sql)) {
+        expect(sql).toContain('FOR UPDATE OF d');
+        expect(sql).toContain('o.simulation_scope IS NULL');
+        expect(params).toEqual([OTHER]);
+        return {rows:simulated?[]:[{id:OTHER,status:'open',reference:'KOM-00458',market_id:MARKET}]};
+      }
+      if (/INSERT INTO signals/.test(sql)) {
+        expect(params[0]).toBe('client_dispute_open');
+        expect(params[9]).toBe('dispute');
+        expect(params[10]).toBe(OTHER);
+        expect(params[15]).toBe(MARKET);
+        if(signalFailure)throw Error('Signal persistence failed');
+        return {rows:[{id:'signal-1',signal_ref:'KSG-000001'}]};
+      }
       throw Error('Unhandled SQL in test: '+sql);
     }),
   };
@@ -92,6 +107,9 @@ test('création une seule fois via le writer disputes, sans argent ni stock', as
   const result=await returns.createReturnRequest(args(db));
   expect(result.request.order_reference).toBe('KOM-00458');
   expect(spy).toHaveBeenCalledTimes(1);
+  expect(ops.filter(x=>/INSERT INTO signals/.test(x.sql))).toHaveLength(1);
+  expect(ops.findIndex(x=>/INSERT INTO disputes/.test(x.sql))).toBeLessThan(ops.findIndex(x=>/INSERT INTO signals/.test(x.sql)));
+  expect(ops.findIndex(x=>/INSERT INTO signals/.test(x.sql))).toBeLessThan(ops.findIndex(x=>x.sql==='COMMIT'));
   expect(ops.map(x=>x.sql)).toContain('COMMIT');
   expect(ops.some(x=>/wallet|refund|inventory|stock|parcel/i.test(x.sql))).toBe(false);
   expect(client.release).toHaveBeenCalledTimes(1);
@@ -140,4 +158,19 @@ describe('SAV : commandes de recette (simulation_scope)', () => {
   test('staging : commandes de recette acceptées', async () => {
     expect(await run('staging')).toContain('o.simulation_scope IS NOT NULL');
   });
+});
+
+test('la projection dérivée ne doit pas survivre à un rollback du retour',async()=>{
+ const {db,ops,client}=makeDb({signalFailure:true});
+ await expect(returns.createReturnRequest(args(db))).rejects.toThrow('Signal persistence failed');
+ expect(ops.map(x=>x.sql)).toContain('ROLLBACK');
+ expect(ops.map(x=>x.sql)).not.toContain('COMMIT');
+ expect(client.release).toHaveBeenCalledTimes(1);
+});
+test('retour de recette : le dossier est créé mais exclu du signal réel',async()=>{
+ const {db,ops}=makeDb({simulated:true});
+ await returns.createReturnRequest(args(db));
+ expect(ops.some(x=>/INSERT INTO disputes/.test(x.sql))).toBe(true);
+ expect(ops.some(x=>/INSERT INTO signals/.test(x.sql))).toBe(false);
+ expect(ops.map(x=>x.sql)).toContain('COMMIT');
 });

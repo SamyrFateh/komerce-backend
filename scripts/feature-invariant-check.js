@@ -207,6 +207,13 @@ function evaluateFileResult(result) {
   return { ok: true, reason: `${passed} test(s) passé(s)` };
 }
 
+// Windows self-hosted Node/Jest has repeatedly terminated natively in a
+// 16-suite unit batch (0xC0000409, no JSON report). Bound process lifetime
+// there; keep identical tests, arguments and fail-closed verdicts everywhere.
+function invariantBatchSize(platform = process.platform) {
+  return platform === 'win32' ? 4 : 16;
+}
+
 function runFamily(family, files, { verbose } = {}) {
   const isBoutique = family === KIND.BOUTIQUE;
   const cwd = isBoutique ? path.join(ROOT, 'public', 'boutique') : ROOT;
@@ -222,7 +229,7 @@ function runFamily(family, files, { verbose } = {}) {
   }
 
   const verdicts = new Map();
-  const batchSize = 16;
+  const batchSize = invariantBatchSize();
 
   for (let offset = 0; offset < files.length; offset += batchSize) {
     const batch = files.slice(offset, offset + batchSize);
@@ -279,6 +286,9 @@ function runFamily(family, files, { verbose } = {}) {
 
     if (result.error || result.status !== 0 || !report) {
       console.error(`Jest batch ${number}:`, {
+        files: batch,
+        node: process.version,
+        platform: process.platform,
         status: result.status,
         signal: result.signal,
         error: result.error?.message,
@@ -402,5 +412,5 @@ if (require.main === module) process.exit(main());
 
 module.exports = {
   KIND, globToRegExp, loadRunners, classifyTest, coveredByOfficialRunner, collect, evalCard, textualAtBase,
-  staticFindings, ratchetFindings, evaluateFileResult, parseRunArg, main,
+  staticFindings, ratchetFindings, evaluateFileResult, invariantBatchSize, parseRunArg, main,
 };

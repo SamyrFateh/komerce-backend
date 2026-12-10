@@ -193,6 +193,14 @@ describe('lectures V35 du relais (lot B1.3-bis) : contrat, périmètre, refus, N
     boxes: [{ unit_id: 'u', reference: 'KB-1', state: 'x', bags: [], orders: [{ order_id: 'o', reference: 'K1', items: [item, { ...item, received: 1, received_gap: 1 }] }] }] }] };
   const ws = { scope: { code: 'KM', name: 'Km', currency: 'KMF' }, summary: { relay_to_receive: 2, relay_to_collect: 1 }, queues: { relay: { to_collect: [{ reference: 'P1', order_ref: 'K1', status: 'available', item_count: 2, relais_name: 'Relais A' }, { reference: 'P2', order_ref: 'Z', status: 'available', item_count: 1, relais_name: 'Relais B' }], to_receive: [] } } };
   const build = (c, o = {}) => adapter.build({ caps: c, orders: { orders: [order()] }, workspaces: { KM: ws }, shipments: { KM: ships }, ...o });
+  test('réception locale : file serveur exacte par relais ID, jamais par nom ; lecture absente reste inconnue', () => {
+    const id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const rows = [{id, reference:'LOC-1', relais_id:'r1', item_count:2},{id,reference:'LOC-2',relais_id:'r2',item_count:1}];
+    const workspaces={KM:{...ws,queues:{relay:{...ws.queues.relay,local_receipt_pending:rows}}}};
+    expect(build(caps('agent_relais'),{workspaces})._relay.workspace.markets.KM.localReceiptPending).toEqual([{id,ref:'LOC-1',items:2}]);
+    expect(build(caps('agent_relais'))._relay.workspace.markets.KM.localReceiptPending).toBeNull();
+    expect(build(caps('admin'),{workspaces})._relay.workspace.markets.KM.localReceiptPending).toEqual([]);
+  });
   test('champs lus : attendu, reçu, écart (null = non attesté), reliquat, remis ; aucun zéro inventé', () => {
     const it = build(caps('agent_relais'))._relay.kombox.markets.KM.shipments[0].boxes[0].orders[0].items;
     expect(it[0]).toMatchObject({ itemId: 'i1', expected: 2, received: null, gap: null, missing: 1, handed: 0 });

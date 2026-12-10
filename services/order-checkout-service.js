@@ -6,7 +6,7 @@
  * @criticality   critical
  * @inputs        runtime_context, request_or_service_payload
  * @outputs       response_or_domain_result, side_effects
- * @depends       services/order-delivery-wave-service.js, services/market-transport-sale-rates.js, services/order-fx-snapshot.js, db.js, services/cart-share-service.js,
+ * @depends       services/order-reference-v2.js, services/order-delivery-wave-service.js, services/market-transport-sale-rates.js, services/order-fx-snapshot.js, db.js, services/cart-share-service.js,
  *                services/order-post-commit-hooks.js, services/order-checkout-item-resolution.js,
  *                services/order-checkout-persistence.js, services/local-stock-service.js,
  *                services/market-local-price-resolution-service.js, services/economic-sku-rail-selection.js
@@ -71,6 +71,7 @@ const { getRates } = require('../utils/rates');
 const { getRule }                        = require('../utils/rules');
 const { getUniqueRef, generateCashCode } = require('./order-service');
 const { wavesEnabled, reserveWaveReference } = require('./order-delivery-wave-service');
+const referenceV2 = require('./order-reference-v2');
 const walletService = require('./wallet-service');
 const { resolveRoutingFromRelais, RoutingError } = require('./routing');
 const { resolveOrderItemTransportRail, TransportPricingError } = require('./transport-pricing');
@@ -224,6 +225,21 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     if (!Array.isArray(items) || items.length === 0) {
       await client.query('ROLLBACK');
       return fail(400, { error: 'items[] obligatoire (tableau, min 1 article)' });
+    }
+
+    // The limit applies to the actual sum of units, not number of cart lines.
+    // Preview and creation use the same guard. Dedicated legacy G6/internal
+    // fixtures retain their existing contract, including their references.
+    const referenceV2Requested = !internalSimulation && !g6Buyer && referenceV2.requested();
+    if (referenceV2Requested) {
+      try {
+        if (!wavesEnabled()) throw Object.assign(new Error('ORDER_REFERENCE_V2_WAVES_REQUIRED'),
+          { code: 'ORDER_REFERENCE_V2_WAVES_REQUIRED', status: 409 });
+        referenceV2.checkoutUnitCount(items);
+      } catch (e) {
+        await client.query('ROLLBACK');
+        return fail(e.status || 409, { code: e.code, error: e.message });
+      }
     }
 
     if (!['stripe_eur', 'cash_relais', 'paypal_eur', 'mobile_money'].includes(payment_mode)) {
@@ -592,13 +608,14 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
       ? generateCashCode()
       : null;
 
-    // Single commercial reference CM-YA01-B7Q01; the recipient group is temporary.
-    // Letter/sequence are transactionally reserved by relay, never a pickup secret.
+    // Single immutable commercial reference. V2 reserves a distinct root
+    // per order; V1 keeps the original group/sequence for compatibility.
     const waveRef = waveGroupingEnabled
       ? await reserveWaveReference(client, {
           userId: user.id, recipientId: recipient_id, marketId: relais.market_id, relaisId: relais.id,
           marketCode: checkoutMarket.code,
-          expectedUnits: items.reduce((total, item) => total + Number(item.quantity), 0),
+          expectedUnits: referenceV2Requested ? referenceV2.checkoutUnitCount(items)
+            : items.reduce((total, item) => total + Number(item.quantity), 0),
         })
       : null;
     const reference = internalSimulation
@@ -638,6 +655,7 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
     const order = await insertOrderRow(client, {
       reference, userId: user.id, recipientId: recipient_id, relaisId: relais?.id || null,
       deliveryWaveId: waveRef ? waveRef.waveId : null,
+      ...(waveRef?.version === 2 ? { referenceV2UnitCount: referenceV2.checkoutUnitCount(items) } : {}),
       trackingPhone: tracking_phone,
       totalKmf: total_kmf, totalEur: fxSnapshotBuilt.totalEur,
       paymentMode: payment_mode, stripePaymentIntent: null, cashRefCode: cash_ref_code,
@@ -684,7 +702,8 @@ async function runOrderCheckout({ user, body, internalSimulation = null, preview
       });
     }
 
-    await insertOrderItemsWithStock(client, { items, productMap, order, relais });
+    await insertOrderItemsWithStock(client, { items, productMap, order, relais,
+      ...(waveRef?.version === 2 ? { referenceV2Enabled: true } : {}) });
 
     // ── Wallet couvre 100% → cycle paiement complet (state machine + stock) ──
     // Sans cet appel : status reste 'pending', stock non décrémenté, machine contournée.

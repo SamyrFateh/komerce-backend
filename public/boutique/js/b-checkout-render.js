@@ -386,7 +386,8 @@ export function buildOrderSuccessDOM(body, order) {
   refBlock.className = 'k-confirm-ref-block';
   refBlock.innerHTML =
     '<div class="k-confirm-ref-label">Votre référence</div>' +
-    '<div class="k-confirm-ref">' + sanitize(order.reference || '—') + '</div>' +
+    '<div class="k-confirm-ref">' + sanitize(order.short_reference || order.reference || '—') + '</div>' +
+    (order.short_reference ? '<div class="k-confirm-ref-label">' + sanitize(order.reference) + '</div>' : '') +
     '<button id="k-copy-ref-btn" class="k-confirm-copy">📋 Copier</button>';
   wrap.appendChild(refBlock);
 

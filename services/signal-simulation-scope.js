@@ -8,7 +8,7 @@
  * @outputs       EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL
  * @depends       none
  * @used-by       services/dashboard-pilotage-market.js, services/signal-admin-service.js, services/radar-queries.js, services/dashboard-metrics/control-tower.js, services/dashboard-operations.js, services/action-center-agent-scope.js, routes/admin-dashboard.js
- * @db-read       orders, parcels
+ * @db-read       orders, parcels, disputes
  * @db-write      none
  * @db-txn        none
  * @doctrine      real_vs_simulation_predicate, fail_safe_filter, no_second_signal_authority
@@ -32,6 +32,10 @@ const EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL = `NOT EXISTS (
      WHERE s.entity_type = 'parcel'
        AND sim_p.id::text = s.entity_id::text
        AND sim_po.simulation_scope IS NOT NULL
-  )`;
+  ) AND (s.entity_type IS DISTINCT FROM 'dispute' OR EXISTS (
+    SELECT 1 FROM disputes sd JOIN orders so ON so.id = sd.order_id
+     WHERE sd.id::text = s.entity_id::text AND so.simulation_scope IS NULL
+       AND so.market_id = s.market_id
+  ))`;
 
 module.exports = { EXCLUDE_SIMULATED_ORDER_SIGNALS_SQL };

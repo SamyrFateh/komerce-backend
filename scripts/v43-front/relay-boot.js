@@ -153,7 +153,7 @@
     const finishCurrent = () => state._relay.receiptDraft
       ? 'Terminer ou quitter le contrôle de la KOMBOX.'
       : 'Terminer ou quitter la session de remise.';
-    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel']);
+    const pickupActions = new Set(['pickup-auth', 'phone-submit', 'pickup-finish', 'pickup-cancel', 'pickup-attest-local']);
     const reread = async () => {
       const act = app.querySelector('.v43-nav .tab.active button');
       const fresh = await window.V43RelayAdapter.load(fetchJson, recipe, { operational: embedded && !!nativeMount });
@@ -246,6 +246,16 @@
       document.querySelector('[data-do="phone-submit"]')?.click();
     }, true);
     const GESTURES = {
+      'relay-local-receipt': (c, id, b) => {
+        if (currentTab() !== 'tri' || state._relay.receiptDraft || SES.active()) throw new Error('Terminer le contrôle en cours.');
+        const market = state._relay.marketCodes[0];
+        const row = state._relay.workspace?.markets[market]?.localReceiptPending?.find(x => x.ref === id);
+        const card = b?.closest('[data-v44-local-receipt]');
+        const note = String(card?.querySelector('[data-local-note]')?.value || '').trim();
+        if (!row || !card || card.dataset.v44LocalReceipt !== id) throw new Error('Commande absente de la file serveur.');
+        if (!card.querySelector('[data-local-proof]')?.checked || !note || note.length > 500) throw new Error('Attester la réception physique et saisir une référence ou observation.');
+        return { req: W0().receiveLocalOrder(row.id, note), verify: () => { const queue = state._relay.workspace?.markets[market]?.localReceiptPending; return Array.isArray(queue) && !queue.some(x => x.id === row.id); } };
+      },
       'relay-finish': (c, id) => {
         const d = state._relay.receiptDraft;
         if (!d || d.box !== id) throw new Error('Scanner d’abord la KOMBOX à réceptionner.');
@@ -266,6 +276,12 @@
         if (!SES.authorized() || !SES.id()) throw new Error('Vérifier d’abord le code de retrait du client.');
         const code = val(c, '#phoneScan'); if (!code) throw new Error('Scanner ou saisir le code de l’article.');
         return { req: W0().sessionScan(SES.id(), { code }), done: (r, c2) => { SES.update(r.data && r.data.orders); wipe(c2, '#phoneScan'); } };
+      },
+      'pickup-attest-local': (c, ref) => {
+        if (currentTab() !== 'pickup' || !SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.');
+        if (!SES.localUnits().some(unit => unit.ref === ref && unit.selected === false)) throw new Error('Unité locale absente ou déjà attestée dans la session serveur.');
+        return { req: W0().sessionScan(SES.id(), { code: 'ARTICLE:' + ref }),
+          verify: () => SES.localUnits().some(unit => unit.ref === ref && unit.selected === true) };
       },
       'pickup-finish': () => { if (!SES.id() || !SES.authorized()) throw new Error('Vérifier d’abord la session de retrait.'); if (!SES.scanned()) throw new Error('Scanner au moins un article avant confirmation.'); return { req: W0().sessionConfirm(SES.id()), done: () => SES.clear() }; },
     };
@@ -307,7 +323,7 @@
           return;
         }
         let g;
-        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id); } catch (e) { return c.tell(e.message, true); }
+        try { g = a === 'pickup-cancel' ? { req: W0().sessionCancel(SES.id()), done: () => SES.clear() } : GESTURES[a](c, id, b); } catch (e) { return c.tell(e.message, true); }
         busy = true; if (b) b.disabled = true;
         try {
           const r = await W0().run(fetch, g.req);
@@ -328,7 +344,7 @@
             c.render();
             return c.tell('Enregistré par le serveur ; session non relue. ' + e.message + ' Utilisez Vérifier le code sans saisir de nouveau code.', true);
           }
-          try { await reread(); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
+          try { await reread(); if (g.verify && !g.verify()) throw new Error('Réception non confirmée par la file serveur.'); c.tell('Enregistré par le serveur ; lecture rafraîchie.'); }
           catch (e) { invalidate(); }
         } finally { busy = false; if (b && b.isConnected) b.disabled = false; }
       },

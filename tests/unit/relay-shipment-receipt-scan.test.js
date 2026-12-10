@@ -14,19 +14,21 @@ const market = { id: 'm1', code: 'KM' };
 const label = (n, over = {}) => ({ label_id: 'L' + n, qr_value: 'KQ1_' + n, short_alias: 'ALIAS00' + n, relais_id: RELAY, order_item_id: 'item1', box_unit_id: 'box1', in_shipment: true, ...over });
 const expectedRow = { unit_id: 'box1', unit_ref: 'BOX', unit_state: 'PACKED', order_id: 'o1', order_ref: 'KM-1', relais_id: RELAY, order_item_id: 'item1', product_name: 'Chaise', ordered: 2, in_box: 2 };
 
-function database(labelRows, expectedRows = [expectedRow]) {
+function database(labelRows, expectedRows = [expectedRow], receiptUnits = []) {
   const inserts = [];
+  const unitInserts = [];
   const client = {
     query: jest.fn(async (sql, params) => {
       if (/FROM international_shipments WHERE market_id/.test(sql)) return { rows: [{ id: 's1', reference: 'INT-1', stage: 'local_delivery' }] };
       if (/FROM hub_scan_labels l/.test(sql)) return { rows: labelRows };
       if (/FROM international_shipment_hub_units h\s+JOIN hub_physical_units/.test(sql)) return { rows: expectedRows };
-      if (/INSERT INTO international_shipment_relay_receipts/.test(sql)) { inserts.push(params); return { rows: [] }; }
+      if (/INSERT INTO international_shipment_relay_receipts/.test(sql)) { inserts.push(params); return { rows: [{id:'receipt1'}] }; }
+      if (/INSERT INTO order_reference_unit_receipts/.test(sql)) { unitInserts.push(params); return {rows:receiptUnits}; }
       if (/SELECT order_item_id, box_unit_id FROM international_shipment_relay_receipts/.test(sql)) return { rows: inserts.map((row) => ({ order_item_id: row[1], box_unit_id: row[2] })) };
       return { rows: [] };
     }),
   };
-  return { inserts, db: { withTransaction: async (fn) => fn(client), query: jest.fn().mockResolvedValue({ rows: [] }) } };
+  return { inserts, unitInserts, db: { withTransaction: async (fn) => fn(client), query: jest.fn().mockResolvedValue({ rows: [] }) } };
 }
 const call = (db, scanned, extra = {}) => receiveShipment({ market, actor, reference: 'INT-1', body: { proof_ref: 'Bordereau 123', scanned_labels: scanned, ...extra } }, db);
 
@@ -113,4 +115,15 @@ describe('réception relais par étiquettes scannées', () => {
     await expect(receiveShipment({ market, actor, reference: 'INT-1', body: { proof_ref: 'abc123', scanned_labels: ['A'], lines: [] } }, db)).rejects.toMatchObject({ code: 'RELAY_RECEIPT_INVALID' });
     await expect(call(db, [])).rejects.toMatchObject({ code: 'RELAY_RECEIPT_INVALID' });
   });
+});
+
+test('V2 partial scan keeps the exact received ordinal, not the first expected unit', async () => {
+  const {db,unitInserts}=database([label(2)],[{...expectedRow,order_ref:'KM-MO01-B7Q4X00'}],[{ordinal:2}]);
+  const out=await call(db,['ALIAS002'],{close_with_gap:true});
+  expect(unitInserts).toEqual([['o1','item1','receipt1',['L2']]]);
+  expect(out.receipts[0].article_references).toEqual([{article_reference:'KM-MO01-B7Q4X02',article_short_reference:'B7Q4X02'}]);
+});
+test('V2 incomplete label mapping is refused before availability', async () => {
+  const {db}=database([label(2)],[{...expectedRow,order_ref:'KM-MO01-B7Q4X00'}]);
+  await expect(call(db,['ALIAS002'],{close_with_gap:true})).rejects.toMatchObject({code:'ORDER_REFERENCE_V2_RECEIPT_COVERAGE_INVALID'});
 });

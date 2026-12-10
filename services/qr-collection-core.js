@@ -7,9 +7,9 @@
  * @inputs        client, token, orderId, user
  * @outputs       { ok:true, order, scanRow } | { ok:false, response:{status,body} }
  *                { ok:true, order, token, expiresAt, rotated } | { ok:false, response:{status,body} }
- * @depends       db.js (via client fourni par l'appelant), services/order-status-machine.js, services/scan-write-service.js, utils/parcelSync.js
+ * @depends       services/order-reference-v2.js, db.js (via client fourni par l'appelant), services/order-status-machine.js, services/scan-write-service.js, utils/parcelSync.js
  * @used-by       services/verify-qr-collection.js, services/scan-operations.js, routes/orders/qr.js
- * @db-read       orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
+ * @db-read       order_reference_unit_receipts, order_reference_unit_labels, orders, recipients, relais, users, hub_purchase_allocations, hub_scan_labels, parcel_items, parcels, parcel_events, pickup_client_sessions, pickup_client_session_items, order_items, product_sku_physical_codes
  * @db-write      orders, pickup_client_sessions, pickup_client_session_items
  * @db-write-via:scan-write-service scans
  * @db-txn        caller_transaction_required
@@ -21,6 +21,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const referenceV2 = require('./order-reference-v2');
 const { recordQrCollectionScan } = require('./scan-write-service');
 const log = require('../utils/logger').child({ module: 'qr-collection-core' });
 
@@ -89,6 +90,10 @@ async function resolveQrCollection({ client, token, orderId, user }) {
     return { ok: false, response: { status: 404, body: { error: 'Commande introuvable' } } };
   }
 
+  if (referenceV2.isOrderReference(order.reference)) {
+    await client.query('ROLLBACK');
+    return {ok:false,response:{status:409,body:{code:'PICKUP_V2_EXACT_UNIT_REQUIRED',error:'Ouvrir une session client et attester les unités.'}}};
+  }
   if (order.status !== 'available') {
     await client.query('ROLLBACK');
     return {
@@ -313,6 +318,32 @@ async function availableUnits(client, session) {
     remaining: Number(r.available) - (usedBy.get(r.order_item_id) || 0) }));
 }
 
+// Legacy local only: read one attested parcel line; never guess a V2 ordinal
+// or choose between distinct lines, including already scanned lines.
+async function resolveLegacyLocalParcel(client, session, scan, units) {
+  const legacy = units.filter(u => u.fulfillment_source === 'LOCAL_STOCK'
+    && !referenceV2.isOrderReference(u.reference));
+  if (!legacy.some(u => u.remaining > 0)) return null;
+  const { rows: matched } = await client.query(
+    `SELECT p.id AS parcel_id, pi.order_item_id, (pi.qty_received - pi.qty_collected)::int AS available
+       FROM parcels p
+       JOIN parcel_items pi ON pi.parcel_id=p.id
+       JOIN order_items oi ON oi.id=pi.order_item_id AND oi.order_id=p.order_id
+      WHERE UPPER(BTRIM(p.reference))=$2 AND p.relais_id=$3
+        AND p.cancelled_at IS NULL AND p.status='available'
+        AND pi.qty_received > pi.qty_collected AND pi.qty_shipped=0
+        AND oi.fulfillment_source='LOCAL_STOCK' AND pi.order_item_id=ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM product_sku_physical_codes c WHERE c.product_sku_id=oi.sku_id)
+        AND EXISTS (SELECT 1 FROM parcel_events pe WHERE pe.parcel_id=p.id
+          AND pe.event_type='available' AND pe.metadata->>'source'='local_relay_receipt')`,
+    [legacy.map(u=>u.order_item_id),scan,session.relais_id]);
+  if (matched.length > 1) return { ambiguous:true };
+  if (matched.length !== 1) return null;
+  const local = legacy.find(u=>String(u.order_item_id)===String(matched[0].order_item_id));
+  return local && local.remaining > 0 && Number(matched[0].available) > local.scanned
+    ? {unit:local,labelId:null} : null;
+}
+
 // V35 « Mes retraits » : relais où le client a des unités attestées non remises (références et compteurs, aucun montant).
 async function listClientPickupRelays({ client, userId }) {
   const { rows } = await client.query(
@@ -360,6 +391,24 @@ async function listSessionOrders(client, session) {
     const o = byOrder.get(u.order_id) || { id: u.order_id, reference: u.reference, available: 0, scanned: 0 };
     o.available += Number(u.available); o.scanned += u.scanned;
     byOrder.set(u.order_id, o);
+  }
+  const v2 = units.filter(u=>referenceV2.isOrderReference(u.reference));
+  if (v2.length) {
+    const {rows:exact}=await client.query(`SELECT r.order_id,r.order_item_id,r.ordinal,o.reference,
+      (r.local_scan_id IS NOT NULL) AS local_unit,(i.id IS NOT NULL) AS selected
+      FROM order_reference_unit_receipts r JOIN orders o ON o.id=r.order_id
+      LEFT JOIN pickup_client_session_items i ON i.order_id=r.order_id AND i.reference_ordinal=r.ordinal
+      WHERE o.user_id=$1 AND o.relais_id=$2 AND r.order_item_id=ANY($3::uuid[])
+        AND (i.id IS NULL OR i.session_id=$4) ORDER BY r.order_id,r.ordinal`,
+      [session.user_id,session.relais_id,v2.map(u=>u.order_item_id),session.id]);
+    for (const u of v2) {
+      const line=exact.filter(r=>r.order_id===u.order_id&&r.order_item_id===u.order_item_id);
+      if(line.length!==Number(u.available) || line.filter(r=>r.selected).length!==u.scanned)
+        throw new SessionError(409,'PICKUP_V2_RECEIPT_COVERAGE_INVALID');
+      const order=byOrder.get(u.order_id);
+      Object.assign(order,referenceV2.orderProjection(u.reference));
+      (order.article_references ||= []).push(...line.map(r=>({...referenceV2.projectUnit(u.reference,r.ordinal),local_unit:r.local_unit,selected:r.selected})));
+    }
   }
   return [...byOrder.values()];
 }
@@ -433,13 +482,37 @@ async function resolveScannedUnit(client, session, scan) {
     [scan, session.relais_id]);
   if (label) {
     const unit = units.find(u => u.order_item_id === label.order_item_id);
-    return unit && unit.remaining > 0 ? { unit, labelId: label.id } : null;
+    if (!unit || unit.remaining<=0) return null;
+    if (!referenceV2.isOrderReference(unit.reference)) return {unit,labelId:label.id};
+    const {rows:[received]}=await client.query(`SELECT r.ordinal FROM order_reference_unit_receipts r
+      JOIN order_reference_unit_labels b ON b.order_id=r.order_id AND b.ordinal=r.ordinal
+      WHERE r.order_id=$1 AND r.order_item_id=$2 AND b.label_id=$3 AND r.shipment_receipt_id IS NOT NULL`,
+      [unit.order_id,unit.order_item_id,label.id]);
+    return received ? {unit,labelId:label.id,ordinal:Number(received.ordinal)} : null;
   }
-  // Stock local : identité d'unité existante = code physique du SKU (product_sku_physical_codes), un scan = une unité.
+  // V2 local has no Hub QR. Explicit operator attestation of a received
+  // ordinal in the authenticated session; a generic SKU cannot choose it.
+  if (scan.startsWith('ARTICLE:')) {
+    const value=scan.slice(8);
+    const exact=referenceV2.parseReference(value);
+    const candidates=units.filter(u=>u.fulfillment_source==='LOCAL_STOCK' && u.remaining>0 && referenceV2.isOrderReference(u.reference)
+      && (exact?.ordinal>0 ? exact.orderReference===u.reference : referenceV2.isShortReference(value) && referenceV2.parseReference(u.reference).root===value.slice(0,5)));
+    const ordinal=exact?.ordinal ?? Number(value.slice(-2));
+    if (!Number.isInteger(ordinal)||ordinal<1||ordinal>99||!candidates.length) return null;
+    const {rows:matches}=await client.query(`SELECT order_id,order_item_id,ordinal FROM order_reference_unit_receipts
+      WHERE order_item_id=ANY($1::uuid[]) AND ordinal=$2 AND local_scan_id IS NOT NULL`,[candidates.map(u=>u.order_item_id),ordinal]);
+    if(matches.length!==1)return null;
+    const unit=candidates.find(u=>u.order_id===matches[0].order_id&&u.order_item_id===matches[0].order_item_id);
+    return unit ? {unit,labelId:null,ordinal} : null;
+  }
+  // Legacy local: SKU scans still count units without a V2 serial.
   const { rows: skus } = await client.query(`SELECT DISTINCT product_sku_id FROM product_sku_physical_codes WHERE code=$1`, [scan]);
   const skuIds = new Set(skus.map(r => r.product_sku_id));
-  const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && skuIds.has(u.sku_id) && u.remaining > 0);
-  return unit ? { unit, labelId: null } : null;
+  const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && !referenceV2.isOrderReference(u.reference) && skuIds.has(u.sku_id) && u.remaining > 0);
+  if (unit) return { unit, labelId: null };
+  // A known SKU code must never be reinterpreted as a parcel reference.
+  if (skuIds.size) return null;
+  return resolveLegacyLocalParcel(client, session, scan, units);
 }
 
 async function recordClientSessionScan({ client, sessionId, agent, code }) {
@@ -447,8 +520,12 @@ async function recordClientSessionScan({ client, sessionId, agent, code }) {
   const scan = String(code || '').trim().toUpperCase();
   if (!scan || scan.length > 128) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_INVALID', 400);
   const resolved = await resolveScannedUnit(client, session, scan);
+  if (resolved?.ambiguous) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_AMBIGUOUS');
   if (!resolved) return refuseScan(client, session, 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE'); // other client/relay, unavailable, unknown
-  const { rows: ins } = await client.query(
+  const { rows: ins } = resolved.ordinal ? await client.query(
+    `INSERT INTO pickup_client_session_items(session_id,order_id,order_item_id,label_id,scanned_by,reference_ordinal)
+     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`,
+    [session.id,resolved.unit.order_id,resolved.unit.order_item_id,resolved.labelId,agent.id,resolved.ordinal]) : await client.query(
     `INSERT INTO pickup_client_session_items(session_id,order_id,order_item_id,label_id,scanned_by)
      VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
     [session.id, resolved.unit.order_id, resolved.unit.order_item_id, resolved.labelId, agent.id]);
@@ -488,6 +565,7 @@ async function confirmClientPickupSession({ client, sessionId, agent }) {
       out = await recordCanonicalCollection({
         client, order, agentId: agent.id, role: agent.role, units,
         pickupMethod: 'PICKUP_CODE', notes: 'Remise client via session de retrait V35',
+        ...(referenceV2.isOrderReference(order.reference) ? {pickupSessionId:session.id} : {}),
       });
     } catch (err) {
       const mapped = mapCanonicalCollectionError(err);
@@ -495,7 +573,8 @@ async function confirmClientPickupSession({ client, sessionId, agent }) {
       throw err;
     }
     results.push({ order_id: order.id, reference: order.reference,
-      units: units.reduce((n, u) => n + u.quantity, 0), order_status: out.orderStatus, partial: out.partial });
+      units: units.reduce((n, u) => n + u.quantity, 0), order_status: out.orderStatus, partial: out.partial,
+      ...(out.article_references ? {article_references:out.article_references} : {}) });
   }
   // After a partial pickup the old credential is dead: the client must obtain a new one.
   return { sessionId: session.id, results, needs_new_credential: results.some(r => r.partial) };

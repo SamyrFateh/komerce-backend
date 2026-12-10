@@ -6,14 +6,15 @@
  * @criticality   critical
  * @inputs        order_id, authenticated_relay_actor, attested_physical_receipt
  * @outputs       parcel_local, scan_proof, local_line_availability, order_status
- * @depends       db.js, services/order-status-machine.js, services/parcel-item-mutation-service.js, services/parcel-operations.js, services/order-item-availability-service.js, utils/reference.js
+ * @depends       db.js, services/order-status-machine.js, services/parcel-item-mutation-service.js, services/parcel-operations.js, services/order-item-availability-service.js, services/order-reference-v2.js, utils/reference.js
  * @used-by       routes/orders/status.js
- * @db-read       orders, order_items, relais, parcels, local_stock, local_stock_allocations
+ * @db-read       orders, order_items, relais, parcels, local_stock, local_stock_allocations, order_reference_units
  * @db-write      parcels, parcel_items, parcel_events, scans
  * @db-write-via:parcel-operations parcels
  * @db-write-via:parcel-item-mutation-service parcel_items, parcel_events
  * @db-write-via:order-status-machine orders, order_status_history
  * @db-write-via:order-item-availability-service order_items
+ * @db-write-via:order-reference-v2 order_reference_unit_receipts
  * @db-txn        caller-owned-atomic
  * @impact-areas  orders, logistics, local-stock, pickup
  */
@@ -27,6 +28,7 @@ const log = require('../utils/logger').child({ module: 'local-relay-receipt' });
 const { setOrderItemAvailabilityStatus } = require('./order-item-availability-service');
 const { addParcelItemTraced } = require('./parcel-item-mutation-service');
 const { transitionParcelStatus } = require('./parcel-operations');
+const referenceV2 = require('./order-reference-v2');
 const fail = (status, code, error) => ({ok:false, status, body:{code,error}});
 
 // A relay actor's signed physical receipt, never an inference from AVAILABLE_NOW.
@@ -91,6 +93,24 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
       await client.query('ROLLBACK');
       return fail(409,'LOCAL_RECEIPT_PARCEL_ALREADY_EXISTS','Colis existant : utiliser le parcours colis');
     }
+    // This existing gesture attests the ENTIRE local line, never part of it.
+    // Bind only its persisted commercial units to the canonical receipt event;
+    // no fabricated Hub labels or units belonging to IMPORT lines.
+    const v2 = referenceV2.isOrderReference(order.reference);
+    const localUnitProof = [];
+    if (v2) {
+      const {rows:units} = await client.query(
+        'SELECT order_item_id,ordinal FROM order_reference_units WHERE order_id=$1 AND order_item_id=ANY($2::uuid[]) ORDER BY ordinal',
+        [orderId,localItems.map(item=>item.id)]);
+      for (const item of localItems) {
+        const lineUnits=units.filter(unit=>String(unit.order_item_id)===String(item.id));
+        if (lineUnits.length!==Number(item.quantity)) {
+          await client.query('ROLLBACK');
+          return fail(409,'LOCAL_RECEIPT_V2_UNIT_COVERAGE_INVALID','Références des unités locales incomplètes');
+        }
+        localUnitProof.push({order_item_id:item.id,units:lineUnits.map(unit=>referenceV2.projectUnit(order.reference,unit.ordinal))});
+      }
+    }
     const parcelId=crypto.randomUUID(), reference=await generateParcelRef(client);
     const proofNote='Réception physique locale attestée au relais'+
       (typeof note==='string' && note.trim() ? ': '+note.trim().slice(0,500) : '');
@@ -113,6 +133,9 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
       await client.query(
         'UPDATE parcel_items SET qty_allocated=$3,qty_packed=$3,qty_shipped=0,qty_received=$3,verified=TRUE,verified_at=NOW(),verified_by=$4 WHERE parcel_id=$1 AND order_item_id=$2',
         [parcelId,item.id,item.quantity,actor.id]);
+      if (v2) await referenceV2.bindLocalReceiptUnits(client, {
+        orderId,orderItemId:item.id,parentReference:order.reference,scanId:receipt.id,quantity:Number(item.quantity),
+      });
       await setOrderItemAvailabilityStatus(client,item.id,'available');
     }
     // The parcel status owner enforces the central incident authority guard.
@@ -123,7 +146,7 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
       throw new Error('LOCAL_RECEIPT_PARCEL_TRANSITION_REFUSED');
     await client.query(
       "INSERT INTO parcel_events (parcel_id,event_type,actor_id,notes,metadata) VALUES ($1,'available',$2,$3,$4::jsonb)",
-      [parcelId,actor.id,proofNote,JSON.stringify({source:'local_relay_receipt',scan_id:receipt.id})]);
+      [parcelId,actor.id,proofNote,JSON.stringify({source:'local_relay_receipt',scan_id:receipt.id,...(v2 ? {reference_version:2,local_unit_receipt:localUnitProof} : {})})]);
     const transition=await transitionOrderStatus({
       orderId,newStatus:'available',actor,source:'local_relay_receipt',
       scanId:receipt.id,note:proofNote,dbClient:client
@@ -143,7 +166,8 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
     }
     return {ok:true,status:200,body:{
       success:true,status:'available',parcel_id:parcelId,
-      parcel_reference:reference,receipt_scan_id:receipt.id
+      parcel_reference:reference,receipt_scan_id:receipt.id,
+      ...(v2 ? {...referenceV2.orderProjection(order.reference),article_references:localUnitProof.flatMap(line=>line.units)} : {})
     }};
   } catch(error) {
     try {await client.query('ROLLBACK');} catch (_) {}

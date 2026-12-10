@@ -155,3 +155,114 @@ describe('order delivery waves — référence commerciale unique', () => {
     }
   });
 });
+
+
+describe('isolated local structured reference opt-in', () => {
+  const local = {
+    NODE_ENV: 'test', KOMERCE_ENV: 'test',
+    KOMERCE_ORDER_WAVES_ENABLED: '1', KOMERCE_LOCAL_ORDER_WAVES_ENABLED: '1',
+    KOMERCE_DISABLE_CRONS: 'true', KOMERCE_SKIP_STARTUP_MIGRATIONS: 'true',
+    KOMERCE_SKIP_BOOT_ENSURE: 'true',
+    DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_example_test',
+    FRONTEND_URL: 'http://127.0.0.1:3917',
+  };
+  const buyerId = '00000000-0000-4000-8000-000000000001';
+  const params = {
+    userId: buyerId, recipientId: 'recipient1', marketId: 'market1', relaisId: 'relay1',
+    marketCode: 'KM',
+  };
+  let saved;
+  beforeEach(() => { saved = process.env; process.env = { ...local }; });
+  afterEach(() => { process.env = saved; });
+  test('local opt-in requires both switches and the dedicated target', () => {
+    expect(waves.wavesEnabled(local)).toBe(true);
+    expect(waves.localWaveTarget(local)).toEqual({ databaseName: 'komerce_example_test', port: 5433 });
+    expect(waves.wavesEnabled({ ...local, KOMERCE_ORDER_WAVES_ENABLED: '0' })).toBe(false);
+    expect(waves.wavesEnabled({ ...local, KOMERCE_ENV: 'staging' })).toBe(true);
+  });
+  test.each([
+    { KOMERCE_LOCAL_ORDER_WAVES_ENABLED: '0' },
+    { NODE_ENV: 'production' },
+    { KOMERCE_ENV: 'production' },
+    { KOMERCE_ENV: '' },
+    { KOMERCE_DISABLE_CRONS: 'false' },
+    { KOMERCE_SKIP_STARTUP_MIGRATIONS: 'false' },
+    { KOMERCE_SKIP_BOOT_ENSURE: 'false' },
+    { RAILWAY_PROJECT_ID: 'cloud' },
+    { RAILWAY_ENVIRONMENT_NAME: 'production' },
+    { DATABASE_URL: 'postgresql://test@db.example.org:5433/komerce_example_test' },
+    { DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_production' },
+    { DATABASE_URL: 'postgresql://test@127.0.0.1/komerce_example_test' },
+    { DATABASE_URL: 'postgresql://test@127.0.0.1:5433/komerce_example_test?host=remote' },
+    { FRONTEND_URL: 'https://store.example.org' },
+    { FRONTEND_URL: 'http://0.0.0.0:3917' },
+    { FRONTEND_URL: 'http://127.0.0.1' },
+    { FRONTEND_URL: 'http://127.0.0.1:3917/other' },
+  ])('refuses local replay when isolation differs: %j', change => {
+    const env = { ...local, ...change };
+    expect(waves.localWaveTarget(env)).toBeNull();
+    expect(() => waves.wavesEnabled(env)).toThrow('ORDER_WAVES_STAGING_ONLY');
+  });
+  test.each([
+    [{ target_ok: false, marked_buyer: true }, 'ORDER_WAVES_LOCAL_DB_MISMATCH'],
+    [{ target_ok: true, marked_buyer: false }, 'ORDER_WAVES_LOCAL_TEST_BUYER_REQUIRED'],
+    [undefined, 'ORDER_WAVES_LOCAL_DB_MISMATCH'],
+  ])('actual DB and test buyer must be proven before any reservation', async (row, error) => {
+    const client = { query: jest.fn().mockResolvedValue({ rows: row ? [row] : [] }) };
+    await expect(waves.reserveWaveReference(client, params)).rejects.toThrow(error);
+    expect(client.query).toHaveBeenCalledTimes(1);
+    expect(client.query.mock.calls[0][0]).toContain("inet_server_addr()='127.0.0.1'::inet");
+    expect(client.query.mock.calls[0][0]).toContain('e2e_test_accounts');
+    expect(client.query.mock.calls[0][1]).toEqual(['komerce_example_test', 5433, buyerId]);
+  });
+  test('verified local test buyer uses the canonical reference allocator, not a second generator', async () => {
+    const query = jest.fn()
+      .mockResolvedValueOnce({ rows: [{ target_ok: true, marked_buyer: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'relay1' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'recipient1' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'wave1', client_code: 'B7Q', next_order_number: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'wave1' }] });
+    await expect(waves.reserveWaveReference({ query }, params)).resolves.toMatchObject({
+      reference: 'KM-YA01-B7Q01', waveId: 'wave1', orderNumber: 1,
+    });
+    expect(query.mock.calls[0][0]).toContain('current_database()');
+    expect(query.mock.calls[6][0]).toContain('INSERT INTO order_delivery_waves');
+    expect(query.mock.calls[7][0]).toContain('planned_units=planned_units+$2');
+  });
+  test('pickup closes only a wave belonging to a marked local buyer', async () => {
+    const query = jest.fn()
+      .mockResolvedValueOnce({ rows: [{ target_ok: true, marked_buyer: true }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'wave1' }] });
+    await expect(waves.closeWaveWhenFullyHandedOff({ query }, 'order1')).resolves.toBe(true);
+    expect(query.mock.calls[0][1]).toEqual(['komerce_example_test', 5433, null]);
+    expect(query.mock.calls[1][0]).toContain('e.user_id=o.user_id');
+    expect(query.mock.calls[1][0]).toContain("o2.status NOT IN ('collected','cancelled','refunded')");
+    const invalid = jest.fn().mockResolvedValue({ rows: [{ target_ok: false, marked_buyer: true }] });
+    await expect(waves.closeWaveWhenFullyHandedOff({ query: invalid }, 'order1')).rejects.toThrow('ORDER_WAVES_LOCAL_DB_MISMATCH');
+    expect(invalid).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('V2 uses an existing verified recipient wave but reserves an independent commercial root',async()=>{
+  const saved=process.env;process.env={...saved,KOMERCE_ENV:'staging',KOMERCE_ORDER_WAVES_ENABLED:'1',KOMERCE_ORDER_REFERENCE_V2_ENABLED:'1'};
+  try{
+    const query=jest.fn(async sql=>{
+      if(sql.includes('SELECT id FROM relais')||sql.includes('SELECT id FROM recipients'))return {rows:[{id:'ok'}]};
+      if(sql.includes('pg_advisory_xact_lock'))return {rows:[]};
+      if(sql.includes('FROM order_delivery_waves')&&sql.includes('FOR UPDATE'))return {rows:[{id:'wave',client_code:'B:'+'a'.repeat(32)}]};
+      if(sql.includes('SELECT letter FROM order_reference_v2_cursors'))return {rows:[]};
+      if(sql.includes('INSERT INTO order_reference_v2_cursors'))return {rows:[{slot:0,code_offset:0}]};
+      if(sql.includes('UPDATE order_delivery_waves'))return {rows:[{id:'wave'}]};
+      throw Error(sql);
+    });
+    const p={userId:'u',recipientId:'r',marketId:'m',relaisId:'r',marketCode:'CM',expectedUnits:2};
+    await expect(waves.reserveWaveReference({query},p)).resolves.toMatchObject({reference:'CM-YA01-BAAAA00',version:2,waveId:'wave',letter:'B'});
+    expect(query.mock.calls.some(([sql])=>sql.includes('INSERT INTO order_delivery_waves'))).toBe(false);
+    query.mockClear();
+    await expect(waves.reserveWaveReference({query},{...p,expectedUnits:100})).rejects.toThrow('ORDER_REFERENCE_V2_MAX_99_UNITS');
+    expect(query).not.toHaveBeenCalled();
+  }finally{process.env=saved;}
+});

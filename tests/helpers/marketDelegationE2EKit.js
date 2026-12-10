@@ -222,6 +222,8 @@ async function createMarketDelegationFixture(db) {
   // operator_market_scopes. On projette donc réellement les memberships :
   // manager complet -> manager, baseline lecture complète -> viewer.
   cleanup.trackSql('DELETE FROM operator_market_scopes WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
+  // Les signaux décisionnels (litiges SAV) portent market_id (FK RESTRICT, migration 222) : à retirer avant les marchés.
+  cleanup.trackSql('DELETE FROM signals WHERE market_id IN ($1,$2)', [marketA.id, marketB.id]);
   cleanup.trackSql('DELETE FROM market_team_invitations WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);
   cleanup.trackSql('DELETE FROM market_delegation_audit WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);
   cleanup.trackSql('DELETE FROM market_cash_control_policies WHERE assignment_id IN ($1,$2)', [assignmentA.id, assignmentB.id]);

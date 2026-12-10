@@ -190,6 +190,65 @@ describe('GET /api/orders/:ref', () => {
   });
 });
 
+describe('V2 — recherche et détail contextualisés', () => {
+  const parent = {...BASE_ORDER, reference:'KM-MO01-B7Q4X00'};
+  const item = {id:'item-1',quantity:2};
+  beforeEach(()=>{jest.resetAllMocks();mockState.user={id:'u1',role:'client'};});
+  it('résout le numéro court avec marché/relais et prouve l’ordinal après autorisation',async()=>{
+    mockDbQuery.mockResolvedValueOnce({rows:[parent]})
+      .mockResolvedValueOnce({rows:[{order_item_id:item.id,ordinal:2}]})
+      .mockResolvedValueOnce({rows:[item]})
+      .mockResolvedValueOnce({rows:[]})
+      .mockResolvedValueOnce({rows:[{order_item_id:item.id,ordinal:1},{order_item_id:item.id,ordinal:2}]});
+    const res=await request(buildApp()).get('/api/orders/B7Q4X02?market_code=KM&relay_code=MO01');
+    expect(res.status).toBe(200);
+    expect(mockDbQuery.mock.calls[0][1]).toEqual([parent.reference]);
+    expect(mockDbQuery.mock.calls[1][1]).toEqual([parent.id,2]);
+    expect(res.body).toMatchObject({reference:parent.reference,short_reference:'B7Q4X00',reference_version:2,
+      matched_article:{order_item_id:item.id,article_reference:'KM-MO01-B7Q4X02',article_short_reference:'B7Q4X02'}});
+    expect(res.body.items[0].article_references.map(x=>x.article_short_reference)).toEqual(['B7Q4X01','B7Q4X02']);
+  });
+  it('ne devine pas le relais d’un numéro court',async()=>{
+    mockDbQuery.mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).get('/api/orders/B7Q4X01');
+    expect(res.status).toBe(404);
+    expect(mockDbQuery.mock.calls[0][1]).toEqual(['B7Q4X01']);
+    expect(mockDbQuery).toHaveBeenCalledTimes(1);
+  });
+  it('exige les deux éléments du contexte explicite',async()=>{
+    const res=await request(buildApp()).get('/api/orders/B7Q4X01?market_code=KM');
+    expect(res.status).toBe(400);
+    expect(mockDbQuery).not.toHaveBeenCalled();
+  });
+  it('ne divulgue pas un article à un lecteur anonyme',async()=>{
+    mockState.user=null;
+    const res=await request(buildApp()).get('/api/orders/KM-MO01-B7Q4X01');
+    expect(res.status).toBe(404);
+    expect(mockDbQuery).not.toHaveBeenCalled();
+  });
+  it('refuse la portée étrangère avant la lecture des unités',async()=>{
+    mockState.user={id:'other',role:'agent_relais',relais_id:'relay-2'};
+    mockDbQuery.mockResolvedValueOnce({rows:[parent]});
+    const res=await request(buildApp()).get('/api/orders/KM-MO01-B7Q4X01');
+    expect(res.status).toBe(404);
+    expect(mockDbQuery).toHaveBeenCalledTimes(1);
+  });
+  it('refuse une référence d’unité non réservée',async()=>{
+    mockDbQuery.mockResolvedValueOnce({rows:[parent]}).mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).get('/api/orders/KM-MO01-B7Q4X99');
+    expect(res.status).toBe(404);
+    expect(mockDbQuery).toHaveBeenCalledTimes(2);
+  });
+  it('conserve la lecture exacte d’un ancien K+6 même si sa forme ressemble au court V2',async()=>{
+    mockDbQuery.mockResolvedValueOnce({rows:[{...BASE_ORDER,reference:'K7Q4X01'}]})
+      .mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[]});
+    const res=await request(buildApp()).get('/api/orders/K7Q4X01');
+    expect(res.status).toBe(200);
+    expect(res.body.reference).toBe('K7Q4X01');
+    expect(res.body.short_reference).toBeUndefined();
+  });
+});
+
 describe('GET /api/orders/:id/history', () => {
   beforeEach(() => {
     jest.clearAllMocks();
