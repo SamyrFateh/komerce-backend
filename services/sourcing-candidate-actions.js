@@ -575,8 +575,9 @@ async function recoverMissingSourceSkus(candidateRef, actorId = null) {
 async function linkCandidateToExistingProduct(client, { importId, supplierName, supplierProductId, productId, actorId, audit }) {
   const { rows: [cand] } = await client.query(
     `SELECT id, state, product_id FROM sourcing_candidates
-      WHERE import_id = $1 AND supplier_name = $2 AND supplier_product_id = $3 FOR UPDATE`,
-    [importId, supplierName, supplierProductId]
+      WHERE supplier_name = $2 AND supplier_product_id = $3 AND (import_id = $1 OR product_id = $4)
+      ORDER BY (import_id = $1) DESC, created_at LIMIT 1 FOR UPDATE`,
+    [importId, supplierName, supplierProductId, productId]
   );
   if (!cand) throw new SourcingCandidateActionError(404, 'Candidat de qualification introuvable', 'candidate_not_found');
   if (cand.state === 'rejected' || cand.state === 'quarantined') {
