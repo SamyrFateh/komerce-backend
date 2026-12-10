@@ -375,6 +375,7 @@ module.exports = {
       'platform-ops (monitoring/exploitation transverse observé dans le code)',
       'infrastructure (dépendance technique transversale observée : DB, logger, helpers ou bootstrap possédés par infrastructure)',
       'decision-signals (sink durable Action Center pour le signal de clôture financière en attente des faits économiques via signal-service)',
+      'decision-signals (projection transactionnelle du cycle de vie des litiges clients via signal-service)',
       'incident-management (G6-CLEANUP : création gouvernée d’un incident de quarantaine pour chaque unité physique conservée au Hub, via incident-write-service)',
       "business-rules (FF-C1 2026-07-29 — lecture du référentiel de règles métier ; preuve: routes/orders/create.js -> utils/rules.js ; routes/orders/qr.js -> utils/rules.js ; routes/orders/list.js -> utils/rules.js ; +1)",
 'wallet (application credit)',
@@ -407,6 +408,7 @@ module.exports = {
   // ── Invariants propres ───────────────────────────────────────────────────
   invariants: [
     { statement: 'V2 : racine non recyclable par marché/relais, commande 00, unités 01 à 99 réservées atomiquement ; numéro court strictement contextualisé ; QR opaque distinct', test: 'tests/unit/order-reference-v2.test.js' },
+    { statement: 'Remise locale : session client x relais obligatoire ; colis historique attesté sans code SKU accepté uniquement pour une ligne unique et dans la quantité disponible ; ambiguïté refusée, V2 exige une unité article prouvée', test: 'tests/unit/pickup-client-session.test.js' },
     { statement: 'les détails, historiques et colis d’une commande sont lus uniquement par son client, un agent du relais lié, un agent Hub central ou un market_operator délégué à operations.read ; les autres lectures échouent sans divulgation',
       test: 'tests/unit/order-read-authorization.test.js' },
     'annulation libre et 100% avant ordered (plancher 24h) ; commande ferme des ordered — demande wallet-only ensuite (DOCTRINE_ANNULATION)',

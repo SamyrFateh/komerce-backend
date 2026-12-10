@@ -60,6 +60,16 @@
     const received = box => box.orders.length > 0 && box.orders.every(order =>
       order.items.length > 0 && order.items.every(item => item.received != null));
 
+    function localPickupUnits() {
+      const units = session.localUnits();
+      if (!units.length) return '';
+      return '<section><h3>Articles locaux · références unitaires</h3>' +
+        units.map(unit => '<div class="row"><span>' + esc(unit.ref) + '</span>' +
+          (unit.selected ? '<span>Attesté</span>' :
+            btn('Attester la remise de cette unité', 'pickup-attest-local', unit.ref, 'primary')) + '</div>').join('') +
+        '</section>';
+    }
+
     function pickup() {
       const current = session.view();
       if (current) {
@@ -68,7 +78,7 @@
           (ready ? 'Retrait autorisé' : 'Autorisation de retrait') + '</h2>' +
           btn('Quitter la remise', 'pickup-cancel') + '</div>' +
           (ready ? '<p>' + session.refs().map(esc).join(' · ') + '</p><p>' + session.scanned() + ' / ' + session.total() +
-            ' scanné(s)</p>' + (session.total() > 0 && session.scanned() === session.total()
+            ' scanné(s)</p>' + localPickupUnits() + (session.total() > 0 && session.scanned() === session.total()
               ? '<p>Tous les articles disponibles sont scannés</p>' : '') + btn('Confirmer la remise', 'pickup-finish', current.ref, 'good', !session.scanned())
           : '<label>Code de retrait <input id="pickupCode" type="password" maxlength="37" autocomplete="off"></label>' +
             btn('Vérifier le code', 'pickup-auth', current.ref, 'primary')) + '</section>';
@@ -101,6 +111,16 @@
     pickupClientDemo = () => '';
     relayBoxes = () => S.boxes;
     relayScope = box => S.boxes.includes(box);
+
+    function drawLocalReceipts() {
+      if (tab() !== 'tri' || state._relay.receiptDraft || session.active()) return;
+      const rows = state._relay.workspace?.markets[initialMarket]?.localReceiptPending;
+      const cards = rows?.map(row => '<article class="relay-order-card" data-v44-local-receipt="' + esc(row.ref) + '"><h3>' + esc(row.ref) + '</h3><p>Articles : ' + esc(row.items ?? 'Non projeté') + '</p>' +
+        '<label><input type="checkbox" data-local-proof> Articles physiquement reçus et contrôlés</label>' +
+        '<label>Référence ou observation <input type="text" maxlength="500" data-local-note></label>' +
+        btn('Attester la réception', 'relay-local-receipt', row.ref, 'good') + '</article>').join('');
+      app.insertAdjacentHTML('beforeend', status('Réception locale directe', rows == null ? '<p>File serveur non disponible.</p>' : cards || '<p>Aucune commande locale en attente de réception physique.</p>'));
+    }
 
     function drawReceipt() {
       const draft = state._relay.receiptDraft;
@@ -157,6 +177,7 @@
             if (node.textContent === '✓ Tri confirmé') node.textContent = 'Réception attestée';
           });
           drawReceipt();
+          drawLocalReceipts();
         }
       } else {
         app.querySelector('.scannerbar')?.remove();

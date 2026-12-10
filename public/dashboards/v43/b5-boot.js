@@ -9,7 +9,14 @@ async function draw(){const v=++version;try{const next=await window.V43B5Adapter
 /** RM04 : registre des partenaires du marché (partners.read / partners.manage), sous Certifications / prestataires. */
 function mountRmExtras(){const A=window.V44PartnersActions;if(id!=='providers'||!A||!state)return;let host=document.getElementById('rm-partners-actions');if(!host){host=document.createElement('div');host.id='rm-partners-actions';document.body.appendChild(host);}if(host.dataset.mounted)return;host.dataset.mounted='1';A.mount({host,fetchFn:fetch.bind(window),caps:state.caps}).catch(()=>{host.textContent='Registre des partenaires non disponible.';});}
 function renderState(){const ref=window.V43B5Reference({...state,tab,query,filter,detailTab,communicationSelected,communicationFilter,title:document.body.dataset.title,subtitle:document.body.dataset.subtitle});const body=ref.body();tab=ref.tab();const context=id!=='communications'?'':orderReference?'<p class="note">Commande '+state.esc(orderReference)+'</p>':clientId?'<p class="note">Client sélectionné</p>':'';main.innerHTML=context+ref.heading()+body;
-for(const control of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]) control.remove();
+// Restore only the existing delegated management entry points. Their dialogs re-read actor, assignment, capabilities and mutation proofs.
+for(const control of main.querySelectorAll?.('[data-b5-market-control],[data-b5-doc-guide]')||[]) control.remove();
+for(const control of main.querySelectorAll?.('[data-b5-market-manager]')||[]){
+ const kind=control.dataset.b5MarketManager,code=control.dataset.marketCode||state.selected?.code;
+ const details=id==='markets'?state.selected:id==='providers'&&kind==='provider'?state.providerMarkets?.find(row=>row.code===code):null;
+ const permitted=kind==='team'?details?.teamActions:kind==='network'?details?.networkActions:kind==='provider'?details?.canManage:false;
+ if(!permitted||details.code!==code||!state.codes.includes(code))control.remove();
+}
 }
 function wrapLegacyActions(){
  for(const button of main.querySelectorAll?.('[data-b5-market-manager],[data-b5-market-control],[data-b5-doc-guide]')||[]){

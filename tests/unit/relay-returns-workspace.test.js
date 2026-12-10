@@ -82,6 +82,21 @@ describe('V44 garde le SAV canonique dans le relais authentifié', () => {
    await expect(scoped('https://foreign.invalid/api/relay/returns',{method:'GET'})).rejects.toThrow('Action SAV hors périmètre');
    expect(h.fetch).toHaveBeenCalledTimes(1);
  });
+ test('V44 expose les attestations V2 non encore sélectionnées et garde le writer commun',()=>{
+   const h=harness();
+   const session={active:()=>true,view:()=>({authorized:true,ref:'KM-MO01-B7Q4X00'}),refs:()=>['KM-MO01-B7Q4X00'],
+      scanned:()=>1,total:()=>2,localUnits:()=>[{ref:'KM-MO01-B7Q4X01',selected:true},{ref:'KM-MO01-B7Q4X02',selected:false}]};
+   h.ctx.window.V43RelaySession=session;
+   const run=jest.fn();h.ctx.window.V43HubGestures={has:name=>name==='pickup-attest-local',run};
+   h.ctx.btn=(label,name,id)=>'<button data-do="'+name+'" data-id="'+id+'">'+label+'</button>';
+   h.ctx.window.KomerceV44Relay(h.state);
+   const html=h.ctx.relayOrdersPanel();
+   expect(html).toContain('KM-MO01-B7Q4X01</span><span>Attesté');
+   expect(html).toContain('data-do="pickup-attest-local" data-id="KM-MO01-B7Q4X02"');
+   expect(html).not.toContain('data-do="pickup-attest-local" data-id="KM-MO01-B7Q4X01"');
+   const button={};h.ctx.action('pickup-attest-local','KM-MO01-B7Q4X02',button);
+   expect(run).toHaveBeenCalledWith('pickup-attest-local','KM-MO01-B7Q4X02',button,expect.objectContaining({tell:expect.any(Function)}));
+ });
  test('refuse une iframe hors origine même pour une route SAV',async()=>{
    const h=harness({origin:'https://foreign.invalid'});
    h.ctx.window.KomerceV44Relay(h.state);h.ctx.action('v43-tab','sav');

@@ -35,7 +35,7 @@ beforeEach(() => {
 
 function loadService() {
   jest.resetModules();
-  jest.mock('../../db', () => ({ query: (...args) => mockQuery(...args) }));
+  jest.mock('../../db', () => ({ query: (...args) => mockQuery(...args), withTransaction: callback => callback({query:(...args)=>mockQuery(...args)}) }));
   jest.mock('../../utils/logger', () => ({
     child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
   }));
@@ -754,4 +754,45 @@ describe('valeurs nulles tolérées (titres/compteurs par défaut)', () => {
     await upsertSignal({ signal_type: 't', severity: 'info', title: 'x', summary: 's', source_module: 'm', target_shell: 'bo', target_view: 'v', target_filters: {}, owner_role: 'r', entity_type: 'order', entity_id: 'e', recommendation: 'r', confidence: 'high' }, {});
     expect(mockQuery).toHaveBeenCalledTimes(1);
   });
+});
+
+
+describe('syncDisputeSignal — RM5712 J03', () => {
+  test.each(['open', 'processing'])('projects %s from persisted market, no private text', async status => {
+    const q = { query: jest.fn().mockResolvedValueOnce({rows:[{id:'d1',status,reference:'CMD1',market_id:'m1'}]}).mockResolvedValueOnce({rows:[{id:'s1'}]}) };
+    await loadService().syncDisputeSignal('d1', q);
+    expect(q.query.mock.calls[0][0]).toContain('o.simulation_scope IS NULL');
+    expect(q.query.mock.calls[0][1]).toEqual(['d1']);
+    const [sql,args] = q.query.mock.calls[1];
+    expect(sql).toContain('INSERT INTO signals');
+    expect(args[0]).toBe('client_dispute_open');
+    expect(args[2]).toContain('CMD1');
+    expect(args[9]).toBe('dispute');
+    expect(args[10]).toBe('d1');
+    expect(args[15]).toBe('m1');
+    expect(args[13]).toBe('{}');
+  });
+  test.each(['resolved', 'closed'])('closes %s in exact market/entity scope', async status => {
+    const q = { query: jest.fn().mockResolvedValueOnce({rows:[{id:'d1',status,market_id:'m1'}]}).mockResolvedValueOnce({rowCount:1}) };
+    expect(await loadService().syncDisputeSignal('d1',q)).toBe(1);
+    expect(q.query.mock.calls[1][1]).toEqual(['client_dispute_open','m1','dispute','d1']);
+  });
+  test('no source market or simulated dispute: no mutation', async () => {
+    const q = {query:jest.fn().mockResolvedValue({rows:[]})};
+    expect(await loadService().syncDisputeSignal('d1',q)).toBeNull();
+    expect(q.query).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+test('réconciliation des litiges historiques par dossier verrouillé, sans clôture globale',async()=>{
+ mockQuery=jest.fn().mockResolvedValueOnce({rows:[{id:'d1'},{id:'d2'}]})
+ .mockResolvedValueOnce({rows:[{id:'d1',status:'open',market_id:'m1',reference:'CMD1'}]})
+ .mockResolvedValueOnce({rows:[{id:'s1'}]})
+ .mockResolvedValueOnce({rows:[{id:'d2',status:'closed',market_id:'m2'}]})
+ .mockResolvedValueOnce({rowCount:1});
+ expect(await loadService().GENERATORS.client_dispute_open()).toEqual({generated:1});
+ expect(mockQuery.mock.calls[0][0]).toContain("d.status IN ('open','processing')");
+ expect(mockQuery.mock.calls[1][0]).toContain('FOR UPDATE OF d');
+ expect(mockQuery.mock.calls[4][1]).toEqual(['client_dispute_open','m2','dispute','d2']);
 });

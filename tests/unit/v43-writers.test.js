@@ -59,6 +59,7 @@ describe('W relais', () => {
   test('receiveParcel, session de retrait V35, confirmCash : routes et corps exacts ; plus de circuit hérité scans/collect', () => {
     expect(R.receiveParcel('KM', 'P-1', { reason: 'other', note: 'qr abîmé' })).toEqual({ method: 'POST', url: OP + '/parcels/P-1/receive', body: { reason: 'other', note: 'qr abîmé' } });
     expect(R.receiveParcel('KM', 'P-1', { reason: 'offline', note: '' }).body).toEqual({ reason: 'offline' });
+    expect(R.receiveLocalOrder('order-1', ' preuve physique ')).toEqual({method:'POST',url:'/api/orders/order-1/local-relay-receipt',body:{physical_received:true,note:'preuve physique'}});
     expect(R.sessionOpen({ credential: ' tok ' })).toEqual({ method: 'POST', url: '/api/pickup/client-session/open', body: { credential: 'tok' } });
     expect(R.sessionScan('s-1', { code: 'ART-1' })).toEqual({ method: 'POST', url: '/api/pickup/client-session/s-1/scan', body: { code: 'ART-1' } });
     expect(R.sessionConfirm('s-1')).toEqual({ method: 'POST', url: '/api/pickup/client-session/s-1/confirm', body: {} });

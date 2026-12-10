@@ -21,6 +21,17 @@
     scanned: () => sum('scanned'),
     total: () => sum('available'),
     refs: () => (S ? (S.authorized ? S.orders.map(o => o.reference) : [S.ref]) : []),
+    // Exact local article attestations are only projected from the authorized
+    // server session. No ordinal guessed from counts or from the scanner.
+    localUnits: () => S?.authorized ? S.orders.flatMap(order => {
+      if (order.reference_version !== 2 || !Array.isArray(order.article_references)) return [];
+      return order.article_references.filter(unit => unit.local_unit === true
+        && typeof unit.article_reference === 'string'
+        && /^[A-Z]{2}-[A-Z]{2}(?:0[1-9]|[1-9][0-9])-[A-Z][A-HJ-NP-Z2-9]{4}(?:0[1-9]|[1-9][0-9])$/.test(unit.article_reference)
+        && order.reference === unit.article_reference.slice(0,-2)+'00'
+        && typeof unit.selected === 'boolean')
+        .map(unit => ({ref:unit.article_reference,selected:unit.selected}));
+    }) : [],
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.V43RelaySession = api;
 })(typeof window !== 'undefined' ? window : globalThis);

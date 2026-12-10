@@ -78,6 +78,10 @@
       const mine = $k => $caps.role !== 'agent_relais' || $k.relais_name === $caps.relay.name;
       workspace.markets[code] = !$w || !$w.scope || $w.scope.code !== code || !$w.summary || !$w.queues || !$w.queues.relay ? null : {
         toReceive: $w.summary.relay_to_receive, toCollect: $w.summary.relay_to_collect,
+        // Source: canonical local_receipt_pending queue, exact relay ID (never display-name authority).
+        localReceiptPending: !Array.isArray($w.queues.relay.local_receipt_pending) ? null : $w.queues.relay.local_receipt_pending
+          .filter(row => $caps.role === 'agent_relais' && String(row.relais_id) === String($caps.relay.relais_id) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(String(row.id)) && typeof row.reference === 'string')
+          .map(row => ({ id: row.id, ref: row.reference, items: row.item_count })),
         parcels: ($w.queues.relay.to_collect || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })),
         incoming: ($w.queues.relay.to_receive || []).filter(mine).map($k => ({ ref: $k.reference, order: $k.order_ref, status: $k.status, items: $k.item_count })) };
     }

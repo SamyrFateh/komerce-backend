@@ -118,3 +118,16 @@ describe('diagnostic des erreurs de preuves E2E', () => {
     expect(result.reason).toContain('Error: diagnostic visible');
   });
 });
+
+test('Windows invariant batches are bounded without reducing coverage or changing Linux batch size',()=>{
+ const files=Array.from({length:146},(_,i)=>'file-'+i);
+ for(const platform of ['win32','linux','darwin']){
+  const size=gate.invariantBatchSize(platform);
+  expect(size).toBe(platform==='win32'?4:16);
+  const batches=[];for(let i=0;i<files.length;i+=size)batches.push(files.slice(i,i+size));
+  expect(batches.flat()).toEqual(files);
+  expect(new Set(batches.flat()).size).toBe(files.length);
+  expect(batches.every(batch=>batch.length>0&&batch.length<=size)).toBe(true);
+ }
+ expect(gate.evaluateFileResult(undefined).ok).toBe(false);
+});
