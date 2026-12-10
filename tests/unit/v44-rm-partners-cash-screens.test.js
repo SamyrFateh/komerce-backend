@@ -31,20 +31,20 @@ describe('RM04 : partenaires du marché', () => {
   });
   test('partners.manage : création sur la route POST, pays = marché, succès seulement après relecture', async () => {
     const h = host(); let created = false;
-    const n = net((url, m) => (m === 'POST' ? (created = true, { status: 201, data: { id: 'p2' } }) : { status: 200, data: created ? [{ id: 'p2', name: 'Relais Itsandra', partner_type: 'relais', is_active: true }] : [] }));
+    const n = net((url, m) => (m === 'POST' ? (created = true, { status: 201, data: { id: 'p2' } }) : { status: 200, data: created ? [{ id: 'p2', name: 'Relais Itsandra', partner_type: 'relais_simple', is_active: true }] : [] }));
     await P.mount({ host: h, fetchFn: n.fetchFn, caps: caps('KM', ['partners.read', 'partners.manage']) });
-    await h.handlers.submit({ target: form('[data-rm-partner-form]', { id: '', name: 'Relais Itsandra', partner_type: 'relais', contact_name: '', contact_phone: '', address: '', currency: '', is_active: 'true' }), preventDefault() {} }); await flush();
-    expect(n.calls[1]).toMatchObject({ method: 'POST', url: '/api/admin/partners', body: expect.objectContaining({ name: 'Relais Itsandra', partner_type: 'relais', country_code: 'KM' }) });
+    await h.handlers.submit({ target: form('[data-rm-partner-form]', { id: '', name: 'Relais Itsandra', partner_type: 'relais_simple', contact_name: '', contact_phone: '', address: '', currency: '', is_active: 'true' }), preventDefault() {} }); await flush();
+    expect(n.calls[1]).toMatchObject({ method: 'POST', url: '/api/admin/partners', body: expect.objectContaining({ name: 'Relais Itsandra', partner_type: 'relais_simple', country_code: 'KM' }) });
     expect(h.innerHTML).toContain('enregistré et relu'); expect(h.innerHTML).toContain('data-state="ok"');
   });
   test('écriture acceptée mais absente de la relecture : pas de faux succès ; refus serveur affiché', async () => {
     const h = host(); const n = net((u, m) => (m === 'POST' ? { status: 201, data: {} } : { status: 200, data: [] }));
     await P.mount({ host: h, fetchFn: n.fetchFn, caps: caps('KM', ['partners.read', 'partners.manage']) });
-    await h.handlers.submit({ target: form('[data-rm-partner-form]', { id: '', name: 'X', partner_type: 'relais', is_active: 'true' }), preventDefault() {} }); await flush();
+    await h.handlers.submit({ target: form('[data-rm-partner-form]', { id: '', name: 'X', partner_type: 'relais_simple', is_active: 'true' }), preventDefault() {} }); await flush();
     expect(h.innerHTML).toContain('data-state="error"'); expect(h.innerHTML).toContain('ne la confirme pas');
-    const g = host(); const n2 = net((u, m) => (m === 'PUT' ? { status: 403, data: { error: 'Capability partners.manage requise sur ce marché' } } : { status: 200, data: [{ id: 'p1', name: 'A', partner_type: 'relais' }] }));
+    const g = host(); const n2 = net((u, m) => (m === 'PUT' ? { status: 403, data: { error: 'Capability partners.manage requise sur ce marché' } } : { status: 200, data: [{ id: 'p1', name: 'A', partner_type: 'relais_simple' }] }));
     await P.mount({ host: g, fetchFn: n2.fetchFn, caps: caps('KM', ['partners.read', 'partners.manage']) });
-    await g.handlers.submit({ target: form('[data-rm-partner-form]', { id: 'p1', name: 'A', partner_type: 'relais', is_active: 'false' }), preventDefault() {} }); await flush();
+    await g.handlers.submit({ target: form('[data-rm-partner-form]', { id: 'p1', name: 'A', partner_type: 'relais_simple', is_active: 'false' }), preventDefault() {} }); await flush();
     expect(n2.calls[1]).toMatchObject({ method: 'PUT', url: '/api/admin/partners/p1', body: expect.objectContaining({ is_active: false }) }); expect(g.innerHTML).toContain('requise sur ce marché'); expect(g.innerHTML).toContain('data-state="error"');
   });
 });
