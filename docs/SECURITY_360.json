@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-10T10:51:24.218Z",
+  "generatedAt": "2026-12-10T11:31:39.082Z",
   "source": "hybrid: runtime inventory + static guard analysis + exact route dispositions",
   "summary": {
-    "total": 977,
-    "protected": 920,
+    "total": 980,
+    "protected": 923,
     "public": 57,
     "unprotected": 0,
     "admin_no_guard": 0,
@@ -2189,6 +2189,20 @@
       ]
     },
     {
+      "key": "DELETE /api/admin/users/{id}/sourcing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "POST /api/admin/users/{id}/sourcing-access",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
       "key": "DELETE /api/admin/users/{id}",
       "level": "PROTECTED",
       "roles": [
@@ -2197,6 +2211,13 @@
     },
     {
       "key": "GET /api/admin/users/markets",
+      "level": "PROTECTED",
+      "roles": [
+        "admin"
+      ]
+    },
+    {
+      "key": "GET /api/admin/users/sourcing-access",
       "level": "PROTECTED",
       "roles": [
         "admin"
