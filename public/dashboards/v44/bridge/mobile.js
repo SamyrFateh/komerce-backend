@@ -651,8 +651,148 @@
 }
 `;
 
+
+  // Present existing relay spaces, without bypassing the native guard on an
+  // active pickup/receipt. A rejected switch leaves the actual tab selected.
+  function relaySpaceChoices(entries) {
+    const known = new Set(['desk','tracking','cash','tri','pickup','sav','funds','history']);
+    if (!entries.length || entries.some(e=>!known.has(e.key)||!e.label) ||
+        new Set(entries.map(e=>e.key)).size!==entries.length ||
+        entries.filter(e=>e.active).length!==1) return [];
+    return entries;
+  }
+  function syncRelaySpaces(doc) {
+    const nav=doc.querySelector('#app nav[aria-label="Espaces relais"]');
+    const prior=doc.querySelector('[data-v44-relay-spaces]');
+    if (!nav) { prior?.remove(); return; }
+    const read=()=>relaySpaceChoices([...nav.querySelectorAll('button[data-do="v43-tab"]')].map(button=>({
+      key:button.dataset.id,label:button.textContent.trim(),
+      active:button.closest('.tab')?.classList.contains('active')===true,
+      disabled:button.disabled
+    })));
+    const choices=read();
+    if (!choices.length) {
+      prior?.remove(); nav.removeAttribute('data-v44-relay-native-spaces'); return;
+    }
+    const signature=JSON.stringify(choices);
+    if(prior?.dataset.v44RelaySpaces===signature && prior.nextElementSibling===nav) return;
+    prior?.remove();
+    const label=doc.createElement('label');
+    label.dataset.v44RelaySpaces=signature;
+    label.append(doc.createTextNode('Espace relais'));
+    const select=doc.createElement('select');
+    select.setAttribute('aria-label','Espace relais');
+    for(const choice of choices){
+      const option=doc.createElement('option');
+      option.value=choice.key; option.textContent=choice.label;
+      option.disabled=choice.disabled; option.selected=choice.active; select.append(option);
+    }
+    select.addEventListener('change',()=>{
+      const key=select.value;
+      const button=[...nav.querySelectorAll('button[data-do="v43-tab"]')].find(b=>b.dataset.id===key);
+      if(button?.isConnected&&!button.disabled)button.click();
+      // Native action may refuse while a physical gesture is in progress.
+      const current=read().find(e=>e.active);
+      if(current&&select.isConnected)select.value=current.key;
+    });
+    label.append(select);nav.before(label);nav.dataset.v44RelayNativeSpaces='';
+  }
+  function bindRelayTracking(doc) {
+    const win=doc.defaultView;
+    const details=()=>[...doc.querySelectorAll('#app [data-v44-relay-tracking] article[data-tracking-order] > details')];
+    let last=null, offset=0, frame=0;
+    function refresh(){
+      for(const detail of details()){
+        if(detail.querySelector(':scope > [data-v44-relay-return]'))continue;
+        const summary=detail.querySelector(':scope > summary');
+        if(!summary)continue;
+        const back=doc.createElement('button');
+        back.type='button'; back.dataset.v44RelayReturn='';
+        back.textContent='Retour aux commandes';
+        back.addEventListener('click',()=>{if(detail.open&&summary.isConnected)summary.click();});
+        summary.after(back);
+      }
+    }
+    function onToggle(event){
+      const detail=event.target;
+      const all=details();
+      if(!all.includes(detail))return;
+      if(detail.open){
+        // Native close fires the existing identity-redaction handler.
+        for(const other of all)if(other!==detail&&other.open)other.open=false;
+        last=detail;
+        if(frame)win.cancelAnimationFrame(frame);
+        frame=win.requestAnimationFrame(()=>{frame=0;if(detail.isConnected&&detail.open)win.scrollTo(0,0);});
+      }else if(last===detail){
+        last=null;
+        if(frame)win.cancelAnimationFrame(frame);
+        frame=win.requestAnimationFrame(()=>{
+          frame=0;
+          if(!detail.isConnected||detail.open||details().some(d=>d.open))return;
+          win.scrollBy(0,detail.getBoundingClientRect().top-offset);
+          detail.querySelector(':scope > summary')?.focus({preventScroll:true});
+        });
+      }
+    }
+    function beforeClick(event){
+      const summary=event.target.closest('summary');
+      if(summary&&details().includes(summary.parentElement)&&!summary.parentElement.open)
+        offset=summary.parentElement.getBoundingClientRect().top;
+    }
+    doc.addEventListener('toggle',onToggle,true);
+    doc.addEventListener('click',beforeClick,true);
+    return {refresh,dispose(){
+      doc.removeEventListener('toggle',onToggle,true);
+      doc.removeEventListener('click',beforeClick,true);
+      if(frame)win.cancelAnimationFrame(frame);
+      doc.querySelectorAll('[data-v44-relay-return]').forEach(node=>node.remove());
+    }};
+  }
+  const transportKinds=new Set(['readJourney','boxScan','transition','tracking','confirmTransit']);
+  function transportChoices(entries){
+    return entries.length>=2&&entries.every(e=>transportKinds.has(e.key)&&e.label)&&
+      new Set(entries.map(e=>e.key)).size===entries.length&&entries[0].key==='readJourney'?entries:[];
+  }
+  function syncTransportJump(doc){
+    const root=doc.querySelector('main#main > [data-v44-shipping-mounted] > [data-v44-transaction-forms]');
+    if(!root)return;
+    const sections=[...root.querySelectorAll(':scope > section[data-wform]')];
+    const choices=transportChoices(sections.map(section=>({key:section.dataset.wform,label:section.querySelector(':scope > h3')?.textContent.trim()})));
+    const old=root.querySelector(':scope > [data-v44-transport-jump]');
+    if(!choices.length){old?.remove();return;}
+    const signature=JSON.stringify(choices);
+    if(old?.dataset.v44TransportJump===signature)return;
+    old?.remove();
+    const label=doc.createElement('label');
+    label.dataset.v44TransportJump=signature;
+    label.append(doc.createTextNode('Accéder à un geste'));
+    const select=doc.createElement('select');
+    select.setAttribute('aria-label','Accéder à un geste');
+    const placeholder=doc.createElement('option');
+    placeholder.value='';placeholder.textContent='Choisir une opération';select.append(placeholder);
+    for(const choice of choices){
+      const option=doc.createElement('option');
+      option.value=choice.key;option.textContent=choice.label;select.append(option);
+    }
+    select.addEventListener('change',()=>{
+      const section=[...root.querySelectorAll(':scope > section[data-wform]')].find(el=>el.dataset.wform===select.value);
+      if(section?.isConnected){
+        section.scrollIntoView({block:'start'});
+        const heading=section.querySelector(':scope > h3');
+        if(heading){
+          const authored=heading.hasAttribute('tabindex');
+          if(!authored)heading.setAttribute('tabindex','-1');
+          heading.focus({preventScroll:true});
+          if(!authored)heading.removeAttribute('tabindex');
+        }
+      }
+      select.value='';
+    });
+    label.append(select);root.prepend(label);
+  }
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices };
     return;
   }
 
@@ -706,6 +846,27 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   }
   body.km-mobile-m1 > main#main:has(> [data-v44-workspace]):not(:has(> :not(.heading,[data-v44-workspace]))) > [data-v44-workspace] > iframe.integrated-frame {
     flex:1 1 0; height:100%; min-height:0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-v44-transport-jump] {
+    grid-column:1/-1; display:grid; gap:4px; padding:6px 0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-v44-transport-jump] select {
+    width:100%; min-width:0; max-width:100%; min-height:44px;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-wform] {
+    scroll-margin-top:calc(var(--km-shell-height,48px) + 8px);
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-wform] .v4-form > button {
+    justify-self:stretch; width:100%; min-height:44px;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [aria-label="Manifeste des KomBox"] > ul {
+    list-style:none; padding:0; margin:8px 0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-carrier-box] {
+    border-bottom:1px solid var(--km-color-line,#dfe5ec); padding:12px 0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [aria-label="Progression des scans"] > .panel {
+    border:0; box-shadow:none; border-radius:0; padding:6px 0; background:transparent;
   }
   body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] {
     padding:0; border:0; border-radius:0; box-shadow:none; background:transparent;
@@ -783,6 +944,20 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   html.km-mobile-physical #app .scannerbar :is(button,input,select) { min-height:44px; }
   html.km-mobile-physical #app .steps { grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr)); gap:8px; }
   html.km-mobile-physical #app :is(.scannerbar input,.scannerbar select) { width:100%; min-width:0; }
+  html.km-mobile-physical #app [data-v44-relay-spaces] { display:grid; gap:4px; margin:0 0 8px; }
+  html.km-mobile-physical #app [data-v44-relay-spaces] select { width:100%; min-height:44px; max-width:100%; }
+  html.km-mobile-physical #app [data-v44-relay-spaces] + [data-v44-relay-native-spaces] { display:none; }
+  html.km-mobile-physical #app [data-v44-relay-tracking] > form { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+  html.km-mobile-physical #app [data-v44-relay-tracking] > form :is(input,select,button) { width:100%; min-height:44px; }
+  html.km-mobile-physical #app [data-v44-relay-tracking] article[data-tracking-order] { padding:8px 0; margin:0; border-inline:0; border-radius:0; box-shadow:none; }
+  html.km-mobile-physical #app [data-v44-relay-tracking] .v44-tracking-heading { min-height:44px; }
+  html.km-mobile-physical #app [data-v44-relay-tracking] .relay-order-unit { padding:10px 0; border-radius:0; box-shadow:none; border-inline:0; }
+  html.km-mobile-physical #app [data-v44-relay-tracking]:has(article[data-tracking-order] > details[open]) > :is(h1,p,form,.row) { display:none; }
+  html.km-mobile-physical #app [data-v44-relay-tracking]:has(article[data-tracking-order] > details[open]) article[data-tracking-order]:not(:has(> details[open])) { display:none; }
+  html.km-mobile-physical #app [data-v44-relay-return] { width:100%; min-height:44px; text-align:start; margin:8px 0; }
+  html.km-mobile-physical #app :is(#pickupActive,[data-v44-local-receipt]) :is(input:not([type="checkbox"]),button) { min-height:44px; width:100%; max-width:100%; white-space:normal; }
+  html.km-mobile-physical #app :is(#pickupActive,[data-v44-local-receipt]) > label { display:grid; gap:4px; margin:8px 0; }
+  html.km-mobile-physical #app :is(#pickupActive,[data-v44-local-receipt]) > label:has(input[type="checkbox"]) { display:flex; align-items:flex-start; }
   html.km-mobile-physical #app [data-km-mobile-relay-scan] {
     display:flex; align-items:center; justify-content:center;
     width:100%; min-height:64px; margin:0 0 12px; padding:12px;
@@ -965,6 +1140,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       if (!binding) return;
       binding.observer.disconnect();
       binding.orderReturn?.dispose();
+      binding.relayTracking?.dispose();
+      doc.querySelectorAll('[data-v44-relay-spaces],[data-v44-transport-jump]').forEach(node=>node.remove());
+      doc.querySelectorAll('[data-v44-relay-native-spaces]').forEach(node=>node.removeAttribute('data-v44-relay-native-spaces'));
       doc.querySelectorAll('table[data-v44-flat-list]').forEach(clearFlatTable);
       doc.querySelectorAll('[data-v44-mobile-order-filter]').forEach(node => node.remove());
       doc.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
@@ -992,6 +1170,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
       if (reader) doc.documentElement.classList.add('km-mobile-reader');
       const orderReturn = orders ? bindOrderReturn(doc) : null;
+      const relayTracking = physical === 'relay' ? bindRelayTracking(doc) : null;
       function tables() {
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
           if (!table.isConnected || !table.parentElement || table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
@@ -1007,7 +1186,9 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         tables();
         if (orders) { mountOrderFilter(doc); markOrderIndex(doc); orderReturn.refresh(); }
         if (reader) markFlatLists(doc);
+        if (!reader) syncTransportJump(doc);
         if (physical === 'hub') syncPoPicker(doc);
+        if (relayTracking) { syncRelaySpaces(doc); relayTracking.refresh(); }
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
           const app = doc.getElementById('app');
           if (app && !app.querySelector('[data-km-mobile-relay-scan]')) {
@@ -1022,7 +1203,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       }
       const observer = new MutationObserver(refreshPhysical);
       observer.observe(doc.body,{childList:true,subtree:true});
-      documents.set(doc,{style,observer,orderReturn});
+      documents.set(doc,{style,observer,orderReturn,relayTracking});
       refreshPhysical();
     }
     const presentationBindings = new Map();

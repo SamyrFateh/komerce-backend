@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -251,4 +251,21 @@ test('V44-M order return anchor fails closed on changed scope or ambiguous order
   expect(returnOrderAnchor(saved,'scope-search-page',['K000001','K000001'])).toBe(-1);
   expect(returnOrderAnchor(saved,'scope-search-page',['K000002'])).toBe(-1);
   expect(returnOrderAnchor(null,'scope-search-page',['K000001'])).toBe(-1);
+});
+
+test('V44-M relay compact spaces preserve only canonical visible keys and disabled states',()=>{
+  const choices=[{key:'tracking',label:'Suivi',active:true,disabled:false},{key:'tri',label:'Réception',active:false,disabled:true}];
+  expect(relaySpaceChoices(choices)).toEqual(choices);
+  expect(relaySpaceChoices([...choices,{key:'admin',label:'Admin'}])).toEqual([]);
+  expect(relaySpaceChoices([...choices,choices[0]])).toEqual([]);
+  expect(relaySpaceChoices(choices.map(e=>({...e,active:false})))).toEqual([]);
+  expect(relaySpaceChoices(choices.map(e=>({...e,active:true})))).toEqual([]);
+});
+test('V44-M transport jump inventory excludes customs, arbitrary and incomplete action lists',()=>{
+  const choices=[{key:'readJourney',label:'Dossier international'},{key:'boxScan',label:'Scanner une KomBox'},{key:'transition',label:'Valider une étape'}];
+  expect(transportChoices(choices)).toEqual(choices);
+  expect(transportChoices(choices.slice(0,1))).toEqual([]);
+  expect(transportChoices(choices.slice(1))).toEqual([]);
+  expect(transportChoices([...choices,{key:'createCustoms',label:'Douane'}])).toEqual([]);
+  expect(transportChoices([...choices,choices[1]])).toEqual([]);
 });
