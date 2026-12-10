@@ -110,3 +110,52 @@ test('R-A : supervision douane limitée aux marchés délégués, jamais au tran
   expect(src).toContain('(delegatedCustoms && !customsSupervisor)');
   expect(src).toContain("if (control.textContent.trim() !== 'En douane') control.remove()");
 });
+
+
+describe('R-B1 : une seule autorité visible pour le contexte du lecteur', () => {
+  const src = readFileSync(join(__dirname, '../../public/dashboards/v44/bridge/r0.js'), 'utf8');
+  let project;
+  traverse(parse(src), {
+    FunctionDeclaration(path) {
+      if (path.node.id.name === 'projectWorkspaceControls') {
+        project = require('node:vm').runInNewContext('(' + src.slice(path.node.start, path.node.end) + ')');
+      }
+    }
+  });
+  const control = n => ({ hidden: false, options: Array(n).fill({}) });
+  const pill = (textContent, interactive = false) => ({
+    textContent, querySelector: () => interactive ? {} : null, remove: jest.fn()
+  });
+  const make = n => ({
+    market: control(n), marketLabel: control(0), period: control(0)
+  });
+  test('local : supprime le contexte figé, préserve les actions et les labels métier', () => {
+    const controls = make(3);
+    const market = pill('Comores · KMF'), period = pill('Maintenant'),
+      other = pill('Dossier ouvert'), action = pill('Comores · KMF', true);
+    project({ querySelectorAll: selector => {
+      expect(selector).toBe(':scope > span.pill');
+      return [market, period, other, action];
+    } }, {localScope: true}, controls, 'Comores · KMF', '30 jours');
+    expect(controls.market.hidden).toBe(true);
+    expect(controls.marketLabel.hidden).toBe(true);
+    expect(controls.period.hidden).toBe(true);
+    expect(market.remove).toHaveBeenCalledTimes(1);
+    expect(period.remove).toHaveBeenCalledTimes(1);
+    expect(other.remove).not.toHaveBeenCalled();
+    expect(action.remove).not.toHaveBeenCalled();
+  });
+  test.each([1, 3])('retour au contexte shell : %i marchés, rétablit le contrôle correct', n => {
+    const controls = make(n);
+    project(null, {localScope: true}, controls, 'Comores · KMF', '30 jours');
+    project(null, {context: 'compact', period: true}, controls, 'Comores · KMF', '30 jours');
+    expect(controls.market.hidden).toBe(n === 1);
+    expect(controls.marketLabel.hidden).toBe(n !== 1);
+    expect(controls.period.hidden).toBe(false);
+  });
+  test('le pont appelle le helper partagé pour tous les lecteurs autorisés', () => {
+    expect(src).toContain('projectWorkspaceControls(heading, config, {');
+    expect(src).toContain("marketLabel: document.getElementById('market-label')");
+    expect(src).toContain("market: module.localScope ? null : selectOptions('market')");
+  });
+});
