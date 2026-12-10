@@ -1736,17 +1736,21 @@ test('J02 vente sur stock local P01, parcours distinct', async () => {
     const o = await clientOrder('RM5712-P01', 7000); expect(o.order, `commande P01 ${o.status} ${o.code || ''} ${JSON.stringify(o.json).slice(0, 120)}`).toBeTruthy(); return o.order;
   });
   if (ord) {
-    await step('relais : encaissement par clic', async () => {
-      await rpage.bringToFront();
-      await rpage.goto(BASE + '/admin#page=pilot&market=KM&period=30'); await rpage.waitForTimeout(3000);
-      await rpage.evaluate(() => changePage('relay'));
-      const f = await frameWithText(rpage, /Encaissements/); expect(f, 'poste relais introuvable').toBeTruthy();
-      await f.getByText(/Encaissements/).first().click();
-      await f.getByText(ord.reference).first().click();
-      note('montant à encaisser affiché : ' + ((await f.evaluate(() => document.body.innerText)).includes('[object Object]') ? '« [object Object] » (illisible)' : 'lisible'));
-      await f.getByText('Espèces reçues et comptées').first().click();
-      const [resp] = await Promise.all([rpage.waitForResponse(r => /confirm-cash$/.test(r.url()), { timeout: 20000 }), f.locator('button', { hasText: /Confirmer l.encaissement/ }).click()]);
-      note('confirm-cash ' + resp.status()); expect(resp.status()).toBeLessThan(400);
+    await step('relais : encaissement par clic exact (V44 + PG)', async () => {
+      const {rows}=await db.query("SELECT id,reference,relais_id,user_id,payment_status,payment_mode FROM orders WHERE id=$1",[ord.id]);
+      expect(rows).toHaveLength(1);
+      const order=rows[0];expect(order.reference).toBe(ord.reference);expect(order.payment_mode).toBe('cash_relais');
+      expect(order.payment_status).toBe('pending');
+      const count=async()=> (await db.query("SELECT (SELECT count(*)::int FROM cash_collections WHERE order_id=$1) AS cash,(SELECT count(*)::int FROM cash_confirmation_controls WHERE order_id=$1 AND state='CONFIRMED') AS confirmed",[ord.id])).rows[0];
+      expect(await count()).toEqual({cash:0,confirmed:0});
+      const me=await http('relais_KM','GET','/api/auth/me');expect(me.status).toBe(200);
+      const action=await require('../../scripts/recette/canonical/actors/v44-relay-cash').v44CashAction(rpage,{base:BASE,order,actor:{id:me.json.id||me.json.user?.id}});
+      const endpoint=WS+'/operations/market/KM/orders/'+order.reference+'/confirm-cash';
+      const [resp]=await Promise.all([rpage.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===endpoint,{timeout:30000}),action.click()]);
+      expect(resp.status(),'P01 confirm-cash').toBeLessThan(400);
+      await expect.poll(async()=> (await db.query("SELECT payment_status::text AS status FROM orders WHERE id=$1",[ord.id])).rows[0].status).toBe('paid');
+      expect(await count()).toEqual({cash:1,confirmed:1});
+      console.log('[J02 P01] encaissement exact HTTP '+resp.status()+' ; une seule collecte et un contrôle confirmé PG');
     });
     await step('relais : réception physique du stock local (V44 + PG)', async () => {
       // Stock local : aucune distribution Hub ni mutation de colis artificielle.
