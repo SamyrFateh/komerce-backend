@@ -23,7 +23,7 @@ describe('G6 permanent local recipe read-only boundary',()=>{
  });
  test('unknown scenario and unimplemented execution fail closed',async()=>{
   expect(()=>plan('UNKNOWN')).toThrow('LOCAL_SCENARIO_UNKNOWN');
-  await expect(main(['test','M06'])).rejects.toThrow('LOCAL_COMMAND_NOT_IMPLEMENTED');
+  await expect(main(['test','M01'])).rejects.toThrow('LOCAL_COMMAND_NOT_IMPLEMENTED');
   await expect(main(['resume','M06'])).rejects.toThrow('LOCAL_COMMAND_NOT_IMPLEMENTED');
  });
  test('local environment is explicit and requires a pinned target',()=>{
