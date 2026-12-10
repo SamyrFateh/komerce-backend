@@ -682,21 +682,28 @@ function accessError(err, res, next) {
   if (err && err.status && err.code) return res.status(err.status).json({ error: err.message, code: err.code });
   return next(err);
 }
-for (const domain of grantsAdmin.DOMAINS) {
-  const svc = grantsAdmin.forDomain(domain);
-  const seg = `${domain.replace(/_/g, '-')}-access`;
-  router.get(`/users/${seg}`, ...guard, async (req, res, next) => {
-    try { res.set('Cache-Control', 'private, no-store'); res.json(await svc.listEligible()); }
-    catch (err) { accessError(err, res, next); }
-  });
-  router.post(`/users/:id/${seg}`, ...guard, async (req, res, next) => {
-    try { res.json({ ok: true, action: `grant_${domain}_access`, result: await svc.grant({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
-    catch (err) { accessError(err, res, next); }
-  });
-  router.delete(`/users/:id/${seg}`, ...guard, async (req, res, next) => {
-    try { res.json({ ok: true, action: `revoke_${domain}_access`, result: await svc.revoke({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
-    catch (err) { accessError(err, res, next); }
-  });
-}
+const accessList = (domain) => async (req, res, next) => {
+  try { res.set('Cache-Control', 'private, no-store'); res.json(await grantsAdmin.forDomain(domain).listEligible()); }
+  catch (err) { accessError(err, res, next); }
+};
+const accessWrite = (domain, verb) => async (req, res, next) => {
+  try { res.json({ ok: true, action: `${verb}_${domain}_access`, result: await grantsAdmin.forDomain(domain)[verb]({ userId: req.params.id, reason: (req.body || {}).reason, actor: req.user }) }); }
+  catch (err) { accessError(err, res, next); }
+};
+router.get('/users/catalog-access', ...guard, accessList('catalog'));
+router.post('/users/:id/catalog-access', ...guard, accessWrite('catalog', 'grant'));
+router.delete('/users/:id/catalog-access', ...guard, accessWrite('catalog', 'revoke'));
+router.get('/users/dashboard-access', ...guard, accessList('dashboard'));
+router.post('/users/:id/dashboard-access', ...guard, accessWrite('dashboard', 'grant'));
+router.delete('/users/:id/dashboard-access', ...guard, accessWrite('dashboard', 'revoke'));
+router.get('/users/decision-signal-access', ...guard, accessList('decision_signal'));
+router.post('/users/:id/decision-signal-access', ...guard, accessWrite('decision_signal', 'grant'));
+router.delete('/users/:id/decision-signal-access', ...guard, accessWrite('decision_signal', 'revoke'));
+router.get('/users/pricing-access', ...guard, accessList('pricing'));
+router.post('/users/:id/pricing-access', ...guard, accessWrite('pricing', 'grant'));
+router.delete('/users/:id/pricing-access', ...guard, accessWrite('pricing', 'revoke'));
+router.get('/users/sourcing-access', ...guard, accessList('sourcing'));
+router.post('/users/:id/sourcing-access', ...guard, accessWrite('sourcing', 'grant'));
+router.delete('/users/:id/sourcing-access', ...guard, accessWrite('sourcing', 'revoke'));
 
 module.exports = router;
