@@ -13,19 +13,19 @@
     "public/boutique/js"
   ],
   "totals": {
-    "scannedCodeFiles": 886,
-    "filesWithFullHeaders": 810,
+    "scannedCodeFiles": 887,
+    "filesWithFullHeaders": 811,
     "filesWithLiteHeaders": 76,
-    "filesWithAnyHeaders": 886,
+    "filesWithAnyHeaders": 887,
     "filesWithoutHeaders": 0,
     "filesWithMisplacedHeaders": 0,
     "liteWithoutOwner": 0,
-    "graphNodes": 2299,
-    "edges": 11566,
+    "graphNodes": 2300,
+    "edges": 11576,
     "dbTables": 281,
     "doctrines": 917,
     "impactAreas": 215,
-    "unresolvedCodeEdges": 1067,
+    "unresolvedCodeEdges": 1068,
     "dbWriteViaOverlapWarnings": 13,
     "multiWriterTables": 106
   },
@@ -41,7 +41,7 @@
     "decision-signals": 14,
     "market": 10,
     "economic-engine": 77,
-    "sourcing": 43,
+    "sourcing": 44,
     "logistics": 79,
     "boutique": 25,
     "checkout": 4,
@@ -116,7 +116,7 @@
     "schema": 1,
     "route": 144,
     "entrypoint": 1,
-    "service": 552,
+    "service": 553,
     "external-adapter": 2,
     "infrastructure": 1,
     "unknown": 1,
@@ -128,7 +128,7 @@
   },
   "byCriticality": {
     "critical": 134,
-    "medium": 160,
+    "medium": 161,
     "high": 504,
     "low": 86,
     "unknown": 2
@@ -7733,6 +7733,7 @@
       ],
       "depends": [
         "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
         "middleware/auth.js",
         "middleware/require-sourcing-global-authority.js",
         "services/import-runtime-runs.js",
@@ -37288,6 +37289,48 @@
       "version": "2026-09"
     },
     {
+      "id": "services/sourcing-human-supplier-qualification-read.js",
+      "file": "services/sourcing-human-supplier-qualification-read.js",
+      "type": "file",
+      "headerType": "full",
+      "role": "sourcing-human-supplier-qualification-read",
+      "domain": "sourcing",
+      "layer": "service",
+      "criticality": "medium",
+      "owner": null,
+      "purpose": null,
+      "inputs": [
+        "supplier_id (optionnel)"
+      ],
+      "outputs": [
+        "listes de choix (fournisseurs humains",
+        "unités mappées) et état de qualification relu"
+      ],
+      "depends": [
+        "db.js"
+      ],
+      "usedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "dbRead": [
+        "suppliers",
+        "product_suppliers",
+        "products",
+        "product_skus"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "dbTxn": [],
+      "doctrine": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "admin-dashboard"
+      ],
+      "version": "2026-12"
+    },
+    {
       "id": "services/sourcing-human-supplier-qualification.js",
       "file": "services/sourcing-human-supplier-qualification.js",
       "type": "file",
@@ -61947,6 +61990,12 @@
       "to": "services/sourcing-human-supplier-qualification.js",
       "type": "depends",
       "label": "services/sourcing-human-supplier-qualification.js"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/sourcing-human-supplier-qualification-read.js",
+      "type": "depends",
+      "label": "services/sourcing-human-supplier-qualification-read.js"
     },
     {
       "from": "routes/admin-sourcing-workspace.js",
@@ -111273,6 +111322,60 @@
       "label": "supplier-integration"
     },
     {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
+    },
+    {
+      "from": "routes/admin-sourcing-workspace.js",
+      "to": "services/sourcing-human-supplier-qualification-read.js",
+      "type": "uses",
+      "label": "routes/admin-sourcing-workspace.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db:suppliers",
+      "type": "db-read",
+      "label": "suppliers"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db:product_suppliers",
+      "type": "db-read",
+      "label": "product_suppliers"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db:products",
+      "type": "db-read",
+      "label": "products"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db:product_skus",
+      "type": "db-read",
+      "label": "product_skus"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
+      "type": "doctrine",
+      "label": "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "impact:sourcing",
+      "type": "impact",
+      "label": "sourcing"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "impact:admin-dashboard",
+      "type": "impact",
+      "label": "admin-dashboard"
+    },
+    {
       "from": "services/sourcing-human-supplier-qualification.js",
       "to": "db.js",
       "type": "depends",
@@ -128288,6 +128391,7 @@
       "purpose": null,
       "directDependsOn": [
         "services/sourcing-human-supplier-qualification.js",
+        "services/sourcing-human-supplier-qualification-read.js",
         "middleware/auth.js",
         "middleware/require-sourcing-global-authority.js",
         "services/import-runtime-runs.js",
@@ -128334,6 +128438,7 @@
         "services/import-runtime-runs.js",
         "services/provider-credential-service.js",
         "services/sourcing-catalog-change-observation.js",
+        "services/sourcing-human-supplier-qualification-read.js",
         "services/sourcing-human-supplier-qualification.js",
         "services/sourcing-integrity-service.js",
         "services/sourcing-provider-control-policy.js",
@@ -158421,6 +158526,46 @@
         "services/sourcing-integrity-service.js"
       ]
     },
+    "services/sourcing-human-supplier-qualification-read.js": {
+      "role": "sourcing-human-supplier-qualification-read",
+      "domain": "sourcing",
+      "criticality": "medium",
+      "headerType": "full",
+      "owner": null,
+      "purpose": null,
+      "directDependsOn": [
+        "db.js"
+      ],
+      "directUsedBy": [
+        "routes/admin-sourcing-workspace.js"
+      ],
+      "ownedFiles": [],
+      "dbRead": [
+        "suppliers",
+        "product_suppliers",
+        "products",
+        "product_skus"
+      ],
+      "dbWrite": [],
+      "dbWriteVia": [],
+      "doctrines": [
+        "docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md"
+      ],
+      "impactAreas": [
+        "sourcing",
+        "admin-dashboard"
+      ],
+      "mustCheck": [
+        "db:product_skus",
+        "db:product_suppliers",
+        "db:products",
+        "db:suppliers",
+        "doctrine:docs/doctrine/DOCTRINE_SUPPLIER_ORDER_IDENTITY.md",
+        "impact:admin-dashboard",
+        "impact:sourcing",
+        "routes/admin-sourcing-workspace.js"
+      ]
+    },
     "services/sourcing-human-supplier-qualification.js": {
       "role": "sourcing-human-supplier-qualification",
       "domain": "sourcing",
@@ -170942,6 +171087,12 @@
       "to": "services/sourcing-golden-e2e-service.js",
       "type": "uses",
       "label": "tests/unit/sourcing-golden-e2e-service.test.js"
+    },
+    {
+      "from": "services/sourcing-human-supplier-qualification-read.js",
+      "to": "db.js",
+      "type": "depends",
+      "label": "db.js"
     },
     {
       "from": "services/sourcing-human-supplier-qualification.js",
