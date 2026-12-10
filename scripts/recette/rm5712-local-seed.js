@@ -173,6 +173,10 @@ async function main() {
     catch (e) { report.gaps.push('membership agent Hub : ' + e.message); }
     await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: directorId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true });
     await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: carrierId, actorUserId: adminId, capabilities: ['logistics.read','execution.transit.confirm'], actorIsCentral: true });
+    // La création/écriture douane exige le rôle admin ET une autorité de marché.
+    // Accorder au seul compte fictif centre la capacité minimale logistics.read sur KM,
+    // sans grant dashboard global ni modification du contrôle d'accès produit.
+    await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: adminId, actorUserId: adminId, capabilities: ['logistics.read'], actorIsCentral: true });
     await require('../../services/market-scope-projector').projectAssignment(db, km.assignmentId);
   }
 
