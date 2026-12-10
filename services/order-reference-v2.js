@@ -7,9 +7,9 @@
  * @inputs        caller_owned_checkout_or_receipt_transaction, verified_market_relay_wave, immutable_order_item, opaque_label
  * @outputs       unique_order_root, stable_unit_ordinals, contextual_short_reference
  * @depends       crypto
- * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js
- * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items
- * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels
+ * @used-by       services/order-delivery-wave-service.js, services/order-checkout-persistence.js, services/hub-opaque-labels.js, services/relay-shipment-receipt.js, services/local-relay-receipt-service.js
+ * @db-read       order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_items, international_shipment_relay_receipts, hub_scan_label_box_scans, international_shipment_hub_units
+ * @db-write      order_reference_v2_cursors, order_reference_units, order_reference_unit_labels, order_reference_unit_receipts
  * @db-txn        participant, never owns transaction
  * @doctrine      docs/doctrine/DOCTRINE_HUB_PHYSICAL_IDENTITY.md
  * @impact-areas  orders, checkout, logistics, hub, relay
@@ -199,10 +199,46 @@ async function readHubLabelReference(client, { orderId, labelId, parentReference
   return projectUnit(parentReference, row.ordinal);
 }
 
+// Caller owns the canonical relay receipt transaction. A null label set is
+// permitted only for an explicitly attested complete line, never a partial line.
+async function bindImportReceiptUnits(client, { orderId, orderItemId, parentReference, receiptId, quantity, labelIds }) {
+  if (!isOrderReference(parentReference) || !receiptId || !Number.isSafeInteger(quantity) || quantity<0 ||
+      (labelIds !== null && (!Array.isArray(labelIds) || new Set(labelIds).size!==quantity || labelIds.length!==quantity))) {
+    throw failure('ORDER_REFERENCE_V2_RECEIPT_BIND_INVALID');
+  }
+  if (!quantity) return [];
+  const {rows} = await client.query(
+    `INSERT INTO order_reference_unit_receipts(order_id,order_item_id,ordinal,shipment_receipt_id)
+     SELECT DISTINCT b.order_id,b.order_item_id,b.ordinal,r.id
+       FROM order_reference_unit_labels b
+       JOIN international_shipment_relay_receipts r ON r.id=$3 AND r.order_item_id=b.order_item_id
+       JOIN hub_scan_label_box_scans bs ON bs.label_id=b.label_id AND bs.removed_at IS NULL
+       JOIN international_shipment_hub_units h ON h.shipment_id=r.shipment_id AND h.physical_unit_id=bs.box_unit_id
+      WHERE b.order_id=$1 AND b.order_item_id=$2
+        AND (r.box_unit_id IS NULL OR r.box_unit_id=bs.box_unit_id)
+        AND ($4::uuid[] IS NULL OR b.label_id=ANY($4::uuid[]))
+        AND ($4::uuid[] IS NOT NULL OR r.received_qty=r.expected_qty)
+     RETURNING ordinal`, [orderId,orderItemId,receiptId,labelIds]);
+  if (rows.length!==quantity) throw failure('ORDER_REFERENCE_V2_RECEIPT_COVERAGE_INVALID');
+  return rows.sort((a,b)=>a.ordinal-b.ordinal).map(row=>projectUnit(parentReference,row.ordinal));
+}
+
+async function bindLocalReceiptUnits(client, { orderId, orderItemId, parentReference, scanId, quantity }) {
+  if (!isOrderReference(parentReference) || !scanId || !Number.isSafeInteger(quantity) || quantity<1) {
+    throw failure('ORDER_REFERENCE_V2_RECEIPT_BIND_INVALID');
+  }
+  const {rows}=await client.query(
+    `INSERT INTO order_reference_unit_receipts(order_id,order_item_id,ordinal,local_scan_id)
+     SELECT order_id,order_item_id,ordinal,$3 FROM order_reference_units
+      WHERE order_id=$1 AND order_item_id=$2 RETURNING ordinal`,[orderId,orderItemId,scanId]);
+  if (rows.length!==quantity) throw failure('ORDER_REFERENCE_V2_RECEIPT_COVERAGE_INVALID');
+  return rows.sort((a,b)=>a.ordinal-b.ordinal).map(row=>projectUnit(parentReference,row.ordinal));
+}
+
 module.exports = {
   LETTERS, SYMBOLS, CAPACITY_PER_LETTER, MAX_UNITS, requested, parseReference,
   isOrderReference, isShortReference, orderProjection, waveDisplayCode, projectUnit,
   buildUnitReference, expandShortReference, checkoutUnitCount,
   encodeSlot, saturatedLetters, reserveRoot, reserveOrderUnits, bindHubLabel,
-  readHubLabelReference,
+  readHubLabelReference, bindImportReceiptUnits, bindLocalReceiptUnits,
 };

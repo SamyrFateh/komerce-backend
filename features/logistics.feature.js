@@ -351,6 +351,7 @@ module.exports = {
       'hub_supplier_return_attestations: RW!',
       'hub_purchase_allocations: RW!',
       'hub_scan_labels: RW!',
+      'order_reference_unit_receipts: R', // physical receipt writes through Orders-owned binder
       'order_reference_units: R', // local receipt reads reserved sold units; no Hub label fabricated
       'order_reference_unit_labels: R', // Orders-owned immutable commercial-unit mapping; physical receipt uses its canonical binder
       'hub_scan_label_box_scans: RW!',

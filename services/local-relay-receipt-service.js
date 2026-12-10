@@ -14,6 +14,7 @@
  * @db-write-via:parcel-item-mutation-service parcel_items, parcel_events
  * @db-write-via:order-status-machine orders, order_status_history
  * @db-write-via:order-item-availability-service order_items
+ * @db-write-via:order-reference-v2 order_reference_unit_receipts
  * @db-txn        caller-owned-atomic
  * @impact-areas  orders, logistics, local-stock, pickup
  */
@@ -132,6 +133,9 @@ async function recordLocalRelayReceipt({orderId, actor, physicalReceived, note =
       await client.query(
         'UPDATE parcel_items SET qty_allocated=$3,qty_packed=$3,qty_shipped=0,qty_received=$3,verified=TRUE,verified_at=NOW(),verified_by=$4 WHERE parcel_id=$1 AND order_item_id=$2',
         [parcelId,item.id,item.quantity,actor.id]);
+      if (v2) await referenceV2.bindLocalReceiptUnits(client, {
+        orderId,orderItemId:item.id,parentReference:order.reference,scanId:receipt.id,quantity:Number(item.quantity),
+      });
       await setOrderItemAvailabilityStatus(client,item.id,'available');
     }
     // The parcel status owner enforces the central incident authority guard.

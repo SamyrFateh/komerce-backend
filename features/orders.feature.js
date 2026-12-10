@@ -253,6 +253,7 @@ module.exports = {
       'order_reference_v2_cursors: RW!', // immutable allocation cursor, no recycled roots
       'order_reference_units: RW!', // immutable commercial unit ordinals
       'order_reference_unit_labels: RW!', // canonical received QR mapping
+      'order_reference_unit_receipts: RW!', // exact immutable receipt of reserved unit
       'order_checkout_idempotency: RW!', // Unique checkout claim (migration 408 ; staged, pas encore live)
       'parcel_items: R',
       'parcels: R',
