@@ -315,7 +315,8 @@
       filter.append(option);
     }
     filter.addEventListener('change', () => {
-      const target = buttons.find(button => button.dataset.recordTab === filter.value);
+      const target = [...tabs.querySelectorAll(':scope > button[data-record-tab]')]
+        .find(button => button.dataset.recordTab === filter.value);
       if (target?.isConnected && !target.disabled) target.click();
     });
     tabs.before(filter);
@@ -410,8 +411,159 @@
 }
 `;
 
+
+  // V44-M phase 2: flatten the presentation of independently mounted
+  // authorized readers. Do not apply generic list transforms to writers.
+  const flatListSignatures = new Set([
+    'Compte|État|Dernière activité|Action',
+    'Marché|Devise native|Exceptions critiques|Commandes bloquées|Décision',
+    'Réf.|Priorité|Marché|Motif|Propriétaire|Âge|État|Poste|Action',
+    'Commande|Marché|Unités|Jalon|Signal|Dossier',
+    'Marché|Commande liée|Jalon observé|Preuve',
+    'Passage|Source|Date / heure|État|Reçus|Retenus|Écartés|Action requise|Remis',
+    'Fournisseur|Source souhaitée|État',
+    'Produit|Motif|Destination',
+    'Commande|Montant|État|Créée|Relais',
+    'Commande|Montant|Date|Relais',
+    'Commande|Montant (base KMF)|Mode|Finalisé',
+    'Date|Catégorie|État|Montant natif|EUR|Pièces|Référence',
+    'Date|Catégorie|Type|Référence|Montant',
+    'Référence|Montant|Mode|État|Date|Relais|Agent',
+    'PO|Décision attendue|Quantité|Dossier',
+    'Dossier / marché|Fournisseur|Décision attendue|Montant estimé|',
+    'PO|Fournisseur|Achat|Pièces|',
+  ]);
+  function flatListAllowed(headers, rowLengths, hasInteractiveFields) {
+    return !hasInteractiveFields && flatListSignatures.has(headers.join('|')) &&
+      rowLengths.length > 0 && rowLengths.every(length => length === headers.length);
+  }
+  function clearFlatTable(table) {
+    if (!table.hasAttribute('data-v44-flat-list')) return;
+    table.removeAttribute('data-v44-flat-list');
+    for (const cell of table.querySelectorAll('[data-v44-flat-label]')) cell.removeAttribute('data-v44-flat-label');
+    for (const node of [table,...table.querySelectorAll('[data-v44-flat-role]')]) {
+      if (!node.hasAttribute('data-v44-flat-role')) continue;
+      node.removeAttribute('role');
+      node.removeAttribute('data-v44-flat-role');
+    }
+  }
+  function markFlatLists(doc) {
+    for (const table of doc.querySelectorAll('main table,#app table')) {
+      if (table.matches('[data-v44-mobile-order-list]') || table.parentElement.closest('table') ||
+          table.closest('form,[data-wform],[data-v44-transaction-forms]')) continue;
+      const head = table.tHead;
+      const headerRow = head?.rows.length === 1 ? head.rows[0] : null;
+      const headers = headerRow ? [...headerRow.cells].map(cell => cell.textContent.trim()) : [];
+      const rows = [...table.tBodies].flatMap(body => [...body.rows]);
+      const unsafe = !headerRow || [...(headerRow?.cells || [])].some(cell => cell.tagName !== 'TH' || cell.colSpan !== 1 || cell.rowSpan !== 1) ||
+        rows.some(row => [...row.cells].some(cell => cell.tagName !== 'TD' || cell.colSpan !== 1 || cell.rowSpan !== 1)) ||
+        Boolean(table.tFoot || table.querySelector('input,select,textarea,form,table,[contenteditable],[role=grid]'));
+      if (!flatListAllowed(headers, rows.map(row=>row.cells.length), unsafe)) {
+        clearFlatTable(table);
+        continue;
+      }
+      table.dataset.v44FlatList = '';
+      for (const row of rows) [...row.cells].forEach((cell,i) => {
+        cell.dataset.v44FlatLabel = headers[i] || 'Action';
+      });
+      // Browser accessibility trees retain table, row and column semantics
+      // despite the mobile CSS grid presentation. Preserve authored roles.
+      for (const [selector,role] of [['table','table'],['thead,tbody','rowgroup'],['tr','row'],['th','columnheader'],['td','cell']]) {
+        const nodes = selector === 'table' ? [table] : [...table.querySelectorAll(selector)];
+        for (const node of nodes) {
+          if (node.hasAttribute('role')) continue;
+          node.setAttribute('role',role);
+          node.dataset.v44FlatRole = '';
+        }
+      }
+    }
+  }
+  const mobileReaderCss = `
+@media (max-width:767px) {
+  /* Reader chrome, not semantic alerts or interactive controls. */
+  html.km-mobile-reader body { background:var(--km-color-surface,#fff); }
+  html.km-mobile-reader body > :is(main,#app) {
+    width:100%; max-width:none; min-width:0; margin:0; padding:10px 12px 16px;
+    box-sizing:border-box;
+  }
+  html.km-mobile-reader :is(main,#app) > :is(.heading,.km-compact-hero,.top),
+  html.km-mobile-reader main > .sl-root > :is(.heading,.km-compact-hero) {
+    min-height:0; padding:0; margin:0 0 8px; gap:4px 8px;
+    border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  html.km-mobile-reader :is(main,#app) > :is(.heading,.km-compact-hero,.top) :is(h1,.title),
+  html.km-mobile-reader main > .sl-root > :is(.heading,.km-compact-hero) h1 {
+    font-size:22px; line-height:1.15; margin:0;
+  }
+  html.km-mobile-reader :is(main,#app) :is(.heading,.km-compact-hero) > span.pill:not(:has(button,a,input,select)) {
+    border:0; background:transparent; padding:0; font-size:12px;
+  }
+  /* Flat structural sections; keep notices, states, selection outlines,
+     cards that are actual buttons, and panels enclosing a writer intact. */
+  html.km-mobile-reader :is(main,#app) > section:is(.panel,.card):not(.notice,.warn,.error,.v34-error,.v34-done,[data-projection],[data-v43-gestures],[data-wform],[aria-expanded],[aria-selected]),
+  html.km-mobile-reader main > .sl-root > section.panel:not(.notice,.warn,.error,[data-projection],[data-wform]) {
+    background:transparent; box-shadow:none; border:0; border-radius:0;
+    border-bottom:1px solid var(--km-color-line,#dfe5ec); padding:10px 0; margin:0 0 4px;
+  }
+  html.km-mobile-reader :is(main,#app) > section:is(.panel,.card):not([data-v43-gestures],[data-wform]) > h2 {
+    margin:0 0 8px; font-size:17px;
+  }
+  html.km-mobile-reader :is(main,#app) :is(.toolbar,.tabs) { margin-block:6px; gap:6px; }
+  html.km-mobile-reader :is(main,#app) :is(.sheet,.sl-table-wrap,.table-wrap,.km-mobile-table-scroll):has(table[data-v44-flat-list]) {
+    border:0; border-radius:0; background:transparent; padding:0; margin:0;
+    overflow:visible; min-width:0; max-width:100%;
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] {
+    display:grid; position:relative; width:100%; min-width:0; max-width:100%;
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > thead {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody { display:grid; min-width:0; }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr {
+    display:grid; gap:4px; padding:10px 0; min-width:0;
+    border-bottom:1px solid var(--km-color-line,#dfe5ec);
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td {
+    display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:8px;
+    text-align:start; border:0; background:transparent; padding:0;
+    min-width:0; white-space:normal; overflow-wrap:anywhere; align-items:start;
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td::before {
+    content:attr(data-v44-flat-label); font-size:12px; color:var(--km-color-muted,#647581);
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] > tbody > tr > td:first-child {
+    font-weight:700; font-size:15px;
+  }
+  html.km-mobile-reader :is(main,#app) table[data-v44-flat-list] :is(button,a[href]) { min-height:44px; white-space:normal; }
+  /* Relais: native order/article hierarchy, not an additional wrapper card. */
+  html.km-mobile-reader #app .relay-order-card:not(.v34-error,.v34-done) {
+    border-radius:0; box-shadow:none; border-inline:0; padding:10px 0;
+  }
+  html.km-mobile-reader #app :is(.relay-order-grid,.dispatch-grid) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  html.km-mobile-reader #app :is(.relay-order-counts,.dispatch-summary) {
+    min-width:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));
+  }
+  html.km-mobile-reader #app .relay-order-card > .row { align-items:flex-start; }
+  html.km-mobile-reader #app .relay-order-card > .row > button { width:100%; min-height:44px; }
+  /* A simple records detail is already a canonical page. No modal or cloned
+     actions; keep its tab controls and give them a single wrapping row. */
+  html.km-mobile-reader main:has(> [data-record-command="back"]) > .panel {
+    border:0; border-radius:0; box-shadow:none; padding:0; margin:10px 0;
+  }
+  html.km-mobile-reader main:has(> [data-record-command="back"]) > h1 {
+    font-size:22px; line-height:1.15; margin:8px 0;
+  }
+  html.km-mobile-reader main:has(> [data-record-command="back"]) > [data-record-command="back"] {
+    min-height:44px; padding-inline:0; text-align:start;
+  }
+}
+`;
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss };
     return;
   }
 
@@ -436,7 +588,42 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
   body.km-mobile-m1 > header select { min-height:44px; max-width:100%; min-width:0; font-size:13px; flex:0 1 auto; }
   body.km-mobile-m1 > header #role { max-width:58%; opacity:1; }
   body.km-mobile-m1 > header #market-label { white-space:normal; overflow-wrap:anywhere; }
-  body.km-mobile-m1 > #nav { display:none; }
+  body.km-mobile-m1 > #nav,
+  body.km-mobile-m1 > header #km-global-navigation { display:none; }
+  body.km-mobile-m1 > header { padding-block:4px; min-height:48px; }
+  body.km-mobile-m1 > main#main > .heading { padding-block:4px; margin-block-end:6px; min-height:0; }
+  body.km-mobile-m1 > main#main > .heading h1 { font-size:22px; line-height:1.15; }
+  /* Full-width embedded surface. Keep native controls and all extra
+     sibling action panels; constrain height only for an exclusive reader. */
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]) { padding-inline:0; }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]) > .heading { margin-inline:12px; }
+  body.km-mobile-m1 > main#main > [data-v44-workspace] {
+    width:100%; min-width:0; max-width:100%; padding:0; border:0; border-radius:0;
+    background:transparent; box-shadow:none;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-workspace] > iframe.integrated-frame {
+    display:block; width:100%; min-width:0; border:0; border-radius:0;
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]):not(:has(> :not(.heading,[data-v44-workspace]))) {
+    display:flex; flex-direction:column; box-sizing:border-box; padding-block:0;
+    height:calc(100dvh - var(--km-shell-height,48px) - var(--km-mobile-bottom));
+    min-height:0; margin-bottom:var(--km-mobile-bottom);
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]):not(:has(> :not(.heading,[data-v44-workspace]))) > .heading {
+    flex:none;
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]):not(:has(> :not(.heading,[data-v44-workspace]))) > [data-v44-workspace] {
+    flex:1 1 0; display:flex; flex-direction:column; min-height:0;
+  }
+  body.km-mobile-m1 > main#main:has(> [data-v44-workspace]):not(:has(> :not(.heading,[data-v44-workspace]))) > [data-v44-workspace] > iframe.integrated-frame {
+    flex:1 1 0; height:100%; min-height:0;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] {
+    padding:0; border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  body.km-mobile-m1 > main#main > [data-v44-shipping-mounted] [data-v44-transaction-forms] > [data-wform] {
+    padding:10px 0; border:0; border-radius:0; border-bottom:1px solid var(--km-color-line,#dfe5ec); background:transparent;
+  }
   body.km-mobile-m1 > main#main { padding:12px 12px calc(var(--km-mobile-bottom) + 12px); }
   body.km-mobile-m1 > #integrated-stage:not([hidden]) {
     height:calc(100dvh - var(--km-shell-height, 52px) - var(--km-mobile-bottom));
@@ -675,6 +862,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const binding = documents.get(doc);
       if (!binding) return;
       binding.observer.disconnect();
+      doc.querySelectorAll('table[data-v44-flat-list]').forEach(clearFlatTable);
       doc.querySelectorAll('[data-v44-mobile-order-filter]').forEach(node => node.remove());
       doc.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
       doc.querySelectorAll('[data-v44-mobile-order-list]').forEach(node => node.removeAttribute('data-v44-mobile-order-list'));
@@ -686,18 +874,20 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         wrapper.replaceWith(...wrapper.childNodes);
       }
       doc.querySelectorAll('[data-km-mobile-po-picker], [data-km-mobile-relay-scan]').forEach(node => node.remove());
-      doc.documentElement.classList.remove('km-mobile-components','km-mobile-physical');
+      doc.documentElement.classList.remove('km-mobile-components','km-mobile-physical','km-mobile-reader');
       binding.style.remove();
       documents.delete(doc);
     }
     function mountComponents(doc, physical = '') {
       if (!doc?.head || !doc.body || documents.has(doc)) return;
       const style = doc.createElement('style');
-      const orders = !physical && mobileOrdersDocument(doc);
-      style.textContent = componentCss + (physical ? physicalCss : '') + (orders ? mobileOrdersCss : '');
+      const reader = doc !== document;
+      const orders = reader && !physical && mobileOrdersDocument(doc);
+      style.textContent = componentCss + (reader ? mobileReaderCss : '') + (physical ? physicalCss : '') + (orders ? mobileOrdersCss : '');
       doc.head.append(style);
       doc.documentElement.classList.add('km-mobile-components');
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
+      if (reader) doc.documentElement.classList.add('km-mobile-reader');
       function tables() {
         for (const table of doc.querySelectorAll(tableScopeSelector)) {
           if (!table.isConnected || !table.parentElement || table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
@@ -712,6 +902,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
         tables();
         if (orders) { mountOrderFilter(doc); markOrderIndex(doc); }
+        if (reader) markFlatLists(doc);
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
           const app = doc.getElementById('app');

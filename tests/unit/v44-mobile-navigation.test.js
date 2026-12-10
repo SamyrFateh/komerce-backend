@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -212,4 +212,34 @@ test('V44-M flat list preserves all five columns and does not target arbitrary d
   expect(mobileOrdersCss).toContain('[data-v44-mobile-order-filter] + [data-v44-mobile-order-tabs]');
   expect(mobileOrdersCss).toContain('min-height:44px');
   expect(mobileOrdersCss).not.toContain('overflow-x:hidden');
+});
+
+test('V44-M common flat lists are exact known readers, not arbitrary business tables', () => {
+  const cases = [
+    ['Compte','État','Dernière activité','Action'],
+    ['Marché','Devise native','Exceptions critiques','Commandes bloquées','Décision'],
+    ['Réf.','Priorité','Marché','Motif','Propriétaire','Âge','État','Poste','Action'],
+    ['Commande','Marché','Unités','Jalon','Signal','Dossier'],
+    ['Passage','Source','Date / heure','État','Reçus','Retenus','Écartés','Action requise','Remis'],
+    ['Commande','Montant','Date','Relais'],
+    ['PO','Décision attendue','Quantité','Dossier'],
+  ];
+  for (const headers of cases) {
+    expect(flatListAllowed(headers,[headers.length,headers.length],false)).toBe(true);
+    expect(flatListAllowed(headers,[headers.length-1],false)).toBe(false);
+    expect(flatListAllowed(headers,[headers.length],true)).toBe(false);
+    expect(flatListAllowed(headers,[],false)).toBe(false);
+  }
+  expect(flatListAllowed(['Article','Encore attendu','Conformes','Défauts','Nature du défaut'],[5],false)).toBe(false);
+  expect(flatListAllowed(['Référence','Marché','État','Unités','Action'],[5],false)).toBe(false);
+});
+test('V44-M common reader styles remain mobile opt-in, preserve states and native actions', () => {
+  expect(mobileReaderCss).toContain('@media (max-width:767px)');
+  expect(mobileReaderCss).toContain('html.km-mobile-reader');
+  expect(mobileReaderCss).toContain('table[data-v44-flat-list]');
+  expect(mobileReaderCss).toContain('content:attr(data-v44-flat-label)');
+  expect(mobileReaderCss).toContain('.relay-order-card:not(.v34-error,.v34-done)');
+  expect(mobileReaderCss).toContain('[data-record-command="back"]');
+  expect(mobileReaderCss).not.toContain('display:none');
+  expect(mobileReaderCss).not.toContain('overflow-x:hidden');
 });
