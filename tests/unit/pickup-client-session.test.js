@@ -18,7 +18,7 @@ const U = { client: 'c1', relay: 'r1', relay2: 'r2', agent: 'a1' };
 const agent = { id: U.agent, role: 'agent_relais', relais_id: U.relay };
 
 // In-memory double of the statements the session authority issues.
-function fakeDb({ units, labels, skuCodes = {}, orders }) {
+function fakeDb({ units, labels, skuCodes = {}, parcelRefs = {}, orders }) {
   const sessions = []; const items = [];
   const client = {
     query: jest.fn(async (sql, a = []) => {
@@ -65,6 +65,10 @@ function fakeDb({ units, labels, skuCodes = {}, orders }) {
       if (sql.includes('FROM hub_scan_labels l')) {
         const l = labels.find(x => (x.qr === a[0] || x.alias === a[0]) && x.relais_id === a[1]);
         return { rows: l ? [{ id: l.id, order_item_id: l.order_item_id }] : [] };
+      }
+      if (sql.includes('FROM parcels p')) { // référence de colis local, seulement pour un SKU sans aucun code physique
+        const withCodes = new Set(Object.values(skuCodes).flat());
+        return { rows: a[0].filter(id => parcelRefs[a[1]] === id && !withCodes.has(units.find(u => u.order_item_id === id).sku_id)).map(order_item_id => ({ order_item_id })) };
       }
       if (sql.includes('FROM product_sku_physical_codes')) return { rows: (skuCodes[a[0]] || []).map(product_sku_id => ({ product_sku_id })) };
       if (sql.includes('INSERT INTO pickup_client_session_items')) {
@@ -167,6 +171,19 @@ describe('V35 R3 — session de retrait client x relais par unité', () => {
     for (let i = 0; i < 10; i++) await scan(db, sessionId, 'ZZZZZZZ2');
     expect(db.sessions[0].status).toBe('OPEN');
     expect((await scan(db, sessionId, 'BBBBBBB2')).refused).toBe(false); // un bon scan reste possible après des rouges
+  });
+
+  test('RM5712 T2-2 : stock local sans code physique remis par la référence du colis, une unité par scan, sans affaiblir le code client', async () => {
+    const db = fakeDb({ units: [unit('o3', 'it3', 2, { fulfillment_source: 'LOCAL_STOCK' }), unit('o6', 'it6', 1, { fulfillment_source: 'LOCAL_STOCK' }),
+      unit('o7', 'it7', 1, { fulfillment_source: 'IMPORT' }), unit('o8', 'it8', 1, { fulfillment_source: 'LOCAL_STOCK', user_id: 'other' })],
+      orders: [ord('o3'), ord('o6'), ord('o7')], labels: [], skuCodes: { '6000000000009': ['sku-it6'] },
+      parcelRefs: { 'PC-3': 'it3', 'PC-6': 'it6', 'PC-7': 'it7', 'PC-8': 'it8' } });
+    const { sessionId } = await open(db);
+    expect((await scan(db, sessionId, 'pc-3')).refused).toBe(false);
+    expect((await scan(db, sessionId, 'PC-3')).refused).toBe(false);
+    expect(await scan(db, sessionId, 'PC-3')).toMatchObject({ refused: true, code: 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE' }); // plafond : 2 unités
+    for (const c of ['PC-6', 'PC-7', 'PC-8']) expect(await scan(db, sessionId, c)).toMatchObject({ refused: true, code: 'PICKUP_SESSION_ITEM_OUT_OF_SCOPE' });
+    expect((await scan(db, sessionId, '6000000000009')).refused).toBe(false); // un SKU qui a des codes physiques exige ses codes
   });
 
   test('plafond par unité disponible : au-delà, refus rouge', async () => {

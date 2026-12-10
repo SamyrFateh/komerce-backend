@@ -439,7 +439,23 @@ async function resolveScannedUnit(client, session, scan) {
   const { rows: skus } = await client.query(`SELECT DISTINCT product_sku_id FROM product_sku_physical_codes WHERE code=$1`, [scan]);
   const skuIds = new Set(skus.map(r => r.product_sku_id));
   const unit = units.find(u => u.fulfillment_source === 'LOCAL_STOCK' && skuIds.has(u.sku_id) && u.remaining > 0);
-  return unit ? { unit, labelId: null } : null;
+  if (unit) return { unit, labelId: null };
+  // RM5712 T2-2 : un article de stock local reçu au relais n'a aucun code physique SKU (ils naissent de la réception d'un bon d'achat Hub).
+  // Son identité d'unité est alors la référence du colis créé à la réception locale au relais : un scan = une unité, plafonné aux unités disponibles.
+  // Réservé aux SKU SANS aucun code physique (sinon l'un de ces codes reste exigé) ; le code de retrait du client reste exigé à l'ouverture de la session.
+  const candidates = units.filter(u => u.fulfillment_source === 'LOCAL_STOCK' && u.remaining > 0);
+  if (!candidates.length) return null;
+  const { rows: byParcel } = await client.query(
+    `SELECT DISTINCT pi.order_item_id FROM parcels p
+       JOIN parcel_items pi ON pi.parcel_id = p.id AND pi.qty_received > pi.qty_collected
+      WHERE UPPER(BTRIM(p.reference)) = $2 AND p.cancelled_at IS NULL AND p.status = 'available'
+        AND pi.order_item_id = ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM product_sku_physical_codes c
+                         JOIN order_items oi ON oi.sku_id = c.product_sku_id WHERE oi.id = pi.order_item_id)`,
+    [candidates.map(u => u.order_item_id), scan]);
+  const ok = new Set(byParcel.map(r => String(r.order_item_id)));
+  const local = candidates.find(u => ok.has(String(u.order_item_id)));
+  return local ? { unit: local, labelId: null } : null;
 }
 
 async function recordClientSessionScan({ client, sessionId, agent, code }) {
