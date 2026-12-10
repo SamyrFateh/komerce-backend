@@ -201,6 +201,19 @@ describe('V44 — distribution HTTP des ponts applicatifs autorisés', () => {
     expect(res.text.length).toBeGreaterThan(0);
     expect((await request(server).head(url)).status).toBe(200);
   });
+  test('every literal V44 bridge loaded by r0 is served by the exact static guard', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const source = fs.readFileSync(path.join(__dirname, '..', '..', 'public/dashboards/v44/bridge/r0.js'), 'utf8');
+    const references = [...new Set([...source.matchAll(/loadScript\(['"](\/dashboards\/v44\/bridge\/[a-z0-9-]+\.js)['"]\)/g)].map(match => match[1]))];
+    expect(references).toContain('/dashboards/v44/bridge/mobile.js');
+    for (const url of references) {
+      const result = await request(app()).get(url);
+      expect({url,status:result.status}).toEqual({url,status:200});
+      expect(result.headers['content-type']).toMatch(/javascript/);
+      expect((await request(app()).head(url)).status).toBe(200);
+    }
+  });
   test.each(assets)('%s : fermé si V44 inactive ou hors staging', async url => {
     process.env.V44_FRONT = '0';
     expect((await request(app()).get(url)).status).toBe(404);
