@@ -19310,6 +19310,27 @@
       },
       {
         "feature": "orders",
+        "category": "migrations",
+        "declared": "migrations/472_order_article_reference_v2.sql",
+        "resolvedPath": "migrations/472_order_article_reference_v2.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "migrations",
+        "declared": "migrations/473_order_reference_v2_relay_receipts.sql",
+        "resolvedPath": "migrations/473_order_reference_v2_relay_receipts.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "migrations",
+        "declared": "migrations/474_order_reference_v2_pickup.sql",
+        "resolvedPath": "migrations/474_order_reference_v2_pickup.sql",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
         "category": "utils",
         "declared": "utils/orderParcelLinkRules.js",
         "resolvedPath": "utils/orderParcelLinkRules.js",
@@ -19335,6 +19356,13 @@
         "declared": "services/order-delivery-wave-service.js",
         "resolvedPath": "services/order-delivery-wave-service.js",
         "status": "resolved-in-technical-graph"
+      },
+      {
+        "feature": "orders",
+        "category": "services",
+        "declared": "services/order-reference-v2.js",
+        "resolvedPath": "services/order-reference-v2.js",
+        "status": "resolved-on-disk-no-header"
       },
       {
         "feature": "orders",
@@ -19957,6 +19985,20 @@
         "category": "tests",
         "declared": "tests/unit/order-delivery-wave-service.test.js",
         "resolvedPath": "tests/unit/order-delivery-wave-service.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/order-reference-v2.test.js",
+        "resolvedPath": "tests/unit/order-reference-v2.test.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "orders",
+        "category": "tests",
+        "declared": "tests/unit/pickup-client-session.test.js",
+        "resolvedPath": "tests/unit/pickup-client-session.test.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
       },
       {
@@ -41918,6 +41960,10 @@
                 "targetFile": "services/order-status-machine.js"
               },
               {
+                "sourceFileId": "services/order-360.js",
+                "targetFile": "services/order-reference-v2.js"
+              },
+              {
                 "sourceFileId": "services/golden-e2e-cockpit.js",
                 "targetFile": "services/order-financial-closure-reconciliation.js"
               },
@@ -41936,6 +41982,10 @@
               {
                 "sourceFileId": "routes/admin-dashboard-market.js",
                 "targetFile": "services/dashboard-rct1-orders.js"
+              },
+              {
+                "sourceFileId": "routes/admin-order-360.js",
+                "targetFile": "services/order-reference-v2.js"
               },
               {
                 "sourceFileId": "routes/admin-order-360.js",
@@ -41989,6 +42039,10 @@
             "evidence": [
               {
                 "table": "order_item_cost_imputations",
+                "mode": "R"
+              },
+              {
+                "table": "order_reference_units",
                 "mode": "R"
               }
             ]
@@ -46387,6 +46441,10 @@
                 "targetFile": "services/order-item-availability-service.js"
               },
               {
+                "sourceFileId": "services/local-relay-receipt-service.js",
+                "targetFile": "services/order-reference-v2.js"
+              },
+              {
                 "sourceFileId": "services/scan-operations.js",
                 "targetFile": "services/order-status-machine.js"
               },
@@ -46439,6 +46497,10 @@
                 "targetFile": "services/order-delivery-wave-service.js"
               },
               {
+                "sourceFileId": "services/pickup-collection-recorder.js",
+                "targetFile": "services/order-reference-v2.js"
+              },
+              {
                 "sourceFileId": "services/pickup-exceptional-collection-service.js",
                 "targetFile": "services/order-mutation-service.js"
               },
@@ -46451,8 +46513,20 @@
                 "targetFile": "services/order-mutation-service.js"
               },
               {
+                "sourceFileId": "services/hub-procurement-dossier.js",
+                "targetFile": "services/order-reference-v2.js"
+              },
+              {
+                "sourceFileId": "services/hub-opaque-labels.js",
+                "targetFile": "services/order-reference-v2.js"
+              },
+              {
                 "sourceFileId": "services/routing.js",
                 "targetFile": "services/order-mutation-service.js"
+              },
+              {
+                "sourceFileId": "services/relay-shipment-receipt.js",
+                "targetFile": "services/order-reference-v2.js"
               },
               {
                 "sourceFileId": "services/relay-parcel-item-reconciliation.js",
@@ -46573,7 +46647,27 @@
                 "mode": "R"
               },
               {
+                "table": "order_reference_units",
+                "mode": "R"
+              },
+              {
                 "table": "recipients",
+                "mode": "R"
+              },
+              {
+                "table": "pickup_client_sessions",
+                "mode": "R"
+              },
+              {
+                "table": "pickup_client_session_items",
+                "mode": "R"
+              },
+              {
+                "table": "order_reference_unit_receipts",
+                "mode": "R"
+              },
+              {
+                "table": "order_reference_unit_labels",
                 "mode": "R"
               }
             ]
@@ -49742,6 +49836,10 @@
                 "targetFile": "services/relais-mutation-service.js"
               },
               {
+                "sourceFileId": "tests/unit/pickup-client-session.test.js",
+                "targetFile": "services/pickup-collection-recorder.js"
+              },
+              {
                 "sourceFileId": "tests/unit/orderParcelLinkRules.test.js",
                 "targetFile": "utils/parcels.js"
               },
@@ -49791,6 +49889,22 @@
               },
               {
                 "table": "parcel_items",
+                "mode": "R"
+              },
+              {
+                "table": "hub_purchase_allocations",
+                "mode": "R"
+              },
+              {
+                "table": "hub_scan_labels",
+                "mode": "R"
+              },
+              {
+                "table": "hub_scan_label_box_scans",
+                "mode": "R"
+              },
+              {
+                "table": "international_shipment_hub_units",
                 "mode": "R"
               },
               {
@@ -55865,7 +55979,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2721
+        "filesObserved": 2724
       },
       "boutique": {
         "filesObserved": 221,
@@ -57555,7 +57669,8 @@
         }
       ],
       "readers": [
-        "dashboard"
+        "dashboard",
+        "orders"
       ],
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
@@ -57676,6 +57791,22 @@
         "refunds"
       ],
       "lifecycleOwner": "purchasing",
+      "resolution": "declared-table-owner"
+    },
+    "order_reference_units": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "dashboard",
+        "logistics"
+      ],
+      "lifecycleOwner": "orders",
       "resolution": "declared-table-owner"
     },
     "purchase_orders": {
@@ -58817,8 +58948,70 @@
           "technical": false
         }
       ],
-      "readers": [],
+      "readers": [
+        "orders"
+      ],
       "lifecycleOwner": "logistics",
+      "resolution": "declared-table-owner"
+    },
+    "pickup_client_sessions": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "logistics"
+      ],
+      "lifecycleOwner": "orders",
+      "resolution": "declared-table-owner"
+    },
+    "pickup_client_session_items": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "logistics"
+      ],
+      "lifecycleOwner": "orders",
+      "resolution": "declared-table-owner"
+    },
+    "order_reference_unit_receipts": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "logistics"
+      ],
+      "lifecycleOwner": "orders",
+      "resolution": "declared-table-owner"
+    },
+    "order_reference_unit_labels": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [
+        "logistics"
+      ],
+      "lifecycleOwner": "orders",
       "resolution": "declared-table-owner"
     },
     "hub_scan_label_box_scans": {
@@ -58830,7 +59023,9 @@
           "technical": false
         }
       ],
-      "readers": [],
+      "readers": [
+        "orders"
+      ],
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
@@ -58882,7 +59077,9 @@
           "technical": false
         }
       ],
-      "readers": [],
+      "readers": [
+        "orders"
+      ],
       "lifecycleOwner": "logistics",
       "resolution": "declared-table-owner"
     },
@@ -59486,32 +59683,6 @@
       "lifecycleOwner": "orders",
       "resolution": "single-writer"
     },
-    "pickup_client_sessions": {
-      "writers": [
-        {
-          "feature": "orders",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "orders",
-      "resolution": "declared-table-owner"
-    },
-    "pickup_client_session_items": {
-      "writers": [
-        {
-          "feature": "orders",
-          "mode": "RW",
-          "declaredOwner": true,
-          "technical": false
-        }
-      ],
-      "readers": [],
-      "lifecycleOwner": "orders",
-      "resolution": "declared-table-owner"
-    },
     "relay_return_compensations": {
       "writers": [
         {
@@ -59526,6 +59697,19 @@
       "resolution": "declared-table-owner"
     },
     "order_delivery_waves": {
+      "writers": [
+        {
+          "feature": "orders",
+          "mode": "RW",
+          "declaredOwner": true,
+          "technical": false
+        }
+      ],
+      "readers": [],
+      "lifecycleOwner": "orders",
+      "resolution": "declared-table-owner"
+    },
+    "order_reference_v2_cursors": {
       "writers": [
         {
           "feature": "orders",
