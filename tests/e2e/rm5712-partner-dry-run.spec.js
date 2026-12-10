@@ -1367,7 +1367,10 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
             if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue();
             let body;try{body=req.postDataJSON()}catch(_){}
             if(allowed&&count===0&&req.method()==='POST'&&u.pathname===allowed.path&&require('node:util').isDeepStrictEqual(body,allowed.body)){count++;return route.continue();}
-            if(u.pathname.startsWith(endpoint))mark('mutation refusée : '+u.pathname.split('/').pop());
+            if(u.pathname.startsWith(endpoint)){
+              const fields=[...new Set([...Object.keys(body||{}),...Object.keys(allowed?.body||{})])];
+              mark('mutation refusée : '+u.pathname.split('/').pop()+' ; champs divergents : '+fields.filter(k=>!require('node:util').isDeepStrictEqual(body?.[k],allowed?.body?.[k])).join(','));
+            }
             return route.abort('blockedbyclient');
           });
           const hp=await ctx.newPage();hp.setDefaultTimeout(15000);hp.setDefaultNavigationTimeout(20000);
@@ -1407,7 +1410,12 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
             try{
               const [res]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===allowed.path,timeout:25000}),form.locator('[data-w='+JSON.stringify(kind)+']').click()]);
               const data=await res.json().catch(()=>({}));expect(count).toBe(1);expect(res.status(),name+' '+String(data.code||data.error||'')).toBe(status);
-              expect(data.ok).toBe(true);expect(data.result).toBeTruthy();mark(name+' HTTP '+res.status());return data.result;
+              expect(data.ok).toBe(true);expect(data.result).toBeTruthy();mark(name+' HTTP '+res.status());
+              // Attendre le rafraîchissement du manifeste avant de saisir le prochain formulaire.
+              if(verb==='box-scan')await expect(hp.locator('[data-carrier-box='+JSON.stringify(departure.boxRef)+'] [data-v44-event='+JSON.stringify(body.event_type)+']')).toContainText(body.proof_ref,{timeout:15000});
+              if(verb==='transition')await expect(hp.locator('[data-v44-stage]')).toHaveAttribute('data-v44-stage',body.to_stage,{timeout:15000});
+              if(verb==='tracking')await expect(hp.getByRole('region',{name:'Manifeste des KomBox'})).toContainText(body.tracking_reference,{timeout:15000});
+              return data.result;
             }finally{allowed=null;}
           };
           return {ctx,hp,id,post};
