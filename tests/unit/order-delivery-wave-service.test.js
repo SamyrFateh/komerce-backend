@@ -245,3 +245,24 @@ describe('isolated local structured reference opt-in', () => {
     expect(invalid).toHaveBeenCalledTimes(1);
   });
 });
+
+test('V2 uses an existing verified recipient wave but reserves an independent commercial root',async()=>{
+  const saved=process.env;process.env={...saved,KOMERCE_ENV:'staging',KOMERCE_ORDER_WAVES_ENABLED:'1',KOMERCE_ORDER_REFERENCE_V2_ENABLED:'1'};
+  try{
+    const query=jest.fn(async sql=>{
+      if(sql.includes('SELECT id FROM relais')||sql.includes('SELECT id FROM recipients'))return {rows:[{id:'ok'}]};
+      if(sql.includes('pg_advisory_xact_lock'))return {rows:[]};
+      if(sql.includes('FROM order_delivery_waves')&&sql.includes('FOR UPDATE'))return {rows:[{id:'wave',client_code:'B:'+'a'.repeat(32)}]};
+      if(sql.includes('SELECT letter FROM order_reference_v2_cursors'))return {rows:[]};
+      if(sql.includes('INSERT INTO order_reference_v2_cursors'))return {rows:[{slot:0,code_offset:0}]};
+      if(sql.includes('UPDATE order_delivery_waves'))return {rows:[{id:'wave'}]};
+      throw Error(sql);
+    });
+    const p={userId:'u',recipientId:'r',marketId:'m',relaisId:'r',marketCode:'CM',expectedUnits:2};
+    await expect(waves.reserveWaveReference({query},p)).resolves.toMatchObject({reference:'CM-YA01-BAAAA00',version:2,waveId:'wave',letter:'B'});
+    expect(query.mock.calls.some(([sql])=>sql.includes('INSERT INTO order_delivery_waves'))).toBe(false);
+    query.mockClear();
+    await expect(waves.reserveWaveReference({query},{...p,expectedUnits:100})).rejects.toThrow('ORDER_REFERENCE_V2_MAX_99_UNITS');
+    expect(query).not.toHaveBeenCalled();
+  }finally{process.env=saved;}
+});

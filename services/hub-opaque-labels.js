@@ -313,7 +313,7 @@ async function boxRequiresOpaqueQr(db, unitId) {
         WHERE p.physical_unit_id=$1 AND p.removed_at IS NULL
           AND o.reference ~ $2
       )
-    ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z][A-Z0-9]{2}[0-9]{2}$']);
+    ) AS qr_required`,[unitId,'^[A-Z]{2}-[A-Z]{2}[0-9]{2}-[A-Z]([A-Z0-9]{2}[0-9]{2}|[A-HJ-NP-Z2-9]{4}00)$']);
   return qrPolicy?.qr_required === true;
 }
 module.exports={LabelError,normalizeScan,issueArticleLabels,issueBoxLabel,resolveLabel,inspectLabelAcrossActiveMarkets,listLabels,listArticlePlacementLabels,listMarketLabelGroups,printHtml,boxRequiresOpaqueQr};
