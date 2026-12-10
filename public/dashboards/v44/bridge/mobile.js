@@ -78,6 +78,9 @@
     #main > .sl-root > .heading:not(:has(button,a[href],input,select,textarea,[role=button])) { display:none; }
     #main > .sl-root > nav.tabs[aria-label="Rubriques Sourcing"] { display:none; }
   `;
+  // Some canonical action panels are appended after main, not inside it.
+  // Limit the mobile adapter to known reader roots; never wrap shell/nav tables.
+  const tableScopeSelector = 'main table, #app table, #other-actions table, #rm-client-case table';
   const componentCss = `
 @media (max-width:767px) {
   html.km-mobile-components :is(main, #app) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
@@ -151,22 +154,73 @@
   }
   html.km-mobile-components :is(main, #app) :is(.table,table) { max-width:100%; }
   /* Preserve table semantics, every column and native row actions; scroll complex tables locally. */
-  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll {
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll {
     max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
   }
-  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table { width:100%; }
-  html.km-mobile-components :is(main, #app) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll > table { width:100%; }
+  html.km-mobile-components :is(main, #app, #other-actions, #rm-client-case) .km-mobile-table-scroll > table:has(thead tr > :nth-child(4)) {
     min-width:34rem;
     overflow-wrap:normal;
     word-break:normal;
   }
+  /* D2.2: make late-mounted case panels obey the same content gutter,
+     table geometry and control sizes as the canonical reader above them. */
+  html.km-mobile-components body > :is(#other-actions,#rm-client-case) {
+    box-sizing:border-box; width:100%; max-width:100%; min-width:0;
+    padding-inline:var(--km-space-md,12px); overflow-wrap:anywhere;
+  }
+  html.km-mobile-components body > :is(#other-actions,#rm-client-case):empty { padding:0; }
+  html.km-mobile-components :is(#other-actions,#rm-client-case) :is(.panel,section,form,label,fieldset) {
+    min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  html.km-mobile-components #rm-client-case [data-rm-case] table {
+    border-collapse:collapse; font-size:var(--km-font-13,13px);
+  }
+  html.km-mobile-components #rm-client-case [data-rm-case] :is(th,td) {
+    text-align:start; vertical-align:top; padding:var(--km-space-sm,8px);
+    border-bottom:1px solid var(--km-color-line);
+    overflow-wrap:anywhere;
+  }
+  html.km-mobile-components #rm-client-case [data-rm-case] th {
+    background:var(--km-color-canvas); color:var(--km-color-muted);
+  }
+  html.km-mobile-components :is(#other-actions,#rm-client-case) :is(button,select,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea) {
+    min-height:44px; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  /* ECO is a reader with its own grid and value rows. Shrink the content,
+     not the amounts or their semantics; wide tables still scroll locally. */
+  html.km-mobile-components main .workspace :is(.content,#root,#context,.center,.metric,.panel,.overview-kpis,.metrics,.two,.flow-steps,.rail-summary,.scenario-fields) {
+    min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  html.km-mobile-components main .workspace :is(.two,.flow-steps,.rail-summary,.scenario-fields,.op-fields,.op-preview-grid) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  html.km-mobile-components main .workspace :is(.center,.metric,.panel) {
+    padding:var(--km-space-md,12px);
+  }
+  html.km-mobile-components main .workspace :is(.overview-kpis,.metrics) {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));
+  }
+  html.km-mobile-components main .workspace :is(.result-line,.sub,.row.spread) {
+    flex-wrap:wrap; gap:var(--km-space-xs,4px) var(--km-space-sm,8px);
+  }
+  html.km-mobile-components main .workspace :is(.result-line,.sub,.row.spread) > * {
+    min-width:0; max-width:100%; overflow-wrap:anywhere;
+  }
+  html.km-mobile-components main .workspace :is(.result-line,.sub) > b {
+    margin-inline-start:auto; text-align:end; font-variant-numeric:tabular-nums;
+  }
+  html.km-mobile-components main :is(.scope-select,.scope-menu,.market-id) {
+    min-width:0; max-width:100%; white-space:normal;
+  }
+  html.km-mobile-components main .scope-menu { width:min(100%,100vw); }
   html.km-mobile-components :is(main, #app) :is(img,canvas,svg) { max-width:100%; }
   html.km-mobile-components :is(main, #app) :focus-visible { outline:2px solid #16745f; outline-offset:2px; }
 }
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector };
     return;
   }
 
@@ -441,7 +495,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       doc.documentElement.classList.add('km-mobile-components');
       if (physical) doc.documentElement.classList.add('km-mobile-physical');
       function tables() {
-        for (const table of doc.querySelectorAll('main table, #app table')) {
+        for (const table of doc.querySelectorAll(tableScopeSelector)) {
           if (table.closest('[data-km-mobile-table-scroll]') || table.parentElement.closest('table')) continue;
           const wrapper = doc.createElement('div');
           wrapper.className = 'km-mobile-table-scroll';
