@@ -93,6 +93,16 @@ describeDb('migration 426 — real PostgreSQL transactional smoke', () => {
     const root2=await referenceV2.reserveRoot(pg,scope);
     expect(root1.reference).not.toBe(root2.reference);
     expect(root1.letter).toBe(root2.letter);
+    // An uncommitted reservation must roll back with the checkout transaction.
+    const cursorBefore=(await pg.query('SELECT next_index,code_offset FROM order_reference_v2_cursors WHERE market_id=$1 AND relais_id=$2 AND letter=$3',[mkt,relay1,'B'])).rows[0];
+    await pg.query('SAVEPOINT v2_root_rollback');
+    const abandoned=await referenceV2.reserveRoot(pg,scope);
+    await pg.query('ROLLBACK TO SAVEPOINT v2_root_rollback');
+    const cursorAfter=(await pg.query('SELECT next_index,code_offset FROM order_reference_v2_cursors WHERE market_id=$1 AND relais_id=$2 AND letter=$3',[mkt,relay1,'B'])).rows[0];
+    expect(cursorAfter).toEqual(cursorBefore);
+    // No commercial reference was emitted: reallocation of this rolled-back slot is safe.
+    expect((await referenceV2.reserveRoot(pg,scope)).reference).toBe(abandoned.reference);
+    await expectConflict('UPDATE order_reference_v2_cursors SET next_index=next_index+2 WHERE market_id=$1 AND relais_id=$2 AND letter=$3',[mkt,relay1,'B'],'23514');
     const orderId=randomUUID(), item1=randomUUID(), item2=randomUUID();
     await pg.query('INSERT INTO orders(id,reference,user_id,recipient_id,market_id,relais_id,delivery_wave_id,reference_v2_unit_count) VALUES($1,$2,$3,$4,$5,$6,$7,3)',
       [orderId,root1.reference,buyer,rec3,mkt,relay1,wave]);
