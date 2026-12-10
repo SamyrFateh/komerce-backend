@@ -321,6 +321,24 @@
     tabs.before(filter);
     tabs.dataset.v44MobileOrderTabs = '';
   }
+  function orderIndexHeaders(headers) {
+    return headers.join('|') === 'Référence|Marché|État|Unités|Action';
+  }
+  function markOrderIndex(doc) {
+    for (const table of doc.querySelectorAll('main#main > [data-record-results] > .panel > .sheet table')) {
+      if (!orderIndexHeaders([...table.querySelectorAll('thead tr > th')].map(th => th.textContent.trim()))) continue;
+      table.dataset.v44MobileOrderList = '';
+      // Keep native table semantics explicit when CSS changes display types.
+      for (const [selector,role] of [['table','table'],['thead,tbody','rowgroup'],['tr','row'],['th','columnheader'],['td','cell']]) {
+        const nodes = selector === 'table' ? [table] : [...table.querySelectorAll(selector)];
+        for (const node of nodes) {
+          if (node.hasAttribute('role')) continue;
+          node.setAttribute('role',role);
+          node.dataset.v44MobileOrderRole = '';
+        }
+      }
+    }
+  }
   const mobileOrdersCss = `
 @media (max-width:767px) {
   html.km-mobile-components body[data-destination="orders"] { background:var(--km-color-surface,#fff); }
@@ -364,36 +382,36 @@
     border:0; border-radius:0; padding:0; margin:0; background:transparent; overflow:visible;
   }
   /* Only the known five-column order index; complex detail tables stay native. */
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] {
     display:grid; width:100%; min-width:0; max-width:100%; position:relative;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > thead {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > thead {
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody {
     display:grid; min-width:0;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr {
     display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px;
     align-items:center; padding:8px 0; border-bottom:1px solid var(--km-color-line,#dfe5ec); min-width:0;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td {
     border:0; padding:0; text-align:start; min-width:0; white-space:normal; overflow-wrap:anywhere; background:transparent;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(1) {
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(1) {
     grid-area:1 / 1; font-weight:700; font-size:15px;
   }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(2) { grid-area:2 / 1; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(3) { grid-area:3 / 1; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(4) { grid-area:2 / 2; text-align:end; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(4)::before { content:"Unités : "; }
-  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table:has(thead tr > :nth-child(5):last-child) > tbody > tr > td:nth-child(5) { grid-area:1 / 2; text-align:end; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(2) { grid-area:2 / 1; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(3) { grid-area:3 / 1; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(4) { grid-area:2 / 2; text-align:end; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(4)::before { content:"Unités : "; }
+  html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet table[data-v44-mobile-order-list] > tbody > tr > td:nth-child(5) { grid-area:1 / 2; text-align:end; }
   html.km-mobile-components body[data-destination="orders"] [data-record-results] > .panel > .sheet .open-row { min-height:44px; white-space:normal; }
 }
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, mobileOrdersCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss };
     return;
   }
 
@@ -659,6 +677,11 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       binding.observer.disconnect();
       doc.querySelectorAll('[data-v44-mobile-order-filter]').forEach(node => node.remove());
       doc.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
+      doc.querySelectorAll('[data-v44-mobile-order-list]').forEach(node => node.removeAttribute('data-v44-mobile-order-list'));
+      doc.querySelectorAll('[data-v44-mobile-order-role]').forEach(node => {
+        node.removeAttribute('role');
+        node.removeAttribute('data-v44-mobile-order-role');
+      });
       for (const wrapper of doc.querySelectorAll('[data-km-mobile-table-scroll]')) {
         wrapper.replaceWith(...wrapper.childNodes);
       }
@@ -688,7 +711,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       function refreshPhysical() {
         if (!documents.has(doc) || !doc.defaultView || !doc.body) return;
         tables();
-        if (orders) mountOrderFilter(doc);
+        if (orders) { mountOrderFilter(doc); markOrderIndex(doc); }
         if (physical === 'hub') syncPoPicker(doc);
         if (physical === 'relay' && scannerAllowed(actor, destinations)) {
           const app = doc.getElementById('app');
