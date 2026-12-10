@@ -8,6 +8,10 @@ on:
         description: Exact staging commit to verify
         required: true
         type: string
+      roles:
+        description: Optional comma-separated audit roles (empty = all)
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -29,6 +33,7 @@ jobs:
       STAGING_BASE_URL: https://komerce-backend-production.up.railway.app
       EXPECTED_RAILWAY_ENVIRONMENT: staging
       EXPECTED_DEPLOY_SHA: ${{ inputs.runtime_sha || github.event.issue.body }}
+      AUDIT_ROLES: ${{ inputs.roles || '' }}
       DATABASE_URL: ${{ secrets.RAILWAY_DATABASE_URL }}
       PGOPTIONS: '-c default_transaction_read_only=on'
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
@@ -61,12 +66,17 @@ jobs:
           const db = require('./db');
           const { confirmTarget } = require('./scripts/recette/target-guard');
           const origin = process.env.STAGING_BASE_URL;
-          const expected = process.env.EXPECTED_DEPLOY_SHA.trim();
+          // Preserve the original SHA-only issue command. Optional second line:
+          // roles=finance,agent_relais (owner-triggered, no arbitrary arguments).
+          const command = process.env.EXPECTED_DEPLOY_SHA.trim().split(/\r?\n/);
+          assert.ok(command.length <= 2 && (command.length === 1 || /^roles=[a-z_,]+$/.test(command[1])), 'INVALID_AUDIT_COMMAND');
+          const expected = command[0];
+          const requestedRoles = (process.env.AUDIT_ROLES || command[1]?.slice(6) || '').split(',').map(s=>s.trim()).filter(Boolean);
           const out = 'v44-mobile-proof';
           fs.mkdirSync(out,{recursive:true});
           const report = {sha:expected, run_id:process.env.GITHUB_RUN_ID, business_actions:false,
             browser_write_methods_blocked:true, captures:[], failures:[], navigation:[], links:[], requests:[], unproven:[], expectedCells:[]};
-          const profiles = [
+          const allProfiles = [
             ['admin','ADMIN',['orders','hub','shipping','relay']],
             ['market_operator','MARKET_OPERATOR_KM',['orders','hub']],
             ['agent_hub','AGENT_HUB',['hub']],
@@ -75,6 +85,11 @@ jobs:
             ['sourcing','SOURCING',['sourcing']],
             ['finance','FINANCE',['cash']],
           ];
+          const knownRoles = allProfiles.map(([role])=>role);
+          assert.ok(requestedRoles.every(role=>knownRoles.includes(role)), 'UNKNOWN_AUDIT_ROLE');
+          assert.equal(new Set(requestedRoles).size,requestedRoles.length,'DUPLICATE_AUDIT_ROLE');
+          const profiles = requestedRoles.length ? allProfiles.filter(([role])=>requestedRoles.includes(role)) : allProfiles;
+          report.scope = {requested:profiles.map(([role])=>role), omitted:knownRoles.filter(role=>!profiles.some(([selected])=>selected===role)), full:profiles.length===allProfiles.length};
           const expectedDestinations = [
             'pilot','commerce','action','ops','hub','shipping','relay','sourcing','catalog','stock',
             'orders','clients','eco','cash','markets','users','settings','providers','docs','communications',
@@ -152,22 +167,32 @@ jobs:
             assert.ok(email&&password,'MISSING_FIXTURE_CREDENTIALS');
             const ctx=await browser.newContext({baseURL:origin,viewport:{width:390,height:844},serviceWorkers:'block',deviceScaleFactor:1});
             const login=await ctx.request.post('/api/auth/login',{data:{email,password},headers:{Origin:origin}});
-            assert.equal(login.status(),200,'LOGIN_FAILED');
+            if(login.status()===429) report.failures.push({role,code:'LOGIN_RATE_LIMITED',status:429,retryAfter:login.headers()['retry-after']||null});
+            if(login.status()!==200){await ctx.close();throw Error('LOGIN_FAILED '+login.status());}
             const response=await ctx.request.get('/api/market-delegation/session/capabilities');
-            assert.equal(response.status(),200);
+            if(response.status()!==200){await ctx.close();throw Error('CAPABILITIES_FAILED '+response.status());}
             const caps=await response.json();
-            assert.equal(caps.role,role,'ROLE_MISMATCH');
+            if(caps.role!==role){await ctx.close();throw Error('ROLE_MISMATCH');}
             return {ctx,caps};
           }
           async function open(ctx,role) {
             const page=await ctx.newPage();
-            page.on('pageerror',()=>report.failures.push({role,code:'PAGE_ERROR'}));
+            page.on('pageerror',error=>{
+              // Keep exception class and same-origin application script only.
+              // Do not export arbitrary messages, tokens or user data.
+              const urls=String(error.stack||'').match(/https?:\/\/[^\s)]+/g)||[];
+              const source=urls.map(value=>{try{return new URL(value);}catch{return null;}})
+                .find(url=>url?.origin===origin && /^\/dashboards\/[a-zA-Z0-9_./-]+\.js(?::\d+){0,2}$/.test(url.pathname));
+              const name=['Error','TypeError','ReferenceError','SyntaxError','RangeError','URIError','EvalError'].includes(error.name)?error.name:'OtherError';
+              report.failures.push({role,code:'PAGE_ERROR',name,source:source?.pathname.replace(/:\d+(?::\d+)?$/,'')||null});
+            });
             page.on('response',response=>{
               const u=new URL(response.url());
               if(u.origin!==origin || !['document','xhr','fetch','stylesheet','script'].includes(response.request().resourceType()))return;
               const status=response.status();
               report.requests.push({role,path:u.pathname,status});
-              if(status>=400)report.failures.push({role,code:'HTTP_ERROR',path:u.pathname,status});
+              if(status>=400)report.failures.push({role,code:'HTTP_ERROR',path:u.pathname,status,
+                ...(status===429?{retryAfter:response.headers()['retry-after']||null}: {})});
             });
             await ctx.route('**/*',async route=>{
               const request=route.request(),url=new URL(request.url());
@@ -300,7 +325,9 @@ jobs:
               }catch{report.unproven.push({role,source,width,code:'CONTEXT_LINK_INVENTORY_UNAVAILABLE'});}
             }
             for(const {key,hook} of candidates){
-              if(!caps.destinations.includes(key)){report.failures.push({role,source,width,key,code:'UNAUTHORIZED_VISIBLE_CONTEXT_LINK'});continue;}
+              // A contextual permission is distinct from the main menu.
+              // Still exercise the real click and require proof of routing.
+              if(!caps.destinations.includes(key)&&!caps.contextual?.includes(key)){report.failures.push({role,source,width,key,code:'UNAUTHORIZED_VISIBLE_CONTEXT_LINK'});continue;}
               if(key===source)continue;
               try{
                 const selector=hook==='data'?'[data-km-nav="'+key+'"]':'.km-context-links button[onclick="changePage(\''+key+'\')"]';
@@ -385,13 +412,15 @@ jobs:
             } finally {await browser.close();}
             const captured = new Set(report.captures.map(item=>item.destination).filter(Boolean));
             for(const cell of report.expectedCells)if(!report.captures.some(item=>item.role===cell.role&&item.destination===cell.target&&item.width===cell.width))report.failures.push({...cell,code:'MATRIX_CELL_MISSING'});
-            for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.expectedCells.some(cell=>cell.role==='admin'&&cell.target===key&&cell.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_NOT_IN_INVENTORY'});
+            if(report.scope.requested.includes('admin'))for(const key of expectedDestinations)for(const width of [390,900,1440])if(!report.expectedCells.some(cell=>cell.role==='admin'&&cell.target===key&&cell.width===width))report.failures.push({key,width,code:'ADMIN_MATRIX_CELL_NOT_IN_INVENTORY'});
             report.unproven.push({code:'ARBITRARY_ANCHORS_NOT_EXECUTED',reason:'Only existing navigation contracts and allowlisted HTML GET routes executed; arbitrary anchors remain unproven. No transaction or API/PG parity inferred.'});
             report.coverage = {
               captured:[...captured].sort(),
-              missing:expectedDestinations.filter(key=>!captured.has(key)),
+              missing:(report.scope.full||report.scope.requested.includes('admin')?expectedDestinations:[...new Set(report.expectedCells.map(cell=>cell.target))]).filter(key=>!captured.has(key)),
+              globalMissing:expectedDestinations.filter(key=>!captured.has(key)),
             };
             for(const target of report.coverage.missing)report.failures.push({target,code:'DESTINATION_NOT_CAPTURED'});
+            for(const role of report.scope.omitted)report.unproven.push({role,code:'ROLE_NOT_SELECTED',reason:'Targeted campaign; never infer global certification.'});
             assert.equal(report.failures.length,0,'VISUAL_PROOF_HAS_FINDINGS');
           })().catch(e=>{report.failures.push({code:'CAMPAIGN_FAILED',message:String(e.message).slice(0,240)});process.exitCode=1;})
           .finally(async()=>{fs.writeFileSync(out+'/report.json',JSON.stringify(report,null,2));await db.pool.end();});
