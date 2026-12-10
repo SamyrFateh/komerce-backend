@@ -34188,6 +34188,12 @@
       },
       {
         "from": "orders",
+        "to": "decision-signals",
+        "raw": "decision-signals (projection transactionnelle du cycle de vie des litiges clients via signal-service)",
+        "resolved": true
+      },
+      {
+        "from": "orders",
         "to": "incident-management",
         "raw": "incident-management (G6-CLEANUP : création gouvernée d’un incident de quarantaine pour chaque unité physique conservée au Hub, via incident-write-service)",
         "resolved": true
@@ -35036,6 +35042,12 @@
         "from": "decision-signals",
         "to": "purchasing",
         "raw": "purchasing (lecture de la population canonique supplier_payment_review ; aucune mutation du paiement fournisseur)",
+        "resolved": true
+      },
+      {
+        "from": "decision-signals",
+        "to": "orders",
+        "raw": "orders (lecture seule des litiges et du marché de la commande, aucun statut métier modifié)",
         "resolved": true
       },
       {
@@ -49194,6 +49206,14 @@
               {
                 "sourceFileId": "services/order-financial-closure-signal.js",
                 "targetFile": "services/signal-service.js"
+              },
+              {
+                "sourceFileId": "services/dispute-mutation-service.js",
+                "targetFile": "services/signal-service.js"
+              },
+              {
+                "sourceFileId": "tests/unit/dispute-mutation-service.test.js",
+                "targetFile": "services/signal-service.js"
               }
             ]
           },
@@ -55305,6 +55325,10 @@
               },
               {
                 "sourceFileId": "services/sourcing-qualified-continuity-write.js",
+                "targetFile": "services/suppliers/supplier-order-identity.js"
+              },
+              {
+                "sourceFileId": "services/sourcing-canonical-unit-product-sku-resolution.js",
                 "targetFile": "services/suppliers/supplier-order-identity.js"
               }
             ]

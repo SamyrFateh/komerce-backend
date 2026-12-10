@@ -53,15 +53,15 @@
   },
   "summary": {
     "features": 40,
-    "healthy": 34,
-    "attention": 6,
+    "healthy": 33,
+    "attention": 7,
     "blocked": 0,
     "businessDependencies": 361,
     "directCrossFeatureImports": 0,
     "runtimeCycles": 0,
     "ambiguousOwnershipSignals": 0,
     "ontologyGaps": 0,
-    "debtItemsTotal": 10,
+    "debtItemsTotal": 11,
     "gateHealthy": 37,
     "gateBlocked": 2
   },
@@ -11545,7 +11545,8 @@
           "consultation admin des signaux (routes/signals.js)",
           "Action Center Canonical global : uniquement les signaux market_id NULL",
           "Action Center Canonical pays : projection et lifecycle bornes a un Market ID resolu serveur",
-          "identite d’un fait actif : signal_type + market_id + entity_type + entity_id"
+          "identite d’un fait actif : signal_type + market_id + entity_type + entity_id",
+          "client_dispute_open : projection du litige ouvert/en cours, même marché canonique, réconciliation des dossiers historiques, fermeture par la source"
         ],
         "out": [
           "aucune decision metier engageante : la capability detecte, elle ne tranche aucun statut de commande, colis ou wallet",
@@ -11907,12 +11908,14 @@
         "details": []
       },
       "boundaryHealth": {
-        "status": "HEALTHY",
+        "status": "ATTENTION",
         "directCrossFeatureImports": 0,
         "runtimeCycles": 0,
         "unclassifiedDependencies": 0,
-        "declaredNotObserved": 0,
-        "declaredNotObservedEvidence": []
+        "declaredNotObserved": 1,
+        "declaredNotObservedEvidence": [
+          "orders"
+        ]
       },
       "governanceHealth": {
         "status": "HEALTHY",
@@ -11932,8 +11935,14 @@
         "findings": []
       },
       "architecturalDebt": {
-        "debtCount": 0,
-        "debtItems": []
+        "debtCount": 1,
+        "debtItems": [
+          {
+            "type": "DECLARED_NOT_OBSERVED",
+            "severity": "low",
+            "evidence": "contract.consumes déclare \"orders\" — aucune preuve O5 (ni DECLARED_AND_OBSERVED, ni OBSERVED_UNDECLARED)"
+          }
+        ]
       },
       "evidence": {
         "source": "docs/BUSINESS_FEATURE_GRAPH.json",
@@ -27837,6 +27846,10 @@
         {
           "statement": "V2 : racine non recyclable par marché/relais, commande 00, unités 01 à 99 réservées atomiquement ; numéro court strictement contextualisé ; QR opaque distinct",
           "test": "tests/unit/order-reference-v2.test.js"
+        },
+        {
+          "statement": "Remise locale : session client x relais obligatoire ; colis historique attesté sans code SKU accepté uniquement pour une ligne unique et dans la quantité disponible ; ambiguïté refusée, V2 exige une unité article prouvée",
+          "test": "tests/unit/pickup-client-session.test.js"
         },
         {
           "statement": "les détails, historiques et colis d’une commande sont lus uniquement par son client, un agent du relais lié, un agent Hub central ou un market_operator délégué à operations.read ; les autres lectures échouent sans divulgation",
