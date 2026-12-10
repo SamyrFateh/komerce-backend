@@ -920,8 +920,8 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       }
       expect(order.payment_status).toBe('pending');
       expect(before.rows[0].n).toBe(0);
-      const action = await require('../../scripts/recette/canonical/actors/v44-relay-cash').v44CashAction(rpage, {base: BASE, order, actor: {id: me.json.id}});
-      const endpoint = '/api/orders/' + order.id + '/confirm-cash';
+      const action = await require('../../scripts/recette/canonical/actors/v44-relay-cash').v44CashAction(rpage, {base: BASE, order, actor: {id: me.json.id || me.json.user?.id}});
+      const endpoint = WS + '/operations/market/KM/orders/' + order.reference + '/confirm-cash';
       const [response] = await Promise.all([
         rpage.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === endpoint, {timeout: 30000}),
         action.click()
