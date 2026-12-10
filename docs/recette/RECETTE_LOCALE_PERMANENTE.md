@@ -1,0 +1,35 @@
+# Recette locale permanente — #5803
+
+Statut : socle en construction, **aucune exécution métier autorisée par le CLI actuel**. Ne pas utiliser les preuves locales comme certification staging. Les guards et workflows staging restent inchangés.
+
+## Contrat permanent
+
+- Réutiliser le registre canonique et la matrice G6. M04/M05 sont M01/CM et M01/CG ; N26 et N39 conservent leurs sous-cas. Un profil non enregistré ou un adaptateur non raccordé est explicite, jamais assimilé à un PASS.
+- Le serveur local 3917, PG 5433 et Chromium existants sont conservés. Ne jamais arrêter ni modifier RM5712/3912. Pas de nouvel installateur.
+- Configuration locale unique : cible loopback, SHA épinglé, empreinte PG, coffre DPAPI. Pas de secrets dans les arguments ou rapports. Garde runner PG/HTTP uniquement et pare-feu inchangés. Le statut actuel vérifie HTTP/PG en lecture seule ; ce n'est pas une attestation complète du garde réseau.
+- Avant chaque nouveau parcours : vérifier le catalogue visible depuis la même boutique que le client, le prix, le SKU, l'identité fournisseur, la fraîcheur des observations synthétiques, le relais et les rôles. La fixture doit être explicitement synthétique. Aucun vieillissement artificiellement masqué par un changement de politique ; conserver les anciennes observations.
+- Un seul moteur de gestes et oracles, avec adaptateurs de contexte distincts. Aucune substitution d'une mutation API à un geste d'écran sans étiquetage explicite. L'absence de media local n'autorise pas de faux PASS.
+- Avant une écriture, persister le checkpoint précommit. Après, relecture indépendante puis checkpoint atomique. Mutation incertaine = rapprochement obligatoire, jamais nouveau checkout. Le SHA et la référence restent épinglés ; une correction de SHA exige un rapprochement et une réattestation explicites.
+- Chromium visible (cadence configurable), captures et traces après authentification, écran conservé lors d'un KO. Isoler les traces contenant des données personnelles et ne jamais capturer les secrets. Aucun appel fournisseur/PSP réel.
+
+## Commandes existantes dans le premier commit
+
+Depuis la racine du dépôt, avec Node déjà installé :
+
+```text
+node scripts/recette/local/recipe-cli.js plan M06
+node scripts/recette/local/recipe-cli.js plan all
+node scripts/recette/local/recipe-cli.js status
+```
+
+Le plan ne fait aucune connexion. Le statut attend NODE_ENV=test, KOMERCE_ENV=test, KOMERCE_RECIPE_SHA, KOMERCE_RECIPE_DB_FINGERPRINT et KOMERCE_RECIPE_PG_PASSWORD injecté depuis le coffre par le futur wrapper permanent. Aucun changement de base. Le statut refuse tout contexte Railway. Ne pas saisir un secret en clair dans la commande ou l'historique.
+
+`test` et `resume` refusent explicitement tant que les adaptateurs de gestes, la preuve et l'isolation du runner ne sont pas raccordés. Le plan annonce NOT_BOUND ou NOT_REGISTERED.
+
+## Reste à livrer dans la même PR avant revue
+
+1. Wrapper Windows permanent et garde runner dédiée ; prévol complet, notamment diagnostic boutique M06 (produit E2E qualifié mais non trouvé lors du run 232513350). Aucun script jetable.
+2. Préparation de fixtures idempotente et séparée des gestes métier ; conformité du catalogue visible, sans réécriture historique.
+3. Branchement des adaptateurs locaux au moteur canonique avec gestion de session, ledger pré/postcommit, arrêt au premier KO et reprise ; les attestations staging ne sont pas affaiblies.
+4. Vrai parcours M06 V2 (14 étapes et références unitaires) puis couverture des 46 scénarios selon matrice ; distinguer la couverture du plan et les preuves exécutées.
+5. Tests ciblés du socle, tests de non-régression staging et validation Windows effective. Ne pas merger tant que M06 et reprise n'ont pas été prouvés.
