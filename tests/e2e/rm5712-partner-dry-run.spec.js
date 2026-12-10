@@ -859,7 +859,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
   test.setTimeout(480000);
   const db = require('../../db');
   const steps = []; const blocked = [];
-  const step = async (name, fn) => { try { const r = await fn(); steps.push(name + ' OK'); return r; } catch (e) { blocked.push(`${name} : ${String(e.message).split('\n').slice(0, 3).join(' ⏎ ').replace(/\x1b\[[0-9;]*m/g, '').slice(0, 420)}`); steps.push(name + ' KO'); return null; } };
+  const step = async (name, fn) => { console.log('[J01 START] '+name); try { const r = await fn(); steps.push(name + ' OK'); console.log('[J01 PASS] '+name); return r; } catch (e) { console.log('[J01 FAIL] '+name+' : '+String(e.message).split('\n')[0]); blocked.push(`${name} : ${String(e.message).split('\n').slice(0, 3).join(' ⏎ ').replace(/\x1b\[[0-9;]*m/g, '').slice(0, 420)}`); steps.push(name + ' KO'); return null; } };
   const me = await http('client', 'GET', '/api/auth/me');
   steps.push('client connecté par OTP ' + me.status);
   expect(me.status, 'client de test non connecté').toBe(200);
@@ -958,6 +958,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub_director.json')});
         try {
           const hp = await ctx.newPage();
+          hp.setDefaultTimeout(15000); hp.setDefaultNavigationTimeout(20000);
           const response = await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
           expect(response.headers()['x-admin-generation']).toBe('v44-r0');
           await hp.getByRole('navigation',{name:'Domaines'}).getByRole('button',{name:'Opérations',exact:true}).click();
@@ -1023,9 +1024,12 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
       const ctx = await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub_director.json')});
       try {
         const hp = await ctx.newPage();
+          hp.setDefaultTimeout(15000); hp.setDefaultNavigationTimeout(20000);
         hp.on('dialog',d=>d.accept());
         const prefix = '/api/purchasing/po/'+po.id;
         let allowed = null, writes = 0;
+        let phase='dossier achat';
+        const mark=label=>{phase=label; console.log('[J01 P02] '+label);};
         await hp.route('**/*', route => {
           const req=route.request(), url=new URL(req.url());
           if (url.origin!==BASE) return route.abort('blockedbyclient');
@@ -1034,9 +1038,11 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
           if (allowed && req.method()==='POST' && url.pathname===allowed.path && writes===0 && allowed.valid(body)) {
             writes++;return route.continue();
           }
+          if(url.pathname.startsWith(prefix+'/'))console.log('[J01 P02] POST refusé par garde : '+url.pathname.split('/').pop());
           return route.abort('blockedbyclient');
         });
         const post = async (tail, button, status, valid) => {
+          mark(tail+' : clic');
           allowed={path:prefix+'/'+tail,valid}; writes=0;
           try {
             const [response]=await Promise.all([hp.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===allowed.path,{timeout:25000}),button.click()]);
@@ -1044,10 +1050,12 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
             expect(writes).toBe(1);
             expect(response.status(), tail+' '+String(json.code||json.error||'')).toBe(status);
             note('P02 '+tail+' HTTP '+response.status());
+            mark(tail+' HTTP '+response.status());
             return json;
           } finally {allowed=null;}
         };
         const open = async (payment=false) => {
+          mark(payment?'ouverture règlement':'ouverture dossier PO');
           // Une navigation hash-only renvoie null (même document). Relire réellement le shell.
           const res=(await hp.goto(BASE+'/admin',{waitUntil:'domcontentloaded'})) || await hp.reload({waitUntil:'domcontentloaded'});
           expect(res?.headers()['x-admin-generation']).toBe('v44-r0');
@@ -1075,6 +1083,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         expect(await state()).toBe('draft');
         expect(await getAuth('purchase_commitment')).toHaveLength(0);
         let panel=await open();
+        mark('formulaire engagement');
         const budget=panel.locator('input[name="amount"]');
         const commitmentProof='RM5712-FICTIF-ENGAGEMENT-'+p02Order.reference;
         // Devis exact de la fixture qualifiée RM5712-P02 : 12,50 EUR, quantité 1.
@@ -1091,29 +1100,49 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         expect(Number(commitment[0].amount)).toBeGreaterThan(0);
         expect(Number(commitment[0].pdf_bytes)).toBeGreaterThan(500);
         expect(await state()).toBe('draft');
-        await hp.screenshot({path:path.join(OUT,'J01-p02-commitment.png')});
+        mark('engagement et PDF vérifiés PG');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-commitment.png'),timeout:10000});
         panel=await open();
         await post('submit',panel.locator('[data-do="v4-launch"]'),200,body=>!body||typeof body==='object');
         expect(await state()).toBe('notified');
+        mark('PO notified vérifiée PG');
         panel=await open();
         const form=panel.locator('[data-purchasing-po='+JSON.stringify(po.id)+'] form[data-purchasing-confirm][data-qualified-manual-purchase]');
         await expect(form).toBeVisible({timeout:20000});
         const row=form.locator('[data-purchasing-confirm-line='+JSON.stringify(line.id)+']');
         await expect(row).toHaveCount(1);
         await expect(form.locator('[data-purchase-seller-label]')).toHaveValue('RM5712 Fournisseur WhatsApp');
+        mark('lecture du devis qualifié non modifiable');
+        const detailResponse=await hp.request.get(prefix,{timeout:15000});
+        expect(detailResponse.ok()).toBe(true);
+        const detail=await detailResponse.json();
+        expect(detail.purchase_order.id).toBe(po.id);
+        expect(detail.lines).toHaveLength(1);
+        const quote=detail.lines[0];
+        expect(quote.line_id).toBe(line.id);
+        expect(quote.order_id).toBe(p02Order.id);
+        expect(Number(quote.expected_unit_price)).toBe(12.5);
+        expect(quote.supplier_currency).toBe('EUR');
+        expect(quote.supplier_sku).toBeTruthy();
+        expect(quote.supplier_unit_ref).toBeTruthy();
         await row.locator('[data-confirmed-quantity]').fill('1');
-        await row.locator('[data-confirmed-price]').fill('12.5');
-        await row.locator('[data-confirmed-currency]').fill('EUR');
+        const fixedPrice=row.locator('[data-confirmed-price]');
+        await expect(fixedPrice).toHaveJSProperty('readOnly',true);
+        expect(Number(await fixedPrice.inputValue())).toBe(Number(quote.expected_unit_price));
+        // La devise est affichée par le serveur, pas saisissable sur un devis qualifié.
+        await expect(row.locator('[data-confirmed-currency]')).toHaveCount(0);
+        await expect(row).toContainText(quote.supplier_currency);
         const receiptProof='RM5712-FICTIF-ACHAT-'+p02Order.reference;
         await form.locator('[data-purchase-proof-ref]').fill(receiptProof);
         await form.locator('[data-qualified-purchase-channel]').selectOption('whatsapp');
-        await post('confirm',form.locator('[data-workspace-action="confirm-po"]'),200,body=>body?.purchase_proof_ref===receiptProof&&body?.seller_supplier_id===line.supplier_id&&body?.channel==='whatsapp'&&body?.lines?.length===1&&body.lines[0].purchase_line_id===line.id&&body.lines[0].confirmed_quantity===1&&body.lines[0].confirmed_unit_price===12.5&&body.lines[0].confirmed_currency==='EUR');
+        await post('confirm',form.locator('[data-workspace-action="confirm-po"]'),200,body=>body?.purchase_proof_ref===receiptProof&&body?.seller_supplier_id===line.supplier_id&&body?.channel==='whatsapp'&&body?.lines?.length===1&&body.lines[0].purchase_line_id===line.id&&body.lines[0].confirmed_quantity===1&&body.lines[0].confirmed_unit_price===Number(quote.expected_unit_price)&&body.lines[0].confirmed_currency===undefined);
         expect(await state()).toBe('confirmed');
         const {rows:exec}=await db.query("SELECT seller_supplier_id,channel,quantity,amount,currency,proof_ref FROM manual_purchase_executions WHERE purchase_order_id=$1",[po.id]);
         expect(exec).toHaveLength(1);
         expect(exec[0]).toMatchObject({seller_supplier_id:line.supplier_id,channel:'whatsapp',quantity:1,currency:'EUR',proof_ref:receiptProof});
         expect(Number(exec[0].amount)).toBe(12.5);
-        await hp.screenshot({path:path.join(OUT,'J01-p02-human-purchase.png')});
+        mark('achat humain confirmé PG');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-human-purchase.png'),timeout:10000});
         panel=await open(true);
         const paymentProof='RM5712-FICTIF-REGLEMENT-'+p02Order.reference;
         const button=await require('../../scripts/recette/v44-r1-browser-controls').nativePaymentFields(hp,panel,{amount:12.5,proof_ref:paymentProof});
@@ -1123,14 +1152,16 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         expect(paid[0]).toMatchObject({decided_by:directorId,currency:'EUR',proof_ref:paymentProof});
         expect(Number(paid[0].amount)).toBe(12.5);
         expect((await db.query('SELECT count(*)::int AS n FROM supplier_execution_payments WHERE purchase_order_id=$1',[po.id])).rows[0].n).toBe(0);
-        await hp.screenshot({path:path.join(OUT,'J01-p02-payment-authorization.png')});
+        mark('règlement autorisé PG, aucun paiement externe');
+        await hp.screenshot({path:path.join(OUT,'J01-p02-payment-authorization.png'),timeout:10000});
         return line;
-      } finally {await ctx.close();}
+      } catch(e) { console.log('[J01 P02 FAIL] '+String(e.message).split('\n')[0]); throw e; } finally {await ctx.close();}
     });
     if(runPurchase) await step('P02 réception physique au Hub (V44 + PG)', async () => {
       const ctx=await browser.newContext({viewport:{width:1440,height:900},storageState:path.join(OUT,'.session-hub.json')});
       try {
         const hp=await ctx.newPage();
+        hp.setDefaultTimeout(15000); hp.setDefaultNavigationTimeout(20000);
         const res=await hp.goto(BASE+'/admin#page=pilot&market=KM&period=30');
         expect(res.headers()['x-admin-generation']).toBe('v44-r0');
         const board=await hp.request.get('/api/hub/board?view=po');
@@ -1173,6 +1204,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
         expect(alloc).toHaveLength(1);
         expect(alloc[0]).toMatchObject({quantity:1,state:'RECEIVED',removed_at:null});
         note('P02 réception physique et allocation exacte '+alloc[0].id);
+        console.log('[J01 P02] réception Hub vérifiée PG');
         await hp.screenshot({path:path.join(OUT,'J01-p02-hub-receipt.png')});
       }finally{await ctx.close();}
     });
