@@ -1374,7 +1374,13 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
           const response=await hp.goto(BASE+'/admin'+(hub?'#'+new URLSearchParams({shippingMarket:'KM',shipment:departure.shipRef}):''),{waitUntil:'domcontentloaded'});
           expect(response?.headers()['x-admin-generation']).toBe('v44-r0');
           const caps=await hp.request.get('/api/market-delegation/session/capabilities');
-          expect(caps.ok()).toBe(true);const cap=await caps.json();expect(cap.role).toBe(role);expect(cap.destinations).toContain('shipping');
+          expect(caps.ok()).toBe(true);const cap=await caps.json();expect(cap.role).toBe(role);
+          // Hub: accès contextuel au dossier exact, pas une destination de menu.
+          expect(cap.destinations).toContain(hub?'hub':'shipping');
+          expect((cap.markets||[]).map(m=>m.market_code)).toContain('KM');
+          const journey=await hp.request.get(endpoint,{timeout:15000});
+          expect(journey.status(),'lecture du dossier exact par '+role).toBe(200);
+          expect((await journey.json()).shipment.reference).toBe(departure.shipRef);
           const market=hp.locator('#market');
           if(await market.isVisible()&&await market.inputValue()!=='KM')await market.selectOption('KM');
           const tab=hp.getByRole('button',{name:'Manifestes & preuves',exact:true});
@@ -1401,7 +1407,7 @@ test('J01 fil rouge catalogue -> prix -> commande -> Hub -> relais -> remise -> 
             try{
               const [res]=await Promise.all([ctx.waitForEvent('response',{predicate:r=>r.request().method()==='POST'&&new URL(r.url()).pathname===allowed.path,timeout:25000}),form.locator('[data-w='+JSON.stringify(kind)+']').click()]);
               const data=await res.json().catch(()=>({}));expect(count).toBe(1);expect(res.status(),name+' '+String(data.code||data.error||'')).toBe(status);
-              mark(name+' HTTP '+res.status());return data;
+              expect(data.ok).toBe(true);expect(data.result).toBeTruthy();mark(name+' HTTP '+res.status());return data.result;
             }finally{allowed=null;}
           };
           return {ctx,hp,id,post};
