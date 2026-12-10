@@ -11,6 +11,8 @@
  * @db-write-via:user-mutation-service users
  * @db-write-via:product-admin-service products
  * @db-write-via:relais-mutation-service relais
+ * @db-write-via:cost-component-admin-service cost_components
+ * @db-write-via:local-stock-service local_stock
  * @impact-areas recette, market-delegation
  *
  * Refus si la base n'est pas locale ET d'empreinte distincte du staging. Aucune variable d'environnement ne lève la garde.
@@ -144,15 +146,16 @@ async function main() {
       } catch (e) { report.gaps.push('création relais KM : ' + e.message); }
     }
     const agentId = await ensureUser(db, vault, 'relais_KM', { fullName: 'RM5712 Agent Relais', email: 'rm5712.relais@rm5712.local', role: 'agent_relais', phone: null, currency: 'KMF' });
-    const execCaps = ['execution.parcel.receive', 'execution.parcel.collect'];
-    try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: agentId, actorUserId: adminId, capabilities: execCaps, actorIsCentral: true }); }
+    const readCaps = ['network.read', 'finance.read', 'client.read', 'pricing.read']; // lecture seule, comptes RM5712 uniquement
+    const execCaps = ['execution.parcel.receive', 'execution.parcel.collect', 'execution.cash.confirm', ...readCaps];
+    try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: agentId, actorUserId: adminId, capabilities: execCaps, capabilityLimits: { 'execution.cash.confirm': 1000000 }, actorIsCentral: true }); }
     catch (e) { report.gaps.push('membership agent relais : ' + e.message); }
     if (r) {
       try {
         await require('../../services/market-delegation-network-service').assignAgentToRelais(db, { marketCode: 'KM', relaisId: r.id, userId: agentId, actorUserId: adminId, actorRole: 'admin' });
       } catch (e) { report.gaps.push('rattachement agent relais : ' + e.message); }
     }
-    const hubCaps = ['execution.distribution.run', 'execution.parcel.ship', 'execution.inventory.assign', 'execution.transit.confirm'];
+    const hubCaps = ['execution.distribution.run', 'execution.parcel.ship', 'execution.inventory.assign', 'execution.transit.confirm', ...readCaps];
     try { await delegation.addMembership(db, { assignmentId: km.assignmentId, userId: hubId, actorUserId: adminId, capabilities: hubCaps, actorIsCentral: true }); }
     catch (e) { report.gaps.push('membership agent Hub : ' + e.message); }
   }
@@ -184,6 +187,14 @@ async function main() {
     } catch (e) { report.gaps.push(`produit ${f.key} : ${e.message}`); }
   }
 
+  // Publication brouillon -> actif (service canonique, gardes de publication incluses) pour que le catalogue marché les voie.
+  for (const pr of report.products) {
+    try {
+      const res = await pa.updateProduct(db, pr.id, { is_active: true, is_available: true }, { id: adminId });
+      if (res.status >= 400) report.gaps.push(`activation ${pr.key} : ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
+    } catch (e) { report.gaps.push(`activation ${pr.key} : ${e.message}`); }
+  }
+
   // J01 : P02 doit être visible sur la fiche publique du marché (image canonique + unité vendable ; exposition et prix local sont posés par le responsable dans J01).
   const p02 = report.products.find(pr => pr.key === 'RM5712-P02');
   if (p02) {
@@ -195,13 +206,39 @@ async function main() {
     } catch (e) { report.gaps.push('visibilité P02 : ' + e.message); }
   }
 
-  // Publication brouillon -> actif (service canonique, gardes de publication incluses) pour que le catalogue marché les voie.
-  for (const pr of report.products) {
+  // P03 (multi-variantes, mode legacy) : le contrôle de commande lit le stock produit en plus des variantes.
+  const p03s = report.products.find(pr => pr.key === 'RM5712-P03');
+  if (p03s) {
     try {
-      const res = await pa.updateProduct(db, pr.id, { is_active: true, is_available: true }, { id: adminId });
-      if (res.status >= 400) report.gaps.push(`activation ${pr.key} : ${res.status} ${JSON.stringify(res.body).slice(0, 200)}`);
-    } catch (e) { report.gaps.push(`activation ${pr.key} : ${e.message}`); }
+      const res = await pa.updateProduct(db, p03s.id, { stock: 10 }, { id: adminId });
+      if (res.status >= 400) report.gaps.push(`stock P03 : ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
+    } catch (e) { report.gaps.push('stock P03 : ' + e.message); }
   }
+
+  // Stock local KM (service canonique) : P01 vendable depuis le stock du marché (J02, J01 sur stock local).
+  // P01 (J02, J01 sur stock local) et P03 (J03) : sans stock local ils seraient IMPORT et refusés au paiement (MANUAL_SUPPLIER_IDENTITY_REQUIRED).
+  for (const key of ['RM5712-P01', 'RM5712-P03']) {
+    const pr = report.products.find(x => x.key === key);
+    if (!pr || !km) continue;
+    try {
+      const ls = require('../../services/local-stock-service');
+      await ls.setLocalStock({ productId: pr.id, marketId: km.marketId, qtyPhysical: 20, actorUserId: adminId });
+      await ls.setLocalStockExposure(pr.id, km.marketId, 'ENABLED');
+    } catch (e) { report.gaps.push(`stock local ${key} : ${e.message}`); }
+  }
+  // Composants de coût globaux (service canonique) : sans eux, les écrans Prix et économie du responsable n'ont aucun composant à simuler, modifier ou rétablir.
+  try {
+    const cc = require('../../services/cost-component-admin-service');
+    for (const c of [
+      { key: 'rm5712_fret', label: 'RM5712 fret', family: 'landed_relay', category: 'freight', default_value: 500, unit: 'kmf_per_kg' },
+      { key: 'rm5712_hub', label: 'RM5712 traitement Hub', family: 'landed_relay', category: 'hub', default_value: 300, unit: 'kmf_per_parcel' },
+      { key: 'rm5712_relais', label: 'RM5712 commission relais', family: 'landed_relay', category: 'relay', default_value: 200, unit: 'kmf_per_order' },
+    ]) {
+      const { rows: [ex] } = await db.query('SELECT id FROM cost_components WHERE key=$1', [c.key]);
+      if (!ex) await cc.createComponent(c, adminId);
+    }
+  } catch (e) { report.gaps.push('composants de coût : ' + e.message); }
+  report.gaps.push('P02 : identité fournisseur manuelle qualifiée non seedable (aucun service unique ; chaîne capture, résolution canonique, politique de continuité et approbation) ; commande P02 attendue en 409 MANUAL_SUPPLIER_IDENTITY_REQUIRED');
 
   writeVault(vault);
   const out = { fingerprint: report.fingerprint, comptes: Object.keys(vault).length, delegations: report.grants,
