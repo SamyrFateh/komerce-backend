@@ -310,17 +310,33 @@ async function supportMobileProof(page,role,target,width) {
   }else if(target==='sourcing'){
     const shell=page.locator('main [data-v44-sourcing]');
     if(!await shell.isVisible()){item.reason='SOURCING_READER_NOT_AVAILABLE';return;}
-    const sources=shell.locator('.sl-source-grid > section.sl-source');
-    const list=shell.locator('table[data-v44-flat-list]');
-    if(await sources.count()){
-      const rows=await sources.evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
-      assert.ok(rows.every((row,i)=>i===0||row.y>=rows[i-1].y+rows[i-1].h-2),'SOURCING_SOURCES_NOT_VERTICAL');
-      item.sources=rows.length;
-    }else if(await list.count()){
-      item.lists=await list.count();
-    }else{
-      item.reason='NO_POPULATED_SOURCE_OR_CANDIDATE_LIST';return;
+    const tabs=page.getByRole('navigation',{name:'Rubriques Sourcing',exact:true});
+    const original=(await tabs.locator('button.on').textContent())?.trim();
+    item.subviews=[];
+    try {
+      for(const label of ['Sources','Candidats','Portefeuille']){
+        const button=tabs.getByRole('button',{name:label,exact:true});
+        if(!await button.isVisible()||!await button.isEnabled()){
+          item.subviews.push({label,verdict:'NOT_PROVEN',reason:'TAB_UNAVAILABLE'});continue;
+        }
+        await button.click();
+        await tabs.locator('button.on').filter({hasText:label}).waitFor();
+        const selector=label==='Sources'?'.sl-source-grid > section.sl-source':'table[data-v44-flat-list]';
+        const rows=shell.locator(selector);
+        await rows.first().waitFor({state:'visible',timeout:8000}).catch(()=>{});
+        const data=await rows.evaluateAll(nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,scrollWidth:el.scrollWidth};}));
+        if(!data.length){item.subviews.push({label,verdict:'NOT_PROVEN',reason:'NO_POPULATED_LIST'});continue;}
+        assert.ok(data.every(row=>row.scrollWidth<=row.w+2),'SOURCING_LIST_OVERFLOW');
+        if(label==='Sources')assert.ok(data.every((row,i)=>i===0||row.y>=data[i-1].y+data[i-1].h-2),'SOURCING_SOURCES_NOT_VERTICAL');
+        item.subviews.push({label,verdict:'PASS',count:data.length});
+      }
+    } finally {
+      if(original&&await tabs.getByRole('button',{name:original,exact:true}).isVisible()){
+        await tabs.getByRole('button',{name:original,exact:true}).click();
+        await settle(page);
+      }
     }
+    if(item.subviews.some(view=>view.verdict!=='PASS')){item.reason='SOURCING_SUBVIEW_NOT_PROVEN';return;}
   }else{item.reason='NOT_A_SUPPORT_SURFACE';return;}
   item.verdict='PASS';
 }
@@ -534,7 +550,7 @@ async function contextLinks(page,caps,groups,role,source,width,mobile) {
   await attestTarget();
   const {rows:[mode]}=await db.query('SHOW default_transaction_read_only');
   assert.equal(mode.default_transaction_read_only,'on');
-  const browser=await chromium.launch(local?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:true}:{});
+  const browser=await chromium.launch(local?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,headless:process.env.V44_AUDIT_HEADED!=='1'}:{});
   try {
     for(const [role,key,targets] of profiles) {
       if(rateBlocked){

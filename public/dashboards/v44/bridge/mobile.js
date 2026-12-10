@@ -280,6 +280,11 @@
     return doc?.location?.pathname === '/dashboards/v43/orders/index.html' &&
       doc.body?.dataset.destination === 'orders';
   }
+  function nativeControlAvailable(button) {
+    return Boolean(button?.isConnected && !button.disabled &&
+      !button.matches(':disabled,[aria-disabled="true"]') &&
+      !button.closest('[inert],[hidden],[aria-hidden="true"]'));
+  }
   function orderFilterOptions(buttons) {
     const expected = ['Toutes','Bloquées','Paiement en attente','Historique'];
     const values = buttons.map(button => button.dataset.recordTab);
@@ -296,7 +301,7 @@
       ? [...tabs.querySelectorAll(':scope > button[data-record-tab]')] : [];
     const choices = orderFilterOptions(buttons);
     const previous = main?.querySelector('[data-v44-mobile-order-filter]');
-    if (!choices.length) {
+    if (!choices.length || !buttons.every(nativeControlAvailable)) {
       previous?.remove();
       main?.querySelectorAll('[data-v44-mobile-order-tabs]').forEach(node => node.removeAttribute('data-v44-mobile-order-tabs'));
       return;
@@ -317,7 +322,8 @@
     filter.addEventListener('change', () => {
       const target = [...tabs.querySelectorAll(':scope > button[data-record-tab]')]
         .find(button => button.dataset.recordTab === filter.value);
-      if (target?.isConnected && !target.disabled) target.click();
+      if (nativeControlAvailable(target)) target.click();
+      else filter.value=selected;
     });
     tabs.before(filter);
     tabs.dataset.v44MobileOrderTabs = '';
@@ -674,7 +680,7 @@
       disabled:button.disabled
     })));
     const choices=read();
-    if (!choices.length) {
+    if (!choices.length || nav.closest('[inert],[hidden],[aria-hidden="true"]')) {
       prior?.remove(); nav.removeAttribute('data-v44-relay-native-spaces'); return;
     }
     const signature=JSON.stringify(choices);
@@ -693,7 +699,7 @@
     select.addEventListener('change',()=>{
       const key=select.value;
       const button=[...nav.querySelectorAll('button[data-do="v43-tab"]')].find(b=>b.dataset.id===key);
-      if(button?.isConnected&&!button.disabled)button.click();
+      if(nativeControlAvailable(button))button.click();
       // Native action may refuse while a physical gesture is in progress.
       const current=read().find(e=>e.active);
       if(current&&select.isConnected)select.value=current.key;
@@ -811,7 +817,7 @@
       key:button.dataset.tab,label:button.textContent.trim(),active:button.classList.contains('on'),disabled:button.disabled
     })));
     const choices=read();
-    if(!choices.length || tabs.closest('[inert]')){
+    if(!choices.length || ![...tabs.querySelectorAll(':scope > button[data-tab]')].every(nativeControlAvailable)){
       old?.remove(); tabs?.removeAttribute('data-v44-finance-native-tabs'); return;
     }
     const signature=JSON.stringify(choices);
@@ -829,7 +835,7 @@
     select.addEventListener('change',()=>{
       const active=read().find(entry=>entry.active);
       const button=[...tabs.querySelectorAll(':scope > button[data-tab]')].find(el=>el.dataset.tab===select.value);
-      if(button?.isConnected&&!button.disabled&&!button.closest('[inert]'))button.click();
+      if(nativeControlAvailable(button))button.click();
       if(select.isConnected&&active)select.value=active.key;
     });
     label.append(select);tabs.before(label);tabs.dataset.v44FinanceNativeTabs='';
@@ -878,7 +884,7 @@
   html.km-mobile-components main [data-v44-sourcing] > section.panel { border:0; border-radius:0; box-shadow:none; padding:8px 0; background:transparent; }
   html.km-mobile-components main [data-v44-sourcing] :is(.sl-table-wrap,.km-mobile-table-scroll):has(table[data-v44-flat-list]) { overflow:visible; border:0; padding:0; }
   html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] { display:grid; position:relative; min-width:0; width:100%; }
-  html.km-mobile-components main [data-v44-sourcing] .km-mobile-table-scroll > table[data-v44-flat-list] { min-width:0; }
+  html.km-mobile-components main#main [data-v44-sourcing] .km-mobile-table-scroll > table[data-v44-flat-list] { min-width:0; max-width:100%; }
   html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > tbody { display:grid; min-width:0; }
   html.km-mobile-components main [data-v44-sourcing] table[data-v44-flat-list] > tbody > tr { display:grid; gap:4px; padding:10px 0; border-bottom:1px solid var(--km-color-line,#dfe5ec); }
@@ -888,7 +894,7 @@
 `;
 
   if (typeof module === 'object' && module.exports) {
-    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss };
+    module.exports = { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss, nativeControlAvailable };
     return;
   }
 
@@ -1100,7 +1106,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
       const liveButtons = [liveNav?.querySelector('[data-do="view"][data-id="board"]'),
         ...doc.querySelectorAll('#app [data-do="hub-tab-focus"]')];
       const current = liveButtons.find(b => b && b.dataset.id === select.value && b.isConnected && !b.disabled);
-      if (current) current.click();
+      if (nativeControlAvailable(current)) current.click();
       else select.value = active;
     });
     picker.append(select);
@@ -1303,7 +1309,7 @@ body > main#main:has(> [data-v44-reader-heading]) > .heading:not(:has(button,a[h
         }
       }
       const observer = new MutationObserver(refreshPhysical);
-      observer.observe(doc.body,{childList:true,subtree:true});
+      observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','inert','hidden','aria-disabled','aria-hidden']});
       documents.set(doc,{style,observer,orderReturn,relayTracking});
       refreshPhysical();
     }

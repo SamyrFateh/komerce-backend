@@ -5,7 +5,7 @@
  * @brief Mobile navigation must project, never extend, the authorized V44 destinations.
  */
 'use strict';
-const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss } = require('../../public/dashboards/v44/bridge/mobile');
+const { model, workspacePath, componentCss, scannerAllowed, physicalFrameAllowed, sourcingFramePath, readerHeading, repeatedReaderHeading, sameHeadingText, embeddedSourcingCss, tableScopeSelector, liveWorkspaceDocument, markDuplicateCopy, hubConsultationAllowed, mobileOrdersDocument, orderFilterOptions, orderIndexHeaders, mobileOrdersCss, flatListAllowed, mobileReaderCss, returnOrderAnchor, relaySpaceChoices, transportChoices, financeTabChoices, mobileSupportCss, nativeControlAvailable } = require('../../public/dashboards/v44/bridge/mobile');
 const groups = [
   { id: 'decision', label: 'Pilotage', keys: ['pilot'] },
   { id: 'operations', label: 'Opérations', keys: ['action','hub','shipping','relay'] },
@@ -287,4 +287,14 @@ test('V44-M support surfaces preserve canonical metric and source lists, without
   expect(flatListAllowed(['Référence','Produit','Fournisseur','État'],[4],true)).toBe(false);
   expect(flatListAllowed(['Référence','Fournisseur','Statut'],[3],false)).toBe(true);
   expect(flatListAllowed(['Produit','Identifiant source','Situation'],[3],false)).toBe(true);
+});
+
+test('mobile native delegation refuses detached, disabled, hidden or inert controls',()=>{
+  const ready={isConnected:true,disabled:false,matches:()=>false,closest:()=>null};
+  expect(nativeControlAvailable(ready)).toBe(true);
+  expect(nativeControlAvailable(null)).toBe(false);
+  expect(nativeControlAvailable({...ready,isConnected:false})).toBe(false);
+  expect(nativeControlAvailable({...ready,disabled:true})).toBe(false);
+  expect(nativeControlAvailable({...ready,matches:()=>true})).toBe(false);
+  expect(nativeControlAvailable({...ready,closest:()=>({})})).toBe(false);
 });
