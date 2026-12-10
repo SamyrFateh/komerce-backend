@@ -207,6 +207,7 @@ module.exports = {
       'tests/unit/sourcing-certification-gate-a-fixture-harness.test.js',
       'tests/unit/sourcing-candidate-actions.test.js',
       'tests/unit/sourcing-human-supplier-qualification.test.js',
+      'tests/unit/catalog-promotion-human-identity.test.js',
       'tests/unit/sourcing-catalogue-handoff.test.js',
       'tests/unit/require-sourcing-global-authority.test.js',
       'tests/unit/sourcing-observation-foundation-migration.test.js',
