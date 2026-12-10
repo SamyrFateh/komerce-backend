@@ -839,6 +839,31 @@ GENERATORS.preparation_stuck = async function() {
   }
 };
 
+// Reconcile previously opened cases as well as cases closed by their source.
+ // Each dispute lock serializes reconciliation with its canonical writer; never
+ // hold a global signal lock while waiting for the dispute lifecycle.
+GENERATORS.client_dispute_open = async function() {
+  let generated = 0;
+  try {
+    const { rows } = await db.query(`SELECT d.id
+      FROM disputes d JOIN orders o ON o.id = d.order_id
+      WHERE o.market_id IS NOT NULL AND o.simulation_scope IS NULL
+        AND (d.status IN ('open','processing') OR EXISTS (
+          SELECT 1 FROM signals s WHERE s.signal_type = 'client_dispute_open'
+            AND s.entity_type = 'dispute' AND s.entity_id = d.id::text
+            AND s.market_id = o.market_id AND s.status IN ('open','acknowledged','snoozed')
+        )) ORDER BY d.id`);
+    for (const row of rows) {
+      const result = await db.withTransaction(client => syncDisputeSignal(row.id, client));
+      if (result && typeof result === 'object') generated++;
+    }
+    return { generated };
+  } catch (e) {
+    log.warn({ err: e }, '[signal-service] client_dispute_open error:');
+    return { generated, error: e.message };
+  }
+};
+
 async function generateSignals(types) {
   const expired = await expireOldSignals();
   const results = { expired, generators: {} };
@@ -865,7 +890,8 @@ async function resolveSignalForEntity(sig, executor = db) {
 async function syncDisputeSignal(disputeId, executor) {
   const { rows: [row] } = await executor.query(`SELECT d.id, d.status, o.reference, o.market_id
     FROM disputes d JOIN orders o ON o.id = d.order_id
-    WHERE d.id = $1 AND o.market_id IS NOT NULL AND o.simulation_scope IS NULL`, [disputeId]);
+    WHERE d.id = $1 AND o.market_id IS NOT NULL AND o.simulation_scope IS NULL
+    FOR UPDATE OF d`, [disputeId]);
   if (!row) return null;
   const key = { signal_type: 'client_dispute_open', market_id: row.market_id,
     entity_type: 'dispute', entity_id: row.id };

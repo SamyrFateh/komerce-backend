@@ -20,6 +20,8 @@ test('family mapping is server-owned', () => {
   expect(service.familyForType('stock_rupture')).toBe('sourcing');
   expect(service.familyForType('best_seller_local_unavailable')).toBe('sourcing');
   expect(service.familyForType('dispute_sensitive')).toBe('disputes');
+  expect(service.familyForType('client_dispute_open')).toBe('disputes');
+  expect(service.isAutoResolved('client_dispute_open')).toBe(true);
   expect(service.familyForType('future_signal')).toBe('other');
 });
 
