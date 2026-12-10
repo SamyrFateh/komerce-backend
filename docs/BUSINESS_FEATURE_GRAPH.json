@@ -6347,6 +6347,13 @@
       {
         "feature": "dashboard",
         "category": "dash",
+        "declared": "dashboards/v43/kpi-money.js",
+        "resolvedPath": "public/dashboards/v43/kpi-money.js",
+        "status": "resolved-on-disk-out-of-arch-scan-scope"
+      },
+      {
+        "feature": "dashboard",
+        "category": "dash",
         "declared": "dashboards/v43/pilot/pilot-reader.js",
         "resolvedPath": "public/dashboards/v43/pilot/pilot-reader.js",
         "status": "resolved-on-disk-out-of-arch-scan-scope"
@@ -56297,7 +56304,7 @@
     },
     "coverage": {
       "backend": {
-        "filesObserved": 2740
+        "filesObserved": 2741
       },
       "boutique": {
         "filesObserved": 221,
